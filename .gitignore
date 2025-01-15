@@ -2,7 +2,7 @@
 sprite
 test.py
 public/assets
-
+scripts/genAtlas
 # compiled output
 dist
 tmp

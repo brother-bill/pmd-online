@@ -97,7 +97,9 @@
         "buildTarget": "pmd-online:build",
         "port": 4200,
         "staticFilePath": "dist/pmd-online/browser",
-        "spa": true
+        "spa": true,
+        "baseHref": "/pmd-online/",
+        "servePath": "/pmd-online"
       }
     }
   }

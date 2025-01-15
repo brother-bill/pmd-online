@@ -22,7 +22,7 @@ export class Preloader extends Scene {
     }
 
     preload() {
-        //  Load the assets for the game - Replace with your own assets todo-bt
+        // todo-bt
         this.load.setPath('assets');
 
         this.load.image('logo', 'logo.png');

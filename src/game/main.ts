@@ -1,26 +1,41 @@
-import { AUTO, Game, Scale } from 'phaser';
+import { Game } from 'phaser';
 
-import { Boot } from './scenes/Boot';
-import { Game as MainGame } from './scenes/Game';
-import { GameOver } from './scenes/GameOver';
-import { MainMenu } from './scenes/MainMenu';
-import { Preloader } from './scenes/Preloader';
+import { Boot } from './scenes/boot';
+import { Preloader } from './scenes/preloader';
+import { PersonalityQuiz } from './scenes/personality-quiz';
+import { DungeonMenu } from './scenes/dungeon-menu';
+import { HubWorld } from './scenes/hub-world';
 
 //  Find out more information about the Game Config at:
 //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
 const config: Phaser.Types.Core.GameConfig = {
-    type: AUTO,
+    type: Phaser.AUTO, // todo detect WebGL vs Canvas
     scale: {
         width: 1920,
         height: 1080,
         mode: Phaser.Scale.FIT,
+        // zoom: 4,
+    },
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { y: 0, x: 0 },
+            debug: true,
+        },
     },
     parent: 'game-container',
-    backgroundColor: '#FFFFFF',
-    scene: [Boot, Preloader, MainMenu, MainGame, GameOver],
+    backgroundColor: '#000000',
+    scene: [
+        Boot,
+        Preloader,
+        // MainMenu,
+        PersonalityQuiz,
+        HubWorld,
+        DungeonMenu,
+    ],
     render: {
         pixelArt: true,
-        // roundPixels: true,
+        roundPixels: true,
     },
 };
 
