@@ -3,7 +3,16 @@ import { DungeonConfig } from './dungeon.config';
 import { DungeonDataManager } from './dungeon-data-manager';
 
 // First, let's add the necessary imports
-import { Subject, Observable, interval, animationFrames, merge } from 'rxjs';
+import {
+    Subject,
+    Observable,
+    interval,
+    animationFrames,
+    merge,
+    Subscription,
+    take,
+    tap,
+} from 'rxjs';
 import {
     map,
     withLatestFrom,
@@ -64,6 +73,10 @@ export class DungeonPlayer {
     private readonly MAX_TURN_SPEED = 3; // Maximum speed multiplier
     private isBKeyHeld = false;
 
+    // Track subscriptions
+    private updateSubscription?: Subscription;
+    private readonly update$ = new Subject<{ time: number; delta: number }>();
+
     constructor(
         private scene: Scene,
         startX: number,
@@ -81,22 +94,18 @@ export class DungeonPlayer {
     }
 
     private setupRxJS() {
-        const update$ = new Subject<{ time: number; delta: number }>();
+        // Create core update stream that all other streams will use
+        const update$ = this.update$.pipe(takeUntil(this.destroy$), share());
 
-        this.scene.events.on('update', (time: number, delta: number) => {
-            update$.next({ time, delta });
-            this.update(time, delta);
-        });
-
+        // Input handling stream
         const movement$ = this.input$.pipe(
             withLatestFrom(update$),
-            // filter(([input, _]) => !this.isMoving && !this.isAttacking),
+            filter(() => !this.isMoving && !this.isAttacking), // Only process new movement when not already moving
             map(([input, _tick]) => {
                 this.updateDirection(input.dx, input.dy);
                 const newX = this.currentGridPosition.x + input.dx;
                 const newY = this.currentGridPosition.y + input.dy;
 
-                // Use special diagonal logic
                 if (
                     this.canMoveToWithDiagonalChecks(
                         this.currentGridPosition.x,
@@ -109,16 +118,67 @@ export class DungeonPlayer {
                 }
                 return null;
             }),
-            filter((val): val is { x: number; y: number } => !!val),
+            filter((val): val is { x: number; y: number } => val !== null),
             takeUntil(this.destroy$),
         );
 
-        movement$.subscribe(pos => {
-            this.startMovement(
-                pos.x - this.currentGridPosition.x,
-                pos.y - this.currentGridPosition.y,
-            );
-            this.startWalkAnimation();
+        // Subscribe to movement inputs
+        this.updateSubscription = merge(
+            // Movement subscription
+            movement$.pipe(
+                tap(pos => {
+                    if (!this.sprite?.scene || !this.shadow?.scene) return;
+                    this.startMovement(
+                        pos.x - this.currentGridPosition.x,
+                        pos.y - this.currentGridPosition.y,
+                    );
+                    this.startWalkAnimation();
+                }),
+            ),
+            // Game update subscription
+            update$.pipe(
+                tap(({ time, delta }) => {
+                    if (!this.sprite?.scene || !this.shadow?.scene) return;
+
+                    if (this.isAttacking) {
+                        this.updateAttackAnimation();
+                    } else if (this.isMoving) {
+                        this.updateMovement(delta);
+                    } else {
+                        const { dx, dy } = this.readInput();
+                        if (dx !== 0 || dy !== 0) {
+                            this.input$.next({ dx, dy, timestamp: time });
+                        } else {
+                            this.setIdleFrame();
+                        }
+                    }
+
+                    // Attack input check
+                    if (
+                        this.spaceKey &&
+                        Phaser.Input.Keyboard.JustDown(this.spaceKey) &&
+                        !this.isAttacking
+                    ) {
+                        this.isAttacking = true;
+                        this.startAttackAnimation();
+                    }
+
+                    this.drawOffsetPoints();
+                }),
+            ),
+        ).subscribe();
+
+        // Setup scene update event
+        const updateHandler = (time: number, delta: number) => {
+            this.update$.next({ time, delta });
+        };
+
+        this.scene.events.on('update', updateHandler);
+
+        // Ensure cleanup of event listener
+        this.destroy$.pipe(take(1)).subscribe(() => {
+            console.log('Destroying player turn off update handler');
+            this.scene.events.off('update', updateHandler);
         });
     }
 
@@ -382,51 +442,63 @@ export class DungeonPlayer {
         }
     }
 
+    // todo-bt important, this gets called on tick. not gud
     private setIdleFrame() {
         if (!this.sprite || !this.shadow) return;
+        // if (!this.sprite.scene || !this.shadow.scene) return;
 
-        // Stop any current animations
-        this.sprite.stop();
-        this.shadow.stop();
+        try {
+            // Stop any current animations
+            this.sprite.stop();
+            this.shadow.stop();
 
-        const directionIndex = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ].indexOf(this.currentDirection);
+            const directionIndex = [
+                'down',
+                'down-right',
+                'right',
+                'up-right',
+                'up',
+                'up-left',
+                'left',
+                'down-left',
+            ].indexOf(this.currentDirection);
 
-        const paddedIndex = directionIndex.toString().padStart(3, '0');
+            const paddedIndex = directionIndex.toString().padStart(3, '0');
 
-        // Set the idle frame
-        this.sprite.setTexture('Walk-Anim', `Walk-Anim_${paddedIndex}_000.png`);
-        this.shadow.setTexture(
-            'Walk-Shadow',
-            `Walk-Shadow_${paddedIndex}_000.png`,
-        );
+            // Set the idle frame
+            this.sprite.setTexture(
+                'Walk-Anim',
+                `Walk-Anim_${paddedIndex}_000.png`,
+            );
+            this.shadow.setTexture(
+                'Walk-Shadow',
+                `Walk-Shadow_${paddedIndex}_000.png`,
+            );
 
-        // Ensure current animation is updated -
-        // todo - used for draw offset points for some reason? otherwise inaccurate when idling
-        const spriteAnim = this.scene.anims.get(
-            `Walk-${this.currentDirection}`,
-        );
-        const shadowAnim = this.scene.anims.get(
-            `Walk-shadow-${this.currentDirection}`,
-        );
+            // Ensure current animation is updated -
+            // todo - used for draw offset points for some reason? otherwise inaccurate when idling
+            const spriteAnim = this.scene.anims.get(
+                `Walk-${this.currentDirection}`,
+            );
+            const shadowAnim = this.scene.anims.get(
+                `Walk-shadow-${this.currentDirection}`,
+            );
 
-        if (spriteAnim) {
-            this.sprite.anims.currentAnim = spriteAnim;
-            this.sprite.anims.setCurrentFrame(spriteAnim.frames[0]);
+            if (spriteAnim) {
+                this.sprite.anims.currentAnim = spriteAnim;
+                this.sprite.anims.setCurrentFrame(spriteAnim.frames[0]);
 
-            this.shadow.anims.currentAnim = shadowAnim;
-            this.shadow.anims.setCurrentFrame(shadowAnim.frames[0]);
+                this.shadow.anims.currentAnim = shadowAnim;
+                this.shadow.anims.setCurrentFrame(shadowAnim.frames[0]);
+            }
+
+            this.drawOffsetPoints();
+        } catch (error) {
+            console.warn(
+                'Error in setIdleFrame, sprite might be destroyed:',
+                error,
+            );
         }
-
-        this.drawOffsetPoints();
     }
 
     /**
@@ -584,59 +656,66 @@ export class DungeonPlayer {
                 // @ts-expect-error
                 const frameDurations = data.durations;
 
-                // Create sprite animation
-                const frames = this.scene.anims.generateFrameNames(
-                    `${animName}-Anim`,
-                    {
-                        prefix: `${animName}-Anim_${index
-                            .toString()
-                            .padStart(3, '0')}_`,
-                        start: 0,
-                        // @ts-expect-error
-                        end: data.durations.length - 1,
-                        zeroPad: 3,
-                        suffix: '.png',
-                    },
-                );
+                // Check if animations already exist
+                const spriteKey = `${animName}-${direction}`;
+                if (!this.scene.anims.exists(spriteKey)) {
+                    // Create sprite animation
+                    const frames = this.scene.anims.generateFrameNames(
+                        `${animName}-Anim`,
+                        {
+                            prefix: `${animName}-Anim_${index
+                                .toString()
+                                .padStart(3, '0')}_`,
+                            start: 0,
+                            // @ts-expect-error
+                            end: data.durations.length - 1,
+                            zeroPad: 3,
+                            suffix: '.png',
+                        },
+                    );
 
-                this.scene.anims.create({
-                    key: `${animName}-${direction}`,
-                    frames: frames.map((frame, i) => ({
-                        key: frame.key,
-                        frame: frame.frame,
-                        duration: frameDurations[i] * (1000 / 60),
-                    })),
-                    frameRate: 60,
-                    // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                    repeat: 0,
-                });
+                    this.scene.anims.create({
+                        key: `${animName}-${direction}`,
+                        frames: frames.map((frame, i) => ({
+                            key: frame.key,
+                            frame: frame.frame,
+                            duration: frameDurations[i] * (1000 / 60),
+                        })),
+                        frameRate: 60,
+                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
+                        repeat: 0,
+                    });
+                }
 
-                // Create shadow animation
-                const shadowFrames = this.scene.anims.generateFrameNames(
-                    `${animName}-Shadow`,
-                    {
-                        prefix: `${animName}-Shadow_${index
-                            .toString()
-                            .padStart(3, '0')}_`,
-                        start: 0,
-                        // @ts-expect-error
-                        end: data.durations.length - 1,
-                        zeroPad: 3,
-                        suffix: '.png',
-                    },
-                );
+                const shadowKey = `${animName}-shadow-${direction}`;
+                if (!this.scene.anims.exists(shadowKey)) {
+                    // Create shadow animation
+                    const shadowFrames = this.scene.anims.generateFrameNames(
+                        `${animName}-Shadow`,
+                        {
+                            prefix: `${animName}-Shadow_${index
+                                .toString()
+                                .padStart(3, '0')}_`,
+                            start: 0,
+                            // @ts-expect-error
+                            end: data.durations.length - 1,
+                            zeroPad: 3,
+                            suffix: '.png',
+                        },
+                    );
 
-                this.scene.anims.create({
-                    key: `${animName}-shadow-${direction}`,
-                    frames: shadowFrames.map((frame, i) => ({
-                        key: frame.key,
-                        frame: frame.frame,
-                        duration: frameDurations[i] * (1000 / 60),
-                    })),
-                    frameRate: 60,
-                    // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                    repeat: 0,
-                });
+                    this.scene.anims.create({
+                        key: `${animName}-shadow-${direction}`,
+                        frames: shadowFrames.map((frame, i) => ({
+                            key: frame.key,
+                            frame: frame.frame,
+                            duration: frameDurations[i] * (1000 / 60),
+                        })),
+                        frameRate: 60,
+                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
+                        repeat: 0,
+                    });
+                }
             });
         });
     }
@@ -879,10 +958,21 @@ export class DungeonPlayer {
     public destroy() {
         this.destroy$.next();
         this.destroy$.complete();
-        this.scene.events.off('update', this.update, this);
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
+        if (this.updateSubscription) {
+            this.updateSubscription.unsubscribe();
+        }
 
-        this.sprite.destroy();
-        this.shadow.destroy();
+        if (this.sprite?.scene) {
+            this.sprite.destroy();
+        }
+        if (this.shadow?.scene) {
+            this.shadow.destroy();
+        }
+
+        // this.scene.events.off('update', this.update, this);
+
+        // this.sprite.destroy();
+        // this.shadow.destroy();
     }
 }

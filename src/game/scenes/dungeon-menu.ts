@@ -22,9 +22,6 @@ import { PokemonManager } from '../dungeon/pokemon-manager';
 
 export class DungeonMenu extends Scene {
     background!: GameObjects.Image;
-    private tileSizeFactor = 1;
-    private wallsLayer!: Phaser.Physics.Arcade.StaticGroup;
-    private groundLayer!: Phaser.Tilemaps.TilemapLayer | null;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
 
@@ -37,7 +34,6 @@ export class DungeonMenu extends Scene {
     private dungeonState!: DungeonStateManager;
     private pokemonManager!: PokemonManager;
 
-    private gameLoop$!: Observable<GameTick>;
     private readonly destroy$ = new Subject<void>();
     private damageModule: any;
 
@@ -46,7 +42,10 @@ export class DungeonMenu extends Scene {
     }
 
     preload() {
-        console.log('MainMenu preload');
+        console.log('DungeonMenu preload');
+
+        this.load.xml('animData_0001', 'assets/sprites/0001/AnimData.xml');
+
         this.tilesetNames = this.cache.json.get('dungeon-tileset');
 
         // const mapIndex = 180;
@@ -122,7 +121,7 @@ export class DungeonMenu extends Scene {
     }
 
     init() {
-        console.log('MainMenu init');
+        console.log('DungeonMenu init');
     }
 
     testSpecies() {
@@ -401,8 +400,8 @@ export class DungeonMenu extends Scene {
     }
 
     async create() {
-        console.log('MainMenu create');
-        this.test();
+        console.log('DungeonMenu create');
+        // this.test();
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -541,6 +540,7 @@ export class DungeonMenu extends Scene {
     }
 
     changeScene() {
+        this.destroy();
         this.scene.start('HubWorld');
     }
 }

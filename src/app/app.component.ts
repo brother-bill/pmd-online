@@ -18,6 +18,6 @@ export class AppComponent implements AfterViewInit {
     @ViewChild(PhaserGameComponent) phaserRef!: PhaserGameComponent;
 
     ngAfterViewInit() {
-        EventBus.on(AppEvents.CURRENT_SCENE_READY, (scene: Phaser.Scene) => {});
+        // EventBus.on(AppEvents.CURRENT_SCENE_READY, (scene: Phaser.Scene) => {});
     }
 }

@@ -41,6 +41,7 @@ export class MainMenu extends Scene {
 
     changeScene() {
         // todo if pokemon loaded, load hub world, else personality quiz
+        this.destroy();
         this.scene.start('PersonalityQuiz');
     }
 }

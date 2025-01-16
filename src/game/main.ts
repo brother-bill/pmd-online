@@ -23,7 +23,6 @@ const config: Phaser.Types.Core.GameConfig = {
             debug: true,
         },
     },
-    parent: 'game-container',
     backgroundColor: '#000000',
     scene: [
         Boot,

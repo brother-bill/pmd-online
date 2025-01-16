@@ -1,6 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
 import { AppEvents, EventBus } from '../EventBus';
-import { UserService } from '../../app/core/services/user/user.service';
 import { Subject } from 'rxjs';
 
 export class PersonalityQuiz extends Scene {
@@ -27,17 +26,14 @@ export class PersonalityQuiz extends Scene {
         this.camera = this.cameras.main;
         this.camera.setBackgroundColor(0x00ff00);
 
-        this.background = this.add.image(512, 384, 'background');
-        this.background.setAlpha(0.5);
-
         this.gameText = this.add
             .text(
-                512,
-                384,
+                this.cameras.main.centerX,
+                this.cameras.main.centerY,
                 'Make something fun!\nand share it with us:\nsupport@phaser.io',
                 {
                     fontFamily: 'Arial Black',
-                    fontSize: 38,
+                    fontSize: 32,
                     color: '#ffffff',
                     stroke: '#000000',
                     strokeThickness: 8,
@@ -60,6 +56,7 @@ export class PersonalityQuiz extends Scene {
     }
 
     changeScene() {
+        this.destroy();
         this.scene.start('HubWorld');
     }
 }

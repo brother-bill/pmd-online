@@ -22,8 +22,8 @@ import { CommonModule } from '@angular/common';
 @Component({
     selector: 'app-phaser-game',
     template: `
-        <div class="game-container">
-            <div id="game-container"></div>
+        <div id="game-container">
+            <!-- Canvas Injected Here -->
             <div class="ui-overlay">
                 <div class="ui-buttons">
                     <button class="button" (click)="changeScene()">

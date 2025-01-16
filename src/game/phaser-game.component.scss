@@ -5,30 +5,58 @@
   font-style: normal;
 }
 
-.game-container {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background-color: #1a1a2e;
   overflow: hidden;
 }
 
 #game-container {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: relative; /* Positioning context for the canvas and overlay */
+  aspect-ratio: 16 / 9;
+  width: auto;
+  height: auto;
+  display: flex; /* This ensures no extra space */
+  justify-content: center;
+  align-items: center;
+}
+
+#game-container canvas {
+  display: block; /* Removes any default spacing */
+  max-width: 1920px;
+  max-height: 1080px;
   width: 100%;
   height: 100%;
-  z-index: 1;
+}
+
+/* When width is constrained */
+@media (max-aspect-ratio: 16/9) {
+  #game-container {
+    width: 100%;
+    height: auto;
+  }
+}
+
+/* When height is constrained */
+@media (min-aspect-ratio: 16/9) {
+  #game-container {
+    width: auto;
+    height: 100%;
+  }
 }
 
 .ui-overlay {
   position: absolute;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
+  right: 0;
+  bottom: 0;
   pointer-events: none;
+  z-index: 2;
 }
 
 .ui-buttons {
@@ -36,7 +64,7 @@
   position: absolute;
   top: 20px;
   right: 20px;
-  width: 200px; // Adjust this to control the border width
+  width: 200px;
 }
 
 .button {
@@ -46,17 +74,9 @@
   color: white;
   cursor: pointer;
   font-family: 'Pokemon-MD', sans-serif;
-
-  // Make sure there's an actual border to display
   border: 8px solid transparent;
-
-  // Use the PNG you want as the 9-slice border
   border-image: url('/assets/ui/menu-border/MenuBorder-13.png') 8;
-  //border-image: url('/assets/ui/portrait-border/PortraitBorder-0.png')
-  //4;
-  // Force nearest-neighbor/pixel-art scaling
   image-rendering: pixelated;
-
   font-size: 36px;
   -webkit-font-smoothing: none;
   text-align: center;
@@ -64,5 +84,32 @@
   &:disabled {
     cursor: not-allowed;
     color: rgba(255, 255, 255, 0.3);
+  }
+}
+
+/* Mobile layout */
+@media screen and (max-width: 400px) {
+  :host {
+    align-items: flex-start;
+  }
+
+  #game-container {
+    width: 100%;
+    max-height: 60vh;
+  }
+
+  .ui-buttons {
+    position: absolute;
+    bottom: 20px;
+    top: auto;
+    right: 50%;
+    transform: translateX(50%);
+    width: 90%;
+    max-width: 300px;
+  }
+
+  .button {
+    font-size: 24px;
+    padding: 4px;
   }
 }
