@@ -1,4 +1,4 @@
-import { Tile } from './dungeon-mystery';
+import { Tile } from '../dungeon-mystery';
 
 export const DmaNeighbor = {
     SOUTH: 0x01,

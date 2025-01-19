@@ -12,7 +12,7 @@ import {
     GenerationConstants,
     AdvancedGenerationSettings,
     MissionDestinationInfo,
-} from './dungeon-mystery';
+} from '../dungeon-mystery';
 
 export interface DungeonGenerationConfig {
     floorProperties?: FloorProperties;

@@ -1,4 +1,4 @@
-import { DungeonConfig } from './dungeon.config';
+import { DungeonConfig } from '../dungeon.config';
 import { Scene } from 'phaser';
 
 interface AnimationData {

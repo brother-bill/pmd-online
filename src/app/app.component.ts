@@ -1,9 +1,7 @@
 import { AfterViewInit, Component, ViewChild } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { PhaserGameComponent } from '../game/phaser-game.component';
-import { AppEvents, EventBus } from '../game/EventBus';
-import { MainMenu } from '../game/scenes/main-menu';
+import { PhaserGameComponent } from './core/components/phaser-game/phaser-game.component';
 
 @Component({
     standalone: true,
@@ -17,7 +15,5 @@ export class AppComponent implements AfterViewInit {
 
     @ViewChild(PhaserGameComponent) phaserRef!: PhaserGameComponent;
 
-    ngAfterViewInit() {
-        // EventBus.on(AppEvents.CURRENT_SCENE_READY, (scene: Phaser.Scene) => {});
-    }
+    ngAfterViewInit() {}
 }

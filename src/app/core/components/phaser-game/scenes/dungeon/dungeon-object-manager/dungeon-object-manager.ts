@@ -1,11 +1,11 @@
 // dungeon-object-manager.ts
 import { Scene } from 'phaser';
-import { DungeonConfig } from './dungeon.config';
+import { DungeonConfig } from '../dungeon.config';
 import {
     OBJECT_CONFIGS,
     ObjectConfig,
     ObjectFrameType,
-} from './types/dungeon-object-types';
+} from '../../../../../../types/dungeon-object-types';
 
 export interface DungeonObjectConfig {
     name: string;

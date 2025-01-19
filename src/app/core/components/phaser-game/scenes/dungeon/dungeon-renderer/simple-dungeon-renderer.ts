@@ -1,9 +1,9 @@
 import { Scene } from 'phaser';
-import { DungeonConfig } from './dungeon.config';
+import { DungeonConfig } from '../dungeon.config';
 import { DungeonTileset } from './dungeon-tileset';
 import { DungeonDataManager } from './dungeon-data-manager';
 import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
-import { TerrainType, Tile } from './dungeon-mystery';
+import { TerrainType, Tile } from '../dungeon-mystery';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;

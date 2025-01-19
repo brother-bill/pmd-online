@@ -1,6 +1,6 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../EventBus';
-import { UserService } from '../../app/core/services/user/user.service';
+import { AppEvents, EventBus } from '../../../services/event-bus/EventBus';
+import { UserService } from '../../../services/user/user.service';
 import { Subject } from 'rxjs';
 
 export class MainMenu extends Scene {

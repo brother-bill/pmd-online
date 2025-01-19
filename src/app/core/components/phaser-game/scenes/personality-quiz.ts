@@ -1,9 +1,8 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../EventBus';
-import { UserService } from '../../app/core/services/user/user.service';
+import { AppEvents, EventBus } from '../../../services/event-bus/EventBus';
 import { Subject } from 'rxjs';
 
-export class HubWorld extends Scene {
+export class PersonalityQuiz extends Scene {
     private readonly destroy$ = new Subject<void>();
 
     background!: GameObjects.Image;
@@ -11,19 +10,19 @@ export class HubWorld extends Scene {
     gameText!: Phaser.GameObjects.Text;
 
     constructor() {
-        super('HubWorld');
+        super('PersonalityQuiz');
     }
 
     preload() {
-        console.log('HubWorld preload');
+        console.log('PersonalityQuiz preload');
     }
 
     init() {
-        console.log('HubWorld init');
+        console.log('PersonalityQuiz init');
     }
 
     async create() {
-        console.log('HubWorld create');
+        console.log('PersonalityQuiz create');
         this.camera = this.cameras.main;
         this.camera.setBackgroundColor(0x00ff00);
 
@@ -51,12 +50,13 @@ export class HubWorld extends Scene {
     }
 
     destroy() {
-        console.log('HubWorld Destroy');
+        console.log('PersonalityQuiz Destroy');
         this.destroy$.next();
         this.destroy$.complete();
     }
 
     changeScene() {
-        this.scene.start('DungeonMenuUnleashed');
+        this.destroy();
+        this.scene.start('HubWorld');
     }
 }

@@ -1,11 +1,11 @@
 // dungeon-item-manager.ts
 import { Scene } from 'phaser';
-import { DungeonConfig } from './dungeon.config';
+import { DungeonConfig } from '../dungeon.config';
 import {
     ItemConfig,
     ITEM_CONFIGS,
     getItemTexturePath,
-} from './types/dungeon-item-types';
+} from '../../../../../../types/dungeon-item-types';
 
 export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;

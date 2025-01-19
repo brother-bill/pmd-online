@@ -10,15 +10,15 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
     DungeonGenerationResult,
     DungeonGenerator,
-} from '../../../../game/dungeon/dungeon-generator';
+} from '../../../core/components/phaser-game/scenes/dungeon/dungeon-generator/dungeon-generator';
 import {
     GenerationStepLevel,
     MajorGenerationType,
     MinorGenerationType,
     TerrainType,
-} from '../../../../game/dungeon/dungeon-mystery';
-import { GenerationStep } from '../../../../game/dungeon/dungeon-generator';
-import { AppEvents, EventBus } from '../../../../game/EventBus';
+} from '../../../core/components/phaser-game/scenes/dungeon/dungeon-mystery';
+import { GenerationStep } from '../../../core/components/phaser-game/scenes/dungeon/dungeon-generator/dungeon-generator';
+import { AppEvents, EventBus } from '../../../core/services/event-bus/EventBus';
 import { BehaviorSubject } from 'rxjs';
 
 interface Theme {

@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
-import { DungeonConfig } from './dungeon.config';
-import { DungeonDataManager } from './dungeon-data-manager';
+import { DungeonConfig } from '../dungeon.config';
+import { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 
 // First, let's add the necessary imports
 import {
@@ -21,7 +21,7 @@ import {
     share,
     takeUntil,
 } from 'rxjs/operators';
-import { TerrainType } from './dungeon-mystery';
+import { TerrainType } from '../dungeon-mystery';
 
 // Types for our movement system
 interface MovementInput {
