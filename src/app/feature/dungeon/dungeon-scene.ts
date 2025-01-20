@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../../../shared/events';
+import { AppEvents, EventBus } from '../../shared/events';
 import {
     DungeonGenerationResult,
     DungeonGenerator,
@@ -12,8 +12,8 @@ import { Observable, Subject } from 'rxjs';
 import { DungeonObjectManager } from './dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from './dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from './dungeon-state';
-import { DialogService } from '../../../../services/dialog/dialog.service';
-import { DialogDungeonGeneratorComponent } from '../../../../../feature/dungeon/dialog-dungeon-generator/dialog-dungeon-generator.component';
+import { DialogService } from '../../core/services/dialog/dialog.service';
+import { DialogDungeonGeneratorComponent } from './ui/dialog-dungeon-generator/dialog-dungeon-generator.component';
 
 // interface DungeonTilesetNames {
 //     [key: string]: string[];

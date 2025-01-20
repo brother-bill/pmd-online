@@ -7,12 +7,12 @@ import {
 } from '@angular/core';
 import { Boot } from './scenes/boot';
 import { Preloader } from './scenes/preloader';
-import { PersonalityQuiz } from './scenes/personality-quiz';
-import { DungeonScene } from './scenes/dungeon/dungeon-scene';
-import { HubWorld } from './scenes/hub-world';
+import { PersonalityQuizScene } from '../../../feature/personality-quiz/personality-quiz-scene';
+import { DungeonScene } from '../../../feature/dungeon/dungeon-scene';
+import { HubWorldScene } from '../../../feature/hub-world/hub-world-scene';
 
 import { UserService } from '../../services/user/user.service';
-import { MainMenu } from './scenes/main-menu';
+import { MainMenuScene } from '../../../feature/main-menu/main-menu-scene';
 import { CommonModule } from '@angular/common';
 import { UIOverlayComponent } from './ui-overlay/ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
@@ -54,8 +54,8 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         scene: [
             Boot,
             Preloader, // -> MainMenu
-            PersonalityQuiz,
-            HubWorld,
+            PersonalityQuizScene,
+            HubWorldScene,
         ],
         render: {
             pixelArt: true,
@@ -80,7 +80,7 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit() {
-        const mainMenuScene = new MainMenu(this.userService);
+        const mainMenuScene = new MainMenuScene(this.userService);
         const dungeonScene = new DungeonScene(this.dialogService);
         this.game = new Phaser.Game({ ...this.config });
         this.game.scene.add('MainMenu', mainMenuScene);

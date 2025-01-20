@@ -1,16 +1,17 @@
 import {
     ChangeDetectionStrategy,
+    ChangeDetectorRef,
     Component,
     OnDestroy,
     OnInit,
 } from '@angular/core';
 import Phaser from 'phaser';
 import { CommonModule } from '@angular/common';
-import { MainMenu } from '../../../core/components/phaser-game/scenes/main-menu';
+import { MainMenuScene } from '../main-menu-scene';
 import { SceneService } from '../../../core/services/scene/scene.service';
-import { PersonalityQuiz } from '../../../core/components/phaser-game/scenes/personality-quiz';
-import { HubWorld } from '../../../core/components/phaser-game/scenes/hub-world';
-import { DungeonScene } from '../../../core/components/phaser-game/scenes/dungeon/dungeon-scene';
+import { PersonalityQuizScene } from '../../personality-quiz/personality-quiz-scene';
+import { HubWorldScene } from '../../hub-world/hub-world-scene';
+import { DungeonScene } from '../../dungeon/dungeon-scene';
 import { BehaviorSubject, interval, Subject } from 'rxjs';
 import { filter, map, takeUntil } from 'rxjs/operators';
 
@@ -30,61 +31,39 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
         { label: 'Continue', action: () => this.changeScene() },
         { label: 'Settings', action: () => this.changeScene() },
     ];
-    private lastInputTime = 0;
-    private readonly INPUT_DELAY = 200; // ms between inputs
 
     // Add destroy$ for cleanup
     private destroy$ = new Subject<void>();
 
-    constructor(private sceneService: SceneService) {}
+    constructor(
+        private sceneService: SceneService,
+        private cdr: ChangeDetectorRef,
+    ) {}
 
     ngOnInit() {
         const scene = this.sceneService.getCurrentScene();
-        if (scene instanceof MainMenu) {
+        if (scene instanceof MainMenuScene) {
             const inputManager = scene.getInputManager();
-
-            // Check gamepad connection status less frequently
-            interval(1000)
-                .pipe(
-                    takeUntil(this.destroy$),
-                    map(() => inputManager.isGamepadAvailable()),
-                )
-                .subscribe(available => {
-                    this.gamepadConnected.next(available);
-                });
 
             // Handle input with throttling
             inputManager
                 .getUIState()
-                .pipe(
-                    takeUntil(this.destroy$),
-                    filter(() => {
-                        const now = Date.now();
-                        if (now - this.lastInputTime >= this.INPUT_DELAY) {
-                            this.lastInputTime = now;
-                            return true;
-                        }
-                        return false;
-                    }),
-                )
+                .pipe(takeUntil(this.destroy$))
                 .subscribe(state => {
-                    let stateChanged = false;
-
                     if (state.menuNavigation.up && this.selectedIndex > 0) {
                         this.selectedIndex--;
-                        stateChanged = true;
                     }
                     if (
                         state.menuNavigation.down &&
                         this.selectedIndex < this.options.length - 1
                     ) {
                         this.selectedIndex++;
-                        stateChanged = true;
                     }
                     if (state.menuNavigation.select) {
                         this.onSelect(this.selectedIndex);
-                        stateChanged = true;
                     }
+                    console.log('UI state:', state);
+                    this.cdr.markForCheck();
                 });
         }
     }
@@ -101,9 +80,9 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
     changeScene() {
         const scene = this.sceneService.getCurrentScene();
         if (
-            scene instanceof MainMenu ||
-            scene instanceof PersonalityQuiz ||
-            scene instanceof HubWorld ||
+            scene instanceof MainMenuScene ||
+            scene instanceof PersonalityQuizScene ||
+            scene instanceof HubWorldScene ||
             scene instanceof DungeonScene
         ) {
             scene.changeScene();

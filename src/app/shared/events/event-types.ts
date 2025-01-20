@@ -1,4 +1,4 @@
-import { DungeonGenerationResult } from '../../core/components/phaser-game/scenes/dungeon/dungeon-generator/dungeon-generator';
+import { DungeonGenerationResult } from '../../feature/dungeon/dungeon-generator/dungeon-generator';
 import Phaser from 'phaser';
 
 export const AppEvents = {

@@ -5,7 +5,7 @@ import {
     ItemConfig,
     ITEM_CONFIGS,
     getItemTexturePath,
-} from '../../../../../../types/dungeon-item-types';
+} from '../../../types/dungeon-item-types';
 
 export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;

@@ -1,8 +1,8 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../../shared/events';
+import { AppEvents, EventBus } from '../../shared/events';
 import { Subject } from 'rxjs';
 
-export class PersonalityQuiz extends Scene {
+export class PersonalityQuizScene extends Scene {
     private readonly destroy$ = new Subject<void>();
 
     background!: GameObjects.Image;

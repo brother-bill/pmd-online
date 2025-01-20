@@ -1,8 +1,8 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../../shared/events';
+import { AppEvents, EventBus } from '../../shared/events';
 import { Subject } from 'rxjs';
 
-export class HubWorld extends Scene {
+export class HubWorldScene extends Scene {
     private readonly destroy$ = new Subject<void>();
 
     background!: GameObjects.Image;
@@ -24,13 +24,13 @@ export class HubWorld extends Scene {
     async create() {
         console.log('HubWorld create');
         this.camera = this.cameras.main;
-        this.camera.setBackgroundColor(0x00ff00);
+        this.camera.setBackgroundColor(0xffffff);
 
         this.gameText = this.add
             .text(
                 this.cameras.main.centerX,
                 this.cameras.main.centerY,
-                'Make something fun!\nand share it with us:\nsupport@phaser.io',
+                'HUBWORLD',
                 {
                     fontFamily: 'Arial Black',
                     fontSize: 32,
@@ -53,7 +53,6 @@ export class HubWorld extends Scene {
     }
 
     changeScene() {
-        this.destroy();
         this.scene.start('DungeonScene');
     }
 }
