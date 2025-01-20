@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    OnDestroy,
+    OnInit,
+} from '@angular/core';
 import { Boot } from './scenes/boot';
 import { Preloader } from './scenes/preloader';
 import { PersonalityQuiz } from './scenes/personality-quiz';
@@ -15,6 +20,7 @@ import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FontLoaderService } from '../../services/font-loader/font-loader.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { InputManagerService } from '../../services/input-manager/input-manager';
 
 @Component({
     selector: 'app-phaser-game',
@@ -22,6 +28,7 @@ import { DialogService } from '../../services/dialog/dialog.service';
     styleUrls: ['./phaser-game.component.scss'],
     standalone: true,
     imports: [CommonModule, UIOverlayComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit, OnDestroy {
     //  Find out more information about the Game Config at:
@@ -63,6 +70,7 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         private sceneService: SceneService,
         private fontLoader: FontLoaderService,
         private dialogService: DialogService,
+        private inputManagerService: InputManagerService,
     ) {
         this.uiReady$ = combineLatest([
             this.sceneService.getSceneChanges(),

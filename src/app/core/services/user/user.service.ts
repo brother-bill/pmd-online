@@ -8,4 +8,8 @@ export class UserService {
     constructor() {
         this.name = 'Jill';
     }
+
+    hasPokemon() {
+        return false;
+    }
 }

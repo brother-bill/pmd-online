@@ -42,10 +42,7 @@ export class HubWorld extends Scene {
             )
             .setOrigin(0.5)
             .setDepth(100);
-        this.setupEventHandlers();
-    }
 
-    private setupEventHandlers() {
         EventBus.emit(AppEvents.CURRENT_SCENE_READY, this);
     }
 
@@ -56,6 +53,7 @@ export class HubWorld extends Scene {
     }
 
     changeScene() {
+        this.destroy();
         this.scene.start('DungeonScene');
     }
 }

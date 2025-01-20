@@ -1,4 +1,5 @@
 import {
+    ChangeDetectionStrategy,
     Component,
     ElementRef,
     OnDestroy,
@@ -25,6 +26,7 @@ import { FontLoaderService } from '../../../services/font-loader/font-loader.ser
     styleUrls: ['./ui-overlay.component.scss'],
     standalone: true,
     imports: [CommonModule, MainMenuUiOverlayComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UIOverlayComponent implements OnInit, OnDestroy {
     currentScene$: Observable<Phaser.Scene | undefined>;

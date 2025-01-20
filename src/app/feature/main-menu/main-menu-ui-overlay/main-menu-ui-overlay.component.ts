@@ -1,4 +1,9 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    OnDestroy,
+    OnInit,
+} from '@angular/core';
 import Phaser from 'phaser';
 import { CommonModule } from '@angular/common';
 import { MainMenu } from '../../../core/components/phaser-game/scenes/main-menu';
@@ -13,6 +18,7 @@ import { DungeonScene } from '../../../core/components/phaser-game/scenes/dungeo
     styleUrls: ['./main-menu-ui-overlay.component.scss'],
     standalone: true,
     imports: [CommonModule],
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
     constructor(private sceneService: SceneService) {}
