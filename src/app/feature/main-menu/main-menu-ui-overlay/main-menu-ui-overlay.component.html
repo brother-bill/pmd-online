@@ -1,9 +1,9 @@
 <div class="ui-buttons">
-    <button class="button" (click)="changeScene()">
-        Change Scene
+    <p>{{gamepadConnected | async}}</p>
+    <button *ngFor="let option of options; let i = index"
+            class="button"
+            [class.selected]="i === selectedIndex"
+            (click)="onSelect(i)">
+        {{ option.label }}
     </button>
-    <button class="button" (click)="changeScene()">
-        New Game/Continue
-    </button>
-    <button class="button" (click)="changeScene()">Settings</button>
 </div>

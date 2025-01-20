@@ -46,6 +46,11 @@
     cursor: not-allowed;
     color: rgba(255, 255, 255, 0.3);
   }
+
+  &.selected {
+    border-color: yellow;
+    box-shadow: 0 0 10px yellow;
+  }
 }
 
 /* Mobile layout */

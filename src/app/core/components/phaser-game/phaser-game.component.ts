@@ -20,7 +20,6 @@ import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FontLoaderService } from '../../services/font-loader/font-loader.service';
 import { DialogService } from '../../services/dialog/dialog.service';
-import { InputManagerService } from '../../services/input-manager/input-manager';
 
 @Component({
     selector: 'app-phaser-game',
@@ -48,6 +47,9 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
                 debug: true,
             },
         },
+        input: {
+            gamepad: true, // Add this to enable gamepad support
+        },
         backgroundColor: '#000000',
         scene: [
             Boot,
@@ -70,7 +72,6 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         private sceneService: SceneService,
         private fontLoader: FontLoaderService,
         private dialogService: DialogService,
-        private inputManagerService: InputManagerService,
     ) {
         this.uiReady$ = combineLatest([
             this.sceneService.getSceneChanges(),
