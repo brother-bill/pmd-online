@@ -18,7 +18,7 @@ import {
     TerrainType,
 } from '../../../core/components/phaser-game/scenes/dungeon/dungeon-mystery';
 import { GenerationStep } from '../../../core/components/phaser-game/scenes/dungeon/dungeon-generator/dungeon-generator';
-import { AppEvents, EventBus } from '../../../core/services/event-bus/EventBus';
+import { AppEvents, EventBus } from '../../../shared/events';
 import { BehaviorSubject } from 'rxjs';
 
 interface Theme {

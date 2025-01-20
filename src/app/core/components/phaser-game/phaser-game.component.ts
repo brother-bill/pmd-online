@@ -10,6 +10,11 @@ import { UserService } from '../../services/user/user.service';
 import { MainMenu } from './scenes/main-menu';
 import { CommonModule } from '@angular/common';
 import { UIOverlayComponent } from './ui-overlay/ui-overlay.component';
+import { SceneService } from '../../services/scene/scene.service';
+import { combineLatest, Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { FontLoaderService } from '../../services/font-loader/font-loader.service';
+import { DialogService } from '../../services/dialog/dialog.service';
 
 @Component({
     selector: 'app-phaser-game',
@@ -42,7 +47,6 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
             Preloader, // -> MainMenu
             PersonalityQuiz,
             HubWorld,
-            DungeonScene,
         ],
         render: {
             pixelArt: true,
@@ -52,15 +56,30 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     };
     game?: Phaser.Game;
 
-    constructor(private userService: UserService) {}
+    uiReady$: Observable<boolean | undefined>;
+
+    constructor(
+        private userService: UserService,
+        private sceneService: SceneService,
+        private fontLoader: FontLoaderService,
+        private dialogService: DialogService,
+    ) {
+        this.uiReady$ = combineLatest([
+            this.sceneService.getSceneChanges(),
+            this.fontLoader.getFontLoaded(),
+        ]).pipe(map(([scene, fontLoaded]) => scene && fontLoaded));
+    }
 
     ngOnInit() {
-        this.game = new Phaser.Game({ ...this.config });
         const mainMenuScene = new MainMenu(this.userService);
+        const dungeonScene = new DungeonScene(this.dialogService);
+        this.game = new Phaser.Game({ ...this.config });
         this.game.scene.add('MainMenu', mainMenuScene);
+        this.game.scene.add('DungeonScene', dungeonScene);
     }
 
     ngOnDestroy() {
         this.game?.destroy(true);
+        this.sceneService.stopListening();
     }
 }

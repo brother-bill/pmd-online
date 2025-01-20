@@ -1,11 +1,14 @@
-<div class="ui-overlay">
-    <div class="ui-buttons">
-        <button class="button" (click)="changeScene()">
-            Change Scene
-        </button>
-        <button class="button" (click)="changeScene()">
-            New Game/Continue
-        </button>
-        <button class="button" (click)="changeScene()">Settings</button>
-    </div>
-</div>
+<ng-container [ngSwitch]="(currentScene$ | async)?.scene?.key">
+    <app-main-menu-ui-overlay *ngSwitchCase="'MainMenu'">
+    </app-main-menu-ui-overlay>
+
+    <!-- Add other scene overlays here -->
+    <!-- <app-hub-world-overlay *ngSwitchCase="'HubWorld'">
+    </app-hub-world-overlay> -->
+
+    <!-- Optional: Default case -->
+     <div *ngSwitchDefault style="color: red;">
+         <app-main-menu-ui-overlay>
+         </app-main-menu-ui-overlay>
+     </div>
+</ng-container>

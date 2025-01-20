@@ -1,4 +1,8 @@
 .ui-overlay {
+
+}
+
+:host {
   position: absolute;
   top: 0;
   left: 0;
@@ -6,40 +10,6 @@
   bottom: 0;
   pointer-events: none;
   z-index: 2;
-}
-
-.ui-buttons {
-  pointer-events: auto;
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 250px;
-
-  border: 8px solid transparent;
-  border-image: url('/assets/ui/menu-border/MenuBorder-0.png') 8;
-  image-rendering: pixelated;
-  //padding: 8px;  /* Add padding inside the border */
-  //background: rgba(0, 0, 0, 0.5);  /* Optional: semi-transparent background */
-}
-
-.button {
-  width: 100%;
-  padding: 8px;
-  background: transparent;
-  color: white;
-  cursor: pointer;
-  font-family: 'Pokemon-MD', sans-serif;
-  border: 0 solid transparent;
-  //border-image: url('/assets/ui/menu-border/MenuBorder-13.png') 8;
-  image-rendering: pixelated;
-  font-size: 36px;
-  -webkit-font-smoothing: none;
-  text-align: center;
-
-  &:disabled {
-    cursor: not-allowed;
-    color: rgba(255, 255, 255, 0.3);
-  }
 }
 
 /* Mobile layout */
@@ -51,20 +21,5 @@
   #game-container {
     width: 100%;
     max-height: 60vh;
-  }
-
-  .ui-buttons {
-    position: absolute;
-    bottom: 20px;
-    top: auto;
-    right: 50%;
-    transform: translateX(50%);
-    width: 90%;
-    max-width: 300px;
-  }
-
-  .button {
-    font-size: 24px;
-    padding: 4px;
   }
 }

@@ -1,6 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../services/event-bus/EventBus';
-import { UserService } from '../../../services/user/user.service';
+import { AppEvents, EventBus } from '../../../../shared/events';
 import { Subject } from 'rxjs';
 
 export class HubWorld extends Scene {
@@ -57,6 +56,6 @@ export class HubWorld extends Scene {
     }
 
     changeScene() {
-        this.scene.start('DungeonMenuUnleashed');
+        this.scene.start('DungeonScene');
     }
 }

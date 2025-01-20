@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../services/event-bus/EventBus';
+import { AppEvents, EventBus } from '../../../../shared/events';
 import { Subject } from 'rxjs';
 
 export class PersonalityQuiz extends Scene {

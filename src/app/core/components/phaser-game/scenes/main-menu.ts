@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../services/event-bus/EventBus';
+import { AppEvents, EventBus } from '../../../../shared/events';
 import { UserService } from '../../../services/user/user.service';
 import { Subject } from 'rxjs';
 
@@ -8,6 +8,7 @@ export class MainMenu extends Scene {
     private readonly destroy$ = new Subject<void>();
 
     constructor(private userService: UserService) {
+        console.log('MainMenu Constructor');
         super('MainMenu');
     }
 

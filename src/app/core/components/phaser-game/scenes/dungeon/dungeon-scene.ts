@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../../../services/event-bus/EventBus';
+import { AppEvents, EventBus } from '../../../../../shared/events';
 import {
     DungeonGenerationResult,
     DungeonGenerator,
@@ -12,6 +12,8 @@ import { Observable, Subject } from 'rxjs';
 import { DungeonObjectManager } from './dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from './dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from './dungeon-state';
+import { DialogService } from '../../../../services/dialog/dialog.service';
+import { DialogDungeonGeneratorComponent } from '../../../../../feature/dungeon/dialog-dungeon-generator/dialog-dungeon-generator.component';
 
 // interface DungeonTilesetNames {
 //     [key: string]: string[];
@@ -32,8 +34,8 @@ export class DungeonScene extends Scene {
 
     private readonly destroy$ = new Subject<void>();
 
-    constructor() {
-        super('DungeonMenuUnleashed');
+    constructor(private dialogService: DialogService) {
+        super('DungeonScene');
     }
 
     preload() {
@@ -186,8 +188,8 @@ export class DungeonScene extends Scene {
     private setupEventHandlers() {
         // ESC to open dungeon dialog
         this.input.keyboard?.on('keydown-ESC', () => {
-            EventBus.emit(AppEvents.OPEN_DUNGEON_DIALOG, {
-                dungeon: this.dungeonGenerationResult,
+            this.dialogService.open(DialogDungeonGeneratorComponent, {
+                data: { dungeon: this.dungeonGenerationResult },
             });
         });
 
