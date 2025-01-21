@@ -294,50 +294,6 @@ export class DungeonPlayer {
         this.sprite.on('animationcomplete', this.onAnimationComplete, this);
     }
 
-    private update(time: number, delta: number) {
-        if (!this.cursors) return;
-
-        if (this.isAttacking) {
-            this.updateAttackAnimation();
-        } else if (this.isMoving) {
-            this.updateMovement(delta);
-        } else {
-            // If not moving, check user input
-            const { dx, dy } = this.readInput();
-            if (dx !== 0 || dy !== 0) {
-                this.updateDirection(dx, dy);
-                if (
-                    this.canMoveToWithDiagonalChecks(
-                        this.currentGridPosition.x,
-                        this.currentGridPosition.y,
-                        dx,
-                        dy,
-                    )
-                ) {
-                    this.startMovement(dx, dy);
-                    this.startWalkAnimation();
-                } else {
-                    this.setIdleFrame();
-                }
-            } else {
-                // Idle
-                this.setIdleFrame();
-            }
-        }
-
-        // Attack input check
-        if (
-            this.spaceKey &&
-            Phaser.Input.Keyboard.JustDown(this.spaceKey) &&
-            !this.isAttacking
-        ) {
-            this.isAttacking = true;
-            this.startAttackAnimation();
-        }
-
-        this.drawOffsetPoints();
-    }
-
     private readInput() {
         let dx = 0;
         let dy = 0;
@@ -510,8 +466,8 @@ export class DungeonPlayer {
         // We do *not* let you pass if either orth side is type 1 (wall).
         // We DO allow you to pass if the orth side is type 0 (lava),
         // as long as the diagonal tile is actually standable (type≥2 or a tile that is lava but we can stand on, if you override).
-        const canOrthX = this.canStandOn(sx + dx, sy); // horizontally
-        const canOrthY = this.canStandOn(sx, sy + dy); // vertically
+        // const canOrthX = this.canStandOn(sx + dx, sy); // horizontally
+        // const canOrthY = this.canStandOn(sx, sy + dy); // vertically
 
         // If EITHER orth side is a wall => block diagonal
         // i.e. canStandOn(...) would be false if it's type=1.
@@ -589,24 +545,6 @@ export class DungeonPlayer {
         };
         this.isMoving = true;
         this.hasArrivedAtTile = false;
-    }
-
-    private completeMovement(targetWorldX: number, targetWorldY: number) {
-        if (!this.targetGridPosition) return;
-
-        // Update grid position
-        this.currentGridPosition = { ...this.targetGridPosition };
-        this.targetGridPosition = null;
-        this.isMoving = false;
-
-        // Check for next move
-        const nextMove = this.getNextMove();
-        if (nextMove) {
-            this.startMovement(
-                nextMove.x - this.currentGridPosition.x,
-                nextMove.y - this.currentGridPosition.y,
-            );
-        }
     }
 
     private setupAnimations() {
@@ -945,10 +883,5 @@ export class DungeonPlayer {
         if (this.shadow?.scene) {
             this.shadow.destroy();
         }
-
-        // this.scene.events.off('update', this.update, this);
-
-        // this.sprite.destroy();
-        // this.shadow.destroy();
     }
 }

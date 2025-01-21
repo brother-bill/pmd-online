@@ -49,7 +49,7 @@ export class DungeonTileset {
                 /tileset_([a-zA-Z0-9_]+)_frame\d+_(\d+)\.(\d+)_(\w+)_(\d+)$/,
             );
             if (animMatch) {
-                const [_, variant, sequence, duration, section, index] =
+                const [_, variant, _sequence, duration, section, index] =
                     animMatch;
                 const animKey = `${variant}_${section}_${index}`;
 
