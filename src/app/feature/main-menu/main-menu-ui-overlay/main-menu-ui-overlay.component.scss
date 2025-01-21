@@ -1,76 +1,76 @@
 .ui-buttons {
-  pointer-events: auto;
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 250px;
+    pointer-events: auto;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 250px;
 
-  /* The 8px "slice" from your border image */
-  border: 8px solid transparent;
-  border-image: url('/assets/ui/menu-border/MenuBorder-0.png') 8;
-  image-rendering: pixelated;
+    /* The 8px "slice" from your border image */
+    border: 8px solid transparent;
+    border-image: url('/assets/ui/menu-border/MenuBorder-0.png') 8;
+    image-rendering: pixelated;
 
-  /* If you want a semi-transparent navy background */
-  background: rgba(3, 14, 89, 0.5);
+    /* If you want a semi-transparent navy background */
+    background: rgba(3, 14, 89, 0.5);
 
-  /* Give the container rounded corners */
-  border-radius: 12px; /* or whatever radius you want */
+    /* Give the container rounded corners */
+    border-radius: 12px; /* or whatever radius you want */
 
-  /* Make the background respect the border’s rounded corners */
-  //background-clip: padding-box;
-  /*
+    /* Make the background respect the border’s rounded corners */
+    //background-clip: padding-box;
+    /*
      Alternatively:
        background-clip: content-box;
      ...depending on whether you want the background behind the padding or not.
   */
 
-  /* Often you’ll also want overflow: hidden to ensure any content follows the curve */
-  overflow: hidden;
+    /* Often you’ll also want overflow: hidden to ensure any content follows the curve */
+    overflow: hidden;
 }
 
 .button {
-  width: 100%;
-  padding: 8px;
-  background: transparent;
-  color: white;
-  cursor: pointer;
-  font-family: 'Pokemon-MD', sans-serif;
-  border: 0 solid transparent;
-  //border-image: url('/assets/ui/menu-border/MenuBorder-13.png') 8;
-  image-rendering: pixelated;
-  font-size: 36px;
-  -webkit-font-smoothing: none;
-  text-align: center;
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+    font-family: 'Pokemon-MD', sans-serif;
+    border: 0 solid transparent;
+    //border-image: url('/assets/ui/menu-border/MenuBorder-13.png') 8;
+    image-rendering: pixelated;
+    font-size: 36px;
+    -webkit-font-smoothing: none;
+    text-align: center;
 
-  &:disabled {
-    cursor: not-allowed;
-    color: rgba(255, 255, 255, 0.3);
-  }
+    &:disabled {
+        cursor: not-allowed;
+        color: rgba(255, 255, 255, 0.3);
+    }
 
-  &.selected {
-    border-color: yellow;
-    box-shadow: 0 0 10px yellow;
-  }
+    &.selected {
+        border-color: yellow;
+        box-shadow: 0 0 10px yellow;
+    }
 }
 
 /* Mobile layout */
 @media screen and (max-width: 400px) {
-  :host {
-    align-items: flex-start;
-  }
+    :host {
+        align-items: flex-start;
+    }
 
-  .ui-buttons {
-    position: absolute;
-    bottom: 20px;
-    top: auto;
-    right: 50%;
-    transform: translateX(50%);
-    width: 90%;
-    max-width: 300px;
-  }
+    .ui-buttons {
+        position: absolute;
+        bottom: 20px;
+        top: auto;
+        right: 50%;
+        transform: translateX(50%);
+        width: 90%;
+        max-width: 300px;
+    }
 
-  .button {
-    font-size: 24px;
-    padding: 4px;
-  }
+    .button {
+        font-size: 24px;
+        padding: 4px;
+    }
 }

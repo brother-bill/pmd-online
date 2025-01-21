@@ -1,55 +1,55 @@
 :host {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  background-color: #1a1a2e;
-  overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background-color: #1a1a2e;
+    overflow: hidden;
 }
 
 #game-container {
-  position: relative; /* Positioning context for the canvas and overlay */
-  aspect-ratio: 16 / 9;
-  width: auto;
-  height: auto;
-  display: flex; /* This ensures no extra space */
-  justify-content: center;
-  align-items: center;
+    position: relative; /* Positioning context for the canvas and overlay */
+    aspect-ratio: 16 / 9;
+    width: auto;
+    height: auto;
+    display: flex; /* This ensures no extra space */
+    justify-content: center;
+    align-items: center;
 }
 
 #game-container canvas {
-  display: block; /* Removes any default spacing */
-  max-width: 1920px;
-  max-height: 1080px;
-  width: 100%;
-  height: 100%;
+    display: block; /* Removes any default spacing */
+    max-width: 1920px;
+    max-height: 1080px;
+    width: 100%;
+    height: 100%;
 }
 
 /* When width is constrained */
 @media (max-aspect-ratio: 16/9) {
-  #game-container {
-    width: 100%;
-    height: auto;
-  }
+    #game-container {
+        width: 100%;
+        height: auto;
+    }
 }
 
 /* When height is constrained */
 @media (min-aspect-ratio: 16/9) {
-  #game-container {
-    width: auto;
-    height: 100%;
-  }
+    #game-container {
+        width: auto;
+        height: 100%;
+    }
 }
 
 /* Mobile layout */
 @media screen and (max-width: 400px) {
-  :host {
-    align-items: flex-start;
-  }
+    :host {
+        align-items: flex-start;
+    }
 
-  #game-container {
-    width: 100%;
-    max-height: 60vh;
-  }
+    #game-container {
+        width: 100%;
+        max-height: 60vh;
+    }
 }

@@ -4,10 +4,10 @@
         <div class="button-group">
             <button (click)="generateNewDungeon()">Generate New Dungeon</button>
             <button (click)="showCellBoundary = !showCellBoundary">
-                {{showCellBoundary ? 'Hide' : 'Show'}} Grid
+                {{ showCellBoundary ? 'Hide' : 'Show' }} Grid
             </button>
             <button (click)="showEntities = !showEntities">
-                {{showEntities ? 'Hide' : 'Show'}} Entities
+                {{ showEntities ? 'Hide' : 'Show' }} Entities
             </button>
             <button (click)="zoomIn()" [disabled]="cellSize >= 3">+</button>
             <button (click)="zoomOut()" [disabled]="cellSize <= 0.5">-</button>
@@ -17,22 +17,41 @@
     <div class="main-content">
         <div class="grid-wrapper">
             <div class="grid-container">
-                <div class="grid" *ngIf="(loading$ | async) === false; else loading;">
-                    <div class="grid-column"
-                         *ngFor="let column of displayData; let x = index; trackBy: trackByColumn">
-                        <div class="grid-cell"
-                             *ngFor="let tile of column; let y = index; trackBy: trackByCell"
-                             [style.width.vmin]="cellSize"
-                             [style.height.vmin]="cellSize"
-                             [style.background-color]="showCellBoundary && tile.isCellBoundary ?
-                                           theme.dungeon.grid_cell_border : tile.tileColor">
-                            <div class="coordinates" [style.font-size.px]="(cellSize + 1)* 3.5">
-                                {{x}},{{y}}
+                <div
+                    class="grid"
+                    *ngIf="(loading$ | async) === false; else loading">
+                    <div
+                        class="grid-column"
+                        *ngFor="
+                            let column of displayData;
+                            let x = index;
+                            trackBy: trackByColumn
+                        ">
+                        <div
+                            class="grid-cell"
+                            *ngFor="
+                                let tile of column;
+                                let y = index;
+                                trackBy: trackByCell
+                            "
+                            [style.width.vmin]="cellSize"
+                            [style.height.vmin]="cellSize"
+                            [style.background-color]="
+                                showCellBoundary && tile.isCellBoundary
+                                    ? theme.dungeon.grid_cell_border
+                                    : tile.tileColor
+                            ">
+                            <div
+                                class="coordinates"
+                                [style.font-size.px]="(cellSize + 1) * 3.5">
+                                {{ x }},{{ y }}
                             </div>
-                            <div class="entity"
-                                 *ngIf="showEntities && tile.hasEntity"
-                                 [style.background-color]="tile.entityColor">
-                            </div>
+                            <div
+                                class="entity"
+                                *ngIf="showEntities && tile.hasEntity"
+                                [style.background-color]="
+                                    tile.entityColor
+                                "></div>
                         </div>
                     </div>
                 </div>
@@ -43,33 +62,49 @@
         </div>
 
         <div class="controls">
-            <div class="step-selector" *ngIf="(loading$ | async) === false;">
+            <div class="step-selector" *ngIf="(loading$ | async) === false">
                 <label>Generation Step:</label>
-                <select [(ngModel)]="currentMapIndex"
-                        (ngModelChange)="setCurrentMapIndex($event)">
-                    <option *ngFor="let event of dungeonResult.generationSteps; let i = index"
-                            [value]="i">
-                        Step {{i + 1}}: {{getEventText(event)}}
+                <select
+                    [(ngModel)]="currentMapIndex"
+                    (ngModelChange)="setCurrentMapIndex($event)">
+                    <option
+                        *ngFor="
+                            let event of dungeonResult.generationSteps;
+                            let i = index
+                        "
+                        [value]="i">
+                        Step {{ i + 1 }}: {{ getEventText(event) }}
                     </option>
                 </select>
                 <div class="step-buttons">
-                    <button [disabled]="currentMapIndex <= 0"
-                            (click)="setCurrentMapIndex(currentMapIndex - 1)">←</button>
-                    <button [disabled]="currentMapIndex >= dungeonResult.generationSteps.length - 1"
-                            (click)="setCurrentMapIndex(currentMapIndex + 1)">→</button>
+                    <button
+                        [disabled]="currentMapIndex <= 0"
+                        (click)="setCurrentMapIndex(currentMapIndex - 1)">
+                        ←
+                    </button>
+                    <button
+                        [disabled]="
+                            currentMapIndex >=
+                            dungeonResult.generationSteps.length - 1
+                        "
+                        (click)="setCurrentMapIndex(currentMapIndex + 1)">
+                        →
+                    </button>
                 </div>
             </div>
         </div>
 
         <div class="legend">
             <div class="legend-item" *ngFor="let item of legendItems">
-                <div class="legend-square" [style.background-color]="item.color">
-                    <div class="legend-entity"
-                         *ngIf="item.hasEntity"
-                         [style.background-color]="item.entityColor">
-                    </div>
+                <div
+                    class="legend-square"
+                    [style.background-color]="item.color">
+                    <div
+                        class="legend-entity"
+                        *ngIf="item.hasEntity"
+                        [style.background-color]="item.entityColor"></div>
                 </div>
-                <span>{{item.label}}</span>
+                <span>{{ item.label }}</span>
             </div>
         </div>
     </div>

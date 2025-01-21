@@ -1,8 +1,9 @@
 <div class="ui-buttons">
-    <button class="button"
-            *ngFor="let item of menuItems; let i = index"
-            [class.selected]="i === selectedIndex"
-            (click)="onItemClick(i)">
-      {{ item }}
+    <button
+        class="button"
+        *ngFor="let item of menuItems; let i = index"
+        [class.selected]="i === selectedIndex"
+        (click)="onItemClick(i)">
+        {{ item }}
     </button>
 </div>

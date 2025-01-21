@@ -33,14 +33,16 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         // Listen for menu selection changes from the scene
-        EventBus.on(AppEvents.MENU_SELECTION_CHANGED, this.onSelectionChangedHandler);
-
+        EventBus.on(
+            AppEvents.MENU_SELECTION_CHANGED,
+            this.onSelectionChangedHandler,
+        );
     }
 
     private onSelectionChangedHandler = (index: number) => {
         this.selectedIndex = index;
         this.cdr.markForCheck();
-    }
+    };
 
     onItemClick(index: number) {
         this.selectedIndex = index;
@@ -48,7 +50,10 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy() {
-        EventBus.off(AppEvents.MENU_SELECTION_CHANGED, this.onSelectionChangedHandler);
+        EventBus.off(
+            AppEvents.MENU_SELECTION_CHANGED,
+            this.onSelectionChangedHandler,
+        );
         this.destroy$.next();
         this.destroy$.complete();
     }

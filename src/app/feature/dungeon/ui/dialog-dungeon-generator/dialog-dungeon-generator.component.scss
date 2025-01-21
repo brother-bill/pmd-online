@@ -1,163 +1,163 @@
 :host {
-  width: 100vw;
-  height: 100vh;
-  display: block;
-  background: #fff;
-  border-radius: 8px;
-  padding: 16px;
-  overflow: hidden;
-
-  .dialog-container {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 1.5rem;
-    background-color: #291d30;
-    color: white;
-    overflow: hidden;
-  }
-
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1rem;
-
-    h2 {
-      font-size: 1.5rem;
-      margin: 0;
-    }
-
-    .button-group {
-      display: flex;
-      gap: 0.5rem;
-    }
-  }
-
-  .main-content {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    overflow: hidden;
-    min-height: 0;
-  }
-
-  .grid-wrapper {
-    flex: 1;
-    min-height: 0;
-    padding: 1rem;
-    background: rgba(0, 0, 0, 0.2);
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    background: #fff;
     border-radius: 8px;
-    margin: 1rem 0;
-  }
+    padding: 16px;
+    overflow: hidden;
 
-  .grid-container {
-    height: 100%;
-    overflow: auto;
-    padding: 1rem;
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 4px;
-  }
-
-  .grid {
-    display: grid;
-    // todo-bt hardcoded
-    grid-template-columns: repeat(136, min-content);
-    grid-auto-columns: min-content;
-    padding: 1rem;
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 4px;
-  }
-
-  .grid-column {
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .grid-cell {
-    list-style: none;
-    margin: 1px;
-    position: relative;
-
-    .coordinates {
-      position: absolute;
-      font-size: 6px;
-      color: rgba(255, 255, 255, 0.5);
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    .entity {
-      position: absolute;
-      inset: 0;
-      border: 1px solid var(--background);
-      border-radius: 10px;
-    }
-  }
-
-  .controls {
-    margin: 1rem 0;
-
-    .step-selector {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-
-      select {
-        flex: 1;
-        padding: 0.5rem;
-        background: #4f3a4c;
-        color: white;
-        border: 1px solid #63556b;
-        border-radius: 4px;
-      }
-
-      .step-buttons {
+    .dialog-container {
         display: flex;
-        gap: 0.5rem;
-      }
-    }
-  }
-
-  .legend {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 1rem;
-    padding: 1rem;
-    background: #4f3a4c;
-    border-radius: 4px;
-
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-
-      .legend-square {
-        width: 1.75vmin;
-        height: 1.75vmin;
-        border: 1px solid white;
-      }
-    }
-  }
-
-  button {
-    padding: 0.5rem 1rem;
-    background: #c718a1;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    font-weight: bold;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: #ed66d0;
+        flex-direction: column;
+        height: 100%;
+        padding: 1.5rem;
+        background-color: #291d30;
+        color: white;
+        overflow: hidden;
     }
 
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+
+        h2 {
+            font-size: 1.5rem;
+            margin: 0;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 0.5rem;
+        }
     }
-  }
+
+    .main-content {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        overflow: hidden;
+        min-height: 0;
+    }
+
+    .grid-wrapper {
+        flex: 1;
+        min-height: 0;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 8px;
+        margin: 1rem 0;
+    }
+
+    .grid-container {
+        height: 100%;
+        overflow: auto;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.1);
+        border-radius: 4px;
+    }
+
+    .grid {
+        display: grid;
+        // todo-bt hardcoded
+        grid-template-columns: repeat(136, min-content);
+        grid-auto-columns: min-content;
+        padding: 1rem;
+        background: rgba(0, 0, 0, 0.1);
+        border-radius: 4px;
+    }
+
+    .grid-column {
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .grid-cell {
+        list-style: none;
+        margin: 1px;
+        position: relative;
+
+        .coordinates {
+            position: absolute;
+            font-size: 6px;
+            color: rgba(255, 255, 255, 0.5);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .entity {
+            position: absolute;
+            inset: 0;
+            border: 1px solid var(--background);
+            border-radius: 10px;
+        }
+    }
+
+    .controls {
+        margin: 1rem 0;
+
+        .step-selector {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+
+            select {
+                flex: 1;
+                padding: 0.5rem;
+                background: #4f3a4c;
+                color: white;
+                border: 1px solid #63556b;
+                border-radius: 4px;
+            }
+
+            .step-buttons {
+                display: flex;
+                gap: 0.5rem;
+            }
+        }
+    }
+
+    .legend {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 1rem;
+        padding: 1rem;
+        background: #4f3a4c;
+        border-radius: 4px;
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            .legend-square {
+                width: 1.75vmin;
+                height: 1.75vmin;
+                border: 1px solid white;
+            }
+        }
+    }
+
+    button {
+        padding: 0.5rem 1rem;
+        background: #c718a1;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        font-weight: bold;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            background: #ed66d0;
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
 }

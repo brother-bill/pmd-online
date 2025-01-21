@@ -1,25 +1,24 @@
 .ui-overlay {
-
 }
 
 :host {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 2;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 2;
 }
 
 /* Mobile layout */
 @media screen and (max-width: 400px) {
-  :host {
-    align-items: flex-start;
-  }
+    :host {
+        align-items: flex-start;
+    }
 
-  #game-container {
-    width: 100%;
-    max-height: 60vh;
-  }
+    #game-container {
+        width: 100%;
+        max-height: 60vh;
+    }
 }

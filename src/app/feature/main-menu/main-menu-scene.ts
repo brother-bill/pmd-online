@@ -2,17 +2,20 @@ import { Scene } from 'phaser';
 import { AppEvents, EventBus } from '../../shared/events';
 import { UserService } from '../../core/services/user/user.service';
 import { Subject, Subscription } from 'rxjs';
-import { DEADZONE, InputManager } from '../../shared/input-manager/input-manager';
+import {
+    DEADZONE,
+    InputManager,
+} from '../../shared/input-manager/input-manager';
 
 export class MainMenuScene extends Scene {
     private readonly destroy$ = new Subject<void>();
     private inputManager: InputManager;
     private selectedIndex = 0;
     private inputSubscription?: Subscription;
-    private canMoveButtons = true;  // For d-pad/keyboard
+    private canMoveButtons = true; // For d-pad/keyboard
     // Track the current hold state of the axis
-    private readonly HELD_DELAY = 300;     // Wait 300 ms after first press before repeating
-    private readonly HELD_REPEAT = 150;    // Then repeat every 150 ms
+    private readonly HELD_DELAY = 300; // Wait 300 ms after first press before repeating
+    private readonly HELD_REPEAT = 150; // Then repeat every 150 ms
     private readonly AXIS_THRESHOLD = 0.2; // Must push beyond ±0.3 to count as up/down
 
     private isHoldingDirection = false;
@@ -24,7 +27,6 @@ export class MainMenuScene extends Scene {
 
     // Store the event handler reference
     private menuItemSelectedHandler: (index: number) => void;
-
 
     constructor(private userService: UserService) {
         super('MainMenu');
@@ -53,53 +55,56 @@ export class MainMenuScene extends Scene {
         this.inputSubscription = new Subscription();
 
         this.inputSubscription.add(
-          this.inputManager.getButtonEvents().subscribe(event => {
-              if (event.type === 'down') {
-                  switch (event.action) {
-                      case 'menuUp':
-                          if (this.canMoveButtons) {
-                              this.navigateMenu(-1);
-                              this.canMoveButtons = false;
-                          }
-                          break;
-                      case 'menuDown':
-                          if (this.canMoveButtons) {
-                              this.navigateMenu(1);
-                              this.canMoveButtons = false;
-                          }
-                          break;
-                      case 'select':
-                          this.handleMenuSelection();
-                          break;
-                  }
-              } else if (event.type === 'up') {
-                  // Reset button movement flags on release
-                  if (event.action === 'menuUp' || event.action === 'menuDown') {
-                      this.canMoveButtons = true;
-                  }
-              }
-          })
+            this.inputManager.getButtonEvents().subscribe(event => {
+                if (event.type === 'down') {
+                    switch (event.action) {
+                        case 'menuUp':
+                            if (this.canMoveButtons) {
+                                this.navigateMenu(-1);
+                                this.canMoveButtons = false;
+                            }
+                            break;
+                        case 'menuDown':
+                            if (this.canMoveButtons) {
+                                this.navigateMenu(1);
+                                this.canMoveButtons = false;
+                            }
+                            break;
+                        case 'select':
+                            this.handleMenuSelection();
+                            break;
+                    }
+                } else if (event.type === 'up') {
+                    // Reset button movement flags on release
+                    if (
+                        event.action === 'menuUp' ||
+                        event.action === 'menuDown'
+                    ) {
+                        this.canMoveButtons = true;
+                    }
+                }
+            }),
         );
 
         // Handle analog stick movement
         this.inputSubscription.add(
-          this.inputManager.getAnalogState().subscribe(state => {
-              // Always update our class property with the *latest* y-axis
-              this.lastY = state.leftStick.y;
-              console.log('lastY', this.lastY);
+            this.inputManager.getAnalogState().subscribe(state => {
+                // Always update our class property with the *latest* y-axis
+                this.lastY = state.leftStick.y;
+                console.log('lastY', this.lastY);
 
-              // Then check if we're outside ±threshold
-              if (this.lastY >= this.AXIS_THRESHOLD) {
-                  // We're in "down" zone
-                  this.handleAxisHeld(+1);
-              } else if (this.lastY <= -this.AXIS_THRESHOLD) {
-                  // We're in "up" zone
-                  this.handleAxisHeld(-1);
-              } else {
-                  // We are within the dead zone
-                  this.clearHold();
-              }
-          })
+                // Then check if we're outside ±threshold
+                if (this.lastY >= this.AXIS_THRESHOLD) {
+                    // We're in "down" zone
+                    this.handleAxisHeld(+1);
+                } else if (this.lastY <= -this.AXIS_THRESHOLD) {
+                    // We're in "up" zone
+                    this.handleAxisHeld(-1);
+                } else {
+                    // We are within the dead zone
+                    this.clearHold();
+                }
+            }),
         );
 
         this.add.image(
@@ -166,29 +171,29 @@ export class MainMenuScene extends Scene {
         this.inputManager.registerAction('menuUp', {
             keyboard: ['UP', 'W'],
             gamepad: {
-                buttons: [12]
-            }
+                buttons: [12],
+            },
         });
 
         this.inputManager.registerAction('menuDown', {
             keyboard: ['DOWN', 'S'],
             gamepad: {
-                buttons: [13]
-            }
+                buttons: [13],
+            },
         });
 
         this.inputManager.registerAction('select', {
             keyboard: ['ENTER', 'SPACE'],
             gamepad: {
-                buttons: [0]
-            }
+                buttons: [0],
+            },
         });
     }
 
-
     private navigateMenu(direction: number): void {
         const menuLength = 3;
-        this.selectedIndex = (this.selectedIndex + direction + menuLength) % menuLength;
+        this.selectedIndex =
+            (this.selectedIndex + direction + menuLength) % menuLength;
         EventBus.emit(AppEvents.MENU_SELECTION_CHANGED, this.selectedIndex);
     }
 
@@ -197,7 +202,10 @@ export class MainMenuScene extends Scene {
     }
 
     destroy() {
-        EventBus.off(AppEvents.MENU_ITEM_SELECTED, this.menuItemSelectedHandler);
+        EventBus.off(
+            AppEvents.MENU_ITEM_SELECTED,
+            this.menuItemSelectedHandler,
+        );
         this.inputSubscription?.unsubscribe();
         this.destroy$.next();
         this.destroy$.complete();
