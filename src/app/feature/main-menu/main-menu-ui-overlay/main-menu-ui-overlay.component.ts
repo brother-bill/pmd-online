@@ -14,6 +14,7 @@ import { HubWorldScene } from '../../hub-world/hub-world-scene';
 import { DungeonScene } from '../../dungeon/dungeon-scene';
 import { BehaviorSubject, interval, Subject } from 'rxjs';
 import { filter, map, takeUntil } from 'rxjs/operators';
+import { AppEvents, EventBus } from '../../../shared/events';
 
 @Component({
     selector: 'app-main-menu-ui-overlay',
@@ -24,68 +25,43 @@ import { filter, map, takeUntil } from 'rxjs/operators';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
-    selectedIndex = 0;
-    gamepadConnected = new BehaviorSubject(false);
-    options = [
-        { label: 'New Game', action: () => this.changeScene() },
-        { label: 'Continue', action: () => this.changeScene() },
-        { label: 'Settings', action: () => this.changeScene() },
-    ];
-
-    // Add destroy$ for cleanup
     private destroy$ = new Subject<void>();
+    menuItems = ['New Game', 'Continue', 'Settings'];
+    selectedIndex = 0;
 
-    constructor(
-        private sceneService: SceneService,
-        private cdr: ChangeDetectorRef,
-    ) {}
+    constructor(private cdr: ChangeDetectorRef) {}
 
     ngOnInit() {
-        const scene = this.sceneService.getCurrentScene();
-        if (scene instanceof MainMenuScene) {
-            const inputManager = scene.getInputManager();
+        // Listen for menu selection changes from the scene
+        EventBus.on(AppEvents.MENU_SELECTION_CHANGED, this.onSelectionChangedHandler);
 
-            // Handle input with throttling
-            inputManager
-                .getUIState()
-                .pipe(takeUntil(this.destroy$))
-                .subscribe(state => {
-                    if (state.menuNavigation.up && this.selectedIndex > 0) {
-                        this.selectedIndex--;
-                    }
-                    if (
-                        state.menuNavigation.down &&
-                        this.selectedIndex < this.options.length - 1
-                    ) {
-                        this.selectedIndex++;
-                    }
-                    if (state.menuNavigation.select) {
-                        this.onSelect(this.selectedIndex);
-                    }
-                    console.log('UI state:', state);
-                    this.cdr.markForCheck();
-                });
-        }
     }
 
-    onSelect(index: number) {
-        this.options[index].action();
+    private onSelectionChangedHandler = (index: number) => {
+        this.selectedIndex = index;
+        this.cdr.markForCheck();
+    }
+
+    onItemClick(index: number) {
+        this.selectedIndex = index;
+        EventBus.emit(AppEvents.MENU_ITEM_SELECTED, index);
     }
 
     ngOnDestroy() {
+        EventBus.off(AppEvents.MENU_SELECTION_CHANGED, this.onSelectionChangedHandler);
         this.destroy$.next();
         this.destroy$.complete();
     }
 
-    changeScene() {
-        const scene = this.sceneService.getCurrentScene();
-        if (
-            scene instanceof MainMenuScene ||
-            scene instanceof PersonalityQuizScene ||
-            scene instanceof HubWorldScene ||
-            scene instanceof DungeonScene
-        ) {
-            scene.changeScene();
-        }
-    }
+    // changeScene() {
+    //     const scene = this.sceneService.getCurrentScene();
+    //     if (
+    //         scene instanceof MainMenuScene ||
+    //         scene instanceof PersonalityQuizScene ||
+    //         scene instanceof HubWorldScene ||
+    //         scene instanceof DungeonScene
+    //     ) {
+    //         scene.changeScene();
+    //     }
+    // }
 }

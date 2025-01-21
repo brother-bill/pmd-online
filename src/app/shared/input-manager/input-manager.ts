@@ -1,210 +1,167 @@
+import { BehaviorSubject, Subject, Observable, distinctUntilChanged } from 'rxjs';
+import { InputConfig, InputDevice, AnalogState, ButtonEvent } from './types';
 import { Scene } from 'phaser';
-import { BehaviorSubject } from 'rxjs';
 
-// Only track UI-relevant input states
-interface UIInputState {
-    menuNavigation: {
-        up: boolean;
-        down: boolean;
-        select: boolean;
-        cancel: boolean;
-    };
-}
+export const DEADZONE = 0.15;
 
-export class PhaserInputManager {
-    private scene: Scene;
-    private pad?: Phaser.Input.Gamepad.Gamepad;
+export class InputManager {
+    private static instance: InputManager;
+    private currentScene?: Scene;
+    private gamepad?: Phaser.Input.Gamepad.Gamepad;
+    private actionMappings = new Map<string, InputConfig>();
 
-    // Only emit UI-specific states to Angular
-    private uiState$ = new BehaviorSubject<UIInputState>({
-        menuNavigation: {
-            up: false,
-            down: false,
-            select: false,
-            cancel: false,
-        },
+    // Separate streams for different input types
+    private analogState$ = new BehaviorSubject<AnalogState>({
+        leftStick: { x: 0, y: 0 },
+        rightStick: { x: 0, y: 0 },
+        triggers: { left: 0, right: 0 }
     });
 
-    private lastState: UIInputState = {
-        menuNavigation: {
-            up: false,
-            down: false,
-            select: false,
-            cancel: false,
-        },
-    };
+    private buttonEvents$ = new Subject<ButtonEvent>();
 
-    constructor(scene: Scene) {
-        this.scene = scene;
-        this.setupGamepad();
+    private constructor() {}
+
+    public static getInstance(): InputManager {
+        if (!InputManager.instance) {
+            InputManager.instance = new InputManager();
+        }
+        return InputManager.instance;
     }
 
-    public isGamepadAvailable(): boolean {
-        return (
-            !!this.scene.input.gamepad?.enabled &&
-            this.scene.input.gamepad?.total > 0
-        );
+    public initialize(scene: Scene): void {
+        if (this.currentScene) {
+            this.cleanup();
+        }
+        this.currentScene = scene;
+        this.setupGamepadListeners();
+        this.setupKeyboardListeners();
+
+        // Only use update for analog inputs
+        scene.events.on('update', this.updateAnalogInputs.bind(this), this);
+        scene.events.once('shutdown', () => this.cleanup());
+        scene.events.once('destroy', () => this.cleanup());
     }
 
-    public getActiveGamepad(): Phaser.Input.Gamepad.Gamepad | undefined {
-        return this.scene.input.gamepad?.pad1;
-    }
+    private setupGamepadListeners(): void {
+        if (!this.currentScene?.input.gamepad) return;
+        const gamepadPlugin = this.currentScene.input.gamepad;
 
-    private setupGamepad() {
-        if (!this.scene.input.gamepad) {
-            console.warn('Gamepad input not available');
-            return;
+        if (gamepadPlugin.total > 0) {
+            console.log('Gamepad ALREADY connected:', gamepadPlugin.pad1);
+            this.gamepad = gamepadPlugin.pad1;
         }
 
-        // Check if a gamepad is already connected
-        if (
-            this.scene.input.gamepad?.total &&
-            this.scene.input.gamepad.total > 0
-        ) {
-            this.pad = this.scene.input.gamepad.pad1;
-            console.log('Gamepad already connected:', this.pad);
-        }
-
-        // Listen for new connections
-        this.scene.input.gamepad?.on(
-            'connected',
-            (pad: Phaser.Input.Gamepad.Gamepad) => {
-                console.log('Gamepad connected:', pad);
-                this.pad = pad;
-            },
-        );
-
-        this.scene.input.gamepad?.on('disconnected', () => {
-            console.log('Gamepad disconnected');
-            this.pad = undefined;
+        gamepadPlugin.on('connected', (pad: Phaser.Input.Gamepad.Gamepad) => {
+            console.log('Gamepad connected:', pad);
+            this.gamepad = pad;
         });
 
-        // Debug log gamepad status
-        console.log('Gamepad setup complete:', {
-            enabled: this.scene.input.gamepad?.enabled,
-            total: this.scene.input.gamepad?.total,
-            pad1: this.scene.input.gamepad?.pad1,
+        gamepadPlugin.on('disconnected', (pad: Phaser.Input.Gamepad.Gamepad) => {
+            if (this.gamepad === pad) {
+                this.gamepad = undefined;
+            }
+            console.log('Gamepad disconnected:', pad);
         });
 
-        // Update UI state when relevant buttons are pressed
-        this.scene.events.on('update', () => {
-            const activePad = this.scene.input.gamepad?.pad1;
-            if (activePad?.connected) {
-                const newState = {
-                    menuNavigation: {
-                        up: activePad.up || activePad.leftStick.y < -0.5,
-                        down: activePad.down || activePad.leftStick.y > 0.5,
-                        select: activePad.A,
-                        cancel: activePad.B,
-                    },
-                };
+        gamepadPlugin.on('down', (pad: Phaser.Input.Gamepad.Gamepad, button: Phaser.Input.Gamepad.Button) => {
+            this.handleButtonEvent('down', button.index, InputDevice.GAMEPAD);
+        });
 
-                // Only emit if state actually changed
-                if (!this.isStateEqual(newState, this.lastState)) {
-                    this.lastState = newState;
-                    this.uiState$.next(newState);
-                }
+        gamepadPlugin.on('up', (pad: Phaser.Input.Gamepad.Gamepad, button: Phaser.Input.Gamepad.Button) => {
+            this.handleButtonEvent('up', button.index, InputDevice.GAMEPAD);
+        });
+    }
+
+    private setupKeyboardListeners(): void {
+        if (!this.currentScene?.input.keyboard) return;
+
+        this.currentScene.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+            this.handleButtonEvent('down', event.key.toUpperCase(), InputDevice.KEYBOARD);
+        });
+
+        this.currentScene.input.keyboard.on('keyup', (event: KeyboardEvent) => {
+            this.handleButtonEvent('up', event.key.toUpperCase(), InputDevice.KEYBOARD);
+        });
+    }
+
+    private handleButtonEvent(
+      type: 'down' | 'up',
+      input: number | string,
+      device: InputDevice
+    ): void {
+        this.actionMappings.forEach((config, action) => {
+            if (
+              (device === InputDevice.GAMEPAD && config.gamepad?.buttons?.includes(input as number)) ||
+              (device === InputDevice.KEYBOARD && config.keyboard?.includes(input as string))
+            ) {
+                this.buttonEvents$.next({
+                    type,
+                    action,
+                    device,
+                    timestamp: Date.now()
+                });
             }
         });
     }
 
-    private isStateEqual(state1: UIInputState, state2: UIInputState): boolean {
-        return (
-            state1.menuNavigation.up === state2.menuNavigation.up &&
-            state1.menuNavigation.down === state2.menuNavigation.down &&
-            state1.menuNavigation.select === state2.menuNavigation.select &&
-            state1.menuNavigation.cancel === state2.menuNavigation.cancel
+
+    private updateAnalogInputs(): void {
+        if (!this.gamepad?.connected) return;
+
+        const leftX = this.applyDeadzone(this.gamepad.axes[0].value);
+        const leftY = this.applyDeadzone(this.gamepad.axes[1].value);
+        const rightX = this.applyDeadzone(this.gamepad.axes[2].value);
+        const rightY = this.applyDeadzone(this.gamepad.axes[3].value);
+
+        const leftTriggerValue = this.gamepad.buttons[6]?.value ?? 0;
+        const rightTriggerValue = this.gamepad.buttons[7]?.value ?? 0;
+        const leftTrigger = this.applyDeadzone(leftTriggerValue);
+        const rightTrigger = this.applyDeadzone(rightTriggerValue);
+
+        this.analogState$.next({
+            leftStick: { x: leftX, y: leftY },
+            rightStick: { x: rightX, y: rightY },
+            triggers: { left: leftTrigger, right: rightTrigger }
+        });
+    }
+
+    public getAnalogState(): Observable<AnalogState> {
+        return this.analogState$.pipe(
+          distinctUntilChanged((prev, curr) => this.areStatesEqual(prev, curr))
         );
     }
 
-    // For game controls, use Phaser's input system directly
-    public getGameInput() {
-        return {
-            movement: {
-                x: this.getHorizontalMovement(),
-                y: this.getVerticalMovement(),
-            },
-            action: this.isActionPressed(),
-            menu: this.isMenuPressed(),
-        };
-    }
-
-    private getHorizontalMovement(): number {
-        let x = 0;
-
-        if (
-            this.scene.input.keyboard?.addKey('LEFT').isDown ||
-            this.scene.input.keyboard?.addKey('A').isDown
-        ) {
-            x -= 1;
-        }
-        if (
-            this.scene.input.keyboard?.addKey('RIGHT').isDown ||
-            this.scene.input.keyboard?.addKey('D').isDown
-        ) {
-            x += 1;
-        }
-
-        if (this.pad) {
-            if (Math.abs(this.pad.leftStick.x) > 0.1) {
-                x = this.pad.leftStick.x;
-            }
-            if (this.pad.left) x -= 1;
-            if (this.pad.right) x += 1;
-        }
-
-        return x;
-    }
-
-    private getVerticalMovement(): number {
-        let y = 0;
-
-        if (
-            this.scene.input.keyboard?.addKey('UP').isDown ||
-            this.scene.input.keyboard?.addKey('W').isDown
-        ) {
-            y -= 1;
-        }
-        if (
-            this.scene.input.keyboard?.addKey('DOWN').isDown ||
-            this.scene.input.keyboard?.addKey('S').isDown
-        ) {
-            y += 1;
-        }
-
-        if (this.pad) {
-            if (Math.abs(this.pad.leftStick.y) > 0.1) {
-                y = this.pad.leftStick.y;
-            }
-            if (this.pad.up) y -= 1;
-            if (this.pad.down) y += 1;
-        }
-
-        return y;
-    }
-
-    private isActionPressed(): boolean {
+    private areStatesEqual(a: AnalogState, b: AnalogState): boolean {
         return (
-            this.scene.input.keyboard?.addKey('SPACE').isDown ||
-            (this.pad?.A ?? false)
+          a.leftStick.x === b.leftStick.x &&
+          a.leftStick.y === b.leftStick.y &&
+          a.rightStick.x === b.rightStick.x &&
+          a.rightStick.y === b.rightStick.y &&
+          a.triggers.left === b.triggers.left &&
+          a.triggers.right === b.triggers.right
         );
     }
 
-    private isMenuPressed(): boolean {
-        return (
-            this.scene.input.keyboard?.addKey('ESC').isDown ||
-            (this.pad?.B ?? false)
-        );
+    public getButtonEvents(): Observable<ButtonEvent> {
+        return this.buttonEvents$.asObservable();
     }
 
-    // For Angular UI components
-    public getUIState() {
-        return this.uiState$.asObservable();
+    private applyDeadzone(value: number): number {
+        return Math.abs(value) < DEADZONE ? 0 : value;
     }
 
-    public destroy() {
-        this.uiState$.complete();
-        this.scene.events.off('update');
-        // Phaser will handle cleaning up the gamepad listeners
+    public registerAction(action: string, config: InputConfig): void {
+        this.actionMappings.set(action, {
+            keyboard: config.keyboard?.map(key => key.toUpperCase()),
+            gamepad: config.gamepad
+        });
+    }
+
+    private cleanup(): void {
+        if (this.currentScene) {
+            this.currentScene.events.off('update', this.updateAnalogInputs, this);
+            this.currentScene = undefined;
+        }
+        this.actionMappings.clear();
     }
 }
