@@ -2,10 +2,7 @@ import { Scene } from 'phaser';
 import { AppEvents, EventBus } from '../../shared/events';
 import { UserService } from '../../core/services/user/user.service';
 import { Subject, Subscription } from 'rxjs';
-import {
-    DEADZONE,
-    InputManager,
-} from '../../shared/input-manager/input-manager';
+import { InputManager } from '../../shared/input-manager/input-manager';
 
 export class MainMenuScene extends Scene {
     private readonly destroy$ = new Subject<void>();

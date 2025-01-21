@@ -1,5 +1,5 @@
 // Status effect system
-interface StatusEffect {
+export interface StatusEffect {
     type: string; // sleep, confusion, etc
     duration: number;
     onTurnStart?: () => void;
@@ -24,7 +24,7 @@ export interface PokemonMove {
     ginseng: number;
 }
 
-interface Player {
+export interface Player {
     teamName: string;
 
     pokemon: PlayerPokemon[];

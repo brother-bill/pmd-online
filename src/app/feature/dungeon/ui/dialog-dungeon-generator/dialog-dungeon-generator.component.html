@@ -63,7 +63,7 @@
 
         <div class="controls">
             <div class="step-selector" *ngIf="(loading$ | async) === false">
-                <label>Generation Step:</label>
+                <p>Generation Step:</p>
                 <select
                     [(ngModel)]="currentMapIndex"
                     (ngModelChange)="setCurrentMapIndex($event)">

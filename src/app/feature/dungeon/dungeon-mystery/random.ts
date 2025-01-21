@@ -42,8 +42,8 @@ export class DungeonRandom {
      * Stores the second iteration as a new preseed, returns an RNG seed
      */
     GenerateDungeonRngSeed(): number {
-        let firstIter = this.preseed * LCG_MULTIPLIER + 1;
-        let secondIter = firstIter * LCG_MULTIPLIER + 1;
+        const firstIter = this.preseed * LCG_MULTIPLIER + 1;
+        const secondIter = firstIter * LCG_MULTIPLIER + 1;
 
         this.preseed = secondIter;
 
@@ -73,7 +73,7 @@ export class DungeonRandom {
         if (!this.use_secondary) {
             this.seq_num_primary++;
 
-            let intermediate = this.last_value_primary * LCG_MULTIPLIER + 1;
+            const intermediate = this.last_value_primary * LCG_MULTIPLIER + 1;
             //console.log("Intermediate: " + intermediate + " Binary: " + dec2bin(intermediate));
             result = intermediate & 0xffff0000;
 

@@ -8,7 +8,7 @@ import { DungeonDebugger } from './dungeon-debugger';
 import { DungeonConfig } from './dungeon.config';
 import { DungeonPlayer } from './dungeon-player/dungeon-player';
 import { SimpleDungeonRenderer } from './dungeon-renderer/simple-dungeon-renderer';
-import { Observable, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { DungeonObjectManager } from './dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from './dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from './dungeon-state';

@@ -155,7 +155,7 @@ function ResetFloor() {
 function GetGridPositions(grid_size_x: number, grid_size_y: number) {
     let sum_x = 0,
         sum_y = 0;
-    let list_x: number[] = [],
+    const list_x: number[] = [],
         list_y: number[] = [];
 
     //<= is intentional here
@@ -183,7 +183,7 @@ function GetGridPositions(grid_size_x: number, grid_size_y: number) {
  * Returns: initialized dungeon grid
  */
 function InitDungeonGrid(grid_size_x: number, grid_size_y: number) {
-    let grid: GridCell[][] = Array(15);
+    const grid: GridCell[][] = Array(15);
 
     for (let x = 0; x < 15; x++) {
         grid[x] = Array(15);
@@ -240,7 +240,7 @@ function AssignRooms(
     grid_size_y: number,
     number_of_rooms: number,
 ) {
-    let extraRooms = dungeonRand.RandInt(3);
+    const extraRooms = dungeonRand.RandInt(3);
 
     //A negative # for room count requests an exact number of rooms
     if (number_of_rooms < 0) {
@@ -249,7 +249,7 @@ function AssignRooms(
         number_of_rooms += extraRooms;
     }
 
-    let random_room_bits: boolean[] = Array(256);
+    const random_room_bits: boolean[] = Array(256);
 
     for (let i = 0; i < number_of_rooms; i++) {
         random_room_bits[i] = true;
@@ -259,17 +259,17 @@ function AssignRooms(
     const max_rooms = grid_size_x * grid_size_y;
 
     for (let x = 0; x < 64; x++) {
-        let a = dungeonRand.RandInt(max_rooms);
-        let b = dungeonRand.RandInt(max_rooms);
+        const a = dungeonRand.RandInt(max_rooms);
+        const b = dungeonRand.RandInt(max_rooms);
 
-        let temp = random_room_bits[a];
+        const temp = random_room_bits[a];
         random_room_bits[a] = random_room_bits[b];
         random_room_bits[b] = temp;
     }
 
     statusData.num_rooms = 0;
 
-    let odd_x = grid_size_x % 2;
+    const odd_x = grid_size_x % 2;
     let counter = 0;
 
     for (let x = 0; x < grid_size_x; x++) {
@@ -543,7 +543,7 @@ function AssignGridCellConnections(
         //Less forks and less doubling back
 
         const test = dungeonRand.RandInt(8);
-        let new_direction = dungeonRand.RandInt(4);
+        const new_direction = dungeonRand.RandInt(4);
 
         if (test < 4) {
             //Shuffle to a new direction
@@ -975,8 +975,8 @@ function CreateHallway(
  * First, connection links are copied over to a work array for managing hallway generation.
  *
  * Then, for each connection specified between two cells, a hallway is generated based on the following:
- * 	- If the cell is a hallway anchor, the hallway is generated based on the exact point of the anchor tile
- * 	- If the cell is a room, the hallway is generated based on a random interior point inside the room
+ *  - If the cell is a hallway anchor, the hallway is generated based on the exact point of the anchor tile
+ *  - If the cell is a room, the hallway is generated based on a random interior point inside the room
  *
  * See: CreateHallway for how these points generate the hallway path
  *
@@ -1229,7 +1229,7 @@ function CreateGridCellConnections(
     //If we do, we can try to merge some!
     for (let x = 0; x < grid_size_x; x++) {
         for (let y = 0; y < grid_size_y; y++) {
-            let chance = dungeonRand.RandInt(100);
+            const chance = dungeonRand.RandInt(100);
 
             let src_x: number,
                 src_y: number,
@@ -1252,7 +1252,7 @@ function CreateGridCellConnections(
                 !grid[x][y].has_secondary_structure &&
                 grid[x][y].is_room
             ) {
-                let chance_two = dungeonRand.RandInt(4);
+                const chance_two = dungeonRand.RandInt(4);
 
                 //Verify the same for the target room
                 if (
@@ -2132,15 +2132,15 @@ function GenerateMazeRoom(
         if (num_valid <= 0) return;
 
         // Have a single 1, the rest as 0's
-        let values: boolean[] = Array(256).fill(false);
+        const values: boolean[] = Array(256).fill(false);
         values[0] = true;
 
         //Shuffle values
         for (let i = 0; i < 64; i++) {
-            let a = dungeonRand.RandInt(num_valid);
-            let b = dungeonRand.RandInt(num_valid);
+            const a = dungeonRand.RandInt(num_valid);
+            const b = dungeonRand.RandInt(num_valid);
 
-            let temp = values[a];
+            const temp = values[a];
             values[a] = values[b];
             values[b] = temp;
         }
@@ -2185,9 +2185,9 @@ function GenerateMazeRoom(
  * GetFloorType - Gets the current floor type.
  *
  * Floor Types:
- * 	0 - Current floor is "normal"
- * 	1 - Current floor is a fixed floor
- * 	2 - Current Floor has a rescue point
+ *  0 - Current floor is "normal"
+ *  1 - Current floor is a fixed floor
+ *  2 - Current Floor has a rescue point
  */
 function GetFloorType() {
     if (
@@ -2238,7 +2238,7 @@ function GenerateKecleonShop(
     if (dungeonRand.RandInt(100) >= kecleon_chance) return;
 
     // All possible grid cells
-    let list_x: number[] = [],
+    const list_x: number[] = [],
         list_y: number[] = [];
     for (let i = 0; i < 0xf; i++) {
         list_x.push(i);
@@ -2247,20 +2247,20 @@ function GenerateKecleonShop(
 
     // Shuffle x indices
     for (let x = 0; x < 200; x++) {
-        let a = dungeonRand.RandInt(0xf);
-        let b = dungeonRand.RandInt(0xf);
+        const a = dungeonRand.RandInt(0xf);
+        const b = dungeonRand.RandInt(0xf);
 
-        let temp = list_x[a];
+        const temp = list_x[a];
         list_x[a] = list_x[b];
         list_x[b] = temp;
     }
 
     // Shuffle y indices
     for (let y = 0; y < 200; y++) {
-        let a = dungeonRand.RandInt(0xf);
-        let b = dungeonRand.RandInt(0xf);
+        const a = dungeonRand.RandInt(0xf);
+        const b = dungeonRand.RandInt(0xf);
 
-        let temp = list_y[a];
+        const temp = list_y[a];
         list_y[a] = list_y[b];
         list_y[b] = temp;
     }
@@ -2533,15 +2533,15 @@ function GenerateMonsterHouse(
     if (num_valid <= 0) return;
 
     // Have a single 1, the rest as 0's
-    let values: boolean[] = Array(256).fill(false);
+    const values: boolean[] = Array(256).fill(false);
     values[0] = true;
 
     //Shuffle values
     for (let i = 0; i < 64; i++) {
-        let a = dungeonRand.RandInt(num_valid);
-        let b = dungeonRand.RandInt(num_valid);
+        const a = dungeonRand.RandInt(num_valid);
+        const b = dungeonRand.RandInt(num_valid);
 
-        let temp = values[a];
+        const temp = values[a];
         values[a] = values[b];
         values[b] = temp;
     }
@@ -2760,6 +2760,7 @@ function GenerateExtraHallways(
 
         //Number of steps to walk in one direction before turning
         let steps = dungeonRand.RandInt(3) + 3;
+        // eslint-disable-next-line no-constant-condition
         while (true) {
             //Check for stopping conditions:
             // - Out of bounds or on the 1-tile border of impassable walls
@@ -2980,7 +2981,7 @@ function GenerateRoomImperfections(
                     // i === 0 => fill in walls counterclockwise
                     // i === 1 => fill in walls clockwise
 
-                    let starting_corner = dungeonRand.RandInt(4);
+                    const starting_corner = dungeonRand.RandInt(4);
                     let pt_x = 0,
                         pt_y = 0,
                         move_x = 0,
@@ -3113,16 +3114,16 @@ function GenerateRoomImperfections(
                                 //below us or to our right to have open terrain. If another tile does, we should stop
                                 //because the resulting room may look strange otherwise
 
-                                let base = starting_corner * 8;
+                                const base = starting_corner * 8;
                                 direction = 0;
 
                                 while (direction < 8) {
-                                    let next_x =
+                                    const next_x =
                                         pt_x +
                                         Constants.LIST_DIRECTIONS[
                                             direction * 4
                                         ];
-                                    let next_y =
+                                    const next_y =
                                         pt_y +
                                         Constants.LIST_DIRECTIONS[
                                             direction * 4 + 2
@@ -3717,7 +3718,7 @@ function GenerateStandardFloor(
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     AssignRooms(grid, grid_size_x, grid_size_y, floor_props.room_density);
 
@@ -3788,7 +3789,7 @@ function GenerateStandardFloor(
  * This generator is used as a fallback in the event generation fails too many times.
  */
 function GenerateOneRoomMonsterHouseFloor() {
-    let grid = InitDungeonGrid(1, 1);
+    const grid = InitDungeonGrid(1, 1);
 
     grid[0][0].start_x = 2;
     grid[0][0].end_x = 0x36;
@@ -3833,7 +3834,7 @@ function GenerateOuterRingFloor(floor_props: FloorProperties) {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     //Mark the outer ring as not being rooms
     for (let x = 0; x < grid_size_x; x++) {
@@ -4026,7 +4027,7 @@ function GenerateCrossroadsFloor(floor_props: FloorProperties) {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     //Mark the outer ring as rooms
     for (let x = 0; x < grid_size_x; x++) {
@@ -4193,7 +4194,7 @@ function GenerateTwoRoomsWithMonsterHouseFloor() {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     let cur_room_index = 0;
     const y = 0;
@@ -4273,7 +4274,7 @@ function GenerateLineFloor(floor_props: FloorProperties) {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     AssignRooms(grid, grid_size_x, grid_size_y, floor_props.room_density);
     CreateRoomsAndAnchors(
@@ -4343,7 +4344,7 @@ function GenerateCrossFloor(floor_props: FloorProperties) {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     //Set all cells as rooms
     for (let x = 0; x < grid_size_x; x++) {
@@ -4478,7 +4479,7 @@ function GenerateBeetleFloor(floor_props: FloorProperties) {
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     //Set all cells as rooms
     for (let x = 0; x < grid_size_x; x++) {
@@ -4557,12 +4558,12 @@ function GenerateOuterRoomsFloor(
     grid_size_y: number,
     floor_props: FloorProperties,
 ) {
-    let { list_x, list_y } = GetGridPositions(grid_size_x, grid_size_y);
+    const { list_x, list_y } = GetGridPositions(grid_size_x, grid_size_y);
 
     grid_cell_start_x = list_x;
     grid_cell_start_y = list_y;
 
-    let grid = InitDungeonGrid(grid_size_x, grid_size_y);
+    const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     //Make all cells rooms
     for (let x = 0; x < grid_size_x; x++) {
@@ -5153,7 +5154,7 @@ function GenerateSecondaryTerrainFormations(
         if (attempts === 200) continue;
 
         //Make a 10x10 grid with true on the boundary and false on the interior
-        let table: boolean[][] = new Array(10);
+        const table: boolean[][] = new Array(10);
         for (let x = 0; x < 10; x++) {
             table[x] = new Array(10);
 
@@ -5292,7 +5293,7 @@ function SpawnStairs(
         hidden_stairs_type === HiddenStairsType.HIDDEN_STAIRS_NONE &&
         GetFloorType() === FloorType.FLOOR_TYPE_RESCUE
     ) {
-        let room_index = dungeonData.list_tiles[x][y].room_index;
+        const room_index = dungeonData.list_tiles[x][y].room_index;
         for (let cur_x = 0; cur_x < FLOOR_MAX_X; cur_x++) {
             for (let cur_y = 0; cur_y < FLOOR_MAX_Y; cur_y++) {
                 if (
@@ -5324,11 +5325,11 @@ function SpawnStairs(
 function ShuffleSpawnPositions(spawn_x: number[], spawn_y: number[]) {
     //Do twice as many swaps as there are items in the array
     for (let i = 0; i < spawn_x.length * 2; i++) {
-        let a = dungeonRand.RandInt(spawn_x.length);
-        let b = dungeonRand.RandInt(spawn_x.length);
+        const a = dungeonRand.RandInt(spawn_x.length);
+        const b = dungeonRand.RandInt(spawn_x.length);
 
-        let temp_x = spawn_x[a];
-        let temp_y = spawn_y[a];
+        const temp_x = spawn_x[a];
+        const temp_y = spawn_y[a];
         spawn_x[a] = spawn_x[b];
         spawn_y[a] = spawn_y[b];
 
@@ -5362,7 +5363,7 @@ function SpawnNonEnemies(
         dungeonGenerationInfo.stairs_spawn_x === -1 ||
         dungeonGenerationInfo.stairs_spawn_y === -1
     ) {
-        let valid_spawns_x = [],
+        const valid_spawns_x = [],
             valid_spawns_y = [];
 
         for (let x = 0; x < FLOOR_MAX_X; x++) {
@@ -5724,7 +5725,7 @@ function SpawnNonEnemies(
         dungeonGenerationInfo.player_spawn_x === -1 ||
         dungeonGenerationInfo.player_spawn_y === -1
     ) {
-        let valid_spawns_x = [],
+        const valid_spawns_x = [],
             valid_spawns_y = [];
 
         for (let x = 0; x < FLOOR_MAX_X; x++) {
@@ -6054,7 +6055,7 @@ function StairsAlwaysReachable(
     y_stairs: number,
     mark_unreachable: boolean,
 ): boolean {
-    let test: StairsReachableFlags[][] = new Array(FLOOR_MAX_X);
+    const test: StairsReachableFlags[][] = new Array(FLOOR_MAX_X);
 
     for (let x = 0; x < FLOOR_MAX_X; x++) {
         test[x] = new Array(FLOOR_MAX_Y);
@@ -6274,20 +6275,20 @@ function StairsAlwaysReachable(
  * Runs based on 3 loop levels of safety
  *
  * Innermost Loop: 32 attempts for deciding the maximum rooms in each dimension for the floor
- * 		- The dimensions are capped at 6x4 (but we can randomize outside this range and fail)
- * 		- Must maintain a certain number of tiles per grid cell in both dimensions
- * 		- If this loop fails 32 times, defaults to a 4x4 maximum
+ *    - The dimensions are capped at 6x4 (but we can randomize outside this range and fail)
+ *    - Must maintain a certain number of tiles per grid cell in both dimensions
+ *    - If this loop fails 32 times, defaults to a 4x4 maximum
  *
  * Inner Main Loop: 10 attempts for the main layout of a floor
- * 		- This loop can fail by being marked invalid during generation
- * 		- Or, it can fail by having < 2 rooms or < 20 room tiles
- * 		- This occurs prior to secondary terrain generation
- * 		- If the loop fails 10 times, defaults to generating a One-Room Monster House
+ *    - This loop can fail by being marked invalid during generation
+ *    - Or, it can fail by having < 2 rooms or < 20 room tiles
+ *    - This occurs prior to secondary terrain generation
+ *    - If the loop fails 10 times, defaults to generating a One-Room Monster House
  *
  * Outermost Loop: 10 attempts for everything involved in generating a layout
- * 		- This is where secondary terrain generation and junction additions takes place
- * 		- This loop can fail during spawn location verification (can you get to the stairs?)
- * 		- If the loop fails 10 times, defaults to generating a One-Room Monster House
+ *    - This is where secondary terrain generation and junction additions takes place
+ *    - This loop can fail during spawn location verification (can you get to the stairs?)
+ *    - If the loop fails 10 times, defaults to generating a One-Room Monster House
  */
 function GenerateFloor(floor_props: FloorProperties): Tile[][] {
     //TODO: Continue early GenerateFloor operations
@@ -6522,7 +6523,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
             // Nothing failed during generation
             if (!statusData.is_invalid) {
                 //We need to make sure there are at least 2 rooms with at least 20 total tiles
-                let room: boolean[] = new Array(64).fill(false);
+                const room: boolean[] = new Array(64).fill(false);
                 let room_tiles: number = 0;
 
                 for (let x = 0; x < FLOOR_MAX_X; x++) {
@@ -6548,7 +6549,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
                     }
                 }
 
-                let num_rooms = room.filter(room => room).length;
+                const num_rooms = room.filter(room => room).length;
 
                 if (num_rooms >= 2 && room_tiles >= 20) break; //This layout is good!
             }
@@ -6572,7 +6573,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
 
         //OnCompleteGenerationStep("Finalize Junctions and Generate Secondary Terrain Formations");
 
-        let is_empty_monster_house =
+        const is_empty_monster_house =
             dungeonRand.RandInt(100) <
             floor_props.itemless_monster_house_chance;
 
@@ -6669,10 +6670,10 @@ function OnCompleteGenerationStep(
  * @param generation_constants - Modifications to the vanilla values for constants like the chance to merge rooms.
  * @param advanced_generation_settings - Modifications and patches to dungeon algorithm bugs / other advanced functionality
  * @param dungeon_generation_callback - A callback function to provide all information on the steps of generation as the algorithm progresses,
- * 										it will be called based on the the frequency specified in generation_callback_frequency
+ *                    it will be called based on the the frequency specified in generation_callback_frequency
  * @param generation_callback_frequency - Determines how often to call the callback function. By default this will only be for the final generated layout,
- * 									 but this can be modified to include major generation events (ex. Generating all hallways on a floor) or minor generation
- * 									 events (ex. Generating a single hallway on the floor).
+ *                   but this can be modified to include major generation events (ex. Generating all hallways on a floor) or minor generation
+ *                   events (ex. Generating a single hallway on the floor).
  * @returns The dungeon tile map for the final generated floor.
  */
 export function GenerateDungeon(

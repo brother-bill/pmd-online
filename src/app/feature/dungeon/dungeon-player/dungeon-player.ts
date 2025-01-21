@@ -3,35 +3,14 @@ import { DungeonConfig } from '../dungeon.config';
 import { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 
 // First, let's add the necessary imports
-import {
-    Subject,
-    Observable,
-    interval,
-    animationFrames,
-    merge,
-    Subscription,
-    take,
-    tap,
-} from 'rxjs';
-import {
-    map,
-    withLatestFrom,
-    filter,
-    scan,
-    share,
-    takeUntil,
-} from 'rxjs/operators';
+import { Subject, merge, Subscription, take, tap } from 'rxjs';
+import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import { TerrainType } from '../dungeon-mystery';
 
 // Types for our movement system
 interface MovementInput {
     dx: number;
     dy: number;
-    timestamp: number;
-}
-
-export interface GameTick {
-    deltaTime: number;
     timestamp: number;
 }
 
@@ -70,7 +49,6 @@ export class DungeonPlayer {
     private readonly destroy$ = new Subject<void>();
     private readonly input$ = new Subject<MovementInput>();
 
-    private readonly MAX_TURN_SPEED = 3; // Maximum speed multiplier
     private isBKeyHeld = false;
 
     // Track subscriptions
@@ -239,6 +217,7 @@ export class DungeonPlayer {
             this.shadow.y = this.sprite.y;
         }
     }
+
     private getNextMove(): { x: number; y: number } | null {
         if (!this.cursors || this.isMoving) return null;
 
@@ -327,9 +306,6 @@ export class DungeonPlayer {
             const { dx, dy } = this.readInput();
             if (dx !== 0 || dy !== 0) {
                 this.updateDirection(dx, dy);
-                // Attempt next tile
-                const newX = this.currentGridPosition.x + dx;
-                const newY = this.currentGridPosition.y + dy;
                 if (
                     this.canMoveToWithDiagonalChecks(
                         this.currentGridPosition.x,
@@ -653,7 +629,7 @@ export class DungeonPlayer {
         // Create all animations (walk and attack) for both sprite and shadow
         Object.entries(this.animationData).forEach(([animName, data]) => {
             directions.forEach((direction, index) => {
-                // @ts-expect-error
+                // @ts-expect-error - data.durations is not typed
                 const frameDurations = data.durations;
 
                 // Check if animations already exist
@@ -667,7 +643,7 @@ export class DungeonPlayer {
                                 .toString()
                                 .padStart(3, '0')}_`,
                             start: 0,
-                            // @ts-expect-error
+                            // @ts-expect-error - data.durations is not typed
                             end: data.durations.length - 1,
                             zeroPad: 3,
                             suffix: '.png',
@@ -697,7 +673,7 @@ export class DungeonPlayer {
                                 .toString()
                                 .padStart(3, '0')}_`,
                             start: 0,
-                            // @ts-expect-error
+                            // @ts-expect-error - data.durations is not typed
                             end: data.durations.length - 1,
                             zeroPad: 3,
                             suffix: '.png',

@@ -5,16 +5,9 @@ import {
     OnDestroy,
     OnInit,
 } from '@angular/core';
-import Phaser from 'phaser';
 import { CommonModule } from '@angular/common';
-import { MainMenuScene } from '../main-menu-scene';
-import { SceneService } from '../../../core/services/scene/scene.service';
-import { PersonalityQuizScene } from '../../personality-quiz/personality-quiz-scene';
-import { HubWorldScene } from '../../hub-world/hub-world-scene';
-import { DungeonScene } from '../../dungeon/dungeon-scene';
-import { BehaviorSubject, interval, Subject } from 'rxjs';
-import { filter, map, takeUntil } from 'rxjs/operators';
 import { AppEvents, EventBus } from '../../../shared/events';
+import { Subject } from 'rxjs';
 
 @Component({
     selector: 'app-main-menu-ui-overlay',
