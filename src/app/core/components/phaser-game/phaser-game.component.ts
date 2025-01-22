@@ -7,20 +7,14 @@ import {
 } from '@angular/core';
 import { Boot } from './scenes/boot';
 import { Preloader } from './scenes/preloader';
-import { PersonalityQuizScene } from '../../../feature/personality-quiz/personality-quiz-scene';
-import { DungeonScene } from '../../../feature/dungeon/dungeon-scene';
-import { HubWorldScene } from '../../../feature/hub-world/hub-world-scene';
-
-import { UserService } from '../../services/user/user.service';
-import { MainMenuScene } from '../../../feature/main-menu/main-menu-scene';
 import { CommonModule } from '@angular/common';
 import { UIOverlayComponent } from './ui-overlay/ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
-import { combineLatest, Observable } from 'rxjs';
+import { combineLatest, Observable, tap } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { FontLoaderService } from '../../services/font-loader/font-loader.service';
-import { DialogService } from '../../services/dialog/dialog.service';
 import { TranslationInitService } from '../../services/translation/translation-init/translation-init.service';
+import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
+import { SceneFactoryService } from '../../services/scene/scene-factory.service';
 
 @Component({
     selector: 'app-phaser-game',
@@ -59,9 +53,6 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         scene: [
             Boot,
             Preloader, // -> MainMenu
-            PersonalityQuizScene,
-            HubWorldScene,
-            // DungeonScene,
         ],
     };
 
@@ -69,33 +60,52 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     uiOverlayReady$: Observable<boolean>;
 
     constructor(
-        private userService: UserService,
+        private sceneFactoryService: SceneFactoryService,
         private sceneService: SceneService,
         private translationInitService: TranslationInitService,
-        private fontLoaderService: FontLoaderService,
-        private dialogService: DialogService,
+        private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
     ) {
-        this.fontLoaderService.loadFont();
+        this.sceneService.startListening();
+
+        this.uiOverlayAssetLoaderService.loadFont();
+        this.uiOverlayAssetLoaderService.loadBorderImage(
+            '/assets/ui/menu-border/MenuBorder-0.png',
+        );
         this.translationInitService.loadDefaultTranslation();
 
         this.uiOverlayReady$ = combineLatest([
             this.sceneService.getSceneChanges().pipe(map(scene => !!scene)),
-            this.fontLoaderService.loaded$,
             this.translationInitService.loaded$,
+            this.uiOverlayAssetLoaderService.fontLoaded$,
+            this.uiOverlayAssetLoaderService.borderState$.pipe(
+                map(s => s.status !== 'loading'), // "true" once attempt is done
+            ),
         ]).pipe(
             map(
-                ([sceneReady, fontReady, translationReady]) =>
-                    sceneReady && fontReady && translationReady,
+                ([sceneReady, fontReady, translationReady, borderReady]) =>
+                    sceneReady && fontReady && translationReady && borderReady,
             ),
         );
     }
 
     ngOnInit() {
-        const mainMenuScene = new MainMenuScene(this.userService);
-        const dungeonScene = new DungeonScene(this.dialogService);
         this.game = new Phaser.Game({ ...this.config });
-        this.game.scene.add('MainMenu', mainMenuScene);
-        this.game.scene.add('DungeonScene', dungeonScene);
+        this.game.scene.add(
+            'MainMenu',
+            this.sceneFactoryService.createMainMenuScene(),
+        );
+        this.game.scene.add(
+            'PersonalityQuizScene',
+            this.sceneFactoryService.createPersonalityQuizScene(),
+        );
+        this.game.scene.add(
+            'HubWorldScene',
+            this.sceneFactoryService.createHubWorldScene(),
+        );
+        this.game.scene.add(
+            'DungeonScene',
+            this.sceneFactoryService.createDungeonScene(),
+        );
     }
 
     ngOnDestroy() {

@@ -1,4 +1,4 @@
-<div class="ui-buttons">
+<div class="ui-buttons" [style.borderImage]="borderStyle$ | async">
     <button
         class="button"
         *ngFor="let item of menuItems; let i = index"

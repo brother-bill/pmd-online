@@ -25,21 +25,4 @@ export class UIOverlayComponent implements OnDestroy {
         this.destroy$.next();
         this.destroy$.complete();
     }
-
-    // Method to align UI with game objects
-    alignUIWithGameObject(
-        uiElement: HTMLElement,
-        gameObject: Phaser.GameObjects.Sprite | Phaser.GameObjects.Container,
-    ) {
-        const scene = this.sceneService.getCurrentScene();
-        if (!scene) return;
-
-        const camera = scene.cameras.main;
-        const screenPoint = {
-            x: camera.scrollX + gameObject.x * camera.zoom,
-            y: camera.scrollY + gameObject.y * camera.zoom,
-        };
-        uiElement.style.left = `${screenPoint.x}px`;
-        uiElement.style.top = `${screenPoint.y}px`;
-    }
 }

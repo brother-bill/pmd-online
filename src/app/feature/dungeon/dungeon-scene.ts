@@ -14,6 +14,8 @@ import { DungeonItemManager } from './dungeon-item-manager/dungeon-item-manager'
 import { DungeonStateManager } from './dungeon-state';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from './ui/dialog-dungeon-generator/dialog-dungeon-generator.component';
+import { InputService } from '../../core/services/input/input-manager/input.service';
+import { MenuInputService } from '../../core/services/input/input-manager/menu-input.service';
 
 // interface DungeonTilesetNames {
 //     [key: string]: string[];
@@ -33,9 +35,17 @@ export class DungeonScene extends Scene {
     private dungeonState!: DungeonStateManager;
 
     private readonly destroy$ = new Subject<void>();
+    private menuItemSelectedHandler: (index: number) => void;
 
-    constructor(private dialogService: DialogService) {
+    constructor(
+        private inputService: InputService,
+        private menuInputService: MenuInputService,
+        private dialogService: DialogService,
+    ) {
         super('DungeonScene');
+        this.menuItemSelectedHandler = (index: number) => {
+            this.changeScene();
+        };
     }
 
     preload() {
@@ -122,6 +132,12 @@ export class DungeonScene extends Scene {
     }
 
     async create() {
+        this.menuInputService.setupMenuInput(this, {
+            menuLength: 3,
+            axisThreshold: 0.2,
+        });
+        EventBus.on(AppEvents.MENU_ITEM_SELECTED, this.menuItemSelectedHandler);
+
         console.log('DungeonMenu create');
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);
@@ -247,6 +263,11 @@ export class DungeonScene extends Scene {
 
     destroy() {
         console.log('DungeonMenu Destroyed');
+        EventBus.off(
+            AppEvents.MENU_ITEM_SELECTED,
+            this.menuItemSelectedHandler,
+        );
+        this.menuInputService.cleanup(this);
         this.destroy$.next();
         this.destroy$.complete();
         this.dungeonDebugger?.destroy();

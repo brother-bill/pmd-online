@@ -11,7 +11,9 @@ export class SceneService implements OnDestroy {
         undefined,
     );
 
-    constructor() {
+    constructor() {}
+
+    startListening() {
         EventBus.on(AppEvents.CURRENT_SCENE_READY, this.onSceneReady);
     }
 
