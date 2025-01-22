@@ -1,31 +1,27 @@
-import { Injectable, Inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Inject, Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 
-@Injectable({
-    providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class FontLoaderService {
-    private fontLoaded = new BehaviorSubject<boolean>(false);
-    private readonly FONT_FAMILY = 'Pokemon-MD';
+    private _loaded = new BehaviorSubject<boolean>(false);
+    public readonly loaded$ = this._loaded.asObservable();
 
-    constructor(@Inject(DOCUMENT) private document: Document) {
-        this.loadFont();
-    }
+    constructor(@Inject(DOCUMENT) private document: Document) {}
 
-    private loadFont(): void {
+    public loadFont(): void {
         if (!this.document.fonts) {
             console.warn(
                 'Font Loading API not available, marking font as loaded',
             );
-            this.fontLoaded.next(true);
+            this._loaded.next(true);
             return;
         }
 
         this.document.fonts
-            .load(`1em ${this.FONT_FAMILY}`)
+            .load('1em Pokemon-MD')
             .then(() => {
-                if (!this.document.fonts.check(`1em ${this.FONT_FAMILY}`)) {
+                if (!this.document.fonts.check('1em Pokemon-MD')) {
                     throw new Error('Font loaded but not available');
                 }
                 console.log('Font loaded successfully');
@@ -34,11 +30,8 @@ export class FontLoaderService {
                 console.error('Error loading font:', err);
             })
             .finally(() => {
-                this.fontLoaded.next(true);
+                // Mark as loaded regardless of success or failure
+                this._loaded.next(true);
             });
-    }
-
-    getFontLoaded(): Observable<boolean> {
-        return this.fontLoaded.asObservable();
     }
 }

@@ -12,6 +12,7 @@ import { PhaserGameComponent } from './core/components/phaser-game/phaser-game.c
 })
 export class AppComponent {
     title = 'pmd-online';
+    constructor() {}
 
     @ViewChild(PhaserGameComponent) phaserRef!: PhaserGameComponent;
 }

@@ -8,13 +8,14 @@ import {
 import { CommonModule } from '@angular/common';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { Subject } from 'rxjs';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 @Component({
     selector: 'app-main-menu-ui-overlay',
     templateUrl: 'main-menu-ui-overlay.component.html',
     styleUrls: ['./main-menu-ui-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, TranslocoPipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {

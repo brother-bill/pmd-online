@@ -20,6 +20,7 @@ import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FontLoaderService } from '../../services/font-loader/font-loader.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { TranslationInitService } from '../../services/translation/translation-init/translation-init.service';
 
 @Component({
     selector: 'app-phaser-game',
@@ -33,12 +34,12 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
     //  Find out more information about the Game Config at:
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     config: Phaser.Types.Core.GameConfig = {
+        parent: 'game-container',
         type: Phaser.AUTO, // todo detect WebGL vs Canvas
         scale: {
             width: 1920,
             height: 1080,
             mode: Phaser.Scale.FIT,
-            // zoom: 4,
         },
         physics: {
             default: 'arcade',
@@ -48,35 +49,45 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
             },
         },
         input: {
-            gamepad: true, // Add this to enable gamepad support
+            gamepad: true,
         },
         backgroundColor: '#000000',
+        render: {
+            pixelArt: true,
+            roundPixels: true,
+        },
         scene: [
             Boot,
             Preloader, // -> MainMenu
             PersonalityQuizScene,
             HubWorldScene,
+            // DungeonScene,
         ],
-        render: {
-            pixelArt: true,
-            roundPixels: true,
-        },
-        parent: 'game-container',
     };
-    game?: Phaser.Game;
 
-    uiReady$: Observable<boolean | undefined>;
+    game?: Phaser.Game;
+    uiOverlayReady$: Observable<boolean>;
 
     constructor(
         private userService: UserService,
         private sceneService: SceneService,
-        private fontLoader: FontLoaderService,
+        private translationInitService: TranslationInitService,
+        private fontLoaderService: FontLoaderService,
         private dialogService: DialogService,
     ) {
-        this.uiReady$ = combineLatest([
-            this.sceneService.getSceneChanges(),
-            this.fontLoader.getFontLoaded(),
-        ]).pipe(map(([scene, fontLoaded]) => scene && fontLoaded));
+        this.fontLoaderService.loadFont();
+        this.translationInitService.loadDefaultTranslation();
+
+        this.uiOverlayReady$ = combineLatest([
+            this.sceneService.getSceneChanges().pipe(map(scene => !!scene)),
+            this.fontLoaderService.loaded$,
+            this.translationInitService.loaded$,
+        ]).pipe(
+            map(
+                ([sceneReady, fontReady, translationReady]) =>
+                    sceneReady && fontReady && translationReady,
+            ),
+        );
     }
 
     ngOnInit() {
