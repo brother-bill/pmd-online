@@ -39,6 +39,44 @@ export class InputService {
         scene.events.once('destroy', () => this.cleanup());
     }
 
+    public getAnalogState(): Observable<AnalogState> {
+        return this.analogState$
+            .asObservable()
+            .pipe(
+                distinctUntilChanged(
+                    (prev, curr) =>
+                        JSON.stringify(prev) === JSON.stringify(curr),
+                ),
+            );
+    }
+
+    public getButtonEvents(): Observable<ButtonEvent> {
+        return this.buttonEvents$.asObservable();
+    }
+
+    public registerAction(action: string, config: InputConfig): void {
+        this.actionMappings.set(action, {
+            keyboard: config.keyboard?.map(key => key.toUpperCase()),
+            gamepad: config.gamepad,
+        });
+    }
+
+    public cleanup(): void {
+        if (this.currentScene) {
+            this.cleanupGamepad();
+            this.cleanupKeyboard();
+
+            this.currentScene.events.off(
+                'update',
+                this.updateAnalogInputs,
+                this,
+            );
+            this.currentScene = undefined;
+        }
+        this.actionMappings.clear();
+        this.releaseInputLock();
+    }
+
     private setupGamepad(): void {
         const gamepadPlugin = this.currentScene?.input.gamepad;
         if (!gamepadPlugin) return;
@@ -185,28 +223,6 @@ export class InputService {
         this.analogState$.next(state);
     };
 
-    public getAnalogState(): Observable<AnalogState> {
-        return this.analogState$
-            .asObservable()
-            .pipe(
-                distinctUntilChanged(
-                    (prev, curr) =>
-                        JSON.stringify(prev) === JSON.stringify(curr),
-                ),
-            );
-    }
-
-    public getButtonEvents(): Observable<ButtonEvent> {
-        return this.buttonEvents$.asObservable();
-    }
-
-    public registerAction(action: string, config: InputConfig): void {
-        this.actionMappings.set(action, {
-            keyboard: config.keyboard?.map(key => key.toUpperCase()),
-            gamepad: config.gamepad,
-        });
-    }
-
     // todo-bt should lock movement when scene transitioning but no need to cleanup events everytime or better to cleanup everything?
     private cleanupGamepad(): void {
         const gamepadPlugin = this.currentScene?.input.gamepad;
@@ -226,21 +242,5 @@ export class InputService {
 
         keyboard.removeAllListeners('keydown');
         keyboard.removeAllListeners('keyup');
-    }
-
-    public cleanup(): void {
-        if (this.currentScene) {
-            this.cleanupGamepad();
-            this.cleanupKeyboard();
-
-            this.currentScene.events.off(
-                'update',
-                this.updateAnalogInputs,
-                this,
-            );
-            this.currentScene = undefined;
-        }
-        this.actionMappings.clear();
-        this.releaseInputLock();
     }
 }

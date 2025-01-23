@@ -55,16 +55,4 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
         this.destroy$.next();
         this.destroy$.complete();
     }
-
-    // changeScene() {
-    //     const scene = this.sceneService.getCurrentScene();
-    //     if (
-    //         scene instanceof MainMenuScene ||
-    //         scene instanceof PersonalityQuizScene ||
-    //         scene instanceof HubWorldScene ||
-    //         scene instanceof DungeonScene
-    //     ) {
-    //         scene.changeScene();
-    //     }
-    // }
 }

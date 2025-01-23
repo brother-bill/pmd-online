@@ -14,7 +14,7 @@ interface MenuState {
 }
 
 @Injectable({
-    providedIn: 'root', // Changed from just @Injectable()
+    providedIn: 'root',
 })
 export class MenuController {
     private readonly menuSelection$$ = new Subject<number>();
