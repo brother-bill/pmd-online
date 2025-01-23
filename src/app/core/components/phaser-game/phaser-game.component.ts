@@ -2,19 +2,24 @@ import Phaser from 'phaser';
 import {
     ChangeDetectionStrategy,
     Component,
+    Injector,
     OnDestroy,
     OnInit,
+    runInInjectionContext,
 } from '@angular/core';
 import { Boot } from './scenes/boot';
 import { Preloader } from './scenes/preloader';
 import { CommonModule } from '@angular/common';
 import { UIOverlayComponent } from './ui-overlay/ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
-import { combineLatest, Observable, tap } from 'rxjs';
+import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { TranslationInitService } from '../../services/translation/translation-init/translation-init.service';
 import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { SceneFactoryService } from '../../services/scene/scene-factory.service';
+import { MainMenuScene } from '../../../feature/main-menu/main-menu-scene';
+import { PersonalityQuizScene } from '../../../feature/personality-quiz/personality-quiz-scene';
+import { DungeonScene } from '../../../feature/dungeon/dungeon-scene';
+import { HubWorldScene } from '../../../feature/hub-world/hub-world-scene';
 
 @Component({
     selector: 'app-phaser-game',
@@ -50,28 +55,22 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
             pixelArt: true,
             roundPixels: true,
         },
-        scene: [
-            Boot,
-            Preloader, // -> MainMenu
-        ],
+        scene: Boot,
     };
 
-    game?: Phaser.Game;
+    game!: Phaser.Game;
     uiOverlayReady$: Observable<boolean>;
 
     constructor(
-        private sceneFactoryService: SceneFactoryService,
         private sceneService: SceneService,
         private translationInitService: TranslationInitService,
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
+        private injector: Injector,
     ) {
-        this.sceneService.startListening();
-
         this.uiOverlayAssetLoaderService.loadFont();
         this.uiOverlayAssetLoaderService.loadBorderImage(
             '/assets/ui/menu-border/MenuBorder-0.png',
         );
-        this.translationInitService.loadDefaultTranslation();
 
         this.uiOverlayReady$ = combineLatest([
             this.sceneService.getSceneChanges().pipe(map(scene => !!scene)),
@@ -90,26 +89,18 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         this.game = new Phaser.Game({ ...this.config });
-        this.game.scene.add(
-            'MainMenu',
-            this.sceneFactoryService.createMainMenuScene(),
-        );
-        this.game.scene.add(
-            'PersonalityQuizScene',
-            this.sceneFactoryService.createPersonalityQuizScene(),
-        );
-        this.game.scene.add(
-            'HubWorldScene',
-            this.sceneFactoryService.createHubWorldScene(),
-        );
-        this.game.scene.add(
-            'DungeonScene',
-            this.sceneFactoryService.createDungeonScene(),
-        );
+
+        // todo manage list of these scenes in a more dynamic way - types for scene names (injection tokens?)
+        runInInjectionContext(this.injector, () => {
+            this.game.scene.add('Preloader', new Preloader());
+            this.game.scene.add('MainMenu', new MainMenuScene());
+            this.game.scene.add('PersonalityQuiz', new PersonalityQuizScene());
+            this.game.scene.add('HubWorld', new HubWorldScene());
+            this.game.scene.add('Dungeon', new DungeonScene());
+        });
     }
 
     ngOnDestroy() {
         this.game?.destroy(true);
-        this.sceneService.stopListening();
     }
 }

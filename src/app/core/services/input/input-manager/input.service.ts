@@ -44,16 +44,19 @@ export class InputService {
         if (!gamepadPlugin) return;
 
         if (gamepadPlugin.total > 0) {
+            console.log('total > 0');
             this.gamepad = gamepadPlugin.pad1;
         }
 
         gamepadPlugin.on('connected', (pad: Phaser.Input.Gamepad.Gamepad) => {
+            console.log('connected');
             this.gamepad = pad;
         });
 
         gamepadPlugin.on(
             'disconnected',
             (pad: Phaser.Input.Gamepad.Gamepad) => {
+                console.log('disconnected');
                 if (this.gamepad === pad) {
                     this.gamepad = undefined;
                 }
@@ -66,6 +69,7 @@ export class InputService {
                 pad: Phaser.Input.Gamepad.Gamepad,
                 button: Phaser.Input.Gamepad.Button,
             ) => {
+                console.log('down');
                 if (!this.inputLock) {
                     this.processButtonEvent(
                         'down',
@@ -203,8 +207,32 @@ export class InputService {
         });
     }
 
+    // todo-bt should lock movement when scene transitioning but no need to cleanup events everytime or better to cleanup everything?
+    private cleanupGamepad(): void {
+        const gamepadPlugin = this.currentScene?.input.gamepad;
+        if (!gamepadPlugin) return;
+
+        gamepadPlugin.off('connected');
+        gamepadPlugin.off('disconnected');
+        gamepadPlugin.off('down');
+        gamepadPlugin.off('up');
+
+        this.gamepad = undefined;
+    }
+
+    private cleanupKeyboard(): void {
+        const keyboard = this.currentScene?.input.keyboard;
+        if (!keyboard) return;
+
+        keyboard.removeAllListeners('keydown');
+        keyboard.removeAllListeners('keyup');
+    }
+
     public cleanup(): void {
         if (this.currentScene) {
+            this.cleanupGamepad();
+            this.cleanupKeyboard();
+
             this.currentScene.events.off(
                 'update',
                 this.updateAnalogInputs,

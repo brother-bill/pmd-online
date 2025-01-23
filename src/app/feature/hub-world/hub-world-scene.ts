@@ -1,42 +1,34 @@
-import { GameObjects, Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../shared/events';
-import { Subject } from 'rxjs';
-import { InputService } from '../../core/services/input/input-manager/input.service';
-import { MenuInputService } from '../../core/services/input/input-manager/menu-input.service';
+import { GameObjects } from 'phaser';
+import { inject } from '@angular/core';
+import { BaseScene } from '../../core/components/phaser-game/scenes/base-scene';
+import { MenuController } from '../../core/services/input/input-manager/menu-controller';
+import { takeUntil } from 'rxjs/operators';
 
-export class HubWorldScene extends Scene {
-    private readonly destroy$ = new Subject<void>();
+export class HubWorldScene extends BaseScene {
+    private readonly menuController = inject(MenuController);
 
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     gameText!: Phaser.GameObjects.Text;
-    private menuItemSelectedHandler: (index: number) => void;
 
-    constructor(
-        private inputService: InputService,
-        private menuInputService: MenuInputService,
-    ) {
+    constructor() {
         super('HubWorld');
-        this.menuItemSelectedHandler = (index: number) => {
-            this.changeScene();
-        };
     }
 
-    preload() {
+    override preload() {
+        super.preload();
         console.log('HubWorld preload');
     }
 
-    init() {
+    override init() {
         console.log('HubWorld init');
+        super.init();
     }
 
-    async create() {
+    override create() {
         console.log('HubWorld create');
-        this.menuInputService.setupMenuInput(this, {
-            menuLength: 3,
-            axisThreshold: 0.2,
-        });
-        EventBus.on(AppEvents.MENU_ITEM_SELECTED, this.menuItemSelectedHandler);
+        super.create();
+        this.menuController.initialize(this, 3, 0.2);
 
         this.camera = this.cameras.main;
         this.camera.setBackgroundColor(0xffffff);
@@ -58,22 +50,31 @@ export class HubWorldScene extends Scene {
             .setOrigin(0.5)
             .setDepth(100);
 
-        EventBus.emit(AppEvents.CURRENT_SCENE_READY, this);
+        // Handle menu selection
+        this.menuController
+            .getSelectionEvents()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.changeScene());
+
+        // Update UI based on current selection
+        this.menuController
+            .getCurrentIndex()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(index => this.updateMenuUI(index));
     }
 
-    destroy() {
-        console.log('HubWorld Destroy');
-        EventBus.off(
-            AppEvents.MENU_ITEM_SELECTED,
-            this.menuItemSelectedHandler,
-        );
-        this.menuInputService.cleanup(this);
-        this.destroy$.next();
-        this.destroy$.complete();
+    protected override onShutdown(): void {
+        // Cleanup menu controller first
+        this.menuController.clear();
+        // Then base cleanup
+        super.onShutdown();
     }
 
     changeScene() {
-        this.destroy();
         this.scene.start('DungeonScene');
+    }
+
+    private updateMenuUI(index: number): void {
+        // Update menu visuals if needed
     }
 }

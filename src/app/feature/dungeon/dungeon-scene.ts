@@ -14,14 +14,18 @@ import { DungeonItemManager } from './dungeon-item-manager/dungeon-item-manager'
 import { DungeonStateManager } from './dungeon-state';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from './ui/dialog-dungeon-generator/dialog-dungeon-generator.component';
-import { InputService } from '../../core/services/input/input-manager/input.service';
-import { MenuInputService } from '../../core/services/input/input-manager/menu-input.service';
+import { inject } from '@angular/core';
+import { MenuController } from '../../core/services/input/input-manager/menu-controller';
+import { BaseScene } from '../../core/components/phaser-game/scenes/base-scene';
+import { takeUntil } from 'rxjs/operators';
 
 // interface DungeonTilesetNames {
 //     [key: string]: string[];
 // }
 
-export class DungeonScene extends Scene {
+export class DungeonScene extends BaseScene {
+    private readonly menuController = inject(MenuController);
+
     background!: GameObjects.Image;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
@@ -34,22 +38,15 @@ export class DungeonScene extends Scene {
     private tilesetNames: any;
     private dungeonState!: DungeonStateManager;
 
-    private readonly destroy$ = new Subject<void>();
-    private menuItemSelectedHandler: (index: number) => void;
+    private readonly dialogService = inject(DialogService);
 
-    constructor(
-        private inputService: InputService,
-        private menuInputService: MenuInputService,
-        private dialogService: DialogService,
-    ) {
+    constructor() {
         super('DungeonScene');
-        this.menuItemSelectedHandler = (index: number) => {
-            this.changeScene();
-        };
     }
 
-    preload() {
+    override preload() {
         console.log('DungeonMenu preload');
+        super.preload();
 
         this.load.xml('animData_0001', 'assets/sprites/0001/AnimData.xml');
 
@@ -127,18 +124,27 @@ export class DungeonScene extends Scene {
         );
     }
 
-    init() {
+    override init() {
         console.log('DungeonMenu init');
+        super.init();
     }
 
-    async create() {
-        this.menuInputService.setupMenuInput(this, {
-            menuLength: 3,
-            axisThreshold: 0.2,
-        });
-        EventBus.on(AppEvents.MENU_ITEM_SELECTED, this.menuItemSelectedHandler);
-
+    override create() {
         console.log('DungeonMenu create');
+        super.create();
+        this.menuController.initialize(this, 3, 0.2);
+        // Handle menu selection
+        this.menuController
+            .getSelectionEvents()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.changeScene());
+
+        // Update UI based on current selection
+        this.menuController
+            .getCurrentIndex()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(index => this.updateMenuUI(index));
+
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -218,8 +224,6 @@ export class DungeonScene extends Scene {
                 ].dungeon_data.list_tiles,
             );
         });
-
-        EventBus.emit(AppEvents.CURRENT_SCENE_READY, this);
     }
 
     private verifyViewportSetup() {
@@ -261,22 +265,22 @@ export class DungeonScene extends Scene {
         });
     }
 
-    destroy() {
-        console.log('DungeonMenu Destroyed');
-        EventBus.off(
-            AppEvents.MENU_ITEM_SELECTED,
-            this.menuItemSelectedHandler,
-        );
-        this.menuInputService.cleanup(this);
-        this.destroy$.next();
-        this.destroy$.complete();
+    protected override onShutdown(): void {
+        console.log('DungeonMenu onShutdown');
+        // Cleanup menu controller first
+        this.menuController.clear();
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
+        // Then base cleanup
+        super.onShutdown();
     }
 
     changeScene() {
-        this.destroy();
         this.scene.start('HubWorld');
+    }
+
+    private updateMenuUI(index: number): void {
+        // Update menu visuals if needed
     }
 }

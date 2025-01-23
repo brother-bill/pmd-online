@@ -6,11 +6,11 @@ import {
     OnInit,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AppEvents, EventBus } from '../../../shared/events';
 import { Observable, Subject } from 'rxjs';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { UiOverlayAssetLoaderService } from '../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { map } from 'rxjs/operators';
+import { map, takeUntil } from 'rxjs/operators';
+import { MenuController } from '../../../core/services/input/input-manager/menu-controller';
 
 @Component({
     selector: 'app-main-menu-ui-overlay',
@@ -29,6 +29,7 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
     constructor(
         private cdr: ChangeDetectorRef,
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
+        private menuController: MenuController,
     ) {
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
@@ -37,28 +38,20 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         // Listen for menu selection changes from the scene
-        EventBus.on(
-            AppEvents.MENU_SELECTION_CHANGED,
-            this.onSelectionChangedHandler,
-        );
+        this.menuController
+            .getCurrentIndex()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(index => {
+                this.selectedIndex = index;
+                this.cdr.markForCheck();
+            });
     }
 
-    private onSelectionChangedHandler = (index: number) => {
-        this.selectedIndex = index;
-        this.cdr.markForCheck();
-    };
-
     onItemClick(index: number) {
-        console.log('index', index);
-        this.selectedIndex = index;
-        EventBus.emit(AppEvents.MENU_ITEM_SELECTED, index);
+        this.menuController.select(index);
     }
 
     ngOnDestroy() {
-        EventBus.off(
-            AppEvents.MENU_SELECTION_CHANGED,
-            this.onSelectionChangedHandler,
-        );
         this.destroy$.next();
         this.destroy$.complete();
     }

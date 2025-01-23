@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, finalize } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
+import { DEFAULT_LANG } from '../../../../app.config';
 
 @Injectable({ providedIn: 'root' })
 export class TranslationInitService {
@@ -9,9 +10,10 @@ export class TranslationInitService {
 
     constructor(private transloco: TranslocoService) {}
 
+    // Force load the default translation
     loadDefaultTranslation(): void {
         this.transloco
-            .load('en')
+            .load(DEFAULT_LANG)
             .pipe(
                 finalize(() => {
                     // let app boot regardless of failure

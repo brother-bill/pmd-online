@@ -1,40 +1,34 @@
-import { Scene } from 'phaser';
-import { AppEvents, EventBus } from '../../shared/events';
 import { UserService } from '../../core/services/user/user.service';
-import { Subject } from 'rxjs';
-import { InputService } from '../../core/services/input/input-manager/input.service';
-import { MenuInputService } from '../../core/services/input/input-manager/menu-input.service';
+import { inject } from '@angular/core';
+import { BaseScene } from '../../core/components/phaser-game/scenes/base-scene';
+import { MenuController } from '../../core/services/input/input-manager/menu-controller';
+import { takeUntil } from 'rxjs/operators';
 
-export class MainMenuScene extends Scene {
-    private readonly destroy$ = new Subject<void>();
-    private menuItemSelectedHandler: (index: number) => void;
+export class MainMenuScene extends BaseScene {
+    private readonly menuController = inject(MenuController);
+    private readonly userService = inject(UserService);
 
-    constructor(
-        private inputService: InputService,
-        private menuInputService: MenuInputService,
-        private userService: UserService,
-    ) {
+    constructor() {
         super('MainMenu');
-        this.menuItemSelectedHandler = (index: number) => {
-            this.changeScene();
-        };
     }
 
-    preload() {
+    override init() {
+        console.log('MainMenu init');
+        super.init();
+    }
+
+    override preload() {
+        super.preload();
         this.load.image(
             'menuBackground',
-            'assets/background/main-menu-bg/4.jpeg',
+            'assets/background/main-menu-bg/2.jpg',
         );
         this.load.audio('menuTheme', 'assets/music/bg/002-TopMenuTheme.mp3');
     }
 
-    create() {
-        // Setup menu input
-        this.menuInputService.setupMenuInput(this, {
-            menuLength: 3,
-            axisThreshold: 0.2,
-        });
-        EventBus.on(AppEvents.MENU_ITEM_SELECTED, this.menuItemSelectedHandler);
+    override create() {
+        super.create();
+        this.menuController.initialize(this, 3, 0.2);
 
         this.add.image(
             this.cameras.main.centerX,
@@ -47,25 +41,36 @@ export class MainMenuScene extends Scene {
             volume: 0.05,
         });
 
-        EventBus.emit(AppEvents.CURRENT_SCENE_READY, this);
+        // Handle menu selection
+        this.menuController
+            .getSelectionEvents()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.changeScene());
+
+        // Update UI based on current selection
+        this.menuController
+            .getCurrentIndex()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(index => this.updateMenuUI(index));
     }
 
-    destroy() {
-        console.log('MainMenu Destroy');
-        EventBus.off(
-            AppEvents.MENU_ITEM_SELECTED,
-            this.menuItemSelectedHandler,
-        );
-        this.menuInputService.cleanup(this);
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
-    changeScene(): void {
-        this.destroy();
-        const hasPokemon = this.userService.hasPokemon();
+    protected override onShutdown(): void {
+        // First cleanup menu controller
+        this.menuController.clear();
+        // Stop all sounds
         this.sound.stopAll();
-        // todo
-        this.scene.start(hasPokemon ? 'HubWorld' : 'PersonalityQuiz');
+        // Then let base scene cleanup
+        super.onShutdown();
+    }
+
+    private changeScene(): void {
+        const nextScene = this.userService.hasPokemon()
+            ? 'HubWorld'
+            : 'PersonalityQuiz';
+        this.scene.start(nextScene);
+    }
+
+    private updateMenuUI(index: number): void {
+        // Update menu visuals
     }
 }

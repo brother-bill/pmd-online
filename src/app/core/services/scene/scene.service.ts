@@ -1,6 +1,4 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import Phaser from 'phaser';
-import { AppEvents, EventBus } from '../../../shared/events';
 import { BehaviorSubject, Observable } from 'rxjs';
 
 @Injectable({
@@ -11,14 +9,8 @@ export class SceneService implements OnDestroy {
         undefined,
     );
 
-    constructor() {}
-
-    startListening() {
-        EventBus.on(AppEvents.CURRENT_SCENE_READY, this.onSceneReady);
-    }
-
-    stopListening() {
-        EventBus.off(AppEvents.CURRENT_SCENE_READY, this.onSceneReady);
+    setCurrentScene(scene: Phaser.Scene | undefined) {
+        this.scene$$.next(scene);
     }
 
     getCurrentScene(): Phaser.Scene | undefined {
@@ -30,11 +22,6 @@ export class SceneService implements OnDestroy {
     }
 
     ngOnDestroy(): void {
-        EventBus.off(AppEvents.CURRENT_SCENE_READY, this.onSceneReady);
         this.scene$$.complete();
     }
-
-    private onSceneReady = (scene: Phaser.Scene): void => {
-        this.scene$$.next(scene);
-    };
 }

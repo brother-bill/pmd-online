@@ -13,16 +13,16 @@ export interface BorderState {
 @Injectable({ providedIn: 'root' })
 export class UiOverlayAssetLoaderService {
     private _fontLoaded$ = new BehaviorSubject<boolean>(false);
-    fontLoaded$ = this._fontLoaded$.asObservable();
-
     private _borderState$ = new BehaviorSubject<BorderState>({
         status: 'loading',
         style: null,
     });
-    public borderState$ = this._borderState$.asObservable();
+    borderState$ = this._borderState$.asObservable();
+    fontLoaded$ = this._fontLoaded$.asObservable();
 
     constructor(@Inject(DOCUMENT) private document: Document) {}
 
+    // an attempt to load the font, load regardless of success
     public loadFont(): void {
         if (!this.document.fonts) {
             console.warn(
@@ -38,15 +38,11 @@ export class UiOverlayAssetLoaderService {
                 if (!this.document.fonts.check('1em Pokemon-MD')) {
                     throw new Error('Font loaded but not available');
                 }
-                console.log('Font loaded successfully');
             })
             .catch(err => {
                 console.error('Error loading font:', err);
             })
-            .finally(() => {
-                // Mark as loaded regardless of success or failure
-                this._fontLoaded$.next(true);
-            });
+            .finally(() => this._fontLoaded$.next(true));
     }
 
     loadBorderImage(url: string): void {
