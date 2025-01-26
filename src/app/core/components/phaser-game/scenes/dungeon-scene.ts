@@ -11,7 +11,7 @@ import { DungeonStateManager } from '@shared/lib/dungeon/dungeon-state';
 import { DialogService } from '@core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from '@shared/components/dialogs/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { inject } from '@angular/core';
-import { MenuControllerService } from '@core/services/input/input-manager/menu-controller.service';
+import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
 import { takeUntil } from 'rxjs/operators';
 import { Scenes } from '@shared/enums/scenes';

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
 import Phaser from 'phaser';
 import { CommonModule } from '@angular/common';
-import { MainMenuUiOverlayComponent } from '@core/components/phaser-game/ui-overlays/main-menu-ui-overlay/main-menu-ui-overlay.component';
+import { MainMenuOverlayComponent } from '@core/components/phaser-game/ui-overlays/main-menu-overlay/main-menu-overlay.component';
 import { SceneService } from '@core/services/scene/scene.service';
 import { Observable, Subject } from 'rxjs';
 import { Scenes } from '@shared/enums/scenes';
@@ -11,7 +11,7 @@ import { Scenes } from '@shared/enums/scenes';
     templateUrl: './base-ui-overlay.component.html',
     styleUrls: ['./base-ui-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule, MainMenuUiOverlayComponent],
+    imports: [CommonModule, MainMenuOverlayComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BaseUiOverlayComponent implements OnDestroy {

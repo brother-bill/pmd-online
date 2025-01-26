@@ -1,6 +1,6 @@
 <ng-container [ngSwitch]="(currentScene$ | async)?.scene?.key">
-    <app-main-menu-ui-overlay *ngSwitchCase="Scenes.MainMenu">
-    </app-main-menu-ui-overlay>
+    <app-main-menu-overlay *ngSwitchCase="Scenes.MainMenu">
+    </app-main-menu-overlay>
 
     <!-- Add other scene overlays here -->
     <!-- <app-hub-world-overlay *ngSwitchCase="'HubWorld'">
@@ -8,6 +8,6 @@
 
     <!-- Optional: Default case todo -->
     <div *ngSwitchDefault style="color: red">
-        <app-main-menu-ui-overlay> </app-main-menu-ui-overlay>
+        <app-main-menu-overlay> </app-main-menu-overlay>
     </div>
 </ng-container>

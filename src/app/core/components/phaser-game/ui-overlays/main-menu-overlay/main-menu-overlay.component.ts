@@ -7,30 +7,35 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { map, takeUntil } from 'rxjs/operators';
-import { MenuControllerService } from '@core/services/input/input-manager/menu-controller.service';
+import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 
 @Component({
-    selector: 'app-main-menu-ui-overlay',
-    templateUrl: 'main-menu-ui-overlay.component.html',
-    styleUrls: ['./main-menu-ui-overlay.component.scss'],
+    selector: 'app-main-menu-overlay',
+    templateUrl: 'main-menu-overlay.component.html',
+    styleUrls: ['./main-menu-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule, TranslocoPipe],
+    imports: [CommonModule],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
+export class MainMenuOverlayComponent implements OnInit, OnDestroy {
     private destroy$ = new Subject<void>();
-    menuItems = ['New Game', 'Continue', 'Settings'];
+    menuItems = [];
     selectedIndex = 0;
     borderStyle$: Observable<string | null>;
 
     constructor(
         private cdr: ChangeDetectorRef,
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
-        private menuController: MenuControllerService,
+        private menuControllerService: MenuControllerService,
+        private trans: TranslocoService,
     ) {
+        this.menuItems = [
+            this.trans.translate('common_play'),
+            this.trans.translate('common_settings'),
+        ];
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );
@@ -38,7 +43,7 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         // Listen for menu selection changes from the scene
-        this.menuController
+        this.menuControllerService
             .getCurrentIndex()
             .pipe(takeUntil(this.destroy$))
             .subscribe(index => {
@@ -48,7 +53,7 @@ export class MainMenuUiOverlayComponent implements OnInit, OnDestroy {
     }
 
     onItemClick(index: number) {
-        this.menuController.select(index);
+        this.menuControllerService.select(index);
     }
 
     ngOnDestroy() {

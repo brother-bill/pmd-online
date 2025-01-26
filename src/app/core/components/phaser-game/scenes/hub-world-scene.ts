@@ -1,7 +1,7 @@
 import { GameObjects } from 'phaser';
 import { inject } from '@angular/core';
 import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
-import { MenuControllerService } from '@core/services/input/input-manager/menu-controller.service';
+import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { takeUntil } from 'rxjs/operators';
 import { DungeonScene } from './dungeon-scene';
 import { Scenes } from '@shared/enums/scenes';

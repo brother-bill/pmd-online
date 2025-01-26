@@ -13,18 +13,17 @@ import { DEFAULT_LANG } from '@shared/config/translation.config';
 
 export const appConfig: ApplicationConfig = {
     providers: [
+        provideExperimentalZonelessChangeDetection(),
         provideExperimentalCheckNoChangesForDebug({
-            interval: 5000, // run change detection every
+            interval: 2500, // run change detection every
             exhaustive: true, // check all components
         }),
-        provideExperimentalZonelessChangeDetection(),
         provideRouter(appRoutes),
         provideHttpClient(),
         provideTransloco({
             config: {
                 availableLangs: ['en', 'es', 'ja'],
                 defaultLang: DEFAULT_LANG,
-                // Remove this option if your application doesn't support changing language in runtime.
                 reRenderOnLangChange: true,
                 prodMode: !isDevMode(),
             },

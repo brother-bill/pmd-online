@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { Scene } from 'phaser';
-import { InputManagerService } from './input-manager.service';
+import { InputManagerService } from '../input-manager/input-manager.service';
 
 interface MenuState {
     selectedIndex: number;

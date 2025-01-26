@@ -1,7 +1,7 @@
 import { UserService } from '@core/services/user/user.service';
 import { inject } from '@angular/core';
 import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
-import { MenuControllerService } from '@core/services/input/input-manager/menu-controller.service';
+import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { takeUntil } from 'rxjs/operators';
 import { HubWorldScene } from './hub-world-scene';
 import { PersonalityQuizScene } from './personality-quiz-scene';
@@ -26,7 +26,7 @@ export class MainMenuScene extends BaseScene {
     }
 
     override onCreate() {
-        this.menuController.initialize(this, 3, 0.2);
+        this.menuController.initialize(this, 2, 0.2);
 
         this.add.image(
             this.cameras.main.centerX,
