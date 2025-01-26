@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { BootScene } from './scenes/boot-scene';
 import { PreloaderScene } from './scenes/preloader-scene';
 import { CommonModule } from '@angular/common';
-import { UIOverlayComponent } from './ui-overlay/ui-overlay.component';
+import { BaseUiOverlayComponent } from '@core/components/phaser-game/ui-overlays/base-ui-overlay/base-ui-overlay.component';
 import { SceneService } from '@core/services/scene/scene.service';
 import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -17,7 +17,7 @@ import { InjectableService } from '@core/services/injectable/injectable.service'
     templateUrl: 'phaser-game.component.html',
     styleUrls: ['./phaser-game.component.scss'],
     standalone: true,
-    imports: [CommonModule, UIOverlayComponent],
+    imports: [CommonModule, BaseUiOverlayComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit {
