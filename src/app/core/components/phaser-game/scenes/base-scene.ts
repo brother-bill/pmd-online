@@ -1,77 +1,102 @@
 import { Scene } from 'phaser';
-import { inject } from '@angular/core';
 import { Subject } from 'rxjs';
-import { SceneService } from '../../../services/scene/scene.service';
-import { InputService } from '../../../services/input/input-manager/input.service';
+import { inject } from '@angular/core';
+import { SceneService } from '@core/services/scene/scene.service';
+import { InjectableService } from '@core/services/injectable/injectable.service';
+import { Scenes } from '@shared/enums/scenes';
+import { LoggerService } from '@core/services/logger/logger.service';
 
 export class BaseScene extends Scene {
+    protected readonly shutdown$ = new Subject<void>();
     protected readonly destroy$ = new Subject<void>();
     protected readonly sceneService = inject(SceneService);
-    protected readonly inputService = inject(InputService);
+    protected readonly injectableService = inject(InjectableService);
+    protected readonly logger = inject(LoggerService);
 
-    constructor(key: string) {
-        super(key);
+    constructor(config: string | Phaser.Types.Scenes.SettingsConfig) {
+        super(config);
     }
 
-    /**
-     * The first method called when the Scene starts, before preload() and create().
-     * Use it for scene setup that doesn't involve loading assets.
-     */
-    init(data?: any): void {
-        console.log('Base Scene init');
-        // Subscribe to scene events for lifecycle management
-        this.events.once('shutdown', this.onShutdown, this);
-        this.events.once('destroy', this.onDestroy, this);
-
-        // Init services
-        this.inputService.initialize(this);
+    init(data?: object): void {
+        this.logger.info('INIT', data);
         this.sceneService.setCurrentScene(this);
+        this.events.on(
+            Phaser.Scenes.Events.SHUTDOWN,
+            this.handleShutdown,
+            this,
+        );
+        this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
+        this.onInit(data);
     }
 
-    /**
-     * Called after init() but before create().
-     * Use it to load assets that the scene needs.
-     */
     preload(): void {
-        // Override in child classes
+        this.logger.info('PRELOAD');
+        this.onPreload();
+    }
+
+    create(data?: object): void {
+        this.logger.info('CREATE');
+        this.onCreate(data);
+    }
+
+    override update(time: number, delta: number): void {
+        this.onUpdate(time, delta);
     }
 
     /**
-     * Called after preload() is done.
-     * Use it to add game objects and set up the scene.
-     */
-    create(): void {
-        // Override in child classes
+     * Shutdown this Scene and send a shutdown event to all of its systems.
+     * A Scene that has been shutdown will not run its update loop or render, but it does
+     * not destroy any of its plugins or references. It is put into hibernation for later use.
+     * If you don't ever plan to use this Scene again, then it should be destroyed instead
+     * to free-up resources.
+     *
+     * Depending on the transition, the next scene will init before the current scene is actually shut down. ANNOYING!
+     *
+     **/
+    private handleShutdown(): void {
+        this.logger.info('SHUTDOWN');
+        this.shutdown$.next();
+        this.onShutdown();
+        this.events.off(
+            Phaser.Scenes.Events.SHUTDOWN,
+            this.handleShutdown,
+            this,
+        );
+        this.events.off(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
     }
 
     /**
-     * Called when scene is shut down (but might be restarted).
-     * Clean up things that might need to be re-initialized.
-     * Called when scene.stop(), scene.start() or scene.switch()
-     */
-    protected onShutdown(): void {
-        console.log('Base Scene onShutdown');
-        // Signal all rxjs subscriptions to complete first
+     * Destroy this Scene and send a destroy event all of its systems.
+     * A destroyed Scene cannot be restarted.
+     * You should not call this directly, instead use `SceneManager.remove`.
+     *
+     **/
+    private handleDestroy(): void {
+        this.logger.info('DESTROY');
+        this.shutdown$.complete();
         this.destroy$.next();
-
-        // Then cleanup input
-        this.inputService.cleanup();
-
-        // Finally notify that scene is no longer active
-        console.log('Base Scene onShutdown setCurrentScene');
-        this.sceneService.setCurrentScene(undefined);
-    }
-
-    /**
-     * Called when scene is destroyed (won't be restarted).
-     * Clean up everything.
-     */
-    protected onDestroy(): void {
-        console.log('Base Scene onDestroy');
-        // this.destroy$.next();
+        this.onDestroy();
         this.destroy$.complete();
-
-        this.events.off('shutdown', this.onShutdown, this);
-        this.events.off('destroy', this.onDestroy, this);
+        this.events.removeAllListeners();
     }
+
+    protected addInjectableSceneIfNotExists<T extends Scene>(
+        key: Scenes,
+        SceneClass: new (...args: any[]) => T,
+    ): string {
+        if (!this.scene.get(key)) {
+            const scene =
+                this.injectableService.createInjectableClass(SceneClass);
+            this.scene.add(key, scene);
+        }
+        return key;
+    }
+
+    // Protected methods for child scenes - updated to match parent signatures
+    protected onInit(data?: object): void {}
+    protected onPreload(): void {}
+    protected onCreate(data?: object): void {}
+    protected onUpdate(time: number, delta: number): void {}
+    protected onShutdown(): void {}
+    protected onDestroy(): void {}
 }

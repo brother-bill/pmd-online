@@ -15,14 +15,19 @@
         ],
         "createDefaultProgram": true
       },
+      "plugins": [
+        "import"  // eslint-plugin-import
+      ],
       "extends": [
         "eslint:recommended",
         "plugin:@typescript-eslint/recommended",
         "plugin:@angular-eslint/recommended",
         "plugin:@angular-eslint/template/process-inline-templates",
+        "plugin:import/typescript", // eslint-plugin-import
         "plugin:prettier/recommended"
       ],
       "rules": {
+        "import/no-relative-parent-imports": "error", // eslint-plugin-import
         "@angular-eslint/component-class-suffix": [
           "error",
           {

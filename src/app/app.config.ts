@@ -1,16 +1,16 @@
 import {
     ApplicationConfig,
-    provideExperimentalZonelessChangeDetection,
-    provideExperimentalCheckNoChangesForDebug,
     isDevMode,
+    provideExperimentalCheckNoChangesForDebug,
+    provideExperimentalZonelessChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { provideHttpClient } from '@angular/common/http';
-import { TranslocoHttpLoader } from './core/services/translation/transloco-loader/transloco-loader.service';
+import { TranslocoHttpLoader } from '@core/services/translation/transloco-loader/transloco-loader.service';
 import { provideTransloco } from '@jsverse/transloco';
+import { DEFAULT_LANG } from '@shared/config/translation.config';
 
-export const DEFAULT_LANG = 'en';
 export const appConfig: ApplicationConfig = {
     providers: [
         provideExperimentalCheckNoChangesForDebug({

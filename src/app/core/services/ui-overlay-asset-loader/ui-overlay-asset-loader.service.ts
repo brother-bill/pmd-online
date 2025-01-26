@@ -39,8 +39,8 @@ export class UiOverlayAssetLoaderService {
                     throw new Error('Font loaded but not available');
                 }
             })
-            .catch(err => {
-                console.error('Error loading font:', err);
+            .catch(error => {
+                console.error('Error loading font:', error);
             })
             .finally(() => this._fontLoaded$.next(true));
     }
@@ -50,18 +50,17 @@ export class UiOverlayAssetLoaderService {
 
         const img = new Image();
         img.onload = () => {
-            console.log('Border image loaded:', url);
             this._borderState$.next({
                 status: 'loaded',
                 style: `url('${url}') 8`,
             });
         };
-        img.onerror = err => {
-            console.warn('Failed to load border image:', err);
+        img.onerror = error => {
+            console.warn('Failed to load border image:', error);
             this._borderState$.next({
                 status: 'error',
                 style: null,
-                error: err,
+                error,
             });
         };
 

@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
 import Phaser from 'phaser';
 import { CommonModule } from '@angular/common';
-import { MainMenuUiOverlayComponent } from '../../../../feature/main-menu/main-menu-ui-overlay/main-menu-ui-overlay.component';
-import { SceneService } from '../../../services/scene/scene.service';
+import { MainMenuUiOverlayComponent } from '@shared/components/ui-overlays/main-menu-ui-overlay/main-menu-ui-overlay.component';
+import { SceneService } from '@core/services/scene/scene.service';
 import { Observable, Subject } from 'rxjs';
+import { Scenes } from '@shared/enums/scenes';
 
 @Component({
     selector: 'app-ui-overlay',
@@ -25,4 +26,6 @@ export class UIOverlayComponent implements OnDestroy {
         this.destroy$.next();
         this.destroy$.complete();
     }
+
+    protected readonly Scenes = Scenes;
 }

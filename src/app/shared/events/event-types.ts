@@ -1,4 +1,4 @@
-import { DungeonGenerationResult } from '../../feature/dungeon/dungeon-generator/dungeon-generator';
+import { DungeonGenerationResult } from '@shared/types/dungeon-generation';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',

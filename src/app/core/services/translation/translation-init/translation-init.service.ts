@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, finalize } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
-import { DEFAULT_LANG } from '../../../../app.config';
+
+import { DEFAULT_LANG } from '@shared/config/translation.config';
 
 @Injectable({ providedIn: 'root' })
 export class TranslationInitService {

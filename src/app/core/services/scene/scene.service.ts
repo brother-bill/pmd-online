@@ -1,23 +1,26 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { Scene } from 'phaser';
 
 @Injectable({
     providedIn: 'root',
 })
 export class SceneService implements OnDestroy {
-    private readonly scene$$ = new BehaviorSubject<Phaser.Scene | undefined>(
+    private readonly scene$$ = new BehaviorSubject<Scene | undefined>(
         undefined,
     );
 
-    setCurrentScene(scene: Phaser.Scene | undefined) {
+    constructor() {}
+
+    setCurrentScene(scene: Scene | undefined) {
         this.scene$$.next(scene);
     }
 
-    getCurrentScene(): Phaser.Scene | undefined {
+    getCurrentScene(): Scene | undefined {
         return this.scene$$.value;
     }
 
-    getSceneChanges(): Observable<Phaser.Scene | undefined> {
+    getSceneChanges(): Observable<Scene | undefined> {
         return this.scene$$.asObservable();
     }
 
