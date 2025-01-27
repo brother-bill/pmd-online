@@ -7,7 +7,6 @@ import { Scenes } from '@shared/enums/scenes';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
-    private camera!: Phaser.Cameras.Scene2D.Camera;
 
     constructor() {
         super(Scenes.PersonalityQuiz);
@@ -15,41 +14,33 @@ export class PersonalityQuizScene extends BaseScene {
 
     override onInit() {}
 
-    override onPreload() {}
-
-    override onCreate() {
-        // Setup menu with same config as MainMenu
-        this.menuController.initialize(this, 3, 0.2);
-
-        // Handle menu selection
-        this.menuController
-            .getSelectionEvents()
-            .pipe(takeUntil(this.shutdown$))
-            .subscribe(() => this.changeScene());
-
-        // Setup scene visuals
-        this.camera = this.cameras.main;
-        this.camera.setBackgroundColor(0x00ff00);
-
-        this.add
-            .text(
-                this.cameras.main.centerX,
-                this.cameras.main.centerY,
-                'Make something fun!\nand share it with us:\nsupport@phaser.io',
-                {
-                    fontFamily: 'Arial Black',
-                    fontSize: 32,
-                    color: '#ffffff',
-                    stroke: '#000000',
-                    strokeThickness: 8,
-                    align: 'center',
-                },
-            )
-            .setOrigin(0.5)
-            .setDepth(100);
+    override onPreload() {
+        this.load.audio(
+            'quizTheme',
+            'assets/feature/personality-quiz/quiz-music.ogg',
+        );
     }
 
-    override onShutdown(): void {}
+    override onCreate() {
+        this.sound.play('quizTheme', {
+            loop: true,
+            volume: 0.05,
+        });
+        // Setup menu
+        this.menuController.initialize(this, 4, 0.2);
+
+        // Handle menu selection
+        // this.menuController
+        //     .getSelectionEvents()
+        //     .pipe(takeUntil(this.shutdown$))
+        //     .subscribe(() => this.changeScene());
+    }
+
+    override onUpdate(time: number, delta: number): void {}
+
+    override onShutdown(): void {
+        this.sound.stopAll();
+    }
 
     override onDestroy(): void {}
 
@@ -59,9 +50,9 @@ export class PersonalityQuizScene extends BaseScene {
                 Scenes.HubWorld,
                 HubWorldScene,
             ),
-            duration: 0, // or whatever duration you want
+            duration: 0,
             moveAbove: true,
-            remove: false, // this will properly shut down the current scene
+            remove: false,
         });
     }
 }

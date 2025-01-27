@@ -83,8 +83,8 @@ export class PhaserGameComponent implements OnInit {
         );
         this.config.scene = new BootScene(preloader);
         this.game = new Phaser.Game({ ...this.config });
-        setTimeout(() => {
-            this.game?.destroy(true);
-        }, 30000);
+        // setTimeout(() => {
+        //     this.game?.destroy(true);
+        // }, 30000);
     }
 }

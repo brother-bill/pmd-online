@@ -18,11 +18,11 @@ export class MainMenuScene extends BaseScene {
     override onInit() {}
 
     override onPreload() {
-        this.load.image(
-            'menuBackground',
-            'assets/background/main-menu-bg/2.jpg',
+        this.load.image('menuBackground', 'assets/feature/main-menu/2.jpg');
+        this.load.audio(
+            'menuTheme',
+            'assets/feature/main-menu/002-TopMenuTheme.mp3',
         );
-        this.load.audio('menuTheme', 'assets/music/bg/002-TopMenuTheme.mp3');
     }
 
     override onCreate() {
