@@ -23,7 +23,7 @@ export class LoggerService {
         useColors: true,
     };
 
-    debug(message: never, ...args: never[]): void {
+    debug(message: any, ...args: any[]): void {
         // Get the name of the class that called debug()
         const caller =
             new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
@@ -38,14 +38,14 @@ export class LoggerService {
         this.log(LogLevel.INFO, message, 'color: #45b3e0', args, caller);
     }
 
-    warn(message: never, ...args: never[]): void {
+    warn(message: any, ...args: any[]): void {
         const caller =
             new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
             '';
         this.log(LogLevel.WARN, message, 'color: #e8a318', args, caller);
     }
 
-    error(message: never, ...args: never[]): void {
+    error(message: any, ...args: any[]): void {
         const caller =
             new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
             '';

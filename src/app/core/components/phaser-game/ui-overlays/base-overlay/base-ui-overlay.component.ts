@@ -1,10 +1,18 @@
-import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
-import Phaser from 'phaser';
+// base-ui-overlay.component.ts
+import {
+    AfterViewInit,
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    inject,
+    OnDestroy,
+} from '@angular/core';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+import { SceneService } from '@core/services/scene/scene.service';
+import { Scenes } from '@shared/enums/scenes';
 import { CommonModule } from '@angular/common';
 import { MainMenuOverlayComponent } from '@core/components/phaser-game/ui-overlays/main-menu-overlay/main-menu-overlay.component';
-import { SceneService } from '@core/services/scene/scene.service';
-import { Observable, Subject } from 'rxjs';
-import { Scenes } from '@shared/enums/scenes';
 import { PersonalityQuizOverlayComponent } from '@core/components/phaser-game/ui-overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 
 @Component({
@@ -19,18 +27,57 @@ import { PersonalityQuizOverlayComponent } from '@core/components/phaser-game/ui
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BaseUiOverlayComponent implements OnDestroy {
-    currentScene$: Observable<Phaser.Scene | undefined>;
-    private readonly destroy$ = new Subject<void>();
+export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
+    // Expose Scenes to the template
+    protected readonly Scenes = Scenes;
 
-    constructor(private sceneService: SceneService) {
-        this.currentScene$ = this.sceneService.getSceneChanges();
+    currentScene$ = inject(SceneService).getSceneChanges();
+
+    private destroy$ = new Subject<void>();
+    private resizeObserver!: ResizeObserver;
+
+    constructor(private elementRef: ElementRef) {}
+
+    ngAfterViewInit() {
+        this.resizeObserver = new ResizeObserver(entries => {
+            for (const entry of entries) {
+                const containerWidth = entry.contentRect.width;
+                const containerHeight = entry.contentRect.height;
+                // Compute scale factors based on design dimensions (1920 x 1080)
+                const scaleX = containerWidth / 1920;
+                const scaleY = containerHeight / 1080;
+                // To ensure the overlay never overflows, choose the smaller factor.
+                const scale = Math.min(scaleX, scaleY);
+                console.log(
+                    'Container:',
+                    containerWidth,
+                    containerHeight,
+                    'Scale:',
+                    scale,
+                );
+                (
+                    this.elementRef.nativeElement as HTMLElement
+                ).style.setProperty('--ui-scale', scale.toString());
+
+                // For example, if the overall scale is above 1 (large screen),
+                // apply an extra multiplier to fonts. Adjust the factor as needed.
+                const fontMultiplier = scale > 1 ? scale : scale;
+                (
+                    this.elementRef.nativeElement as HTMLElement
+                ).style.setProperty(
+                    '--ui-font-scale',
+                    fontMultiplier.toString(),
+                );
+            }
+        });
+        this.resizeObserver.observe(this.elementRef.nativeElement);
     }
 
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect();
+        }
     }
-
-    protected readonly Scenes = Scenes;
 }

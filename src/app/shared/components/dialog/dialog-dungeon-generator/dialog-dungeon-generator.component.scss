@@ -11,7 +11,7 @@
         display: flex;
         flex-direction: column;
         height: 100%;
-        padding: 1.5rem;
+        padding: 14px;
         background-color: #291d30;
         color: white;
         overflow: hidden;
@@ -21,16 +21,16 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 1rem;
+        //margin-bottom: 6px;
 
         h2 {
-            font-size: 1.5rem;
+            font-size: 16px;
             margin: 0;
         }
 
         .button-group {
             display: flex;
-            gap: 0.5rem;
+            gap: 6px;
         }
     }
 
@@ -45,16 +45,16 @@
     .grid-wrapper {
         flex: 1;
         min-height: 0;
-        padding: 1rem;
+        padding: 5px;
         background: rgba(0, 0, 0, 0.2);
         border-radius: 8px;
-        margin: 1rem 0;
+        margin: 5px 0;
     }
 
     .grid-container {
         height: 100%;
         overflow: auto;
-        padding: 1rem;
+        padding: 5px;
         background: rgba(0, 0, 0, 0.1);
         border-radius: 4px;
     }
@@ -64,7 +64,7 @@
         // todo-bt hardcoded
         grid-template-columns: repeat(136, min-content);
         grid-auto-columns: min-content;
-        padding: 1rem;
+        padding: 5px;
         background: rgba(0, 0, 0, 0.1);
         border-radius: 4px;
     }
@@ -98,16 +98,16 @@
     }
 
     .controls {
-        margin: 1rem 0;
+        margin: 5px 0;
 
         .step-selector {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 5px;
 
             select {
                 flex: 1;
-                padding: 0.5rem;
+                padding: 5px;
                 background: #4f3a4c;
                 color: white;
                 border: 1px solid #63556b;
@@ -116,7 +116,7 @@
 
             .step-buttons {
                 display: flex;
-                gap: 0.5rem;
+                gap: 5px;
             }
         }
     }
@@ -124,15 +124,15 @@
     .legend {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-        gap: 1rem;
-        padding: 1rem;
+        gap: 5px;
+        padding: 5px;
         background: #4f3a4c;
         border-radius: 4px;
 
         .legend-item {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 5px;
 
             .legend-square {
                 width: 1.75vmin;
@@ -143,7 +143,7 @@
     }
 
     button {
-        padding: 0.5rem 1rem;
+        padding: 5px 15px;
         background: #c718a1;
         color: white;
         border: none;

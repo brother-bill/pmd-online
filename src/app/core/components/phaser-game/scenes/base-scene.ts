@@ -80,16 +80,31 @@ export class BaseScene extends Scene {
         this.events.removeAllListeners();
     }
 
-    protected addInjectableSceneIfNotExists<T extends Scene>(
+    protected addInjectableSceneIfNotExists<T extends Phaser.Scene>(
         key: Scenes,
         SceneClass: new (...args: any[]) => T,
-    ): string {
-        if (!this.scene.get(key)) {
-            const scene =
-                this.injectableService.createInjectableClass(SceneClass);
-            this.scene.add(key, scene);
+        ...args: any[]
+    ): Promise<string> {
+        let targetScene = this.scene.get(key);
+        if (!targetScene) {
+            // Create the scene instance.
+            targetScene = this.injectableService.createInjectableClass(
+                SceneClass,
+                args,
+            );
+            this.scene.add(key, targetScene);
+
+            // Return a promise that resolves on the next update tick
+            return new Promise<string>(resolve => {
+                this.time.delayedCall(0, () => {
+                    resolve(key);
+                });
+            });
+        } else {
+            // Scene already exists. If needed, you could check if it's already created.
+            // For simplicity, assume it's ready:
+            return Promise.resolve(key);
         }
-        return key;
     }
 
     // Protected methods for child scenes - updated to match parent signatures

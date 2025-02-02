@@ -4,22 +4,22 @@
     justify-content: center;
     width: 100%;
     height: 100%;
-    background-color: #1a1a2e;
+    background-color: #212121;
     overflow: hidden;
 }
 
 #game-container {
-    position: relative; /* Positioning context for the canvas and overlay */
+    position: relative;
     aspect-ratio: 16 / 9;
     width: auto;
     height: auto;
-    display: flex; /* This ensures no extra space */
+    display: flex;
     justify-content: center;
     align-items: center;
 }
 
 #game-container canvas {
-    display: block; /* Removes any default spacing */
+    display: block;
     max-width: 1920px;
     max-height: 1080px;
     width: 100%;

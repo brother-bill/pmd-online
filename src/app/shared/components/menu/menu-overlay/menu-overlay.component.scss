@@ -1,0 +1,73 @@
+.menu-container {
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  position: absolute;
+  top: 50px;
+  left: 50px;
+  border-top:    20px solid transparent;
+  border-right:  24px solid transparent;
+  border-bottom: 20px solid transparent;
+  border-left:   24px solid transparent;
+  image-rendering: pixelated;
+  background: rgb(36, 36, 36);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+button[cdkMenuItem] {
+  position: relative;
+  font-size: calc(24px * var(--ui-font-scale, 1));
+  width: 100%;
+  padding: 8px 28px 8px 56px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-family: 'Pokemon-MD', sans-serif;
+  border: 0;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  text-align: left;
+
+  &:disabled {
+    cursor: not-allowed;
+    color: rgba(255, 255, 255, 0.3);
+  }
+
+  &.selected::before {
+    content: '';
+    position: absolute;
+    left: 22px;
+    top: 50%;
+    transform: translateY(-50%) rotate(0deg) scale(4);
+    width: 11px;
+    height: 11px;
+    background-image: url('/assets/ui/Cursor.png');
+    background-position: 0 0;
+    background-size: 22px 11px;
+    animation: blink 0.5s infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes blink {
+  0%, 50%, 100% { opacity: 1; }
+  25%, 75% { opacity: 0; }
+}
+
+.menu-description {
+  position: absolute;
+  width: 80%;
+  bottom: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 16px;
+  font-size: calc(24px * var(--ui-font-scale, 1));
+  background: rgba(36, 36, 36, 0.9);
+  color: white;
+  font-family: 'Pokemon-MD', sans-serif;
+  border: 20px solid transparent;
+  border-radius: 12px;
+  image-rendering: pixelated;
+  text-align: center;
+}

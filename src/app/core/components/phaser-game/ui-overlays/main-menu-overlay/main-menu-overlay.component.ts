@@ -1,63 +1,37 @@
-import {
-    ChangeDetectionStrategy,
-    ChangeDetectorRef,
-    Component,
-    OnDestroy,
-    OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
-import { TranslocoService } from '@jsverse/transloco';
 import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { map, takeUntil } from 'rxjs/operators';
-import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
+import { map } from 'rxjs/operators';
+
+import { Scenes } from '@shared/enums/scenes';
+
+import { MenuOverlayComponent } from '@shared/components/menu/menu-overlay/menu-overlay.component';
 
 @Component({
     selector: 'app-main-menu-overlay',
     templateUrl: 'main-menu-overlay.component.html',
     styleUrls: ['./main-menu-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, MenuOverlayComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MainMenuOverlayComponent implements OnInit, OnDestroy {
+export class MainMenuOverlayComponent implements OnDestroy {
     private destroy$ = new Subject<void>();
-    menuItems = [];
-    selectedIndex = 0;
     borderStyle$: Observable<string | null>;
 
     constructor(
-        private cdr: ChangeDetectorRef,
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
-        private menuControllerService: MenuControllerService,
-        private trans: TranslocoService,
     ) {
-        this.menuItems = [
-            this.trans.translate('common_play'),
-            this.trans.translate('common_settings'),
-        ];
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );
-    }
-
-    ngOnInit() {
-        // Listen for menu selection changes from the scene
-        this.menuControllerService
-            .getCurrentIndex()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(index => {
-                this.selectedIndex = index;
-                this.cdr.markForCheck();
-            });
-    }
-
-    onItemClick(index: number) {
-        this.menuControllerService.select(index);
     }
 
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
     }
+
+    protected readonly Scenes = Scenes;
 }

@@ -1,5 +1,4 @@
 import { inject } from '@angular/core';
-import { takeUntil } from 'rxjs/operators';
 import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { HubWorldScene } from './hub-world-scene';
@@ -26,14 +25,7 @@ export class PersonalityQuizScene extends BaseScene {
             loop: true,
             volume: 0.05,
         });
-        // Setup menu
         this.menuController.initialize(this, 4, 0.2);
-
-        // Handle menu selection
-        // this.menuController
-        //     .getSelectionEvents()
-        //     .pipe(takeUntil(this.shutdown$))
-        //     .subscribe(() => this.changeScene());
     }
 
     override onUpdate(time: number, delta: number): void {}
@@ -44,12 +36,13 @@ export class PersonalityQuizScene extends BaseScene {
 
     override onDestroy(): void {}
 
-    private changeScene(): void {
+    public async changeScene(): Promise<void> {
+        const nextSceneKey = await this.addInjectableSceneIfNotExists(
+            Scenes.HubWorld,
+            HubWorldScene,
+        );
         this.scene.transition({
-            target: this.addInjectableSceneIfNotExists(
-                Scenes.HubWorld,
-                HubWorldScene,
-            ),
+            target: nextSceneKey,
             duration: 0,
             moveAbove: true,
             remove: false,

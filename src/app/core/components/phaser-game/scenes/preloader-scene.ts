@@ -25,7 +25,10 @@ export class PreloaderScene extends Scene {
         });
     }
 
-    preload() {}
+    preload() {
+        this.load.audio('menuSelect', '/assets/sound/menu/Select.ogg');
+        this.load.audio('menuClick', '/assets/sound/menu/Click.ogg');
+    }
 
     create() {
         //  When all the assets have loaded, it's often worth creating global objects here that the rest of the game can use.

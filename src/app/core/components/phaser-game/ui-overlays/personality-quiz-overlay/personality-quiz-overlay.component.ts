@@ -12,6 +12,11 @@ import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loa
 import { map, takeUntil } from 'rxjs/operators';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { LoggerService } from '@core/services/logger/logger.service';
+import { DatabaseService } from '@core/services/database/database.service';
+import { SceneService } from '@core/services/scene/scene.service';
+import { InjectableService } from '@core/services/injectable/injectable.service';
+import { Scenes } from '@shared/enums/scenes';
+import { PersonalityQuizScene } from '@core/components/phaser-game/scenes/personality-quiz-scene';
 
 @Component({
     selector: 'app-personality-quiz-overlay',
@@ -35,7 +40,7 @@ import { LoggerService } from '@core/services/logger/logger.service';
 
                 <div
                     class="ui-buttons"
-                    [style.borderImage]="borderStyle$ | async">
+                    [style.border-image]="borderStyle$ | async">
                     <button
                         class="button"
                         *ngFor="
@@ -268,6 +273,9 @@ export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
         private menuControllerService: MenuControllerService,
         private translocoService: TranslocoService,
         private logger: LoggerService,
+        private databaseService: DatabaseService,
+        private sceneService: SceneService,
+        private injectableService: InjectableService,
     ) {
         this.logger.info('PersonalityQuizOverlayComponent.constructor()');
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
@@ -276,34 +284,36 @@ export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit() {
-        this.menuControllerService
-            .getCurrentIndex()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(index => {
-                this.selectedIndex = index;
-                this.cdr.markForCheck();
-            });
-
-        this.menuControllerService
-            .getSelectionEvents()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(index => this.handleAnswer(index));
+        console.log('PersonalityQuizOverlayComponent.ngOnInit()');
     }
 
     onItemClick(index: number) {
-        this.menuControllerService.select(index);
+        // this.menuControllerService.select(index);
     }
 
-    private handleAnswer(selectedIndex: number) {
-        this.answers.push(selectedIndex);
+    private async handleAnswer(selectedIndex: number) {
+        try {
+            await this.databaseService.saveQuizAnswer(
+                this.currentQuestion.key,
+                selectedIndex,
+            );
 
-        if (this.currentQuestionIndex < this.questions.length - 1) {
-            this.currentQuestionIndex++;
-            this.cdr.markForCheck();
-        } else {
-            // Process quiz results
-            this.logger.info('Quiz completed:', this.answers);
-            // TODO: Trigger scene transition
+            if (this.currentQuestionIndex < this.questions.length - 1) {
+                this.currentQuestionIndex++;
+                this.cdr.markForCheck();
+            } else {
+                // Get all answers for processing
+                const allAnswers = await this.databaseService.getQuizAnswers();
+                this.logger.info('Quiz completed, all answers:', allAnswers);
+                const currentScene = this.sceneService.getCurrentScene();
+                if (currentScene?.scene.key === Scenes.PersonalityQuiz) {
+                    (currentScene as PersonalityQuizScene).changeScene();
+                } else {
+                    this.logger.error('this should never happen');
+                }
+            }
+        } catch (error) {
+            this.logger.error('Failed to save answer:', error);
         }
     }
 

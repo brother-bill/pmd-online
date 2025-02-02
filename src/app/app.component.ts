@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, ViewChild } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { PhaserGameComponent } from './core/components/phaser-game/phaser-game.component';
-import { TranslationInitService } from './core/services/translation/translation-init/translation-init.service';
+import { PhaserGameComponent } from '@core/components/phaser-game/phaser-game.component';
+import { TranslationInitService } from '@core/services/translation/translation-init/translation-init.service';
 
 @Component({
     standalone: true,

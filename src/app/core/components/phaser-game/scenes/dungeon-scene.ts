@@ -9,7 +9,7 @@ import { DungeonObjectManager } from '@shared/lib/dungeon/dungeon-object-manager
 import { DungeonItemManager } from '@shared/lib/dungeon/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '@shared/lib/dungeon/dungeon-state';
 import { DialogService } from '@core/services/dialog/dialog.service';
-import { DialogDungeonGeneratorComponent } from '@shared/components/dialogs/dialog-dungeon-generator/dialog-dungeon-generator.component';
+import { DialogDungeonGeneratorComponent } from '@shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { inject } from '@angular/core';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
@@ -124,10 +124,10 @@ export class DungeonScene extends BaseScene {
     override onCreate() {
         this.menuController.initialize(this, 3, 0.2);
         // Handle menu selection
-        this.menuController
-            .getSelectionEvents()
-            .pipe(takeUntil(this.shutdown$))
-            .subscribe(() => this.changeScene());
+        // this.menuController
+        //     .getSelectionEvents()
+        //     .pipe(takeUntil(this.shutdown$))
+        //     .subscribe(() => this.changeScene());
 
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);

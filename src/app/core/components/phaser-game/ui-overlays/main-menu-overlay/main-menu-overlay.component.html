@@ -1,9 +1,1 @@
-<div class="ui-buttons" [style.borderImage]="borderStyle$ | async">
-    <button
-        class="button"
-        *ngFor="let item of menuItems; let i = index"
-        [class.selected]="i === selectedIndex"
-        (click)="onItemClick(i)">
-        {{ item }}
-    </button>
-</div>
+<app-menu-overlay></app-menu-overlay>

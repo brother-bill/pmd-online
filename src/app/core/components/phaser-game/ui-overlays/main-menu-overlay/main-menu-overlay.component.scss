@@ -1,75 +1,66 @@
-.ui-buttons {
-    pointer-events: auto;
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    width: 250px;
-
-    /* The 8px "slice" from your border image */
-    border: 8px solid transparent;
-    image-rendering: pixelated;
-
-    /* If you want a semi-transparent navy background */
-    background: rgba(3, 14, 89, 0.5);
-
-    /* Give the container rounded corners */
-    border-radius: 12px; /* or whatever radius you want */
-
-    /* Make the background respect the border’s rounded corners */
-    //background-clip: padding-box;
-    /*
-     Alternatively:
-       background-clip: content-box;
-     ...depending on whether you want the background behind the padding or not.
-  */
-
-    /* Often you’ll also want overflow: hidden to ensure any content follows the curve */
-    overflow: hidden;
-}
-
-.button {
-    width: 100%;
-    padding: 8px;
-    background: transparent;
-    color: white;
-    cursor: pointer;
-    font-family: 'Pokemon-MD', sans-serif;
-    border: 0 solid transparent;
-    //border-image: url('/assets/ui/menu-border/MenuBorder-13.png') 8;
-    image-rendering: pixelated;
-    font-size: 36px;
-    -webkit-font-smoothing: none;
-    text-align: center;
-
-    &:disabled {
-        cursor: not-allowed;
-        color: rgba(255, 255, 255, 0.3);
-    }
-
-    &.selected {
-        border-color: yellow;
-        box-shadow: 0 0 10px yellow;
-    }
-}
-
-/* Mobile layout */
-@media screen and (max-width: 400px) {
-    :host {
-        align-items: flex-start;
-    }
-
-    .ui-buttons {
-        position: absolute;
-        bottom: 20px;
-        top: auto;
-        right: 50%;
-        transform: translateX(50%);
-        width: 90%;
-        max-width: 300px;
-    }
-
-    .button {
-        font-size: 24px;
-        padding: 4px;
-    }
-}
+//.ui-buttons {
+//  display: flex;
+//  flex-direction: column;
+//    pointer-events: auto;
+//    position: absolute;
+//    top: 50px;
+//    left: 50px;
+//
+//    border-top:    20px solid transparent;
+//    border-right:  24px solid transparent;
+//    border-bottom: 20px solid transparent;
+//    border-left:   24px solid transparent;
+//    image-rendering: pixelated;
+//    background: rgb(36, 36, 36);
+//    border-radius: 12px;
+//    overflow: hidden;
+//}
+//
+//.button {
+//  position: relative; /* needed for absolute positioning of the pseudo-element */
+//  font-size: calc(24px * var(--ui-font-scale, 1));
+//  width: 100%;
+//  padding: 8px 28px 8px 56px;
+//  background: transparent;
+//  color: white;
+//  cursor: pointer;
+//  font-family: 'Pokemon-MD', sans-serif;
+//  border: 0 solid transparent;
+//  image-rendering: pixelated;
+//  -webkit-font-smoothing: none;
+//  text-align: left;
+//
+//    &:disabled {
+//        cursor: not-allowed;
+//        color: rgba(255, 255, 255, 0.3);
+//    }
+//}
+//
+///* When a button is selected or hovered, show the blinking white cursor */
+//.button.selected::before {
+//  content: '';
+//  position: absolute;
+//  /* Position it in the left padding area – adjust `left` as needed */
+//  left: 22px;
+//  top: 50%;
+//  transform: translateY(-50%) rotate(0deg) scale(4);
+//  width: 11px;
+//  height: 11px;
+//  background-image: url('/assets/ui/Cursor.png');
+//  /* Show only the white portion:
+//     - Assuming your sprite is 22px wide and the white cursor is on the right,
+//       shift the background 11px to the left.
+//     - If yellow cursor, shift 0px to the left.
+//  */
+//  background-position: 0 0;
+//  background-size: 22px 11px;
+//  /* Blink by animating opacity */
+//  animation: blink 0.5s infinite;
+//  pointer-events: none; /* so the pseudo-element doesn’t interfere with clicking */
+//}
+//
+///* Keyframes for blinking */
+//@keyframes blink {
+//  0%, 50%, 100% { opacity: 1; }
+//  25%, 75% { opacity: 0; }
+//}

@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    isDevMode,
+    OnInit,
+} from '@angular/core';
 import { BootScene } from './scenes/boot-scene';
 import { PreloaderScene } from './scenes/preloader-scene';
 import { CommonModule } from '@angular/common';
@@ -21,11 +26,11 @@ import { InjectableService } from '@core/services/injectable/injectable.service'
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit {
-    //  Find out more information about the Game Config at:
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     private config: Phaser.Types.Core.GameConfig = {
         parent: 'game-container',
         type: Phaser.AUTO, // todo detect WebGL vs Canvas
+        // never add zoom to this config. set it on camera in runtime
         scale: {
             width: 1920,
             height: 1080,
@@ -35,14 +40,19 @@ export class PhaserGameComponent implements OnInit {
             default: 'arcade',
             arcade: {
                 gravity: { y: 0, x: 0 },
-                debug: true,
+                debug: isDevMode(),
             },
         },
         input: {
             gamepad: true,
+            keyboard: true,
+            mouse: true,
+            touch: true,
+            activePointers: 1,
         },
         backgroundColor: '#000000',
         render: {
+            antialias: false,
             pixelArt: true,
             roundPixels: true,
         },

@@ -1,6 +1,20 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Subject, Observable } from 'rxjs';
-import { distinctUntilChanged } from 'rxjs/operators';
+import {
+    BehaviorSubject,
+    Subject,
+    Observable,
+    combineLatest,
+    animationFrames,
+    asyncScheduler,
+} from 'rxjs';
+import {
+    buffer,
+    distinctUntilChanged,
+    filter,
+    map,
+    observeOn,
+    shareReplay,
+} from 'rxjs/operators';
 import { SceneService } from '@core/services/scene/scene.service';
 import { LoggerService } from '@core/services/logger/logger.service';
 
@@ -42,17 +56,49 @@ export class InputManagerService {
     private readonly DEADZONE = 0.15;
     private readonly LOCK_TIMEOUT = 300; // ms
 
-    private gamepad?: Phaser.Input.Gamepad.Gamepad;
+    private gamepad$ = new BehaviorSubject<Phaser.Input.Gamepad.Gamepad | null>(
+        null,
+    );
+
     private actionMappings = new Map<string, InputConfig>();
     private buttonLock: string[] = [];
     private inputIntervals: { [key: string]: number } = {};
     private lastInputDevice: InputDevice = InputDevice.KEYBOARD;
 
-    private analogState$ = new BehaviorSubject<AnalogState>({
-        leftStick: { x: 0, y: 0 },
-        rightStick: { x: 0, y: 0 },
-        triggers: { left: 0, right: 0 },
-    });
+    private analogState$: Observable<AnalogState> = combineLatest([
+        animationFrames(),
+        this.gamepad$,
+    ]).pipe(
+        map(([_, gamepad]) => {
+            if (!gamepad || !gamepad.connected) {
+                // Return a default neutral state
+                return {
+                    leftStick: { x: 0, y: 0 },
+                    rightStick: { x: 0, y: 0 },
+                    triggers: { left: 0, right: 0 },
+                };
+            }
+            return {
+                leftStick: {
+                    x: this.applyDeadzone(gamepad.axes[0].value),
+                    y: this.applyDeadzone(gamepad.axes[1].value),
+                },
+                rightStick: {
+                    x: this.applyDeadzone(gamepad.axes[2].value),
+                    y: this.applyDeadzone(gamepad.axes[3].value),
+                },
+                triggers: {
+                    left: this.applyDeadzone(gamepad.buttons[6]?.value ?? 0),
+                    right: this.applyDeadzone(gamepad.buttons[7]?.value ?? 0),
+                },
+            };
+        }),
+        distinctUntilChanged(
+            (prev, curr) => JSON.stringify(prev) === JSON.stringify(curr),
+        ),
+        observeOn(asyncScheduler),
+        shareReplay(1),
+    );
 
     private buttonEvents$ = new Subject<ButtonEvent>();
     private sceneService = inject(SceneService);
@@ -71,8 +117,6 @@ export class InputManagerService {
         this.setupKeyboard(scene);
 
         scene?.events.once('shutdown', () => this.onSceneShutdown(scene));
-        // scene?.events.once('destroy', () => this.cleanup(scene));
-        scene?.events.on('update', this.updateAnalogInputs, this);
     }
 
     public registerAction(action: string, config: InputConfig): void {
@@ -82,12 +126,9 @@ export class InputManagerService {
         });
     }
 
+    // Expose the analog state observable
     public getAnalogState(): Observable<AnalogState> {
-        return this.analogState$.pipe(
-            distinctUntilChanged(
-                (prev, curr) => JSON.stringify(prev) === JSON.stringify(curr),
-            ),
-        );
+        return this.analogState$;
     }
 
     public getButtonEvents(): Observable<ButtonEvent> {
@@ -103,21 +144,23 @@ export class InputManagerService {
 
         const gamepadPlugin = scene.input.gamepad;
 
+        // If a gamepad is already connected, push it into the stream.
         if (gamepadPlugin.total > 0) {
-            this.gamepad = gamepadPlugin.pad1;
+            this.gamepad$.next(gamepadPlugin.pad1);
         }
 
         gamepadPlugin.on('connected', (pad: Phaser.Input.Gamepad.Gamepad) => {
             this.logger.info('Gamepad connected:', pad.id);
-            this.gamepad = pad;
+            this.gamepad$.next(pad);
         });
 
         gamepadPlugin.on(
             'disconnected',
             (pad: Phaser.Input.Gamepad.Gamepad) => {
                 this.logger.info('Gamepad disconnected:', pad.id);
-                if (this.gamepad === pad) {
-                    this.gamepad = undefined;
+                // Only clear the gamepad if the disconnected pad is the current one.
+                if (this.gamepad$.getValue() === pad) {
+                    this.gamepad$.next(null);
                 }
             },
         );
@@ -225,29 +268,8 @@ export class InputManagerService {
         });
     }
 
-    private updateAnalogInputs = (): void => {
-        if (!this.gamepad?.connected) return;
-
-        const applyDeadzone = (value: number): number =>
-            Math.abs(value) < this.DEADZONE ? 0 : value;
-
-        const state: AnalogState = {
-            leftStick: {
-                x: applyDeadzone(this.gamepad.axes[0].value),
-                y: applyDeadzone(this.gamepad.axes[1].value),
-            },
-            rightStick: {
-                x: applyDeadzone(this.gamepad.axes[2].value),
-                y: applyDeadzone(this.gamepad.axes[3].value),
-            },
-            triggers: {
-                left: applyDeadzone(this.gamepad.buttons[6]?.value ?? 0),
-                right: applyDeadzone(this.gamepad.buttons[7]?.value ?? 0),
-            },
-        };
-
-        this.analogState$.next(state);
-    };
+    private applyDeadzone = (value: number): number =>
+        Math.abs(value) < this.DEADZONE ? 0 : value;
 
     private cleanup(scene: Phaser.Scene | undefined): void {
         this.cleanupGamepad(scene);
@@ -263,7 +285,7 @@ export class InputManagerService {
         gamepadPlugin.off('disconnected');
         gamepadPlugin.off('down');
         gamepadPlugin.off('up');
-        this.gamepad = undefined;
+        this.gamepad$.next(null);
     }
 
     private cleanupKeyboard(scene: Phaser.Scene | undefined): void {
@@ -283,7 +305,6 @@ export class InputManagerService {
     }
 
     private onSceneShutdown(scene: Phaser.Scene): void {
-        scene.events.off('update', this.updateAnalogInputs, this);
         this.deactivateAllInputs();
     }
 }
