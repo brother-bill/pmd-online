@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { Scenes } from '@shared/enums/scenes';
-import { MainMenuScene } from '@core/components/phaser-game/scenes';
+import { MainMenuScene } from '@core/scenes';
 
 export class PreloaderScene extends Scene {
     constructor(private mainMenu: MainMenuScene) {

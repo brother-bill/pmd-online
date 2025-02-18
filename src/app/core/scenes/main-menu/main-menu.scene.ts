@@ -1,9 +1,9 @@
 import { UserService } from '@core/services/user/user.service';
 import { inject } from '@angular/core';
-import { BaseScene } from '@core/components/phaser-game/scenes';
+import { BaseScene } from '@core/scenes';
 import { MenuControllerService } from '@core/services/menu/menu-controller.service';
-import { HubWorldScene } from '@core/components/phaser-game/scenes';
-import { PersonalityQuizScene } from '@core/components/phaser-game/scenes';
+import { HubWorldScene } from '@core/scenes';
+import { PersonalityQuizScene } from '@core/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { TranslocoService } from '@jsverse/transloco';
 import { MenuOption } from '@shared/components/menu/menu-option.model';

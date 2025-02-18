@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { PreloaderScene } from '@core/components/phaser-game/scenes';
+import { PreloaderScene } from '@core/scenes';
 import { Scenes } from '@shared/enums/scenes';
 
 // constructor -> init -> preload -> create -> update -> shutdown -> destroy

@@ -12,7 +12,7 @@ import { DialogService } from '@core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from '@shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { inject } from '@angular/core';
 import { MenuControllerService } from '@core/services/menu/menu-controller.service';
-import { BaseScene } from '@core/components/phaser-game/scenes';
+import { BaseScene } from '@core/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { DungeonGenerationResult } from '@shared/types/dungeon-generation';
 
