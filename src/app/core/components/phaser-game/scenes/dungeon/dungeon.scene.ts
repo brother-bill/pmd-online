@@ -8,10 +8,10 @@ import { SimpleDungeonRenderer } from '@shared/lib/dungeon/dungeon-renderer/simp
 import { DungeonObjectManager } from '@shared/lib/dungeon/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '@shared/lib/dungeon/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '@shared/lib/dungeon/dungeon-state';
-import { DialogService } from '@shared/services/dialog/dialog.service';
+import { DialogService } from '@core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from '@shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { inject } from '@angular/core';
-import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
+import { MenuControllerService } from '@core/services/menu/menu-controller.service';
 import { BaseScene } from '@core/components/phaser-game/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { DungeonGenerationResult } from '@shared/types/dungeon-generation';

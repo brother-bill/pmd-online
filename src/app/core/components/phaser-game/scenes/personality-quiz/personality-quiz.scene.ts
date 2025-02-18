@@ -1,10 +1,10 @@
 import { inject } from '@angular/core';
 import { BaseScene } from '@core/components/phaser-game/scenes';
-import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
+import { MenuControllerService } from '@core/services/menu/menu-controller.service';
 import { HubWorldScene } from '@core/components/phaser-game/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { TranslocoService } from '@jsverse/transloco';
-import { DatabaseService } from '@shared/services/database/database.service';
+import { DatabaseService } from '@core/services/database/database.service';
 import { MenuOption } from '@shared/components/menu/menu-option.model';
 import { QUIZ_CONFIG } from './game-config';
 

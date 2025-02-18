@@ -1,19 +1,13 @@
-// hub-world-player.ts
-
 import { Scene } from 'phaser';
 import {
     animationFrames,
     asyncScheduler,
-    from,
     Observable,
     Subject,
     Subscription,
 } from 'rxjs';
 import { buffer, map, observeOn, takeUntil } from 'rxjs/operators';
-import {
-    InputManagerService,
-    InputDevice,
-} from '@core/services/input/input-manager/input-manager.service';
+import { InputManagerService } from '@core/services/input-manager/input-manager.service';
 import { inject } from '@angular/core';
 
 interface MovementInput {

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { Observable, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
+import { MenuControllerService } from '@core/services/menu/menu-controller.service';
 import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { SceneService } from '@core/services/scene/scene.service';
 import { LoggerService } from '@core/services/logger/logger.service';

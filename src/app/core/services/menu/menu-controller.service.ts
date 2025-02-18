@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
 import { Scene } from 'phaser';
-import { InputManagerService } from '@core/services/input/input-manager/input-manager.service';
+import { InputManagerService } from '@core/services/input-manager/input-manager.service';
 import { MenuOption } from '@shared/components/menu/menu-option.model';
 import { SceneService } from '@core/services/scene/scene.service';
 
