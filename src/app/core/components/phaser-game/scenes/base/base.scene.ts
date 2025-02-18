@@ -17,6 +17,14 @@ export class BaseScene extends Scene {
         super(config);
     }
 
+    protected cleanupScene() {
+        this.sound.stopAll();
+        this.tweens.killAll();
+        this.anims.pauseAll();
+        this.time.removeAllEvents();
+        this.children.removeAll(true); // remove game objects
+    }
+
     init(data?: object): void {
         this.logger.info('INIT', data);
         this.sceneService.setCurrentScene(this);
@@ -55,6 +63,7 @@ export class BaseScene extends Scene {
      **/
     private handleShutdown(): void {
         this.logger.info('SHUTDOWN');
+        this.cleanupScene();
         this.shutdown$.next();
         this.onShutdown();
         this.events.off(
@@ -73,6 +82,7 @@ export class BaseScene extends Scene {
      **/
     private handleDestroy(): void {
         this.logger.info('DESTROY');
+        this.cleanupScene();
         this.shutdown$.complete();
         this.destroy$.next();
         this.onDestroy();

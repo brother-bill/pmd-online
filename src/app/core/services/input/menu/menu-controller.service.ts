@@ -64,6 +64,16 @@ export class MenuControllerService {
         this.selectedIndexSubject.next(0);
     }
 
+    public clear() {
+        this.isTransitioning = true;
+        if (this.state) {
+            this.clearHold();
+            this.state = null;
+        }
+        this.subscription.unsubscribe();
+        this.subscription = new Subscription();
+    }
+
     /** Opens a new (root) menu. */
     openMenu(menu: MenuOption[]): void {
         this.menuStack = [menu];
@@ -123,15 +133,10 @@ export class MenuControllerService {
         this.state.selectedIndex = newIndex;
         this.selectedIndexSubject.next(newIndex);
 
+        // todo-bt hmm
         this.sceneService
             .getCurrentScene()
             ?.sound.play('menuSelect', { volume: 0.1 });
-        // const preloader = currentScene?.scene.get(Scenes.Preloader);
-        // if (preloader) {
-        //     preloader.sound.play('menuSelect', { volume: 0.1 });
-        // } else {
-        //     // this.logger.error('this should never happen');
-        // }
     }
 
     /** Immediately set the selected index (for example on mouse hover). */
@@ -233,15 +238,5 @@ export class MenuControllerService {
             this.state.holdDelayTimeoutId = null;
         }
         this.state.isHoldingDirection = false;
-    }
-
-    private clear() {
-        this.isTransitioning = true;
-        if (this.state) {
-            this.clearHold();
-            this.state = null;
-        }
-        this.subscription.unsubscribe();
-        this.subscription = new Subscription();
     }
 }

@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { Scenes } from '@shared/enums/scenes';
-import { MainMenuScene } from './main-menu-scene';
+import { MainMenuScene } from './main-menu/main-menu.scene';
 
 export class PreloaderScene extends Scene {
     constructor(private mainMenu: MainMenuScene) {
@@ -27,7 +27,7 @@ export class PreloaderScene extends Scene {
 
     preload() {
         this.load.audio('menuSelect', '/assets/sound/menu/Select.ogg');
-        this.load.audio('menuClick', '/assets/sound/menu/Click.ogg');
+        this.load.audio('menuClick', '/assets/sound/menu/Confirm.ogg');
     }
 
     create() {

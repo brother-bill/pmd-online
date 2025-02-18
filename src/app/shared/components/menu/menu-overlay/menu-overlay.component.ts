@@ -6,8 +6,6 @@ import { map } from 'rxjs/operators';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
 import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { SceneService } from '@core/services/scene/scene.service';
-import { Scenes } from '@shared/enums/scenes';
-import { PersonalityQuizScene } from '@core/components/phaser-game/scenes/personality-quiz-scene';
 import { LoggerService } from '@core/services/logger/logger.service';
 
 @Component({

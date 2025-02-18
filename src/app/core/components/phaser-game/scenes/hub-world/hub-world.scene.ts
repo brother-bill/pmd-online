@@ -1,22 +1,10 @@
-// hub-world-scene.ts
-
 import { GameObjects } from 'phaser';
 import { inject, isDevMode } from '@angular/core';
-import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
+import { BaseScene } from '@core/components/phaser-game/scenes';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
-import {
-    buffer,
-    bufferCount,
-    concatMap,
-    map,
-    observeOn,
-    takeUntil,
-} from 'rxjs/operators';
 import { Scenes } from '@shared/enums/scenes';
 import { HubWorldPlayer } from '@shared/class/HubWorldPlayer';
-import { InjectableService } from '@core/services/injectable/injectable.service';
-import { DungeonScene } from '@core/components/phaser-game/scenes/dungeon-scene';
-import { animationFrames, asyncScheduler, from, merge } from 'rxjs';
+import { DungeonScene } from '@core/components/phaser-game/scenes';
 
 export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -91,7 +79,7 @@ export class HubWorldScene extends BaseScene {
     // );
 
     override onCreate() {
-        this.menuController.initialize(this, 3, 0.2);
+        // this.menuController.initialize(this, 3, 0.2);
         // this.menuController
         //     .getSelectionEvents()
         //     .pipe(takeUntil(this.shutdown$))

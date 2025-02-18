@@ -1,4 +1,3 @@
-// base-ui-overlay.component.ts
 import {
     AfterViewInit,
     ChangeDetectionStrategy,
@@ -8,12 +7,11 @@ import {
     OnDestroy,
 } from '@angular/core';
 import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 import { SceneService } from '@core/services/scene/scene.service';
 import { Scenes } from '@shared/enums/scenes';
 import { CommonModule } from '@angular/common';
-import { MainMenuOverlayComponent } from '@core/components/phaser-game/ui-overlays/main-menu-overlay/main-menu-overlay.component';
-import { PersonalityQuizOverlayComponent } from '@core/components/phaser-game/ui-overlays/personality-quiz-overlay/personality-quiz-overlay.component';
+import { MainMenuOverlayComponent } from '@shared/components/overlays/main-menu-overlay/main-menu-overlay.component';
+import { PersonalityQuizOverlayComponent } from '@shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 
 @Component({
     selector: 'app-ui-overlay',

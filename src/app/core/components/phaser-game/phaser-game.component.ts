@@ -5,16 +5,16 @@ import {
     isDevMode,
     OnInit,
 } from '@angular/core';
-import { BootScene } from './scenes/boot-scene';
-import { PreloaderScene } from './scenes/preloader-scene';
+import { BootScene } from './scenes/boot.scene';
+import { PreloaderScene } from './scenes/preloader.scene';
 import { CommonModule } from '@angular/common';
-import { BaseUiOverlayComponent } from '@core/components/phaser-game/ui-overlays/base-overlay/base-ui-overlay.component';
+import { BaseUiOverlayComponent } from '@core/components/phaser-game/base-ui/base-ui-overlay.component';
 import { SceneService } from '@core/services/scene/scene.service';
 import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { TranslationInitService } from '@core/services/translation/translation-init/translation-init.service';
 import { UiOverlayAssetLoaderService } from '@core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { MainMenuScene } from './scenes/main-menu-scene';
+import { MainMenuScene } from './scenes/main-menu/main-menu.scene';
 import { InjectableService } from '@core/services/injectable/injectable.service';
 
 @Component({

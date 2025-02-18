@@ -1,10 +1,9 @@
 import { UserService } from '@core/services/user/user.service';
 import { inject } from '@angular/core';
-import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
+import { BaseScene } from '@core/components/phaser-game/scenes';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
-import { takeUntil } from 'rxjs/operators';
-import { HubWorldScene } from './hub-world-scene';
-import { PersonalityQuizScene } from './personality-quiz-scene';
+import { HubWorldScene } from '@core/components/phaser-game/scenes';
+import { PersonalityQuizScene } from '@core/components/phaser-game/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { TranslocoService } from '@jsverse/transloco';
 import { MenuOption } from '@shared/components/menu/menu-option.model';

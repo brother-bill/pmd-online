@@ -12,14 +12,9 @@ import { DialogService } from '@core/services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from '@shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { inject } from '@angular/core';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
-import { BaseScene } from '@core/components/phaser-game/scenes/base-scene';
-import { takeUntil } from 'rxjs/operators';
+import { BaseScene } from '@core/components/phaser-game/scenes';
 import { Scenes } from '@shared/enums/scenes';
 import { DungeonGenerationResult } from '@shared/types/dungeon-generation';
-
-// interface DungeonTilesetNames {
-//     [key: string]: string[];
-// }
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -122,7 +117,7 @@ export class DungeonScene extends BaseScene {
     override onInit() {}
 
     override onCreate() {
-        this.menuController.initialize(this, 3, 0.2);
+        // this.menuController.initialize(this, 3, 0.2);
         // Handle menu selection
         // this.menuController
         //     .getSelectionEvents()
@@ -225,7 +220,7 @@ export class DungeonScene extends BaseScene {
             target: Scenes.HubWorld,
             duration: 0, // or whatever duration you want
             moveAbove: true,
-            remove: false, // this will properly shut down the current scene
+            remove: false, // "false" will trigger the scene shutdown event
         });
     }
 }
