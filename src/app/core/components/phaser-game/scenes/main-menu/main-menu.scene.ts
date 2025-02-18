@@ -1,4 +1,4 @@
-import { UserService } from '@core/services/user/user.service';
+import { UserService } from '@shared/services/user/user.service';
 import { inject } from '@angular/core';
 import { BaseScene } from '@core/components/phaser-game/scenes';
 import { MenuControllerService } from '@core/services/input/menu/menu-controller.service';
