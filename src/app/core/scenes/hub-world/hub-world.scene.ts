@@ -19,6 +19,7 @@ export class HubWorldScene extends BaseScene {
 
     override onPreload() {
         this.load.image('tiles', 'assets/feature/hub-world/5327.png');
+        // this.load.image('tiles', 'assets/feature/hub-world/5327-2.png');
         this.load.tilemapTiledJSON(
             'map',
             'assets/feature/hub-world/pokemon-square-final.json',
