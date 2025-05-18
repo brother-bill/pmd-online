@@ -1,8 +1,14 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import {
+    Component,
+    ChangeDetectionStrategy,
+    OnInit,
+    Renderer2,
+    ElementRef,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { Observable, combineLatest } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -39,7 +45,7 @@ import { LoggerService } from '../../../../core/services/logger/logger.service';
     styleUrls: ['./menu-overlay.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MenuOverlayComponent {
+export class MenuOverlayComponent implements OnInit {
     currentDescription$: Observable<string>;
     borderStyle$: Observable<string | null>;
 
@@ -48,10 +54,28 @@ export class MenuOverlayComponent {
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
         private sceneService: SceneService,
         private logger: LoggerService,
+        private renderer: Renderer2,
+        private elementRef: ElementRef,
     ) {
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );
+
+        // Subscribe to cursor state changes and update CSS variable
+        this.uiOverlayAssetLoaderService.cursorState$
+            .pipe(
+                tap(state => {
+                    if (state.status === 'loaded' && state.url) {
+                        // Set the CSS variable for the cursor
+                        document.documentElement.style.setProperty(
+                            '--cursor-image-url',
+                            `url('${state.url}')`,
+                        );
+                    }
+                }),
+            )
+            .subscribe();
+
         this.currentDescription$ = combineLatest([
             this.menuController.currentMenu$,
             this.menuController.selectedIndex$,
@@ -61,6 +85,11 @@ export class MenuOverlayComponent {
                 return item && item.description ? item.description : '';
             }),
         );
+    }
+
+    ngOnInit(): void {
+        // Load the cursor image at component initialization
+        this.uiOverlayAssetLoaderService.loadCursorImage('ui/Cursor.png');
     }
 
     onItemHover(index: number): void {
