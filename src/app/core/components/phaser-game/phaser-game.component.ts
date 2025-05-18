@@ -31,7 +31,9 @@ export class PhaserGameComponent implements OnInit {
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);
-    private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
+    private readonly uiOverlayAssetLoaderService = inject(
+        UiOverlayAssetLoaderService,
+    );
     private readonly assetService = inject(AssetService);
 
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
@@ -72,7 +74,7 @@ export class PhaserGameComponent implements OnInit {
     constructor() {
         this.uiOverlayAssetLoaderService.loadFont();
         this.uiOverlayAssetLoaderService.loadBorderImage(
-            this.assetService.getPmdOnlineAssetUrl('ui/menu-border/MenuBorder-0.png'),
+            this.assetService.getAssetUrl('ui/menu-border/MenuBorder-0.png'),
         );
 
         this.uiOverlayReady$ = combineLatest([

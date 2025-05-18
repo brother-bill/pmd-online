@@ -6,7 +6,7 @@ import { AssetService } from '../../services/asset.service';
 export class PreloaderScene extends Scene {
     constructor(
         private mainMenu: MainMenuScene,
-        private assetService: AssetService
+        private assetService: AssetService,
     ) {
         super(Scenes.Preloader);
     }
@@ -30,8 +30,14 @@ export class PreloaderScene extends Scene {
     }
 
     preload() {
-        this.load.audio('menuSelect', this.assetService.getPmdOnlineAssetUrl('sound/menu/Select.ogg'));
-        this.load.audio('menuClick', this.assetService.getPmdOnlineAssetUrl('sound/menu/Confirm.ogg'));
+        this.load.audio(
+            'menuSelect',
+            this.assetService.getAssetUrl('sound/menu/Select.ogg'),
+        );
+        this.load.audio(
+            'menuClick',
+            this.assetService.getAssetUrl('sound/menu/Confirm.ogg'),
+        );
     }
 
     create() {

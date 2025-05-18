@@ -69,15 +69,13 @@ import { AssetService } from '../../../../core/services/asset.service';
             }
 
             .infinite-scroll-back {
-                animation:
-                    scrollRight var(--time) linear infinite,
+                animation: scrollRight var(--time) linear infinite,
                     hue-Shif-tRight var(--hueTime) infinite;
                 z-index: -2;
             }
 
             .infinite-scroll-front {
-                animation:
-                    scrollLeft var(--time) linear infinite,
+                animation: scrollLeft var(--time) linear infinite,
                     hue-Shif-tRight var(--hueTime) infinite;
                 opacity: 0.5;
                 z-index: -1;
@@ -169,15 +167,19 @@ export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
 
     constructor(
         private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
-        private assetService: AssetService
+        private assetService: AssetService,
     ) {
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );
-        
+
         // Get asset URLs using the AssetService
-        this.dreamBackBgUrl = `url('${this.assetService.getPmdOnlineAssetUrl('feature/personality-quiz/dreambackloop.png')}')`;
-        this.dreamFrontBgUrl = `url('${this.assetService.getPmdOnlineAssetUrl('feature/personality-quiz/dreamfrontloop.png')}')`;
+        this.dreamBackBgUrl = `url('${this.assetService.getAssetUrl(
+            'feature/personality-quiz/dreambackloop.png',
+        )}')`;
+        this.dreamFrontBgUrl = `url('${this.assetService.getAssetUrl(
+            'feature/personality-quiz/dreamfrontloop.png',
+        )}')`;
     }
 
     ngOnInit() {

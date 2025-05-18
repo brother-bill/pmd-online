@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: 'Pokemon-MD';
-  src: url('#{assets.pmd-asset-url("fonts/PKMN-Mystery-Dungeon.ttf")}') format('truetype');
+  src: url('/fonts/PKMN-Mystery-Dungeon.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: block;
