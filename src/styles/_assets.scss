@@ -1,0 +1,33 @@
+@use 'sass:meta';
+
+// Keep in sync with AssetService
+$asset-base-url: '';
+
+// Function to get asset URL path, to be used with url() in CSS
+@function asset-url($path) {
+  @if meta.variable-exists(asset-base-url) {
+    @return "#{$asset-base-url}/#{$path}";
+  }
+
+  // Default to local path if no base URL is defined
+  @return "/#{$path}";
+}
+
+// Function specifically for PMD online assets
+@function pmd-asset-url($path) {
+  @if meta.variable-exists(asset-base-url) {
+    @return "#{$asset-base-url}/pmd-online/assets/#{$path}";
+  }
+
+  // Default to local path if no base URL is defined
+  @return "/pmd-online/assets/#{$path}";
+}
+
+// Mixin for background image with asset URL
+@mixin bg-asset($path, $additional-properties: ()) {
+  background-image: url(pmd-asset-url($path));
+
+  @each $property, $value in $additional-properties {
+    #{$property}: #{$value};
+  }
+}

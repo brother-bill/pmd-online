@@ -1,13 +1,18 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { NxWelcomeComponent } from './nx-welcome.component';
+import { TranslationService } from '@singularity/ngx-utils';
 
 @Component({
-    imports: [NxWelcomeComponent, RouterModule],
+    imports: [RouterModule],
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent {
     title = 'pmd-online';
+
+    constructor(private trans: TranslationService) {
+        this.trans.init();
+    }
 }

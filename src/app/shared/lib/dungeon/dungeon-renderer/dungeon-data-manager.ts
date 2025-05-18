@@ -1,0 +1,66 @@
+// dungeon-data-manager.ts
+export interface DungeonTileData {
+    type: number; // 0,1,2 for wall/secondary/floor
+    variant: string;
+    metadata?: {
+        // items?: any[];
+        // enemies?: any[];
+        // exit?: boolean;
+    };
+}
+
+export class DungeonDataManager {
+    private tileData: Map<string, DungeonTileData> = new Map();
+    private readonly SECTIONS = ['wall', 'secondary', 'floor'] as const;
+
+    constructor(private variantMap: Map<string, string[]>) {}
+
+    clear() {
+        this.tileData.clear();
+    }
+
+    getTileAt(x: number, y: number): DungeonTileData | undefined {
+        return this.tileData.get(`${x},${y}`);
+    }
+
+    setTileAt(
+        x: number,
+        y: number,
+        data: Partial<DungeonTileData>,
+        tileIndex?: number,
+    ) {
+        const variant = this.selectVariant(x, y, data.type!, tileIndex);
+        this.tileData.set(`${x},${y}`, {
+            type: data.type!,
+            variant,
+            metadata: data.metadata,
+        });
+    }
+
+    private selectVariant(
+        x: number,
+        y: number,
+        type: number,
+        tileIndex?: number,
+    ): string {
+        const section = this.SECTIONS[type] || 'wall';
+        // Use provided tileIndex if available, otherwise use base index
+        const key = `${section}_${tileIndex ?? type}`;
+
+        const variants = this.variantMap.get(key) || ['0'];
+
+        // Use deterministic random selection based on position
+        const seed = x * 10000 + y;
+        const rand = new Phaser.Math.RandomDataGenerator([String(seed)]);
+
+        // Increased chance of variant selection and using full variant range
+        if (variants.length > 1 && rand.frac() < 0.3) {
+            return variants[Math.floor(rand.frac() * variants.length)];
+        }
+        return '0';
+    }
+
+    public destroy() {
+        this.tileData.clear();
+    }
+}

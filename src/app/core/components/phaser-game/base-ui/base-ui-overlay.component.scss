@@ -1,0 +1,25 @@
+.ui-overlay {
+}
+
+:host {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 2;
+    overflow: hidden;
+}
+
+.overlay-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: top left;
+    transform: scale(var(--ui-scale, 1));
+    /* Define a default font multiplier (1 means no change) */
+    --ui-font-scale: 3;
+}

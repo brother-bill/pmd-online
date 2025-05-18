@@ -1,1 +1,51 @@
 /* You can add global styles to this file, and also import other style files */
+@use '@angular/cdk/overlay-prebuilt.css'; // dialog
+@use 'styles/assets' as assets;
+
+@font-face {
+  font-family: 'Pokemon-MD';
+  src: url('#{assets.pmd-asset-url("fonts/PKMN-Mystery-Dungeon.ttf")}') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  font-size: 1rem;
+}
+
+* {
+  margin: 0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  overflow-wrap: break-word;
+}
+
+body {
+  font-family: 'Pokemon-MD', sans-serif;
+  background-color: #000; // or whatever color you want
+  color: #fff; // or whatever color you want
+  padding: 0;
+  margin: 0;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

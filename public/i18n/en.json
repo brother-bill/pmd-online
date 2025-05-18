@@ -1,0 +1,883 @@
+{
+  "common_play": "Play",
+  "common_settings": "Settings",
+  "natures": {
+    "Hardy": "Hardy",
+    "Brave": "Brave",
+    "Quirky": "Quirky",
+    "Bold": "Bold",
+    "Docile": "Docile",
+    "Impish": "Impish",
+    "Sassy": "Sassy",
+    "Calm": "Calm",
+    "Timid": "Timid",
+    "Lonely": "Lonely",
+    "Hasty": "Hasty",
+    "Jolly": "Jolly",
+    "Naive": "Naive",
+    "Rash": "Rash",
+    "Quiet": "Quiet",
+    "Relaxed": "Relaxed"
+  },
+  "personality_quiz": {
+    "modes": {
+      "normal": "Normal Quiz",
+      "normal_count": "10 questions",
+      "full": "Full Quiz",
+      "full_count": "64 questions"
+    },
+    "nature_descriptions": {
+      "Hardy": "You seem to be... The Hardy Type!-You're so determined! You don't whine or feel sorry for yourself, and you never need help with anything. You also have a strong sense of responsibility. You work toward your goals steadily and never require attention along the way. Your resilient spirit is the only thing you need to guide you toward your goals. But be careful! You risk wearing yourself out if you work too long all on your own! You should recognize that sometimes you need help from friends. So, a hardy, determined type like you...",
+      "Docile": "You seem to be... The Docile Type!-You're quite sensitive to others! You listen attentively and respectfully, and you're quick to pick up on things. Because you're so good at listening, do you find that your friends tell you their problems and concerns often? Perhaps people laugh at you sometimes for being so earnest and not recognizing jokes for what they are. But you're honestly surprised and bashful about this aspect of yourself...And then honestly laugh about it! So, a docile, sensitive type like you...",
+      "Brave": "You seem to be... The Brave Type!-You don't know the meaning of fear! You're not afraid to keep moving forward in the face of danger. You also have a strong sense of justice and can't turn a blind eye to someone in trouble. But you sometimes push your own personal sense of justice a little too hard. Be careful that you don't get too pushy! So, a brave type like you...",
+      "Jolly": "You seem to be... The Jolly Type!-You have a good sense of humor, and you're compassionate. You're always making others around you laugh. You have a sunny, positive outlook, and you have a vitality that raises the lowest spirits to giddy heights! Yet, for all your great cheer, you're also open to tears...But you bounce between laughter and tears so easily! What an adventure life must be like for you, bouncing around like that all day! So, a jolly type like you...",
+      "Impish": "You seem to be... The Impish Type!-You really like to play a lot! And you enjoy eating a lot! You love competition, but you hate losing. Your personality seems crystal clear to others. With you, what you see is what you get! You cheer others with your dazzling smile. But you may be afraid of showing what's in your heart and revealing your true self. You may not want to keep your worries to yourself. You're only human, so ask your friends for advice when you need it. So, an impish type like you...",
+      "Naive": "You seem to be... The Naive Type!-You're so open and innocent! What a strong sense of curiosity you have! And you state your opinions purely, sharing exactly what you think. You also have an artistic spirit that isn't restrained by social conventions! You startle people with your spontaneity and vision. But when you overdo it, other people can have a hard time keeping up with you...Have you noticed people looking at you oddly? As if for no apparent reason? So, a naive, innocent type like you...",
+      "Timid": "You seem to be... The Timid type!-You're quite gentle! You're sometimes a little shy about new things, aren't you? Do you miss out on some experiences because you get worried about the newness of the challenge? Of course, there's also a great benefit in being cautious, isn't there? After all, it keeps you nice and safe! You live life at your own speed, with no hurries and no worries! So, a timid and gentle type like you....",
+      "Hasty": "You seem to be... The Hasty Type!-You talk quickly! You eat quickly! You walk quickly! People often see you as a hard worker because you're always moving around so fast! But be careful! If you always rush so fast, you may make mistakes more often than others do. And what a waste that would be! Relax every now and then with a nice, deep breath! So, a hasty type like you...",
+      "Sassy": "You seem to be... The Sassy Type!-Or at least somewhat sassy! You don't like taking orders. You're a little rebellious and like to disagree. You're a lone wolf! You like to keep your distance from groups and go off to do things on your own. Older folks may be ones who find you the most disagreeable, even selfish. But people younger than you tend to really admire you! So, a sassy type like you...",
+      "Calm": "You seem to be... The Calm Type!-You're very compassionate and considerate, and you put friends ahead of yourself. You're so generous and kindhearted that you can laugh, forgive, and forget when your friends make mistakes. But be aware that your compassion can sometimes get the best of you, putting you too far behind everyone else! So, a calm type like you...",
+      "Relaxed": "You seem to be... The Relaxed type!-You're so casual, leisurely, and carefree. You don't rush or stress yourself out, and you don't worry about anything. You like to take a seat and kick up your feet! You definitely have an easygoing personality, and you don't sweat the details. People naturally flock to you because they find you to be a free spirit, which is so refreshing! So, a relaxed type like you...",
+      "Lonely": "You seem to be... The Lonely Type!-At least a little bit! You might find that surprising, but do you think it might be a little true? You know what they say, though...We're all a bit lonely every now and then! You probably keep this fact of life to yourself, though. But if there's one thing that brings us all together...it's our need to go it solo! So, a Lonely and solitary type like you...",
+      "Quirky": "You seem to be... The Quirky Type!-You want to be on the cutting edge of fashion! You want to own all the latest stuff, right? But you grow bored of your old things and only like new things! You're true to your emotions, and you follow your desires. People have a hard time keeping up with you because you change so quickly. You may want to reflect upon how your words and actions affect others. So, a quirky type like you...",
+      "Quiet": "You seem to be... The Quiet Type!-And very calm! You're great with numbers, and you analyze information before making decisions. You rarely make mistakes, because you make decisions so calmly and rationally. You also may find it hard to guess what others are thinking, and they may find you a touch cold at times. You may not want to keep your feelings to yourself so much of the time. So, a quiet and calm type like you...",
+      "Rash": "You seem to be... The Rash Type!-You seem to be even a bit hasty at times! You may run out of your house an forget to lock the door once in a while. And you may leave things like umbrellas behind when you leave places. Maybe you even dash outside in your slippers every now and then! Perhaps you even wear your shirts inside out all the time! Oh, is that even rasher than you really are? So sorry! But know that your friends think your funny little flubs are adorable! Oh, wait! One more thing! You also sometimes reveal your friends' secrets by accidents, don't you! Sorry. Had to be said! So, without further ado...a rash and hasty type like you...",
+      "Bold": "You seem to be... The Bold Type!-You're so brave, and you never back down from anything! And you're also gutsy and brash in a way that others aren't! You're not shy about asking to take home all the leftovers at restaurants, right? If someone's treating you to dinner, you have no problem with ordering lots of good stuff! And you aren't fazed by doing things that most others would think twice about doing. Perhaps you don't even notice when others are upset with you! You know, you have the potential to become a truly great person...because you'll be the last one standing! So, a bold type like you..."
+    },
+    "questions": {
+      "0": {
+        "title": "You're running a marathon, and at the start you fall flat on your face! What will you do?",
+        "options": {
+          "0": {
+            "text": "I'm not giving up yet!"
+          },
+          "1": {
+            "text": "Just give up."
+          },
+          "2": {
+            "text": "Shout, \"START OVER!\""
+          }
+        }
+      },
+      "1": {
+        "title": "You're at a movie theater. What are you there to see?",
+        "options": {
+          "0": {
+            "text": "An action movie."
+          },
+          "1": {
+            "text": "A drama."
+          },
+          "2": {
+            "text": "A romantic movie."
+          }
+        }
+      },
+      "2": {
+        "title": "What's your studying style?",
+        "options": {
+          "0": {
+            "text": "Working hard, every day."
+          },
+          "1": {
+            "text": "If I remember to..."
+          },
+          "2": {
+            "text": "I just cover what I need to."
+          },
+          "3": {
+            "text": "I can't really do it alone..."
+          }
+        }
+      },
+      "3": {
+        "title": "You've been asked to do a difficult task. What will you do?",
+        "options": {
+          "0": {
+            "text": "Do it myself."
+          },
+          "1": {
+            "text": "Ask someone to help."
+          },
+          "2": {
+            "text": "Make someone else do it!"
+          }
+        }
+      },
+      "4": {
+        "title": "Are you truly sincere when you apologize?",
+        "options": {
+          "0": {
+            "text": "Of course."
+          },
+          "1": {
+            "text": "That's not easy to admit!"
+          }
+        }
+      },
+      "5": {
+        "title": "Do you think you have good study habits?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          },
+          "2": {
+            "text": "Well, I never lose at sports!"
+          }
+        }
+      },
+      "6": {
+        "title": "There's a rumor around about a ghost haunting the school bathrooms! What do you do?",
+        "options": {
+          "0": {
+            "text": "Scary...bathrooms!"
+          },
+          "1": {
+            "text": "Go in there anyway."
+          }
+        }
+      },
+      "7": {
+        "title": "Everyone's sharing a dessert, and there's an extra piece. What do you do?",
+        "options": {
+          "0": {
+            "text": "Don't tell anyone."
+          },
+          "1": {
+            "text": "Let everyone know."
+          },
+          "2": {
+            "text": "First come, first served!"
+          }
+        }
+      },
+      "8": {
+        "title": "How are your mornings?",
+        "options": {
+          "0": {
+            "text": "Always in a rush!"
+          },
+          "1": {
+            "text": "Always perfect."
+          },
+          "2": {
+            "text": "They are OK."
+          }
+        }
+      },
+      "9": {
+        "title": "Everyone around you is laughing hard at something you think is pretty boring. What do you do?",
+        "options": {
+          "0": {
+            "text": "Nothing, really."
+          },
+          "1": {
+            "text": "Laugh along."
+          },
+          "2": {
+            "text": "It depends on the situation."
+          }
+        }
+      },
+      "10": {
+        "title": "You want to reveal that you like someone a whole bunch! What do you do?",
+        "options": {
+          "0": {
+            "text": "Show it a little by playing together."
+          },
+          "1": {
+            "text": "Make it obvious by...playing a prank!"
+          },
+          "2": {
+            "text": "State it clearly for all to hear!"
+          },
+          "3": {
+            "text": "Keep it to myself! It's too risky!"
+          }
+        }
+      },
+      "11": {
+        "title": "You're on a stroll when a TV crew pounces on you for an interview. What do you do?",
+        "options": {
+          "0": {
+            "text": "Run away! How embarrassing!"
+          },
+          "1": {
+            "text": "Answer questions properly."
+          },
+          "2": {
+            "text": "Yuck it up! Woo-hoo! I'm on TV!"
+          }
+        }
+      },
+      "12": {
+        "title": "Do you like lively parties?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "13": {
+        "title": "The people at the next table are singing for someone's birthday. What do you do?",
+        "options": {
+          "0": {
+            "text": "Stay on the sidelines."
+          },
+          "1": {
+            "text": "Sing along!"
+          },
+          "2": {
+            "text": "Walk away."
+          }
+        }
+      },
+      "14": {
+        "title": "You're in a completely silent assembly when you suddenly hear someone pass gas! How do you react?",
+        "options": {
+          "0": {
+            "text": "Roll on the floor laughing!"
+          },
+          "1": {
+            "text": "Just let it go by..."
+          },
+          "2": {
+            "text": "Who was that?!"
+          }
+        }
+      },
+      "15": {
+        "title": "Do you like karaoke?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "16": {
+        "title": "Do you prefer to play outside rather than inside?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "17": {
+        "title": "You see a big and comfortable bed. Your first reaction is to...",
+        "options": {
+          "0": {
+            "text": "Jump on it!"
+          },
+          "1": {
+            "text": "Belly flop!"
+          },
+          "2": {
+            "text": "Curl up."
+          }
+        }
+      },
+      "18": {
+        "title": "You're hiking up a mountain when you reach diverging paths. Which kind do you take?",
+        "options": {
+          "0": {
+            "text": "Narrow."
+          },
+          "1": {
+            "text": "Wide."
+          }
+        }
+      },
+      "19": {
+        "title": "You discover a beat-up-looking treasure chest in some ruins. What do you do?",
+        "options": {
+          "0": {
+            "text": "Open it!"
+          },
+          "1": {
+            "text": "Get help opening it."
+          }
+        }
+      },
+      "20": {
+        "title": "Your friend takes a spectacular fall! What do you do?",
+        "options": {
+          "0": {
+            "text": "Help my friend up!"
+          },
+          "1": {
+            "text": "Laugh! It's too funny!"
+          }
+        }
+      },
+      "21": {
+        "title": "You're daydreaming...when your friend sprays you with water! What do you do?",
+        "options": {
+          "0": {
+            "text": "Get mad!"
+          },
+          "1": {
+            "text": "Get sad."
+          },
+          "2": {
+            "text": "Woo-hoo! Water fight!"
+          }
+        }
+      },
+      "22": {
+        "title": "Have you ever thought that if you dug in your backyard you could find buried treasure?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "23": {
+        "title": "Have you ever told a joke that just completely fell flat?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "24": {
+        "title": "Hey, what's that? There's someone behind you! So...did you look just now?",
+        "options": {
+          "0": {
+            "text": "Don't do that! It scared me!"
+          },
+          "1": {
+            "text": "OK, I admit it. You tricked me."
+          },
+          "2": {
+            "text": "No way. I didn't fall for it."
+          },
+          "3": {
+            "text": "Huh? What?"
+          }
+        }
+      },
+      "25": {
+        "title": "Your friend has made a meal that tastes terrible. They ask, \"How is it?\" You say...?",
+        "options": {
+          "0": {
+            "text": "\"Terrible!\""
+          },
+          "1": {
+            "text": "Just smile."
+          },
+          "2": {
+            "text": "\"Um, it's...good.\""
+          }
+        }
+      },
+      "26": {
+        "title": "You run into a new person that you haven't talked to very much before. What do you do?",
+        "options": {
+          "0": {
+            "text": "Make small talk."
+          },
+          "1": {
+            "text": "Say nothing!"
+          },
+          "2": {
+            "text": "Make an excuse to get away!"
+          }
+        }
+      },
+      "27": {
+        "title": "Good news and bad news... Which one do you want to hear first?",
+        "options": {
+          "0": {
+            "text": "The good news."
+          },
+          "1": {
+            "text": "The bad news."
+          },
+          "2": {
+            "text": "I don't want either."
+          }
+        }
+      },
+      "28": {
+        "title": "Have you ever realized you were hogging the conversation?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "29": {
+        "title": "When you see a switch, do you feel an overwhelming urge to flip it?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "30": {
+        "title": "You find something at a great bargain price! What do you do?",
+        "options": {
+          "0": {
+            "text": "Buy it right away!"
+          },
+          "1": {
+            "text": "Think about whether you need it."
+          },
+          "2": {
+            "text": "Demand an even bigger discount!"
+          }
+        }
+      },
+      "31": {
+        "title": "You're packing your classroom's snacks for a picnic when you get hungry. What do you do?",
+        "options": {
+          "0": {
+            "text": "Eat just a tiny bit."
+          },
+          "1": {
+            "text": "Hold myself back and pack it all up."
+          },
+          "2": {
+            "text": "What snacks? They're in my belly!"
+          }
+        }
+      },
+      "32": {
+        "title": "Do you want to be taller someday?",
+        "options": {
+          "0": {
+            "text": "Totally!"
+          },
+          "1": {
+            "text": "Of course not."
+          }
+        }
+      },
+      "33": {
+        "title": "Do you think it's important to always aim to be the best?",
+        "options": {
+          "0": {
+            "text": "Of course!"
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "34": {
+        "title": "Have you ever looked at your reflection in a mirror and thought, \"What a cool person\"?",
+        "options": {
+          "0": {
+            "text": "Certainly!"
+          },
+          "1": {
+            "text": "Well, not really..."
+          }
+        }
+      },
+      "35": {
+        "title": "If you saw someone doing something bad, could you scold them?",
+        "options": {
+          "0": {
+            "text": "Of course!"
+          },
+          "1": {
+            "text": "Not really."
+          }
+        }
+      },
+      "36": {
+        "title": "Do you prefer to be busy or to have a lot of free time?",
+        "options": {
+          "0": {
+            "text": "Being busy."
+          },
+          "1": {
+            "text": "Free time!"
+          },
+          "2": {
+            "text": "In between."
+          }
+        }
+      },
+      "37": {
+        "title": "You're about to buy a popular game when someone else gets the last copy! How do you feel?",
+        "options": {
+          "0": {
+            "text": "Whatever."
+          },
+          "1": {
+            "text": "Annoyed. I was here first!"
+          },
+          "2": {
+            "text": "I shed a few tears."
+          }
+        }
+      },
+      "38": {
+        "title": "You notice that a toy you bought for full price yesterday is marked down to half price today! How do you feel?",
+        "options": {
+          "0": {
+            "text": "Heartbroken..."
+          },
+          "1": {
+            "text": "Aaaargh!"
+          },
+          "2": {
+            "text": "Bad timing, I guess..."
+          }
+        }
+      },
+      "39": {
+        "title": "Your friend is running a little late to meet you. Is that OK?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "Not at all!"
+          }
+        }
+      },
+      "40": {
+        "title": "You've just stuffed yourself with a good meal when a great dessert arrives. What do you do?",
+        "options": {
+          "0": {
+            "text": "Eat it. Who cares if I'm stuffed?"
+          },
+          "1": {
+            "text": "Turn it down. It's too fattening!"
+          },
+          "2": {
+            "text": "Yum! I love dessert the most!"
+          }
+        }
+      },
+      "41": {
+        "title": "You have a really important test tomorrow! What do you do?",
+        "options": {
+          "0": {
+            "text": "Study all night long."
+          },
+          "1": {
+            "text": "Wing it! I'm sure it will be fine!"
+          },
+          "2": {
+            "text": "Test?! I think I have a fever..."
+          }
+        }
+      },
+      "42": {
+        "title": "You've been invited to a wonderful party. It's time for the party to start, but there's nobody there! You think...?",
+        "options": {
+          "0": {
+            "text": "Did something happen?"
+          },
+          "1": {
+            "text": "Maybe I have the day wrong?"
+          },
+          "2": {
+            "text": "Let's get this party started!"
+          }
+        }
+      },
+      "43": {
+        "title": "Do you think that, no matter what, life goes on?",
+        "options": {
+          "0": {
+            "text": "All the time!"
+          },
+          "1": {
+            "text": "Never."
+          }
+        }
+      },
+      "44": {
+        "title": "The phone's ringing! What do you do?",
+        "options": {
+          "0": {
+            "text": "Answer right away!"
+          },
+          "1": {
+            "text": "Wait a bit before answering."
+          },
+          "2": {
+            "text": "Ignore it and let it ring."
+          }
+        }
+      },
+      "45": {
+        "title": "Your friends seem to be making plans to hang out, just out of earshot. You think...",
+        "options": {
+          "0": {
+            "text": "I want to go too!"
+          },
+          "1": {
+            "text": "No big deal."
+          },
+          "2": {
+            "text": "Will they invite me?"
+          }
+        }
+      },
+      "46": {
+        "title": "Do you want to be famous?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "47": {
+        "title": "You've been handed a large bag as a souvenir. What do you do?",
+        "options": {
+          "0": {
+            "text": "Wait until I get home to open it."
+          },
+          "1": {
+            "text": "Shake it!"
+          },
+          "2": {
+            "text": "Open it!"
+          },
+          "3": {
+            "text": "It's smaller than everyone else's..."
+          }
+        }
+      },
+      "48": {
+        "title": "Have you ever forgotten you bought something and bought another one?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "49": {
+        "title": "Once you've decided something, do you see it through to the end?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "50": {
+        "title": "Have you ever said \"nice to meet you\" to someone you've met previously?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "51": {
+        "title": "Did you make any New Year's resolutions?",
+        "options": {
+          "0": {
+            "text": "Of course!"
+          },
+          "1": {
+            "text": "Nope."
+          },
+          "2": {
+            "text": "What are those?"
+          }
+        }
+      },
+      "52": {
+        "title": "Do you think it's important to be fashionably late?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          },
+          "2": {
+            "text": "I don't know."
+          }
+        }
+      },
+      "53": {
+        "title": "You've won big on a raffle ticket! You say...",
+        "options": {
+          "0": {
+            "text": "Woo-hoo!"
+          },
+          "1": {
+            "text": "I can't believe it..."
+          },
+          "2": {
+            "text": "This is my little secret."
+          }
+        }
+      },
+      "54": {
+        "title": "Do you think blaming something you did on someone else is sometimes necessary?",
+        "options": {
+          "0": {
+            "text": "Of course!"
+          },
+          "1": {
+            "text": "No way!"
+          }
+        }
+      },
+      "55": {
+        "title": "Your friend suddenly won't listen to you, when everything was fine yesterday. What happened?",
+        "options": {
+          "0": {
+            "text": "Maybe they're sick."
+          },
+          "1": {
+            "text": "They're lost in thought."
+          },
+          "2": {
+            "text": "What?! Why?!"
+          }
+        }
+      },
+      "56": {
+        "title": "You take off your shoes to realize your socks are two different colors! What do you do?",
+        "options": {
+          "0": {
+            "text": "Get embarrassed!"
+          },
+          "1": {
+            "text": "Again?!"
+          },
+          "2": {
+            "text": "I meant to do that!"
+          }
+        }
+      },
+      "57": {
+        "title": "You fail miserably! Everyone found out, and they're disappointed in you... What do you do?",
+        "options": {
+          "0": {
+            "text": "Try and hide."
+          },
+          "1": {
+            "text": "Think of an excuse."
+          },
+          "2": {
+            "text": "Drop down and play dead!"
+          }
+        }
+      },
+      "58": {
+        "title": "Have you ever accidentally called a teacher \"Mom\" or \"Dad\"?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "59": {
+        "title": "Have you ever blurted something out without thinking about the consequences first?",
+        "options": {
+          "0": {
+            "text": "Yes."
+          },
+          "1": {
+            "text": "No."
+          }
+        }
+      },
+      "60": {
+        "title": "You're in class when you realize that you really have to go to the restroom! What do you do?",
+        "options": {
+          "0": {
+            "text": "Ask for permission to leave."
+          },
+          "1": {
+            "text": "Sneak out."
+          },
+          "2": {
+            "text": "Hold on until class ends!"
+          }
+        }
+      },
+      "61": {
+        "title": "Your friend offers to treat you to dinner. What do you do?",
+        "options": {
+          "0": {
+            "text": "I'm there!"
+          },
+          "1": {
+            "text": "Allow me."
+          },
+          "2": {
+            "text": "Thanks..."
+          }
+        }
+      },
+      "62": {
+        "title": "You see a cake that is past its expiration date, but only by one day. What do you do?",
+        "options": {
+          "0": {
+            "text": "Not a problem! Chow time!"
+          },
+          "1": {
+            "text": "Think about it briefly, then decide."
+          },
+          "2": {
+            "text": "Get someone to try it first."
+          }
+        }
+      },
+      "63": {
+        "title": "You're eating at a very fancy restaurant known for its food. Which course do you select?",
+        "options": {
+          "0": {
+            "text": "Seared steak."
+          },
+          "1": {
+            "text": "Healthy fish."
+          },
+          "2": {
+            "text": "Anything! It's all good!"
+          }
+        }
+      }
+    }
+  }
+}
