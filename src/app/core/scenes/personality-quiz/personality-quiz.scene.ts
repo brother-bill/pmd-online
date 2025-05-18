@@ -24,7 +24,8 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     override async onInit() {
-        await this.databaseService.clearDatabase();
+        // todo-bt can't do this in prod: Uncaught (in promise) Error: Cannot clear database in production
+        // await this.databaseService.clearDatabase();
 
         // Get nature translations and initialize scores
         const natures = this.trans.instant('natures');
@@ -42,9 +43,7 @@ export class PersonalityQuizScene extends BaseScene {
         );
 
         // Get all available questions
-        const questions = this.trans.instant(
-            'personality_quiz.questions',
-        );
+        const questions = this.trans.instant('personality_quiz.questions');
         if (!questions) {
             this.logger.error('Questions translations not found');
             return;
@@ -165,7 +164,9 @@ export class PersonalityQuizScene extends BaseScene {
     override onPreload() {
         this.load.audio(
             'quizTheme',
-            this.assetService.getAssetUrl('feature/personality-quiz/quiz-music.ogg'),
+            this.assetService.getAssetUrl(
+                'feature/personality-quiz/quiz-music.ogg',
+            ),
         );
     }
 
