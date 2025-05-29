@@ -40,7 +40,10 @@ export class DungeonScene extends BaseScene {
     }
 
     override onPreload() {
-        this.load.xml('animData_0001', this.assetService.getAssetUrl('sprites/0001/AnimData.xml'));
+        this.load.xml(
+            'animData_0001',
+            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
+        );
 
         this.tilesetNames = this.cache.json.get('dungeon-tileset');
 
@@ -56,11 +59,17 @@ export class DungeonScene extends BaseScene {
         // todo-bt hmm
         this.load.image(
             'tiles',
-            this.assetService.getAssetUrl(`tilesets/${this.mapName}/dungeon-atlas.png`),
+            this.assetService.getAssetUrl(
+                `tilesets/${this.mapName}/dungeon-atlas.png`,
+            ),
         );
 
         // todo preload other managers
-        this.itemManager = new DungeonItemManager(this);
+
+        this.itemManager = this.injectableService.createInjectableClass(
+            DungeonItemManager,
+            [this],
+        );
         this.itemManager.preloadItemTextures();
 
         // todo test objects
@@ -80,8 +89,12 @@ export class DungeonScene extends BaseScene {
         // todo optimize this
         this.load.atlas(
             `${this.mapName}-atlas`,
-            this.assetService.getAssetUrl(`tilesets/${this.mapName}/dungeon-atlas.png`),
-            this.assetService.getAssetUrl(`tilesets/${this.mapName}/dungeon-atlas.json`),
+            this.assetService.getAssetUrl(
+                `tilesets/${this.mapName}/dungeon-atlas.png`,
+            ),
+            this.assetService.getAssetUrl(
+                `tilesets/${this.mapName}/dungeon-atlas.json`,
+            ),
         );
 
         // player
@@ -105,14 +118,21 @@ export class DungeonScene extends BaseScene {
             this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.png'),
             this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.json'),
         );
-        this.load.xml('animData_0001', this.assetService.getAssetUrl('sprites/0001/AnimData.xml'));
+        this.load.xml(
+            'animData_0001',
+            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
+        );
         this.load.json(
             'Walk-Offsets-Data',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Offsets-Data.json'),
+            this.assetService.getAssetUrl(
+                'sprites/0001/Walk-Offsets-Data.json',
+            ),
         );
         this.load.json(
             'Attack-Offsets-Data',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Offsets-Data.json'),
+            this.assetService.getAssetUrl(
+                'sprites/0001/Attack-Offsets-Data.json',
+            ),
         );
     }
 

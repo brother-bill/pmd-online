@@ -20,14 +20,22 @@ export class HubWorldScene extends BaseScene {
     }
 
     override onPreload() {
-        this.load.image('tiles', this.assetService.getAssetUrl('feature/hub-world/5327.png'));
+        this.load.image(
+            'tiles',
+            this.assetService.getAssetUrl('feature/hub-world/5327.png'),
+        );
         // this.load.image('tiles', 'assets/feature/hub-world/5327-2.png');
         this.load.tilemapTiledJSON(
             'map',
-            this.assetService.getAssetUrl('feature/hub-world/pokemon-square-final.json'),
+            this.assetService.getAssetUrl(
+                'feature/hub-world/pokemon-square-final.json',
+            ),
         );
         // Load player sprites
-        this.load.xml('animData_0001', this.assetService.getAssetUrl('sprites/0001/AnimData.xml'));
+        this.load.xml(
+            'animData_0001',
+            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
+        );
 
         this.load.atlas(
             'Walk-Anim',
@@ -49,14 +57,21 @@ export class HubWorldScene extends BaseScene {
             this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.png'),
             this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.json'),
         );
-        this.load.xml('animData_0001', this.assetService.getAssetUrl('sprites/0001/AnimData.xml'));
+        this.load.xml(
+            'animData_0001',
+            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
+        );
         this.load.json(
             'Walk-Offsets-Data',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Offsets-Data.json'),
+            this.assetService.getAssetUrl(
+                'sprites/0001/Walk-Offsets-Data.json',
+            ),
         );
         this.load.json(
             'Attack-Offsets-Data',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Offsets-Data.json'),
+            this.assetService.getAssetUrl(
+                'sprites/0001/Attack-Offsets-Data.json',
+            ),
         );
     }
 
@@ -87,6 +102,10 @@ export class HubWorldScene extends BaseScene {
         //     .getSelectionEvents()
         //     .pipe(takeUntil(this.shutdown$))
         //     .subscribe(() => this.changeScene());
+        setTimeout(() => {
+            console.log('change scene');
+            this.changeScene();
+        }, 15000);
 
         // Add background image
         this.background = this.add.image(0, 0, 'tiles');

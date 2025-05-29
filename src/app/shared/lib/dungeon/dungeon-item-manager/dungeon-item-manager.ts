@@ -1,10 +1,8 @@
 import { Scene } from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
-import {
-    ItemConfig,
-    ITEM_CONFIGS,
-    getItemTexturePath,
-} from '../../../types/dungeon-item-types';
+import { ItemConfig, ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { AssetService } from '../../../../core/services/asset.service';
+import { inject } from '@angular/core';
 
 export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;
@@ -15,6 +13,8 @@ export interface PlacedItem {
 export class DungeonItemManager {
     private items: Map<string, PlacedItem> = new Map();
 
+    private assetService = inject(AssetService);
+
     constructor(
         private scene: Scene,
         private tileSize: number = DungeonConfig.TILE.TILE_SIZE,
@@ -22,8 +22,13 @@ export class DungeonItemManager {
 
     preloadItemTextures() {
         Object.values(ITEM_CONFIGS).forEach(config => {
-            this.scene.load.image(config.texture, getItemTexturePath(config));
+            // Use the class method instead of the standalone function
+            const texturePath = this.getItemTexturePath(config);
+            this.scene.load.image(config.texture, texturePath);
         });
+    }
+    getItemTexturePath(config: ItemConfig): string {
+        return this.assetService.getAssetUrl(`item/${config.texture}.png`);
     }
 
     // Place items based on state manager data

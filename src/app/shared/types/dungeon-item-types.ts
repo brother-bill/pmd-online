@@ -1,6 +1,4 @@
 // dungeon-item-types.ts
-import { inject } from '@angular/core';
-import { AssetService } from '../../core/services/asset.service';
 
 export enum ItemCategory {
     Berry = 'berry',
@@ -47,9 +45,3 @@ export const ITEM_CONFIGS: { [key: string]: ItemConfig } = {
 
     // Add more items as needed
 };
-
-// Helper to get texture path
-export function getItemTexturePath(config: ItemConfig): string {
-    const assetService = inject(AssetService);
-    return assetService.getAssetUrl(`item/${config.texture}.png`);
-}
