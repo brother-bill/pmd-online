@@ -1,4 +1,8 @@
 FROM singularity-base:latest
 WORKDIR /app
+
+# Copy the specific app
+COPY apps/pmd-online apps/pmd-online/
+
 EXPOSE 4201
 CMD ["npx", "nx", "serve", "pmd-online", "--host", "0.0.0.0", "--port", "4201", "--disable-host-check"]
