@@ -1,8 +1,15 @@
-FROM singularity-base:latest
-WORKDIR /app
+FROM singularity/base-dev:latest
+WORKDIR /workspace
 
-# Copy the specific app
-COPY apps/pmd-online apps/pmd-online/
+# 2) Copy the entire monorepo into /workspace (includes apps/, libs/, nx.json, tsconfig.base.json, etc.)
+COPY . .
+# At this point, /workspace is already owned by “node” (if UID=1000) or “devuser” (otherwise).
+# We assume your base put us into USER node. If you need to run as devuser (UID≠1000),
+# you can change this line to “USER devuser”.
 
+#USER node
+ENV HOST=0.0.0.0
+ENV PORT=4201
 EXPOSE 4201
-CMD ["npx", "nx", "serve", "pmd-online", "--host", "0.0.0.0", "--port", "4201", "--disable-host-check"]
+
+CMD ["npm", "run", "start:pmd-online"]
