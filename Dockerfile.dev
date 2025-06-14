@@ -1,15 +1,26 @@
-FROM singularity/base-dev:latest
+FROM node:18-alpine
+
+# Install basic packages
+RUN apk add --no-cache git
+
+# Set working directory
 WORKDIR /workspace
 
-# 2) Copy the entire monorepo into /workspace (includes apps/, libs/, nx.json, tsconfig.base.json, etc.)
-COPY . .
-# At this point, /workspace is already owned by “node” (if UID=1000) or “devuser” (otherwise).
-# We assume your base put us into USER node. If you need to run as devuser (UID≠1000),
-# you can change this line to “USER devuser”.
+# Copy package files first for better caching
+COPY package*.json ./
+COPY nx.json ./
+COPY tsconfig*.json ./
 
-#USER node
+# Install dependencies
+RUN npm ci --only=production=false
+
+# Copy the entire monorepo structure
+COPY . .
+
+# Environment variables
 ENV HOST=0.0.0.0
 ENV PORT=4201
+
 EXPOSE 4201
 
 CMD ["npm", "run", "start:pmd-online"]
