@@ -7,7 +7,7 @@ import { AssetService } from '../../services/asset.service';
 export class BootScene extends Scene {
     constructor(
         private preloader: PreloaderScene,
-        private assetService: AssetService
+        private assetService: AssetService,
     ) {
         super(Scenes.Boot);
     }
