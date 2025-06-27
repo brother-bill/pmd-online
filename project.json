@@ -42,10 +42,10 @@
                     ],
                     "outputHashing": "all",
                     "fileReplacements": [
-                      {
-                        "replace": "apps/pmd-online/src/environments/environment.ts",
-                        "with": "apps/pmd-online/src/environments/environment.prod.ts"
-                      }
+                        {
+                            "replace": "apps/pmd-online/src/environments/environment.ts",
+                            "with": "apps/pmd-online/src/environments/environment.prod.ts"
+                        }
                     ]
                 },
                 "development": {

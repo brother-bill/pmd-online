@@ -31,11 +31,7 @@ export class HubWorldPlayer {
     private subscriptions: Subscription[] = [];
     private animationData: Record<string, unknown> = {};
 
-    constructor(
-        private scene: Scene,
-        startX: number,
-        startY: number,
-    ) {
+    constructor(private scene: Scene, startX: number, startY: number) {
         // this.inputManager = scene.registry.get(
         //     'inputManager',
         // ) as InputManagerService;
@@ -281,7 +277,9 @@ export class HubWorldPlayer {
 
     private setIdleFrame() {
         this.sprite.stop();
-        const idleFrame = `Walk-Anim_${this.directionToIndex(this.currentDirection)}_000.png`;
+        const idleFrame = `Walk-Anim_${this.directionToIndex(
+            this.currentDirection,
+        )}_000.png`;
         this.sprite.setTexture('Walk-Anim', idleFrame);
         // Optionally, set idle frame for shadow
     }
@@ -362,7 +360,9 @@ export class HubWorldPlayer {
             .pipe(
                 buffer(animationFrames()),
                 map(() => ({
-                    position: `(${this.sprite.x.toFixed(1)}, ${this.sprite.y.toFixed(1)})`,
+                    position: `(${this.sprite.x.toFixed(
+                        1,
+                    )}, ${this.sprite.y.toFixed(1)})`,
                     direction: this.currentDirection,
                     attacking: this.isAttacking,
                 })),

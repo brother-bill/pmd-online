@@ -30,7 +30,9 @@ export class MainMenuScene extends BaseScene {
 
         this.load.audio(
             'menuTheme',
-            this.assetService.getAssetUrl('feature/main-menu/002-TopMenuTheme.mp3'),
+            this.assetService.getAssetUrl(
+                'feature/main-menu/002-TopMenuTheme.mp3',
+            ),
         );
     }
 
