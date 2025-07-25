@@ -16,7 +16,6 @@
                 "polyfills": [],
                 "tsConfig": "apps/pmd-online/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
-                "baseHref": "/pmd-online/",
                 "assets": [
                     {
                         "glob": "**/*",
