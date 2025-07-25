@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Install basic packages
 RUN apk add --no-cache git
@@ -12,7 +12,7 @@ COPY nx.json ./
 COPY tsconfig*.json ./
 
 # Install dependencies
-RUN npm ci --only=production=false
+RUN npm ci --only=prod --legacy-peer-deps
 
 # Copy the entire monorepo structure
 COPY . .
