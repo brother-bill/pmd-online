@@ -12,7 +12,7 @@ COPY nx.json ./
 COPY tsconfig*.json ./
 
 # Install dependencies
-RUN npm ci --only=prod --legacy-peer-deps
+RUN npm ci --only=prod
 
 # Copy the entire monorepo structure
 COPY . .
