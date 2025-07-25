@@ -34,6 +34,6 @@ export class AssetService {
         }
 
         // Local development without a CDN
-        return `/pmd-online/assets/${cleanPath}`;
+        return `/assets/${cleanPath}`;
     }
 }
