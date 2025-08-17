@@ -10,4 +10,5 @@ COPY . .
 
 ENV HOST=0.0.0.0 PORT=4201
 EXPOSE 4201
+ENV NX_DAEMON=false
 CMD ["npm", "run", "start:pmd-online"]
