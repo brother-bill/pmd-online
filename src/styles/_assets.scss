@@ -1,19 +1,14 @@
 @use 'sass:meta';
 :root {
-    --asset-base-url: '';
+  --cursor-bg-image: none; // JS will set "url('...')" here
 }
 
-// Function for PMD assets that respects CSS variables
-@function pmd-asset-url($path) {
-    @return var(--asset-base-url) + '/#{$path}';
-}
-
-// Mixin for background image with asset URL
+/* Use a static, small fallback (works even if JS doesn’t run),
+   but don't try to compose with CSS vars */
 @mixin bg-asset($path, $additional-properties: ()) {
-    // Create a CSS variable for the full URL in JavaScript
-    background-image: var(--cursor-bg-image, url('#{pmd-asset-url($path)}'));
+  background-image: var(--cursor-bg-image, url('/assets/#{$path}'));
 
-    @each $property, $value in $additional-properties {
-        #{$property}: #{$value};
-    }
+  @each $property, $value in $additional-properties {
+    #{$property}: #{$value};
+  }
 }

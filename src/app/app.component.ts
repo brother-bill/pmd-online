@@ -18,9 +18,5 @@ export class AppComponent {
         private assetService: AssetService,
     ) {
         this.trans.init();
-        document.documentElement.style.setProperty(
-            '--asset-base-url',
-            this.assetService.getBaseUrl(),
-        );
     }
 }

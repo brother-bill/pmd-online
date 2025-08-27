@@ -22,7 +22,10 @@
                         "input": "apps/pmd-online/public"
                     }
                 ],
-                "styles": ["apps/pmd-online/src/styles.scss"],
+                "styles": [
+                    "apps/pmd-online/src/styles.scss",
+                    "apps/pmd-online/src/styles.css"
+                ],
                 "scripts": []
             },
             "configurations": {

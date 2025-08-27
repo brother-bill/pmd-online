@@ -1,398 +1,263 @@
 import { Scene } from 'phaser';
-import {
-    animationFrames,
-    asyncScheduler,
-    Observable,
-    Subject,
-    Subscription,
-} from 'rxjs';
-import { buffer, map, observeOn, takeUntil } from 'rxjs/operators';
-import { InputManagerService } from '../../core/services/input-manager/input-manager.service';
 import { inject } from '@angular/core';
-
-interface MovementInput {
-    x: number;
-    y: number;
-}
+import { AssetService } from '../../core/services/asset.service';
+import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import {
+    PMDAnimationDriver,
+    Direction8,
+} from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 
 export class HubWorldPlayer {
-    public sprite!: Phaser.Physics.Arcade.Sprite;
+    public sprite!: Phaser.GameObjects.Sprite;
     public shadow!: Phaser.GameObjects.Sprite;
-    private readonly BASE_SPEED = 200; // pixels per second
-    private readonly FAST_SPEED_MULTIPLIER = 1.5; // Speed multiplier when holding shift
 
-    private currentDirection = 'down';
-    private isAttacking = false;
+    private readonly assetService = inject(AssetService);
+    private pokemonManager!: PokemonSpriteManager;
+    private animationDriver!: PMDAnimationDriver;
+    private currentDirection: Direction8 = 'down';
+    private velocity = { x: 0, y: 0 };
+    private readonly WALK_SPEED = 160;
+    private readonly RUN_SPEED = 240;
+    private isRunning = false;
+    private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+    private runKey?: Phaser.Input.Keyboard.Key;
+    private isInitialized = false;
 
-    private debugText?: Phaser.GameObjects.Text;
-
-    private inputManager: InputManagerService = inject(InputManagerService);
-    private destroy$ = new Subject<void>();
-    private subscriptions: Subscription[] = [];
-    private animationData: Record<string, unknown> = {};
-
-    constructor(private scene: Scene, startX: number, startY: number) {
-        // this.inputManager = scene.registry.get(
-        //     'inputManager',
-        // ) as InputManagerService;
-        this.setupSprites(startX, startY);
-        this.setupAnimations();
-        this.setupControls();
-        this.setupDebug();
+    constructor(
+        private scene: Scene,
+        startX: number,
+        startY: number,
+        private pokemonId = '0001',
+    ) {
+        this.pokemonId = pokemonId.padStart(4, '0');
+        // Start async initialization
+        this.initialize(startX, startY).catch(err => {
+            console.error('Failed to initialize HubWorldPlayer:', err);
+        });
     }
 
-    private setupSprites(startX: number, startY: number) {
-        // Shadow setup remains the same
-        this.shadow = this.scene.physics.add.sprite(
-            startX,
-            startY + 16,
-            'Walk-Shadow',
+    private async initialize(startX: number, startY: number) {
+        // Create sprite manager
+        this.pokemonManager = new PokemonSpriteManager(
+            this.scene,
+            this.pokemonId,
+            {
+                resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            },
         );
-        this.shadow.setDepth(1);
 
-        // Player sprite setup
-        this.sprite = this.scene.physics.add.sprite(
-            startX,
-            startY,
-            'Walk-Anim',
-        );
-        this.sprite.setDepth(2);
-        this.sprite.setCollideWorldBounds(true);
-        // this.sprite.setDrag(500);
+        // Preload manifest and initialize
+        this.pokemonManager.preloadManifest();
 
-        // Set 16x16 collision box centered on sprite
-        this.sprite.body?.setSize(16, 16, true);
-        // Optionally adjust offset if needed to center the collision box
-        this.sprite.body?.setOffset(
-            (this.sprite.width - 16) / 2,
-            (this.sprite.height - 16) / 2,
+        // Wait for preload to complete
+        await new Promise<void>(resolve => {
+            this.scene.load.once('complete', resolve);
+            this.scene.load.start();
+        });
+
+        await this.pokemonManager.initialize();
+
+        // Create animation driver
+        this.animationDriver = new PMDAnimationDriver(
+            this.scene,
+            this.pokemonManager,
         );
+
+        // Initialize sprites
+        const sprites = this.animationDriver.initSprites(startX, startY);
+        this.sprite = sprites.sprite;
+        this.shadow = sprites.shadow;
+
+        // Setup physics
+        this.scene.physics.add.existing(this.sprite);
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        body.setSize(16, 16);
+        body.setOffset(8, 16);
+        body.setCollideWorldBounds(true);
+
+        // Setup controls
+        this.setupControls();
+
+        // Setup animation complete handler
+        this.sprite.on('animationcomplete', this.onAnimationComplete, this);
+
+        // Setup update loop
+        this.scene.events.on('update', this.update, this);
+
+        // Mark as initialized
+        this.isInitialized = true;
+    }
+
+    public isReady(): boolean {
+        return this.isInitialized && this.sprite !== undefined;
+    }
+
+    private setupControls() {
+        this.cursors = this.scene.input.keyboard?.createCursorKeys();
+        this.runKey = this.scene.input.keyboard?.addKey(
+            Phaser.Input.Keyboard.KeyCodes.SHIFT,
+        );
+
+        // Space for testing animations
+        this.scene.input.keyboard
+            ?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
+            .on('down', () => this.playAttack());
+    }
+
+    private update() {
+        if (!this.isInitialized || !this.sprite?.body) return;
+
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+
+        // Check for running
+        this.isRunning = this.runKey?.isDown || false;
+        const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
+
+        // Calculate velocity based on input
+        this.velocity.x = 0;
+        this.velocity.y = 0;
+
+        if (this.cursors?.left.isDown) this.velocity.x = -1;
+        else if (this.cursors?.right.isDown) this.velocity.x = 1;
+
+        if (this.cursors?.up.isDown) this.velocity.y = -1;
+        else if (this.cursors?.down.isDown) this.velocity.y = 1;
+
+        // Normalize diagonal movement
+        if (this.velocity.x !== 0 && this.velocity.y !== 0) {
+            this.velocity.x *= 0.707;
+            this.velocity.y *= 0.707;
+        }
+
+        // Apply velocity
+        body.setVelocity(this.velocity.x * speed, this.velocity.y * speed);
+
+        // Update shadow position
+        this.shadow.setPosition(this.sprite.x, this.sprite.y);
+
+        // Update animation and direction
+        if (this.velocity.x !== 0 || this.velocity.y !== 0) {
+            this.updateDirection();
+            this.playWalk();
+        } else {
+            this.setIdle();
+        }
+    }
+
+    private updateDirection() {
+        const { x, y } = this.velocity;
+
+        if (y < 0) {
+            this.currentDirection =
+                x < 0 ? 'up-left' : x > 0 ? 'up-right' : 'up';
+        } else if (y > 0) {
+            this.currentDirection =
+                x < 0 ? 'down-left' : x > 0 ? 'down-right' : 'down';
+        } else if (x !== 0) {
+            this.currentDirection = x < 0 ? 'left' : 'right';
+        }
+    }
+
+    private playWalk() {
+        this.animationDriver.playWalk(this.currentDirection);
+    }
+
+    private setIdle() {
+        this.animationDriver.setIdle(this.currentDirection);
+    }
+
+    private playAttack() {
+        this.animationDriver.playAttack(this.currentDirection);
+    }
+
+    private onAnimationComplete(animation: Phaser.Animations.Animation) {
+        // Return to idle after attack or other one-shot animations
+        if (!animation.key.includes('Walk')) {
+            this.setIdle();
+        }
+    }
+
+    public async switchPokemon(pokemonId: string) {
+        // Clean up current sprites
+        this.sprite.off('animationcomplete', this.onAnimationComplete, this);
+        const oldX = this.sprite.x;
+        const oldY = this.sprite.y;
+
+        this.sprite.destroy();
+        this.shadow.destroy();
+
+        // Initialize new pokemon
+        this.pokemonId = pokemonId.padStart(4, '0');
+        this.pokemonManager = new PokemonSpriteManager(
+            this.scene,
+            this.pokemonId,
+            {
+                resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            },
+        );
+
+        this.pokemonManager.preloadManifest();
+        await new Promise<void>(resolve => {
+            this.scene.load.once('complete', resolve);
+            this.scene.load.start();
+        });
+
+        await this.pokemonManager.initialize();
+        this.animationDriver = new PMDAnimationDriver(
+            this.scene,
+            this.pokemonManager,
+        );
+
+        // Create new sprites at same position
+        const sprites = this.animationDriver.initSprites(oldX, oldY);
+        this.sprite = sprites.sprite;
+        this.shadow = sprites.shadow;
+
+        // Re-setup physics
+        this.scene.physics.add.existing(this.sprite);
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        body.setSize(16, 16);
+        body.setOffset(8, 16);
+        body.setCollideWorldBounds(true);
 
         this.sprite.on('animationcomplete', this.onAnimationComplete, this);
     }
 
-    private setupAnimations() {
-        // Parse animation XML data
-        const xmlData = this.scene.cache.xml.get('animData_0001');
-        this.animationData = this.parseAnimData(xmlData);
-
-        // Create animations for each direction
-        const directions = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ];
-
-        // Create all animations (walk and attack) for both sprite and shadow
-        Object.entries(this.animationData).forEach(([animName, data]) => {
-            directions.forEach((direction, index) => {
-                // @ts-expect-error - data.durations is not typed
-                const frameDurations = data.durations;
-
-                // Check if animations already exist
-                const spriteKey = `${animName}-${direction}`;
-                if (!this.scene.anims.exists(spriteKey)) {
-                    // Create sprite animation
-                    const frames = this.scene.anims.generateFrameNames(
-                        `${animName}-Anim`,
-                        {
-                            prefix: `${animName}-Anim_${index
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            // @ts-expect-error - data.durations is not typed
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
-
-                    this.scene.anims.create({
-                        key: `${animName}-${direction}`,
-                        frames: frames.map((frame, i) => ({
-                            key: frame.key,
-                            frame: frame.frame,
-                            duration: frameDurations[i] * (1000 / 60),
-                        })),
-                        frameRate: 60,
-                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                        repeat: 0,
-                    });
-                }
-
-                const shadowKey = `${animName}-shadow-${direction}`;
-                if (!this.scene.anims.exists(shadowKey)) {
-                    // Create shadow animation
-                    const shadowFrames = this.scene.anims.generateFrameNames(
-                        `${animName}-Shadow`,
-                        {
-                            prefix: `${animName}-Shadow_${index
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            // @ts-expect-error - data.durations is not typed
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
-
-                    this.scene.anims.create({
-                        key: `${animName}-shadow-${direction}`,
-                        frames: shadowFrames.map((frame, i) => ({
-                            key: frame.key,
-                            frame: frame.frame,
-                            duration: frameDurations[i] * (1000 / 60),
-                        })),
-                        frameRate: 60,
-                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                        repeat: 0,
-                    });
-                }
-            });
-        });
-    }
-
-    private parseAnimData(xmlData: any) {
-        const animData: Record<string, unknown> = {};
-        const targetAnims = ['Walk', 'Attack'];
-
-        const anims = xmlData.querySelectorAll('Anim');
-        anims.forEach((anim: Element) => {
-            const name = anim.querySelector('Name')?.textContent;
-
-            if (name && targetAnims.includes(name)) {
-                const frameWidth = parseInt(
-                    anim.querySelector('FrameWidth')?.textContent || '0',
-                );
-                const frameHeight = parseInt(
-                    anim.querySelector('FrameHeight')?.textContent || '0',
-                );
-                const durations = Array.from(
-                    anim.querySelectorAll('Duration'),
-                ).map(d => parseInt(d.textContent || '0'));
-
-                animData[name] = {
-                    frameWidth,
-                    frameHeight,
-                    durations,
-                    rushFrame:
-                        parseInt(
-                            anim.querySelector('RushFrame')?.textContent || '0',
-                        ) || undefined,
-                    hitFrame:
-                        parseInt(
-                            anim.querySelector('HitFrame')?.textContent || '0',
-                        ) || undefined,
-                    returnFrame:
-                        parseInt(
-                            anim.querySelector('ReturnFrame')?.textContent ||
-                                '0',
-                        ) || undefined,
-                };
-            }
-        });
-
-        return animData;
-    }
-
-    private setupControls() {
-        // Subscribe to movement inputs
-        const movementSubscription = this.inputManager
-            .getAnalogState()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(analogState => {
-                const { leftStick } = analogState;
-                const input: MovementInput = {
-                    x: leftStick.x,
-                    y: leftStick.y,
-                };
-                this.handleMovementInput(input);
-            });
-
-        // Subscribe to attack button events
-        const attackSubscription = this.inputManager
-            .getButtonEvents()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(event => {
-                if (event.type === 'down' && event.action === 'attack') {
-                    this.startAttack();
-                }
-            });
-
-        this.subscriptions.push(movementSubscription, attackSubscription);
-    }
-
-    private handleMovementInput(input: MovementInput) {
-        const speedMultiplier = this.isFastMovement()
-            ? this.FAST_SPEED_MULTIPLIER
-            : 1;
-        const speed = this.BASE_SPEED * speedMultiplier;
-
-        // Set velocity based on input
-        this.sprite.setVelocity(input.x * speed, input.y * speed);
-
-        // Update direction based on input
-        this.updateDirection(input.x, input.y);
-
-        // Play walking animation
-        if (input.x !== 0 || input.y !== 0) {
-            this.startWalkAnimation();
-        } else {
-            this.setIdleFrame();
-            this.sprite.setVelocity(0, 0);
-        }
-    }
-
-    private isFastMovement(): boolean {
-        // Example: Check if shift key is held for faster movement
-        // Adjust based on your InputManagerService's configuration
-        // Here, assuming 'fastMove' is mapped to the shift key
-        return false; // Implement logic based on your input mappings
-    }
-
-    private updateDirection(dx: number, dy: number) {
-        if (dy < 0) {
-            this.currentDirection =
-                dx < 0 ? 'up-left' : dx > 0 ? 'up-right' : 'up';
-        } else if (dy > 0) {
-            this.currentDirection =
-                dx < 0 ? 'down-left' : dx > 0 ? 'down-right' : 'down';
-        } else {
-            this.currentDirection =
-                dx < 0 ? 'left' : dx > 0 ? 'right' : this.currentDirection;
-        }
-    }
-
-    private startWalkAnimation() {
-        const walkKey = `Walk-${this.currentDirection}`;
-        this.sprite.play(walkKey, true);
-        // Optionally, sync shadow animation if needed
-    }
-
-    private setIdleFrame() {
-        this.sprite.stop();
-        const idleFrame = `Walk-Anim_${this.directionToIndex(
-            this.currentDirection,
-        )}_000.png`;
-        this.sprite.setTexture('Walk-Anim', idleFrame);
-        // Optionally, set idle frame for shadow
-    }
-
-    private directionToIndex(direction: string): string {
-        const directions = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ];
-        const index = directions.indexOf(direction);
-        return index !== -1 ? index.toString().padStart(3, '0') : '000';
-    }
-
-    private onAnimationComplete(animation: Phaser.Animations.Animation) {
-        if (animation.key.startsWith('Walk-')) {
-            this.setIdleFrame();
-        } else if (animation.key.startsWith('Attack-')) {
-            this.isAttacking = false;
-            this.setIdleFrame();
-        }
-    }
-
-    private startAttack() {
-        if (this.isAttacking) return;
-
-        this.isAttacking = true;
-        const attackKey = `Attack-${this.currentDirection}`;
-        this.sprite.play(attackKey, true);
-        // Optionally, trigger attack logic here (e.g., dealing damage)
-    }
-
-    private setupDebug() {
-        // Optional: Setup debug text to display player state
-        this.debugText = this.scene.add.text(10, 10, '', {
-            color: '#ffffff',
-            backgroundColor: '#000000',
-            padding: { x: 5, y: 5 },
-            fontSize: '14px',
-        });
-        this.debugText.setScrollFactor(0);
-        this.debugText.setDepth(1001);
-        this.debugText.setVisible(false);
-
-        // Toggle debug visibility with 'D' key
-        this.scene.input.keyboard?.on('keydown-D', () => {
-            if (this.debugText) {
-                this.debugText.setVisible(!this.debugText.visible);
-            }
-        });
-
-        // Update debug text every frame
-        // this.scene.events.on('update', () => {
-        //     if (this.debugText && this.debugText.visible) {
-        //         this.debugText.setText(
-        //             [
-        //                 `Position: (${this.sprite.x.toFixed(1)}, ${this.sprite.y.toFixed(1)})`,
-        //                 // `Velocity: (${this.sprite.body.velocity.x.toFixed(1)}, ${this.sprite.body.velocity.y.toFixed(1)})`,
-        //                 `Direction: ${this.currentDirection}`,
-        //                 `Attacking: ${this.isAttacking}`,
-        //             ].join('\n'),
-        //         );
-        //     }
-        // });
-
-        const updates$ = new Observable<void>(subscriber => {
-            const handler = () => subscriber.next();
-            this.scene.events.on('update', handler);
-            return () => this.scene.events.off('update', handler);
-        });
-
-        updates$
-            .pipe(
-                buffer(animationFrames()),
-                map(() => ({
-                    position: `(${this.sprite.x.toFixed(
-                        1,
-                    )}, ${this.sprite.y.toFixed(1)})`,
-                    direction: this.currentDirection,
-                    attacking: this.isAttacking,
-                })),
-                observeOn(asyncScheduler),
-            )
-            .subscribe(state => {
-                if (this.debugText?.visible) {
-                    this.debugText.setText(
-                        [
-                            `Position: ${state.position}`,
-                            `Direction: ${state.direction}`,
-                            `Attacking: ${state.attacking}`,
-                        ].join('\n'),
-                    );
-                }
-            });
-    }
-
-    private setupAnimationsFromData() {
-        // Optionally, parse animation data if not already done
-        // This method can be implemented based on your animation setup
-    }
-
     public destroy() {
-        this.destroy$.next();
-        this.destroy$.complete();
-        this.subscriptions.forEach(sub => sub.unsubscribe());
-
+        this.scene.events.off('update', this.update, this);
+        this.sprite.off('animationcomplete', this.onAnimationComplete, this);
         this.sprite.destroy();
         this.shadow.destroy();
-        this.debugText?.destroy();
+        this.pokemonManager.destroy();
     }
 }
+
+// const updates$ = new Observable<void>(subscriber => {
+//     const handler = () => subscriber.next();
+//     this.scene.events.on('update', handler);
+//     return () => this.scene.events.off('update', handler);
+// });
+//
+// updates$
+//     .pipe(
+//         buffer(animationFrames()),
+//         map(() => ({
+//             position: `(${this.sprite.x.toFixed(
+//                 1,
+//             )}, ${this.sprite.y.toFixed(1)})`,
+//             direction: this.currentDirection,
+//             attacking: this.isAttacking,
+//         })),
+//         observeOn(asyncScheduler),
+//     )
+//     .subscribe(state => {
+//         if (this.debugText?.visible) {
+//             this.debugText.setText(
+//                 [
+//                     `Position: ${state.position}`,
+//                     `Direction: ${state.direction}`,
+//                     `Attacking: ${state.attacking}`,
+//                 ].join('\n'),
+//             );
+//         }
+//     });
