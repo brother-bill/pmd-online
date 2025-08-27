@@ -16,7 +16,7 @@ import {
     PokemonVariant,
 } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { AppEvents, EventBus } from '../../../events';
-import { PokemonLoaderService } from '../../../services/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../lib/dungeon/dungeon-player/pokemon-loader.service';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
