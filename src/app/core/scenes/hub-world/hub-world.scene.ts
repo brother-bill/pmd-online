@@ -12,8 +12,8 @@ export class HubWorldScene extends BaseScene {
     private readonly assetService = inject(AssetService);
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
-    private obstacles!: Phaser.Physics.Arcade.StaticGroup; // Class property for obstacles
-    private player!: HubWorldPlayer; // Instance of HubWorldPlayer
+    private obstacles!: Phaser.Physics.Arcade.StaticGroup;
+    private player!: HubWorldPlayer;
 
     constructor() {
         super(Scenes.HubWorld);
@@ -31,85 +31,31 @@ export class HubWorldScene extends BaseScene {
                 'feature/hub-world/pokemon-square-final.json',
             ),
         );
-        // Load player sprites
-        this.load.xml(
-            'animData_0001',
-            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
-        );
 
-        this.load.atlas(
-            'Walk-Anim',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Anim.png'),
-            this.assetService.getAssetUrl('sprites/0001/Walk-Anim.json'),
-        );
-        this.load.atlas(
-            'Walk-Shadow',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Shadow.png'),
-            this.assetService.getAssetUrl('sprites/0001/Walk-Shadow.json'),
-        );
-        this.load.atlas(
-            'Attack-Anim',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Anim.png'),
-            this.assetService.getAssetUrl('sprites/0001/Attack-Anim.json'),
-        );
-        this.load.atlas(
-            'Attack-Shadow',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.png'),
-            this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.json'),
-        );
-        this.load.xml(
-            'animData_0001',
-            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
-        );
+        // Preload the default Pokemon sprite data
+        const defaultPokemonId = '0000';
+        const pokemonIdPadded = defaultPokemonId.padStart(4, '0');
+
+        // Preload manifest for default Pokemon
         this.load.json(
-            'Walk-Offsets-Data',
+            `pokemon_${pokemonIdPadded}_manifest`,
             this.assetService.getAssetUrl(
-                'sprites/0001/Walk-Offsets-Data.json',
-            ),
-        );
-        this.load.json(
-            'Attack-Offsets-Data',
-            this.assetService.getAssetUrl(
-                'sprites/0001/Attack-Offsets-Data.json',
+                `sprites/${pokemonIdPadded}/manifest.json`,
             ),
         );
     }
 
     override onInit() {}
 
-    // updateItemsTOIndividuals$ = updateItems$.pipe(
-    //     concatMap(action =>
-    //         from(action.items).pipe(
-    //             map(item => ({ action: action.action, item: item })),
-    //         ),
-    //     ),
-    // );
-    // updateItemBatched$ = merge(updateItems$, updateItemsToIndividuals$).pipe(
-    //     buffer(animationFrames()),
-    //     concatMap(actions =>
-    //         from(actions).pipe(
-    //             bufferCount(20),
-    //             concatMap(batchedActions =>
-    //                 from(batchedActions).pipe(observeOn(asyncScheduler)),
-    //             ),
-    //         ),
-    //     ),
-    // );
-
-    override onCreate() {
-        // this.menuController.initialize(this, 3, 0.2);
-        // this.menuController
-        //     .getSelectionEvents()
-        //     .pipe(takeUntil(this.shutdown$))
-        //     .subscribe(() => this.changeScene());
+    override async onCreate() {
         setTimeout(() => {
             console.log('change scene');
             this.changeScene();
-        }, 15000);
+        }, 5000);
 
         // Add background image
         this.background = this.add.image(0, 0, 'tiles');
-        this.background.setOrigin(0, 0); // Top-left corner
+        this.background.setOrigin(0, 0);
 
         // Create tilemap
         const map = this.make.tilemap({ key: 'map' });
@@ -125,24 +71,23 @@ export class HubWorldScene extends BaseScene {
         const aboveLayer = map.createLayer('Above Player', tileset, 0, 0);
 
         // Initialize player at spawn position
-        const spawnX = 300; // Replace with desired spawn coordinates
+        const spawnX = 300;
         const spawnY = 300;
 
+        // Create player and wait for initialization
         this.player = this.injectableService.createInjectableClass(
             HubWorldPlayer,
             [this, spawnX, spawnY],
         );
 
-        // Handle collisions
+        // Wait for player to be fully initialized
+        await this.waitForPlayerInitialization();
+
+        // Handle collisions (needs player.sprite to exist)
         this.createColliders(map);
 
-        // Set up camera
+        // Set up camera (needs player.sprite to exist)
         this.setupCamera();
-
-        // Add camera follow
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
-        this.cameras.main.setZoom(1.5);
-        this.cameras.main.roundPixels = true;
 
         // Development mode controls
         if (isDevMode()) {
@@ -150,14 +95,28 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
+    private async waitForPlayerInitialization(): Promise<void> {
+        // Poll until sprite is ready (max 5 seconds)
+        const maxWait = 5000;
+        const pollInterval = 50;
+        let waited = 0;
+
+        while (!this.player?.sprite && waited < maxWait) {
+            await new Promise(resolve => setTimeout(resolve, pollInterval));
+            waited += pollInterval;
+        }
+
+        if (!this.player?.sprite) {
+            throw new Error('Player sprite failed to initialize');
+        }
+    }
+
     private createColliders(map: Phaser.Tilemaps.Tilemap) {
-        const obstaclesLayer = map.getObjectLayer('obstacles'); // Ensure this matches your Tiled layer name
+        const obstaclesLayer = map.getObjectLayer('obstacles');
 
         if (obstaclesLayer && obstaclesLayer.objects) {
-            // Assign the static group to the class property
             this.obstacles = this.physics.add.staticGroup();
 
-            // Create a graphics object for debugging (optional)
             const debugGraphics = isDevMode()
                 ? this.add.graphics().setAlpha(0.75)
                 : null;
@@ -168,46 +127,37 @@ export class HubWorldScene extends BaseScene {
                         | Phaser.GameObjects.Arc
                         | Phaser.GameObjects.Rectangle;
 
-                    // Determine the shape type
                     if (object.ellipse) {
-                        // Calculate radius (assuming ellipse is a circle)
-                        const radius = object.width ? object.width / 2 : 32; // Default radius if width is undefined
+                        const radius = object.width ? object.width / 2 : 32;
 
-                        // Create a circle collider
                         collider = this.add.circle(
                             object.x! + radius,
                             object.y! + radius,
                             radius,
-                            0xff0000, // Color for debugging
-                            isDevMode() ? 0 : 0, // Semi-transparent if in dev mode
+                            0xff0000,
+                            isDevMode() ? 0 : 0,
                         );
 
-                        // Add physics body
-                        this.physics.add.existing(collider, true); // true for static
+                        this.physics.add.existing(collider, true);
 
-                        // Set the physics body as a circle
                         const body =
                             collider.body as Phaser.Physics.Arcade.StaticBody;
                         body.setCircle(radius);
                     } else {
-                        // Default to rectangle collider
                         collider = this.add.rectangle(
                             object.x! + (object.width || 0) / 2,
                             object.y! + (object.height || 0) / 2,
                             object.width!,
                             object.height!,
-                            0xff0000, // Color for debugging
-                            isDevMode() ? 0 : 0, // Semi-transparent if in dev mode
+                            0xff0000,
+                            isDevMode() ? 0 : 0,
                         );
 
-                        // Add physics body
-                        this.physics.add.existing(collider, true); // true for static
+                        this.physics.add.existing(collider, true);
                     }
 
-                    // Add collider to the static group
                     this.obstacles.add(collider);
 
-                    // Optional: Draw debug outlines
                     if (debugGraphics) {
                         debugGraphics.lineStyle(2, 0x00ff00, 1); // Green outline
                         if (collider instanceof Phaser.GameObjects.Arc) {
@@ -233,13 +183,16 @@ export class HubWorldScene extends BaseScene {
                 },
             );
 
-            this.physics.add.collider(
-                this.player.sprite,
-                this.obstacles,
-                () => {
-                    console.log('Collision detected');
-                },
-            );
+            // Add collision between player and obstacles
+            if (this.player?.sprite) {
+                this.physics.add.collider(
+                    this.player.sprite,
+                    this.obstacles,
+                    () => {
+                        console.log('Collision detected');
+                    },
+                );
+            }
         } else {
             console.warn('No obstacles layer found or it contains no objects.');
         }
@@ -253,9 +206,12 @@ export class HubWorldScene extends BaseScene {
             this.background.width,
             this.background.height,
         );
-        this.camera.startFollow(this.player.sprite, true, 0.1, 0.1); // Slight lag for smoother follow
-        this.camera.setZoom(1.5);
-        this.camera.roundPixels = true;
+
+        if (this.player?.sprite) {
+            this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
+            this.camera.setZoom(1.5);
+            this.camera.roundPixels = true;
+        }
     }
 
     private setupDevControls() {
@@ -278,7 +234,6 @@ export class HubWorldScene extends BaseScene {
                 this.camera.scrollY += speed;
             }
 
-            // Zoom controls
             if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
                 this.camera.zoom = Phaser.Math.Clamp(
                     this.camera.zoom + 0.1,
@@ -297,8 +252,8 @@ export class HubWorldScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
-        this.player.destroy();
-        this.obstacles.destroy(true, true);
+        this.player?.destroy();
+        this.obstacles?.destroy(true, true);
     }
 
     async changeScene() {

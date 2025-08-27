@@ -26,14 +26,9 @@ export class AssetService {
      */
     getAssetUrl(path: string): string {
         // Remove any leading slashes to ensure consistent path joining
-        const cleanPath = path.replace(/^\/+/, '');
-
-        if (this.assetBaseUrl) {
-            // For R2/CDN - just join the base URL with the path
-            return `${this.assetBaseUrl}/${cleanPath}`;
-        }
-
-        // Local development without a CDN
-        return `/assets/${cleanPath}`;
+        const clean = path.replace(/^\/+/, '');
+        // For R2/CDN - just join the base URL with the path
+        const base = (this.assetBaseUrl || '').replace(/\/+$/, '');
+        return base ? `${base}/${clean}` : `/assets/${clean}`;
     }
 }

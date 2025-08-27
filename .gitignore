@@ -2,6 +2,7 @@
 scripts/test.py
 scripts/genAtlas
 public/assets
+local-assets
 # Compiled output
 /dist
 /tmp

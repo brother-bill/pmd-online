@@ -10,61 +10,63 @@ import { DungeonItemManager } from '../../../shared/lib/dungeon/dungeon-item-man
 import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
+import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
 import { inject } from '@angular/core';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { BaseScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
 import { AssetService } from '../../services/asset.service';
+import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import {
+    allPokemonList,
+    availablePokemon,
+} from '../../../shared/config/pokemon.config';
+import { PokemonLoaderService } from '../../../shared/services/pokemon-loader.service';
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
+    private readonly dialogService = inject(DialogService);
+    private readonly pokemonLoader = inject(PokemonLoaderService);
 
     background!: GameObjects.Image;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
-
     private dungeonDebugger!: DungeonDebugger;
     dungeonGenerationResult!: DungeonGenerationResult;
     private dungeonRenderer!: SimpleDungeonRenderer;
-    private player!: DungeonPlayer;
+    private player?: DungeonPlayer;
+    private pokemonManagers: Map<string, PokemonSpriteManager> = new Map();
+    private currentPokemonId = '0000'; // Debug pokemon
+
     mapName = 'MagmaCavern2';
     private tilesetNames: any;
     private dungeonState!: DungeonStateManager;
-
-    private readonly dialogService = inject(DialogService);
 
     constructor() {
         super(Scenes.Dungeon);
     }
 
     override onPreload() {
-        this.load.xml(
-            'animData_0001',
-            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
-        );
+        // Preload Pokemon sprites
+        availablePokemon.forEach(config => {
+            const manager = new PokemonSpriteManager(this, config.id, {
+                resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            });
+            manager.preloadManifest();
+            this.pokemonManagers.set(config.id, manager);
+        });
 
         this.tilesetNames = this.cache.json.get('dungeon-tileset');
 
-        // const mapIndex = 180;
-        // this.mapName = Object.keys(this.tilesetNames)[mapIndex];
-        // this.mapFileNames = this.tilesetNames[this.mapName];
-        // Load all tileset images
-        // this.mapFileNames.forEach(filename => {
-        //     const key = this.mapName + '-' + filename;
-        //     this.load.image(key, `assets/tilesets/${this.mapName}/${filename}`);
-        // });
-
-        // todo-bt hmm
         this.load.image(
             'tiles',
             this.assetService.getAssetUrl(
                 `tilesets/${this.mapName}/dungeon-atlas.png`,
             ),
         );
-
-        // todo preload other managers
 
         this.itemManager = this.injectableService.createInjectableClass(
             DungeonItemManager,
@@ -86,7 +88,7 @@ export class DungeonScene extends BaseScene {
             },
         );
 
-        // todo optimize this
+        // Load atlas
         this.load.atlas(
             `${this.mapName}-atlas`,
             this.assetService.getAssetUrl(
@@ -96,56 +98,11 @@ export class DungeonScene extends BaseScene {
                 `tilesets/${this.mapName}/dungeon-atlas.json`,
             ),
         );
-
-        // player
-        this.load.atlas(
-            'Walk-Anim',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Anim.png'),
-            this.assetService.getAssetUrl('sprites/0001/Walk-Anim.json'),
-        );
-        this.load.atlas(
-            'Walk-Shadow',
-            this.assetService.getAssetUrl('sprites/0001/Walk-Shadow.png'),
-            this.assetService.getAssetUrl('sprites/0001/Walk-Shadow.json'),
-        );
-        this.load.atlas(
-            'Attack-Anim',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Anim.png'),
-            this.assetService.getAssetUrl('sprites/0001/Attack-Anim.json'),
-        );
-        this.load.atlas(
-            'Attack-Shadow',
-            this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.png'),
-            this.assetService.getAssetUrl('sprites/0001/Attack-Shadow.json'),
-        );
-        this.load.xml(
-            'animData_0001',
-            this.assetService.getAssetUrl('sprites/0001/AnimData.xml'),
-        );
-        this.load.json(
-            'Walk-Offsets-Data',
-            this.assetService.getAssetUrl(
-                'sprites/0001/Walk-Offsets-Data.json',
-            ),
-        );
-        this.load.json(
-            'Attack-Offsets-Data',
-            this.assetService.getAssetUrl(
-                'sprites/0001/Attack-Offsets-Data.json',
-            ),
-        );
     }
 
     override onInit() {}
 
-    override onCreate() {
-        // this.menuController.initialize(this, 3, 0.2);
-        // Handle menu selection
-        // this.menuController
-        //     .getSelectionEvents()
-        //     .pipe(takeUntil(this.shutdown$))
-        //     .subscribe(() => this.changeScene());
-
+    override async onCreate() {
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -174,11 +131,46 @@ export class DungeonScene extends BaseScene {
             this.objectManager.placeStairs(stair.x, stair.y, stair.direction);
         });
 
+        // Only initialize the current Pokemon
+        let activeManager = this.pokemonManagers.get(this.currentPokemonId);
+        if (!activeManager) {
+            // Load the initial Pokemon through the service
+            const initialPokemon = availablePokemon.find(
+                p => p.id === this.currentPokemonId,
+            );
+            if (!initialPokemon) {
+                console.error('Initial Pokemon not found');
+                return;
+            }
+
+            activeManager = await this.pokemonLoader.loadPokemon(
+                this,
+                this.currentPokemonId,
+                initialPokemon.name,
+            );
+
+            if (!activeManager) {
+                console.error('Failed to load initial Pokemon');
+                return;
+            }
+
+            this.pokemonManagers.set(this.currentPokemonId, activeManager);
+        } else {
+            // Initialize the preloaded manager
+            await activeManager.initialize();
+        }
+
+        // Create player
+        const spawnX = lastStep.dungeon_generation_info.player_spawn_x;
+        const spawnY = lastStep.dungeon_generation_info.player_spawn_y;
+
+        const driver = new PMDAnimationDriver(this, activeManager);
         this.player = new DungeonPlayer(
             this,
-            lastStep.dungeon_generation_info.player_spawn_x,
-            lastStep.dungeon_generation_info.player_spawn_y,
+            spawnX,
+            spawnY,
             this.dungeonRenderer.getDataManager(),
+            driver,
         );
 
         // Camera setup
@@ -196,15 +188,11 @@ export class DungeonScene extends BaseScene {
             ) => {
                 const camera = this.cameras.main;
                 let newZoom = camera.zoom;
-
                 if (deltaY < 0) {
-                    // Zoom in
-                    newZoom = Math.min(newZoom + 1, 10); // example max = 10
+                    newZoom = Math.min(newZoom + 1, 10);
                 } else if (deltaY > 0) {
-                    // Zoom out
-                    newZoom = Math.max(newZoom - 1, 1); // example min = 0.5
+                    newZoom = Math.max(newZoom - 1, 1);
                 }
-
                 camera.setZoom(newZoom);
             },
         );
@@ -213,11 +201,16 @@ export class DungeonScene extends BaseScene {
     }
 
     private setupEventHandlers() {
-        // ESC to open dungeon dialog
+        // ESC to open dungeon generator dialog
         this.input.keyboard?.on('keydown-ESC', () => {
             this.dialogService.open(DialogDungeonGeneratorComponent, {
                 data: { dungeon: this.dungeonGenerationResult },
             });
+        });
+
+        // P key to open Pokemon selector dialog
+        this.input.keyboard?.on('keydown-P', () => {
+            this.openPokemonSelector();
         });
 
         // Handle new dungeon generation
@@ -229,18 +222,109 @@ export class DungeonScene extends BaseScene {
                 ].dungeon_data.list_tiles,
             );
         });
+
+        // Handle Pokemon changes from dialog
+        EventBus.on(AppEvents.POKEMON_CHANGED, async data => {
+            await this.switchPokemon(data.pokemonId);
+            if (data.variantId) {
+                const manager = this.pokemonManagers.get(data.pokemonId);
+                if (manager) {
+                    await manager.switchVariant(data.variantId);
+                }
+            }
+        });
+
+        // Handle animation preview requests
+        EventBus.on(AppEvents.PLAY_ANIMATION, data => {
+            if (this.player && this.player.sprite) {
+                // Set the player's direction first if specified
+                if (data.direction) {
+                    const driver = (this.player as any).animationDriver;
+                    if (driver && driver.setDirection) {
+                        driver.setDirection(data.direction);
+                    }
+                }
+                // Then play the animation
+                this.player.useMove(data.animationName);
+            }
+        });
+    }
+
+    private openPokemonSelector() {
+        this.dialogService.open(DialogPokemonSelectorComponent, {
+            data: {
+                currentPokemonId: this.currentPokemonId,
+                allPokemonList, // <-- full roster
+                loader: this.pokemonLoader, // <-- service for lazy loading
+                scene: this, // <-- to let the loader load into this scene
+            },
+            width: '900px',
+            height: '600px',
+        });
+    }
+
+    private async switchPokemon(pokemonId: string): Promise<void> {
+        if (pokemonId === this.currentPokemonId) return;
+
+        const startX = this.player?.currentGridPosition.x ?? 0;
+        const startY = this.player?.currentGridPosition.y ?? 0;
+
+        // 1) try scene cache
+        let newManager = this.pokemonManagers.get(pokemonId);
+
+        // 2) try loader cache (lazy-loaded by dialog)
+        if (!newManager) {
+            const loaded = this.pokemonLoader.getLoadedPokemon(pokemonId);
+            if (loaded?.manager) {
+                newManager = loaded.manager;
+                this.pokemonManagers.set(pokemonId, newManager);
+            }
+        }
+
+        // 3) last resort: create & load fresh
+        if (!newManager) {
+            const cfg = allPokemonList.find(p => p.id === pokemonId);
+            if (!cfg) return;
+
+            newManager = await this.pokemonLoader.loadPokemon(
+                this,
+                cfg.id,
+                cfg.name,
+            );
+            if (!newManager) return;
+            this.pokemonManagers.set(pokemonId, newManager);
+        }
+
+        if (!newManager.getCurrentVariant()) {
+            await newManager.initialize();
+        }
+
+        this.player?.destroy();
+        const driver = new PMDAnimationDriver(this, newManager);
+        this.player = new DungeonPlayer(
+            this,
+            startX,
+            startY,
+            this.dungeonRenderer.getDataManager(),
+            driver,
+        );
+        this.currentPokemonId = pokemonId;
+        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
     }
 
     protected override onShutdown(): void {
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
+        EventBus.removeAllListeners(AppEvents.DUNGEON_GENERATED);
+        EventBus.removeAllListeners(AppEvents.POKEMON_CHANGED);
+        EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
     }
 
     changeScene() {
         this.scene.transition({
             target: Scenes.HubWorld,
-            duration: 0, // or whatever duration you want
+            duration: 0,
             moveAbove: true,
             remove: false, // "false" will trigger the scene shutdown event
         });

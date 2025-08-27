@@ -3,7 +3,7 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { Subject, merge, Subscription, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
-import { TerrainType } from '../../dungeon-mystery';
+import { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
 
 interface MovementInput {
     dx: number;
@@ -17,12 +17,13 @@ export class DungeonPlayer {
     private readonly BASE_SPEED = 96; // pixels per second
     private readonly FAST_SPEED_MULTIPLIER = 3; // Speed multiplier when spacebar is held
 
-    private currentGridPosition: { x: number; y: number };
+    public currentGridPosition: { x: number; y: number };
     private targetGridPosition: { x: number; y: number } | null = null;
     private isMoving = false;
     private isAttacking = false;
     private currentDirection = 'down';
     private debugText?: Phaser.GameObjects.Text;
+    private currentActionName: string | null = null;
 
     // Debug tools
     private debugGraphics!: Phaser.GameObjects.Graphics;
@@ -57,15 +58,37 @@ export class DungeonPlayer {
         startX: number,
         startY: number,
         dungeonDataManager: DungeonDataManager,
+        private readonly animationDriver?: IDungeonAnimationDriver,
     ) {
         this.dataManager = dungeonDataManager;
         this.currentGridPosition = { x: startX, y: startY };
 
-        this.setupSprites();
-        this.setupAnimations();
+        this.setupSprites(startX, startY); // <- now delegates to driver if present
+        this.setupAnimations(); // <- now delegates to driver if present
         this.setupDebug();
         this.setupControls();
         this.setupRxJS();
+    }
+
+    public useMove(animName: string): void {
+        // treat like a one-shot action (same lock as attack)
+        this.isAttacking = true;
+        this.currentActionName = animName;
+
+        // cancel any pending movement so action starts clean
+        this.isMoving = false;
+        this.targetGridPosition = null;
+        this.hasArrivedAtTile = false;
+
+        if (this.animationDriver) {
+            this.animationDriver.playNamed(
+                animName,
+                this.currentDirection as Direction8,
+            );
+        } else {
+            this.sprite.play(`${animName}-${this.currentDirection}`);
+            this.shadow.play(`${animName}-shadow-${this.currentDirection}`);
+        }
     }
 
     private setupRxJS() {
@@ -215,15 +238,19 @@ export class DungeonPlayer {
         }
     }
 
-    private setupSprites() {
+    private setupSprites(startX?: number, startY?: number) {
         const worldX = (this.currentGridPosition.x + 0.5) * this.TILE_SIZE;
         const worldY = (this.currentGridPosition.y + 0.5) * this.TILE_SIZE;
 
-        // Just normal GameObjects, not physics
-        this.shadow = this.scene.add.sprite(worldX, worldY, 'Walk-Shadow');
-        this.sprite = this.scene.add.sprite(worldX, worldY, 'Walk-Anim');
+        if (this.animationDriver) {
+            const { sprite, shadow } = this.animationDriver.initSprites(
+                worldX,
+                worldY,
+            );
+            this.sprite = sprite;
+            this.shadow = shadow;
+        }
 
-        // Listen for animation complete
         this.sprite.on('animationcomplete', this.onAnimationComplete, this);
     }
 
@@ -238,6 +265,10 @@ export class DungeonPlayer {
     }
 
     private startWalkAnimation() {
+        if (this.animationDriver) {
+            this.animationDriver.playWalk(this.currentDirection as Direction8);
+            return;
+        }
         const walkKey = `Walk-${this.currentDirection}`;
         const shadowKey = `Walk-shadow-${this.currentDirection}`;
         this.sprite.play(walkKey, true);
@@ -245,15 +276,22 @@ export class DungeonPlayer {
     }
 
     private onAnimationComplete(animation: Phaser.Animations.Animation) {
-        if (animation.key.startsWith('Walk-')) {
-            if (this.hasArrivedAtTile) {
-                // finalize
-                this.hasArrivedAtTile = false;
-                this.isMoving = false;
+        // Driver path: don't rely on key prefixes
+        if (this.animationDriver) {
+            if (this.isAttacking) {
+                this.isAttacking = false;
+                this.currentActionName = null;
+                this.setIdleFrame();
+                return;
+            }
+            if (this.isMoving) {
+                if (this.hasArrivedAtTile) {
+                    this.hasArrivedAtTile = false;
+                    this.isMoving = false;
 
-                const { dx, dy } = this.readInput();
-                if (dx !== 0 || dy !== 0) {
+                    const { dx, dy } = this.readInput();
                     if (
+                        (dx !== 0 || dy !== 0) &&
                         this.canMoveToWithDiagonalChecks(
                             this.currentGridPosition.x,
                             this.currentGridPosition.y,
@@ -267,23 +305,23 @@ export class DungeonPlayer {
                         this.setIdleFrame();
                     }
                 } else {
-                    this.setIdleFrame();
+                    // keep stepping while we haven't reached the tile yet
+                    this.startWalkAnimation();
                 }
-            } else {
-                // We haven't arrived physically, so keep walking
-                this.startWalkAnimation();
             }
-        } else if (animation.key.startsWith('Attack-')) {
-            this.isAttacking = false;
-            this.setIdleFrame();
+            return;
         }
     }
 
     // todo-bt important, this gets called on tick. not gud
     private setIdleFrame() {
         if (!this.sprite || !this.shadow) return;
-        // if (!this.sprite.scene || !this.shadow.scene) return;
 
+        if (this.animationDriver) {
+            this.animationDriver.setIdle(this.currentDirection as Direction8);
+            this.drawOffsetPoints(); // keep your debug accurate
+            return;
+        }
         try {
             // Stop any current animations
             this.sprite.stop();
@@ -453,90 +491,10 @@ export class DungeonPlayer {
     }
 
     private setupAnimations() {
-        // Parse animation XML data
-        const xmlData = this.scene.cache.xml.get('animData_0001');
-        this.animationData = this.parseAnimData(xmlData);
-
-        // Create animations for each direction
-        const directions = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ];
-
-        // Create all animations (walk and attack) for both sprite and shadow
-        Object.entries(this.animationData).forEach(([animName, data]) => {
-            directions.forEach((direction, index) => {
-                // @ts-expect-error - data.durations is not typed
-                const frameDurations = data.durations;
-
-                // Check if animations already exist
-                const spriteKey = `${animName}-${direction}`;
-                if (!this.scene.anims.exists(spriteKey)) {
-                    // Create sprite animation
-                    const frames = this.scene.anims.generateFrameNames(
-                        `${animName}-Anim`,
-                        {
-                            prefix: `${animName}-Anim_${index
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            // @ts-expect-error - data.durations is not typed
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
-
-                    this.scene.anims.create({
-                        key: `${animName}-${direction}`,
-                        frames: frames.map((frame, i) => ({
-                            key: frame.key,
-                            frame: frame.frame,
-                            duration: frameDurations[i] * (1000 / 60),
-                        })),
-                        frameRate: 60,
-                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                        repeat: 0,
-                    });
-                }
-
-                const shadowKey = `${animName}-shadow-${direction}`;
-                if (!this.scene.anims.exists(shadowKey)) {
-                    // Create shadow animation
-                    const shadowFrames = this.scene.anims.generateFrameNames(
-                        `${animName}-Shadow`,
-                        {
-                            prefix: `${animName}-Shadow_${index
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            // @ts-expect-error - data.durations is not typed
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
-
-                    this.scene.anims.create({
-                        key: `${animName}-shadow-${direction}`,
-                        frames: shadowFrames.map((frame, i) => ({
-                            key: frame.key,
-                            frame: frame.frame,
-                            duration: frameDurations[i] * (1000 / 60),
-                        })),
-                        frameRate: 60,
-                        // repeat: animName === 'Attack' ? 0 : -1, // Walk animations should loop
-                        repeat: 0,
-                    });
-                }
-            });
-        });
+        if (this.animationDriver) {
+            this.animationDriver.ensureAnimations();
+            return; // keys are created by PMD manager; we’re done
+        }
     }
 
     private setupControls() {
@@ -634,13 +592,39 @@ export class DungeonPlayer {
     }
 
     private startAttackAnimation() {
+        this.isMoving = false;
+        this.targetGridPosition = null;
+        this.hasArrivedAtTile = false;
+
+        this.isAttacking = true;
+        this.currentActionName = 'Attack';
+
+        if (this.animationDriver) {
+            this.animationDriver.playAttack(
+                this.currentDirection as Direction8,
+            );
+            return;
+        }
         this.sprite.play(`Attack-${this.currentDirection}`);
         this.shadow.play(`Attack-shadow-${this.currentDirection}`);
     }
 
     private updateAttackAnimation() {
+        const action = this.currentActionName ?? 'Attack';
         const currentAnim = this.sprite.anims.currentAnim;
-        if (!currentAnim || !currentAnim.key.startsWith('Attack-')) return;
+        if (!currentAnim) return;
+
+        // Only do the “acting” logic while the current anim is the action we kicked off
+        const isThisAction = currentAnim.key.includes(`_${action}_`);
+        if (!isThisAction) return;
+
+        const idx = this.sprite.anims.currentFrame?.index ?? 0;
+
+        // Optional tinted markers only for Attack
+        if (action === 'Attack' && this.animationDriver?.updateAttackTint) {
+            this.animationDriver.updateAttackTint(this.sprite, idx);
+            return;
+        }
 
         const frameIndex = this.sprite.anims.currentFrame?.index ?? 0;
         const animData = this.animationData['Attack'];
@@ -670,19 +654,26 @@ export class DungeonPlayer {
     private drawOffsetPoints() {
         if (!this.showOffsetPoints || !this.offsetPointsGraphics) return;
 
-        let offsetData = this.scene.cache.json.get('Walk-Offsets-Data');
-        let frameIndex = 0;
-
+        // Which anim are we showing?
         const currentAnim = this.sprite.anims.currentAnim;
+        const action =
+            this.isAttacking && this.currentActionName
+                ? this.currentActionName
+                : 'Walk';
+
+        const offsetData =
+            this.animationDriver?.getOffsets(action as any) ??
+            (action === 'Attack'
+                ? this.scene.cache.json.get('Attack-Offsets-Data')
+                : this.scene.cache.json.get('Walk-Offsets-Data'));
+
+        let frameIndex = 0;
         if (currentAnim) {
-            if (currentAnim.key.startsWith('Attack-')) {
-                offsetData = this.scene.cache.json.get('Attack-Offsets-Data');
-            }
             frameIndex = this.sprite.anims.currentFrame?.index ?? 0;
-            frameIndex = frameIndex > 0 ? frameIndex - 1 : 0;
+            frameIndex = frameIndex > 0 ? frameIndex - 1 : 0; // your original one-based guard
         }
 
-        const directionIndex = [
+        const dirIndex = [
             'down',
             'down-right',
             'right',
@@ -693,21 +684,19 @@ export class DungeonPlayer {
             'down-left',
         ].indexOf(this.currentDirection);
 
-        const frameOffsets = offsetData[directionIndex].frames[frameIndex];
+        const frameOffsets = offsetData?.[dirIndex]?.frames?.[frameIndex];
         this.offsetPointsGraphics.clear();
-
         if (!frameOffsets) return;
 
-        const colors = {
+        const colors: Record<string, number> = {
             green: 0x00ff00,
             red: 0xff0000,
             blue: 0x0000ff,
             black: 0x000000,
         };
-
         for (const [color, points] of Object.entries(frameOffsets)) {
-            this.offsetPointsGraphics.fillStyle((colors as never)[color]);
-            for (const point of points as any) {
+            this.offsetPointsGraphics.fillStyle(colors[color] ?? 0xffffff);
+            for (const point of points as any[]) {
                 const x =
                     this.sprite.x +
                     (point.x - this.sprite.width / 2) * this.sprite.scaleX;
@@ -716,61 +705,6 @@ export class DungeonPlayer {
                     (point.y - this.sprite.height / 2) * this.sprite.scaleY;
                 this.offsetPointsGraphics.fillPoint(x, y, 1);
             }
-        }
-    }
-
-    private updateDebugVisualization() {
-        if (!this.debugGraphics || !this.sprite || !this.debugText) return;
-        this.debugGraphics.clear();
-
-        if (!this.showOffsetPoints) return;
-
-        // Draw sprite center point
-        this.debugGraphics.fillStyle(0xff0000);
-        this.debugGraphics.fillCircle(this.sprite.x, this.sprite.y, 3);
-
-        // Draw current grid cell
-        const cellX = Math.round(this.currentGridPosition.x * this.TILE_SIZE);
-        const cellY = Math.round(this.currentGridPosition.y * this.TILE_SIZE);
-
-        this.debugGraphics.lineStyle(2, 0x00ff00);
-        this.debugGraphics.strokeRect(
-            cellX,
-            cellY,
-            this.TILE_SIZE,
-            this.TILE_SIZE,
-        );
-
-        // Draw target grid cell if moving
-        if (this.targetGridPosition) {
-            const targetX = this.targetGridPosition.x * this.TILE_SIZE;
-            const targetY = this.targetGridPosition.y * this.TILE_SIZE;
-            this.debugGraphics.lineStyle(2, 0x0000ff);
-            this.debugGraphics.strokeRect(
-                targetX,
-                targetY,
-                this.TILE_SIZE,
-                this.TILE_SIZE,
-            );
-        }
-
-        // Update debug text with current state
-        this.debugText.setText(
-            [
-                `Grid: (${this.currentGridPosition.x}, ${this.currentGridPosition.y})`,
-                `World: (${Math.round(this.sprite.x)}, ${Math.round(
-                    this.sprite.y,
-                )})`,
-                `Direction: ${this.currentDirection}`,
-                `Moving: ${this.isMoving}`,
-                `Attacking: ${this.isAttacking}`,
-            ].join('\n'),
-        );
-
-        if (this.debugText) {
-            const existingText = this.debugText.text.split('\n');
-            existingText.push(`Speed: ${this.isBKeyHeld ? 'FAST' : 'NORMAL'}`);
-            this.debugText.setText(existingText.join('\n'));
         }
     }
 

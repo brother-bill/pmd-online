@@ -102,6 +102,11 @@ export class UiOverlayAssetLoaderService {
         this._cursorState$.next({ status: 'loading', url: null });
 
         const url = this.assetService.getAssetUrl(path);
+        document.documentElement.style.setProperty(
+            '--cursor-bg-image',
+            `url('${url}')`,
+        );
+
         const img = new Image();
 
         img.onload = () => {
