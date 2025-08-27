@@ -1,8 +1,8 @@
 // pokemon-loader.service.ts
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
-import { AssetService } from '../../core/services/asset.service';
+import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { AssetService } from '../../../../core/services/asset.service';
 
 interface LoadedPokemon {
     id: string;

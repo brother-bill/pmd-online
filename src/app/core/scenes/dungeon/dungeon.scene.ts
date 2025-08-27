@@ -23,7 +23,7 @@ import {
     allPokemonList,
     availablePokemon,
 } from '../../../shared/config/pokemon.config';
-import { PokemonLoaderService } from '../../../shared/services/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -277,7 +277,9 @@ export class DungeonScene extends BaseScene {
             const loaded = this.pokemonLoader.getLoadedPokemon(pokemonId);
             if (loaded?.manager) {
                 newManager = loaded.manager;
-                this.pokemonManagers.set(pokemonId, newManager);
+                if (newManager instanceof PokemonSpriteManager) {
+                    this.pokemonManagers.set(pokemonId, newManager);
+                }
             }
         }
 
