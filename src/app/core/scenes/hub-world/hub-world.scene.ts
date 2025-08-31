@@ -51,7 +51,7 @@ export class HubWorldScene extends BaseScene {
         setTimeout(() => {
             console.log('change scene');
             this.changeScene();
-        }, 5000);
+        }, 2000);
 
         // Add background image
         this.background = this.add.image(0, 0, 'tiles');

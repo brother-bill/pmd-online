@@ -32,16 +32,23 @@ export class SimpleDungeonRenderer {
         return this.dataManager;
     }
 
-    constructor(scene: Scene, width: number, height: number) {
+    constructor(
+        scene: Scene,
+        width: number,
+        height: number,
+        mapName: string,
+        atlasKey?: string,
+    ) {
+        // <-- NEW param
         this.width = width;
         this.height = height;
-
         this.container = scene.add.container(0, 0);
 
         this.dungeonTileset = new DungeonTileset(
             scene,
-            'MagmaCavern2',
+            mapName,
             DungeonConfig.TILE.TILE_SIZE,
+            atlasKey, // <-- pass through
         );
         this.dataManager = new DungeonDataManager(
             this.dungeonTileset.variantMap,

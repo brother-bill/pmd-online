@@ -6,6 +6,9 @@ import {
     OnInit,
     OnDestroy,
     ChangeDetectorRef,
+    inject,
+    ViewChild,
+    AfterViewInit,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,12 +20,20 @@ import {
 } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { AppEvents, EventBus } from '../../../events';
 import { PokemonLoaderService } from '../../../lib/dungeon/dungeon-player/pokemon-loader.service';
+import { DungeonLoaderService } from '../../../lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import {
+    PortraitLoaderService,
+    PortraitVariant,
+} from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { CdkDrag, CdkDragEnd, CdkDragHandle } from '@angular/cdk/drag-drop';
+import { AssetService } from '../../../../core/services/asset.service';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
     allPokemonList: Array<{ id: string; name: string }>;
     loader: PokemonLoaderService;
-    scene: Phaser.Scene; // keep this so the loader can target your Phaser scene
+    scene: Phaser.Scene;
+    currentMapName: string; // NEW
 }
 
 interface PokemonDisplay {
@@ -32,18 +43,65 @@ interface PokemonDisplay {
     currentVariant: string;
     animations: string[];
     isLoading: boolean;
+
+    portraits?: {
+        variantId: string; // which variant we're showing portraits for
+        variant?: PortraitVariant | null;
+        traits: string[]; // display order
+        selectedTrait?: string | null; // currently highlighted
+    };
 }
 
 @Component({
     selector: 'app-dialog-pokemon-selector',
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: true,
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, CdkDrag, CdkDragHandle],
     template: `
-        <div class="pokemon-selector-dialog">
-            <div class="dialog-header">
+        <div
+            class="pokemon-selector-dialog"
+            cdkDrag
+            [cdkDragBoundary]="'body'"
+            [cdkDragRootElement]="'.cdk-overlay-pane'"
+            [cdkDragFreeDragPosition]="savedPos"
+            (cdkDragEnded)="onDragEnd($event)">
+            <div class="dialog-header" cdkDragHandle>
                 <h2>Pokemon Selector</h2>
                 <button class="close-btn" (click)="close()">✕</button>
+            </div>
+            <div class="variants-section">
+                <h4>Dungeon</h4>
+
+                <div class="dungeon-picker">
+                    <!-- optional search -->
+                    <input
+                        class="dungeon-search"
+                        type="text"
+                        [(ngModel)]="mapQuery"
+                        (input)="filterMaps()"
+                        placeholder="Search maps..." />
+
+                    <!-- full list, scrollable -->
+                    <select
+                        class="dungeon-select"
+                        [(ngModel)]="selectedMapName"
+                        (change)="verifyMap()"
+                        size="12">
+                        <option *ngFor="let m of filteredMaps" [value]="m">
+                            {{ m }}
+                        </option>
+                    </select>
+
+                    <div class="status">
+                        <span *ngIf="mapCheck.state === 'checking'"
+                            >Checking…</span
+                        >
+                        <span *ngIf="mapCheck.state === 'ok'">✓ available</span>
+                        <span *ngIf="mapCheck.state === 'missing'"
+                            >✗ missing</span
+                        >
+                    </div>
+                </div>
             </div>
 
             <div class="dialog-content" *ngIf="(loading$ | async) === false">
@@ -110,6 +168,35 @@ interface PokemonDisplay {
                                     {{ anim }}
                                 </button>
                             </div>
+                            <h4>Particles</h4>
+                            <div class="particle-grid">
+                                <div
+                                    class="particle-item"
+                                    *ngFor="let p of allParticles">
+                                    <span class="particle-name">{{
+                                        p.key
+                                    }}</span>
+                                    <div class="particle-actions">
+                                        <button
+                                            class="mini-btn"
+                                            (click)="playParticleOnce(p.key)">
+                                            Once
+                                        </button>
+                                        <button
+                                            class="mini-btn"
+                                            (click)="
+                                                playParticleTimed(p.key, 2000)
+                                            ">
+                                            2s
+                                        </button>
+                                        <button
+                                            class="mini-btn"
+                                            (click)="playParticleTo(p.key)">
+                                            To(3)
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="animation-preview">
@@ -142,6 +229,53 @@ interface PokemonDisplay {
                             </div>
                         </div>
 
+                        <div
+                            class="portraits-section"
+                            *ngIf="selectedPokemon?.portraits?.traits?.length">
+                            <h4>Portraits</h4>
+
+                            <div class="portrait-grid">
+                                <button
+                                    *ngFor="
+                                        let trait of selectedPokemon.portraits!
+                                            .traits
+                                    "
+                                    class="portrait-btn"
+                                    [class.active]="
+                                        selectedPokemon.portraits
+                                            ?.selectedTrait === trait
+                                    "
+                                    (click)="selectPortraitTrait(trait)"
+                                    [disabled]="selectedPokemon.isLoading"
+                                    [title]="trait">
+                                    <img
+                                        [src]="
+                                            portraitImgUrl(
+                                                selectedPokemon,
+                                                trait
+                                            )!
+                                        "
+                                        [alt]="trait"
+                                        width="40"
+                                        height="40"
+                                        loading="lazy" />
+                                    <span class="trait-label">{{ trait }}</span>
+                                </button>
+                            </div>
+
+                            <!-- Optional: show which variant portraits are coming from (useful when fallback kicked in) -->
+                            <div
+                                class="portrait-variant-hint"
+                                *ngIf="selectedPokemon?.portraits">
+                                <small
+                                    >From variant:
+                                    {{
+                                        selectedPokemon.portraits?.variantId
+                                    }}</small
+                                >
+                            </div>
+                        </div>
+
                         <div class="action-buttons">
                             <button
                                 class="apply-btn"
@@ -162,20 +296,155 @@ interface PokemonDisplay {
     `,
     styles: [
         `
-            :host {
-                position: absolute;
-                top: 0;
-                left: 0;
+            .particle-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 6px;
             }
+            .particle-item {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                align-items: center;
+                gap: 8px;
+                background: #1e1829;
+                border: 1px solid #463956;
+                border-radius: 6px;
+                padding: 6px 8px;
+            }
+            .particle-name {
+                color: #fff;
+                font-size: 12px;
+            }
+            .particle-actions {
+                display: flex;
+                gap: 6px;
+            }
+            .mini-btn {
+                padding: 4px 8px;
+                background: #2a2438;
+                border: 1px solid #463956;
+                border-radius: 4px;
+                color: #fff;
+                font-size: 11px;
+                cursor: pointer;
+            }
+            .mini-btn:hover {
+                background: #3a3448;
+                border-color: #5e4d7a;
+            }
+
+            .portraits-section {
+                background: #1e1829;
+                border-radius: 6px;
+                padding: 12px;
+            }
+
+            .portrait-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+                gap: 8px;
+            }
+
+            .portrait-btn {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 6px;
+                padding: 8px;
+                background: #2a2438;
+                border: 1px solid #463956;
+                border-radius: 6px;
+                color: #fff;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+
+            .portrait-btn:hover:not(:disabled) {
+                background: #3a3448;
+                border-color: #5e4d7a;
+                transform: translateY(-1px);
+            }
+
+            .portrait-btn.active {
+                background: #5e4d7a;
+                border-color: #9b7dd4;
+            }
+
+            .portrait-btn:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
+            .portrait-btn img {
+                image-rendering: pixelated;
+                width: 40px;
+                height: 40px;
+            }
+
+            .trait-label {
+                font-size: 11px;
+                color: #b8b0c8;
+                text-overflow: ellipsis;
+                overflow: hidden;
+                max-width: 72px;
+                white-space: nowrap;
+            }
+
+            .portrait-variant-hint {
+                margin-top: 8px;
+                color: #8a7d9a;
+            }
+
+            .dungeon-picker {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                grid-template-rows: auto 1fr auto;
+                gap: 8px 12px;
+                align-items: start;
+            }
+
+            .dungeon-search {
+                grid-column: 1 / 2;
+                grid-row: 1;
+                padding: 6px 10px;
+                background: #2a2438;
+                border: 1px solid #463956;
+                border-radius: 4px;
+                color: #fff;
+            }
+
+            .dungeon-select {
+                grid-column: 1 / 2;
+                grid-row: 2;
+                width: 100%;
+                min-height: 240px; /* visual height; 'size' controls rows */
+                background: #1e1829;
+                border: 1px solid #463956;
+                border-radius: 6px;
+                color: #fff;
+            }
+
+            .status {
+                grid-column: 2 / 3;
+                grid-row: 2;
+                display: flex;
+                align-items: flex-start;
+                padding-top: 6px;
+                gap: 8px;
+                color: #b8b0c8;
+            }
+
             .pokemon-selector-dialog {
                 background: #2a2438;
                 border-radius: 8px;
                 color: #ffffff;
-                width: 900px;
+                width: 80vw;
                 max-width: 90vw;
-                height: 600px;
-                max-height: 80vh;
+                height: 80vh;
+                max-height: 90vh;
                 display: flex;
+                resize: both; /* shows the bottom-right grip */
+                overflow: auto; /* required for resize to appear */
                 flex-direction: column;
             }
 
@@ -474,32 +743,311 @@ interface PokemonDisplay {
         `,
     ],
 })
-export class DialogPokemonSelectorComponent implements OnInit, OnDestroy {
+export class DialogPokemonSelectorComponent
+    implements OnInit, OnDestroy, AfterViewInit
+{
+    private dialogRef = inject(DialogRef);
+    private cdr = inject(ChangeDetectorRef);
+    private portraits = inject(PortraitLoaderService);
+    private assetService = inject(AssetService);
     loading$ = new BehaviorSubject(true);
     availablePokemon: PokemonDisplay[] = [];
     selectedPokemon: PokemonDisplay | null = null;
-    currentDirection = 'down';
+    currentDirection:
+        | 'down'
+        | 'down-right'
+        | 'right'
+        | 'up-right'
+        | 'up'
+        | 'up-left'
+        | 'left'
+        | 'down-left' = 'down';
     currentAnimation = 'Walk';
     isAnimating = false;
+    mapQuery = '';
+    filteredMaps: string[] = [];
+    @ViewChild(CdkDrag) drag?: CdkDrag;
+    savedPos = JSON.parse(
+        localStorage.getItem('pokeDialogPos') || '{"x":0,"y":0}',
+    );
+    savedSize = JSON.parse(
+        localStorage.getItem('pokeDialogSize') || '{"w":1280,"h":720}',
+    );
 
     private destroy$ = new Subject<void>();
     private previewSprite?: Phaser.GameObjects.Sprite;
     private previewShadow?: Phaser.GameObjects.Sprite;
+    availableMaps = [
+        'AmpPlains',
+        'AppleWoods',
+        'BarrenValley',
+        'BeachCave',
+        'BrineCave',
+        'BuriedRelic1',
+        'BuriedRelic2',
+        'BuriedRelic3',
+        'ChasmCave1',
+        'ChasmCave2',
+        'ConcealedRuins',
+        'CraggyCoast',
+        'CrystalCave1',
+        'CrystalCave2',
+        'CrystalCrossing',
+        'DarkCrater',
+        'DarkHill1',
+        'DarkHill2',
+        'DarkIceMountain',
+        'DarkIceMountainPeak',
+        'DarkWasteland',
+        'DarknightRelic',
+        'DeepBoulderQuarry',
+        'DeepDarkCrater',
+        'DeepDuskForest1',
+        'DeepDuskForest2',
+        'DeepLimestoneCavern',
+        'DeepSealedRuin',
+        'DesertRegion',
+        'DrenchedBluff',
+        'DuskForest1',
+        'DuskForest2',
+        'ElectricMaze',
+        'FarAmpPlains',
+        'FinalMaze2',
+        'FoggyForest',
+        'ForestPath',
+        'FrostyForest',
+        'FutureTemporalSpire',
+        'FutureTemporalTower',
+        'GoldenChamber',
+        'GrassMaze',
+        'GreatCanyon',
+        'HiddenHighland',
+        'HiddenLand',
+        'HowlingForest1',
+        'HowlingForest2',
+        'IceAegisCave',
+        'IceMaze',
+        'IcicleForest',
+        'JoyousTower',
+        'LapisCave',
+        'LightningField',
+        'LimestoneCavern',
+        'LowerBrineCave',
+        'LushPrairie',
+        'MagmaCavern2',
+        'MagmaCavern3',
+        'MeteorCave',
+        'MiracleSea',
+        'MoonlitCourtyard',
+        'MtBlaze',
+        'MtBristle',
+        'MtFaraway2',
+        'MtFaraway4',
+        'MtFreeze',
+        'MtHorn',
+        'MtSteel1',
+        'MtSteel2',
+        'MtThunder',
+        'MtThunderPeak',
+        'MtTravail',
+        'MurkyCave',
+        'MurkyForest',
+        'MysteryJungle1',
+        'MysteryJungle2',
+        'MystifyingForest',
+        'NorthernDesert1',
+        'NorthernDesert2',
+        'NorthernRange1',
+        'NorthernRange2',
+        'NorthwindField',
+        'PitfallValley1',
+        'PoisonMaze',
+        'PurityForest2',
+        'PurityForest4',
+        'PurityForest6',
+        'PurityForest7',
+        'QuicksandCave',
+        'QuicksandPit',
+        'QuicksandUnused',
+        'RescueTeamMaze',
+        'RockAegisCave',
+        'RockMaze',
+        'RockPathRB',
+        'RockPathTDS',
+        'SealedRuin',
+        'SidePath',
+        'SilentChasm',
+        'SkyPeak4thPass',
+        'SkyPeak7thPass',
+        'SkyPeakSummitPass',
+        'SkyTower',
+        'SnowPath',
+        'SolarCave1',
+        'SouthernCavern1',
+        'SouthernCavern2',
+        'SouthernJungle',
+        'SpacialCliffs',
+        'SpacialRift1',
+        'SpacialRift2',
+        'SteamCave',
+        'SteelAegisCave',
+        'StormySea1',
+        'StormySea2',
+        'SurroundedSea',
+        'TemporalSpire',
+        'TemporalTower',
+        'TemporalUnused',
+        'TestDungeon',
+        'TheNightmare',
+        'ThunderwaveCave',
+        'TinyMeadow',
+        'TinyWoods',
+        'TreeshroudForest1',
+        'TreeshroudForest2',
+        'UnusedBrineCave',
+        'UnusedSteamCave',
+        'UnusedWaterfallPond',
+        'UproarForest',
+        'VastIceMountain',
+        'VastIceMountainPeak',
+        'WaterMaze',
+        'WaterfallCave',
+        'WaterfallPond',
+        'WesternCave1',
+        'WesternCave2',
+        'WishCave1',
+        'WishCave2',
+        'WorldAbyss2',
+        'WyvernHill',
+        'ZeroIsleEast3',
+        'ZeroIsleEast4',
+        'ZeroIsleSouth1',
+        'ZeroIsleSouth2',
+    ];
+    mapCheck: { state: 'idle' | 'checking' | 'ok' | 'missing'; msg?: string } =
+        { state: 'idle' };
+    selectedMapName;
+    private ro?: ResizeObserver;
+    allParticles: { key: string; dirs: string[] }[] = [];
 
     constructor(
-        private dialogRef: DialogRef,
-        private cdr: ChangeDetectorRef,
         @Inject(DIALOG_DATA) public data: DialogPokemonSelectorData,
-    ) {}
+        private dungeons: DungeonLoaderService,
+    ) {
+        this.selectedMapName = this.data.currentMapName;
+    }
+
+    ngAfterViewInit() {
+        const el = document.querySelector(
+            '.pokemon-selector-dialog',
+        ) as HTMLElement;
+        if (el) {
+            el.style.width = this.savedSize.w + 'px';
+            el.style.height = this.savedSize.h + 'px';
+
+            this.ro = new ResizeObserver(entries => {
+                const r = entries[0].contentRect;
+                localStorage.setItem(
+                    'pokeDialogSize',
+                    JSON.stringify({
+                        w: Math.round(r.width),
+                        h: Math.round(r.height),
+                    }),
+                );
+            });
+            this.ro.observe(el);
+        }
+    }
+
+    onDragEnd(ev: CdkDragEnd) {
+        const pos = ev.source.getFreeDragPosition();
+        localStorage.setItem('pokeDialogPos', JSON.stringify(pos));
+    }
+
+    private async loadPortraitsForSelected(): Promise<void> {
+        if (!this.selectedPokemon) return;
+        const { id, currentVariant } = this.selectedPokemon;
+
+        // Resolve to manifest’s real key + variant (e.g. "0000/0001")
+        const { variantId, variant } = await this.portraits.getTraitsForVariant(
+            id,
+            currentVariant,
+        );
+
+        console.log(variantId, variant);
+        // If we already have portraits for the same resolved variant (or same path), do nothing
+        const already =
+            this.selectedPokemon.portraits &&
+            this.selectedPokemon.portraits.variantId === variantId &&
+            this.selectedPokemon.portraits.variant?.path === variant?.path;
+
+        if (already) {
+            this.cdr.markForCheck();
+            return;
+        }
+
+        const traits = variant?.traits ?? [];
+        this.selectedPokemon.portraits = {
+            variantId,
+            variant,
+            traits,
+            selectedTrait: traits[0] ?? null,
+        };
+
+        // Warm once per (pokemon, variant.path). Internally no-ops if already warmed.
+        if (variant) await this.portraits.ensureVariantImages(id, variant);
+
+        this.cdr.markForCheck();
+    }
+
+    async verifyMap() {
+        if (!this.selectedMapName) {
+            this.mapCheck = { state: 'idle' };
+            return;
+        }
+        this.mapCheck = { state: 'checking' };
+        const ok = await this.dungeons.exists(this.selectedMapName);
+        this.mapCheck = ok
+            ? { state: 'ok' }
+            : { state: 'missing', msg: 'No atlas in tilesets folder' };
+        this.cdr.markForCheck();
+    }
 
     ngOnInit() {
         this.initializePokemonList();
+        // after pokemon UI init, fetch particles manifest via a quick HEAD+fetch or expose a ParticleLoaderService in the dialog
+        fetch(this.assetService.getAssetUrl('particle/manifest.json'))
+            .then(r => r.json())
+            .then((m: any) => {
+                this.allParticles = (m.particles ?? []).map((p: any) => ({
+                    key: p.key,
+                    dirs: p.row_directions ?? ['down'],
+                }));
+                this.cdr.markForCheck();
+            });
+        this.filteredMaps = [...this.availableMaps];
+    }
+
+    playParticle(key: string) {
+        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+            key,
+            direction: this.currentDirection,
+        });
+    }
+
+    filterMaps() {
+        const q = this.mapQuery.toLowerCase();
+        this.filteredMaps = this.availableMaps.filter(m =>
+            m.toLowerCase().includes(q),
+        );
+        this.cdr.markForCheck(); // OnPush
     }
 
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
         this.cleanupPreview();
+        this.ro?.disconnect();
     }
 
     private async initializePokemonList() {
@@ -559,6 +1107,20 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy {
             pokemon.animations = already.getAnimationNames();
             this.cdr.markForCheck();
         }
+        await this.loadPortraitsForSelected();
+    }
+
+    selectPortraitTrait(trait: string) {
+        if (!this.selectedPokemon?.portraits) return;
+        this.selectedPokemon.portraits.selectedTrait = trait;
+        this.cdr.markForCheck();
+    }
+
+    // Build portrait image URL
+    portraitImgUrl(p: PokemonDisplay, trait: string): string | null {
+        const info = p.portraits;
+        if (!info?.variant) return null;
+        return this.portraits.buildImageUrl(p.id, info.variant, trait);
     }
 
     async selectVariant(variantId: string) {
@@ -574,6 +1136,8 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy {
         await mgr.switchVariant(variantId);
         this.selectedPokemon.currentVariant = variantId;
         this.selectedPokemon.animations = mgr.getAnimationNames();
+
+        await this.loadPortraitsForSelected();
 
         this.selectedPokemon.isLoading = false;
         this.cdr.markForCheck();
@@ -612,17 +1176,53 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy {
     }
 
     applySelection() {
-        if (!this.selectedPokemon) return;
-
-        EventBus.emit(AppEvents.POKEMON_CHANGED, {
-            pokemonId: this.selectedPokemon.id,
-            variantId: this.selectedPokemon.currentVariant,
-        });
-
+        if (this.selectedPokemon) {
+            EventBus.emit(AppEvents.POKEMON_CHANGED, {
+                pokemonId: this.selectedPokemon.id,
+                variantId: this.selectedPokemon.currentVariant,
+                // portraitTrait: this.selectedPokemon.portraits?.selectedTrait ?? null,
+                // portraitVariantId: this.selectedPokemon.portraits?.variantId ?? null,
+            });
+        }
+        if (
+            this.selectedMapName &&
+            this.selectedMapName !== this.data.currentMapName &&
+            this.mapCheck.state !== 'missing'
+        ) {
+            EventBus.emit(AppEvents.DUNGEON_CHANGED, {
+                mapName: this.selectedMapName,
+            });
+        }
         // this.close();
     }
 
     close() {
         this.dialogRef.close();
+    }
+
+    playParticleOnce(key: string) {
+        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+            key,
+            mode: 'once',
+            direction: this.currentDirection,
+        });
+    }
+
+    playParticleTimed(key: string, ms: number) {
+        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+            key,
+            mode: 'for',
+            durationMs: ms,
+            direction: this.currentDirection,
+        });
+    }
+
+    playParticleTo(key: string) {
+        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+            key,
+            mode: 'to',
+            distanceTiles: 3,
+            direction: this.currentDirection,
+        });
     }
 }
