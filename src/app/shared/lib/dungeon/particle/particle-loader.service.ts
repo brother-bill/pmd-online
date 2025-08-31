@@ -1,0 +1,301 @@
+import { Injectable } from '@angular/core';
+import Phaser from 'phaser';
+import { AssetService } from '../../../../core/services/asset.service';
+
+export interface ParticleSheet {
+    key: string; // "Absorb.None"
+    image: string; // "Absorb.None.png"
+    json: string; // "Absorb.None.json"
+    rows: number;
+    frames_per_row: number;
+    frame_width: number;
+    frame_height: number;
+    row_directions: string[]; // ["down", "down-left", ...]
+    flip_hint: boolean;
+}
+export interface ParticleManifest {
+    version: string;
+    count: number;
+    particles: ParticleSheet[];
+}
+
+/** A running particle with controls */
+export interface ParticleInstance {
+    sprite: Phaser.GameObjects.Sprite;
+    /** stop animation; destroy sprite by default */
+    stop(destroy?: boolean): void;
+    /** resolves when this particle auto-completes (once/duration/tween), or when stop(true) called */
+    whenComplete: Promise<void>;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ParticleLoaderService {
+    private manifest?: ParticleManifest;
+    private loaded = new Set<string>(); // keys
+
+    constructor(private assets: AssetService) {}
+
+    preloadManifest(scene: Phaser.Scene): void {
+        if (scene.cache.json.get('particle_manifest')) return;
+        scene.load.json(
+            'particle_manifest',
+            this.assets.getAssetUrl('particle/manifest.json'),
+        );
+    }
+
+    initFromCache(scene: Phaser.Scene): void {
+        this.manifest = scene.cache.json.get(
+            'particle_manifest',
+        ) as ParticleManifest;
+    }
+
+    list(): ParticleSheet[] {
+        return this.manifest?.particles ?? [];
+    }
+    exists(key: string): boolean {
+        return !!this.manifest?.particles.find(p => p.key === key);
+    }
+
+    ensureLoaded(scene: Phaser.Scene, key: string): Promise<void> {
+        if (this.loaded.has(key)) return Promise.resolve();
+
+        const p = this.manifest?.particles.find(x => x.key === key);
+        if (!p) return Promise.reject(new Error(`particle not found: ${key}`));
+
+        const baseUrl = this.assets.getAssetUrl('particle/');
+        scene.load.atlas(key, baseUrl + p.image, baseUrl + p.json);
+
+        return new Promise<void>((resolve, reject) => {
+            scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
+                this.loaded.add(key);
+                this.createAnimations(scene, p);
+                resolve();
+            });
+            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () =>
+                reject(new Error(`load error: ${key}`)),
+            );
+            scene.load.start();
+        });
+    }
+
+    private createAnimations(scene: Phaser.Scene, p: ParticleSheet) {
+        // One animation per row (direction), key: "particle:<key>:<dir>"
+        for (let r = 0; r < p.rows; r++) {
+            const dir = p.row_directions[r] ?? `row${r}`;
+            const animKey = this.animKey(p.key, dir);
+            if (scene.anims.exists(animKey)) continue;
+
+            const frames = scene.anims.generateFrameNames(p.key, {
+                prefix: `${p.key}_${r.toString().padStart(3, '0')}_`,
+                start: 0,
+                end: p.frames_per_row - 1,
+                zeroPad: 3,
+                suffix: '.png',
+            });
+
+            // IMPORTANT: Create as single-cycle by default (repeat: 0), 30 fps.
+            // We'll override repeat per play call.
+            scene.anims.create({
+                key: animKey,
+                frames,
+                frameRate: 30,
+                repeat: 0,
+            });
+        }
+    }
+
+    animKey(key: string, dir: string) {
+        return `particle:${key}:${dir}`;
+    }
+
+    /** bare-bones spawn: loop until you stop it (returns controller) */
+    async playLoopAt(
+        scene: Phaser.Scene,
+        key: string,
+        worldX: number,
+        worldY: number,
+        dir = 'down',
+    ): Promise<ParticleInstance> {
+        await this.ensureLoaded(scene, key);
+        const anim = this.animKey(key, dir);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 1.0);
+
+        let resolve!: () => void;
+        const whenComplete = new Promise<void>(r => (resolve = r));
+
+        // play infinite
+        sprite.anims.play({ key: anim, repeat: -1, frameRate: 30 });
+        // nothing fires automatically; you control stop()
+        const stop = (destroy = true) => {
+            sprite.anims.stop();
+            if (destroy) sprite.destroy();
+            resolve();
+        };
+
+        return { sprite, stop, whenComplete };
+    }
+
+    /** play exactly one full loop, then destroy automatically */
+    async playOnceAt(
+        scene: Phaser.Scene,
+        key: string,
+        worldX: number,
+        worldY: number,
+        dir = 'down',
+    ): Promise<ParticleInstance> {
+        await this.ensureLoaded(scene, key);
+        const anim = this.animKey(key, dir);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 1.0);
+
+        let done = false;
+        let resolve!: () => void;
+        const whenComplete = new Promise<void>(r => (resolve = r));
+
+        const onComplete = (
+            _: Phaser.Animations.Animation,
+            __: Phaser.Animations.AnimationFrame,
+        ) => {
+            if (done) return;
+            done = true;
+            sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE, onComplete);
+            sprite.destroy();
+            resolve();
+        };
+
+        sprite.on(Phaser.Animations.Events.ANIMATION_COMPLETE, onComplete);
+        sprite.anims.play({ key: anim, repeat: 0, frameRate: 30 });
+
+        const stop = (destroy = true) => {
+            if (done) return;
+            done = true;
+            sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE, onComplete);
+            sprite.anims.stop();
+            if (destroy) sprite.destroy();
+            resolve();
+        };
+
+        return { sprite, stop, whenComplete };
+    }
+
+    /** loop for a fixed duration (ms), then destroy */
+    async playForAt(
+        scene: Phaser.Scene,
+        key: string,
+        worldX: number,
+        worldY: number,
+        durationMs: number,
+        dir = 'down',
+    ): Promise<ParticleInstance> {
+        await this.ensureLoaded(scene, key);
+        const anim = this.animKey(key, dir);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 1.0);
+
+        let timer: Phaser.Time.TimerEvent | null = null;
+        let resolve!: () => void;
+        const whenComplete = new Promise<void>(r => (resolve = r));
+
+        sprite.anims.play({ key: anim, repeat: -1, frameRate: 30 });
+
+        const finish = () => {
+            sprite.anims.stop();
+            sprite.destroy();
+            resolve();
+        };
+
+        timer = scene.time.addEvent({
+            delay: Math.max(0, durationMs | 0),
+            callback: finish,
+            callbackScope: this,
+            loop: false,
+        });
+
+        const stop = (destroy = true) => {
+            if (timer) {
+                timer.remove(false);
+                timer = null;
+            }
+            sprite.anims.stop();
+            if (destroy) sprite.destroy();
+            resolve();
+        };
+
+        return { sprite, stop, whenComplete };
+    }
+
+    /**
+     * Move to a destination (tween) while looping; stop + destroy on arrival.
+     * speed: pixels/second (default 120). You can pass an explicit duration instead.
+     */
+    async playTo(
+        scene: Phaser.Scene,
+        key: string,
+        fromX: number,
+        fromY: number,
+        toX: number,
+        toY: number,
+        opts?: {
+            dir?: string;
+            speed?: number;
+            ease?: string;
+            durationMs?: number;
+        },
+    ): Promise<ParticleInstance> {
+        await this.ensureLoaded(scene, key);
+        const dir = opts?.dir ?? 'down';
+        const anim = this.animKey(key, dir);
+        const sprite = scene.add.sprite(fromX, fromY, key).setOrigin(0.5, 1.0);
+
+        let resolve!: () => void;
+        const whenComplete = new Promise<void>(r => (resolve = r));
+
+        sprite.anims.play({ key: anim, repeat: -1, frameRate: 30 });
+
+        const dx = toX - fromX;
+        const dy = toY - fromY;
+        const dist = Math.hypot(dx, dy);
+        const duration =
+            opts?.durationMs ??
+            (opts?.speed && opts.speed > 0
+                ? (dist / opts.speed) * 1000
+                : (dist / 120) * 1000);
+
+        const tween = scene.tweens.add({
+            targets: sprite,
+            x: toX,
+            y: toY,
+            duration: Math.max(0, Math.round(duration)),
+            ease: opts?.ease ?? 'Linear',
+            onComplete: () => {
+                sprite.anims.stop();
+                sprite.destroy();
+                resolve();
+            },
+        });
+
+        const stop = (destroy = true) => {
+            tween.remove();
+            sprite.anims.stop();
+            if (destroy) sprite.destroy();
+            resolve();
+        };
+
+        return { sprite, stop, whenComplete };
+    }
+
+    /** Legacy convenience: infinite loop spawn (returns the same controller as playLoopAt) */
+    async playAt(
+        scene: Phaser.Scene,
+        key: string,
+        worldX: number,
+        worldY: number,
+        dir = 'down',
+    ): Promise<ParticleInstance> {
+        return this.playLoopAt(scene, key, worldX, worldY, dir);
+    }
+}

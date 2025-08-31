@@ -2,15 +2,33 @@ import { DungeonGenerationResult } from '../types/dungeon-generation';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',
+    DUNGEON_CHANGED: 'DUNGEON_CHANGED',
     POKEMON_CHANGED: 'pokemon-changed',
     PLAY_ANIMATION: 'play-animation',
+    PLAY_PARTICLE: 'play-particle',
     VARIANT_CHANGED: 'variant-changed',
 } as const;
 
 export type EventMap = {
     [AppEvents.DUNGEON_GENERATED]: { dungeon: DungeonGenerationResult };
+    [AppEvents.DUNGEON_CHANGED]: { mapName: string };
     [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string };
     [AppEvents.PLAY_ANIMATION]: { animationName: string; direction: string };
+    [AppEvents.PLAY_PARTICLE]: {
+        key: string;
+        direction?:
+            | 'down'
+            | 'down-right'
+            | 'right'
+            | 'up-right'
+            | 'up'
+            | 'up-left'
+            | 'left'
+            | 'down-left';
+        durationMs?: number;
+        mode?: 'once' | 'for' | 'to';
+        distanceTiles?: number;
+    };
     [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
 };
 

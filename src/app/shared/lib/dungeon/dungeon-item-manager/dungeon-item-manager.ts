@@ -22,6 +22,11 @@ export class DungeonItemManager {
 
     preloadItemTextures() {
         Object.values(ITEM_CONFIGS).forEach(config => {
+            console.log(
+                '[Items] queued',
+                config.texture,
+                this.getItemTexturePath(config),
+            );
             // Use the class method instead of the standalone function
             const texturePath = this.getItemTexturePath(config);
             this.scene.load.image(config.texture, texturePath);
@@ -29,6 +34,33 @@ export class DungeonItemManager {
     }
     getItemTexturePath(config: ItemConfig): string {
         return this.assetService.getAssetUrl(`item/${config.texture}.png`);
+    }
+
+    async ensureItemTexturesLoaded(): Promise<void> {
+        // Find any item textures that aren't in the Texture Manager yet
+        const missing = Object.values(ITEM_CONFIGS).filter(
+            cfg => !this.scene.textures.exists(cfg.texture),
+        );
+
+        if (missing.length === 0) return;
+
+        // Debug: see which ones we were missing
+        console.warn(
+            '[Items] Missing textures at ensure time:',
+            missing.map(m => m.texture),
+        );
+
+        // Queue the missing files (idempotent)
+        for (const cfg of missing) {
+            this.scene.load.image(cfg.texture, this.getItemTexturePath(cfg));
+        }
+
+        // Start a mini pass and wait for completion
+        await new Promise<void>((res, rej) => {
+            this.scene.load.once('complete', res);
+            this.scene.load.once('loaderror', rej);
+            this.scene.load.start();
+        });
     }
 
     // Place items based on state manager data
@@ -103,14 +135,14 @@ export class DungeonItemManager {
     }
 
     private addFloatAnimation(sprite: Phaser.GameObjects.Sprite) {
-        this.scene.tweens.add({
-            targets: sprite,
-            y: sprite.y - 2,
-            duration: 1000,
-            ease: 'Sine.easeInOut',
-            yoyo: true,
-            repeat: -1,
-        });
+        // this.scene.tweens.add({
+        //     targets: sprite,
+        //     y: sprite.y - 2,
+        //     duration: 1000,
+        //     ease: 'Sine.easeInOut',
+        //     yoyo: true,
+        //     repeat: -1,
+        // });
     }
 
     removeItem(x: number, y: number) {
