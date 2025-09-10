@@ -1,14 +1,14 @@
 @use 'sass:meta';
 :root {
-  --cursor-bg-image: none; // JS will set "url('...')" here
+    --cursor-bg-image: none; // JS will set "url('...')" here
 }
 
 /* Use a static, small fallback (works even if JS doesn’t run),
    but don't try to compose with CSS vars */
 @mixin bg-asset($path, $additional-properties: ()) {
-  background-image: var(--cursor-bg-image, url('/assets/#{$path}'));
+    background-image: var(--cursor-bg-image, url('/assets/#{$path}'));
 
-  @each $property, $value in $additional-properties {
-    #{$property}: #{$value};
-  }
+    @each $property, $value in $additional-properties {
+        #{$property}: #{$value};
+    }
 }
