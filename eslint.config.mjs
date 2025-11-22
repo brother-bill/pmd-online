@@ -1,10 +1,12 @@
 import baseConfig from '../../eslint.base.config.mjs';
+import a11yConfig from '../../eslint.angular-a11y.config.mjs';
 import nx from '@nx/eslint-plugin';
 
 export default [
     ...baseConfig,
     ...nx.configs['flat/angular'],
     ...nx.configs['flat/angular-template'],
+    ...a11yConfig, // Shared accessibility rules
     {
         files: ['**/*.ts'],
         rules: {
