@@ -1,7 +1,14 @@
-/* You can add global styles to this file, and also import other style files */
+/**
+ * pmd-online Theme
+ *
+ * Uses ngx-ui Retro theme preset with custom Pokemon-themed overrides
+ */
+
 @use '@angular/cdk/overlay-prebuilt.css'; // dialog
 @use 'styles/assets' as assets;
+@use '@singularity/ngx-ui/styles/themes/retro' as theme;
 
+// Load Pokemon font
 @font-face {
     font-family: 'Pokemon-MD';
     src: url('/fonts/PKMN-Mystery-Dungeon.ttf') format('truetype');
@@ -10,13 +17,26 @@
     font-display: block;
 }
 
+// Apply retro theme
+@include theme.theme();
+
+// Override retro theme with Pokemon aesthetics
+:root {
+    --font-family-base: 'Pokemon-MD', 'Press Start 2P', monospace;
+    --button-font-family: 'Pokemon-MD', monospace;
+    --input-font-family: 'Pokemon-MD', monospace;
+
+    // Custom Pokemon-themed colors (override retro defaults)
+    --color-primary: #ff0066;
+    --color-secondary: #00ffff;
+    --color-background: #000033;
+    --color-surface: #000000;
+    --color-on-surface: #00ff00;
+}
+
 html,
 body {
     height: 100%;
-}
-
-html {
-    font-size: 1rem;
 }
 
 * {
@@ -37,15 +57,4 @@ h4,
 h5,
 h6 {
     overflow-wrap: break-word;
-}
-
-body {
-    font-family: 'Pokemon-MD', sans-serif;
-    background-color: #000; // or whatever color you want
-    color: #fff; // or whatever color you want
-    padding: 0;
-    margin: 0;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
 }
