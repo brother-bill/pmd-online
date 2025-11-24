@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnDestroy } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
+import { inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Observable, Subject } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject } from 'rxjs';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { map } from 'rxjs/operators';
 
@@ -17,12 +20,12 @@ import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.compo
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuOverlayComponent implements OnDestroy {
+    private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
+
     private destroy$ = new Subject<void>();
     borderStyle$: Observable<string | null>;
 
-    constructor(
-        private uiOverlayAssetLoaderService: UiOverlayAssetLoaderService,
-    ) {
+    constructor() {
         this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
             map(state => state.style),
         );

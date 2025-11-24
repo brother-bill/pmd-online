@@ -1,20 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import {
-    BehaviorSubject,
-    Subject,
-    Observable,
-    combineLatest,
-    animationFrames,
-    asyncScheduler,
-} from 'rxjs';
-import {
-    buffer,
-    distinctUntilChanged,
-    filter,
-    map,
-    observeOn,
-    shareReplay,
-} from 'rxjs/operators';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, Subject, combineLatest, animationFrames, asyncScheduler } from 'rxjs';
+import { distinctUntilChanged, map, observeOn, shareReplay } from 'rxjs/operators';
 import { SceneService } from '../scene/scene.service';
 import { LoggerService } from '../logger/logger.service';
 
@@ -36,9 +23,7 @@ export interface ButtonEvent {
     timestamp: number;
 }
 
-export interface DeviceMapping {
-    [key: string]: number;
-}
+export type DeviceMapping = Record<string, number>;
 
 export interface InputConfig {
     keyboard?: string[];
@@ -56,13 +41,11 @@ export class InputManagerService {
     private readonly DEADZONE = 0.15;
     private readonly LOCK_TIMEOUT = 300; // ms
 
-    private gamepad$ = new BehaviorSubject<Phaser.Input.Gamepad.Gamepad | null>(
-        null,
-    );
+    private gamepad$ = new BehaviorSubject<Phaser.Input.Gamepad.Gamepad | null>(null);
 
     private actionMappings = new Map<string, InputConfig>();
     private buttonLock: string[] = [];
-    private inputIntervals: { [key: string]: number } = {};
+    private inputIntervals: Record<string, number> = {};
     private lastInputDevice: InputDevice = InputDevice.KEYBOARD;
 
     private analogState$: Observable<AnalogState> = combineLatest([
@@ -93,9 +76,7 @@ export class InputManagerService {
                 },
             };
         }),
-        distinctUntilChanged(
-            (prev, curr) => JSON.stringify(prev) === JSON.stringify(curr),
-        ),
+        distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
         observeOn(asyncScheduler),
         shareReplay(1),
     );
@@ -154,23 +135,17 @@ export class InputManagerService {
             this.gamepad$.next(pad);
         });
 
-        gamepadPlugin.on(
-            'disconnected',
-            (pad: Phaser.Input.Gamepad.Gamepad) => {
-                this.logger.info('Gamepad disconnected:', pad.id);
-                // Only clear the gamepad if the disconnected pad is the current one.
-                if (this.gamepad$.getValue() === pad) {
-                    this.gamepad$.next(null);
-                }
-            },
-        );
+        gamepadPlugin.on('disconnected', (pad: Phaser.Input.Gamepad.Gamepad) => {
+            this.logger.info('Gamepad disconnected:', pad.id);
+            // Only clear the gamepad if the disconnected pad is the current one.
+            if (this.gamepad$.getValue() === pad) {
+                this.gamepad$.next(null);
+            }
+        });
 
         gamepadPlugin.on(
             'down',
-            (
-                pad: Phaser.Input.Gamepad.Gamepad,
-                button: Phaser.Input.Gamepad.Button,
-            ) => {
+            (pad: Phaser.Input.Gamepad.Gamepad, button: Phaser.Input.Gamepad.Button) => {
                 this.lastInputDevice = InputDevice.GAMEPAD;
                 if (!this.buttonLock.includes(String(button.index))) {
                     this.handleButtonDown(button.index, InputDevice.GAMEPAD);
@@ -180,10 +155,7 @@ export class InputManagerService {
 
         gamepadPlugin.on(
             'up',
-            (
-                pad: Phaser.Input.Gamepad.Gamepad,
-                button: Phaser.Input.Gamepad.Button,
-            ) => {
+            (pad: Phaser.Input.Gamepad.Gamepad, button: Phaser.Input.Gamepad.Button) => {
                 this.handleButtonUp(button.index, InputDevice.GAMEPAD);
             },
         );
@@ -206,10 +178,7 @@ export class InputManagerService {
         });
     }
 
-    private handleButtonDown(
-        input: number | string,
-        device: InputDevice,
-    ): void {
+    private handleButtonDown(input: number | string, device: InputDevice): void {
         this.actionMappings.forEach((config, action) => {
             const isMatch =
                 device === InputDevice.GAMEPAD
@@ -304,7 +273,7 @@ export class InputManagerService {
         this.inputIntervals = {};
     }
 
-    private onSceneShutdown(scene: Phaser.Scene): void {
+    private onSceneShutdown(_scene: Phaser.Scene): void {
         this.deactivateAllInputs();
     }
 }

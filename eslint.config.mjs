@@ -1,36 +1,42 @@
-import baseConfig from '../../eslint.base.config.mjs';
+import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
-import nx from '@nx/eslint-plugin';
 
-export default [
-    ...baseConfig,
-    ...nx.configs['flat/angular'],
-    ...nx.configs['flat/angular-template'],
-    ...a11yConfig, // Shared accessibility rules
-    {
-        files: ['**/*.ts'],
-        rules: {
-            '@angular-eslint/directive-selector': [
-                'error',
-                {
-                    type: 'attribute',
-                    prefix: 'app',
-                    style: 'camelCase',
-                },
-            ],
-            '@angular-eslint/component-selector': [
-                'error',
-                {
-                    type: 'element',
-                    prefix: 'app',
-                    style: 'kebab-case',
-                },
-            ],
-        },
-    },
-    {
-        files: ['**/*.html'],
-        // Override or add rules here
-        rules: {},
-    },
-];
+const config = createAngularConfig({
+    prefix: 'app',
+    tsconfigRootDir: import.meta.dirname,
+    includeA11y: true,
+    a11yConfig,
+});
+
+// Add ignore patterns for scripts and third-party library forks
+config.push({
+    ignores: [
+        'scripts/**/*.js',
+        // Exclude dungeon-mystery library fork from linting
+        'src/app/shared/lib/dungeon-mystery/**',
+    ],
+});
+
+// Override specific rules for pmd-online
+export default config.map(conf => {
+    if (conf.rules) {
+        return {
+            ...conf,
+            rules: {
+                ...conf.rules,
+                '@typescript-eslint/no-unnecessary-condition': 'off',
+                '@typescript-eslint/no-misused-promises': 'off',
+                '@typescript-eslint/no-explicit-any': 'off',
+                '@typescript-eslint/no-empty-function': 'off',
+                '@typescript-eslint/no-floating-promises': 'off',
+                '@typescript-eslint/prefer-nullish-coalescing': 'off',
+                '@typescript-eslint/prefer-for-of': 'off',
+                '@typescript-eslint/no-empty-object-type': 'off',
+                'no-console': 'off',
+                // Note: consistent-type-imports and prefer-inject now enabled
+                // Migrating to modern inject() pattern for DI compatibility
+            },
+        };
+    }
+    return conf;
+});

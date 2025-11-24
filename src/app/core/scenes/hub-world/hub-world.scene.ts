@@ -1,4 +1,4 @@
-import { GameObjects } from 'phaser';
+import type { GameObjects } from 'phaser';
 import { inject, isDevMode } from '@angular/core';
 import { BaseScene } from '../index';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
@@ -20,16 +20,11 @@ export class HubWorldScene extends BaseScene {
     }
 
     override onPreload() {
-        this.load.image(
-            'tiles',
-            this.assetService.getAssetUrl('feature/hub-world/5327.png'),
-        );
+        this.load.image('tiles', this.assetService.getAssetUrl('feature/hub-world/5327.png'));
         // this.load.image('tiles', 'assets/feature/hub-world/5327-2.png');
         this.load.tilemapTiledJSON(
             'map',
-            this.assetService.getAssetUrl(
-                'feature/hub-world/pokemon-square-final.json',
-            ),
+            this.assetService.getAssetUrl('feature/hub-world/pokemon-square-final.json'),
         );
 
         // Preload the default Pokemon sprite data
@@ -39,9 +34,7 @@ export class HubWorldScene extends BaseScene {
         // Preload manifest for default Pokemon
         this.load.json(
             `pokemon_${pokemonIdPadded}_manifest`,
-            this.assetService.getAssetUrl(
-                `sprites/${pokemonIdPadded}/manifest.json`,
-            ),
+            this.assetService.getAssetUrl(`sprites/${pokemonIdPadded}/manifest.json`),
         );
     }
 
@@ -49,7 +42,7 @@ export class HubWorldScene extends BaseScene {
 
     override async onCreate() {
         setTimeout(() => {
-            console.log('change scene');
+            console.info('change scene');
             this.changeScene();
         }, 2000);
 
@@ -66,19 +59,20 @@ export class HubWorldScene extends BaseScene {
         }
 
         // Create layers
-        const belowLayer = map.createLayer('Below Player', tileset, 0, 0);
-        const worldLayer = map.createLayer('World (Collide)', tileset, 0, 0);
-        const aboveLayer = map.createLayer('Above Player', tileset, 0, 0);
+        const _belowLayer = map.createLayer('Below Player', tileset, 0, 0);
+        const _worldLayer = map.createLayer('World (Collide)', tileset, 0, 0);
+        const _aboveLayer = map.createLayer('Above Player', tileset, 0, 0);
 
         // Initialize player at spawn position
         const spawnX = 300;
         const spawnY = 300;
 
         // Create player and wait for initialization
-        this.player = this.injectableService.createInjectableClass(
-            HubWorldPlayer,
-            [this, spawnX, spawnY],
-        );
+        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
+            this,
+            spawnX,
+            spawnY,
+        ]);
 
         // Wait for player to be fully initialized
         await this.waitForPlayerInitialization();
@@ -117,81 +111,68 @@ export class HubWorldScene extends BaseScene {
         if (obstaclesLayer && obstaclesLayer.objects) {
             this.obstacles = this.physics.add.staticGroup();
 
-            const debugGraphics = isDevMode()
-                ? this.add.graphics().setAlpha(0.75)
-                : null;
+            const debugGraphics = isDevMode() ? this.add.graphics().setAlpha(0.75) : null;
 
-            obstaclesLayer.objects.forEach(
-                (object: Phaser.Types.Tilemaps.TiledObject) => {
-                    let collider:
-                        | Phaser.GameObjects.Arc
-                        | Phaser.GameObjects.Rectangle;
+            obstaclesLayer.objects.forEach((object: Phaser.Types.Tilemaps.TiledObject) => {
+                let collider: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle;
 
-                    if (object.ellipse) {
-                        const radius = object.width ? object.width / 2 : 32;
+                if (object.ellipse) {
+                    const radius = object.width ? object.width / 2 : 32;
 
-                        collider = this.add.circle(
-                            object.x! + radius,
-                            object.y! + radius,
-                            radius,
-                            0xff0000,
-                            isDevMode() ? 0 : 0,
+                    collider = this.add.circle(
+                        object.x! + radius,
+                        object.y! + radius,
+                        radius,
+                        0xff0000,
+                        isDevMode() ? 0 : 0,
+                    );
+
+                    this.physics.add.existing(collider, true);
+
+                    const body = collider.body as Phaser.Physics.Arcade.StaticBody;
+                    body.setCircle(radius);
+                } else {
+                    collider = this.add.rectangle(
+                        object.x! + (object.width ?? 0) / 2,
+                        object.y! + (object.height ?? 0) / 2,
+                        object.width!,
+                        object.height!,
+                        0xff0000,
+                        isDevMode() ? 0 : 0,
+                    );
+
+                    this.physics.add.existing(collider, true);
+                }
+
+                this.obstacles.add(collider);
+
+                if (debugGraphics) {
+                    debugGraphics.lineStyle(2, 0x00ff00, 1); // Green outline
+                    if (collider instanceof Phaser.GameObjects.Arc) {
+                        const ellipse = new Phaser.Geom.Ellipse(
+                            collider.x,
+                            collider.y,
+                            collider.radius * 2,
+                            collider.radius * 2,
                         );
-
-                        this.physics.add.existing(collider, true);
-
-                        const body =
-                            collider.body as Phaser.Physics.Arcade.StaticBody;
-                        body.setCircle(radius);
-                    } else {
-                        collider = this.add.rectangle(
-                            object.x! + (object.width || 0) / 2,
-                            object.y! + (object.height || 0) / 2,
-                            object.width!,
-                            object.height!,
-                            0xff0000,
-                            isDevMode() ? 0 : 0,
+                        debugGraphics.strokeEllipseShape(ellipse);
+                    } else if (collider instanceof Phaser.GameObjects.Rectangle) {
+                        const geomRect = new Phaser.Geom.Rectangle(
+                            collider.x - collider.width / 2,
+                            collider.y - collider.height / 2,
+                            collider.width,
+                            collider.height,
                         );
-
-                        this.physics.add.existing(collider, true);
+                        debugGraphics.strokeRectShape(geomRect);
                     }
-
-                    this.obstacles.add(collider);
-
-                    if (debugGraphics) {
-                        debugGraphics.lineStyle(2, 0x00ff00, 1); // Green outline
-                        if (collider instanceof Phaser.GameObjects.Arc) {
-                            const ellipse = new Phaser.Geom.Ellipse(
-                                collider.x,
-                                collider.y,
-                                collider.radius * 2,
-                                collider.radius * 2,
-                            );
-                            debugGraphics.strokeEllipseShape(ellipse);
-                        } else if (
-                            collider instanceof Phaser.GameObjects.Rectangle
-                        ) {
-                            const geomRect = new Phaser.Geom.Rectangle(
-                                collider.x - collider.width / 2,
-                                collider.y - collider.height / 2,
-                                collider.width,
-                                collider.height,
-                            );
-                            debugGraphics.strokeRectShape(geomRect);
-                        }
-                    }
-                },
-            );
+                }
+            });
 
             // Add collision between player and obstacles
             if (this.player?.sprite) {
-                this.physics.add.collider(
-                    this.player.sprite,
-                    this.obstacles,
-                    () => {
-                        console.log('Collision detected');
-                    },
-                );
+                this.physics.add.collider(this.player.sprite, this.obstacles, () => {
+                    console.info('Collision detected');
+                });
             }
         } else {
             console.warn('No obstacles layer found or it contains no objects.');
@@ -200,12 +181,7 @@ export class HubWorldScene extends BaseScene {
 
     private setupCamera() {
         this.camera = this.cameras.main;
-        this.camera.setBounds(
-            0,
-            0,
-            this.background.width,
-            this.background.height,
-        );
+        this.camera.setBounds(0, 0, this.background.width, this.background.height);
 
         if (this.player?.sprite) {
             this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
@@ -235,18 +211,10 @@ export class HubWorldScene extends BaseScene {
             }
 
             if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
-                this.camera.zoom = Phaser.Math.Clamp(
-                    this.camera.zoom + 0.1,
-                    0.5,
-                    5,
-                );
+                this.camera.zoom = Phaser.Math.Clamp(this.camera.zoom + 0.1, 0.5, 5);
             }
             if (zoomOutKey && Phaser.Input.Keyboard.JustDown(zoomOutKey)) {
-                this.camera.zoom = Phaser.Math.Clamp(
-                    this.camera.zoom - 0.1,
-                    0.5,
-                    5,
-                );
+                this.camera.zoom = Phaser.Math.Clamp(this.camera.zoom - 0.1, 0.5, 5);
             }
         });
     }
@@ -257,10 +225,7 @@ export class HubWorldScene extends BaseScene {
     }
 
     async changeScene() {
-        const nextSceneKey = await this.addInjectableSceneIfNotExists(
-            Scenes.Dungeon,
-            DungeonScene,
-        );
+        const nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Dungeon, DungeonScene);
         this.scene.transition({
             target: nextSceneKey,
             duration: 0,

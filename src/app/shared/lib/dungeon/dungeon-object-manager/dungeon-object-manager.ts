@@ -1,11 +1,8 @@
 // dungeon-object-manager.ts
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
-import {
-    OBJECT_CONFIGS,
-    ObjectConfig,
-    ObjectFrameType,
-} from '../../../types/dungeon-object-types';
+import type { ObjectConfig } from '../../../types/dungeon-object-types';
+import { OBJECT_CONFIGS, ObjectFrameType } from '../../../types/dungeon-object-types';
 
 export interface DungeonObjectConfig {
     name: string;
@@ -21,12 +18,9 @@ export interface DungeonObjectConfig {
 }
 
 export class DungeonObjectManager {
-    private objects: Map<string, Phaser.GameObjects.Sprite> = new Map();
+    private objects = new Map<string, Phaser.GameObjects.Sprite>();
 
-    constructor(
-        private scene: Scene,
-        private tileSize: number = DungeonConfig.TILE.TILE_SIZE,
-    ) {}
+    constructor(private scene: Scene, private tileSize: number = DungeonConfig.TILE.TILE_SIZE) {}
 
     createObjectFromConfig(
         x: number,
@@ -88,24 +82,17 @@ export class DungeonObjectManager {
         worldY: number,
         config: ObjectConfig,
     ): Phaser.GameObjects.Sprite {
-        const sprite = this.scene.add.sprite(
-            worldX,
-            worldY,
-            config.baseTexture,
-        );
+        const sprite = this.scene.add.sprite(worldX, worldY, config.baseTexture);
 
         // Create animation if not exists
         const animKey = `${config.name}_anim`;
         if (!this.scene.anims.exists(animKey)) {
             this.scene.anims.create({
                 key: animKey,
-                frames: this.scene.anims.generateFrameNumbers(
-                    config.baseTexture,
-                    {
-                        start: 0,
-                        end: (config.frameCount || 1) - 1,
-                    },
-                ),
+                frames: this.scene.anims.generateFrameNumbers(config.baseTexture, {
+                    start: 0,
+                    end: (config.frameCount || 1) - 1,
+                }),
                 frameRate: 1000 / (config.frameTime || 200),
                 repeat: -1,
             });
@@ -120,11 +107,7 @@ export class DungeonObjectManager {
         worldY: number,
         config: ObjectConfig,
     ): Phaser.GameObjects.Sprite {
-        const sprite = this.scene.add.sprite(
-            worldX,
-            worldY,
-            config.baseTexture,
-        );
+        const sprite = this.scene.add.sprite(worldX, worldY, config.baseTexture);
 
         // For now just show first direction frame
         // Later we can add direction handling
@@ -160,22 +143,13 @@ export class DungeonObjectManager {
         this.clear();
     }
 
-    createObject(
-        x: number,
-        y: number,
-        config: DungeonObjectConfig,
-    ): Phaser.GameObjects.Sprite {
+    createObject(x: number, y: number, config: DungeonObjectConfig): Phaser.GameObjects.Sprite {
         // Convert grid coordinates to world coordinates
         const worldX = (x + 0.5) * this.tileSize;
         const worldY = (y + 0.5) * this.tileSize;
 
         // Create the sprite
-        const sprite = this.scene.add.sprite(
-            worldX,
-            worldY,
-            config.texture,
-            config.frame,
-        );
+        const sprite = this.scene.add.sprite(worldX, worldY, config.texture, config.frame);
 
         // Set standard properties
         sprite.setDepth(0); // Above floor tiles

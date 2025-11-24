@@ -3,12 +3,12 @@
  * to modify these constants if desired.
  */
 export class GenerationConstants {
-    merge_rooms_chance: number = 5; // (0 to 100) probability to merge two rooms together
-    no_imperfections_chance: number = 60; // (0 to 100) probability that a room will not have imperfections, if it was already flagged for them
-    secondary_structure_flag_chance: number = 80; // (0 to 100) probability that a room will be flagged to have a secondary structure.
-    max_number_monster_house_item_spawns: number = 7; //Maximum number of items allowed to be spawned in a monster house.
-    max_number_monster_house_enemy_spawns: number = 30; //Maximum number of enemies allowed to be spawned in a monster house.
-    first_dungeon_id_allow_monster_house_traps: number = 28; //The first story dungeon that allows traps in monster houses (Dark Hill by default)
+    merge_rooms_chance = 5; // (0 to 100) probability to merge two rooms together
+    no_imperfections_chance = 60; // (0 to 100) probability that a room will not have imperfections, if it was already flagged for them
+    secondary_structure_flag_chance = 80; // (0 to 100) probability that a room will be flagged to have a secondary structure.
+    max_number_monster_house_item_spawns = 7; //Maximum number of items allowed to be spawned in a monster house.
+    max_number_monster_house_enemy_spawns = 30; //Maximum number of enemies allowed to be spawned in a monster house.
+    first_dungeon_id_allow_monster_house_traps = 28; //The first story dungeon that allows traps in monster houses (Dark Hill by default)
 }
 
 /**
@@ -28,7 +28,7 @@ export class AdvancedGenerationSettings {
      * This patch overrides this check, allowing GenerateMazeRoom to continue and potentially
      * generate a maze in this manner.
      */
-    allow_wall_maze_room_generation: boolean = false;
+    allow_wall_maze_room_generation = false;
 
     /**
      * In AssignGridCellConnections, the second half of the function is dedicated to
@@ -44,7 +44,7 @@ export class AdvancedGenerationSettings {
      * This patch fixes these checks to ensure that the correct grid cell is checked in all
      * directions.
      */
-    fix_dead_end_validation_error: boolean = false;
+    fix_dead_end_validation_error = false;
 
     /**
      * In GenerateOuterRoomsFloor (a layout where there are exclusively rooms on the outer ring of the floor),
@@ -62,5 +62,5 @@ export class AdvancedGenerationSettings {
      * This patch fixes the error and minor issues within the function, providing
      * consistently connected generation for all grid sizes.
      */
-    fix_generate_outer_rooms_floor_error: boolean = false;
+    fix_generate_outer_rooms_floor_error = false;
 }

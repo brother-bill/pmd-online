@@ -1,9 +1,10 @@
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
-import { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
-import { Subject, merge, Subscription, take, tap } from 'rxjs';
+import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
+import type { Subscription } from 'rxjs';
+import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
-import { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
+import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
 
 interface MovementInput {
     dx: number;
@@ -81,10 +82,7 @@ export class DungeonPlayer {
         this.hasArrivedAtTile = false;
 
         if (this.animationDriver) {
-            this.animationDriver.playNamed(
-                animName,
-                this.currentDirection as Direction8,
-            );
+            this.animationDriver.playNamed(animName, this.currentDirection as Direction8);
         } else {
             this.sprite.play(`${animName}-${this.currentDirection}`);
             this.shadow.play(`${animName}-shadow-${this.currentDirection}`);
@@ -238,15 +236,12 @@ export class DungeonPlayer {
         }
     }
 
-    private setupSprites(startX?: number, startY?: number) {
+    private setupSprites(_startX?: number, _startY?: number) {
         const worldX = (this.currentGridPosition.x + 0.5) * this.TILE_SIZE;
         const worldY = (this.currentGridPosition.y + 0.5) * this.TILE_SIZE;
 
         if (this.animationDriver) {
-            const { sprite, shadow } = this.animationDriver.initSprites(
-                worldX,
-                worldY,
-            );
+            const { sprite, shadow } = this.animationDriver.initSprites(worldX, worldY);
             this.sprite = sprite;
             this.shadow = shadow;
         }
@@ -275,7 +270,7 @@ export class DungeonPlayer {
         this.shadow.play(shadowKey, true);
     }
 
-    private onAnimationComplete(animation: Phaser.Animations.Animation) {
+    private onAnimationComplete(_animation: Phaser.Animations.Animation) {
         // Driver path: don't rely on key prefixes
         if (this.animationDriver) {
             if (this.isAttacking) {
@@ -341,23 +336,13 @@ export class DungeonPlayer {
             const paddedIndex = directionIndex.toString().padStart(3, '0');
 
             // Set the idle frame
-            this.sprite.setTexture(
-                'Walk-Anim',
-                `Walk-Anim_${paddedIndex}_000.png`,
-            );
-            this.shadow.setTexture(
-                'Walk-Shadow',
-                `Walk-Shadow_${paddedIndex}_000.png`,
-            );
+            this.sprite.setTexture('Walk-Anim', `Walk-Anim_${paddedIndex}_000.png`);
+            this.shadow.setTexture('Walk-Shadow', `Walk-Shadow_${paddedIndex}_000.png`);
 
             // Ensure current animation is updated -
             // todo - used for draw offset points for some reason? otherwise inaccurate when idling
-            const spriteAnim = this.scene.anims.get(
-                `Walk-${this.currentDirection}`,
-            );
-            const shadowAnim = this.scene.anims.get(
-                `Walk-shadow-${this.currentDirection}`,
-            );
+            const spriteAnim = this.scene.anims.get(`Walk-${this.currentDirection}`);
+            const shadowAnim = this.scene.anims.get(`Walk-shadow-${this.currentDirection}`);
 
             if (spriteAnim) {
                 this.sprite.anims.currentAnim = spriteAnim;
@@ -369,10 +354,7 @@ export class DungeonPlayer {
 
             this.drawOffsetPoints();
         } catch (error) {
-            console.warn(
-                'Error in setIdleFrame, sprite might be destroyed:',
-                error,
-            );
+            console.warn('Error in setIdleFrame, sprite might be destroyed:', error);
         }
     }
 
@@ -380,12 +362,7 @@ export class DungeonPlayer {
      * Main logic for checking whether we can move from (sx, sy) with (dx, dy),
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
-    private canMoveToWithDiagonalChecks(
-        sx: number,
-        sy: number,
-        dx: number,
-        dy: number,
-    ): boolean {
+    private canMoveToWithDiagonalChecks(sx: number, sy: number, dx: number, dy: number): boolean {
         const nx = sx + dx;
         const ny = sy + dy;
 
@@ -454,7 +431,7 @@ export class DungeonPlayer {
      * Decide if you can stand on tile=0 (lava).
      * By default => false, but your game might let certain Pokémon override this.
      */
-    protected canStandOnLava(x: number, y: number): boolean {
+    protected canStandOnLava(_x: number, _y: number): boolean {
         // For now, assume normal Pokémon cannot stand on lava orthogonally
         return false;
     }
@@ -470,14 +447,11 @@ export class DungeonPlayer {
 
     private updateDirection(dx: number, dy: number) {
         if (dy < 0) {
-            this.currentDirection =
-                dx < 0 ? 'up-left' : dx > 0 ? 'up-right' : 'up';
+            this.currentDirection = dx < 0 ? 'up-left' : dx > 0 ? 'up-right' : 'up';
         } else if (dy > 0) {
-            this.currentDirection =
-                dx < 0 ? 'down-left' : dx > 0 ? 'down-right' : 'down';
+            this.currentDirection = dx < 0 ? 'down-left' : dx > 0 ? 'down-right' : 'down';
         } else {
-            this.currentDirection =
-                dx < 0 ? 'left' : dx > 0 ? 'right' : this.currentDirection;
+            this.currentDirection = dx < 0 ? 'left' : dx > 0 ? 'right' : this.currentDirection;
         }
     }
 
@@ -499,9 +473,7 @@ export class DungeonPlayer {
 
     private setupControls() {
         this.cursors = this.scene.input.keyboard?.createCursorKeys();
-        this.spaceKey = this.scene.input.keyboard?.addKey(
-            Phaser.Input.Keyboard.KeyCodes.SPACE,
-        );
+        this.spaceKey = this.scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
 
         // **Important**: We do NOT rely on input$ for space toggles.
         // Instead, we simply set flags here:
@@ -557,33 +529,23 @@ export class DungeonPlayer {
             const name = anim.querySelector('Name')?.textContent;
 
             if (name && targetAnims.includes(name)) {
-                const frameWidth = parseInt(
-                    anim.querySelector('FrameWidth')?.textContent || '0',
+                const frameWidth = parseInt(anim.querySelector('FrameWidth')?.textContent || '0');
+                const frameHeight = parseInt(anim.querySelector('FrameHeight')?.textContent || '0');
+                const durations = Array.from(anim.querySelectorAll('Duration')).map(d =>
+                    parseInt(d.textContent || '0'),
                 );
-                const frameHeight = parseInt(
-                    anim.querySelector('FrameHeight')?.textContent || '0',
-                );
-                const durations = Array.from(
-                    anim.querySelectorAll('Duration'),
-                ).map(d => parseInt(d.textContent || '0'));
 
                 animData[name] = {
                     frameWidth,
                     frameHeight,
                     durations,
                     rushFrame:
-                        parseInt(
-                            anim.querySelector('RushFrame')?.textContent || '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('RushFrame')?.textContent || '0') || undefined,
                     hitFrame:
-                        parseInt(
-                            anim.querySelector('HitFrame')?.textContent || '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('HitFrame')?.textContent || '0') || undefined,
                     returnFrame:
-                        parseInt(
-                            anim.querySelector('ReturnFrame')?.textContent ||
-                                '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('ReturnFrame')?.textContent || '0') ||
+                        undefined,
                 };
             }
         });
@@ -600,9 +562,7 @@ export class DungeonPlayer {
         this.currentActionName = 'Attack';
 
         if (this.animationDriver) {
-            this.animationDriver.playAttack(
-                this.currentDirection as Direction8,
-            );
+            this.animationDriver.playAttack(this.currentDirection as Direction8);
             return;
         }
         this.sprite.play(`Attack-${this.currentDirection}`);
@@ -656,10 +616,7 @@ export class DungeonPlayer {
 
         // Which anim are we showing?
         const currentAnim = this.sprite.anims.currentAnim;
-        const action =
-            this.isAttacking && this.currentActionName
-                ? this.currentActionName
-                : 'Walk';
+        const action = this.isAttacking && this.currentActionName ? this.currentActionName : 'Walk';
 
         const offsetData =
             this.animationDriver?.getOffsets(action as any) ??
@@ -697,12 +654,8 @@ export class DungeonPlayer {
         for (const [color, points] of Object.entries(frameOffsets)) {
             this.offsetPointsGraphics.fillStyle(colors[color] ?? 0xffffff);
             for (const point of points as any[]) {
-                const x =
-                    this.sprite.x +
-                    (point.x - this.sprite.width / 2) * this.sprite.scaleX;
-                const y =
-                    this.sprite.y +
-                    (point.y - this.sprite.height / 2) * this.sprite.scaleY;
+                const x = this.sprite.x + (point.x - this.sprite.width / 2) * this.sprite.scaleX;
+                const y = this.sprite.y + (point.y - this.sprite.height / 2) * this.sprite.scaleY;
                 this.offsetPointsGraphics.fillPoint(x, y, 1);
             }
         }

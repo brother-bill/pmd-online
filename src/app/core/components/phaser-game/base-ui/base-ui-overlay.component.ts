@@ -1,11 +1,6 @@
-import {
-    AfterViewInit,
-    ChangeDetectionStrategy,
-    Component,
-    ElementRef,
-    inject,
-    OnDestroy,
-} from '@angular/core';
+import type { AfterViewInit, OnDestroy } from '@angular/core';
+import { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { SceneService } from '../../../services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -18,14 +13,12 @@ import { PersonalityQuizOverlayComponent } from '../../../../shared/components/o
     templateUrl: './base-ui-overlay.component.html',
     styleUrls: ['./base-ui-overlay.component.scss'],
     standalone: true,
-    imports: [
-        CommonModule,
-        MainMenuOverlayComponent,
-        PersonalityQuizOverlayComponent,
-    ],
+    imports: [CommonModule, MainMenuOverlayComponent, PersonalityQuizOverlayComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
+    private elementRef = inject(ElementRef);
+
     // Expose Scenes to the template
     protected readonly Scenes = Scenes;
 
@@ -33,8 +26,6 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
 
     private destroy$ = new Subject<void>();
     private resizeObserver!: ResizeObserver;
-
-    constructor(private elementRef: ElementRef) {}
 
     ngAfterViewInit() {
         this.resizeObserver = new ResizeObserver(entries => {
@@ -46,23 +37,16 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
                 const scaleY = containerHeight / 1080;
                 // To ensure the overlay never overflows, choose the smaller factor.
                 const scale = Math.min(scaleX, scaleY);
-                console.log(
-                    'Container:',
-                    containerWidth,
-                    containerHeight,
-                    'Scale:',
-                    scale,
+                console.info('Container:', containerWidth, containerHeight, 'Scale:', scale);
+                (this.elementRef.nativeElement as HTMLElement).style.setProperty(
+                    '--ui-scale',
+                    scale.toString(),
                 );
-                (
-                    this.elementRef.nativeElement as HTMLElement
-                ).style.setProperty('--ui-scale', scale.toString());
 
                 // For example, if the overall scale is above 1 (large screen),
                 // apply an extra multiplier to fonts. Adjust the factor as needed.
                 const fontMultiplier = scale > 1 ? scale : scale;
-                (
-                    this.elementRef.nativeElement as HTMLElement
-                ).style.setProperty(
+                (this.elementRef.nativeElement as HTMLElement).style.setProperty(
                     '--ui-font-scale',
                     fontMultiplier.toString(),
                 );

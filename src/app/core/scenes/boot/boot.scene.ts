@@ -1,14 +1,11 @@
 import { Scene } from 'phaser';
-import { PreloaderScene } from '../index';
+import type { PreloaderScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
-import { AssetService } from '../../services/asset.service';
+import type { AssetService } from '../../services/asset.service';
 
 // constructor -> init -> preload -> create -> update -> shutdown -> destroy
 export class BootScene extends Scene {
-    constructor(
-        private preloader: PreloaderScene,
-        private assetService: AssetService,
-    ) {
+    constructor(private preloader: PreloaderScene, private assetService: AssetService) {
         super(Scenes.Boot);
     }
 

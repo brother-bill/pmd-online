@@ -6,7 +6,11 @@
         "dev": "ng serve --port 4201 --host 0.0.0.0",
         "build": "ng build",
         "lint": "eslint .",
-        "test": "jest"
+        "test": "ng test",
+        "test:watch": "ng test --watch",
+        "test:e2e": "playwright test --config=e2e/playwright.config.ts",
+        "test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",
+        "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug"
     },
     "dependencies": {
         "@angular/aria": "^21.0.0",
@@ -24,5 +28,6 @@
         "@singularity/ngx-ui": "*",
         "@singularity/ngx-utils": "*",
         "rxjs": "~7.8.0"
-    }
+    },
+    "devDependencies": {}
 }

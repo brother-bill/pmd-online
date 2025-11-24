@@ -1,22 +1,23 @@
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { DungeonTileset } from './dungeon-tileset';
 import { DungeonDataManager } from './dungeon-data-manager';
 import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
-import { TerrainType, Tile } from '../../dungeon-mystery';
+import type { Tile } from '../../dungeon-mystery';
+import { TerrainType } from '../../dungeon-mystery';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;
     private tileSelector: DungeonTileSelector;
     private dungeonTileset: DungeonTileset;
     private container: Phaser.GameObjects.Container;
-    private tiles: Map<
+    private tiles = new Map<
         string,
         {
             base: Phaser.GameObjects.Image;
             animation?: Phaser.GameObjects.Sprite;
         }
-    > = new Map();
+    >();
 
     private terrainTypeMap: Record<number, number> = {
         [TerrainType.TERRAIN_WALL]: DmaType.WALL,
@@ -32,13 +33,7 @@ export class SimpleDungeonRenderer {
         return this.dataManager;
     }
 
-    constructor(
-        scene: Scene,
-        width: number,
-        height: number,
-        mapName: string,
-        atlasKey?: string,
-    ) {
+    constructor(scene: Scene, width: number, height: number, mapName: string, atlasKey?: string) {
         // <-- NEW param
         this.width = width;
         this.height = height;
@@ -50,9 +45,7 @@ export class SimpleDungeonRenderer {
             DungeonConfig.TILE.TILE_SIZE,
             atlasKey, // <-- pass through
         );
-        this.dataManager = new DungeonDataManager(
-            this.dungeonTileset.variantMap,
-        );
+        this.dataManager = new DungeonDataManager(this.dungeonTileset.variantMap);
         this.tileSelector = new DungeonTileSelector();
     }
 
@@ -64,16 +57,10 @@ export class SimpleDungeonRenderer {
 
         for (let x = 0; x < tileMap.length; x++) {
             for (let y = 0; y < tileMap[0].length; y++) {
-                const tileTerrainType =
-                    tileMap[x][y].terrain_flags.terrain_type;
-                const dungeonMysteryToDTEFTerrainType =
-                    this.terrainTypeMap[tileTerrainType] ?? -1;
+                const tileTerrainType = tileMap[x][y].terrain_flags.terrain_type;
+                const dungeonMysteryToDTEFTerrainType = this.terrainTypeMap[tileTerrainType] ?? -1;
 
-                const tileIndex = this.tileSelector.getTileIndexFromNeighbors(
-                    x,
-                    y,
-                    tileMap,
-                );
+                const tileIndex = this.tileSelector.getTileIndexFromNeighbors(x, y, tileMap);
                 tileIndices.set(`${x},${y}`, tileIndex);
 
                 // Set tile with calculated index
@@ -96,9 +83,7 @@ export class SimpleDungeonRenderer {
                 if (!tileData) continue;
 
                 const tileIndex = tileIndices.get(`${x},${y}`) ?? 0;
-                const section = this.dungeonTileset.getSectionFromType(
-                    tileData.type,
-                );
+                const section = this.dungeonTileset.getSectionFromType(tileData.type);
 
                 const tileObjects = this.dungeonTileset.createTileSprite(
                     x,

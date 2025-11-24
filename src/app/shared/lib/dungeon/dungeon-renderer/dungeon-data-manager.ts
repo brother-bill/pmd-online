@@ -10,7 +10,7 @@ export interface DungeonTileData {
 }
 
 export class DungeonDataManager {
-    private tileData: Map<string, DungeonTileData> = new Map();
+    private tileData = new Map<string, DungeonTileData>();
     private readonly SECTIONS = ['wall', 'secondary', 'floor'] as const;
 
     constructor(private variantMap: Map<string, string[]>) {}
@@ -23,12 +23,7 @@ export class DungeonDataManager {
         return this.tileData.get(`${x},${y}`);
     }
 
-    setTileAt(
-        x: number,
-        y: number,
-        data: Partial<DungeonTileData>,
-        tileIndex?: number,
-    ) {
+    setTileAt(x: number, y: number, data: Partial<DungeonTileData>, tileIndex?: number) {
         const variant = this.selectVariant(x, y, data.type!, tileIndex);
         this.tileData.set(`${x},${y}`, {
             type: data.type!,
@@ -37,12 +32,7 @@ export class DungeonDataManager {
         });
     }
 
-    private selectVariant(
-        x: number,
-        y: number,
-        type: number,
-        tileIndex?: number,
-    ): string {
+    private selectVariant(x: number, y: number, type: number, tileIndex?: number): string {
         const section = this.SECTIONS[type] || 'wall';
         // Use provided tileIndex if available, otherwise use base index
         const key = `${section}_${tileIndex ?? type}`;

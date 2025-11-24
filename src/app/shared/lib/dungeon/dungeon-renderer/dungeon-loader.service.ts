@@ -1,8 +1,8 @@
 // core/services/dungeon-loader.service.ts
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AssetService } from '../../../../core/services/asset.service';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 export type DungeonLoadState = 'not-loaded' | 'loading' | 'loaded' | 'error';
 
@@ -16,10 +16,10 @@ interface LoadedDungeon {
 
 @Injectable({ providedIn: 'root' })
 export class DungeonLoaderService {
+    private asset = inject(AssetService);
+
     private loaded = new Map<string, LoadedDungeon>();
     private state$ = new BehaviorSubject<Map<string, LoadedDungeon>>(new Map());
-
-    constructor(private asset: AssetService) {}
 
     // Use these helpers everywhere so keys never collide
     atlasKey(mapName: string) {
@@ -51,10 +51,7 @@ export class DungeonLoaderService {
         }
     }
 
-    async load(
-        scene: Phaser.Scene,
-        mapName: string,
-    ): Promise<LoadedDungeon | undefined> {
+    async load(scene: Phaser.Scene, mapName: string): Promise<LoadedDungeon | undefined> {
         const prev = this.loaded.get(mapName);
         if (prev?.state === 'loaded') return prev;
 
@@ -86,12 +83,8 @@ export class DungeonLoaderService {
         }
 
         // Wire loader
-        const pngUrl = this.asset.getAssetUrl(
-            `tilesets/${mapName}/dungeon-atlas.png`,
-        );
-        const jsonUrl = this.asset.getAssetUrl(
-            `tilesets/${mapName}/dungeon-atlas.json`,
-        );
+        const pngUrl = this.asset.getAssetUrl(`tilesets/${mapName}/dungeon-atlas.png`);
+        const jsonUrl = this.asset.getAssetUrl(`tilesets/${mapName}/dungeon-atlas.json`);
         scene.load.atlas(atlasKey, pngUrl, jsonUrl);
         // Optional: a plain image entry if your tileset class references it
         scene.load.image(imageKey, pngUrl);

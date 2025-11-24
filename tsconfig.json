@@ -1,14 +1,5 @@
 {
-    "compilerOptions": {
-        "target": "es2022",
-        "esModuleInterop": true,
-        "forceConsistentCasingInFileNames": true,
-        "strict": true,
-        "noImplicitOverride": true,
-        "noPropertyAccessFromIndexSignature": true,
-        "noImplicitReturns": true,
-        "noFallthroughCasesInSwitch": true
-    },
+    "extends": "../../tsconfig.angular.json",
     "files": [],
     "include": [],
     "references": [
@@ -21,12 +12,5 @@
         {
             "path": "./tsconfig.spec.json"
         }
-    ],
-    "extends": "../../tsconfig.base.json",
-    "angularCompilerOptions": {
-        "enableI18nLegacyMessageIdFormat": false,
-        "strictInjectionParameters": true,
-        "strictInputAccessModifiers": true,
-        "strictTemplates": true
-    }
+    ]
 }

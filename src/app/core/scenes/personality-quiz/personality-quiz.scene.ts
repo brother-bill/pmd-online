@@ -5,7 +5,7 @@ import { HubWorldScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../services/database/database.service';
-import { MenuOption } from '../../../shared/components/menu/menu-option.model';
+import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { QUIZ_CONFIG } from './game-config';
 import { AssetService } from '../../services/asset.service';
 
@@ -17,7 +17,7 @@ export class PersonalityQuizScene extends BaseScene {
 
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
-    private natureScores: { [nature: string]: number } = {};
+    private natureScores: Record<string, number> = {};
 
     constructor() {
         super(Scenes.PersonalityQuiz);
@@ -36,10 +36,7 @@ export class PersonalityQuizScene extends BaseScene {
 
         // Initialize scores for all possible natures
         this.natureScores = Object.fromEntries(
-            Object.keys(QUIZ_CONFIG.nature_to_pokemon).map(nature => [
-                nature,
-                0,
-            ]),
+            Object.keys(QUIZ_CONFIG.nature_to_pokemon).map(nature => [nature, 0]),
         );
 
         // Get all available questions
@@ -52,10 +49,7 @@ export class PersonalityQuizScene extends BaseScene {
         // Select random questions based on mode
         const questionIds = Object.keys(questions);
         const questionCount = QUIZ_CONFIG.modes.normal.questionCount;
-        this.selectedQuestionIds = this.getRandomQuestions(
-            questionIds,
-            questionCount,
-        );
+        this.selectedQuestionIds = this.getRandomQuestions(questionIds, questionCount);
         this.currentQuestionIndex = 0;
 
         this.updateMenuOptions();
@@ -76,32 +70,23 @@ export class PersonalityQuizScene extends BaseScene {
             return;
         }
 
-        const currentQuestionId =
-            this.selectedQuestionIds[this.currentQuestionIndex];
-        const question = this.trans.instant(
-            `personality_quiz.questions.${currentQuestionId}`,
-        );
-        // @ts-ignore
+        const currentQuestionId = this.selectedQuestionIds[this.currentQuestionIndex];
+        const question = this.trans.instant(`personality_quiz.questions.${currentQuestionId}`);
+        // @ts-expect-error - scoring is dynamically accessed
         const questionScores = QUIZ_CONFIG.scoring[currentQuestionId];
 
         if (!question || !questionScores) {
-            this.logger.error(
-                `Question or scores not found for ${currentQuestionId}`,
-            );
+            this.logger.error(`Question or scores not found for ${currentQuestionId}`);
             return;
         }
 
         const options: MenuOption[] = Object.entries(question.options).map(
             ([optionId, option]) => ({
-                // @ts-ignore
+                // @ts-expect-error - option structure is dynamic
                 label: option.text,
                 description: question.title,
                 action: () =>
-                    this.handleAnswer(
-                        currentQuestionId,
-                        optionId,
-                        questionScores[optionId],
-                    ),
+                    this.handleAnswer(currentQuestionId, optionId, questionScores[optionId]),
             }),
         );
 
@@ -112,18 +97,14 @@ export class PersonalityQuizScene extends BaseScene {
     private async handleAnswer(
         questionId: string,
         optionId: string,
-        scores: { [nature: string]: number },
+        scores: Record<string, number>,
     ) {
         // Update nature scores
         Object.entries(scores).forEach(([nature, points]) => {
-            this.natureScores[nature] =
-                (this.natureScores[nature] || 0) + points;
+            this.natureScores[nature] = (this.natureScores[nature] || 0) + points;
         });
 
-        await this.databaseService.saveQuizAnswer(
-            questionId,
-            parseInt(optionId),
-        );
+        await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
 
         this.currentQuestionIndex++;
         this.sound.play('menuClick', { volume: 0.1 });
@@ -136,22 +117,18 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     private async processQuizResults() {
-        const [dominantNature, highestScore] = Object.entries(
-            this.natureScores,
-        ).reduce(
+        const [dominantNature, highestScore] = Object.entries(this.natureScores).reduce(
             ([prevNature, prevScore], [nature, score]) =>
                 score > prevScore ? [nature, score] : [prevNature, prevScore],
             ['', 0],
         );
 
-        console.log(
-            `Dominant nature: ${dominantNature} with score ${highestScore}`,
-        );
+        console.info(`Dominant nature: ${dominantNature} with score ${highestScore}`);
 
         // Get matched Pokémon for the nature
-        // @ts-ignore
+        // @ts-expect-error - nature_to_pokemon is dynamically accessed
         const matchedPokemon = QUIZ_CONFIG.nature_to_pokemon[dominantNature];
-        console.log(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
+        console.info(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
 
         await this.databaseService.saveQuizAnswer(
             'result',
@@ -164,9 +141,7 @@ export class PersonalityQuizScene extends BaseScene {
     override onPreload() {
         this.load.audio(
             'quizTheme',
-            this.assetService.getAssetUrl(
-                'feature/personality-quiz/quiz-music.ogg',
-            ),
+            this.assetService.getAssetUrl('feature/personality-quiz/quiz-music.ogg'),
         );
     }
 

@@ -13,18 +13,18 @@ function dec2bin(dec: number)
 
 //NA: 02353570
 export class DungeonRandom {
-    use_secondary: boolean = false;
+    use_secondary = false;
 
     //type 0
-    seq_num_primary: number = 0;
-    preseed: number = 0;
-    last_value_primary: number = 0;
+    seq_num_primary = 0;
+    preseed = 0;
+    last_value_primary = 0;
 
     //type 1
-    idx_secondary: number = 0;
+    idx_secondary = 0;
     seeds_t1: number[] = Array(5);
 
-    showDebug: boolean = false;
+    showDebug = false;
 
     SetShowDebug(showDebug: boolean) {
         this.showDebug = showDebug;
@@ -80,8 +80,7 @@ export class DungeonRandom {
             //console.log("New Result: " + result + " Binary: " + dec2bin(result));
             this.last_value_primary = intermediate;
         } else {
-            result =
-                LCG_MULTIPLIER * this.seeds_t1[this.idx_secondary] + ADD_T1;
+            result = LCG_MULTIPLIER * this.seeds_t1[this.idx_secondary] + ADD_T1;
 
             this.seeds_t1[this.idx_secondary] = result;
 

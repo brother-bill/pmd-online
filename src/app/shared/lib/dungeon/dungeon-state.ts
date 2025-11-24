@@ -1,4 +1,4 @@
-import { Tile } from '../dungeon-mystery';
+import type { Tile } from '../dungeon-mystery';
 
 interface TileState {
     hasItem?: {
@@ -23,8 +23,8 @@ interface ItemTypeTest {
     count: number;
 }
 export class DungeonStateManager {
-    private tileStates: Map<string, TileState> = new Map();
-    private changes: Set<string> = new Set(); // Track changed tiles
+    private tileStates = new Map<string, TileState>();
+    private changes = new Set<string>(); // Track changed tiles
 
     // Process dungeon data once and extract all relevant information
     processGenerationResult(listTiles: Tile[][]) {

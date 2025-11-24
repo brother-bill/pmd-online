@@ -10,16 +10,14 @@ import {
     HiddenStairsType,
     MissionDestinationInfo,
 } from '../../dungeon-mystery';
-import {
+import type {
     DungeonGenerationConfig,
     DungeonGenerationResult,
     GenerationStep,
 } from '../../../types/dungeon-generation';
 
 export class DungeonGenerator {
-    static generateDungeonSync(
-        config: DungeonGenerationConfig,
-    ): DungeonGenerationResult {
+    static generateDungeonSync(config: DungeonGenerationConfig): DungeonGenerationResult {
         const steps: GenerationStep[] = [];
         let result: DungeonGenerationResult | null = null;
 
@@ -86,20 +84,13 @@ export class DungeonGenerator {
                     generation_type,
                     // same reference is being returned on each callback, so we lose that info unless you clone
                     dungeon_data: structuredClone(dungeon_data),
-                    dungeon_generation_info: structuredClone(
-                        dungeon_generation_info,
-                    ),
-                    floor_generation_status: structuredClone(
-                        floor_generation_status,
-                    ),
+                    dungeon_generation_info: structuredClone(dungeon_generation_info),
+                    floor_generation_status: structuredClone(floor_generation_status),
                     grid_cell_start_x,
                     grid_cell_start_y,
                 });
 
-                if (
-                    generation_step_level ===
-                    GenerationStepLevel.GEN_STEP_COMPLETE
-                ) {
+                if (generation_step_level === GenerationStepLevel.GEN_STEP_COMPLETE) {
                     result = {
                         generationSteps: steps,
                     };

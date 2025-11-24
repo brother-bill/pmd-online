@@ -1,36 +1,29 @@
 // dialog-pokemon-selector.component.ts
+import type { OnInit, OnDestroy, AfterViewInit } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
-    Inject,
-    OnInit,
-    OnDestroy,
     ChangeDetectorRef,
     inject,
     ViewChild,
-    AfterViewInit,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { BehaviorSubject, Subject, takeUntil } from 'rxjs';
-import {
-    PokemonSpriteManager,
-    PokemonVariant,
-} from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { BehaviorSubject, Subject } from 'rxjs';
+import type { PokemonVariant } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { AppEvents, EventBus } from '../../../events';
-import { PokemonLoaderService } from '../../../lib/dungeon/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../lib/dungeon/dungeon-player/pokemon-loader.service';
 import { DungeonLoaderService } from '../../../lib/dungeon/dungeon-renderer/dungeon-loader.service';
-import {
-    PortraitLoaderService,
-    PortraitVariant,
-} from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { CdkDrag, CdkDragEnd, CdkDragHandle } from '@angular/cdk/drag-drop';
+import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import type { CdkDragEnd } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { AssetService } from '../../../../core/services/asset.service';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
-    allPokemonList: Array<{ id: string; name: string }>;
+    allPokemonList: { id: string; name: string }[];
     loader: PokemonLoaderService;
     scene: Phaser.Scene;
     currentMapName: string; // NEW
@@ -93,13 +86,9 @@ interface PokemonDisplay {
                     </select>
 
                     <div class="status">
-                        <span *ngIf="mapCheck.state === 'checking'"
-                            >Checking…</span
-                        >
+                        <span *ngIf="mapCheck.state === 'checking'">Checking…</span>
                         <span *ngIf="mapCheck.state === 'ok'">✓ available</span>
-                        <span *ngIf="mapCheck.state === 'missing'"
-                            >✗ missing</span
-                        >
+                        <span *ngIf="mapCheck.state === 'missing'">✗ missing</span>
                     </div>
                 </div>
             </div>
@@ -112,17 +101,11 @@ interface PokemonDisplay {
                             <button
                                 *ngFor="let pokemon of availablePokemon"
                                 class="pokemon-item"
-                                [class.selected]="
-                                    selectedPokemon?.id === pokemon.id
-                                "
+                                [class.selected]="selectedPokemon?.id === pokemon.id"
                                 (click)="selectPokemon(pokemon)">
                                 <!-- inside .pokemon-item button -->
-                                <span class="pokemon-id"
-                                    >#{{ pokemon.id }}</span
-                                >
-                                <span class="pokemon-name">{{
-                                    pokemon.name
-                                }}</span>
+                                <span class="pokemon-id">#{{ pokemon.id }}</span>
+                                <span class="pokemon-name">{{ pokemon.name }}</span>
                                 <span
                                     *ngIf="pokemon.isLoading"
                                     class="mini-spinner"
@@ -134,20 +117,13 @@ interface PokemonDisplay {
                     <div class="pokemon-details" *ngIf="selectedPokemon">
                         <h3>{{ selectedPokemon.name }} Details</h3>
 
-                        <div
-                            class="variants-section"
-                            *ngIf="selectedPokemon.variants.length > 0">
+                        <div class="variants-section" *ngIf="selectedPokemon.variants.length > 0">
                             <h4>Variants</h4>
                             <div class="variant-buttons">
                                 <button
-                                    *ngFor="
-                                        let variant of selectedPokemon.variants
-                                    "
+                                    *ngFor="let variant of selectedPokemon.variants"
                                     class="variant-btn"
-                                    [class.active]="
-                                        selectedPokemon.currentVariant ===
-                                        variant.id
-                                    "
+                                    [class.active]="selectedPokemon.currentVariant === variant.id"
                                     (click)="selectVariant(variant.id)"
                                     [disabled]="selectedPokemon.isLoading">
                                     {{ getVariantLabel(variant) }}
@@ -159,9 +135,7 @@ interface PokemonDisplay {
                             <h4>Animations</h4>
                             <div class="animation-grid">
                                 <button
-                                    *ngFor="
-                                        let anim of selectedPokemon.animations
-                                    "
+                                    *ngFor="let anim of selectedPokemon.animations"
                                     class="animation-btn"
                                     (click)="playAnimation(anim)"
                                     [disabled]="selectedPokemon.isLoading">
@@ -170,28 +144,18 @@ interface PokemonDisplay {
                             </div>
                             <h4>Particles</h4>
                             <div class="particle-grid">
-                                <div
-                                    class="particle-item"
-                                    *ngFor="let p of allParticles">
-                                    <span class="particle-name">{{
-                                        p.key
-                                    }}</span>
+                                <div class="particle-item" *ngFor="let p of allParticles">
+                                    <span class="particle-name">{{ p.key }}</span>
                                     <div class="particle-actions">
-                                        <button
-                                            class="mini-btn"
-                                            (click)="playParticleOnce(p.key)">
+                                        <button class="mini-btn" (click)="playParticleOnce(p.key)">
                                             Once
                                         </button>
                                         <button
                                             class="mini-btn"
-                                            (click)="
-                                                playParticleTimed(p.key, 2000)
-                                            ">
+                                            (click)="playParticleTimed(p.key, 2000)">
                                             2s
                                         </button>
-                                        <button
-                                            class="mini-btn"
-                                            (click)="playParticleTo(p.key)">
+                                        <button class="mini-btn" (click)="playParticleTo(p.key)">
                                             To(3)
                                         </button>
                                     </div>
@@ -203,27 +167,20 @@ interface PokemonDisplay {
                             <h4>Live Preview</h4>
                             <div class="preview-info">
                                 <p>
-                                    The selected animation will play on your
-                                    character in the game.
+                                    The selected animation will play on your character in the game.
                                 </p>
                                 <div class="preview-controls">
                                     <select
                                         [(ngModel)]="currentDirection"
                                         (change)="updatePreviewDirection()">
                                         <option value="down">Down</option>
-                                        <option value="down-right">
-                                            Down-Right
-                                        </option>
+                                        <option value="down-right">Down-Right</option>
                                         <option value="right">Right</option>
-                                        <option value="up-right">
-                                            Up-Right
-                                        </option>
+                                        <option value="up-right">Up-Right</option>
                                         <option value="up">Up</option>
                                         <option value="up-left">Up-Left</option>
                                         <option value="left">Left</option>
-                                        <option value="down-left">
-                                            Down-Left
-                                        </option>
+                                        <option value="down-left">Down-Left</option>
                                     </select>
                                 </div>
                             </div>
@@ -231,30 +188,21 @@ interface PokemonDisplay {
 
                         <div
                             class="portraits-section"
-                            *ngIf="selectedPokemon?.portraits?.traits?.length">
+                            *ngIf="selectedPokemon && selectedPokemon.portraits?.traits?.length">
                             <h4>Portraits</h4>
 
                             <div class="portrait-grid">
                                 <button
-                                    *ngFor="
-                                        let trait of selectedPokemon.portraits!
-                                            .traits
-                                    "
+                                    *ngFor="let trait of selectedPokemon.portraits!.traits"
                                     class="portrait-btn"
                                     [class.active]="
-                                        selectedPokemon.portraits
-                                            ?.selectedTrait === trait
+                                        selectedPokemon.portraits!.selectedTrait === trait
                                     "
                                     (click)="selectPortraitTrait(trait)"
                                     [disabled]="selectedPokemon.isLoading"
                                     [title]="trait">
                                     <img
-                                        [src]="
-                                            portraitImgUrl(
-                                                selectedPokemon,
-                                                trait
-                                            )!
-                                        "
+                                        [src]="portraitImgUrl(selectedPokemon, trait)!"
                                         [alt]="trait"
                                         width="40"
                                         height="40"
@@ -264,14 +212,9 @@ interface PokemonDisplay {
                             </div>
 
                             <!-- Optional: show which variant portraits are coming from (useful when fallback kicked in) -->
-                            <div
-                                class="portrait-variant-hint"
-                                *ngIf="selectedPokemon?.portraits">
+                            <div class="portrait-variant-hint" *ngIf="selectedPokemon.portraits">
                                 <small
-                                    >From variant:
-                                    {{
-                                        selectedPokemon.portraits?.variantId
-                                    }}</small
+                                    >From variant: {{ selectedPokemon.portraits.variantId }}</small
                                 >
                             </div>
                         </div>
@@ -743,9 +686,10 @@ interface PokemonDisplay {
         `,
     ],
 })
-export class DialogPokemonSelectorComponent
-    implements OnInit, OnDestroy, AfterViewInit
-{
+export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterViewInit {
+    data = inject<DialogPokemonSelectorData>(DIALOG_DATA);
+    private dungeons = inject(DungeonLoaderService);
+
     private dialogRef = inject(DialogRef);
     private cdr = inject(ChangeDetectorRef);
     private portraits = inject(PortraitLoaderService);
@@ -767,12 +711,8 @@ export class DialogPokemonSelectorComponent
     mapQuery = '';
     filteredMaps: string[] = [];
     @ViewChild(CdkDrag) drag?: CdkDrag;
-    savedPos = JSON.parse(
-        localStorage.getItem('pokeDialogPos') || '{"x":0,"y":0}',
-    );
-    savedSize = JSON.parse(
-        localStorage.getItem('pokeDialogSize') || '{"w":1280,"h":720}',
-    );
+    savedPos = JSON.parse(localStorage.getItem('pokeDialogPos') ?? '{"x":0,"y":0}');
+    savedSize = JSON.parse(localStorage.getItem('pokeDialogSize') ?? '{"w":1280,"h":720}');
 
     private destroy$ = new Subject<void>();
     private previewSprite?: Phaser.GameObjects.Sprite;
@@ -924,23 +864,17 @@ export class DialogPokemonSelectorComponent
         'ZeroIsleSouth1',
         'ZeroIsleSouth2',
     ];
-    mapCheck: { state: 'idle' | 'checking' | 'ok' | 'missing'; msg?: string } =
-        { state: 'idle' };
+    mapCheck: { state: 'idle' | 'checking' | 'ok' | 'missing'; msg?: string } = { state: 'idle' };
     selectedMapName;
     private ro?: ResizeObserver;
     allParticles: { key: string; dirs: string[] }[] = [];
 
-    constructor(
-        @Inject(DIALOG_DATA) public data: DialogPokemonSelectorData,
-        private dungeons: DungeonLoaderService,
-    ) {
+    constructor() {
         this.selectedMapName = this.data.currentMapName;
     }
 
     ngAfterViewInit() {
-        const el = document.querySelector(
-            '.pokemon-selector-dialog',
-        ) as HTMLElement;
+        const el = document.querySelector('.pokemon-selector-dialog') as HTMLElement;
         if (el) {
             el.style.width = this.savedSize.w + 'px';
             el.style.height = this.savedSize.h + 'px';
@@ -969,12 +903,9 @@ export class DialogPokemonSelectorComponent
         const { id, currentVariant } = this.selectedPokemon;
 
         // Resolve to manifest’s real key + variant (e.g. "0000/0001")
-        const { variantId, variant } = await this.portraits.getTraitsForVariant(
-            id,
-            currentVariant,
-        );
+        const { variantId, variant } = await this.portraits.getTraitsForVariant(id, currentVariant);
 
-        console.log(variantId, variant);
+        console.info(variantId, variant);
         // If we already have portraits for the same resolved variant (or same path), do nothing
         const already =
             this.selectedPokemon.portraits &&
@@ -1014,15 +945,17 @@ export class DialogPokemonSelectorComponent
     }
 
     ngOnInit() {
-        this.initializePokemonList();
+        void this.initializePokemonList();
         // after pokemon UI init, fetch particles manifest via a quick HEAD+fetch or expose a ParticleLoaderService in the dialog
-        fetch(this.assetService.getAssetUrl('particle/manifest.json'))
+        void fetch(this.assetService.getAssetUrl('particle/manifest.json'))
             .then(r => r.json())
-            .then((m: any) => {
-                this.allParticles = (m.particles ?? []).map((p: any) => ({
-                    key: p.key,
-                    dirs: p.row_directions ?? ['down'],
-                }));
+            .then((m: unknown) => {
+                this.allParticles = ((m as { particles?: unknown[] }).particles ?? []).map(
+                    (p: unknown) => ({
+                        key: (p as { key: string }).key,
+                        dirs: (p as { row_directions?: string[] }).row_directions ?? ['down'],
+                    }),
+                );
                 this.cdr.markForCheck();
             });
         this.filteredMaps = [...this.availableMaps];
@@ -1037,9 +970,7 @@ export class DialogPokemonSelectorComponent
 
     filterMaps() {
         const q = this.mapQuery.toLowerCase();
-        this.filteredMaps = this.availableMaps.filter(m =>
-            m.toLowerCase().includes(q),
-        );
+        this.filteredMaps = this.availableMaps.filter(m => m.toLowerCase().includes(q));
         this.cdr.markForCheck(); // OnPush
     }
 
@@ -1059,8 +990,7 @@ export class DialogPokemonSelectorComponent
                 id: p.id,
                 name: p.name,
                 variants: loaded?.manager?.getAvailableVariants() ?? [],
-                currentVariant:
-                    loaded?.manager?.getCurrentVariant()?.id ?? '0000',
+                currentVariant: loaded?.manager?.getCurrentVariant()?.id ?? '0000',
                 animations: loaded?.manager?.getAnimationNames() ?? [],
                 isLoading: false,
             };
@@ -1069,9 +999,7 @@ export class DialogPokemonSelectorComponent
 
         // preselect current
         this.selectedPokemon =
-            this.availablePokemon.find(
-                x => x.id === this.data.currentPokemonId,
-            ) ?? null;
+            this.availablePokemon.find(x => x.id === this.data.currentPokemonId) ?? null;
 
         this.loading$.next(false);
         this.cdr.markForCheck();
@@ -1125,9 +1053,7 @@ export class DialogPokemonSelectorComponent
 
     async selectVariant(variantId: string) {
         if (!this.selectedPokemon) return;
-        const mgr = this.data.loader.getLoadedPokemon(
-            this.selectedPokemon.id,
-        )?.manager;
+        const mgr = this.data.loader.getLoadedPokemon(this.selectedPokemon.id)?.manager;
         if (!mgr) return;
 
         this.selectedPokemon.isLoading = true;

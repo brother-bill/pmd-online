@@ -1,5 +1,5 @@
 // PokemonSpriteManager.ts (updated sections)
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 
 export interface PokemonVariant {
     id: string;
@@ -44,18 +44,14 @@ export class PokemonSpriteManager {
     private pokemonId: string;
     private currentVariant: string;
     private manifest: PokemonManifest | null = null;
-    private loadedVariants: Set<string> = new Set();
+    private loadedVariants = new Set<string>();
     private baseUrl: string;
     private animationData: Record<string, any> = {};
-    private onVariantChangeCallbacks: Array<(variant: string) => void> = [];
+    private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
     private readonly resolveUrl: (rel: string) => string;
     private readonly baseRel: string;
 
-    constructor(
-        scene: Scene,
-        pokemonId: string,
-        opts?: { resolveUrl?: (rel: string) => string },
-    ) {
+    constructor(scene: Scene, pokemonId: string, opts?: { resolveUrl?: (rel: string) => string }) {
         this.scene = scene;
         this.pokemonId = pokemonId.padStart(4, '0');
         this.baseRel = `sprites/${this.pokemonId}/`;
@@ -66,18 +62,13 @@ export class PokemonSpriteManager {
 
     preloadManifest(): void {
         const manifestKey = this.getManifestKey();
-        this.scene.load.json(
-            manifestKey,
-            this.resolveUrl(`${this.baseRel}manifest.json`),
-        );
+        this.scene.load.json(manifestKey, this.resolveUrl(`${this.baseRel}manifest.json`));
     }
 
     getAnimationNames(variantId?: string): string[] {
         const v = variantId ?? this.currentVariant;
         const names = Object.keys(this.manifest?.variants[v]?.animations ?? {});
-        return names.filter(n =>
-            this.scene.textures.exists(this.getAnimKey(n, v)),
-        );
+        return names.filter(n => this.scene.textures.exists(this.getAnimKey(n, v)));
     }
 
     /**
@@ -108,9 +99,7 @@ export class PokemonSpriteManager {
 
         const available: string[] = [];
         for (const [idx, dir] of directions.entries()) {
-            const frameName = `${animName}-Anim_${idx
-                .toString()
-                .padStart(3, '0')}_000.png`;
+            const frameName = `${animName}-Anim_${idx.toString().padStart(3, '0')}_000.png`;
             if (this.scene.textures.getFrame(atlas, frameName)) {
                 available.push(dir);
             }
@@ -209,36 +198,25 @@ export class PokemonSpriteManager {
 
             const copyOf = anim.querySelector('CopyOf');
             if (!copyOf) {
-                const frameWidth = parseInt(
-                    anim.querySelector('FrameWidth')?.textContent || '0',
+                const frameWidth = parseInt(anim.querySelector('FrameWidth')?.textContent || '0');
+                const frameHeight = parseInt(anim.querySelector('FrameHeight')?.textContent || '0');
+                const durations = Array.from(anim.querySelectorAll('Duration')).map(d =>
+                    parseInt(d.textContent || '0'),
                 );
-                const frameHeight = parseInt(
-                    anim.querySelector('FrameHeight')?.textContent || '0',
-                );
-                const durations = Array.from(
-                    anim.querySelectorAll('Duration'),
-                ).map(d => parseInt(d.textContent || '0'));
 
                 animData[name] = {
                     frameWidth,
                     frameHeight,
                     durations,
                     rushFrame:
-                        parseInt(
-                            anim.querySelector('RushFrame')?.textContent || '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('RushFrame')?.textContent || '0') || undefined,
                     hitFrame:
-                        parseInt(
-                            anim.querySelector('HitFrame')?.textContent || '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('HitFrame')?.textContent || '0') || undefined,
                     returnFrame:
-                        parseInt(
-                            anim.querySelector('ReturnFrame')?.textContent ||
-                                '0',
-                        ) || undefined,
+                        parseInt(anim.querySelector('ReturnFrame')?.textContent || '0') ||
+                        undefined,
                     // Include available_directions from manifest if present
-                    available_directions:
-                        variant.animations[name]?.available_directions,
+                    available_directions: variant.animations[name]?.available_directions,
                 };
             } else {
                 animData[name] = { copyOf: copyOf.textContent };
@@ -276,39 +254,28 @@ export class PokemonSpriteManager {
         Object.entries(animData).forEach(([animName, data]: [string, any]) => {
             if (data.copyOf) return;
 
-            const shouldLoop =
-                animName === '' || /idle|sleep|breathe/i.test(animName);
+            const shouldLoop = animName === '' || /idle|sleep|breathe/i.test(animName);
 
             // Use available_directions from manifest if present
             const availableDirections =
-                variant.animations[animName]?.available_directions ||
-                directions;
+                variant.animations[animName]?.available_directions || directions;
             const directionIndices = availableDirections
                 .map(dir => directions.indexOf(dir))
                 .filter(idx => idx >= 0);
 
             directionIndices.forEach(dirIndex => {
                 const direction = directions[dirIndex];
-                const animKey = this.getAnimationKey(
-                    animName,
-                    direction,
-                    variantId,
-                );
+                const animKey = this.getAnimationKey(animName, direction, variantId);
                 const atlasKey = this.getAnimKey(animName, variantId);
 
                 if (this.scene.textures.exists(atlasKey)) {
-                    const frames = this.scene.anims.generateFrameNames(
-                        atlasKey,
-                        {
-                            prefix: `${animName}-Anim_${dirIndex
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
+                    const frames = this.scene.anims.generateFrameNames(atlasKey, {
+                        prefix: `${animName}-Anim_${dirIndex.toString().padStart(3, '0')}_`,
+                        start: 0,
+                        end: data.durations.length - 1,
+                        zeroPad: 3,
+                        suffix: '.png',
+                    });
 
                     if (!this.scene.anims.exists(animKey)) {
                         this.scene.anims.create({
@@ -325,26 +292,17 @@ export class PokemonSpriteManager {
                 }
 
                 // Create shadow animation
-                const shadowKey = this.getShadowAnimationKey(
-                    animName,
-                    direction,
-                    variantId,
-                );
+                const shadowKey = this.getShadowAnimationKey(animName, direction, variantId);
                 const shadowAtlasKey = this.getShadowKey(animName, variantId);
 
                 if (this.scene.textures.exists(shadowAtlasKey)) {
-                    const shadowFrames = this.scene.anims.generateFrameNames(
-                        shadowAtlasKey,
-                        {
-                            prefix: `${animName}-Shadow_${dirIndex
-                                .toString()
-                                .padStart(3, '0')}_`,
-                            start: 0,
-                            end: data.durations.length - 1,
-                            zeroPad: 3,
-                            suffix: '.png',
-                        },
-                    );
+                    const shadowFrames = this.scene.anims.generateFrameNames(shadowAtlasKey, {
+                        prefix: `${animName}-Shadow_${dirIndex.toString().padStart(3, '0')}_`,
+                        start: 0,
+                        end: data.durations.length - 1,
+                        zeroPad: 3,
+                        suffix: '.png',
+                    });
 
                     if (!this.scene.anims.exists(shadowKey)) {
                         this.scene.anims.create({
@@ -393,20 +351,12 @@ export class PokemonSpriteManager {
         this.onVariantChangeCallbacks.forEach(cb => cb(this.currentVariant));
     }
 
-    getAnimationKey(
-        animName: string,
-        direction: string,
-        variantId?: string,
-    ): string {
+    getAnimationKey(animName: string, direction: string, variantId?: string): string {
         const variant = variantId || this.currentVariant;
         return `${this.pokemonId}_${variant}_${animName}_${direction}`;
     }
 
-    getShadowAnimationKey(
-        animName: string,
-        direction: string,
-        variantId?: string,
-    ): string {
+    getShadowAnimationKey(animName: string, direction: string, variantId?: string): string {
         const variant = variantId || this.currentVariant;
         return `${this.pokemonId}_${variant}_${animName}_shadow_${direction}`;
     }

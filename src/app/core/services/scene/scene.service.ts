@@ -1,14 +1,14 @@
-import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { Scene } from 'phaser';
+import type { OnDestroy } from '@angular/core';
+import { Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
+import type { Scene } from 'phaser';
 
 @Injectable({
     providedIn: 'root',
 })
 export class SceneService implements OnDestroy {
-    private readonly scene$$ = new BehaviorSubject<Scene | undefined>(
-        undefined,
-    );
+    private readonly scene$$ = new BehaviorSubject<Scene | undefined>(undefined);
 
     constructor() {}
 

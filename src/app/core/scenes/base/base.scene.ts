@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { inject } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
-import { Scenes } from '../../../shared/enums/scenes';
+import type { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 
 export class BaseScene extends Scene {
@@ -28,11 +28,7 @@ export class BaseScene extends Scene {
     init(data?: object): void {
         this.logger.info('INIT', data);
         this.sceneService.setCurrentScene(this);
-        this.events.on(
-            Phaser.Scenes.Events.SHUTDOWN,
-            this.handleShutdown,
-            this,
-        );
+        this.events.on(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
         this.onInit(data);
     }
@@ -66,11 +62,7 @@ export class BaseScene extends Scene {
         this.cleanupScene();
         this.shutdown$.next();
         this.onShutdown();
-        this.events.off(
-            Phaser.Scenes.Events.SHUTDOWN,
-            this.handleShutdown,
-            this,
-        );
+        this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.off(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
     }
 
@@ -98,10 +90,7 @@ export class BaseScene extends Scene {
         let targetScene = this.scene.get(key);
         if (!targetScene) {
             // Create the scene instance.
-            targetScene = this.injectableService.createInjectableClass(
-                SceneClass,
-                args,
-            );
+            targetScene = this.injectableService.createInjectableClass(SceneClass, args);
             this.scene.add(key, targetScene);
 
             // Return a promise that resolves on the next update tick
@@ -118,10 +107,10 @@ export class BaseScene extends Scene {
     }
 
     // Protected methods for child scenes - updated to match parent signatures
-    protected onInit(data?: object): void {}
+    protected onInit(_data?: object): void {}
     protected onPreload(): void {}
-    protected onCreate(data?: object): void {}
-    protected onUpdate(time: number, delta: number): void {}
+    protected onCreate(_data?: object): void {}
+    protected onUpdate(_time: number, _delta: number): void {}
     protected onShutdown(): void {}
     protected onDestroy(): void {}
 }

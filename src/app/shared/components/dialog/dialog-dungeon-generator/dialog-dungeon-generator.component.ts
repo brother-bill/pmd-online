@@ -1,12 +1,10 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    Inject,
-    OnInit,
-} from '@angular/core';
+import type { OnInit } from '@angular/core';
+import { inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { DungeonGenerator } from '../../../lib/dungeon/dungeon-generator/dungeon-generator';
 import {
     GenerationStepLevel,
@@ -16,10 +14,7 @@ import {
 } from '../../../lib/dungeon-mystery';
 import { AppEvents, EventBus } from '../../../events';
 import { BehaviorSubject } from 'rxjs';
-import {
-    DungeonGenerationResult,
-    GenerationStep,
-} from '../../../types/dungeon-generation';
+import type { DungeonGenerationResult, GenerationStep } from '../../../types/dungeon-generation';
 
 interface Theme {
     background: string;
@@ -68,6 +63,9 @@ export interface DialogDungeonGeneratorData {
     styleUrls: ['./dialog-dungeon-generator.component.scss'],
 })
 export class DialogDungeonGeneratorComponent implements OnInit {
+    private dialogRef = inject(DialogRef);
+    data = inject<DialogDungeonGeneratorData>(DIALOG_DATA);
+
     showCellBoundary = true;
     showEntities = true;
     cellSize = 1.75;
@@ -130,29 +128,19 @@ export class DialogDungeonGeneratorComponent implements OnInit {
     }
     loading$ = new BehaviorSubject(true);
 
-    constructor(
-        private dialogRef: DialogRef,
-        @Inject(DIALOG_DATA) public data: DialogDungeonGeneratorData,
-    ) {
-        // todo-bt
-    }
-
     ngOnInit() {
         // Don't delay the dialog from opening when running long synchronous tasks
         setTimeout(() => {
             // todo-bt explore other option than structuredClone
             this.dungeonResult = structuredClone(this.data.dungeon);
-            this.currentMapIndex =
-                this.dungeonResult.generationSteps.length - 1;
+            this.currentMapIndex = this.dungeonResult.generationSteps.length - 1;
             this.updateDisplay();
             this.loading$.next(false);
         });
     }
 
     getEventText(event: GenerationStep): string {
-        if (
-            event.generation_step_level === GenerationStepLevel.GEN_STEP_MINOR
-        ) {
+        if (event.generation_step_level === GenerationStepLevel.GEN_STEP_MINOR) {
             switch (event.generation_type) {
                 case MinorGenerationType.GEN_TYPE_CREATE_ROOM:
                     return 'Create Room';
@@ -304,9 +292,7 @@ export class DialogDungeonGeneratorComponent implements OnInit {
                 }
                 if (tile.spawn_or_visibility_flags.f_stairs) {
                     tileColor =
-                        x ==
-                            step.dungeon_generation_info
-                                .hidden_stairs_spawn_x &&
+                        x == step.dungeon_generation_info.hidden_stairs_spawn_x &&
                         y == step.dungeon_generation_info.hidden_stairs_spawn_y
                             ? this.theme.dungeon.hidden_stairs
                             : this.theme.dungeon.stairs;

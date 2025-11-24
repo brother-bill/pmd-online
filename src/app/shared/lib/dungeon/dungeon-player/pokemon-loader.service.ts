@@ -1,6 +1,7 @@
 // pokemon-loader.service.ts
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { AssetService } from '../../../../core/services/asset.service';
 
@@ -16,12 +17,10 @@ interface LoadedPokemon {
     providedIn: 'root',
 })
 export class PokemonLoaderService {
-    private loadedPokemon = new Map<string, LoadedPokemon>();
-    private loadingState$ = new BehaviorSubject<Map<string, LoadedPokemon>>(
-        new Map(),
-    );
+    private assetService = inject(AssetService);
 
-    constructor(private assetService: AssetService) {}
+    private loadedPokemon = new Map<string, LoadedPokemon>();
+    private loadingState$ = new BehaviorSubject<Map<string, LoadedPokemon>>(new Map());
 
     /**
      * Get loading state as observable
@@ -35,9 +34,7 @@ export class PokemonLoaderService {
      */
     async checkPokemonExists(pokemonId: string): Promise<boolean> {
         const paddedId = pokemonId.padStart(4, '0');
-        const manifestUrl = this.assetService.getAssetUrl(
-            `sprites/${paddedId}/manifest.json`,
-        );
+        const manifestUrl = this.assetService.getAssetUrl(`sprites/${paddedId}/manifest.json`);
 
         try {
             const response = await fetch(manifestUrl, { method: 'HEAD' });
@@ -91,13 +88,7 @@ export class PokemonLoaderService {
             return manager;
         } catch (error) {
             console.error(`Failed to load Pokemon ${paddedId}:`, error);
-            this.updateLoadState(
-                paddedId,
-                pokemonName,
-                'error',
-                undefined,
-                String(error),
-            );
+            this.updateLoadState(paddedId, pokemonName, 'error', undefined, String(error));
             return undefined;
         }
     }
@@ -107,7 +98,7 @@ export class PokemonLoaderService {
      */
     async preloadInitialPokemon(
         scene: Phaser.Scene,
-        pokemonList: Array<{ id: string; name: string }>,
+        pokemonList: { id: string; name: string }[],
     ): Promise<void> {
         const promises = pokemonList.map(pokemon =>
             this.loadPokemon(scene, pokemon.id, pokemon.name),

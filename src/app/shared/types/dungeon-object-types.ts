@@ -20,7 +20,7 @@ export interface ObjectConfig {
 }
 
 // Example configurations for our known object types
-export const OBJECT_CONFIGS: { [key: string]: ObjectConfig } = {
+export const OBJECT_CONFIGS: Record<string, ObjectConfig> = {
     stairs_down: {
         name: 'Stairs Down',
         frameType: ObjectFrameType.Single,

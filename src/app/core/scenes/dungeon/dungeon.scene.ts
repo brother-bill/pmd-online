@@ -1,4 +1,4 @@
-import { GameObjects } from 'phaser';
+import type { GameObjects } from 'phaser';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { DungeonGenerator } from '../../../shared/lib/dungeon/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../../../shared/lib/dungeon/dungeon-debugger';
@@ -15,14 +15,11 @@ import { inject } from '@angular/core';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { BaseScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
-import { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
+import type { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
 import { AssetService } from '../../services/asset.service';
 import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import {
-    allPokemonList,
-    availablePokemon,
-} from '../../../shared/config/pokemon.config';
+import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
@@ -42,7 +39,7 @@ export class DungeonScene extends BaseScene {
     private dungeonGenerationResult!: DungeonGenerationResult;
     private dungeonRenderer!: SimpleDungeonRenderer;
     private player?: DungeonPlayer;
-    private pokemonManagers: Map<string, PokemonSpriteManager> = new Map();
+    private pokemonManagers = new Map<string, PokemonSpriteManager>();
     private currentPokemonId = '0000'; // Debug pokemon
 
     private particleLoader = inject(ParticleLoaderService);
@@ -56,10 +53,7 @@ export class DungeonScene extends BaseScene {
 
     override async onPreload() {
         // 1) queue items/objects first
-        this.itemManager = this.injectableService.createInjectableClass(
-            DungeonItemManager,
-            [this],
-        );
+        this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
         this.itemManager.preloadItemTextures();
         this.particleLoader.preloadManifest(this);
         this.load.image(
@@ -101,9 +95,7 @@ export class DungeonScene extends BaseScene {
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
         let activeManager = this.pokemonManagers.get(this.currentPokemonId);
         if (!activeManager) {
-            const initial = availablePokemon.find(
-                p => p.id === this.currentPokemonId,
-            )!;
+            const initial = availablePokemon.find(p => p.id === this.currentPokemonId)!;
             activeManager = await this.pokemonLoader.loadPokemon(
                 this,
                 this.currentPokemonId,
@@ -160,9 +152,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonGenerationResult = data.dungeon;
             const steps = data.dungeon.generationSteps;
             const lastStep = this.last(steps)!;
-            this.dungeonRenderer?.renderTiles(
-                lastStep?.dungeon_data.list_tiles || [],
-            );
+            this.dungeonRenderer?.renderTiles(lastStep?.dungeon_data.list_tiles || []);
         });
 
         EventBus.on(AppEvents.POKEMON_CHANGED, async data => {
@@ -174,21 +164,15 @@ export class DungeonScene extends BaseScene {
         });
 
         // NEW: dungeon switch requests from dialog
-        EventBus.on(
-            AppEvents.DUNGEON_CHANGED,
-            async (data: { mapName: string }) => {
-                if (!data?.mapName || data.mapName === this.currentMapName)
-                    return;
-                await this.switchDungeon(data.mapName);
-            },
-        );
+        EventBus.on(AppEvents.DUNGEON_CHANGED, async (data: { mapName: string }) => {
+            if (!data?.mapName || data.mapName === this.currentMapName) return;
+            await this.switchDungeon(data.mapName);
+        });
 
         EventBus.on(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
             if (data.direction)
-                (this.player as any).animationDriver?.setDirection?.(
-                    data.direction,
-                );
+                (this.player as any).animationDriver?.setDirection?.(data.direction);
             this.player.useMove(data.animationName);
         });
 
@@ -216,25 +200,12 @@ export class DungeonScene extends BaseScene {
 
                 switch (data.mode) {
                     case 'once':
-                        await this.particleLoader.playOnceAt(
-                            this,
-                            data.key,
-                            pos.x,
-                            pos.y,
-                            dir,
-                        );
+                        await this.particleLoader.playOnceAt(this, data.key, pos.x, pos.y, dir);
                         break;
 
                     case 'for': {
                         const ms = Math.max(0, data.durationMs ?? 2000);
-                        await this.particleLoader.playForAt(
-                            this,
-                            data.key,
-                            pos.x,
-                            pos.y,
-                            ms,
-                            dir,
-                        );
+                        await this.particleLoader.playForAt(this, data.key, pos.x, pos.y, ms, dir);
                         break;
                     }
 
@@ -262,13 +233,7 @@ export class DungeonScene extends BaseScene {
 
                     default:
                         // legacy: loop until manually stopped
-                        await this.particleLoader.playAt(
-                            this,
-                            data.key,
-                            pos.x,
-                            pos.y,
-                            dir,
-                        );
+                        await this.particleLoader.playAt(this, data.key, pos.x, pos.y, dir);
                         break;
                 }
             },
@@ -344,11 +309,7 @@ export class DungeonScene extends BaseScene {
             const cfg = allPokemonList.find(p => p.id === pokemonId);
             if (!cfg) return;
 
-            newManager = await this.pokemonLoader.loadPokemon(
-                this,
-                cfg.id,
-                cfg.name,
-            );
+            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name);
             if (!newManager) return;
             this.pokemonManagers.set(pokemonId, newManager);
         }
@@ -395,14 +356,12 @@ export class DungeonScene extends BaseScene {
         this.dungeonRenderer.renderTiles(lastStep.dungeon_data.list_tiles);
 
         // Rebuild state + objects
-        this.dungeonState.processGenerationResult(
-            lastStep.dungeon_data.list_tiles,
-        );
+        this.dungeonState.processGenerationResult(lastStep.dungeon_data.list_tiles);
 
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
             this.itemManager.clear();
-            console.log(
+            console.info(
                 '[Items] exists?',
                 Object.values(ITEM_CONFIGS).map(c => ({
                     key: c.texture,
@@ -416,9 +375,7 @@ export class DungeonScene extends BaseScene {
             this.objectManager.clear();
             this.dungeonState
                 .getStairLocations()
-                .forEach(s =>
-                    this.objectManager.placeStairs(s.x, s.y, s.direction),
-                );
+                .forEach(s => this.objectManager.placeStairs(s.x, s.y, s.direction));
         }
 
         this.currentMapName = mapName;
@@ -465,8 +422,7 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
         EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED); // NEW
         // Free textures for current map (optional)
-        if (this.currentMapName)
-            this.dungeonLoader.unload(this, this.currentMapName);
+        if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }
 
     changeScene() {

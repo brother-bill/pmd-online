@@ -6,7 +6,7 @@ import { HubWorldScene } from '../index';
 import { PersonalityQuizScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
-import { MenuOption } from '../../../shared/components/menu/menu-option.model';
+import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { AssetService } from '../../services/asset.service';
 
 export class MainMenuScene extends BaseScene {
@@ -30,9 +30,7 @@ export class MainMenuScene extends BaseScene {
 
         this.load.audio(
             'menuTheme',
-            this.assetService.getAssetUrl(
-                'feature/main-menu/002-TopMenuTheme.mp3',
-            ),
+            this.assetService.getAssetUrl('feature/main-menu/002-TopMenuTheme.mp3'),
         );
     }
 
@@ -54,22 +52,21 @@ export class MainMenuScene extends BaseScene {
                         label: 'Audio',
                         description: 'Change volume, music, and sound effects.',
                         action: () => {
-                            console.log('Audio settings selected');
+                            console.info('Audio settings selected');
                         },
                     },
                     {
                         label: 'Video',
                         description: 'Set resolution, brightness, etc.',
                         action: () => {
-                            console.log('Video settings selected');
+                            console.info('Video settings selected');
                         },
                     },
                     {
                         label: 'Controls',
-                        description:
-                            'Customize key bindings and gamepad layout.',
+                        description: 'Customize key bindings and gamepad layout.',
                         action: () => {
-                            console.log('Control settings selected');
+                            console.info('Control settings selected');
                         },
                     },
                     {
@@ -106,10 +103,7 @@ export class MainMenuScene extends BaseScene {
 
     private async changeScene(): Promise<void> {
         const nextSceneKey = this.userService.hasPokemon()
-            ? await this.addInjectableSceneIfNotExists(
-                  Scenes.HubWorld,
-                  HubWorldScene,
-              )
+            ? await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene)
             : await this.addInjectableSceneIfNotExists(
                   Scenes.PersonalityQuiz,
                   PersonalityQuizScene,

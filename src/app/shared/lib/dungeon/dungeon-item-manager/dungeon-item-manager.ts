@@ -1,6 +1,7 @@
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../../config/dungeon.config';
-import { ItemConfig, ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import type { ItemConfig } from '../../../types/dungeon-item-types';
+import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';
 import { inject } from '@angular/core';
 
@@ -11,22 +12,15 @@ export interface PlacedItem {
 }
 
 export class DungeonItemManager {
-    private items: Map<string, PlacedItem> = new Map();
+    private items = new Map<string, PlacedItem>();
 
     private assetService = inject(AssetService);
 
-    constructor(
-        private scene: Scene,
-        private tileSize: number = DungeonConfig.TILE.TILE_SIZE,
-    ) {}
+    constructor(private scene: Scene, private tileSize: number = DungeonConfig.TILE.TILE_SIZE) {}
 
     preloadItemTextures() {
         Object.values(ITEM_CONFIGS).forEach(config => {
-            console.log(
-                '[Items] queued',
-                config.texture,
-                this.getItemTexturePath(config),
-            );
+            console.log('[Items] queued', config.texture, this.getItemTexturePath(config));
             // Use the class method instead of the standalone function
             const texturePath = this.getItemTexturePath(config);
             this.scene.load.image(config.texture, texturePath);
@@ -78,12 +72,7 @@ export class DungeonItemManager {
         });
     }
 
-    private placeItem(
-        x: number,
-        y: number,
-        itemKey: string,
-        count = 1,
-    ): PlacedItem | null {
+    private placeItem(x: number, y: number, itemKey: string, count = 1): PlacedItem | null {
         const config = ITEM_CONFIGS[itemKey];
         if (!config) {
             console.warn(`No configuration found for item: ${itemKey}`);
@@ -134,7 +123,7 @@ export class DungeonItemManager {
         countText.setDepth(item.sprite.depth + 1);
     }
 
-    private addFloatAnimation(sprite: Phaser.GameObjects.Sprite) {
+    private addFloatAnimation(_sprite: Phaser.GameObjects.Sprite) {
         // this.scene.tweens.add({
         //     targets: sprite,
         //     y: sprite.y - 2,
