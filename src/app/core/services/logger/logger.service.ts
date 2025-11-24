@@ -23,48 +23,40 @@ export class LoggerService {
         useColors: true,
     };
 
-    debug(message: any, ...args: any[]): void {
+    debug(message: unknown, ...args: unknown[]): void {
         // Get the name of the class that called debug()
-        const caller =
-            new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
-            '';
+        const caller = new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ?? '';
         this.log(LogLevel.DEBUG, message, 'color: #9880ff', args, caller);
     }
 
-    info(message: any, ...args: any[]): void {
-        const caller =
-            new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
-            '';
+    info(message: unknown, ...args: unknown[]): void {
+        const caller = new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ?? '';
         this.log(LogLevel.INFO, message, 'color: #45b3e0', args, caller);
     }
 
-    warn(message: any, ...args: any[]): void {
-        const caller =
-            new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
-            '';
+    warn(message: unknown, ...args: unknown[]): void {
+        const caller = new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ?? '';
         this.log(LogLevel.WARN, message, 'color: #e8a318', args, caller);
     }
 
-    error(message: any, ...args: any[]): void {
-        const caller =
-            new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ??
-            '';
+    error(message: unknown, ...args: unknown[]): void {
+        const caller = new Error().stack?.split('\n')[2]?.match(/at\s+(.*?)\s+\(/)?.[1] ?? '';
         this.log(LogLevel.ERROR, message, 'color: #e83018', args, caller);
     }
 
     private log(
         level: LogLevel,
-        message: any,
+        message: unknown,
         color: string,
-        args: any[] = [],
+        args: unknown[] = [],
         caller: string,
     ): void {
         if (level <= this.config.level) {
             // const timestamp = new Date().toISOString();
             if (this.config.useColors) {
-                console.log(`%c[${caller}] ${message}`, color, ...args);
+                console.info(`%c[${caller}] ${message}`, color, ...args);
             } else {
-                console.log(`[${caller}]`, message, ...args);
+                console.info(`[${caller}]`, message, ...args);
             }
         }
     }

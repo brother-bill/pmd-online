@@ -1,10 +1,10 @@
 import * as Constants from './constants';
+import type { MissionSubtype, GenerationType } from './enums';
 import {
     FloorLayout,
     TerrainType,
     DungeonObjectiveType,
     MissionType,
-    MissionSubtype,
     MissionSubtypeOutlaw,
     FloorSize,
     FloorType,
@@ -13,25 +13,16 @@ import {
     SecondaryStructureType,
     HiddenStairsType,
     GenerationStepLevel,
-    GenerationType,
     MajorGenerationType,
     MinorGenerationType,
 } from './enums';
-import {
-    GridCell,
-    Tile,
-    FloorProperties,
-    FloorGenerationStatus,
-    Dungeon,
-    DungeonGenerationInfo,
-} from './key_types';
-import { RoomFlags, StairsReachableFlags } from './minor_types';
+import type { FloorProperties, Dungeon } from './key_types';
+import { GridCell, Tile, FloorGenerationStatus, DungeonGenerationInfo } from './key_types';
+import type { RoomFlags } from './minor_types';
+import { StairsReachableFlags } from './minor_types';
 import { DungeonRandom } from './random';
 import { GenerationConstants, AdvancedGenerationSettings } from './settings';
-import {
-    DungeonTileConfig,
-    PatchDungeonGeneration,
-} from '../../config/dungeon.config';
+import { DungeonTileConfig, PatchDungeonGeneration } from '../../config/dungeon.config';
 
 const patched = PatchDungeonGeneration;
 
@@ -113,8 +104,7 @@ function ResetFloor() {
                 PosIsOutOfBounds(x + 1, y - 1) ||
                 PosIsOutOfBounds(x + 1, y + 1)
             ) {
-                dungeonData.list_tiles[x][y].terrain_flags.f_impassable_wall =
-                    true;
+                dungeonData.list_tiles[x][y].terrain_flags.f_impassable_wall = true;
             }
         }
     }
@@ -291,11 +281,7 @@ function AssignRooms(
                 statusData.num_rooms++;
 
                 // Don't make a room at (x_mid, 1)
-                if (
-                    odd_x !== 0 &&
-                    y === 1 &&
-                    x === Math.floor((grid_size_x - 1) / 2)
-                ) {
+                if (odd_x !== 0 && y === 1 && x === Math.floor((grid_size_x - 1) / 2)) {
                     grid[x][y].is_room = false;
                 }
             } else {
@@ -435,12 +421,10 @@ function CreateRoomsAndAnchors(
                     room_size_y = Math.floor((room_size_x * 3) / 2);
                 }
 
-                const start_x =
-                    dungeonRand.RandInt(range_x - room_size_x) + cur_val_x + 2;
+                const start_x = dungeonRand.RandInt(range_x - room_size_x) + cur_val_x + 2;
                 const end_x = start_x + room_size_x;
 
-                const start_y =
-                    dungeonRand.RandInt(range_y - room_size_y) + cur_val_y + 2;
+                const start_y = dungeonRand.RandInt(range_y - room_size_y) + cur_val_y + 2;
                 const end_y = start_y + room_size_y;
 
                 //Create the room!
@@ -451,20 +435,16 @@ function CreateRoomsAndAnchors(
 
                 for (let room_x = start_x; room_x < end_x; room_x++) {
                     for (let room_y = start_y; room_y < end_y; room_y++) {
-                        dungeonData.list_tiles[room_x][
-                            room_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[room_x][room_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
 
-                        dungeonData.list_tiles[room_x][room_y].room_index =
-                            room_number;
+                        dungeonData.list_tiles[room_x][room_y].room_index = room_number;
                     }
                 }
 
                 //Randomly flag the room for a secondary structure
                 let flag_secondary =
-                    dungeonRand.RandInt(100) <
-                    generationConstants.secondary_structure_flag_chance;
+                    dungeonRand.RandInt(100) < generationConstants.secondary_structure_flag_chance;
                 if (statusData.secondary_structures_budget === 0) {
                     flag_secondary = false;
                 }
@@ -579,10 +559,7 @@ function AssignGridCellConnections(
         }
 
         //Set the connection, then move in that direction
-        if (
-            direction === CardinalDirection.DIR_RIGHT &&
-            !grid[cursor_x + 1][cursor_y].is_invalid
-        ) {
+        if (direction === CardinalDirection.DIR_RIGHT && !grid[cursor_x + 1][cursor_y].is_invalid) {
             grid[cursor_x][cursor_y].connected_to_right = true;
             grid[cursor_x + 1][cursor_y].connected_to_left = true;
 
@@ -674,9 +651,7 @@ function AssignGridCellConnections(
                             //We couldn't find any successful direction, give up.
                             if (!ok) continue;
 
-                            if (
-                                advancedGenerationSettings.fix_dead_end_validation_error
-                            ) {
+                            if (advancedGenerationSettings.fix_dead_end_validation_error) {
                                 if (
                                     direction === CardinalDirection.DIR_RIGHT &&
                                     !grid[x + 1][y].is_invalid
@@ -810,16 +785,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_x !== cur_x) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_x >= turn_x) {
@@ -838,16 +812,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_x !== cur_x || start_y !== cur_y) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_y >= end_y) {
@@ -866,16 +839,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_x !== cur_x || start_y !== cur_y) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_x >= end_x) {
@@ -894,16 +866,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_y !== cur_y) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_y >= turn_y) {
@@ -922,16 +893,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_x !== cur_x || start_y !== cur_y) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_x >= end_x) {
@@ -950,16 +920,15 @@ function CreateHallway(
             counter++;
 
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 //If we find open floor, stop here
                 //The hall has connected up to an existing hall
                 if (start_x !== cur_x || start_y !== cur_y) return;
             } else {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             if (cur_y >= end_y) {
@@ -1021,12 +990,9 @@ function CreateGridCellConnections(
 
                 //Assign the connections
                 grid[x][y].should_connect_to_top = grid[x][y].connected_to_top;
-                grid[x][y].should_connect_to_bottom =
-                    grid[x][y].connected_to_bottom;
-                grid[x][y].should_connect_to_left =
-                    grid[x][y].connected_to_left;
-                grid[x][y].should_connect_to_right =
-                    grid[x][y].connected_to_right;
+                grid[x][y].should_connect_to_bottom = grid[x][y].connected_to_bottom;
+                grid[x][y].should_connect_to_left = grid[x][y].connected_to_left;
+                grid[x][y].should_connect_to_right = grid[x][y].connected_to_right;
             } else {
                 //For invalid cells, assign no connections
 
@@ -1050,14 +1016,8 @@ function CreateGridCellConnections(
                 pt_y = grid[x][y].start_y;
             } else {
                 //Room, pick a random point in the interior of the room
-                pt_x = dungeonRand.RandRange(
-                    grid[x][y].start_x + 1,
-                    grid[x][y].end_x - 1,
-                );
-                pt_y = dungeonRand.RandRange(
-                    grid[x][y].start_y + 1,
-                    grid[x][y].end_y - 1,
-                );
+                pt_x = dungeonRand.RandRange(grid[x][y].start_x + 1, grid[x][y].end_x - 1);
+                pt_y = dungeonRand.RandRange(grid[x][y].start_y + 1, grid[x][y].end_y - 1);
             }
 
             if (grid[x][y].should_connect_to_top) {
@@ -1268,29 +1228,21 @@ function CreateGridCellConnections(
                     grid[x - 1][y].is_room
                 ) {
                     //Merge with the room to the left
-                    src_y = Math.min(
-                        grid[x - 1][y].start_y,
-                        grid[x][y].start_y,
-                    );
+                    src_y = Math.min(grid[x - 1][y].start_y, grid[x][y].start_y);
                     dst_y = Math.max(grid[x - 1][y].end_y, grid[x][y].end_y);
                     src_x = grid[x - 1][y].start_x;
                     dst_x = grid[x][y].end_x;
 
                     //Use the original room's index
                     merge_room_index =
-                        dungeonData.list_tiles[grid[x][y].start_x][
-                            grid[x][y].start_y
-                        ].room_index;
+                        dungeonData.list_tiles[grid[x][y].start_x][grid[x][y].start_y].room_index;
 
                     //Carve out the merged room
                     for (let cur_x = src_x; cur_x < dst_x; cur_x++) {
                         for (let cur_y = src_y; cur_y < dst_y; cur_y++) {
-                            dungeonData.list_tiles[cur_x][
-                                cur_y
-                            ].terrain_flags.terrain_type =
+                            dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_NORMAL;
-                            dungeonData.list_tiles[cur_x][cur_y].room_index =
-                                merge_room_index;
+                            dungeonData.list_tiles[cur_x][cur_y].room_index = merge_room_index;
                         }
                     }
 
@@ -1320,29 +1272,21 @@ function CreateGridCellConnections(
                     grid[x][y - 1].is_room
                 ) {
                     //Merge with the room above
-                    src_x = Math.min(
-                        grid[x][y - 1].start_x,
-                        grid[x][y].start_x,
-                    );
+                    src_x = Math.min(grid[x][y - 1].start_x, grid[x][y].start_x);
                     dst_x = Math.max(grid[x][y - 1].end_x, grid[x][y].end_x);
                     src_y = grid[x][y - 1].start_y;
                     dst_y = grid[x][y].end_y;
 
                     //Use the original room's index
                     merge_room_index =
-                        dungeonData.list_tiles[grid[x][y].start_x][
-                            grid[x][y].start_y
-                        ].room_index;
+                        dungeonData.list_tiles[grid[x][y].start_x][grid[x][y].start_y].room_index;
 
                     //Carve out the merged room
                     for (let cur_x = src_x; cur_x < dst_x; cur_x++) {
                         for (let cur_y = src_y; cur_y < dst_y; cur_y++) {
-                            dungeonData.list_tiles[cur_x][
-                                cur_y
-                            ].terrain_flags.terrain_type =
+                            dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_NORMAL;
-                            dungeonData.list_tiles[cur_x][cur_y].room_index =
-                                merge_room_index;
+                            dungeonData.list_tiles[cur_x][cur_y].room_index = merge_room_index;
                         }
                     }
 
@@ -1372,29 +1316,21 @@ function CreateGridCellConnections(
                     grid[x + 1][y].is_room
                 ) {
                     //Merge with the room to the right
-                    src_y = Math.min(
-                        grid[x + 1][y].start_y,
-                        grid[x][y].start_y,
-                    );
+                    src_y = Math.min(grid[x + 1][y].start_y, grid[x][y].start_y);
                     dst_y = Math.max(grid[x + 1][y].end_y, grid[x][y].end_y);
                     src_x = grid[x][y].start_x;
                     dst_x = grid[x + 1][y].end_x;
 
                     //Use the original room's index
                     merge_room_index =
-                        dungeonData.list_tiles[grid[x][y].start_x][
-                            grid[x][y].start_y
-                        ].room_index;
+                        dungeonData.list_tiles[grid[x][y].start_x][grid[x][y].start_y].room_index;
 
                     //Carve out the merged room
                     for (let cur_x = src_x; cur_x < dst_x; cur_x++) {
                         for (let cur_y = src_y; cur_y < dst_y; cur_y++) {
-                            dungeonData.list_tiles[cur_x][
-                                cur_y
-                            ].terrain_flags.terrain_type =
+                            dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_NORMAL;
-                            dungeonData.list_tiles[cur_x][cur_y].room_index =
-                                merge_room_index;
+                            dungeonData.list_tiles[cur_x][cur_y].room_index = merge_room_index;
                         }
                     }
 
@@ -1424,29 +1360,21 @@ function CreateGridCellConnections(
                     grid[x][y + 1].is_room
                 ) {
                     //Merge with the room below
-                    src_x = Math.min(
-                        grid[x][y + 1].start_x,
-                        grid[x][y].start_x,
-                    );
+                    src_x = Math.min(grid[x][y + 1].start_x, grid[x][y].start_x);
                     dst_x = Math.max(grid[x][y + 1].end_x, grid[x][y].end_x);
                     src_y = grid[x][y].start_y;
                     dst_y = grid[x][y + 1].end_y;
 
                     //Use the original room's index
                     merge_room_index =
-                        dungeonData.list_tiles[grid[x][y].start_x][
-                            grid[x][y].start_y
-                        ].room_index;
+                        dungeonData.list_tiles[grid[x][y].start_x][grid[x][y].start_y].room_index;
 
                     //Carve out the merged room
                     for (let cur_x = src_x; cur_x < dst_x; cur_x++) {
                         for (let cur_y = src_y; cur_y < dst_y; cur_y++) {
-                            dungeonData.list_tiles[cur_x][
-                                cur_y
-                            ].terrain_flags.terrain_type =
+                            dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_NORMAL;
-                            dungeonData.list_tiles[cur_x][cur_y].room_index =
-                                merge_room_index;
+                            dungeonData.list_tiles[cur_x][cur_y].room_index = merge_room_index;
                         }
                     }
 
@@ -1494,30 +1422,20 @@ function EnsureConnectedGrid(
     list_y: number[],
 ) {
     //Flag for OnCompleteGenerationStep to verify if any changes were actually made
-    let was_grid_changed: boolean = false;
+    let was_grid_changed = false;
 
     for (let x = 0; x < grid_size_x; x++) {
         for (let y = 0; y < grid_size_y; y++) {
             //If any of these is true, this cell is fine and we don't need to worry about it
-            if (
-                grid[x][y].is_invalid ||
-                grid[x][y].is_connected ||
-                grid[x][y].has_been_merged
-            )
+            if (grid[x][y].is_invalid || grid[x][y].is_connected || grid[x][y].has_been_merged)
                 continue;
 
             let rnd_x, rnd_y, pt_x, pt_y;
 
             if (grid[x][y].is_room && !grid[x][y].has_secondary_structure) {
                 //Unconnected room
-                rnd_x = dungeonRand.RandRange(
-                    grid[x][y].start_x + 1,
-                    grid[x][y].end_x - 1,
-                );
-                rnd_y = dungeonRand.RandRange(
-                    grid[x][y].start_y + 1,
-                    grid[x][y].end_y - 1,
-                );
+                rnd_x = dungeonRand.RandRange(grid[x][y].start_x + 1, grid[x][y].end_x - 1);
+                rnd_y = dungeonRand.RandRange(grid[x][y].start_y + 1, grid[x][y].end_y - 1);
 
                 if (
                     y > 0 &&
@@ -1725,31 +1643,16 @@ function EnsureConnectedGrid(
             )
                 continue;
 
-            for (
-                let cur_x = grid[x][y].start_x;
-                cur_x < grid[x][y].end_x;
-                cur_x++
-            ) {
-                for (
-                    let cur_y = grid[x][y].start_y;
-                    cur_y < grid[x][y].end_y;
-                    cur_y++
-                ) {
+            for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+                for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
                     //Set it to wall terrain
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].terrain_flags.terrain_type = TerrainType.TERRAIN_WALL;
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                        TerrainType.TERRAIN_WALL;
 
                     //Remove any spawn flags
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_stairs = false;
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_item = false;
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_trap = false;
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_stairs = false;
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_item = false;
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_trap = false;
 
                     //Set room index to 0xFF (not a room)
                     dungeonData.list_tiles[cur_x][cur_y].room_index = 0xff;
@@ -1787,11 +1690,7 @@ function EnsureConnectedGrid(
  *
  * Otherwise, the tile will be a wall.
  */
-function SetTerrainObstacleChecked(
-    tile: Tile,
-    use_secondary_terrain: boolean,
-    room_index: number,
-) {
+function SetTerrainObstacleChecked(tile: Tile, use_secondary_terrain: boolean, room_index: number) {
     if (use_secondary_terrain && tile.room_index === room_index) {
         tile.terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
     } else {
@@ -1863,16 +1762,11 @@ function GenerateMazeLine(
             const pos_y = y0 + offset_y;
 
             //Check that this position is in-bounds
-            if (
-                pos_x >= xmin &&
-                pos_x < xmax &&
-                pos_y >= ymin &&
-                pos_y < ymax
-            ) {
+            if (pos_x >= xmin && pos_x < xmax && pos_y >= ymin && pos_y < ymax) {
                 //Check that this tile is open ground
                 if (
-                    dungeonData.list_tiles[pos_x][pos_y].terrain_flags
-                        .terrain_type === TerrainType.TERRAIN_NORMAL
+                    dungeonData.list_tiles[pos_x][pos_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL
                 ) {
                     //We found open ground, we're done!
                     ok = true;
@@ -1938,18 +1832,13 @@ function GenerateMaze(grid_cell: GridCell, use_secondary_terrain: boolean) {
     grid_cell.is_maze_room = true;
     statusData.has_maze = true;
 
-    const room_index =
-        dungeonData.list_tiles[grid_cell.start_x][grid_cell.start_y].room_index;
+    const room_index = dungeonData.list_tiles[grid_cell.start_x][grid_cell.start_y].room_index;
 
     // Random walks from upper border
-    for (
-        let cur_x = grid_cell.start_x + 1;
-        cur_x < grid_cell.end_x - 1;
-        cur_x += 2
-    ) {
+    for (let cur_x = grid_cell.start_x + 1; cur_x < grid_cell.end_x - 1; cur_x += 2) {
         if (
-            dungeonData.list_tiles[cur_x][grid_cell.start_y - 1].terrain_flags
-                .terrain_type !== TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[cur_x][grid_cell.start_y - 1].terrain_flags.terrain_type !==
+            TerrainType.TERRAIN_NORMAL
         ) {
             GenerateMazeLine(
                 cur_x,
@@ -1965,14 +1854,10 @@ function GenerateMaze(grid_cell: GridCell, use_secondary_terrain: boolean) {
     }
 
     // Random walks from right border
-    for (
-        let cur_y = grid_cell.start_y + 1;
-        cur_y < grid_cell.end_y - 1;
-        cur_y += 2
-    ) {
+    for (let cur_y = grid_cell.start_y + 1; cur_y < grid_cell.end_y - 1; cur_y += 2) {
         if (
-            dungeonData.list_tiles[grid_cell.end_x][cur_y].terrain_flags
-                .terrain_type !== TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[grid_cell.end_x][cur_y].terrain_flags.terrain_type !==
+            TerrainType.TERRAIN_NORMAL
         ) {
             GenerateMazeLine(
                 grid_cell.end_x,
@@ -1988,14 +1873,10 @@ function GenerateMaze(grid_cell: GridCell, use_secondary_terrain: boolean) {
     }
 
     // Random walks from lower border
-    for (
-        let cur_x = grid_cell.start_x + 1;
-        cur_x < grid_cell.end_x - 1;
-        cur_x += 2
-    ) {
+    for (let cur_x = grid_cell.start_x + 1; cur_x < grid_cell.end_x - 1; cur_x += 2) {
         if (
-            dungeonData.list_tiles[cur_x][grid_cell.end_y].terrain_flags
-                .terrain_type !== TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[cur_x][grid_cell.end_y].terrain_flags.terrain_type !==
+            TerrainType.TERRAIN_NORMAL
         ) {
             GenerateMazeLine(
                 cur_x,
@@ -2011,14 +1892,10 @@ function GenerateMaze(grid_cell: GridCell, use_secondary_terrain: boolean) {
     }
 
     // Random walks from left border
-    for (
-        let cur_y = grid_cell.start_y + 1;
-        cur_y < grid_cell.end_y - 1;
-        cur_y += 2
-    ) {
+    for (let cur_y = grid_cell.start_y + 1; cur_y < grid_cell.end_y - 1; cur_y += 2) {
         if (
-            dungeonData.list_tiles[grid_cell.start_x - 1][cur_y].terrain_flags
-                .terrain_type !== TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[grid_cell.start_x - 1][cur_y].terrain_flags.terrain_type !==
+            TerrainType.TERRAIN_NORMAL
         ) {
             GenerateMazeLine(
                 grid_cell.start_x - 1,
@@ -2034,29 +1911,18 @@ function GenerateMaze(grid_cell: GridCell, use_secondary_terrain: boolean) {
     }
 
     // Fill in all the inner tiles with a stride of 2
-    for (
-        let cur_x = grid_cell.start_x + 3;
-        cur_x < grid_cell.end_x - 3;
-        cur_x += 2
-    ) {
-        for (
-            let cur_y = grid_cell.start_y + 3;
-            cur_y < grid_cell.end_y - 3;
-            cur_y += 2
-        ) {
+    for (let cur_x = grid_cell.start_x + 3; cur_x < grid_cell.end_x - 3; cur_x += 2) {
+        for (let cur_y = grid_cell.start_y + 3; cur_y < grid_cell.end_y - 3; cur_y += 2) {
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 if (use_secondary_terrain) {
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].terrain_flags.terrain_type =
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                         TerrainType.TERRAIN_SECONDARY;
                 } else {
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].terrain_flags.terrain_type = TerrainType.TERRAIN_WALL;
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                        TerrainType.TERRAIN_WALL;
                 }
 
                 // More random walks
@@ -2194,17 +2060,13 @@ function GenerateMazeRoom(
  */
 function GetFloorType() {
     if (
-        dungeonData.dungeon_objective ===
-            DungeonObjectiveType.OBJECTIVE_RESCUE &&
+        dungeonData.dungeon_objective === DungeonObjectiveType.OBJECTIVE_RESCUE &&
         dungeonData.floor === dungeonData.rescue_floor
     ) {
         return FloorType.FLOOR_TYPE_RESCUE;
     }
 
-    if (
-        dungeonGenerationInfo.fixed_room_id > 0 &&
-        dungeonGenerationInfo.fixed_room_id <= 0x6e
-    ) {
+    if (dungeonGenerationInfo.fixed_room_id > 0 && dungeonGenerationInfo.fixed_room_id <= 0x6e) {
         //Fixed-floor room
         return FloorType.FLOOR_TYPE_FIXED;
     }
@@ -2337,17 +2199,12 @@ function GenerateKecleonShop(
                     cur_y < statusData.kecleon_shop_max_y - 1;
                     cur_y++
                 ) {
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].terrain_flags.f_in_kecleon_shop = true;
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.f_in_kecleon_shop = true;
 
                     // Restrict monsters and stairs from spawning here
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_monster = false;
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_stairs = false;
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_monster =
+                        false;
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_stairs = false;
 
                     //Ensure the borders are assigned properly
                     if (cur_x <= dungeonData.kecleon_shop_min_x) {
@@ -2369,31 +2226,18 @@ function GenerateKecleonShop(
             }
 
             //Sets an unknown spawn flag for all tiles in the room
-            for (
-                let cur_x = grid[x][y].start_x;
-                cur_x < grid[x][y].end_x;
-                cur_x++
-            ) {
-                for (
-                    let cur_y = grid[x][y].start_y;
-                    cur_y < grid[x][y].end_y;
-                    cur_y++
-                ) {
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].spawn_or_visibility_flags.f_special_tile = true;
+            for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+                for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
+                    dungeonData.list_tiles[cur_x][cur_y].spawn_or_visibility_flags.f_special_tile =
+                        true;
                 }
             }
 
             statusData.kecleon_shop_middle_x = Math.floor(
-                (statusData.kecleon_shop_min_x +
-                    statusData.kecleon_shop_max_x) /
-                    2,
+                (statusData.kecleon_shop_min_x + statusData.kecleon_shop_max_x) / 2,
             );
             statusData.kecleon_shop_middle_y = Math.floor(
-                (statusData.kecleon_shop_min_y +
-                    statusData.kecleon_shop_max_y) /
-                    2,
+                (statusData.kecleon_shop_min_y + statusData.kecleon_shop_max_y) / 2,
             );
 
             OnCompleteGenerationStep(
@@ -2445,20 +2289,15 @@ function IsOutlawMonsterHouseFloor() {
 function FloorHasMissionMonster() {
     if (dungeonData.mission_destination.is_destination_floor) {
         if (
-            dungeonData.mission_destination.mission_type ===
-                MissionType.MISSION_RESCUE_CLIENT ||
-            dungeonData.mission_destination.mission_type ===
-                MissionType.MISSION_RESCUE_TARGET ||
-            dungeonData.mission_destination.mission_type ===
-                MissionType.MISSION_ESCORT_TO_TARGET ||
-            dungeonData.mission_destination.mission_type ===
-                MissionType.MISSION_DELIVER_ITEM ||
+            dungeonData.mission_destination.mission_type === MissionType.MISSION_RESCUE_CLIENT ||
+            dungeonData.mission_destination.mission_type === MissionType.MISSION_RESCUE_TARGET ||
+            dungeonData.mission_destination.mission_type === MissionType.MISSION_ESCORT_TO_TARGET ||
+            dungeonData.mission_destination.mission_type === MissionType.MISSION_DELIVER_ITEM ||
             dungeonData.mission_destination.mission_type ===
                 MissionType.MISSION_SEARCH_FOR_TARGET ||
             dungeonData.mission_destination.mission_type ===
                 MissionType.MISSION_TAKE_ITEM_FROM_OUTLAW ||
-            dungeonData.mission_destination.mission_type ===
-                MissionType.MISSION_ARREST_OUTLAW
+            dungeonData.mission_destination.mission_type === MissionType.MISSION_ARREST_OUTLAW
         ) {
             return true;
         }
@@ -2569,19 +2408,10 @@ function GenerateMonsterHouse(
                     statusData.has_monster_house = true;
                     grid[x][y].is_monster_house = true;
 
-                    for (
-                        let cur_x = grid[x][y].start_x;
-                        cur_x < grid[x][y].end_x;
-                        cur_x++
-                    ) {
-                        for (
-                            let cur_y = grid[x][y].start_y;
-                            cur_y < grid[x][y].end_y;
-                            cur_y++
-                        ) {
-                            dungeonData.list_tiles[cur_x][
-                                cur_y
-                            ].terrain_flags.f_in_monster_house = true;
+                    for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+                        for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
+                            dungeonData.list_tiles[cur_x][cur_y].terrain_flags.f_in_monster_house =
+                                true;
 
                             dungeonGenerationInfo.monster_house_room =
                                 dungeonData.list_tiles[cur_x][cur_y].room_index;
@@ -2640,7 +2470,7 @@ function GenerateExtraHallways(
     num_extra_hallways: number,
 ) {
     //Flag for OnCompletedGenerationStep to verify if an extra hallway was added to the floor
-    let added_extra_hallway: boolean = false;
+    let added_extra_hallway = false;
 
     for (let i = 0; i < num_extra_hallways; i++) {
         //Select a random grid cell
@@ -2691,9 +2521,7 @@ function GenerateExtraHallways(
         //Walk in the random direction until out of the room
         let continue_walk = true;
         while (continue_walk) {
-            if (
-                dungeonData.list_tiles[cur_x][cur_y].room_index === room_index
-            ) {
+            if (dungeonData.list_tiles[cur_x][cur_y].room_index === room_index) {
                 //LIST_DIRECTIONS gives us the proper (x,y) offset to move one tile
                 //in the given direction.
                 cur_x += Constants.LIST_DIRECTIONS[direction * 4];
@@ -2707,8 +2535,8 @@ function GenerateExtraHallways(
         continue_walk = true;
         while (continue_walk) {
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             ) {
                 cur_x += Constants.LIST_DIRECTIONS[direction * 4];
                 cur_y += Constants.LIST_DIRECTIONS[direction * 4 + 2];
@@ -2746,8 +2574,8 @@ function GenerateExtraHallways(
         check_x = cur_x + Constants.LIST_DIRECTIONS[check_direction * 4];
         check_y = cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
         if (
-            dungeonData.list_tiles[check_x][check_y].terrain_flags
-                .terrain_type === TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[check_x][check_y].terrain_flags.terrain_type ===
+            TerrainType.TERRAIN_NORMAL
         )
             continue;
 
@@ -2756,14 +2584,14 @@ function GenerateExtraHallways(
         check_x = cur_x + Constants.LIST_DIRECTIONS[check_direction * 4];
         check_y = cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
         if (
-            dungeonData.list_tiles[check_x][check_y].terrain_flags
-                .terrain_type === TerrainType.TERRAIN_NORMAL
+            dungeonData.list_tiles[check_x][check_y].terrain_flags.terrain_type ===
+            TerrainType.TERRAIN_NORMAL
         )
             continue;
 
         //Number of steps to walk in one direction before turning
         let steps = dungeonRand.RandInt(3) + 3;
-        // eslint-disable-next-line no-constant-condition
+
         while (true) {
             //Check for stopping conditions:
             // - Out of bounds or on the 1-tile border of impassable walls
@@ -2773,62 +2601,58 @@ function GenerateExtraHallways(
 
             if (cur_x <= 1 || cur_y <= 1 || cur_x >= 55 || cur_y >= 31) break;
             if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             )
                 break;
-            if (
-                dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                    .f_impassable_wall
-            )
-                break;
+            if (dungeonData.list_tiles[cur_x][cur_y].terrain_flags.f_impassable_wall) break;
 
             let will_not_make_square = true;
 
             //Check Bottom to Right
             if (
-                dungeonData.list_tiles[cur_x + 1][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x + 1][cur_y + 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x][cur_y + 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x + 1][cur_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x + 1][cur_y + 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x][cur_y + 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL
             ) {
                 will_not_make_square = false;
             }
 
             //Check Top to Right
             if (
-                dungeonData.list_tiles[cur_x + 1][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x + 1][cur_y - 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x][cur_y - 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x + 1][cur_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x + 1][cur_y - 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x][cur_y - 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL
             ) {
                 will_not_make_square = false;
             }
 
             //Check Bottom to Left
             if (
-                dungeonData.list_tiles[cur_x - 1][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x - 1][cur_y + 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x][cur_y + 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x - 1][cur_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x - 1][cur_y + 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x][cur_y + 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL
             ) {
                 will_not_make_square = false;
             }
 
             //Check Top to Left
             if (
-                dungeonData.list_tiles[cur_x - 1][cur_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x - 1][cur_y - 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[cur_x][cur_y - 1].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[cur_x - 1][cur_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x - 1][cur_y - 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[cur_x][cur_y - 1].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL
             ) {
                 will_not_make_square = false;
             }
@@ -2836,30 +2660,27 @@ function GenerateExtraHallways(
             //If true, make the tile open, it will not produce a 2x2 opening
             //If false, it will abort from neighbor checks so we don't break here
             if (will_not_make_square) {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
             }
 
             //Make sure the direction 90 degrees counterclockwise isn't an open tile
             check_direction = (direction + 2) % 8;
             check_x = cur_x + Constants.LIST_DIRECTIONS[check_direction * 4];
-            check_y =
-                cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
+            check_y = cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
             if (
-                dungeonData.list_tiles[check_x][check_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[check_x][check_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             )
                 break;
 
             //Do the same for 90 degrees clockwise (or 270 counterclockwise) and make sure it's not an open tile
             check_direction = (direction + 6) % 8;
             check_x = cur_x + Constants.LIST_DIRECTIONS[check_direction * 4];
-            check_y =
-                cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
+            check_y = cur_y + Constants.LIST_DIRECTIONS[check_direction * 4 + 2];
             if (
-                dungeonData.list_tiles[check_x][check_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL
+                dungeonData.list_tiles[check_x][check_y].terrain_flags.terrain_type ===
+                TerrainType.TERRAIN_NORMAL
             )
                 break;
 
@@ -2928,13 +2749,9 @@ function GenerateExtraHallways(
  * We pick a random corner, derive our direction from the movement being used, then seek up to 10 tiles for one to replace.
  * We avoid getting too close to hallways and ensure our cardinal neighbor tiles match what we expect for open terrain.
  */
-function GenerateRoomImperfections(
-    grid: GridCell[][],
-    grid_size_x: number,
-    grid_size_y: number,
-) {
+function GenerateRoomImperfections(grid: GridCell[][], grid_size_x: number, grid_size_y: number) {
     //Flag for OnCompleteGenerationStep to verify if any imperfections were actually added
-    let added_room_imperfections: boolean = false;
+    let added_room_imperfections = false;
 
     for (let x = 0; x < grid_size_x; x++) {
         for (let y = 0; y < grid_size_y; y++) {
@@ -2960,19 +2777,13 @@ function GenerateRoomImperfections(
 
             //Roll for imperfections
             //By default, is a 40% chance that the room will still have imperfections
-            if (
-                dungeonRand.RandInt(100) <
-                generationConstants.no_imperfections_chance
-            )
-                continue;
+            if (dungeonRand.RandInt(100) < generationConstants.no_imperfections_chance) continue;
 
             //Flag for OnCompleteGenerationStep to verify if any imperfections were actually added (to this room specifically)
-            let added_imperfections_to_this_room: boolean = false;
+            let added_imperfections_to_this_room = false;
 
             let length =
-                grid[x][y].end_x -
-                grid[x][y].start_x +
-                (grid[x][y].end_y - grid[x][y].start_y);
+                grid[x][y].end_x - grid[x][y].start_x + (grid[x][y].end_y - grid[x][y].start_y);
 
             length = Math.max(Math.floor(length / 4), 1);
 
@@ -3053,47 +2864,31 @@ function GenerateRoomImperfections(
                             break;
 
                         if (
-                            dungeonData.list_tiles[pt_x][pt_y].terrain_flags
-                                .terrain_type === TerrainType.TERRAIN_NORMAL
+                            dungeonData.list_tiles[pt_x][pt_y].terrain_flags.terrain_type ===
+                            TerrainType.TERRAIN_NORMAL
                         ) {
                             //Make sure there aren't any hallways within 2 spaces from the current tile
                             //If there are, skip filling it in
 
                             let direction = DirectionId.DIR_DOWN;
                             while (direction < 8) {
-                                const next_x =
-                                    pt_x +
-                                    Constants.LIST_DIRECTIONS[direction * 4];
-                                const next_y =
-                                    pt_y +
-                                    Constants.LIST_DIRECTIONS[
-                                        direction * 4 + 2
-                                    ];
+                                const next_x = pt_x + Constants.LIST_DIRECTIONS[direction * 4];
+                                const next_y = pt_y + Constants.LIST_DIRECTIONS[direction * 4 + 2];
 
                                 let found = false;
-                                for (
-                                    let offset_x = -1;
-                                    offset_x <= 1;
-                                    offset_x++
-                                ) {
-                                    for (
-                                        let offset_y = -1;
-                                        offset_y <= 1;
-                                        offset_y++
-                                    ) {
+                                for (let offset_x = -1; offset_x <= 1; offset_x++) {
+                                    for (let offset_y = -1; offset_y <= 1; offset_y++) {
                                         //Search for open terrain which is not a part of a room (a hallway)
                                         if (
-                                            dungeonData.list_tiles[
-                                                next_x + offset_x
-                                            ][next_y + offset_y].terrain_flags
-                                                .terrain_type ===
+                                            dungeonData.list_tiles[next_x + offset_x][
+                                                next_y + offset_y
+                                            ].terrain_flags.terrain_type ===
                                             TerrainType.TERRAIN_NORMAL
                                         ) {
                                             if (
-                                                dungeonData.list_tiles[
-                                                    next_x + offset_x
-                                                ][next_y + offset_y]
-                                                    .room_index === 0xff
+                                                dungeonData.list_tiles[next_x + offset_x][
+                                                    next_y + offset_y
+                                                ].room_index === 0xff
                                             ) {
                                                 found = true;
                                                 break;
@@ -3121,23 +2916,15 @@ function GenerateRoomImperfections(
                                 direction = 0;
 
                                 while (direction < 8) {
-                                    const next_x =
-                                        pt_x +
-                                        Constants.LIST_DIRECTIONS[
-                                            direction * 4
-                                        ];
+                                    const next_x = pt_x + Constants.LIST_DIRECTIONS[direction * 4];
                                     const next_y =
-                                        pt_y +
-                                        Constants.LIST_DIRECTIONS[
-                                            direction * 4 + 2
-                                        ];
+                                        pt_y + Constants.LIST_DIRECTIONS[direction * 4 + 2];
 
                                     let is_open: boolean;
 
                                     if (
-                                        dungeonData.list_tiles[next_x][next_y]
-                                            .terrain_flags.terrain_type ===
-                                        TerrainType.TERRAIN_NORMAL
+                                        dungeonData.list_tiles[next_x][next_y].terrain_flags
+                                            .terrain_type === TerrainType.TERRAIN_NORMAL
                                     ) {
                                         is_open = true;
                                     } else {
@@ -3145,8 +2932,7 @@ function GenerateRoomImperfections(
                                     }
 
                                     if (
-                                        Constants
-                                            .CORNER_CARDINAL_NEIGHBOR_EXPECT_OPEN[
+                                        Constants.CORNER_CARDINAL_NEIGHBOR_EXPECT_OPEN[
                                             base + direction
                                         ] !== is_open
                                     )
@@ -3159,9 +2945,7 @@ function GenerateRoomImperfections(
                                 //if direction === 8, the neighbors match what we expect
                                 if (direction === 8) {
                                     //fill in the current open floor tile with a wall
-                                    dungeonData.list_tiles[pt_x][
-                                        pt_y
-                                    ].terrain_flags.terrain_type =
+                                    dungeonData.list_tiles[pt_x][pt_y].terrain_flags.terrain_type =
                                         TerrainType.TERRAIN_WALL;
 
                                     added_room_imperfections = true;
@@ -3203,9 +2987,7 @@ function GenerateRoomImperfections(
 function SetSpawnFlag5(grid_cell: GridCell) {
     for (let x = grid_cell.start_x; x < grid_cell.end_x; x++) {
         for (let y = grid_cell.start_y; y < grid_cell.end_y; y++) {
-            dungeonData.list_tiles[x][
-                y
-            ].spawn_or_visibility_flags.spawn_flags_field_0x5 = true;
+            dungeonData.list_tiles[x][y].spawn_or_visibility_flags.spawn_flags_field_0x5 = true;
         }
     }
 }
@@ -3225,10 +3007,9 @@ function IsNextToHallway(x: number, y: number): boolean {
             if (offset_x !== 0 && offset_y !== 0) continue;
 
             if (
-                dungeonData.list_tiles[x + offset_x][y + offset_y].terrain_flags
-                    .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                dungeonData.list_tiles[x + offset_x][y + offset_y]
-                    .room_index === 0xff
+                dungeonData.list_tiles[x + offset_x][y + offset_y].terrain_flags.terrain_type ===
+                    TerrainType.TERRAIN_NORMAL &&
+                dungeonData.list_tiles[x + offset_x][y + offset_y].room_index === 0xff
             ) {
                 return true;
             }
@@ -3252,13 +3033,9 @@ function IsNextToHallway(x: number, y: number): boolean {
  *
  * If a room doesn't meet the conditions for the secondary structure chosen, it will be left unchanged.
  */
-function GenerateSecondaryStructures(
-    grid: GridCell[][],
-    grid_size_x: number,
-    grid_size_y: number,
-) {
+function GenerateSecondaryStructures(grid: GridCell[][], grid_size_x: number, grid_size_y: number) {
     //Flag for OnCompleteGenerationStep to verify if any secondary structures were generated
-    let generated_secondary_structure: boolean = false;
+    let generated_secondary_structure = false;
 
     for (let y = 0; y < grid_size_y; y++) {
         for (let x = 0; x < grid_size_x; x++) {
@@ -3277,21 +3054,15 @@ function GenerateSecondaryStructures(
             )
                 continue;
 
-            const structure_type: SecondaryStructureType =
-                dungeonRand.RandInt(6); //0 = no secondary structure
+            const structure_type: SecondaryStructureType = dungeonRand.RandInt(6); //0 = no secondary structure
 
             const room_size_x = grid[x][y].end_x - grid[x][y].start_x;
             const room_size_y = grid[x][y].end_y - grid[x][y].start_y;
-            const middle_x = Math.floor(
-                (grid[x][y].end_x + grid[x][y].start_x) / 2,
-            );
-            const middle_y = Math.floor(
-                (grid[x][y].end_y + grid[x][y].start_y) / 2,
-            );
+            const middle_x = Math.floor((grid[x][y].end_x + grid[x][y].start_x) / 2);
+            const middle_y = Math.floor((grid[x][y].end_y + grid[x][y].start_y) / 2);
 
             if (
-                structure_type ===
-                    SecondaryStructureType.SECONDARY_STRUCTURE_MAZE_PLUS_DOT &&
+                structure_type === SecondaryStructureType.SECONDARY_STRUCTURE_MAZE_PLUS_DOT &&
                 statusData.secondary_structures_budget > 0
             ) {
                 statusData.secondary_structures_budget -= 1;
@@ -3304,31 +3075,19 @@ function GenerateSecondaryStructures(
                 } else {
                     if (room_size_x >= 5 && room_size_y >= 5) {
                         //Both dimensions are at least 5, generate a water/lava cross in the center
-                        dungeonData.list_tiles[middle_x][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
-                        dungeonData.list_tiles[middle_x][
-                            middle_y - 1
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y - 1].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
-                        dungeonData.list_tiles[middle_x - 1][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x - 1][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
-                        dungeonData.list_tiles[middle_x + 1][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x + 1][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
-                        dungeonData.list_tiles[middle_x][
-                            middle_y + 1
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y + 1].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                     } else {
                         //Generate a single water/lava spot in the center
-                        dungeonData.list_tiles[middle_x][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                     }
                 }
@@ -3340,8 +3099,7 @@ function GenerateSecondaryStructures(
                 );
                 generated_secondary_structure = true;
             } else if (
-                structure_type ===
-                    SecondaryStructureType.SECONDARY_STRUCTURE_CHECKERBOARD &&
+                structure_type === SecondaryStructureType.SECONDARY_STRUCTURE_CHECKERBOARD &&
                 statusData.secondary_structures_budget > 0
             ) {
                 if (room_size_x % 2 !== 0 && room_size_y % 2 !== 0) {
@@ -3356,8 +3114,7 @@ function GenerateSecondaryStructures(
                         if ((rand_x + rand_y) % 2 !== 0) {
                             dungeonData.list_tiles[grid[x][y].start_x + rand_x][
                                 grid[x][y].start_y + rand_y
-                            ].terrain_flags.terrain_type =
-                                TerrainType.TERRAIN_SECONDARY;
+                            ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         }
                     }
 
@@ -3368,10 +3125,7 @@ function GenerateSecondaryStructures(
                     );
                     generated_secondary_structure = true;
                 }
-            } else if (
-                structure_type ===
-                SecondaryStructureType.SECONDARY_STRUCTURE_POOL
-            ) {
+            } else if (structure_type === SecondaryStructureType.SECONDARY_STRUCTURE_POOL) {
                 if (room_size_x >= 5 && room_size_y >= 5) {
                     //Both dimensions are at least 5, generate a "pool" of water/lava
 
@@ -3409,14 +3163,8 @@ function GenerateSecondaryStructures(
                         }
 
                         for (let cur_x = rand_x1; cur_x <= rand_x2; cur_x++) {
-                            for (
-                                let cur_y = rand_y1;
-                                cur_y <= rand_y2;
-                                cur_y++
-                            ) {
-                                dungeonData.list_tiles[cur_x][
-                                    cur_y
-                                ].terrain_flags.terrain_type =
+                            for (let cur_y = rand_y1; cur_y <= rand_y2; cur_y++) {
+                                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                                     TerrainType.TERRAIN_SECONDARY;
                             }
                         }
@@ -3429,10 +3177,7 @@ function GenerateSecondaryStructures(
                         generated_secondary_structure = true;
                     }
                 }
-            } else if (
-                structure_type ===
-                SecondaryStructureType.SECONDARY_STRUCTURE_ISLAND
-            ) {
+            } else if (structure_type === SecondaryStructureType.SECONDARY_STRUCTURE_ISLAND) {
                 if (room_size_x >= 6 && room_size_y >= 6) {
                     //Both dimensions are at least 6. Generate an "island" with lava, items, and a Warp Tile at the center
                     if (statusData.secondary_structures_budget > 0) {
@@ -3443,92 +3188,75 @@ function GenerateSecondaryStructures(
                         //Water "Moat"
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y - 2
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y - 2
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x - 1][
                             middle_y - 2
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 1][
                             middle_y - 2
                         ].terrain_flags.f_corner_cuttable = true;
-                        dungeonData.list_tiles[middle_x][
-                            middle_y - 2
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y - 2].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x][
                             middle_y - 2
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 2
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 2
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y - 1
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y - 1
                         ].terrain_flags.f_corner_cuttable = true;
-                        dungeonData.list_tiles[middle_x - 2][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x - 2][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y + 1
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 2][
                             middle_y + 1
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x - 1][
                             middle_y + 1
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x - 1][
                             middle_y + 1
                         ].terrain_flags.f_corner_cuttable = true;
-                        dungeonData.list_tiles[middle_x][
-                            middle_y + 1
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x][middle_y + 1].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x][
                             middle_y + 1
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 2
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 2
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 1
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y - 1
                         ].terrain_flags.f_corner_cuttable = true;
-                        dungeonData.list_tiles[middle_x + 1][
-                            middle_y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[middle_x + 1][middle_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y
                         ].terrain_flags.f_corner_cuttable = true;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y + 1
-                        ].terrain_flags.terrain_type =
-                            TerrainType.TERRAIN_SECONDARY;
+                        ].terrain_flags.terrain_type = TerrainType.TERRAIN_SECONDARY;
                         dungeonData.list_tiles[middle_x + 1][
                             middle_y + 1
                         ].terrain_flags.f_corner_cuttable = true;
@@ -3542,8 +3270,7 @@ function GenerateSecondaryStructures(
                         ].spawn_or_visibility_flags.f_special_tile = true;
                         dungeonData.list_tiles[middle_x - 1][
                             middle_y - 1
-                        ].spawn_or_visibility_flags.spawn_flags_field_0x6 =
-                            true;
+                        ].spawn_or_visibility_flags.spawn_flags_field_0x6 = true;
 
                         //Items
                         dungeonData.list_tiles[middle_x][
@@ -3574,8 +3301,7 @@ function GenerateSecondaryStructures(
                     }
                 }
             } else if (
-                structure_type ===
-                    SecondaryStructureType.SECONDARY_STRUCTURE_DIVIDER &&
+                structure_type === SecondaryStructureType.SECONDARY_STRUCTURE_DIVIDER &&
                 statusData.secondary_structures_budget > 0
             ) {
                 //Generate a "split room" with two sides separated by a line of water/lava
@@ -3587,11 +3313,7 @@ function GenerateSecondaryStructures(
                 if (dungeonRand.RandInt(2) === 0) {
                     //Split the room with a horizontal line
 
-                    for (
-                        let i = grid[x][y].start_x;
-                        i < grid[x][y].end_x;
-                        i++
-                    ) {
+                    for (let i = grid[x][y].start_x; i < grid[x][y].end_x; i++) {
                         if (IsNextToHallway(i, middle_y)) {
                             valid = false;
                             break;
@@ -3599,22 +3321,12 @@ function GenerateSecondaryStructures(
                     }
 
                     if (valid) {
-                        for (
-                            let i = grid[x][y].start_x;
-                            i < grid[x][y].end_x;
-                            i++
-                        ) {
-                            dungeonData.list_tiles[i][
-                                middle_y
-                            ].terrain_flags.terrain_type =
+                        for (let i = grid[x][y].start_x; i < grid[x][y].end_x; i++) {
+                            dungeonData.list_tiles[i][middle_y].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_SECONDARY;
                         }
 
-                        for (
-                            let cur_x = grid[x][y].start_x;
-                            cur_x < grid[x][y].end_x;
-                            cur_x++
-                        ) {
+                        for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
                             for (
                                 let cur_y = grid[x][y].start_y;
                                 cur_y < grid[x][y].end_y;
@@ -3622,8 +3334,7 @@ function GenerateSecondaryStructures(
                             ) {
                                 dungeonData.list_tiles[cur_x][
                                     cur_y
-                                ].spawn_or_visibility_flags.spawn_flags_field_0x7 =
-                                    true;
+                                ].spawn_or_visibility_flags.spawn_flags_field_0x7 = true;
                             }
                         }
 
@@ -3637,11 +3348,7 @@ function GenerateSecondaryStructures(
                 } else {
                     //Split the room with a vertical line
 
-                    for (
-                        let i = grid[x][y].start_y;
-                        i < grid[x][y].end_y;
-                        i++
-                    ) {
+                    for (let i = grid[x][y].start_y; i < grid[x][y].end_y; i++) {
                         if (IsNextToHallway(middle_x, i)) {
                             valid = false;
                             break;
@@ -3649,22 +3356,12 @@ function GenerateSecondaryStructures(
                     }
 
                     if (valid) {
-                        for (
-                            let i = grid[x][y].start_y;
-                            i < grid[x][y].end_y;
-                            i++
-                        ) {
-                            dungeonData.list_tiles[middle_x][
-                                i
-                            ].terrain_flags.terrain_type =
+                        for (let i = grid[x][y].start_y; i < grid[x][y].end_y; i++) {
+                            dungeonData.list_tiles[middle_x][i].terrain_flags.terrain_type =
                                 TerrainType.TERRAIN_SECONDARY;
                         }
 
-                        for (
-                            let cur_x = grid[x][y].start_x;
-                            cur_x < grid[x][y].end_x;
-                            cur_x++
-                        ) {
+                        for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
                             for (
                                 let cur_y = grid[x][y].start_y;
                                 cur_y < grid[x][y].end_y;
@@ -3672,8 +3369,7 @@ function GenerateSecondaryStructures(
                             ) {
                                 dungeonData.list_tiles[cur_x][
                                     cur_y
-                                ].spawn_or_visibility_flags.spawn_flags_field_0x7 =
-                                    true;
+                                ].spawn_or_visibility_flags.spawn_flags_field_0x7 = true;
                             }
                         }
 
@@ -3724,62 +3420,21 @@ function GenerateStandardFloor(
 
     AssignRooms(grid, grid_size_x, grid_size_y, floor_props.room_density);
 
-    CreateRoomsAndAnchors(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        floor_props.room_flags,
-    );
+    CreateRoomsAndAnchors(grid, grid_size_x, grid_size_y, list_x, list_y, floor_props.room_flags);
 
     const cursor_x = dungeonRand.RandInt(grid_size_x);
     const cursor_y = dungeonRand.RandInt(grid_size_y);
 
-    AssignGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        cursor_x,
-        cursor_y,
-        floor_props,
-    );
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        false,
-    );
+    AssignGridCellConnections(grid, grid_size_x, grid_size_y, cursor_x, cursor_y, floor_props);
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, false);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateMazeRoom(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.maze_room_chance,
-    );
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateMazeRoom(grid, grid_size_x, grid_size_y, floor_props.maze_room_chance);
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
     GenerateSecondaryStructures(grid, grid_size_x, grid_size_y);
 }
@@ -3804,8 +3459,7 @@ function GenerateOneRoomMonsterHouseFloor() {
 
     for (let x = grid[0][0].start_x; x < grid[0][0].end_x; x++) {
         for (let y = grid[0][0].start_y; y < grid[0][0].end_y; y++) {
-            dungeonData.list_tiles[x][y].terrain_flags.terrain_type =
-                TerrainType.TERRAIN_NORMAL;
+            dungeonData.list_tiles[x][y].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
             dungeonData.list_tiles[x][y].room_index = 0;
         }
     }
@@ -3867,31 +3521,18 @@ function GenerateOuterRingFloor(floor_props: FloorProperties) {
 
                 const room_size_x = dungeonRand.RandRange(5, range_x);
                 const room_size_y = dungeonRand.RandRange(4, range_y);
-                const start_x =
-                    dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 2;
-                const start_y =
-                    dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 2;
+                const start_x = dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 2;
+                const start_y = dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 2;
 
                 grid[x][y].start_x = start_x;
                 grid[x][y].start_y = start_y;
                 grid[x][y].end_x = start_x + room_size_x;
                 grid[x][y].end_y = start_y + room_size_y;
-                for (
-                    let cur_x = grid[x][y].start_x;
-                    cur_x < grid[x][y].end_x;
-                    cur_x++
-                ) {
-                    for (
-                        let cur_y = grid[x][y].start_y;
-                        cur_y < grid[x][y].end_y;
-                        cur_y++
-                    ) {
-                        dungeonData.list_tiles[cur_x][
-                            cur_y
-                        ].terrain_flags.terrain_type =
+                for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+                    for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
+                        dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
-                        dungeonData.list_tiles[cur_x][cur_y].room_index =
-                            cur_room_index;
+                        dungeonData.list_tiles[cur_x][cur_y].room_index = cur_room_index;
                     }
                 }
 
@@ -3903,23 +3544,16 @@ function GenerateOuterRingFloor(floor_props: FloorProperties) {
                 );
             } else {
                 //Hallway Anchor
-                const start_x = dungeonRand.RandRange(
-                    list_x[x] + 1,
-                    list_x[x + 1] - 2,
-                );
-                const start_y = dungeonRand.RandRange(
-                    list_y[y] + 1,
-                    list_y[y + 1] - 2,
-                );
+                const start_x = dungeonRand.RandRange(list_x[x] + 1, list_x[x + 1] - 2);
+                const start_y = dungeonRand.RandRange(list_y[y] + 1, list_y[y + 1] - 2);
 
                 grid[x][y].start_x = start_x;
                 grid[x][y].start_y = start_y;
                 grid[x][y].end_x = start_x + 1;
                 grid[x][y].end_y = start_y + 1;
 
-                dungeonData.list_tiles[start_x][
-                    start_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[start_x][start_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
                 dungeonData.list_tiles[start_x][start_y].room_index = 0xff;
 
                 OnCompleteGenerationStep(
@@ -3971,44 +3605,15 @@ function GenerateOuterRingFloor(floor_props: FloorProperties) {
     const cursor_x = dungeonRand.RandInt(grid_size_x);
     const cursor_y = dungeonRand.RandInt(grid_size_y);
 
-    AssignGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        cursor_x,
-        cursor_y,
-        floor_props,
-    );
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        false,
-    );
+    AssignGridCellConnections(grid, grid_size_x, grid_size_y, cursor_x, cursor_y, floor_props);
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, false);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
 }
 
@@ -4068,31 +3673,18 @@ function GenerateCrossroadsFloor(floor_props: FloorProperties) {
 
                 const room_size_x = dungeonRand.RandRange(5, range_x);
                 const room_size_y = dungeonRand.RandRange(4, range_y);
-                const start_x =
-                    dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 2;
-                const start_y =
-                    dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 2;
+                const start_x = dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 2;
+                const start_y = dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 2;
 
                 grid[x][y].start_x = start_x;
                 grid[x][y].start_y = start_y;
                 grid[x][y].end_x = start_x + room_size_x;
                 grid[x][y].end_y = start_y + room_size_y;
-                for (
-                    let cur_x = grid[x][y].start_x;
-                    cur_x < grid[x][y].end_x;
-                    cur_x++
-                ) {
-                    for (
-                        let cur_y = grid[x][y].start_y;
-                        cur_y < grid[x][y].end_y;
-                        cur_y++
-                    ) {
-                        dungeonData.list_tiles[cur_x][
-                            cur_y
-                        ].terrain_flags.terrain_type =
+                for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+                    for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
+                        dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
-                        dungeonData.list_tiles[cur_x][cur_y].room_index =
-                            cur_room_index;
+                        dungeonData.list_tiles[cur_x][cur_y].room_index = cur_room_index;
                     }
                 }
 
@@ -4104,23 +3696,16 @@ function GenerateCrossroadsFloor(floor_props: FloorProperties) {
                 );
             } else {
                 //Hallway Anchor
-                const start_x = dungeonRand.RandRange(
-                    list_x[x] + 1,
-                    list_x[x + 1] - 2,
-                );
-                const start_y = dungeonRand.RandRange(
-                    list_y[y] + 1,
-                    list_y[y + 1] - 2,
-                );
+                const start_x = dungeonRand.RandRange(list_x[x] + 1, list_x[x + 1] - 2);
+                const start_y = dungeonRand.RandRange(list_y[y] + 1, list_y[y + 1] - 2);
 
                 grid[x][y].start_x = start_x;
                 grid[x][y].start_y = start_y;
                 grid[x][y].end_x = start_x + 1;
                 grid[x][y].end_y = start_y + 1;
 
-                dungeonData.list_tiles[start_x][
-                    start_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[start_x][start_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
                 dungeonData.list_tiles[start_x][start_y].room_index = 0xff;
 
                 OnCompleteGenerationStep(
@@ -4150,35 +3735,13 @@ function GenerateCrossroadsFloor(floor_props: FloorProperties) {
         }
     }
 
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        true,
-    );
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, true);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
 }
 
@@ -4206,31 +3769,19 @@ function GenerateTwoRoomsWithMonsterHouseFloor() {
         const range_y = list_y[y + 1] - list_y[y] - 3;
         const room_size_x = dungeonRand.RandRange(10, range_x);
         const room_size_y = dungeonRand.RandRange(16, range_y);
-        const start_x =
-            dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 1;
-        const start_y =
-            dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 1;
+        const start_x = dungeonRand.RandInt(range_x - room_size_x) + list_x[x] + 1;
+        const start_y = dungeonRand.RandInt(range_y - room_size_y) + list_y[y] + 1;
 
         grid[x][y].start_x = start_x;
         grid[x][y].start_y = start_y;
         grid[x][y].end_x = start_x + room_size_x;
         grid[x][y].end_y = start_y + room_size_y;
 
-        for (
-            let cur_x = grid[x][y].start_x;
-            cur_x < grid[x][y].end_x;
-            cur_x++
-        ) {
-            for (
-                let cur_y = grid[x][y].start_y;
-                cur_y < grid[x][y].end_y;
-                cur_y++
-            ) {
-                dungeonData.list_tiles[cur_x][
-                    cur_y
-                ].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
-                dungeonData.list_tiles[cur_x][cur_y].room_index =
-                    cur_room_index;
+        for (let cur_x = grid[x][y].start_x; cur_x < grid[x][y].end_x; cur_x++) {
+            for (let cur_y = grid[x][y].start_y; cur_y < grid[x][y].end_y; cur_y++) {
+                dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type =
+                    TerrainType.TERRAIN_NORMAL;
+                dungeonData.list_tiles[cur_x][cur_y].room_index = cur_room_index;
             }
         }
 
@@ -4250,14 +3801,7 @@ function GenerateTwoRoomsWithMonsterHouseFloor() {
     grid[0][0].connected_to_right = true;
     grid[1][0].connected_to_left = true;
 
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        false,
-    );
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, false);
     GenerateMonsterHouse(grid, grid_size_x, grid_size_y, 999);
 }
 
@@ -4279,56 +3823,20 @@ function GenerateLineFloor(floor_props: FloorProperties) {
     const grid = InitDungeonGrid(grid_size_x, grid_size_y);
 
     AssignRooms(grid, grid_size_x, grid_size_y, floor_props.room_density);
-    CreateRoomsAndAnchors(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        floor_props.room_flags,
-    );
+    CreateRoomsAndAnchors(grid, grid_size_x, grid_size_y, list_x, list_y, floor_props.room_flags);
 
     const cursor_x = dungeonRand.RandInt(grid_size_x);
     const cursor_y = dungeonRand.RandInt(grid_size_y);
 
-    AssignGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        cursor_x,
-        cursor_y,
-        floor_props,
-    );
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        true,
-    );
+    AssignGridCellConnections(grid, grid_size_x, grid_size_y, cursor_x, cursor_y, floor_props);
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, true);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
 }
 
@@ -4361,14 +3869,7 @@ function GenerateCrossFloor(floor_props: FloorProperties) {
     grid[grid_size_x - 1][0].is_invalid = true;
     grid[grid_size_x - 1][grid_size_y - 1].is_invalid = true;
 
-    CreateRoomsAndAnchors(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        floor_props.room_flags,
-    );
+    CreateRoomsAndAnchors(grid, grid_size_x, grid_size_y, list_x, list_y, floor_props.room_flags);
 
     grid[1][0].connected_to_bottom = true;
     grid[1][1].connected_to_top = true;
@@ -4379,36 +3880,14 @@ function GenerateCrossFloor(floor_props: FloorProperties) {
     grid[1][1].connected_to_right = true;
     grid[2][1].connected_to_left = true;
 
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        true,
-    );
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, true);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
 }
 
@@ -4424,27 +3903,19 @@ function MergeRoomsVertically(
 ) {
     const room_y2 = room_y1 + room_dy;
 
-    const start_x = Math.min(
-        grid[room_x][room_y1].start_x,
-        grid[room_x][room_y2].start_x,
-    );
-    const end_x = Math.max(
-        grid[room_x][room_y1].end_x,
-        grid[room_x][room_y2].end_x,
-    );
+    const start_x = Math.min(grid[room_x][room_y1].start_x, grid[room_x][room_y2].start_x);
+    const end_x = Math.max(grid[room_x][room_y1].end_x, grid[room_x][room_y2].end_x);
     const start_y = grid[room_x][room_y1].start_y;
     const end_y = grid[room_x][room_y2].end_y;
 
     //Carve out the new larger room, retaining the index of the first room
     const room_index =
-        dungeonData.list_tiles[grid[room_x][room_y1].start_x][
-            grid[room_x][room_y1].start_y
-        ].room_index;
+        dungeonData.list_tiles[grid[room_x][room_y1].start_x][grid[room_x][room_y1].start_y]
+            .room_index;
 
     for (let x = start_x; x < end_x; x++) {
         for (let y = start_y; y < end_y; y++) {
-            dungeonData.list_tiles[x][y].terrain_flags.terrain_type =
-                TerrainType.TERRAIN_NORMAL;
+            dungeonData.list_tiles[x][y].terrain_flags.terrain_type = TerrainType.TERRAIN_NORMAL;
             dungeonData.list_tiles[x][y].room_index = room_index;
         }
     }
@@ -4490,14 +3961,7 @@ function GenerateBeetleFloor(floor_props: FloorProperties) {
         }
     }
 
-    CreateRoomsAndAnchors(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        floor_props.room_flags,
-    );
+    CreateRoomsAndAnchors(grid, grid_size_x, grid_size_y, list_x, list_y, floor_props.room_flags);
 
     //Connect rooms in the same row together
     for (let y = 0; y < grid_size_y; y++) {
@@ -4507,14 +3971,7 @@ function GenerateBeetleFloor(floor_props: FloorProperties) {
         grid[2][y].connected_to_left = true;
     }
 
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        true,
-    );
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, true);
 
     //Merge the center column into one large room
     MergeRoomsVertically(1, 0, 1, grid);
@@ -4527,25 +3984,10 @@ function GenerateBeetleFloor(floor_props: FloorProperties) {
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
 }
 
@@ -4581,14 +4023,7 @@ function GenerateOuterRoomsFloor(
         }
     }
 
-    CreateRoomsAndAnchors(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        floor_props.room_flags,
-    );
+    CreateRoomsAndAnchors(grid, grid_size_x, grid_size_y, list_x, list_y, floor_props.room_flags);
 
     if (advancedGenerationSettings.fix_generate_outer_rooms_floor_error) {
         for (let x = 0; x < grid_size_x; x++) {
@@ -4655,42 +4090,15 @@ function GenerateOuterRoomsFloor(
         }
     }
 
-    CreateGridCellConnections(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        list_x,
-        list_y,
-        false,
-    );
+    CreateGridCellConnections(grid, grid_size_x, grid_size_y, list_x, list_y, false);
 
     EnsureConnectedGrid(grid, grid_size_x, grid_size_y, list_x, list_y);
 
-    GenerateMazeRoom(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.maze_room_chance,
-    );
-    GenerateKecleonShop(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.kecleon_shop_chance,
-    );
-    GenerateMonsterHouse(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        statusData.monster_house_chance,
-    );
+    GenerateMazeRoom(grid, grid_size_x, grid_size_y, floor_props.maze_room_chance);
+    GenerateKecleonShop(grid, grid_size_x, grid_size_y, statusData.kecleon_shop_chance);
+    GenerateMonsterHouse(grid, grid_size_x, grid_size_y, statusData.monster_house_chance);
 
-    GenerateExtraHallways(
-        grid,
-        grid_size_x,
-        grid_size_y,
-        floor_props.num_extra_hallways,
-    );
+    GenerateExtraHallways(grid, grid_size_x, grid_size_y, floor_props.num_extra_hallways);
     GenerateRoomImperfections(grid, grid_size_x, grid_size_y);
     GenerateSecondaryStructures(grid, grid_size_x, grid_size_y);
 }
@@ -4715,9 +4123,7 @@ function ResetInnerBoundaryTileRows() {
         dungeonData.list_tiles[x][patchedY] = new Tile(); // todo-bt was 0x1E
 
         if (x === 0 || x === FLOOR_MAX_X - 1) {
-            dungeonData.list_tiles[x][
-                patchedY
-            ].terrain_flags.f_impassable_wall = true;
+            dungeonData.list_tiles[x][patchedY].terrain_flags.f_impassable_wall = true;
         }
     }
 }
@@ -4730,8 +4136,7 @@ function EnsureImpassableTilesAreWalls() {
     for (let x = 0; x < FLOOR_MAX_X; x++) {
         for (let y = 0; y < FLOOR_MAX_Y; y++) {
             if (dungeonData.list_tiles[x][y].terrain_flags.f_impassable_wall) {
-                dungeonData.list_tiles[x][y].terrain_flags.terrain_type =
-                    TerrainType.TERRAIN_WALL;
+                dungeonData.list_tiles[x][y].terrain_flags.terrain_type = TerrainType.TERRAIN_WALL;
             }
         }
     }
@@ -4777,42 +4182,28 @@ function FinalizeJunctions() {
             //Not in a room
             if (dungeonData.list_tiles[x][y].room_index === 0xff) {
                 //Tile to the left is in a room (or anchor), mark junction
-                if (
-                    x > 0 &&
-                    dungeonData.list_tiles[x - 1][y].room_index !== 0xff
-                ) {
-                    dungeonData.list_tiles[x - 1][
-                        y
-                    ].terrain_flags.f_natural_junction = true;
+                if (x > 0 && dungeonData.list_tiles[x - 1][y].room_index !== 0xff) {
+                    dungeonData.list_tiles[x - 1][y].terrain_flags.f_natural_junction = true;
 
                     //If there's any water/lava on the junction tile, remove it
                     if (
-                        dungeonData.list_tiles[x - 1][y].terrain_flags
-                            .terrain_type === TerrainType.TERRAIN_SECONDARY
+                        dungeonData.list_tiles[x - 1][y].terrain_flags.terrain_type ===
+                        TerrainType.TERRAIN_SECONDARY
                     ) {
-                        dungeonData.list_tiles[x - 1][
-                            y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[x - 1][y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
                     }
                 }
                 //Tile above is in a room
-                else if (
-                    y > 0 &&
-                    dungeonData.list_tiles[x][y - 1].room_index !== 0xff
-                ) {
-                    dungeonData.list_tiles[x][
-                        y - 1
-                    ].terrain_flags.f_natural_junction = true;
+                else if (y > 0 && dungeonData.list_tiles[x][y - 1].room_index !== 0xff) {
+                    dungeonData.list_tiles[x][y - 1].terrain_flags.f_natural_junction = true;
 
                     //If there's any water/lava on the junction tile, remove it
                     if (
-                        dungeonData.list_tiles[x][y - 1].terrain_flags
-                            .terrain_type === TerrainType.TERRAIN_SECONDARY
+                        dungeonData.list_tiles[x][y - 1].terrain_flags.terrain_type ===
+                        TerrainType.TERRAIN_SECONDARY
                     ) {
-                        dungeonData.list_tiles[x][
-                            y - 1
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[x][y - 1].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
                     }
                 }
@@ -4821,18 +4212,14 @@ function FinalizeJunctions() {
                     y < FLOOR_MAX_Y - 1 &&
                     dungeonData.list_tiles[x][y + 1].room_index !== 0xff
                 ) {
-                    dungeonData.list_tiles[x][
-                        y + 1
-                    ].terrain_flags.f_natural_junction = true;
+                    dungeonData.list_tiles[x][y + 1].terrain_flags.f_natural_junction = true;
 
                     //If there's any water/lava on the junction tile, remove it
                     if (
-                        dungeonData.list_tiles[x][y + 1].terrain_flags
-                            .terrain_type === TerrainType.TERRAIN_SECONDARY
+                        dungeonData.list_tiles[x][y + 1].terrain_flags.terrain_type ===
+                        TerrainType.TERRAIN_SECONDARY
                     ) {
-                        dungeonData.list_tiles[x][
-                            y + 1
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[x][y + 1].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
                     }
                 }
@@ -4841,18 +4228,14 @@ function FinalizeJunctions() {
                     x < FLOOR_MAX_X - 1 &&
                     dungeonData.list_tiles[x + 1][y].room_index !== 0xff
                 ) {
-                    dungeonData.list_tiles[x + 1][
-                        y
-                    ].terrain_flags.f_natural_junction = true;
+                    dungeonData.list_tiles[x + 1][y].terrain_flags.f_natural_junction = true;
 
                     //If there's any water/lava on the junction tile, remove it
                     if (
-                        dungeonData.list_tiles[x + 1][y].terrain_flags
-                            .terrain_type === TerrainType.TERRAIN_SECONDARY
+                        dungeonData.list_tiles[x + 1][y].terrain_flags.terrain_type ===
+                        TerrainType.TERRAIN_SECONDARY
                     ) {
-                        dungeonData.list_tiles[x + 1][
-                            y
-                        ].terrain_flags.terrain_type =
+                        dungeonData.list_tiles[x + 1][y].terrain_flags.terrain_type =
                             TerrainType.TERRAIN_NORMAL;
                     }
                 }
@@ -4898,12 +4281,8 @@ function SetSecondaryTerrainOnWall(tile: Tile) {
  *
  * The formations will never cut into room tiles, but can pass through to the other side.
  */
-function GenerateSecondaryTerrainFormations(
-    test_flag: boolean,
-    floor_props: FloorProperties,
-) {
-    if (!floor_props.room_flags.f_secondary_terrain_generation || !test_flag)
-        return;
+function GenerateSecondaryTerrainFormations(test_flag: boolean, floor_props: FloorProperties) {
+    if (!floor_props.room_flags.f_secondary_terrain_generation || !test_flag) return;
 
     //Generate 1-3 "river+lake" formations
     const num_to_gen = [1, 1, 1, 2, 2, 2, 3, 3][dungeonRand.RandInt(8)];
@@ -4931,7 +4310,7 @@ function GenerateSecondaryTerrainFormations(
         let done = false;
         while (!done) {
             //
-            let generated_river_tiles: boolean = false;
+            let generated_river_tiles = false;
 
             //Fill in tiles in chunks of size 2-7 before changing the flow direction
             const num_tiles_fill = dungeonRand.RandInt(6) + 2;
@@ -4945,10 +4324,7 @@ function GenerateSecondaryTerrainFormations(
                         tile = DEFAULT_TILE;
                     }
 
-                    if (
-                        tile.terrain_flags.terrain_type ===
-                        TerrainType.TERRAIN_SECONDARY
-                    ) {
+                    if (tile.terrain_flags.terrain_type === TerrainType.TERRAIN_SECONDARY) {
                         done = true;
 
                         if (generated_river_tiles) {
@@ -4962,9 +4338,7 @@ function GenerateSecondaryTerrainFormations(
 
                     if (!PosIsOutOfBounds(pt_x, pt_y)) {
                         //Fill in secondary terrain as we go
-                        SetSecondaryTerrainOnWall(
-                            dungeonData.list_tiles[pt_x][pt_y],
-                        );
+                        SetSecondaryTerrainOnWall(dungeonData.list_tiles[pt_x][pt_y]);
                         generated_river_tiles = true;
                     }
                 }
@@ -5020,10 +4394,8 @@ function GenerateSecondaryTerrainFormations(
                         for (let x = -1; x < 2; x++) {
                             for (let y = -1; y < 2; y++) {
                                 if (
-                                    dungeonData.list_tiles[target_x + x][
-                                        target_y + y
-                                    ].terrain_flags.terrain_type ===
-                                    TerrainType.TERRAIN_SECONDARY
+                                    dungeonData.list_tiles[target_x + x][target_y + y].terrain_flags
+                                        .terrain_type === TerrainType.TERRAIN_SECONDARY
                                 ) {
                                     second_near = true;
                                     break;
@@ -5066,9 +4438,8 @@ function GenerateSecondaryTerrainFormations(
                                     if (x === 0 && y === 0) continue;
 
                                     if (
-                                        dungeonData.list_tiles[target_x + x][
-                                            target_y + y
-                                        ].terrain_flags.terrain_type ===
+                                        dungeonData.list_tiles[target_x + x][target_y + y]
+                                            .terrain_flags.terrain_type ===
                                         TerrainType.TERRAIN_SECONDARY
                                     ) {
                                         num_adjacent += 1;
@@ -5080,9 +4451,7 @@ function GenerateSecondaryTerrainFormations(
                             if (num_adjacent >= 4) {
                                 if (!PosIsOutOfBounds(target_x, target_y)) {
                                     SetSecondaryTerrainOnWall(
-                                        dungeonData.list_tiles[target_x][
-                                            target_y
-                                        ],
+                                        dungeonData.list_tiles[target_x][target_y],
                                     );
                                 }
                             }
@@ -5142,12 +4511,7 @@ function GenerateSecondaryTerrainFormations(
             rnd_x = dungeonRand.RandInt(FLOOR_MAX_X);
             rnd_y = dungeonRand.RandInt(FLOOR_MAX_Y);
 
-            if (
-                rnd_x >= 1 &&
-                rnd_x < FLOOR_MAX_X - 1 &&
-                rnd_y >= 1 &&
-                rnd_y < FLOOR_MAX_Y - 1
-            )
+            if (rnd_x >= 1 && rnd_x < FLOOR_MAX_X - 1 && rnd_y >= 1 && rnd_y < FLOOR_MAX_Y - 1)
                 break;
 
             attempts++;
@@ -5175,12 +4539,7 @@ function GenerateSecondaryTerrainFormations(
             const x = dungeonRand.RandInt(8) + 1;
             const y = dungeonRand.RandInt(8) + 1;
 
-            if (
-                table[x - 1][y] ||
-                table[x + 1][y] ||
-                table[x][y - 1] ||
-                table[x][y + 1]
-            ) {
+            if (table[x - 1][y] || table[x + 1][y] || table[x][y - 1] || table[x][y + 1]) {
                 table[x][y] = true;
             }
         }
@@ -5193,9 +4552,7 @@ function GenerateSecondaryTerrainFormations(
                     //Shift the 0-10 random offset position into +- 5 to center around the lake seed tile
                     if (!PosIsOutOfBounds(rnd_x + x - 5, rnd_y + y - 5)) {
                         SetSecondaryTerrainOnWall(
-                            dungeonData.list_tiles[rnd_x + x - 5][
-                                rnd_y + y - 5
-                            ],
+                            dungeonData.list_tiles[rnd_x + x - 5][rnd_y + y - 5],
                         );
                     } else {
                         SetSecondaryTerrainOnWall(DEFAULT_TILE);
@@ -5237,12 +4594,7 @@ function GenerateSecondaryTerrainFormations(
                     TerrainType.TERRAIN_NORMAL;
             } else {
                 //Revert to wall tiles if they're on the soft/hard borders
-                if (
-                    x <= 1 ||
-                    x >= FLOOR_MAX_X - 1 ||
-                    y <= 1 ||
-                    y >= FLOOR_MAX_Y - 1
-                ) {
+                if (x <= 1 || x >= FLOOR_MAX_X - 1 || y <= 1 || y >= FLOOR_MAX_Y - 1) {
                     dungeonData.list_tiles[x][y].terrain_flags.terrain_type =
                         TerrainType.TERRAIN_WALL;
                 }
@@ -5265,11 +4617,7 @@ function GenerateSecondaryTerrainFormations(
  * If spawning normal stairs and the current floor is a rescue floor, the room
  * with the stairs will be converted into a Monster House.
  */
-function SpawnStairs(
-    x: number,
-    y: number,
-    hidden_stairs_type: HiddenStairsType,
-) {
+function SpawnStairs(x: number, y: number, hidden_stairs_type: HiddenStairsType) {
     dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item = false;
     dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_stairs = true;
 
@@ -5299,14 +4647,11 @@ function SpawnStairs(
         for (let cur_x = 0; cur_x < FLOOR_MAX_X; cur_x++) {
             for (let cur_y = 0; cur_y < FLOOR_MAX_Y; cur_y++) {
                 if (
-                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags
-                        .terrain_type === TerrainType.TERRAIN_NORMAL &&
-                    dungeonData.list_tiles[cur_x][cur_y].room_index ===
-                        room_index
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.terrain_type ===
+                        TerrainType.TERRAIN_NORMAL &&
+                    dungeonData.list_tiles[cur_x][cur_y].room_index === room_index
                 ) {
-                    dungeonData.list_tiles[cur_x][
-                        cur_y
-                    ].terrain_flags.f_in_monster_house = true;
+                    dungeonData.list_tiles[cur_x][cur_y].terrain_flags.f_in_monster_house = true;
                     dungeonGenerationInfo.monster_house_room =
                         dungeonData.list_tiles[x][y].room_index;
                 }
@@ -5356,10 +4701,7 @@ function ShuffleSpawnPositions(spawn_x: number[], spawn_y: number[]) {
  *
  * See below for specific conditions on each type of spawn.
  */
-function SpawnNonEnemies(
-    floor_props: FloorProperties,
-    is_empty_monster_house: boolean,
-) {
+function SpawnNonEnemies(floor_props: FloorProperties, is_empty_monster_house: boolean) {
     //Spawn Stairs
     if (
         dungeonGenerationInfo.stairs_spawn_x === -1 ||
@@ -5383,14 +4725,10 @@ function SpawnNonEnemies(
                     dungeonData.list_tiles[x][y].terrain_flags.terrain_type ===
                         TerrainType.TERRAIN_NORMAL &&
                     dungeonData.list_tiles[x][y].room_index !== 0xff &&
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_in_kecleon_shop &&
-                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                        .f_monster &&
-                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                        .f_special_tile &&
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_natural_junction &&
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
+                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_monster &&
+                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_special_tile &&
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction &&
                     !dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable
                 ) {
                     valid_spawns_x.push(x);
@@ -5408,10 +4746,7 @@ function SpawnNonEnemies(
                 HiddenStairsType.HIDDEN_STAIRS_NONE,
             );
 
-            if (
-                statusData.hidden_stairs_type !==
-                HiddenStairsType.HIDDEN_STAIRS_NONE
-            ) {
+            if (statusData.hidden_stairs_type !== HiddenStairsType.HIDDEN_STAIRS_NONE) {
                 //Spawn hidden stairs, just not where the normal stairs are!
                 valid_spawns_x.splice(stairs_index, 1);
                 valid_spawns_y.splice(stairs_index, 1);
@@ -5419,9 +4754,7 @@ function SpawnNonEnemies(
                 //Only spawn hidden stairs if we're not on the last floor of the dungeon
                 if (dungeonData.floor + 1 < dungeonData.n_floors_plus_one) {
                     dungeonRand.DungeonRngSetSecondary(3);
-                    const hidden_index = dungeonRand.RandInt(
-                        valid_spawns_x.length,
-                    );
+                    const hidden_index = dungeonRand.RandInt(valid_spawns_x.length);
                     SpawnStairs(
                         valid_spawns_x[hidden_index],
                         valid_spawns_y[hidden_index],
@@ -5451,10 +4784,8 @@ function SpawnNonEnemies(
                     TerrainType.TERRAIN_NORMAL &&
                 dungeonData.list_tiles[x][y].room_index !== 0xff &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
-                !dungeonData.list_tiles[x][y].terrain_flags
-                    .f_in_monster_house &&
-                !dungeonData.list_tiles[x][y].terrain_flags
-                    .f_natural_junction &&
+                !dungeonData.list_tiles[x][y].terrain_flags.f_in_monster_house &&
+                !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable
             ) {
                 valid_spawns_x.push(x);
@@ -5467,10 +4798,7 @@ function SpawnNonEnemies(
         let num_items = floor_props.item_density;
         if (num_items !== 0) {
             //Add variation to the item count
-            num_items = Math.max(
-                dungeonRand.RandRange(num_items - 2, num_items + 2),
-                1,
-            );
+            num_items = Math.max(dungeonRand.RandRange(num_items - 2, num_items + 2), 1);
         }
 
         if (dungeonData.guaranteed_item_id !== 0) {
@@ -5497,9 +4825,7 @@ function SpawnNonEnemies(
                 }
 
                 //Spawn an item here
-                dungeonData.list_tiles[pos_x][
-                    pos_y
-                ].spawn_or_visibility_flags.f_item = true;
+                dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_item = true;
             }
 
             OnCompleteGenerationStep(
@@ -5517,8 +4843,7 @@ function SpawnNonEnemies(
         for (let y = 0; y < FLOOR_MAX_Y; y++) {
             //Any wall tile is all buried items need
             if (
-                dungeonData.list_tiles[x][y].terrain_flags.terrain_type ===
-                TerrainType.TERRAIN_WALL
+                dungeonData.list_tiles[x][y].terrain_flags.terrain_type === TerrainType.TERRAIN_WALL
             ) {
                 valid_spawns_x.push(x);
                 valid_spawns_y.push(y);
@@ -5550,9 +4875,7 @@ function SpawnNonEnemies(
                 }
 
                 //Spawn an item here
-                dungeonData.list_tiles[pos_x][
-                    pos_y
-                ].spawn_or_visibility_flags.f_item = true;
+                dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_item = true;
             }
 
             OnCompleteGenerationStep(
@@ -5574,12 +4897,9 @@ function SpawnNonEnemies(
                 // - in a Monster House
                 // - not a junction (near a hallway)
                 if (
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_in_kecleon_shop &&
-                    dungeonData.list_tiles[x][y].terrain_flags
-                        .f_in_monster_house &&
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_natural_junction
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
+                    dungeonData.list_tiles[x][y].terrain_flags.f_in_monster_house &&
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction
                 ) {
                     valid_spawns_x.push(x);
                     valid_spawns_y.push(y);
@@ -5599,12 +4919,8 @@ function SpawnNonEnemies(
         );
 
         //Cap item spawns at 7 (normally)
-        if (
-            num_items >=
-            generationConstants.max_number_monster_house_item_spawns
-        ) {
-            num_items =
-                generationConstants.max_number_monster_house_item_spawns;
+        if (num_items >= generationConstants.max_number_monster_house_item_spawns) {
+            num_items = generationConstants.max_number_monster_house_item_spawns;
         }
 
         //Randomly select among the valid item spawn spots
@@ -5624,17 +4940,12 @@ function SpawnNonEnemies(
             //50/50 chance of spawning an item or a trap
             if (dungeonRand.RandInt(2) === 1) {
                 //Spawn an item
-                dungeonData.list_tiles[pos_x][
-                    pos_y
-                ].spawn_or_visibility_flags.f_item = true;
+                dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_item = true;
             } else if (
                 dungeonData.nonstory_flag ||
-                dungeonData.id >=
-                    generationConstants.first_dungeon_id_allow_monster_house_traps
+                dungeonData.id >= generationConstants.first_dungeon_id_allow_monster_house_traps
             ) {
-                dungeonData.list_tiles[pos_x][
-                    pos_y
-                ].spawn_or_visibility_flags.f_trap = true;
+                dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_trap = true;
             }
         }
 
@@ -5663,10 +4974,8 @@ function SpawnNonEnemies(
                     TerrainType.TERRAIN_NORMAL &&
                 dungeonData.list_tiles[x][y].room_index !== 0xff &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
-                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                    .f_item &&
-                !dungeonData.list_tiles[x][y].terrain_flags
-                    .f_natural_junction &&
+                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item &&
+                !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable
             ) {
                 valid_spawns_x.push(x);
@@ -5702,9 +5011,7 @@ function SpawnNonEnemies(
                 }
 
                 //Spawn a trap here
-                dungeonData.list_tiles[pos_x][
-                    pos_y
-                ].spawn_or_visibility_flags.f_trap = true;
+                dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_trap = true;
             }
 
             OnCompleteGenerationStep(
@@ -5744,23 +5051,17 @@ function SpawnNonEnemies(
                     dungeonData.list_tiles[x][y].terrain_flags.terrain_type ===
                         TerrainType.TERRAIN_NORMAL &&
                     dungeonData.list_tiles[x][y].room_index !== 0xff &&
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_in_kecleon_shop &&
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_natural_junction &&
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
+                    !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction &&
                     !dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable &&
-                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                        .f_item &&
-                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                        .f_monster &&
-                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                        .f_trap
+                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item &&
+                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_monster &&
+                    !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap
                 ) {
                     //Also, on rescue floors the player can't spawn directly on the stairs
                     if (
                         !is_rescue_floor ||
-                        !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                            .f_stairs
+                        !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_stairs
                     ) {
                         valid_spawns_x.push(x);
                         valid_spawns_y.push(y);
@@ -5792,10 +5093,7 @@ function SpawnNonEnemies(
  * NA: 02341470
  * SpawnEnemies - Spawns all enemies, including those in forced monster houses
  */
-function SpawnEnemies(
-    floor_props: FloorProperties,
-    is_empty_monster_house: boolean,
-) {
+function SpawnEnemies(floor_props: FloorProperties, is_empty_monster_house: boolean) {
     let valid_spawns_x = [],
         valid_spawns_y = [];
     let num_enemies: number;
@@ -5831,12 +5129,9 @@ function SpawnEnemies(
                     TerrainType.TERRAIN_NORMAL &&
                 dungeonData.list_tiles[x][y].room_index !== 0xff &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_in_kecleon_shop &&
-                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                    .f_item &&
-                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags
-                    .f_stairs &&
-                !dungeonData.list_tiles[x][y].terrain_flags
-                    .f_natural_junction &&
+                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item &&
+                !dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_stairs &&
+                !dungeonData.list_tiles[x][y].terrain_flags.f_natural_junction &&
                 !dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable
             ) {
                 if (
@@ -5876,9 +5171,7 @@ function SpawnEnemies(
             }
 
             //Spawn an enemy here
-            dungeonData.list_tiles[pos_x][
-                pos_y
-            ].spawn_or_visibility_flags.f_monster = true;
+            dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_monster = true;
         }
 
         OnCompleteGenerationStep(
@@ -5900,8 +5193,7 @@ function SpawnEnemies(
     valid_spawns_x = [];
     valid_spawns_y = [];
 
-    let num_monster_house_spawn =
-        generationConstants.max_number_monster_house_enemy_spawns;
+    let num_monster_house_spawn = generationConstants.max_number_monster_house_enemy_spawns;
 
     if (is_empty_monster_house) {
         //An "empty" monster house only spawns 3 enemies
@@ -5973,9 +5265,7 @@ function SpawnEnemies(
             }
 
             //Spawn an enemy here
-            dungeonData.list_tiles[pos_x][
-                pos_y
-            ].spawn_or_visibility_flags.f_monster = true;
+            dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_monster = true;
         }
 
         OnCompleteGenerationStep(
@@ -6008,35 +5298,27 @@ function ResolveInvalidSpawns() {
                 TerrainType.TERRAIN_NORMAL
             ) {
                 if (
-                    dungeonData.list_tiles[x][y].terrain_flags
-                        .f_impassable_wall &&
+                    dungeonData.list_tiles[x][y].terrain_flags.f_impassable_wall &&
                     dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable
                 ) {
                     //This tile is an impassable obstacle, make sure no items spawn here
-                    dungeonData.list_tiles[x][
-                        y
-                    ].spawn_or_visibility_flags.f_item = false;
+                    dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item = false;
                 }
 
                 //This tile is an obstacle, make sure no traps spawn here
-                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap =
-                    false;
+                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap = false;
             }
 
-            if (
-                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_stairs
-            ) {
+            if (dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_stairs) {
                 //This tile has the stairs, make sure the stairs bit is set and
                 //make sure no traps spawn here
                 dungeonData.list_tiles[x][y].terrain_flags.f_stairs = true;
-                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap =
-                    false;
+                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap = false;
             }
 
             if (dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_item) {
                 //This tile is an item spawn, make sure no traps spawn here
-                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap =
-                    false;
+                dungeonData.list_tiles[x][y].spawn_or_visibility_flags.f_trap = false;
             }
         }
     }
@@ -6067,19 +5349,14 @@ function StairsAlwaysReachable(
 
             if (mark_unreachable) {
                 //Reset all unreachable flags on tiles, they'll be recomputed from scratch
-                dungeonData.list_tiles[x][
-                    y
-                ].terrain_flags.f_unreachable_from_stairs = false;
+                dungeonData.list_tiles[x][y].terrain_flags.f_unreachable_from_stairs = false;
             }
 
             if (
                 dungeonData.list_tiles[x][y].terrain_flags.terrain_type !==
                 TerrainType.TERRAIN_NORMAL
             ) {
-                if (
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_corner_cuttable
-                ) {
+                if (!dungeonData.list_tiles[x][y].terrain_flags.f_corner_cuttable) {
                     test[x][y].f_cannot_corner_cut = true;
                 }
             }
@@ -6088,10 +5365,7 @@ function StairsAlwaysReachable(
                 dungeonData.list_tiles[x][y].terrain_flags.terrain_type ===
                 TerrainType.TERRAIN_SECONDARY
             ) {
-                if (
-                    !dungeonData.list_tiles[x][y].terrain_flags
-                        .f_corner_cuttable
-                ) {
+                if (!dungeonData.list_tiles[x][y].terrain_flags.f_corner_cuttable) {
                     test[x][y].f_secondary_terrain_cannot_corner_cut = true;
                 }
             }
@@ -6178,8 +5452,7 @@ function StairsAlwaysReachable(
                         x > 0 &&
                         y > 0 &&
                         !test[x - 1][y - 1].f_cannot_corner_cut &&
-                        !test[x - 1][y - 1]
-                            .f_secondary_terrain_cannot_corner_cut &&
+                        !test[x - 1][y - 1].f_secondary_terrain_cannot_corner_cut &&
                         !test[x - 1][y - 1].f_unknown_field_0x2 &&
                         !test[x - 1][y - 1].f_visited &&
                         !test[x][y - 1].f_cannot_corner_cut &&
@@ -6193,8 +5466,7 @@ function StairsAlwaysReachable(
                         x < FLOOR_MAX_X - 1 &&
                         y > 0 &&
                         !test[x + 1][y - 1].f_cannot_corner_cut &&
-                        !test[x + 1][y - 1]
-                            .f_secondary_terrain_cannot_corner_cut &&
+                        !test[x + 1][y - 1].f_secondary_terrain_cannot_corner_cut &&
                         !test[x + 1][y - 1].f_unknown_field_0x2 &&
                         !test[x + 1][y - 1].f_visited &&
                         !test[x][y - 1].f_cannot_corner_cut &&
@@ -6208,8 +5480,7 @@ function StairsAlwaysReachable(
                         x > 0 &&
                         y < FLOOR_MAX_Y - 1 &&
                         !test[x - 1][y + 1].f_cannot_corner_cut &&
-                        !test[x - 1][y + 1]
-                            .f_secondary_terrain_cannot_corner_cut &&
+                        !test[x - 1][y + 1].f_secondary_terrain_cannot_corner_cut &&
                         !test[x - 1][y + 1].f_unknown_field_0x2 &&
                         !test[x - 1][y + 1].f_visited &&
                         !test[x][y + 1].f_cannot_corner_cut &&
@@ -6223,8 +5494,7 @@ function StairsAlwaysReachable(
                         x < FLOOR_MAX_X - 1 &&
                         y < FLOOR_MAX_Y - 1 &&
                         !test[x + 1][y + 1].f_cannot_corner_cut &&
-                        !test[x + 1][y + 1]
-                            .f_secondary_terrain_cannot_corner_cut &&
+                        !test[x + 1][y + 1].f_secondary_terrain_cannot_corner_cut &&
                         !test[x + 1][y + 1].f_unknown_field_0x2 &&
                         !test[x + 1][y + 1].f_visited &&
                         !test[x][y + 1].f_cannot_corner_cut &&
@@ -6250,16 +5520,11 @@ function StairsAlwaysReachable(
                 //This is an open tile that wasn't visited by BFS, which means it's unreachable
                 //from the starting stairs
                 if (mark_unreachable) {
-                    dungeonData.list_tiles[x][
-                        y
-                    ].terrain_flags.f_unreachable_from_stairs = true;
+                    dungeonData.list_tiles[x][y].terrain_flags.f_unreachable_from_stairs = true;
                 } else {
                     //unbreakable tiles can't really be navigated onto anyways, so if
                     //we can ignore the tile (otherwise it's a problem!)
-                    if (
-                        !dungeonData.list_tiles[x][y].terrain_flags
-                            .f_unbreakable
-                    ) {
+                    if (!dungeonData.list_tiles[x][y].terrain_flags.f_unbreakable) {
                         return false;
                     }
                 }
@@ -6327,8 +5592,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
 
     statusData.monster_house_chance = floor_props.monster_house_chance;
     statusData.kecleon_shop_chance = floor_props.kecleon_shop_chance;
-    statusData.secondary_structures_budget =
-        floor_props.secondary_structures_budget;
+    statusData.secondary_structures_budget = floor_props.secondary_structures_budget;
     statusData.hidden_stairs_type = floor_props.hidden_stairs_type;
 
     let spawn_attempts;
@@ -6444,11 +5708,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
                 case FloorLayout.LAYOUT_LARGE:
                 case FloorLayout.LAYOUT_LARGE_0x8:
                 default:
-                    GenerateStandardFloor(
-                        grid_size_x,
-                        grid_size_y,
-                        floor_props,
-                    );
+                    GenerateStandardFloor(grid_size_x, grid_size_y, floor_props);
                     secondary_gen = true;
                     break;
 
@@ -6456,11 +5716,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
                     grid_size_x = 4;
                     grid_size_y = dungeonRand.RandInt(2) + 2;
                     statusData.floor_size = FloorSize.FLOOR_SIZE_SMALL;
-                    GenerateStandardFloor(
-                        grid_size_x,
-                        grid_size_y,
-                        floor_props,
-                    );
+                    GenerateStandardFloor(grid_size_x, grid_size_y, floor_props);
                     secondary_gen = true;
                     break;
 
@@ -6498,11 +5754,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
                     break;
 
                 case FloorLayout.LAYOUT_OUTER_ROOMS:
-                    GenerateOuterRoomsFloor(
-                        grid_size_x,
-                        grid_size_y,
-                        floor_props,
-                    );
+                    GenerateOuterRoomsFloor(grid_size_x, grid_size_y, floor_props);
                     secondary_gen = true;
                     break;
 
@@ -6510,11 +5762,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
                     grid_size_x = 4;
                     grid_size_y = dungeonRand.RandInt(2) + 2;
                     statusData.floor_size = FloorSize.FLOOR_SIZE_MEDIUM;
-                    GenerateStandardFloor(
-                        grid_size_x,
-                        grid_size_y,
-                        floor_props,
-                    );
+                    GenerateStandardFloor(grid_size_x, grid_size_y, floor_props);
                     secondary_gen = true;
                     break;
             }
@@ -6526,25 +5774,18 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
             if (!statusData.is_invalid) {
                 //We need to make sure there are at least 2 rooms with at least 20 total tiles
                 const room: boolean[] = new Array(64).fill(false);
-                let room_tiles: number = 0;
+                let room_tiles = 0;
 
                 for (let x = 0; x < FLOOR_MAX_X; x++) {
                     for (let y = 0; y < FLOOR_MAX_Y; y++) {
                         if (
-                            dungeonData.list_tiles[x][y].terrain_flags
-                                .terrain_type === TerrainType.TERRAIN_NORMAL
+                            dungeonData.list_tiles[x][y].terrain_flags.terrain_type ===
+                            TerrainType.TERRAIN_NORMAL
                         ) {
-                            if (
-                                dungeonData.list_tiles[x][y].room_index < 0xf0
-                            ) {
+                            if (dungeonData.list_tiles[x][y].room_index < 0xf0) {
                                 room_tiles++;
-                                if (
-                                    dungeonData.list_tiles[x][y].room_index <
-                                    0x40
-                                ) {
-                                    room[
-                                        dungeonData.list_tiles[x][y].room_index
-                                    ] = true;
+                                if (dungeonData.list_tiles[x][y].room_index < 0x40) {
+                                    room[dungeonData.list_tiles[x][y].room_index] = true;
                                 }
                             }
                         }
@@ -6576,8 +5817,7 @@ function GenerateFloor(floor_props: FloorProperties): Tile[][] {
         //OnCompleteGenerationStep("Finalize Junctions and Generate Secondary Terrain Formations");
 
         const is_empty_monster_house =
-            dungeonRand.RandInt(100) <
-            floor_props.itemless_monster_house_chance;
+            dungeonRand.RandInt(100) < floor_props.itemless_monster_house_chance;
 
         SpawnNonEnemies(floor_props, is_empty_monster_house);
         SpawnEnemies(floor_props, is_empty_monster_house);

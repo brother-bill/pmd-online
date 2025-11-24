@@ -1,13 +1,14 @@
-import { Injectable } from '@angular/core';
-import { Dialog, DialogRef, DialogConfig } from '@angular/cdk/dialog';
-import { ComponentType } from '@angular/cdk/overlay';
-import { BasePortalOutlet } from '@angular/cdk/portal';
+import { Injectable, inject } from '@angular/core';
+import type { DialogRef, DialogConfig } from '@angular/cdk/dialog';
+import { Dialog } from '@angular/cdk/dialog';
+import type { ComponentType } from '@angular/cdk/overlay';
+import type { BasePortalOutlet } from '@angular/cdk/portal';
 
 @Injectable({
     providedIn: 'root',
 })
 export class DialogService {
-    constructor(private dialog: Dialog) {}
+    private dialog = inject(Dialog);
 
     open<T, D = never>(
         component: ComponentType<T>,

@@ -1,5 +1,6 @@
-import { Injectable, isDevMode } from '@angular/core';
-import { createRxDatabase, RxDatabase, addRxPlugin, RxCollection } from 'rxdb';
+import { Injectable, isDevMode, inject } from '@angular/core';
+import type { RxDatabase, RxCollection } from 'rxdb';
+import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { quizAnswerSchema } from './database.schema';
@@ -23,20 +24,22 @@ type MyDatabase = RxDatabase<DatabaseCollections>;
     providedIn: 'root',
 })
 export class DatabaseService {
+    private logger = inject(LoggerService);
+
     private database: MyDatabase | null = null;
     private readonly DB_NAME = 'pmd_online_db';
 
-    constructor(private logger: LoggerService) {
+    constructor() {
         // Set up plugins immediately
         if (isDevMode()) {
-            import('rxdb/plugins/dev-mode').then(module => {
+            void import('rxdb/plugins/dev-mode').then(module => {
                 module.disableWarnings();
                 addRxPlugin(module.RxDBDevModePlugin);
-                console.log('Dev mode enabled', module);
+                console.info('Dev mode enabled', module);
             });
         }
         addRxPlugin(RxDBMigrationSchemaPlugin);
-        this.initDatabase();
+        void this.initDatabase();
     }
 
     private async initDatabase() {
@@ -54,10 +57,7 @@ export class DatabaseService {
                     migrationStrategies: {
                         // Add strategies when you increment schema version
                         1: oldDoc => {
-                            this.logger.info(
-                                'Migrating document from v0 to v1:',
-                                oldDoc,
-                            );
+                            this.logger.info('Migrating document from v0 to v1:', oldDoc);
                             return oldDoc;
                         },
                     },
@@ -71,9 +71,7 @@ export class DatabaseService {
             const needsMigration = await collection.migrationNeeded();
 
             if (needsMigration) {
-                this.logger.info(
-                    'Database migration needed, starting migration...',
-                );
+                this.logger.info('Database migration needed, starting migration...');
                 const migrationState = collection.getMigrationState();
 
                 // Subscribe to migration progress
@@ -118,10 +116,7 @@ export class DatabaseService {
         );
     }
 
-    async saveQuizAnswer(
-        questionId: string,
-        selectedOption: number,
-    ): Promise<void> {
+    async saveQuizAnswer(questionId: string, selectedOption: number): Promise<void> {
         if (!this.database) {
             throw new Error('Database not initialized');
         }

@@ -1,12 +1,8 @@
-import { Tile } from './key_types';
+import type { Tile } from './key_types';
 import { TerrainType } from './enums';
 
-export function CreateMapString(
-    map: Tile[][],
-    list_x?: number[],
-    list_y?: number[],
-): string {
-    let map_string: string = '';
+export function CreateMapString(map: Tile[][], list_x?: number[], list_y?: number[]): string {
+    let map_string = '';
 
     let x_idx = 0,
         y_idx = 0,
@@ -43,10 +39,7 @@ export function CreateMapString(
                 mapLine += ' ';
             }
 
-            if (
-                map[x][y].terrain_flags.terrain_type ===
-                TerrainType.TERRAIN_NORMAL
-            ) {
+            if (map[x][y].terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL) {
                 if (map[x][y].spawn_or_visibility_flags.f_stairs) {
                     mapLine += '=';
                 } else if (map[x][y].terrain_flags.f_in_kecleon_shop) {
@@ -73,25 +66,16 @@ export function CreateMapString(
                         }
                     }
                 }
-            } else if (
-                map[x][y].terrain_flags.terrain_type ===
-                TerrainType.TERRAIN_WALL
-            ) {
+            } else if (map[x][y].terrain_flags.terrain_type === TerrainType.TERRAIN_WALL) {
                 if (on_x_border || on_y_border) {
                     //flags signal we're on a grid cell border
                     mapLine += '\\';
                 } else {
                     mapLine += '-';
                 }
-            } else if (
-                map[x][y].terrain_flags.terrain_type ===
-                TerrainType.TERRAIN_SECONDARY
-            ) {
+            } else if (map[x][y].terrain_flags.terrain_type === TerrainType.TERRAIN_SECONDARY) {
                 mapLine += 'v';
-            } else if (
-                map[x][y].terrain_flags.terrain_type ===
-                TerrainType.TERRAIN_CHASM
-            ) {
+            } else if (map[x][y].terrain_flags.terrain_type === TerrainType.TERRAIN_CHASM) {
                 mapLine += 'C';
             }
         }

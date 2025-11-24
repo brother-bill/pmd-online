@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
 
@@ -30,23 +30,18 @@ export interface ParticleInstance {
 
 @Injectable({ providedIn: 'root' })
 export class ParticleLoaderService {
-    private manifest?: ParticleManifest;
-    private loaded = new Set<string>(); // keys
+    private assets = inject(AssetService);
 
-    constructor(private assets: AssetService) {}
+    private manifest?: ParticleManifest;
+    private loaded = new Set<string>();
 
     preloadManifest(scene: Phaser.Scene): void {
         if (scene.cache.json.get('particle_manifest')) return;
-        scene.load.json(
-            'particle_manifest',
-            this.assets.getAssetUrl('particle/manifest.json'),
-        );
+        scene.load.json('particle_manifest', this.assets.getAssetUrl('particle/manifest.json'));
     }
 
     initFromCache(scene: Phaser.Scene): void {
-        this.manifest = scene.cache.json.get(
-            'particle_manifest',
-        ) as ParticleManifest;
+        this.manifest = scene.cache.json.get('particle_manifest') as ParticleManifest;
     }
 
     list(): ParticleSheet[] {
@@ -118,9 +113,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));
@@ -147,9 +140,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
 
         let done = false;
         let resolve!: () => void;
@@ -192,9 +183,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
 
         let timer: Phaser.Time.TimerEvent | null = null;
         let resolve!: () => void;
@@ -261,9 +250,7 @@ export class ParticleLoaderService {
         const dist = Math.hypot(dx, dy);
         const duration =
             opts?.durationMs ??
-            (opts?.speed && opts.speed > 0
-                ? (dist / opts.speed) * 1000
-                : (dist / 120) * 1000);
+            (opts?.speed && opts.speed > 0 ? (dist / opts.speed) * 1000 : (dist / 120) * 1000);
 
         const tween = scene.tweens.add({
             targets: sprite,

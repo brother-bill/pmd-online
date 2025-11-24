@@ -1,11 +1,9 @@
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { inject } from '@angular/core';
 import { AssetService } from '../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
-import {
-    PMDAnimationDriver,
-    Direction8,
-} from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -23,12 +21,7 @@ export class HubWorldPlayer {
     private runKey?: Phaser.Input.Keyboard.Key;
     private isInitialized = false;
 
-    constructor(
-        private scene: Scene,
-        startX: number,
-        startY: number,
-        private pokemonId = '0001',
-    ) {
+    constructor(private scene: Scene, startX: number, startY: number, private pokemonId = '0001') {
         this.pokemonId = pokemonId.padStart(4, '0');
         // Start async initialization
         this.initialize(startX, startY).catch(err => {
@@ -38,13 +31,9 @@ export class HubWorldPlayer {
 
     private async initialize(startX: number, startY: number) {
         // Create sprite manager
-        this.pokemonManager = new PokemonSpriteManager(
-            this.scene,
-            this.pokemonId,
-            {
-                resolveUrl: rel => this.assetService.getAssetUrl(rel),
-            },
-        );
+        this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+        });
 
         // Preload manifest and initialize
         this.pokemonManager.preloadManifest();
@@ -58,10 +47,7 @@ export class HubWorldPlayer {
         await this.pokemonManager.initialize();
 
         // Create animation driver
-        this.animationDriver = new PMDAnimationDriver(
-            this.scene,
-            this.pokemonManager,
-        );
+        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
 
         // Initialize sprites
         const sprites = this.animationDriver.initSprites(startX, startY);
@@ -94,9 +80,7 @@ export class HubWorldPlayer {
 
     private setupControls() {
         this.cursors = this.scene.input.keyboard?.createCursorKeys();
-        this.runKey = this.scene.input.keyboard?.addKey(
-            Phaser.Input.Keyboard.KeyCodes.SHIFT,
-        );
+        this.runKey = this.scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
 
         // Space for testing animations
         this.scene.input.keyboard
@@ -110,7 +94,7 @@ export class HubWorldPlayer {
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
 
         // Check for running
-        this.isRunning = this.runKey?.isDown || false;
+        this.isRunning = this.runKey?.isDown ?? false;
         const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
 
         // Calculate velocity based on input
@@ -148,11 +132,9 @@ export class HubWorldPlayer {
         const { x, y } = this.velocity;
 
         if (y < 0) {
-            this.currentDirection =
-                x < 0 ? 'up-left' : x > 0 ? 'up-right' : 'up';
+            this.currentDirection = x < 0 ? 'up-left' : x > 0 ? 'up-right' : 'up';
         } else if (y > 0) {
-            this.currentDirection =
-                x < 0 ? 'down-left' : x > 0 ? 'down-right' : 'down';
+            this.currentDirection = x < 0 ? 'down-left' : x > 0 ? 'down-right' : 'down';
         } else if (x !== 0) {
             this.currentDirection = x < 0 ? 'left' : 'right';
         }
@@ -188,13 +170,9 @@ export class HubWorldPlayer {
 
         // Initialize new pokemon
         this.pokemonId = pokemonId.padStart(4, '0');
-        this.pokemonManager = new PokemonSpriteManager(
-            this.scene,
-            this.pokemonId,
-            {
-                resolveUrl: rel => this.assetService.getAssetUrl(rel),
-            },
-        );
+        this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+        });
 
         this.pokemonManager.preloadManifest();
         await new Promise<void>(resolve => {
@@ -203,10 +181,7 @@ export class HubWorldPlayer {
         });
 
         await this.pokemonManager.initialize();
-        this.animationDriver = new PMDAnimationDriver(
-            this.scene,
-            this.pokemonManager,
-        );
+        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
 
         // Create new sprites at same position
         const sprites = this.animationDriver.initSprites(oldX, oldY);

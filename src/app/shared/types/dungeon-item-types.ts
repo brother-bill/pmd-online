@@ -20,7 +20,7 @@ export interface ItemConfig {
 }
 
 // Example item configurations
-export const ITEM_CONFIGS: { [key: string]: ItemConfig } = {
+export const ITEM_CONFIGS: Record<string, ItemConfig> = {
     oran_berry: {
         key: 'oran_berry',
         name: 'Oran Berry',

@@ -1,4 +1,4 @@
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../config/dungeon.config';
 
 export class DungeonDebugger {
@@ -98,9 +98,7 @@ export class DungeonDebugger {
             this.coordsText.setText(
                 `Tile: (${tileX}, ${tileY})\n` +
                     `World: (${Math.floor(worldX)}, ${Math.floor(worldY)})\n` +
-                    `Screen: (${Math.floor(pointer.x)}, ${Math.floor(
-                        pointer.y,
-                    )})\n` +
+                    `Screen: (${Math.floor(pointer.x)}, ${Math.floor(pointer.y)})\n` +
                     `Zoom: ${camera.zoom.toFixed(2)}`,
             );
         });

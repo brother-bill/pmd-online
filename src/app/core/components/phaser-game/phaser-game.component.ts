@@ -1,17 +1,13 @@
 import Phaser from 'phaser';
-import {
-    ChangeDetectionStrategy,
-    Component,
-    inject,
-    isDevMode,
-    OnInit,
-} from '@angular/core';
+import type { OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, isDevMode } from '@angular/core';
 import { BootScene } from '../../scenes';
 import { PreloaderScene } from '../../scenes';
 import { CommonModule } from '@angular/common';
 import { BaseUiOverlayComponent } from './base-ui/base-ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
-import { combineLatest, Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { MainMenuScene } from '../../scenes';
@@ -31,9 +27,7 @@ export class PhaserGameComponent implements OnInit {
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);
-    private readonly uiOverlayAssetLoaderService = inject(
-        UiOverlayAssetLoaderService,
-    );
+    private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
 
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig

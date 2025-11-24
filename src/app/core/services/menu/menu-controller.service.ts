@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
-import { Scene } from 'phaser';
+import { Injectable, inject } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, Subject, Subscription } from 'rxjs';
+import type { Scene } from 'phaser';
 import { InputManagerService } from '../input-manager/input-manager.service';
-import { MenuOption } from '../../../shared/components/menu/menu-option.model';
+import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { SceneService } from '../scene/scene.service';
 
 interface MenuState {
@@ -18,6 +19,9 @@ interface MenuState {
     providedIn: 'root',
 })
 export class MenuControllerService {
+    private inputManagerService = inject(InputManagerService);
+    private sceneService = inject(SceneService);
+
     // We no longer use the extra subjects (currentIndex$$, menuSelection$$) for UI state.
     // Instead, we rely on selectedIndexSubject and currentMenuSubject.
     private subscription = new Subscription();
@@ -29,24 +33,16 @@ export class MenuControllerService {
 
     // Observables for the current menu and selected index.
     private currentMenuSubject = new BehaviorSubject<MenuOption[]>([]);
-    public currentMenu$: Observable<MenuOption[]> =
-        this.currentMenuSubject.asObservable();
+    public currentMenu$: Observable<MenuOption[]> = this.currentMenuSubject.asObservable();
 
     private selectedIndexSubject = new BehaviorSubject<number>(0);
-    public selectedIndex$: Observable<number> =
-        this.selectedIndexSubject.asObservable();
+    public selectedIndex$: Observable<number> = this.selectedIndexSubject.asObservable();
 
     // An observable for when an option is confirmed (if needed).
     private menuSelectionSubject = new Subject<MenuOption>();
-    public menuSelection$: Observable<MenuOption> =
-        this.menuSelectionSubject.asObservable();
+    public menuSelection$: Observable<MenuOption> = this.menuSelectionSubject.asObservable();
 
-    constructor(
-        private inputManagerService: InputManagerService,
-        private sceneService: SceneService,
-    ) {}
-
-    initialize(scene: Scene, menuLength: number, axisThreshold: number = 0.2) {
+    initialize(scene: Scene, menuLength: number, axisThreshold = 0.2) {
         this.clear(); // Cleanup any existing state
         this.isTransitioning = false;
         // Set up the state; note that menuLength should reflect the current menu count.
@@ -128,15 +124,12 @@ export class MenuControllerService {
         if (!this.state) return;
         const currentMenu = this.menuStack[this.menuStack.length - 1];
         const newIndex =
-            (this.state.selectedIndex + direction + currentMenu.length) %
-            currentMenu.length;
+            (this.state.selectedIndex + direction + currentMenu.length) % currentMenu.length;
         this.state.selectedIndex = newIndex;
         this.selectedIndexSubject.next(newIndex);
 
         // todo-bt hmm
-        this.sceneService
-            .getCurrentScene()
-            ?.sound.play('menuSelect', { volume: 0.1 });
+        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.1 });
     }
 
     /** Immediately set the selected index (for example on mouse hover). */

@@ -1,5 +1,5 @@
 import { DungeonConfig } from '../../../config/dungeon.config';
-import { Scene } from 'phaser';
+import type { Scene } from 'phaser';
 
 interface AnimationData {
     frames: string[];
@@ -35,9 +35,7 @@ export class DungeonTileset {
 
         frames.forEach((frameName: string) => {
             // Match base tiles (non-animation frames)
-            const baseMatch = frameName.match(
-                /tileset_([a-zA-Z0-9_]+)_(\w+)_(\d+)$/,
-            );
+            const baseMatch = frameName.match(/tileset_([a-zA-Z0-9_]+)_(\w+)_(\d+)$/);
             if (baseMatch) {
                 const [_, variant, section, index] = baseMatch;
                 const key = `${section}_${index}`;
@@ -54,8 +52,7 @@ export class DungeonTileset {
                 /tileset_([a-zA-Z0-9_]+)_frame\d+_(\d+)\.(\d+)_(\w+)_(\d+)$/,
             );
             if (animMatch) {
-                const [_, variant, _sequence, duration, section, index] =
-                    animMatch;
+                const [_, variant, _sequence, duration, section, index] = animMatch;
                 const animKey = `${variant}_${section}_${index}`;
 
                 if (!this.animationMap.has(animKey)) {
@@ -90,12 +87,7 @@ export class DungeonTileset {
         const scale = this.tileSize / DungeonConfig.TILE.TILE_SIZE;
 
         const base = this.scene.add
-            .image(
-                worldX * this.tileSize,
-                worldY * this.tileSize,
-                this.atlasKey,
-                baseName,
-            ) // <-- CHANGED
+            .image(worldX * this.tileSize, worldY * this.tileSize, this.atlasKey, baseName) // <-- CHANGED
             .setOrigin(0)
             .setScale(scale)
             .setDepth(0);
@@ -117,11 +109,7 @@ export class DungeonTileset {
                 this.createdAnimKeys.add(key);
             }
             const sprite = this.scene.add
-                .sprite(
-                    worldX * this.tileSize,
-                    worldY * this.tileSize,
-                    this.atlasKey,
-                ) // <-- CHANGED
+                .sprite(worldX * this.tileSize, worldY * this.tileSize, this.atlasKey) // <-- CHANGED
                 .setOrigin(0)
                 .setScale(scale)
                 .setDepth(1);
@@ -151,9 +139,7 @@ export class DungeonTileset {
     }
 
     destroy() {
-        this.createdAnimKeys.forEach(
-            k => this.scene.anims.exists(k) && this.scene.anims.remove(k),
-        );
+        this.createdAnimKeys.forEach(k => this.scene.anims.exists(k) && this.scene.anims.remove(k));
         this.createdAnimKeys.clear();
         this.container.destroy();
     }

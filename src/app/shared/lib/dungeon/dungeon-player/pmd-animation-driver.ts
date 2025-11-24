@@ -1,5 +1,5 @@
-import { Scene } from 'phaser';
-import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import type { Scene } from 'phaser';
+import type { PokemonSpriteManager } from './pokemon-sprite-manager';
 
 export interface IDungeonAnimationDriver {
     initSprites(
@@ -13,10 +13,7 @@ export interface IDungeonAnimationDriver {
     playWalk(direction: Direction8): void;
     setIdle(direction: Direction8): void;
     playAttack(direction: Direction8): void;
-    updateAttackTint?(
-        sprite: Phaser.GameObjects.Sprite,
-        currentFrameIndex: number,
-    ): void;
+    updateAttackTint?(sprite: Phaser.GameObjects.Sprite, currentFrameIndex: number): void;
     getOffsets(animName: string): any;
     getWalkFrameCount(): number;
     onVariantChanged?(): void;
@@ -53,10 +50,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
 
-    constructor(
-        private readonly scene: Scene,
-        private readonly manager: PokemonSpriteManager,
-    ) {}
+    constructor(private readonly scene: Scene, private readonly manager: PokemonSpriteManager) {}
 
     initSprites(x: number, y: number) {
         this.shadow = this.scene.add.sprite(x, y, '');
@@ -124,23 +118,16 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.scene.anims.exists(sk)) this.shadow.play(sk);
     }
 
-    updateAttackTint(
-        sprite: Phaser.GameObjects.Sprite,
-        frameIndex: number,
-    ): void {
+    updateAttackTint(sprite: Phaser.GameObjects.Sprite, frameIndex: number): void {
         const data = this.manager._getAnimMetadata('Attack');
         if (!data) {
             sprite.clearTint();
             return;
         }
-        if (data.rushFrame !== undefined && frameIndex === data.rushFrame)
-            sprite.setTint(0xff0000);
+        if (data.rushFrame !== undefined && frameIndex === data.rushFrame) sprite.setTint(0xff0000);
         else if (data.hitFrame !== undefined && frameIndex === data.hitFrame)
             sprite.setTint(0x00ff00);
-        else if (
-            data.returnFrame !== undefined &&
-            frameIndex === data.returnFrame
-        )
+        else if (data.returnFrame !== undefined && frameIndex === data.returnFrame)
             sprite.setTint(0x0000ff);
         else sprite.clearTint();
     }
@@ -191,11 +178,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return available;
     }
 
-    private hasFrame(
-        scene: Phaser.Scene,
-        atlas: string,
-        frame: string,
-    ): boolean {
+    private hasFrame(scene: Phaser.Scene, atlas: string, frame: string): boolean {
         return !!scene.textures.getFrame(atlas, frame);
     }
 
@@ -203,10 +186,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return n.toString().padStart(3, '0');
     }
 
-    private resolvePlayableDirection(
-        animName: string,
-        direction: Direction8,
-    ): Direction8 {
+    private resolvePlayableDirection(animName: string, direction: Direction8): Direction8 {
         const atlas = this.manager._getAnimAtlasKey(animName);
         if (!atlas || !this.scene.textures.exists(atlas)) return direction;
 

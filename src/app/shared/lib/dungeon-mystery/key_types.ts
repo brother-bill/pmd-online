@@ -1,15 +1,5 @@
-import {
-    FloorLayout,
-    DungeonObjectiveType,
-    FloorSize,
-    HiddenStairsType,
-} from './enums';
-import {
-    RoomFlags,
-    TerrainFlags,
-    SpawnFlags,
-    MissionDestinationInfo,
-} from './minor_types';
+import { FloorLayout, DungeonObjectiveType, FloorSize, HiddenStairsType } from './enums';
+import { RoomFlags, TerrainFlags, SpawnFlags, MissionDestinationInfo } from './minor_types';
 
 /**
  * A Grid Cell refers to a single enclosed tile-space of the dungeon map.
@@ -170,8 +160,7 @@ export class Dungeon {
     rescue_floor = 1; // 0x751
     nonstory_flag = true; // 0x75C
     mission_destination: MissionDestinationInfo = new MissionDestinationInfo(); //0x760
-    dungeon_objective: DungeonObjectiveType =
-        DungeonObjectiveType.OBJECTIVE_NORMAL; // 0x798
+    dungeon_objective: DungeonObjectiveType = DungeonObjectiveType.OBJECTIVE_NORMAL; // 0x798
     kecleon_shop_min_x = 0; // 0xCD14
     kecleon_shop_min_y = 0; // 0xCD18
     kecleon_shop_max_x = 0; // 0xCD1C

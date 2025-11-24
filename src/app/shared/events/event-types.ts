@@ -1,4 +1,4 @@
-import { DungeonGenerationResult } from '../types/dungeon-generation';
+import type { DungeonGenerationResult } from '../types/dungeon-generation';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',
@@ -9,7 +9,7 @@ export const AppEvents = {
     VARIANT_CHANGED: 'variant-changed',
 } as const;
 
-export type EventMap = {
+export interface EventMap {
     [AppEvents.DUNGEON_GENERATED]: { dungeon: DungeonGenerationResult };
     [AppEvents.DUNGEON_CHANGED]: { mapName: string };
     [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string };
@@ -30,7 +30,7 @@ export type EventMap = {
         distanceTiles?: number;
     };
     [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
-};
+}
 
 export interface TypedEventEmitter<T> {
     emit<K extends keyof T>(event: K, args: T[K]): boolean;

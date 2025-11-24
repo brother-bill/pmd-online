@@ -1,23 +1,23 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 
 export interface PortraitVariant {
     id: string;
     path: string;
     traits: string[];
-    non_40x40?: Array<{
+    non_40x40?: {
         trait: string;
         file: string;
         w: number | null;
         h: number | null;
-    }>;
+    }[];
 }
 
 export interface PortraitManifest {
     id: string;
     default_variant: string;
     variants: Record<string, PortraitVariant>;
-    non40?: Array<{ rel: string; w: number; h: number }>;
+    non40?: { rel: string; w: number; h: number }[];
 }
 
 interface CachedImage {
@@ -29,15 +29,12 @@ interface CachedImage {
 
 @Injectable({ providedIn: 'root' })
 export class PortraitLoaderService {
+    private assets = inject(AssetService);
+
     private manifestCache = new Map<string, PortraitManifest>();
     private imageCache = new Map<string, CachedImage>(); // Key: full relative path
     private loadingPromises = new Map<string, Promise<void>>(); // Prevent duplicate loads
-    private traitsMemo = new Map<
-        string,
-        { variantId: string; variant: PortraitVariant | null }
-    >();
-
-    constructor(private assets: AssetService) {}
+    private traitsMemo = new Map<string, { variantId: string; variant: PortraitVariant | null }>();
 
     private pad4(id: string) {
         return id.padStart(4, '0');
@@ -85,16 +82,9 @@ export class PortraitLoaderService {
         }
     }
 
-    private resolveVariantKey(
-        m: PortraitManifest,
-        want?: string,
-    ): string | null {
+    private resolveVariantKey(m: PortraitManifest, want?: string): string | null {
         if (!want) return null;
-        const candidates = new Set<string>([
-            want,
-            this.toFlat(want),
-            this.toNested(want),
-        ]);
+        const candidates = new Set<string>([want, this.toFlat(want), this.toNested(want)]);
         for (const c of candidates) {
             if (m.variants[c]) return c;
         }
@@ -120,10 +110,7 @@ export class PortraitLoaderService {
         let key = this.resolveVariantKey(manifest, variantId);
         if (!key && manifest.variants['0000']) key = '0000';
         if (!key && manifest.default_variant) {
-            const k = this.resolveVariantKey(
-                manifest,
-                manifest.default_variant,
-            );
+            const k = this.resolveVariantKey(manifest, manifest.default_variant);
             if (k) key = k;
         }
         if (!key) {
@@ -198,11 +185,7 @@ export class PortraitLoaderService {
     /**
      * Build image URL - returns cached object URL if available, otherwise asset URL
      */
-    buildImageUrl(
-        pokemonId: string,
-        variant: PortraitVariant,
-        trait: string,
-    ): string {
+    buildImageUrl(pokemonId: string, variant: PortraitVariant, trait: string): string {
         const rel = this.rel(pokemonId, variant, trait);
         const cached = this.imageCache.get(rel);
 
@@ -218,10 +201,7 @@ export class PortraitLoaderService {
     /**
      * Prefetch all images for a variant
      */
-    async ensureVariantImages(
-        pokemonId: string,
-        variant: PortraitVariant,
-    ): Promise<void> {
+    async ensureVariantImages(pokemonId: string, variant: PortraitVariant): Promise<void> {
         const id = this.pad4(pokemonId);
 
         console.debug('[PORTRAIT] Warming cache', {
@@ -260,11 +240,7 @@ export class PortraitLoaderService {
     /**
      * Check if a specific image is cached
      */
-    isImageCached(
-        pokemonId: string,
-        variant: PortraitVariant,
-        trait: string,
-    ): boolean {
+    isImageCached(pokemonId: string, variant: PortraitVariant, trait: string): boolean {
         const rel = this.rel(pokemonId, variant, trait);
         const cached = this.imageCache.get(rel);
         return cached?.loadState === 'loaded';
@@ -279,7 +255,7 @@ export class PortraitLoaderService {
         let error = 0;
         let totalSize = 0;
 
-        for (const [key, entry] of this.imageCache.entries()) {
+        for (const [_key, entry] of this.imageCache.entries()) {
             switch (entry.loadState) {
                 case 'loaded':
                     loaded++;

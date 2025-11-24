@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 import { AssetService } from '../asset.service';
@@ -20,6 +20,9 @@ export interface CursorState {
 
 @Injectable({ providedIn: 'root' })
 export class UiOverlayAssetLoaderService {
+    private document = inject<Document>(DOCUMENT);
+    private assetService = inject(AssetService);
+
     private _fontLoaded$ = new BehaviorSubject<boolean>(false);
     private _borderState$ = new BehaviorSubject<BorderState>({
         status: 'loading',
@@ -34,17 +37,10 @@ export class UiOverlayAssetLoaderService {
     cursorState$ = this._cursorState$.asObservable();
     fontLoaded$ = this._fontLoaded$.asObservable();
 
-    constructor(
-        @Inject(DOCUMENT) private document: Document,
-        private assetService: AssetService,
-    ) {}
-
     // an attempt to load the font, load regardless of success
     public loadFont(): void {
         if (!this.document.fonts) {
-            console.warn(
-                'Font Loading API not available, marking font as loaded',
-            );
+            console.warn('Font Loading API not available, marking font as loaded');
             this._fontLoaded$.next(true);
             return;
         }
@@ -102,10 +98,7 @@ export class UiOverlayAssetLoaderService {
         this._cursorState$.next({ status: 'loading', url: null });
 
         const url = this.assetService.getAssetUrl(path);
-        document.documentElement.style.setProperty(
-            '--cursor-bg-image',
-            `url('${url}')`,
-        );
+        document.documentElement.style.setProperty('--cursor-bg-image', `url('${url}')`);
 
         const img = new Image();
 
