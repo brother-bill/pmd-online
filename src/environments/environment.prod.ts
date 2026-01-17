@@ -1,5 +1,5 @@
 export const environment = {
-    apiBaseUrl: 'https://tahatime.com/api',
+    apiBaseUrl: '/api', // Use relative path so requests go through nginx proxy on same origin
     production: true,
     assetBaseUrl: 'https://assets.tahatime.com',
 };
