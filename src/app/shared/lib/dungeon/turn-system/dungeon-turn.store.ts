@@ -1,0 +1,213 @@
+import { computed } from '@angular/core';
+import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
+import type { TurnPhase, DungeonEntitySnapshot, TurnMessage } from './entity-types';
+
+export interface InventoryItem {
+    itemKey: string;
+    count: number;
+}
+
+export interface StatusEffect {
+    type: 'poison';
+    remainingTurns: number;
+    damagePerTurn: number;
+}
+
+export type WeatherType = 'sunny' | 'rain' | 'sandstorm' | 'hail' | 'fog';
+
+export type DungeonEndReason = 'defeat' | 'clear' | 'escape';
+
+export interface WeatherState {
+    type: WeatherType;
+    remainingTurns: number;
+}
+
+export interface DungeonTurnState {
+    turnNumber: number;
+    phase: TurnPhase;
+    entities: DungeonEntitySnapshot[];
+    messages: TurnMessage[];
+    belly: number;
+    maxBelly: number;
+    dungeonActive: boolean;
+    floorNumber: number;
+    inventory: InventoryItem[];
+    statusEffects: StatusEffect[];
+    weather: WeatherState | null;
+    endReason: DungeonEndReason | null;
+    exploredTiles: string[];
+    terrainData: number[][] | null;
+}
+
+const initialState: DungeonTurnState = {
+    turnNumber: 0,
+    phase: 'idle' as TurnPhase,
+    entities: [],
+    messages: [],
+    belly: 100,
+    maxBelly: 100,
+    dungeonActive: false,
+    floorNumber: 1,
+    inventory: [],
+    statusEffects: [],
+    weather: null,
+    endReason: null,
+    exploredTiles: [],
+    terrainData: null,
+};
+
+export const DungeonTurnStore = signalStore(
+    { providedIn: 'root' },
+    withState(initialState),
+
+    withComputed(store => ({
+        playerEntity: computed(() => store.entities().find(e => e.isPlayer)),
+        enemyCount: computed(() => store.entities().filter(e => !e.isPlayer && !e.isAlly).length),
+        isPlayerTurn: computed(() => store.phase() === 'player'),
+        latestMessages: computed(() => store.messages().slice(-5)),
+        isBellyEmpty: computed(() => store.belly() <= 0),
+        bellyPercent: computed(() => Math.round((store.belly() / store.maxBelly()) * 100)),
+        inventoryCount: computed(() => store.inventory().reduce((sum, item) => sum + item.count, 0)),
+        currentWeather: computed(() => store.weather()?.type ?? null),
+    })),
+
+    withMethods(store => ({
+        startDungeon() {
+            patchState(store, {
+                dungeonActive: true,
+                turnNumber: 0,
+                phase: 'player' as TurnPhase,
+                messages: [],
+                belly: 100,
+                floorNumber: 1,
+                inventory: [],
+                statusEffects: [],
+                weather: null,
+                endReason: null,
+                exploredTiles: [],
+                terrainData: null,
+            });
+        },
+        advanceTurn() {
+            patchState(store, s => ({ turnNumber: s.turnNumber + 1 }));
+        },
+        setPhase(phase: TurnPhase) {
+            patchState(store, { phase });
+        },
+        syncEntities(snapshots: DungeonEntitySnapshot[]) {
+            patchState(store, { entities: snapshots });
+        },
+        addMessage(text: string) {
+            patchState(store, s => ({
+                messages: [...s.messages, { text, turn: s.turnNumber }],
+            }));
+        },
+        depleteBelly(amount: number) {
+            patchState(store, s => ({
+                belly: Math.max(0, s.belly - amount),
+            }));
+        },
+        restoreBelly(amount: number) {
+            patchState(store, s => ({
+                belly: Math.min(s.maxBelly, s.belly + amount),
+            }));
+        },
+        advanceFloor() {
+            patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
+        },
+        addToInventory(itemKey: string, count = 1) {
+            patchState(store, s => {
+                const existing = s.inventory.find(i => i.itemKey === itemKey);
+                if (existing) {
+                    return {
+                        inventory: s.inventory.map(i =>
+                            i.itemKey === itemKey ? { ...i, count: i.count + count } : i,
+                        ),
+                    };
+                }
+                return { inventory: [...s.inventory, { itemKey, count }] };
+            });
+        },
+        removeFromInventory(itemKey: string, count = 1) {
+            patchState(store, s => {
+                const updated = s.inventory
+                    .map(i => (i.itemKey === itemKey ? { ...i, count: i.count - count } : i))
+                    .filter(i => i.count > 0);
+                return { inventory: updated };
+            });
+        },
+        addStatusEffect(effect: StatusEffect) {
+            patchState(store, s => ({
+                statusEffects: [...s.statusEffects, effect],
+            }));
+        },
+        tickStatusEffects(): { totalDamage: number } {
+            let totalDamage = 0;
+            patchState(store, s => {
+                const updated: StatusEffect[] = [];
+                for (const effect of s.statusEffects) {
+                    totalDamage += effect.damagePerTurn;
+                    const remaining = effect.remainingTurns - 1;
+                    if (remaining > 0) {
+                        updated.push({ ...effect, remainingTurns: remaining });
+                    }
+                }
+                return { statusEffects: updated };
+            });
+            return { totalDamage };
+        },
+        dropRandomItem(): string | null {
+            const inv = store.inventory();
+            if (inv.length === 0) return null;
+            const idx = Math.floor(Math.random() * inv.length);
+            const dropped = inv[idx];
+            patchState(store, s => {
+                const updated = s.inventory
+                    .map((item, i) => (i === idx ? { ...item, count: item.count - 1 } : item))
+                    .filter(item => item.count > 0);
+                return { inventory: updated };
+            });
+            return dropped.itemKey;
+        },
+        resetForNewFloor() {
+            patchState(store, { statusEffects: [], weather: null, exploredTiles: [] });
+        },
+        setWeather(type: WeatherType, turns: number) {
+            patchState(store, { weather: { type, remainingTurns: turns } });
+        },
+        tickWeather(): WeatherType | null {
+            const weather = store.weather();
+            if (!weather) return null;
+            const remaining = weather.remainingTurns - 1;
+            if (remaining <= 0) {
+                patchState(store, { weather: null });
+            } else {
+                patchState(store, { weather: { ...weather, remainingTurns: remaining } });
+            }
+            return weather.type;
+        },
+        clearWeather() {
+            patchState(store, { weather: null });
+        },
+        setEndReason(reason: DungeonEndReason) {
+            patchState(store, { endReason: reason });
+        },
+        markExplored(tiles: { x: number; y: number }[]) {
+            patchState(store, s => {
+                const existing = new Set(s.exploredTiles);
+                for (const t of tiles) {
+                    existing.add(`${t.x},${t.y}`);
+                }
+                return { exploredTiles: [...existing] };
+            });
+        },
+        setTerrainData(terrain: number[][]) {
+            patchState(store, { terrainData: terrain });
+        },
+        endDungeon() {
+            patchState(store, { dungeonActive: false, phase: 'idle' as TurnPhase });
+        },
+    })),
+);
+
+export type DungeonTurnStore = InstanceType<typeof DungeonTurnStore>;

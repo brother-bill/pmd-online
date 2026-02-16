@@ -1,0 +1,234 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    effect,
+    inject,
+    signal,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+
+interface DisplayMessage {
+    id: number;
+    fullText: string;
+    displayText: string;
+    animating: boolean;
+    fadeTimeout?: ReturnType<typeof setTimeout>;
+    fading: boolean;
+}
+
+let nextMsgId = 0;
+
+@Component({
+    selector: 'app-dungeon-message-log',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div class="message-log" role="log" aria-live="polite" aria-label="Dungeon messages">
+            @for (msg of visibleMessages(); track msg.id) {
+                <p class="message" [class.animating]="msg.animating" [class.fading]="msg.fading"
+                   [attr.aria-label]="msg.fullText">
+                    {{ msg.displayText }}
+                </p>
+            }
+        </div>
+    `,
+    styles: [`
+        :host {
+            display: block;
+            pointer-events: none;
+        }
+
+        .message-log {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .message {
+            margin: 0;
+            font-family: 'Pokemon-MD', sans-serif;
+            font-size: calc(14px * var(--ui-font-scale, 1));
+            color: white;
+            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(0, 0, 0, 0.9);
+            image-rendering: pixelated;
+            -webkit-font-smoothing: none;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 4px 8px;
+            border-radius: 2px;
+            transition: opacity 0.5s ease;
+        }
+
+        .message.fading {
+            opacity: 0;
+        }
+    `],
+})
+export class DungeonMessageLogComponent {
+    private readonly store = inject(DungeonTurnStore);
+    private readonly sceneService = inject(SceneService);
+    private readonly document = inject(DOCUMENT);
+    private readonly destroyRef = inject(DestroyRef);
+
+    protected readonly visibleMessages = signal<DisplayMessage[]>([]);
+
+    private messageQueue: DisplayMessage[] = [];
+    private isProcessing = false;
+    private currentInterval?: ReturnType<typeof setInterval>;
+    private lastProcessedCount = 0;
+    private skipHandler?: (e: KeyboardEvent) => void;
+
+    constructor() {
+        effect(() => {
+            const messages = this.store.messages();
+            if (messages.length > this.lastProcessedCount) {
+                const newMessages = messages.slice(this.lastProcessedCount);
+                this.lastProcessedCount = messages.length;
+                for (const msg of newMessages) {
+                    this.enqueueMessage(msg.text);
+                }
+            }
+        });
+
+        this.destroyRef.onDestroy(() => {
+            this.cleanup();
+        });
+    }
+
+    private enqueueMessage(text: string): void {
+        const msg: DisplayMessage = {
+            id: nextMsgId++,
+            fullText: text,
+            displayText: '',
+            animating: true,
+            fading: false,
+        };
+        this.messageQueue.push(msg);
+        if (!this.isProcessing) {
+            this.processNext();
+        }
+    }
+
+    private processNext(): void {
+        if (this.messageQueue.length === 0) {
+            this.isProcessing = false;
+            this.removeSkipHandler();
+            return;
+        }
+
+        this.isProcessing = true;
+        const msg = this.messageQueue.shift()!;
+
+        // Add to visible
+        this.addToVisible(msg);
+        this.installSkipHandler(msg);
+
+        let charIndex = 0;
+        this.currentInterval = setInterval(() => {
+            if (charIndex >= msg.fullText.length) {
+                this.finishMessage(msg);
+                return;
+            }
+
+            const char = msg.fullText[charIndex];
+            charIndex++;
+            msg.displayText = msg.fullText.substring(0, charIndex);
+            this.updateVisible();
+
+            // Play speak sound on non-space, non-punctuation characters
+            if (char !== ' ' && char !== '.' && char !== ',' && char !== '!' && char !== '?') {
+                this.playSpeak();
+            }
+        }, 30);
+    }
+
+    private finishMessage(msg: DisplayMessage): void {
+        if (this.currentInterval) {
+            clearInterval(this.currentInterval);
+            this.currentInterval = undefined;
+        }
+
+        msg.displayText = msg.fullText;
+        msg.animating = false;
+        this.updateVisible();
+        this.removeSkipHandler();
+
+        // Fade out after 5 seconds
+        msg.fadeTimeout = setTimeout(() => {
+            msg.fading = true;
+            this.updateVisible();
+            // Remove from DOM after fade transition
+            setTimeout(() => {
+                this.removeFromVisible(msg.id);
+            }, 500);
+        }, 5000);
+
+        // Process next message after gap
+        setTimeout(() => this.processNext(), 150);
+    }
+
+    private installSkipHandler(msg: DisplayMessage): void {
+        this.removeSkipHandler();
+        this.skipHandler = (_e: KeyboardEvent) => {
+            // Skip: instantly show full text
+            if (this.currentInterval) {
+                clearInterval(this.currentInterval);
+                this.currentInterval = undefined;
+            }
+            this.finishMessage(msg);
+        };
+        this.document.addEventListener('keydown', this.skipHandler);
+    }
+
+    private removeSkipHandler(): void {
+        if (this.skipHandler) {
+            this.document.removeEventListener('keydown', this.skipHandler);
+            this.skipHandler = undefined;
+        }
+    }
+
+    private addToVisible(msg: DisplayMessage): void {
+        const current = this.visibleMessages();
+        // Keep last 3 completed + 1 animating
+        const completed = current.filter(m => !m.animating);
+        const kept = completed.slice(-3);
+        this.visibleMessages.set([...kept, msg]);
+    }
+
+    private updateVisible(): void {
+        // Trigger signal update by creating new array reference
+        this.visibleMessages.set([...this.visibleMessages()]);
+    }
+
+    private removeFromVisible(id: number): void {
+        this.visibleMessages.set(this.visibleMessages().filter(m => m.id !== id));
+    }
+
+    private playSpeak(): void {
+        try {
+            const scene = this.sceneService.getCurrentScene();
+            if (scene?.sound?.isPlaying !== undefined) {
+                scene.sound.play('textSpeak', { volume: 0.05 });
+            }
+        } catch {
+            // Sound not loaded yet — ignore
+        }
+    }
+
+    private cleanup(): void {
+        if (this.currentInterval) {
+            clearInterval(this.currentInterval);
+        }
+        this.removeSkipHandler();
+        const msgs = this.visibleMessages();
+        for (const msg of msgs) {
+            if (msg.fadeTimeout) clearTimeout(msg.fadeTimeout);
+        }
+    }
+}

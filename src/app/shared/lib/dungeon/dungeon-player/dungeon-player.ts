@@ -5,6 +5,7 @@ import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
+import type { EntityAction } from '../turn-system/entity-types';
 
 interface MovementInput {
     dx: number;
@@ -16,13 +17,19 @@ export class DungeonPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
     public shadow!: Phaser.GameObjects.Sprite;
     private readonly BASE_SPEED = 96; // pixels per second
-    private readonly FAST_SPEED_MULTIPLIER = 3; // Speed multiplier when spacebar is held
+    private readonly FAST_SPEED_MULTIPLIER = 4; // Speed multiplier when B key is held
 
     public currentGridPosition: { x: number; y: number };
     private targetGridPosition: { x: number; y: number } | null = null;
     private isMoving = false;
     private isAttacking = false;
     private currentDirection = 'down';
+
+    // Turn system integration
+    public turnLocked = false;
+    public onTurnActionComplete?: (action: EntityAction) => void;
+    public tileOccupiedCheck?: (x: number, y: number) => boolean;
+    public onTurnActionDecided?: (action: EntityAction) => void;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -48,7 +55,7 @@ export class DungeonPlayer {
     private readonly destroy$ = new Subject<void>();
     private readonly input$ = new Subject<MovementInput>();
 
-    private isBKeyHeld = false;
+    public isBKeyHeld = false;
 
     // Track subscriptions
     private updateSubscription?: Subscription;
@@ -205,26 +212,16 @@ export class DungeonPlayer {
             this.shadow.setPosition(targetWorldX, targetWorldY);
             this.currentGridPosition = { ...this.targetGridPosition };
 
-            // Check if user is still pressing direction
-            const { dx: ndx, dy: ndy } = this.readInput();
-            if (ndx !== 0 || ndy !== 0) {
-                if (
-                    this.canMoveToWithDiagonalChecks(
-                        this.currentGridPosition.x,
-                        this.currentGridPosition.y,
-                        ndx,
-                        ndy,
-                    )
-                ) {
-                    this.startMovement(ndx, ndy);
-                    this.updateDirection(ndx, ndy);
-                    this.startWalkAnimation();
-                    return;
-                }
-            }
-
-            // Otherwise, no new move => mark arrived
+            // Always complete the turn — enemies move between each player step
+            this.isMoving = false;
+            this.targetGridPosition = null;
             this.hasArrivedAtTile = true;
+            this.setIdleFrame();
+            this.onTurnActionComplete?.({
+                type: 'move',
+                direction: this.currentDirection as Direction8,
+                targetPosition: { ...this.currentGridPosition },
+            });
         } else {
             // partial step
             const ndx = dx / distance;
@@ -250,6 +247,7 @@ export class DungeonPlayer {
     }
 
     private readInput() {
+        if (this.turnLocked) return { dx: 0, dy: 0 };
         let dx = 0;
         let dy = 0;
         if (this.cursors?.left.isDown) dx = -1;
@@ -275,30 +273,21 @@ export class DungeonPlayer {
         if (this.animationDriver) {
             if (this.isAttacking) {
                 this.isAttacking = false;
+                const actionName = this.currentActionName;
                 this.currentActionName = null;
                 this.setIdleFrame();
+                this.onTurnActionComplete?.({
+                    type: 'attack',
+                    direction: this.currentDirection as Direction8,
+                });
                 return;
             }
             if (this.isMoving) {
                 if (this.hasArrivedAtTile) {
+                    // Movement already completed in updateMovement — just clean up anim state
                     this.hasArrivedAtTile = false;
                     this.isMoving = false;
-
-                    const { dx, dy } = this.readInput();
-                    if (
-                        (dx !== 0 || dy !== 0) &&
-                        this.canMoveToWithDiagonalChecks(
-                            this.currentGridPosition.x,
-                            this.currentGridPosition.y,
-                            dx,
-                            dy,
-                        )
-                    ) {
-                        this.startMovement(dx, dy);
-                        this.startWalkAnimation();
-                    } else {
-                        this.setIdleFrame();
-                    }
+                    this.setIdleFrame();
                 } else {
                     // keep stepping while we haven't reached the tile yet
                     this.startWalkAnimation();
@@ -423,6 +412,9 @@ export class DungeonPlayer {
             return this.canStandOnLava(x, y);
         }
 
+        // Body blocking: check if another entity occupies this tile
+        if (this.tileOccupiedCheck?.(x, y)) return false;
+
         // Any other type => assume passable
         return true;
     }
@@ -462,6 +454,13 @@ export class DungeonPlayer {
         };
         this.isMoving = true;
         this.hasArrivedAtTile = false;
+
+        // Fire immediately on input — before animation completes
+        this.onTurnActionDecided?.({
+            type: 'move',
+            direction: this.currentDirection as Direction8,
+            targetPosition: { ...this.targetGridPosition },
+        });
     }
 
     private setupAnimations() {
@@ -560,6 +559,12 @@ export class DungeonPlayer {
 
         this.isAttacking = true;
         this.currentActionName = 'Attack';
+
+        // Fire immediately on input — before animation plays
+        this.onTurnActionDecided?.({
+            type: 'attack',
+            direction: this.currentDirection as Direction8,
+        });
 
         if (this.animationDriver) {
             this.animationDriver.playAttack(this.currentDirection as Direction8);

@@ -1,0 +1,97 @@
+import { Dex } from '@pkmn/dex';
+import { Generations } from '@pkmn/data';
+import type { StatID } from '@pkmn/data';
+
+import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
+import type { EntityStats } from './entity-types';
+
+const gens = new Generations(Dex);
+
+/**
+ * Create real EntityStats for a Pokemon species at a given level.
+ * Uses @pkmn/data for base stats, types, and abilities.
+ */
+export function createEntityStats(speciesName: string, level: number, genNum = 9): EntityStats {
+    const gen = gens.get(genNum);
+    const species = getPMDSpecies(speciesName, genNum);
+
+    if (!species) {
+        // Fallback for unknown species
+        return {
+            hp: 20 + level * 2,
+            maxHp: 20 + level * 2,
+            atk: 5 + level,
+            def: 5 + level,
+            spAtk: 5 + level,
+            spDef: 5 + level,
+            speed: 5 + level,
+            level,
+            types: ['Normal'],
+            statStages: { ...DEFAULT_PMD_STAT_STAGES },
+        };
+    }
+
+    const base = species.baseStats;
+    const iv = 15; // PMD uses lower IVs than mainline
+    const ev = 0;
+
+    const calcStat = (stat: StatID) => gen.stats.calc(stat, base[stat], iv, ev, level);
+
+    const hp = calcStat('hp');
+
+    return {
+        hp,
+        maxHp: hp,
+        atk: calcStat('atk'),
+        def: calcStat('def'),
+        spAtk: calcStat('spa'),
+        spDef: calcStat('spd'),
+        speed: calcStat('spe'),
+        level,
+        types: species.types,
+        ability: species.abilities['0'],
+        statStages: { ...DEFAULT_PMD_STAT_STAGES },
+    };
+}
+
+/**
+ * Get the default moveset for a Pokemon species at a given level.
+ * Uses @pkmn/data learnsets to find level-up moves the Pokemon would know.
+ * Returns the last 4 moves learned at or below the given level.
+ */
+export async function getDefaultMoveset(speciesName: string, level: number, genNum = 9): Promise<string[]> {
+    const gen = gens.get(genNum);
+
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return ['Tackle'];
+
+        // Collect level-up moves at or below the entity's level
+        const levelMoves: { name: string; learnLevel: number }[] = [];
+
+        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
+            for (const source of sources) {
+                // Format: "9L15" = Gen 9, Level 15
+                const match = source.match(/^\d+L(\d+)$/);
+                if (match) {
+                    const learnLevel = parseInt(match[1], 10);
+                    if (learnLevel <= level) {
+                        const moveData = gen.moves.get(moveId);
+                        if (moveData) {
+                            levelMoves.push({ name: moveData.name, learnLevel });
+                        }
+                    }
+                    break; // Only need one level-up source per move
+                }
+            }
+        }
+
+        if (levelMoves.length === 0) return ['Tackle'];
+
+        // Sort by learn level ascending, take last 4 (most recently learned)
+        levelMoves.sort((a, b) => a.learnLevel - b.learnLevel);
+        return levelMoves.slice(-4).map(m => m.name);
+    } catch {
+        return ['Tackle'];
+    }
+}

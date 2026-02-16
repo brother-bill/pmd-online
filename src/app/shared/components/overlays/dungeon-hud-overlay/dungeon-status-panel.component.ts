@@ -1,0 +1,143 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+
+@Component({
+    selector: 'app-dungeon-status-panel',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div class="status-panel">
+            <div class="floor-label">B{{ store.floorNumber() }}F</div>
+            <div class="species-name">{{ player()?.speciesName }}</div>
+            <div class="hp-bar">
+                <div class="bar-fill hp" [class.yellow]="hpPercent() <= 50 && hpPercent() > 25"
+                     [class.red]="hpPercent() <= 25"
+                     [style.width.%]="hpPercent()"></div>
+                <span class="bar-text">{{ player()?.stats?.hp }} / {{ player()?.stats?.maxHp }}</span>
+            </div>
+            <div class="belly-bar">
+                <div class="bar-fill belly" [style.width.%]="store.bellyPercent()"></div>
+                <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
+            </div>
+            @if (store.currentWeather(); as weather) {
+                <div class="weather-label">{{ weather }}</div>
+            }
+            @if (store.statusEffects().length > 0) {
+                <div class="status-effects">
+                    @for (effect of store.statusEffects(); track effect.type) {
+                        <span class="status-badge">{{ effect.type }}</span>
+                    }
+                </div>
+            }
+        </div>
+    `,
+    styles: [`
+        :host {
+            display: block;
+            pointer-events: none;
+        }
+
+        .status-panel {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            padding: 8px 12px;
+            min-width: 200px;
+            font-family: 'Pokemon-MD', sans-serif;
+            color: white;
+            font-size: calc(14px * var(--ui-font-scale, 1));
+            image-rendering: pixelated;
+            -webkit-font-smoothing: none;
+        }
+
+        .floor-label {
+            font-size: calc(18px * var(--ui-font-scale, 1));
+            margin-bottom: 4px;
+        }
+
+        .species-name {
+            margin-bottom: 6px;
+            opacity: 0.9;
+        }
+
+        .hp-bar, .belly-bar {
+            position: relative;
+            height: calc(12px * var(--ui-font-scale, 1));
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 2px;
+            margin-bottom: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .bar-fill.hp {
+            background: #4caf50;
+        }
+
+        .bar-fill.hp.yellow {
+            background: #ff9800;
+        }
+
+        .bar-fill.hp.red {
+            background: #f44336;
+        }
+
+        .bar-fill.belly {
+            background: #2196f3;
+        }
+
+        .bar-text {
+            position: relative;
+            z-index: 1;
+            display: block;
+            text-align: center;
+            font-size: calc(10px * var(--ui-font-scale, 1));
+            line-height: calc(12px * var(--ui-font-scale, 1));
+            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .weather-label {
+            font-size: calc(12px * var(--ui-font-scale, 1));
+            color: #80d8ff;
+            text-transform: capitalize;
+            margin-bottom: 4px;
+        }
+
+        .status-effects {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+
+        .status-badge {
+            background: rgba(128, 0, 128, 0.7);
+            border-radius: 2px;
+            padding: 1px 6px;
+            font-size: calc(10px * var(--ui-font-scale, 1));
+            text-transform: capitalize;
+        }
+    `],
+})
+export class DungeonStatusPanelComponent {
+    protected readonly store = inject(DungeonTurnStore);
+
+    protected readonly player = this.store.playerEntity;
+
+    protected readonly hpPercent = computed(() => {
+        const p = this.player();
+        if (!p?.stats) return 100;
+        return Math.round((p.stats.hp / p.stats.maxHp) * 100);
+    });
+}

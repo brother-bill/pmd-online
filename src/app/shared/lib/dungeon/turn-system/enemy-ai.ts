@@ -1,0 +1,499 @@
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
+import { DungeonPathfinder } from './dungeon-pathfinder';
+import { RangeResolver } from './range-resolver';
+
+/**
+ * PMD-faithful enemy AI.
+ *
+ * Behavior modeled after Pokemon Mystery Dungeon: Red/Blue Rescue Team:
+ * - Room/corridor awareness affects sight range and wander patterns
+ * - Enemies remember the player's last known position for up to 4 turns
+ * - Diagonal-first movement when pursuing a target
+ * - Corridor wandering follows the corridor instead of random movement
+ * - Action priority: ranged attack → melee attack → pursue → track memory → wander
+ */
+
+/** Sight range in corridors (2 tiles in original PMD) */
+const CORRIDOR_SIGHT = 2;
+/** Sight range in rooms (large — simulates "whole room" visibility) */
+const ROOM_SIGHT = 8;
+/** Turns of memory before losing track of target */
+const MEMORY_TURNS = 4;
+/** Minimum adjacent walkable tiles to consider a position "in a room" */
+const ROOM_NEIGHBOR_THRESHOLD = 4;
+
+const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
+    'up': { x: 0, y: -1 },
+    'up-right': { x: 1, y: -1 },
+    'right': { x: 1, y: 0 },
+    'down-right': { x: 1, y: 1 },
+    'down': { x: 0, y: 1 },
+    'down-left': { x: -1, y: 1 },
+    'left': { x: -1, y: 0 },
+    'up-left': { x: -1, y: -1 },
+};
+
+const ALL_DIRS: Direction8[] = [
+    'down', 'down-right', 'right', 'up-right',
+    'up', 'up-left', 'left', 'down-left',
+];
+
+function directionFromOffset(dx: number, dy: number): Direction8 {
+    if (dy < 0) {
+        if (dx < 0) return 'up-left';
+        if (dx > 0) return 'up-right';
+        return 'up';
+    }
+    if (dy > 0) {
+        if (dx < 0) return 'down-left';
+        if (dx > 0) return 'down-right';
+        return 'down';
+    }
+    if (dx < 0) return 'left';
+    if (dx > 0) return 'right';
+    return 'down';
+}
+
+function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Direction8 }[] {
+    const result: { pos: GridPosition; dir: Direction8 }[] = [];
+    for (const [dir, offset] of Object.entries(DIRECTION_OFFSETS)) {
+        result.push({
+            pos: { x: pos.x + offset.x, y: pos.y + offset.y },
+            dir: dir as Direction8,
+        });
+    }
+    return result;
+}
+
+export class EnemyAI {
+    /**
+     * Main decision entry point. Called once per enemy per turn.
+     *
+     * Priority order (matching PMD):
+     * 1. If player is visible → try ranged attack → try melee → pursue
+     * 2. If player was recently seen (memory) → move toward last known position
+     * 3. Otherwise → wander (corridor-aware)
+     */
+    static decide(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+        const isWalkable = (pos: GridPosition) => context.isWalkable(pos);
+        const inRoom = this.isInRoom(entity.position, isWalkable);
+        const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
+
+        // Try to detect the player
+        const player = this.findPlayer(entity, context, isWalkable, sightRange);
+
+        if (player) {
+            // Update memory — we can see the player right now
+            this.updateMemory(entity, player.position, true);
+
+            const dist = this.chebyshevDist(entity.position, player.position);
+
+            // 1. Try ranged attack
+            const rangedAttack = this.tryRangedAttack(entity, player, context);
+            if (rangedAttack) return rangedAttack;
+
+            // 2. Try melee attack (adjacent)
+            if (dist === 1) {
+                const dx = player.position.x - entity.position.x;
+                const dy = player.position.y - entity.position.y;
+                const bestMove = this.pickBestMove(entity, [player], context);
+                return {
+                    type: 'attack',
+                    direction: directionFromOffset(dx, dy),
+                    moveName: bestMove,
+                };
+            }
+
+            // 3. Pursue — move toward player with diagonal preference
+            return this.pursueTarget(entity, player.position, context, isWalkable);
+        }
+
+        // Player not visible — check memory
+        this.updateMemory(entity, undefined, false);
+        const mem = this.getMemoryTarget(entity);
+
+        if (mem) {
+            // Move toward last known position
+            const atTarget = entity.position.x === mem.x && entity.position.y === mem.y;
+            if (atTarget) {
+                // Reached last known position but player not here — clear memory
+                this.clearMemory(entity);
+            } else {
+                return this.pursueTarget(entity, mem, context, isWalkable);
+            }
+        }
+
+        // No target — wander (corridor-aware)
+        return this.wander(entity, context, isWalkable);
+    }
+
+    // ─── Room/Corridor Detection ───
+
+    /**
+     * Determine if a position is in a "room" by counting adjacent walkable tiles.
+     * Rooms have open space (4+ walkable neighbors), corridors have 2-3.
+     */
+    private static isInRoom(pos: GridPosition, isWalkable: (p: GridPosition) => boolean): boolean {
+        let count = 0;
+        for (const dir of ALL_DIRS) {
+            const offset = DIRECTION_OFFSETS[dir];
+            if (isWalkable({ x: pos.x + offset.x, y: pos.y + offset.y })) {
+                count++;
+            }
+        }
+        return count >= ROOM_NEIGHBOR_THRESHOLD;
+    }
+
+    // ─── Target Memory ───
+
+    private static updateMemory(entity: DungeonEntity, playerPos: GridPosition | undefined, canSee: boolean): void {
+        const e = entity as any;
+        if (canSee && playerPos) {
+            e.lastKnownPlayerPos = { ...playerPos };
+            e.turnsSinceLastSeen = 0;
+        } else {
+            e.turnsSinceLastSeen = (e.turnsSinceLastSeen ?? 0) + 1;
+            if (e.turnsSinceLastSeen > MEMORY_TURNS) {
+                e.lastKnownPlayerPos = undefined;
+            }
+        }
+    }
+
+    private static getMemoryTarget(entity: DungeonEntity): GridPosition | undefined {
+        return (entity as any).lastKnownPlayerPos;
+    }
+
+    private static clearMemory(entity: DungeonEntity): void {
+        (entity as any).lastKnownPlayerPos = undefined;
+        (entity as any).turnsSinceLastSeen = MEMORY_TURNS + 1;
+    }
+
+    // ─── Detection ───
+
+    /**
+     * Find the player within sight range with LOS check.
+     */
+    private static findPlayer(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+        sightRange: number,
+    ): DungeonEntity | undefined {
+        for (let dx = -sightRange; dx <= sightRange; dx++) {
+            for (let dy = -sightRange; dy <= sightRange; dy++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) > sightRange) continue;
+                const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
+                const target = context.getEntityAt(pos);
+                if (target?.isPlayer) {
+                    if (DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)) {
+                        return target;
+                    }
+                }
+            }
+        }
+        return undefined;
+    }
+
+    // ─── Attacking ───
+
+    /**
+     * Try to use a ranged move that can hit the player from current position.
+     */
+    private static tryRangedAttack(
+        entity: DungeonEntity,
+        player: DungeonEntity,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (this.isAdjacent(entity.position, player.position)) return null;
+
+        const dx = player.position.x - entity.position.x;
+        const dy = player.position.y - entity.position.y;
+        const faceDir = directionFromOffset(dx, dy);
+
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+
+            if (move.range === 'front-1' || move.range === 'self') continue;
+            if (move.category === 'Status') continue;
+
+            const origDir = entity.direction;
+            entity.direction = faceDir;
+            const targets = RangeResolver.findTargetsInRange(entity, moveName, context);
+            entity.direction = origDir;
+
+            if (targets.some(t => t.id === player.id)) {
+                return {
+                    type: 'attack',
+                    direction: faceDir,
+                    moveName,
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Score moves and pick the best one against targets (type effectiveness).
+     */
+    private static pickBestMove(entity: DungeonEntity, targets: DungeonEntity[], context?: TurnEngineContext): string {
+        if (!entity.moves || entity.moves.length === 0) return 'Tackle';
+
+        const gen = pmdGenerations.get(9);
+        let bestScore = -1;
+        let bestMove = entity.moves[0] ?? 'Tackle';
+
+        for (const moveName of entity.moves) {
+            if (context?.canEntityUseMove?.(entity.id, moveName) === false) continue;
+
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+
+            if (move.category === 'Status') continue;
+
+            let score = move.basePower || 40;
+
+            for (const target of targets) {
+                if (target.stats.types.length > 0) {
+                    const effectiveness = calcPMDTypeEffectiveness(
+                        move.type,
+                        target.stats.types,
+                        gen,
+                    );
+                    if (effectiveness > 1) {
+                        score *= 1.5;
+                    } else if (effectiveness < 1 && effectiveness > 0) {
+                        score *= 0.5;
+                    }
+                }
+            }
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = moveName;
+            }
+        }
+
+        return bestMove;
+    }
+
+    // ─── Movement ───
+
+    /**
+     * Move toward a target using A* pathfinding.
+     * PMD preference: diagonal movement before orthogonal when pursuing.
+     */
+    private static pursueTarget(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction {
+        // First try direct diagonal-first approach (PMD preference)
+        const directStep = this.diagonalFirstStep(entity.position, target, context, isWalkable);
+        if (directStep) {
+            const dx = directStep.x - entity.position.x;
+            const dy = directStep.y - entity.position.y;
+            return {
+                type: 'move',
+                direction: directionFromOffset(dx, dy),
+                targetPosition: directStep,
+            };
+        }
+
+        // Fall back to A* pathfinding
+        const pathWalkable = (pos: GridPosition) => {
+            if (!isWalkable(pos)) return false;
+            const occupant = context.getEntityAt(pos);
+            if (occupant && occupant.id !== entity.id) {
+                if (pos.x === target.x && pos.y === target.y) return true;
+                return false;
+            }
+            return true;
+        };
+
+        const nextStep = DungeonPathfinder.getNextStep(entity.position, target, pathWalkable);
+        if (nextStep && context.canMoveTo(entity, nextStep)) {
+            const dx = nextStep.x - entity.position.x;
+            const dy = nextStep.y - entity.position.y;
+            return {
+                type: 'move',
+                direction: directionFromOffset(dx, dy),
+                targetPosition: nextStep,
+            };
+        }
+
+        // Can see target but can't move toward it — wait (PMD behavior)
+        return { type: 'wait' };
+    }
+
+    /**
+     * PMD diagonal-first step: try diagonal toward target first, then cardinal.
+     * Only returns a step if it moves closer to the target.
+     */
+    private static diagonalFirstStep(
+        from: GridPosition,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const dx = Math.sign(target.x - from.x);
+        const dy = Math.sign(target.y - from.y);
+
+        // Build preference list: diagonal first, then the two cardinals
+        const candidates: GridPosition[] = [];
+
+        // Diagonal step (if both dx and dy are non-zero)
+        if (dx !== 0 && dy !== 0) {
+            const diag = { x: from.x + dx, y: from.y + dy };
+            // PMD corner-cutting rule: both adjacent cardinals must be walkable
+            const c1 = { x: from.x + dx, y: from.y };
+            const c2 = { x: from.x, y: from.y + dy };
+            if (isWalkable(c1) && isWalkable(c2)) {
+                candidates.push(diag);
+            }
+            // Then try the two cardinals
+            candidates.push(c1, c2);
+        } else if (dx !== 0) {
+            candidates.push({ x: from.x + dx, y: from.y });
+            // Also try diagonals that move in the right x direction
+            candidates.push(
+                { x: from.x + dx, y: from.y - 1 },
+                { x: from.x + dx, y: from.y + 1 },
+            );
+        } else if (dy !== 0) {
+            candidates.push({ x: from.x, y: from.y + dy });
+            candidates.push(
+                { x: from.x - 1, y: from.y + dy },
+                { x: from.x + 1, y: from.y + dy },
+            );
+        }
+
+        const currentDist = this.chebyshevDist(from, target);
+
+        for (const pos of candidates) {
+            if (!context.canMoveTo({ id: 'check', position: from } as DungeonEntity, pos)) continue;
+            // Only accept if it moves closer
+            if (this.chebyshevDist(pos, target) < currentDist) {
+                return pos;
+            }
+        }
+
+        return null;
+    }
+
+    // ─── Wandering ───
+
+    /**
+     * PMD-faithful wandering:
+     * - In rooms: pick a random walkable exit direction
+     * - In corridors: follow the corridor (continue current direction, or pick
+     *   the non-backtrack walkable direction)
+     */
+    private static wander(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction {
+        const inRoom = this.isInRoom(entity.position, isWalkable);
+
+        if (!inRoom) {
+            // Corridor wandering: prefer continuing current direction
+            return this.corridorWander(entity, context);
+        }
+
+        // Room wandering: pick a random walkable adjacent tile
+        return this.randomWander(entity, context);
+    }
+
+    /**
+     * Corridor wander: try to follow the corridor by continuing in the
+     * current facing direction. If blocked, try other non-backtrack directions.
+     */
+    private static corridorWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+        const currentOffset = DIRECTION_OFFSETS[entity.direction];
+        const backDir = directionFromOffset(-currentOffset.x, -currentOffset.y);
+
+        // Try current direction first
+        const forwardPos = {
+            x: entity.position.x + currentOffset.x,
+            y: entity.position.y + currentOffset.y,
+        };
+        if (context.canMoveTo(entity, forwardPos)) {
+            return {
+                type: 'move',
+                direction: entity.direction,
+                targetPosition: forwardPos,
+            };
+        }
+
+        // Try other directions (excluding backtrack), preferring cardinal
+        const candidates = getAdjacentPositions(entity.position)
+            .filter(a => a.dir !== backDir && a.dir !== entity.direction);
+
+        // Shuffle for variety
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+
+        for (const { pos, dir } of candidates) {
+            if (context.canMoveTo(entity, pos)) {
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+
+        // Dead end — backtrack
+        const backPos = {
+            x: entity.position.x - currentOffset.x,
+            y: entity.position.y - currentOffset.y,
+        };
+        if (context.canMoveTo(entity, backPos)) {
+            return { type: 'move', direction: backDir, targetPosition: backPos };
+        }
+
+        return { type: 'wait' };
+    }
+
+    /**
+     * Room wander: pick a random walkable adjacent tile.
+     */
+    private static randomWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+        const adjacent = getAdjacentPositions(entity.position);
+        for (let i = adjacent.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [adjacent[i], adjacent[j]] = [adjacent[j], adjacent[i]];
+        }
+
+        for (const { pos, dir } of adjacent) {
+            if (context.canMoveTo(entity, pos)) {
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+
+        return { type: 'wait' };
+    }
+
+    // ─── Helpers ───
+
+    private static isAdjacent(a: GridPosition, b: GridPosition): boolean {
+        return this.chebyshevDist(a, b) === 1;
+    }
+
+    private static chebyshevDist(a: GridPosition, b: GridPosition): number {
+        return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    }
+}

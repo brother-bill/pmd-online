@@ -43,6 +43,31 @@ export const OBJECT_CONFIGS: Record<string, ObjectConfig> = {
         frameHeight: 32,
         baseTexture: 'Assembly_Snow.Flip',
     },
+    trap_warp: {
+        name: 'Warp Trap',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Trap_Warp.None',
+    },
+    trap_spin: {
+        name: 'Spin Trap',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Trap_Spin.None',
+    },
+    trap_poison: {
+        name: 'Poison Trap',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Trap_Poison.None',
+    },
+    trap_trip: {
+        name: 'Trip Trap',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Trap_Trip.None',
+    },
+    trap_hunger: {
+        name: 'Hunger Trap',
+        frameType: ObjectFrameType.Single,
+        baseTexture: 'Trap_Hunger.None',
+    },
 };
 
 // Helper to get frame dimensions

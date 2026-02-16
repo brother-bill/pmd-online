@@ -1,3 +1,6 @@
+import { Dex } from '@pkmn/dex';
+import { Generations } from '@pkmn/data';
+
 // Available Pokemon configuration
 export interface PokemonConfig {
     id: string;
@@ -522,10 +525,14 @@ const mostPokemon: PokemonConfig[] = [
     { id: '0493', name: 'Arceus' },
 ];
 
+// Gen V+ (494-1025) - names resolved from @pkmn/data
+const _gens = new Generations(Dex);
+const _gen9 = _gens.get(9);
 for (let i = 494; i <= 1025; i++) {
+    const species = _gen9.species.get(i.toString());
     mostPokemon.push({
-        id: i.toString().padStart(4, '0'), // always 4 digits
-        name: 'Unknown',
+        id: i.toString().padStart(4, '0'),
+        name: species?.name ?? 'Unknown',
     });
 }
 export const allPokemonList: PokemonConfig[] = [...mostPokemon];

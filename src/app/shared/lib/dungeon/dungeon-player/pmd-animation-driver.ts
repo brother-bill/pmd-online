@@ -53,8 +53,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     constructor(private readonly scene: Scene, private readonly manager: PokemonSpriteManager) {}
 
     initSprites(x: number, y: number) {
-        this.shadow = this.scene.add.sprite(x, y, '');
-        this.sprite = this.scene.add.sprite(x, y, '');
+        this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
+        this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         return { sprite: this.sprite, shadow: this.shadow };
     }
 
@@ -75,38 +75,70 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.currentDirection = d;
         const ak = this.manager.getAnimationKey('Walk', d);
         const sk = this.manager.getShadowAnimationKey('Walk', d);
-        if (this.scene.anims.exists(ak)) this.sprite.play(ak, true);
-        if (this.scene.anims.exists(sk)) this.shadow.play(sk, true);
+        if (this.scene.anims.exists(ak)) {
+            this.sprite.play(ak, true);
+            this.sprite.anims.timeScale = 1;
+        }
+        if (this.scene.anims.exists(sk)) {
+            this.shadow.play(sk, true);
+            this.shadow.anims.timeScale = 1;
+        }
     }
 
     setIdle(direction: Direction8): void {
-        const d = this.resolvePlayableDirection('Walk', direction);
+        // Prefer dedicated Idle animation, fall back to Walk played slowly
+        const hasIdle = this.hasPlayableAnimation('Idle', direction);
+        const animName = hasIdle ? 'Idle' : 'Walk';
+
+        const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
-        const atlasKey = this.manager._getAnimAtlasKey('Walk');
-        const shadowAtlasKey = this.manager._getShadowAtlasKey('Walk');
-        const idx = dirIndex(d).toString().padStart(3, '0');
-        const frameName = `Walk-Anim_${idx}_000.png`;
-        const shadowFrameName = `Walk-Shadow_${idx}_000.png`;
 
-        if (atlasKey && this.scene.textures.exists(atlasKey)) {
-            this.sprite.setTexture(atlasKey, frameName);
-            const akey = this.manager.getAnimationKey('Walk', d);
-            const anim = this.scene.anims.get(akey);
-            if (anim) {
-                this.sprite.anims.currentAnim = anim;
-                this.sprite.anims.setCurrentFrame(anim.frames[0]);
+        const ak = this.manager.getAnimationKey(animName, d);
+        const sk = this.manager.getShadowAnimationKey(animName, d);
+
+        if (this.scene.anims.exists(ak)) {
+            const current = this.sprite.anims.currentAnim;
+            const alreadyPlaying = current?.key === ak && this.sprite.anims.isPlaying;
+            if (!alreadyPlaying) {
+                this.sprite.anims.stop();
+                if (hasIdle) {
+                    // Idle animation has its own timing from AnimData.xml and loops naturally
+                    this.sprite.play({ key: ak, repeat: -1 });
+                    this.sprite.anims.timeScale = 1;
+                } else {
+                    // Walk fallback: slow it down with a pause between loops
+                    this.sprite.play({ key: ak, repeat: -1, repeatDelay: 250 });
+                    this.sprite.anims.timeScale = 0.65;
+                }
             }
         }
 
-        if (shadowAtlasKey && this.scene.textures.exists(shadowAtlasKey)) {
-            this.shadow.setTexture(shadowAtlasKey, shadowFrameName);
-            const skey = this.manager.getShadowAnimationKey('Walk', d);
-            const sanim = this.scene.anims.get(skey);
-            if (sanim) {
-                this.shadow.anims.currentAnim = sanim;
-                this.shadow.anims.setCurrentFrame(sanim.frames[0]);
+        if (this.scene.anims.exists(sk)) {
+            const currentShadow = this.shadow.anims.currentAnim;
+            const alreadyPlaying = currentShadow?.key === sk && this.shadow.anims.isPlaying;
+            if (!alreadyPlaying) {
+                this.shadow.anims.stop();
+                if (hasIdle) {
+                    this.shadow.play({ key: sk, repeat: -1 });
+                    this.shadow.anims.timeScale = 1;
+                } else {
+                    this.shadow.play({ key: sk, repeat: -1, repeatDelay: 250 });
+                    this.shadow.anims.timeScale = 0.65;
+                }
             }
         }
+    }
+
+    /**
+     * Check if a given animation has any playable direction registered.
+     */
+    private hasPlayableAnimation(animName: string, preferredDirection: Direction8): boolean {
+        const atlas = this.manager._getAnimAtlasKey(animName);
+        if (!atlas || !this.scene.textures.exists(atlas)) return false;
+        // Check if at least the preferred direction or any fallback has a registered animation
+        const d = this.resolvePlayableDirection(animName, preferredDirection);
+        const ak = this.manager.getAnimationKey(animName, d);
+        return this.scene.anims.exists(ak);
     }
 
     playAttack(direction: Direction8): void {
@@ -114,8 +146,14 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.currentDirection = d;
         const ak = this.manager.getAnimationKey('Attack', d);
         const sk = this.manager.getShadowAnimationKey('Attack', d);
-        if (this.scene.anims.exists(ak)) this.sprite.play(ak);
-        if (this.scene.anims.exists(sk)) this.shadow.play(sk);
+        if (this.scene.anims.exists(ak)) {
+            this.sprite.anims.timeScale = 1;
+            this.sprite.play(ak);
+        }
+        if (this.scene.anims.exists(sk)) {
+            this.shadow.anims.timeScale = 1;
+            this.shadow.play(sk);
+        }
     }
 
     updateAttackTint(sprite: Phaser.GameObjects.Sprite, frameIndex: number): void {
@@ -140,12 +178,14 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const sk = this.manager.getShadowAnimationKey(animName, d);
 
         if (this.scene.anims.exists(ak)) {
+            this.sprite.anims.timeScale = 1;
             this.sprite.play(ak);
         } else {
             console.warn(`Animation ${animName} not found for direction ${d}`);
         }
 
         if (this.scene.anims.exists(sk)) {
+            this.shadow.anims.timeScale = 1;
             this.shadow.play(sk);
         }
     }
@@ -190,10 +230,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const atlas = this.manager._getAnimAtlasKey(animName);
         if (!atlas || !this.scene.textures.exists(atlas)) return direction;
 
+        // Check both frame existence AND animation registration
+        const isPlayable = (d: Direction8): boolean => {
+            const idx = this.pad3(dirIndex(d));
+            const fname = `${animName}-Anim_${idx}_000.png`;
+            if (!this.hasFrame(this.scene, atlas, fname)) return false;
+            // Also verify the animation was actually registered
+            const ak = this.manager.getAnimationKey(animName, d);
+            return this.scene.anims.exists(ak);
+        };
+
         // First check if requested direction exists
-        const idx = this.pad3(dirIndex(direction));
-        const fname = `${animName}-Anim_${idx}_000.png`;
-        if (this.hasFrame(this.scene, atlas, fname)) {
+        if (isPlayable(direction)) {
             return direction;
         }
 
@@ -202,18 +250,14 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const fallbackOrder: Direction8[] = ['down', 'right', 'left', 'up'];
 
         for (const d of fallbackOrder) {
-            const fallbackIdx = this.pad3(dirIndex(d));
-            const fallbackFrame = `${animName}-Anim_${fallbackIdx}_000.png`;
-            if (this.hasFrame(this.scene, atlas, fallbackFrame)) {
+            if (isPlayable(d)) {
                 return d;
             }
         }
 
         // Last resort: try all directions
         for (const d of DIRS) {
-            const anyIdx = this.pad3(dirIndex(d));
-            const anyFrame = `${animName}-Anim_${anyIdx}_000.png`;
-            if (this.hasFrame(this.scene, atlas, anyFrame)) {
+            if (isPlayable(d)) {
                 return d;
             }
         }

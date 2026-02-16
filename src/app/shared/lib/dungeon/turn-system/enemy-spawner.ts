@@ -1,0 +1,151 @@
+import type { Scene } from 'phaser';
+import type { Tile } from '../../dungeon-mystery';
+import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { PokemonConfig } from '../../../config/pokemon.config';
+import type { EntityGrid } from './entity-grid';
+import { EnemyEntity } from './enemy-entity';
+import type { GridPosition } from './entity-types';
+import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
+
+const MAX_ENEMIES_PER_FLOOR = 8;
+
+export class EnemySpawner {
+    static getMonsterSpawnLocations(listTiles: Tile[][]): GridPosition[] {
+        const locations: GridPosition[] = [];
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                if (listTiles[x][y].spawn_or_visibility_flags.f_monster) {
+                    locations.push({ x, y });
+                }
+            }
+        }
+        return locations;
+    }
+
+    static async spawnEnemies(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+    ): Promise<EnemyEntity[]> {
+        const spawnLocations = this.getMonsterSpawnLocations(listTiles);
+        const enemies: EnemyEntity[] = [];
+
+        // Limit spawn count
+        const spawnCount = Math.min(spawnLocations.length, MAX_ENEMIES_PER_FLOOR);
+        const selectedLocations = spawnLocations.slice(0, spawnCount);
+
+        for (let i = 0; i < selectedLocations.length; i++) {
+            const pos = selectedLocations[i];
+
+            // Skip if something already occupies this tile
+            if (entityGrid.getAt(pos)) continue;
+
+            // Pick a random species from the pool
+            const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+            if (!species) continue;
+
+            try {
+                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name);
+                if (!manager) continue;
+
+                const level = 2 + Math.floor(Math.random() * 5); // Level 2-6
+                const stats = createEntityStats(species.name, level);
+                const moves = await getDefaultMoveset(species.name, level);
+
+                const driver = new PMDAnimationDriver(scene, manager);
+                const enemy = new EnemyEntity(
+                    `enemy-${i}`,
+                    species.name,
+                    species.id.padStart(4, '0'),
+                    { ...pos },
+                    scene,
+                    driver,
+                    stats,
+                    moves,
+                );
+
+                console.debug(
+                    `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+                );
+
+                entityGrid.add(enemy);
+                enemies.push(enemy);
+            } catch (err) {
+                console.warn(`Failed to spawn enemy ${species.name} at (${pos.x},${pos.y}):`, err);
+            }
+        }
+
+        return enemies;
+    }
+
+    /**
+     * Spawn a single reinforcement enemy at a random walkable tile far from the player.
+     */
+    static async spawnSingleEnemy(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        playerPos: GridPosition,
+        existingEnemyCount: number,
+    ): Promise<EnemyEntity | null> {
+        const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+        if (!species) return null;
+
+        // Find a walkable tile far from the player (>10 tiles)
+        const maxAttempts = 100;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const x = Math.floor(Math.random() * listTiles.length);
+            if (!listTiles[x]) continue;
+            const y = Math.floor(Math.random() * listTiles[x].length);
+            if (!listTiles[x][y]) continue;
+
+            const tile = listTiles[x][y];
+            // Must be a walkable floor tile (terrain_type !== TERRAIN_WALL)
+            if (tile.terrain_flags.terrain_type === 0) continue;
+
+            const pos = { x, y };
+            // Must be far from the player
+            const dist = Math.abs(pos.x - playerPos.x) + Math.abs(pos.y - playerPos.y);
+            if (dist < 10) continue;
+
+            // Must not be occupied
+            if (entityGrid.getAt(pos)) continue;
+
+            try {
+                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name);
+                if (!manager) continue;
+
+                const level = 2 + Math.floor(Math.random() * 5);
+                const stats = createEntityStats(species.name, level);
+                const moves = await getDefaultMoveset(species.name, level);
+
+                const driver = new PMDAnimationDriver(scene, manager);
+                const enemy = new EnemyEntity(
+                    `enemy-r${existingEnemyCount}-${Date.now()}`,
+                    species.name,
+                    species.id.padStart(4, '0'),
+                    { ...pos },
+                    scene,
+                    driver,
+                    stats,
+                    moves,
+                );
+
+                console.debug(
+                    `[Spawn] Reinforcement: ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+                );
+
+                return enemy;
+            } catch {
+                continue;
+            }
+        }
+
+        return null;
+    }
+}
