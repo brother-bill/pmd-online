@@ -51,6 +51,25 @@ export class ParticleLoaderService {
         return !!this.manifest?.particles.find(p => p.key === key);
     }
 
+    /**
+     * Resolve a short particle key (e.g. "Tackle") to a manifest key
+     * (e.g. "Tackle.None" or "Bite.Dir8").
+     * Tries exact match first, then common suffixes.
+     * Returns null if no match found.
+     */
+    resolveParticleKey(shortKey: string): string | null {
+        if (!this.manifest) return null;
+        if (this.exists(shortKey)) return shortKey;
+
+        const suffixes = ['.None', '.Dir8', '.Dir5', '.Dir2', '.Dir1', '.Flip'];
+        for (const suffix of suffixes) {
+            const candidate = shortKey + suffix;
+            if (this.exists(candidate)) return candidate;
+        }
+
+        return null;
+    }
+
     ensureLoaded(scene: Phaser.Scene, key: string): Promise<void> {
         if (this.loaded.has(key)) return Promise.resolve();
 
@@ -113,7 +132,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));
@@ -140,7 +159,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
 
         let done = false;
         let resolve!: () => void;
@@ -183,7 +202,7 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
 
         let timer: Phaser.Time.TimerEvent | null = null;
         let resolve!: () => void;
@@ -238,7 +257,7 @@ export class ParticleLoaderService {
         await this.ensureLoaded(scene, key);
         const dir = opts?.dir ?? 'down';
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(fromX, fromY, key).setOrigin(0.5, 1.0);
+        const sprite = scene.add.sprite(fromX, fromY, key).setOrigin(0.5, 0.5);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));

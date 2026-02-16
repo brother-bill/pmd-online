@@ -7,6 +7,14 @@ export const AppEvents = {
     PLAY_ANIMATION: 'play-animation',
     PLAY_PARTICLE: 'play-particle',
     VARIANT_CHANGED: 'variant-changed',
+    TURN_STARTED: 'turn-started',
+    ENTITY_DAMAGED: 'entity-damaged',
+    ENTITY_DEFEATED: 'entity-defeated',
+    ITEM_PICKED_UP: 'item-picked-up',
+    TRAP_TRIGGERED: 'trap-triggered',
+    FLOOR_ADVANCED: 'floor-advanced',
+    BELLY_EMPTY: 'belly-empty',
+    RETURN_TO_HUB: 'return-to-hub',
 } as const;
 
 export interface EventMap {
@@ -28,8 +36,20 @@ export interface EventMap {
         durationMs?: number;
         mode?: 'once' | 'for' | 'to';
         distanceTiles?: number;
+        worldX?: number;
+        worldY?: number;
+        targetWorldX?: number;
+        targetWorldY?: number;
     };
     [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
+    [AppEvents.TURN_STARTED]: { turnNumber: number };
+    [AppEvents.ENTITY_DAMAGED]: { entityId: string; damage: number; remainingHp: number };
+    [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
+    [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string };
+    [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
+    [AppEvents.FLOOR_ADVANCED]: { floor: number };
+    [AppEvents.BELLY_EMPTY]: Record<string, never>;
+    [AppEvents.RETURN_TO_HUB]: Record<string, never>;
 }
 
 export interface TypedEventEmitter<T> {

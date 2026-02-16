@@ -4,9 +4,6 @@
         <app-main-menu-overlay *ngSwitchCase="Scenes.MainMenu"></app-main-menu-overlay>
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>
-        <!-- Optional default -->
-        <!--        <div *ngSwitchDefault>-->
-        <!--            <app-main-menu-overlay></app-main-menu-overlay>-->
-        <!--        </div>-->
+        <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
     </ng-container>
 </div>

@@ -1,6 +1,6 @@
 import type { Tile } from '../dungeon-mystery';
 
-interface TileState {
+export interface TileState {
     hasItem?: {
         itemKey: string;
         count: number;
@@ -73,10 +73,27 @@ export class DungeonStateManager {
             }
         }
     }
-    // Helper for random item selection (temporary)
+    // Helper for random item selection
     private getRandomItemKey(): string {
-        const items = ['oran_berry', 'wonder_orb', 'apple_red']; // Example items
+        const items = ['oran_berry', 'wonder_orb', 'apple_red', 'sitrus_berry'];
         return items[Math.floor(Math.random() * items.length)];
+    }
+
+    getTileStateAt(x: number, y: number): TileState | undefined {
+        return this.tileStates.get(`${x},${y}`);
+    }
+
+    revealTrap(x: number, y: number): string | null {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        if (!state?.hasTrap) return null;
+
+        const TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
+        const trapType = TRAP_TYPES[Math.floor(Math.random() * TRAP_TYPES.length)];
+        state.hasTrap.trapType = trapType;
+        state.hasTrap.revealed = true;
+        this.changes.add(key);
+        return trapType;
     }
 
     // Item-related methods
@@ -158,6 +175,13 @@ export class DungeonStateManager {
                 });
             }
         });
+        return locations;
+    }
+
+    getMonsterSpawnLocations(): { x: number; y: number }[] {
+        const locations: { x: number; y: number }[] = [];
+        // Note: Monster spawn locations are tracked during processGenerationResult
+        // but we need the raw tiles for this. Use EnemySpawner.getMonsterSpawnLocations() instead.
         return locations;
     }
 

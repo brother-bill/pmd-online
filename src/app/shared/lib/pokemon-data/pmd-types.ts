@@ -1,0 +1,143 @@
+import type { TypeName, MoveCategory, StatID } from '@pkmn/data';
+
+/** PMD dungeon move range patterns */
+export type PMDMoveRange =
+    | 'front-1' // melee, 1 tile in front
+    | 'front-2' // 2 tiles in front (e.g. some kicks)
+    | 'front-10-piercing' // line of sight, pierces (e.g. Hyper Beam)
+    | 'around-1' // all 8 adjacent tiles
+    | 'around-2' // all tiles within 2 range
+    | 'room' // entire room
+    | 'floor' // entire floor
+    | 'self'; // user only (status/buff moves)
+
+/** PMD targeting mode */
+export type PMDMoveTarget =
+    | 'enemy' // targets foes
+    | 'ally' // targets allies
+    | 'all' // targets everyone in range
+    | 'self'; // self-target
+
+/** How this move is visually animated */
+export type PMDAnimationType =
+    | 'melee' // Attack/Strike/Swing - sprite moves toward target
+    | 'projectile' // Shoot - particle travels to target
+    | 'special' // Charge/Emit - effect at user then at target
+    | 'status'; // no attack animation, buff/debuff visual
+
+/** A fully resolved PMD move with dungeon-specific properties */
+export interface PMDMove {
+    id: string;
+    name: string;
+    type: TypeName;
+    category: MoveCategory;
+    basePower: number;
+    accuracy: number;
+    pp: number;
+    maxPp: number;
+    ginseng: number; // PP boost from ginseng
+
+    // PMD dungeon-specific properties
+    range: PMDMoveRange;
+    target: PMDMoveTarget;
+    cutsCorners: boolean; // can this move hit around corners?
+    isTypeless: boolean; // typeless moves ignore type matchups
+
+    // Animation/visual
+    animationType: PMDAnimationType;
+    particleKey?: string; // key into particle manifest
+
+    // Flags
+    isLinked: boolean; // part of a linked move combo
+    isSealable: boolean; // can be sealed by Embargo/etc
+}
+
+/** PMD stat stage system: -10 to +10 (neutral = 10 internally) */
+export interface PMDStatStages {
+    atk: number;
+    spAtk: number;
+    def: number;
+    spDef: number;
+    accuracy: number;
+    evasion: number;
+    speed: number;
+}
+
+/** Context for a PMD damage calculation */
+export interface PMDDamageContext {
+    attackerLevel: number;
+    defenderLevel: number;
+    attackerTypes: TypeName[];
+    defenderTypes: TypeName[];
+    weather?: string;
+    isTeamMember: boolean; // affects Y divisor
+    isCritical: boolean;
+    attackerAbility?: string;
+    defenderAbility?: string;
+    attackerItem?: string;
+    defenderItem?: string;
+    attackerStatStages: PMDStatStages;
+    defenderStatStages: PMDStatStages;
+    iqSkills: string[];
+}
+
+/** Result of a PMD damage calculation */
+export interface PMDDamageResult {
+    damage: [number, number]; // [min, max] damage range
+    damageRolls: number[]; // all 16 possible rolls
+    typeEffectiveness: number; // the type multiplier applied
+    isCritical: boolean;
+    isSTAB: boolean;
+    description: string; // human-readable summary
+}
+
+/** Sprite resolution result */
+export interface PMDSpriteInfo {
+    spriteId: string; // 4-digit zero-padded ID
+    name: string;
+    isSubstitute: boolean; // true if using fallback sprite
+    hasSprite: boolean; // whether a real sprite was found
+}
+
+/** Default stat stages matching existing DEFAULT_STAT_STAGE = 10 */
+export const DEFAULT_PMD_STAT_STAGES: PMDStatStages = {
+    atk: 10,
+    spAtk: 10,
+    def: 10,
+    spDef: 10,
+    accuracy: 10,
+    evasion: 10,
+    speed: 1,
+};
+
+/** Convert PMD stage (-10 to +10, stored as 0-20) to a multiplier */
+export function stageToMultiplier(stage: number): number {
+    // PMD EoS stage multipliers from 0 to 20 (neutral = 10)
+    // These are the 256-based multipliers divided by 256
+    const stageMultipliers = [
+        64 / 256, // stage 0 (-10)
+        72 / 256, // stage 1 (-9)
+        80 / 256, // stage 2 (-8)
+        88 / 256, // stage 3 (-7)
+        96 / 256, // stage 4 (-6)
+        112 / 256, // stage 5 (-5)
+        128 / 256, // stage 6 (-4)
+        160 / 256, // stage 7 (-3)
+        192 / 256, // stage 8 (-2)
+        224 / 256, // stage 9 (-1)
+        256 / 256, // stage 10 (0) - neutral
+        288 / 256, // stage 11 (+1)
+        320 / 256, // stage 12 (+2)
+        352 / 256, // stage 13 (+3)
+        384 / 256, // stage 14 (+4)
+        416 / 256, // stage 15 (+5)
+        448 / 256, // stage 16 (+6)
+        480 / 256, // stage 17 (+7)
+        512 / 256, // stage 18 (+8)
+        544 / 256, // stage 19 (+9)
+        576 / 256, // stage 20 (+10)
+    ];
+
+    const clamped = Math.max(0, Math.min(20, stage));
+    return stageMultipliers[clamped];
+}

@@ -1,0 +1,90 @@
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { TypeName } from '@pkmn/data';
+import type { PMDStatStages } from '../../pokemon-data';
+
+export interface GridPosition {
+    x: number;
+    y: number;
+}
+
+export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
+
+export type EntityActionType = 'move' | 'attack' | 'useItem' | 'throwItem' | 'wait' | 'useMove';
+
+export interface EntityAction {
+    type: EntityActionType;
+    direction?: Direction8;
+    targetPosition?: GridPosition;
+    moveName?: string;
+    itemKey?: string;
+}
+
+export interface EntityStats {
+    hp: number;
+    maxHp: number;
+    atk: number;
+    def: number;
+    spAtk: number;
+    spDef: number;
+    speed: number;
+    level: number;
+    types: TypeName[];
+    ability?: string;
+    statStages: PMDStatStages;
+}
+
+export interface DungeonEntity {
+    readonly id: string;
+    readonly speciesName: string;
+    readonly pokemonId: string;
+    position: GridPosition;
+    direction: Direction8;
+    stats: EntityStats;
+    moves: string[];
+    isPlayer: boolean;
+    isAlly: boolean;
+
+    waitForAction(engine: TurnEngineContext): Promise<EntityAction>;
+    executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
+    playFaint?(): Promise<void>;
+    destroy(): void;
+}
+
+export interface TurnEngineContext {
+    getEntityAt(pos: GridPosition): DungeonEntity | undefined;
+    canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
+    isWalkable(pos: GridPosition): boolean;
+    getTurnNumber(): number;
+    getPhase(): TurnPhase;
+    addMessage(msg: string): void;
+    removeEntity(entity: DungeonEntity): void;
+    canEntityUseMove?(entityId: string, moveName: string): boolean;
+    getWeather?(): string | null;
+    getEntitiesById?(id: string): DungeonEntity | undefined;
+    /** Whether the player is holding the run button (B key) */
+    isRunning?(): boolean;
+}
+
+export interface MoveSlotSnapshot {
+    name: string;
+    currentPp: number;
+    maxPp: number;
+}
+
+export interface DungeonEntitySnapshot {
+    id: string;
+    speciesName: string;
+    pokemonId: string;
+    position: GridPosition;
+    direction: Direction8;
+    stats: EntityStats;
+    moves: string[];
+    moveSlots?: MoveSlotSnapshot[];
+    isPlayer: boolean;
+    isAlly: boolean;
+}
+
+export interface TurnMessage {
+    text: string;
+    turn: number;
+}

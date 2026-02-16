@@ -7,13 +7,14 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { CommonModule } from '@angular/common';
 import { MainMenuOverlayComponent } from '../../../../shared/components/overlays/main-menu-overlay/main-menu-overlay.component';
 import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
+import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 
 @Component({
     selector: 'app-ui-overlay',
     templateUrl: './base-ui-overlay.component.html',
     styleUrls: ['./base-ui-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule, MainMenuOverlayComponent, PersonalityQuizOverlayComponent],
+    imports: [CommonModule, MainMenuOverlayComponent, PersonalityQuizOverlayComponent, DungeonHudOverlayComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {

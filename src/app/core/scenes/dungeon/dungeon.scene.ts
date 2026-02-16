@@ -24,6 +24,9 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { EntityGrid, PlayerEntityAdapter, EnemySpawner, TurnEngine, DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
+import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system';
+import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -40,12 +43,20 @@ export class DungeonScene extends BaseScene {
     private dungeonRenderer!: SimpleDungeonRenderer;
     private player?: DungeonPlayer;
     private pokemonManagers = new Map<string, PokemonSpriteManager>();
-    private currentPokemonId = '0000'; // Debug pokemon
+    private currentPokemonId = '0001'; // Bulbasaur
 
     private particleLoader = inject(ParticleLoaderService);
+    private readonly dungeonTurnStore = inject(DungeonTurnStore);
+    private readonly dungeonActionService = inject(DungeonActionService);
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
+
+    // Turn system
+    private entityGrid?: EntityGrid;
+    private turnEngine?: TurnEngine;
+    private playerAdapter?: PlayerEntityAdapter;
+    private enemies: EnemyEntity[] = [];
 
     constructor() {
         super(Scenes.Dungeon);
@@ -69,6 +80,13 @@ export class DungeonScene extends BaseScene {
             },
         );
 
+        // Trap textures
+        const trapTypes = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
+        for (const trap of trapTypes) {
+            const key = `Trap_${trap}.None`;
+            this.load.image(key, this.assetService.getAssetUrl(`objects/${key}.png`));
+        }
+
         // 2) queue pokemon manifests (optional – also fine to load here)
         availablePokemon.forEach(cfg => {
             const mgr = new PokemonSpriteManager(this, cfg.id, {
@@ -77,6 +95,14 @@ export class DungeonScene extends BaseScene {
             mgr.preloadManifest();
             this.pokemonManagers.set(cfg.id, mgr);
         });
+
+        // HUD sounds
+        this.load.audio('textSpeak', this.assetService.getAssetUrl('sound/menu/Speak.ogg'));
+        this.load.audio('menuCancel', this.assetService.getAssetUrl('sound/menu/Cancel.ogg'));
+        this.load.audio('menuSelect', this.assetService.getAssetUrl('sound/menu/Select.ogg'));
+        this.load.audio('menuConfirm', this.assetService.getAssetUrl('sound/menu/Confirm.ogg'));
+        this.load.audio('fanfareItem', this.assetService.getAssetUrl('sound/fanfare/Item.ogg'));
+        this.load.audio('fanfareFloor', this.assetService.getAssetUrl('sound/fanfare/NewArea.ogg'));
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
         await this.dungeonLoader.load(this, this.currentMapName);
@@ -136,7 +162,82 @@ export class DungeonScene extends BaseScene {
             cam.setZoom(z);
         });
 
+        // Turn system setup
+        await this.initTurnSystem(spawnX, spawnY);
+
         this.setupEventHandlers();
+    }
+
+    private async initTurnSystem(playerSpawnX: number, playerSpawnY: number): Promise<void> {
+        if (!this.player) return;
+
+        // Create entity grid and register player
+        this.entityGrid = new EntityGrid();
+        const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
+        this.playerAdapter = new PlayerEntityAdapter(
+            this.player,
+            pokemonCfg?.name ?? 'Unknown',
+            this.currentPokemonId,
+            5,
+            this.dungeonActionService,
+        );
+        await this.playerAdapter.initMoves();
+        this.playerAdapter.wireEntityGrid(this.entityGrid);
+        this.entityGrid.add(this.playerAdapter);
+
+        // Spawn enemies from f_monster flags
+        const steps = this.dungeonGenerationResult.generationSteps;
+        const lastStep = this.last(steps)!;
+        const enemyPool = availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
+
+        this.enemies = await EnemySpawner.spawnEnemies(
+            this,
+            lastStep.dungeon_data.list_tiles,
+            this.entityGrid,
+            this.pokemonLoader,
+            enemyPool,
+        );
+
+        // Create and start the turn engine
+        this.turnEngine = new TurnEngine(
+            this.dungeonTurnStore,
+            this.entityGrid,
+            this.dungeonRenderer.getDataManager(),
+            this.playerAdapter,
+            this.dungeonState,
+        );
+        this.turnEngine.setEnemies(this.enemies);
+        this.turnEngine.setSpawnerContext(this, lastStep.dungeon_data.list_tiles, this.pokemonLoader, enemyPool);
+
+        // Build terrain data for minimap (2D array of terrain_type)
+        const tiles = lastStep.dungeon_data.list_tiles;
+        const terrainData: number[][] = [];
+        for (let x = 0; x < tiles.length; x++) {
+            terrainData[x] = [];
+            for (let y = 0; y < tiles[x].length; y++) {
+                terrainData[x][y] = tiles[x][y].terrain_flags.terrain_type;
+            }
+        }
+        this.dungeonTurnStore.setTerrainData(terrainData);
+
+        // Lock player input until turn engine grants it
+        this.player.turnLocked = true;
+
+        // Fire-and-forget: the turn loop runs until dungeon ends
+        this.turnEngine.run();
+    }
+
+    private cleanupTurnSystem(): void {
+        this.turnEngine?.stop();
+        this.turnEngine = undefined;
+        this.playerAdapter?.destroy();
+        this.playerAdapter = undefined;
+        for (const enemy of this.enemies) {
+            enemy.destroy();
+        }
+        this.enemies = [];
+        this.entityGrid?.clear();
+        this.entityGrid = undefined;
     }
 
     private setupEventHandlers() {
@@ -169,6 +270,25 @@ export class DungeonScene extends BaseScene {
             await this.switchDungeon(data.mapName);
         });
 
+        // Dungeon mechanic events
+        EventBus.on(AppEvents.ITEM_PICKED_UP, data => {
+            this.itemManager?.removeItem(data.x, data.y);
+        });
+
+        EventBus.on(AppEvents.TRAP_TRIGGERED, data => {
+            const trapKey = `trap_${data.trapType.toLowerCase()}`;
+            this.objectManager?.createObjectFromConfig(data.x, data.y, trapKey);
+        });
+
+        EventBus.on(AppEvents.FLOOR_ADVANCED, async () => {
+            await this.advanceFloor();
+        });
+
+        EventBus.on(AppEvents.RETURN_TO_HUB, () => {
+            this.cleanupTurnSystem();
+            this.changeScene();
+        });
+
         EventBus.on(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
             if (data.direction)
@@ -192,40 +312,62 @@ export class DungeonScene extends BaseScene {
                     | 'up-left'
                     | 'left'
                     | 'down-left';
+                worldX?: number;
+                worldY?: number;
+                targetWorldX?: number;
+                targetWorldY?: number;
             }) => {
                 if (!this.player?.sprite) return;
 
+                // Resolve short particle key to manifest key
+                const resolvedKey = this.particleLoader.resolveParticleKey(data.key);
+                if (!resolvedKey) {
+                    console.warn(`[Particle] No manifest match for key "${data.key}", skipping`);
+                    this.dungeonTurnStore.addMessage(`[Missing particle: ${data.key}]`);
+                    return;
+                }
+
                 const dir = data.direction ?? 'down';
-                const pos = this.player.sprite.getCenter();
+                const playerCenter = this.player.sprite.getCenter();
+                const posX = data.worldX ?? playerCenter.x;
+                const posY = data.worldY ?? playerCenter.y;
 
                 switch (data.mode) {
                     case 'once':
-                        await this.particleLoader.playOnceAt(this, data.key, pos.x, pos.y, dir);
+                        await this.particleLoader.playOnceAt(this, resolvedKey, posX, posY, dir);
                         break;
 
                     case 'for': {
                         const ms = Math.max(0, data.durationMs ?? 2000);
-                        await this.particleLoader.playForAt(this, data.key, pos.x, pos.y, ms, dir);
+                        await this.particleLoader.playForAt(this, resolvedKey, posX, posY, ms, dir);
                         break;
                     }
 
                     case 'to': {
-                        const tiles = data.distanceTiles ?? 3;
-                        const tile = this.getTileSize();
-                        const v = this.dirToVec(dir);
-                        const targetX = pos.x + v.x * tiles * tile;
-                        const targetY = pos.y + v.y * tiles * tile;
+                        let targetX: number;
+                        let targetY: number;
+
+                        if (data.targetWorldX != null && data.targetWorldY != null) {
+                            targetX = data.targetWorldX;
+                            targetY = data.targetWorldY;
+                        } else {
+                            const tiles = data.distanceTiles ?? 3;
+                            const tile = this.getTileSize();
+                            const v = this.dirToVec(dir);
+                            targetX = posX + v.x * tiles * tile;
+                            targetY = posY + v.y * tiles * tile;
+                        }
 
                         await this.particleLoader.playTo(
                             this,
-                            data.key,
-                            pos.x,
-                            pos.y,
+                            resolvedKey,
+                            posX,
+                            posY,
                             targetX,
                             targetY,
                             {
                                 dir,
-                                speed: 220, // px/sec; tweak as desired
+                                speed: 220,
                             },
                         );
                         break;
@@ -233,7 +375,7 @@ export class DungeonScene extends BaseScene {
 
                     default:
                         // legacy: loop until manually stopped
-                        await this.particleLoader.playAt(this, data.key, pos.x, pos.y, dir);
+                        await this.particleLoader.playAt(this, resolvedKey, posX, posY, dir);
                         break;
                 }
             },
@@ -287,6 +429,9 @@ export class DungeonScene extends BaseScene {
     private async switchPokemon(pokemonId: string): Promise<void> {
         if (pokemonId === this.currentPokemonId) return;
 
+        // Clean up turn system before switching pokemon
+        this.cleanupTurnSystem();
+
         const startX = this.player?.currentGridPosition.x ?? 0;
         const startY = this.player?.currentGridPosition.y ?? 0;
 
@@ -329,6 +474,9 @@ export class DungeonScene extends BaseScene {
         );
         this.currentPokemonId = pokemonId;
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+
+        // Re-initialize turn system with new player
+        await this.initTurnSystem(startX, startY);
     }
 
     /** Build or rebuild a dungeon using a given tileset */
@@ -387,8 +535,50 @@ export class DungeonScene extends BaseScene {
         return arr && arr.length ? arr[arr.length - 1] : undefined;
     }
 
+    /** Advance to the next floor (same tileset, new layout) */
+    private async advanceFloor(): Promise<void> {
+        // Clean up turn system
+        this.cleanupTurnSystem();
+
+        // Keep current pokemon manager
+        const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
+        const startX = this.player?.currentGridPosition.x ?? 0;
+        const startY = this.player?.currentGridPosition.y ?? 0;
+
+        this.player?.destroy();
+
+        // Rebuild dungeon with same tileset
+        await this.buildDungeon(this.currentMapName);
+
+        // Advance floor in store
+        this.dungeonTurnStore.advanceFloor();
+        this.dungeonTurnStore.resetForNewFloor();
+
+        // New spawn from new generation
+        const steps = this.dungeonGenerationResult.generationSteps;
+        const lastStep = this.last(steps)!;
+        const spawnX = lastStep.dungeon_generation_info.player_spawn_x;
+        const spawnY = lastStep.dungeon_generation_info.player_spawn_y;
+
+        const driver = new PMDAnimationDriver(this, activeMgr!);
+        this.player = new DungeonPlayer(
+            this,
+            spawnX,
+            spawnY,
+            this.dungeonRenderer.getDataManager(),
+            driver,
+        );
+        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+
+        // Re-initialize turn system
+        await this.initTurnSystem(spawnX, spawnY);
+    }
+
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */
     private async switchDungeon(mapName: string) {
+        // Clean up turn system before destroying player
+        this.cleanupTurnSystem();
+
         // Keep current pokemon manager
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
         // Destroy old player so their sprites are not bound to removed textures
@@ -411,16 +601,24 @@ export class DungeonScene extends BaseScene {
             driver,
         );
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+
+        // Re-initialize turn system with new dungeon
+        await this.initTurnSystem(spawnX, spawnY);
     }
 
     protected override onShutdown(): void {
+        this.cleanupTurnSystem();
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
         EventBus.removeAllListeners(AppEvents.DUNGEON_GENERATED);
         EventBus.removeAllListeners(AppEvents.POKEMON_CHANGED);
         EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
-        EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED); // NEW
+        EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED);
+        EventBus.removeAllListeners(AppEvents.ITEM_PICKED_UP);
+        EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
+        EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
+        EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);
         // Free textures for current map (optional)
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }
