@@ -3,8 +3,12 @@ import type { TypeName, MoveCategory, StatID } from '@pkmn/data';
 /** PMD dungeon move range patterns */
 export type PMDMoveRange =
     | 'front-1' // melee, 1 tile in front
+    | 'front-1-wide' // front tile + two diagonal flanks (3-tile arc, e.g. Razor Leaf)
     | 'front-2' // 2 tiles in front (e.g. some kicks)
-    | 'front-10-piercing' // line of sight, pierces (e.g. Hyper Beam)
+    | 'front-area' // 2-row cone: front-1-wide + second row (6 tiles, e.g. Mud Bomb)
+    | 'front-10' // line of sight, stops at first target (e.g. Water Gun)
+    | 'front-10-piercing' // line of sight, pierces through targets (e.g. Silver Wind)
+    | 'front-endlessly' // projectile flies until hitting a wall (no distance cap)
     | 'around-1' // all 8 adjacent tiles
     | 'around-2' // all tiles within 2 range
     | 'room' // entire room

@@ -23,7 +23,7 @@ export interface PMDMoveOverride {
  *
  * Moves not listed here use defaults:
  * - Physical moves: range='front-1', animationType='melee'
- * - Special moves: range='front-10-piercing', animationType='projectile'
+ * - Special moves: range='front-10', animationType='projectile'
  * - Status moves: range='self' or 'room', animationType='status'
  */
 export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
@@ -59,31 +59,43 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     feint: { range: 'front-2', animationType: 'melee' },
     vacuumwave: { range: 'front-2', animationType: 'melee', particleKey: 'Vacuum_Wave' },
 
-    // --- Projectile attacks (front-10-piercing or similar) ---
-    watergun: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Bubbles_Blue' },
-    hydropump: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Water_Spout_Up' },
-    flamethrower: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Flamethrower' },
-    fireblast: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Fire_Blast' },
-    thunderbolt: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Spark' },
-    thunder: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Spark' },
-    icebeam: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Aurora_Beam_Custom' },
+    // --- Wide arc attacks (front-1-wide: front + two diagonal flanks) ---
+    razorleaf: { range: 'front-1-wide', animationType: 'melee', particleKey: 'Razor_Leaf' },
+    magicalleaf: { range: 'front-1-wide', animationType: 'melee', particleKey: 'Razor_Leaf' },
+    aircutter: { range: 'front-1-wide', animationType: 'melee', particleKey: 'Air_Slash_Particle' },
+    razorwind: { range: 'front-1-wide', animationType: 'melee' },
+    rockblast: { range: 'front-1-wide', animationType: 'melee', particleKey: 'Stone_Edge_Rock' },
+
+    // --- Front area attacks (front-area: 2-row cone) ---
+    mudbomb: { range: 'front-area', target: 'enemy', animationType: 'special' },
+    mudslap: { range: 'front-area', target: 'enemy', animationType: 'special' },
+    lavaPlume: { range: 'front-area', target: 'all', animationType: 'special', particleKey: 'Blast_Burn' },
+
+    // --- Projectile attacks (front-10 or similar) ---
+    watergun: { range: 'front-10', animationType: 'projectile', particleKey: 'Bubbles_Blue' },
+    hydropump: { range: 'front-10', animationType: 'projectile', particleKey: 'Water_Spout_Up' },
+    flamethrower: { range: 'front-10', animationType: 'projectile', particleKey: 'Flamethrower' },
+    fireblast: { range: 'front-10', animationType: 'projectile', particleKey: 'Fire_Blast' },
+    thunderbolt: { range: 'front-10', animationType: 'projectile', particleKey: 'Spark' },
+    thunder: { range: 'front-10', animationType: 'projectile', particleKey: 'Spark' },
+    icebeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Aurora_Beam_Custom' },
     blizzard: { range: 'room', target: 'all', animationType: 'special', particleKey: 'Ice_Pieces' },
-    hyperbeam: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Charge_Beam_Shot' },
-    solarbeam: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Solar_Beam_Particle' },
-    shadowball: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Shadow_Ball' },
-    energyball: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Energy_Ball' },
-    aurasphere: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Aura_Sphere_Shot' },
-    focusblast: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Focus_Blast_Ball' },
-    psychic: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Wave_Circle_Pink' },
-    darkpulse: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Dark_Pulse_Ranger' },
-    flashcannon: { range: 'front-10-piercing', animationType: 'projectile' },
-    dracometeor: { range: 'front-10-piercing', animationType: 'projectile' },
-    dragonpulse: { range: 'front-10-piercing', animationType: 'projectile' },
-    mudshot: { range: 'front-10-piercing', animationType: 'projectile' },
-    seedbomb: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Bullet_Seed_Seed' },
-    sludgebomb: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
-    powergem: { range: 'front-10-piercing', animationType: 'projectile' },
-    airslash: { range: 'front-10-piercing', animationType: 'projectile', particleKey: 'Air_Slash_Particle' },
+    hyperbeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Charge_Beam_Shot' },
+    solarbeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Solar_Beam_Particle' },
+    shadowball: { range: 'front-10', animationType: 'projectile', particleKey: 'Shadow_Ball' },
+    energyball: { range: 'front-10', animationType: 'projectile', particleKey: 'Energy_Ball' },
+    aurasphere: { range: 'front-10', animationType: 'projectile', particleKey: 'Aura_Sphere_Shot' },
+    focusblast: { range: 'front-10', animationType: 'projectile', particleKey: 'Focus_Blast_Ball' },
+    psychic: { range: 'front-10', animationType: 'projectile', particleKey: 'Wave_Circle_Pink' },
+    darkpulse: { range: 'front-10', animationType: 'projectile', particleKey: 'Dark_Pulse_Ranger' },
+    flashcannon: { range: 'front-10', animationType: 'projectile' },
+    dracometeor: { range: 'front-10', animationType: 'projectile' },
+    dragonpulse: { range: 'front-10', animationType: 'projectile' },
+    mudshot: { range: 'front-10', animationType: 'projectile' },
+    seedbomb: { range: 'front-10', animationType: 'projectile', particleKey: 'Bullet_Seed_Seed' },
+    sludgebomb: { range: 'front-10', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
+    powergem: { range: 'front-10', animationType: 'projectile' },
+    airslash: { range: 'front-10', animationType: 'projectile', particleKey: 'Air_Slash_Particle' },
 
     // --- Area attacks (around/room) ---
     explosion: { range: 'around-2', target: 'all', animationType: 'special', particleKey: 'Explosion' },
@@ -111,20 +123,20 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     moonlight: { range: 'self', target: 'self', animationType: 'status' },
 
     // --- Targeted status ---
-    thunderwave: { range: 'front-10-piercing', target: 'enemy', animationType: 'projectile', particleKey: 'Wave_Circle_Yellow' },
-    willowisp: { range: 'front-10-piercing', target: 'enemy', animationType: 'projectile', particleKey: 'Will_O_Wisp' },
-    toxic: { range: 'front-10-piercing', target: 'enemy', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
-    confuseray: { range: 'front-10-piercing', target: 'enemy', animationType: 'projectile' },
-    hypnosis: { range: 'front-10-piercing', target: 'enemy', animationType: 'projectile' },
+    thunderwave: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Wave_Circle_Yellow' },
+    willowisp: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Will_O_Wisp' },
+    toxic: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
+    confuseray: { range: 'front-10', target: 'enemy', animationType: 'projectile' },
+    hypnosis: { range: 'front-10', target: 'enemy', animationType: 'projectile' },
     sing: { range: 'around-2', target: 'enemy', animationType: 'status' },
     sweetscent: { range: 'room', target: 'enemy', animationType: 'status' },
     growl: { range: 'room', target: 'enemy', animationType: 'status', particleKey: 'Growl' },
-    screech: { range: 'front-10-piercing', target: 'enemy', animationType: 'status' },
+    screech: { range: 'front-10', target: 'enemy', animationType: 'status' },
     tailwhip: { range: 'front-1', target: 'enemy', animationType: 'status' },
 
     // --- Support moves (ally-targeting) ---
     helpinghand: { range: 'around-1', target: 'ally', animationType: 'status' },
-    healpulse: { range: 'front-10-piercing', target: 'ally', animationType: 'projectile' },
+    healpulse: { range: 'front-10', target: 'ally', animationType: 'projectile' },
 
     // --- Weather ---
     sunnyday: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Sun' },

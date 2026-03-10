@@ -10,7 +10,7 @@ export interface IDungeonAnimationDriver {
         shadow: Phaser.GameObjects.Sprite;
     };
     ensureAnimations(): void;
-    playWalk(direction: Direction8): void;
+    playWalk(direction: Direction8, fast?: boolean): void;
     setIdle(direction: Direction8): void;
     playAttack(direction: Direction8): void;
     updateAttackTint?(sprite: Phaser.GameObjects.Sprite, currentFrameIndex: number): void;
@@ -20,6 +20,15 @@ export interface IDungeonAnimationDriver {
     playNamed(animName: string, direction: Direction8): void;
     setDirection(direction: Direction8): void;
     getAvailableDirections(animName: string): Direction8[];
+    /** Time in ms from animation start to the Attack hitFrame (when the strike connects). */
+    getAttackHitDelayMs?(): number;
+    /** Check if a specific animation exists and is playable for the current sprite. */
+    hasAnimation?(animName: string, direction: Direction8): boolean;
+    /**
+     * Resolve the best animation name for a move based on animationType and move name.
+     * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
+     */
+    resolveAttackAnim?(animationType: string | undefined, moveName: string | undefined, direction: Direction8): string;
 }
 
 export type Direction8 =
@@ -70,18 +79,24 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         }
     }
 
-    playWalk(direction: Direction8): void {
+    playWalk(direction: Direction8, fast = false): void {
         const d = this.resolvePlayableDirection('Walk', direction);
         this.currentDirection = d;
         const ak = this.manager.getAnimationKey('Walk', d);
         const sk = this.manager.getShadowAnimationKey('Walk', d);
+        const timeScale = fast ? 2.5 : 1;
         if (this.scene.anims.exists(ak)) {
-            this.sprite.play(ak, true);
-            this.sprite.anims.timeScale = 1;
+            // Don't restart if already playing the same walk direction
+            if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
+                this.sprite.play({ key: ak, repeat: -1 }, true);
+            }
+            this.sprite.anims.timeScale = timeScale;
         }
         if (this.scene.anims.exists(sk)) {
-            this.shadow.play(sk, true);
-            this.shadow.anims.timeScale = 1;
+            if (this.shadow.anims.currentAnim?.key !== sk || !this.shadow.anims.isPlaying) {
+                this.shadow.play({ key: sk, repeat: -1 }, true);
+            }
+            this.shadow.anims.timeScale = timeScale;
         }
     }
 
@@ -127,6 +142,39 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 }
             }
         }
+    }
+
+    hasAnimation(animName: string, direction: Direction8): boolean {
+        return this.hasPlayableAnimation(animName, direction);
+    }
+
+    /**
+     * Resolve the best animation for a move.
+     * Priority: move-specific name → animationType hint → Attack fallback.
+     */
+    resolveAttackAnim(animationType: string | undefined, moveName: string | undefined, direction: Direction8): string {
+        // 1. Try move-specific animation (e.g. "Withdraw" for the Withdraw move)
+        if (moveName) {
+            // Capitalize first letter to match animation names (e.g. "withdraw" → "Withdraw")
+            const moveAnim = moveName.charAt(0).toUpperCase() + moveName.slice(1).toLowerCase();
+            if (this.hasPlayableAnimation(moveAnim, direction)) {
+                return moveAnim;
+            }
+        }
+
+        // 2. Try animationType-based animation
+        const typeAnimMap: Record<string, string> = {
+            projectile: 'Shoot',
+            special: 'Charge',
+            status: 'Charge',
+        };
+        const typeAnim = animationType ? typeAnimMap[animationType] : undefined;
+        if (typeAnim && this.hasPlayableAnimation(typeAnim, direction)) {
+            return typeAnim;
+        }
+
+        // 3. Fallback to Attack
+        return 'Attack';
     }
 
     /**
@@ -197,6 +245,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     getWalkFrameCount(): number {
         const meta = this.manager._getAnimMetadata('Walk');
         return meta?.durations?.length ?? 1;
+    }
+
+    getAttackHitDelayMs(): number {
+        const meta = this.manager._getAnimMetadata('Attack');
+        if (!meta?.durations || meta.hitFrame == null) return 0;
+        // Sum frame durations up to hitFrame; each duration unit = 1/60s
+        let ticks = 0;
+        for (let i = 0; i < meta.hitFrame && i < meta.durations.length; i++) {
+            ticks += meta.durations[i];
+        }
+        return ticks * (1000 / 60);
     }
 
     onVariantChanged(): void {

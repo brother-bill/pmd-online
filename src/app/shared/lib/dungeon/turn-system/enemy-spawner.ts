@@ -8,7 +8,7 @@ import { EnemyEntity } from './enemy-entity';
 import type { GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 
-const MAX_ENEMIES_PER_FLOOR = 8;
+const MAX_ENEMIES_PER_FLOOR = 4;
 
 export class EnemySpawner {
     static getMonsterSpawnLocations(listTiles: Tile[][]): GridPosition[] {
@@ -31,51 +31,57 @@ export class EnemySpawner {
         enemyPool: PokemonConfig[],
     ): Promise<EnemyEntity[]> {
         const spawnLocations = this.getMonsterSpawnLocations(listTiles);
-        const enemies: EnemyEntity[] = [];
 
         // Limit spawn count
         const spawnCount = Math.min(spawnLocations.length, MAX_ENEMIES_PER_FLOOR);
         const selectedLocations = spawnLocations.slice(0, spawnCount);
 
-        for (let i = 0; i < selectedLocations.length; i++) {
-            const pos = selectedLocations[i];
-
-            // Skip if something already occupies this tile
-            if (entityGrid.getAt(pos)) continue;
-
-            // Pick a random species from the pool
-            const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
-            if (!species) continue;
-
-            try {
-                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name);
-                if (!manager) continue;
-
+        // Prepare spawn tasks with pre-selected species and levels
+        const spawnTasks = selectedLocations
+            .filter(pos => !entityGrid.getAt(pos))
+            .map((pos, i) => {
+                const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+                if (!species) return null;
                 const level = 2 + Math.floor(Math.random() * 5); // Level 2-6
-                const stats = createEntityStats(species.name, level);
-                const moves = await getDefaultMoveset(species.name, level);
+                return { pos, species, level, index: i };
+            })
+            .filter((task): task is NonNullable<typeof task> => task !== null);
 
-                const driver = new PMDAnimationDriver(scene, manager);
-                const enemy = new EnemyEntity(
-                    `enemy-${i}`,
-                    species.name,
-                    species.id.padStart(4, '0'),
-                    { ...pos },
-                    scene,
-                    driver,
-                    stats,
-                    moves,
-                );
+        // Load all Pokemon sprites + movesets in parallel
+        const results = await Promise.allSettled(
+            spawnTasks.map(async (task) => {
+                const manager = await pokemonLoader.loadPokemon(scene, task.species.id, task.species.name);
+                const moves = await getDefaultMoveset(task.species.name, task.level);
+                return { ...task, manager, moves };
+            }),
+        );
 
-                console.debug(
-                    `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
-                );
+        // Create all entities synchronously from successful loads — sprites appear at once
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled') continue;
+            const { pos, species, level, index, manager, moves } = result.value;
+            if (!manager) continue;
 
-                entityGrid.add(enemy);
-                enemies.push(enemy);
-            } catch (err) {
-                console.warn(`Failed to spawn enemy ${species.name} at (${pos.x},${pos.y}):`, err);
-            }
+            const stats = createEntityStats(species.name, level);
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-${index}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { ...pos },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+
+            console.debug(
+                `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+            );
+
+            entityGrid.add(enemy);
+            enemies.push(enemy);
         }
 
         return enemies;

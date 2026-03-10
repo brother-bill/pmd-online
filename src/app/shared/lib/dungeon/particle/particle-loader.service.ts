@@ -4,6 +4,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 
 export interface ParticleSheet {
     key: string; // "Absorb.None"
+    name: string; // "Absorb" — base name without suffix
     image: string; // "Absorb.None.png"
     json: string; // "Absorb.None.json"
     rows: number;
@@ -54,7 +55,8 @@ export class ParticleLoaderService {
     /**
      * Resolve a short particle key (e.g. "Tackle") to a manifest key
      * (e.g. "Tackle.None" or "Bite.Dir8").
-     * Tries exact match first, then common suffixes.
+     * Tries exact match first, then common suffixes, then prefix match
+     * for multi-part particles (e.g. "Petal_Dance" → "Petal_Dance_Back.None").
      * Returns null if no match found.
      */
     resolveParticleKey(shortKey: string): string | null {
@@ -67,7 +69,42 @@ export class ParticleLoaderService {
             if (this.exists(candidate)) return candidate;
         }
 
-        return null;
+        // Prefix match: pick first sub-particle (for multi-part like Petal_Dance_Back)
+        const keys = this.resolveAllParticleKeys(shortKey);
+        return keys.length > 0 ? keys[0] : null;
+    }
+
+    /**
+     * Resolve all particle keys matching a short key prefix.
+     * For multi-part particles (e.g. "Petal_Dance" has _Back, _Flower_Pink, etc.)
+     * returns all matching manifest keys so they can be played together.
+     */
+    resolveAllParticleKeys(shortKey: string): string[] {
+        if (!this.manifest) return [];
+
+        const prefix = shortKey + '_';
+        const suffixes = ['.None', '.Dir8', '.Dir5', '.Dir2', '.Dir1', '.Flip'];
+        const results: string[] = [];
+
+        for (const p of this.manifest.particles) {
+            // Match entries whose name starts with the prefix (e.g. "Petal_Dance_Back")
+            if (p.name === shortKey || p.name.startsWith(prefix)) {
+                results.push(p.key);
+            }
+        }
+
+        // If no direct name matches, try suffix-stripped matching
+        if (results.length === 0) {
+            for (const p of this.manifest.particles) {
+                for (const suffix of suffixes) {
+                    if (p.key === shortKey + suffix) {
+                        results.push(p.key);
+                    }
+                }
+            }
+        }
+
+        return results;
     }
 
     ensureLoaded(scene: Phaser.Scene, key: string): Promise<void> {

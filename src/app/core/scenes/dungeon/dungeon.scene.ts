@@ -171,6 +171,9 @@ export class DungeonScene extends BaseScene {
     private async initTurnSystem(playerSpawnX: number, playerSpawnY: number): Promise<void> {
         if (!this.player) return;
 
+        // Clear stale end-reason immediately so the defeat overlay doesn't flash
+        this.dungeonTurnStore.startDungeon();
+
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
@@ -319,11 +322,15 @@ export class DungeonScene extends BaseScene {
             }) => {
                 if (!this.player?.sprite) return;
 
-                // Resolve short particle key to manifest key
-                const resolvedKey = this.particleLoader.resolveParticleKey(data.key);
-                if (!resolvedKey) {
-                    console.warn(`[Particle] No manifest match for key "${data.key}", skipping`);
-                    this.dungeonTurnStore.addMessage(`[Missing particle: ${data.key}]`);
+                // Resolve all particle layers (multi-part moves like Petal Dance)
+                const allKeys = this.particleLoader.resolveAllParticleKeys(data.key);
+                // Fall back to single-key resolution for simple particles
+                const keys = allKeys.length > 0
+                    ? allKeys
+                    : (() => { const k = this.particleLoader.resolveParticleKey(data.key); return k ? [k] : []; })();
+
+                if (keys.length === 0) {
+                    console.debug(`[Particle] No manifest match for key "${data.key}", skipping`);
                     return;
                 }
 
@@ -332,52 +339,56 @@ export class DungeonScene extends BaseScene {
                 const posX = data.worldX ?? playerCenter.x;
                 const posY = data.worldY ?? playerCenter.y;
 
-                switch (data.mode) {
-                    case 'once':
-                        await this.particleLoader.playOnceAt(this, resolvedKey, posX, posY, dir);
-                        break;
+                // Play all particle layers in parallel
+                const playLayer = async (resolvedKey: string) => {
+                    switch (data.mode) {
+                        case 'once':
+                            await this.particleLoader.playOnceAt(this, resolvedKey, posX, posY, dir);
+                            break;
 
-                    case 'for': {
-                        const ms = Math.max(0, data.durationMs ?? 2000);
-                        await this.particleLoader.playForAt(this, resolvedKey, posX, posY, ms, dir);
-                        break;
-                    }
-
-                    case 'to': {
-                        let targetX: number;
-                        let targetY: number;
-
-                        if (data.targetWorldX != null && data.targetWorldY != null) {
-                            targetX = data.targetWorldX;
-                            targetY = data.targetWorldY;
-                        } else {
-                            const tiles = data.distanceTiles ?? 3;
-                            const tile = this.getTileSize();
-                            const v = this.dirToVec(dir);
-                            targetX = posX + v.x * tiles * tile;
-                            targetY = posY + v.y * tiles * tile;
+                        case 'for': {
+                            const ms = Math.max(0, data.durationMs ?? 2000);
+                            await this.particleLoader.playForAt(this, resolvedKey, posX, posY, ms, dir);
+                            break;
                         }
 
-                        await this.particleLoader.playTo(
-                            this,
-                            resolvedKey,
-                            posX,
-                            posY,
-                            targetX,
-                            targetY,
-                            {
-                                dir,
-                                speed: 220,
-                            },
-                        );
-                        break;
-                    }
+                        case 'to': {
+                            let targetX: number;
+                            let targetY: number;
 
-                    default:
-                        // legacy: loop until manually stopped
-                        await this.particleLoader.playAt(this, resolvedKey, posX, posY, dir);
-                        break;
-                }
+                            if (data.targetWorldX != null && data.targetWorldY != null) {
+                                targetX = data.targetWorldX;
+                                targetY = data.targetWorldY;
+                            } else {
+                                const tiles = data.distanceTiles ?? 3;
+                                const tile = this.getTileSize();
+                                const v = this.dirToVec(dir);
+                                targetX = posX + v.x * tiles * tile;
+                                targetY = posY + v.y * tiles * tile;
+                            }
+
+                            await this.particleLoader.playTo(
+                                this,
+                                resolvedKey,
+                                posX,
+                                posY,
+                                targetX,
+                                targetY,
+                                {
+                                    dir,
+                                    speed: 220,
+                                },
+                            );
+                            break;
+                        }
+
+                        default:
+                            await this.particleLoader.playAt(this, resolvedKey, posX, posY, dir);
+                            break;
+                    }
+                };
+
+                await Promise.all(keys.map(k => playLayer(k)));
             },
         );
     }

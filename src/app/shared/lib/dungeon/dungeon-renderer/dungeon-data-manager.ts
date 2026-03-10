@@ -2,6 +2,8 @@
 export interface DungeonTileData {
     type: number; // 0,1,2 for wall/secondary/floor
     variant: string;
+    /** Room index from dungeon-mystery: 0xFF=hallway, other values=room id */
+    roomIndex?: number;
     metadata?: {
         // items?: any[];
         // enemies?: any[];
@@ -28,6 +30,7 @@ export class DungeonDataManager {
         this.tileData.set(`${x},${y}`, {
             type: data.type!,
             variant,
+            roomIndex: data.roomIndex,
             metadata: data.metadata,
         });
     }

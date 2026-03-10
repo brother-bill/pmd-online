@@ -30,6 +30,8 @@ export class DungeonPlayer {
     public onTurnActionComplete?: (action: EntityAction) => void;
     public tileOccupiedCheck?: (x: number, y: number) => boolean;
     public onTurnActionDecided?: (action: EntityAction) => void;
+    /** Set by the adapter so the player can resolve move-specific animations on basic attack. */
+    public defaultMoveName?: string;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -56,6 +58,20 @@ export class DungeonPlayer {
     private readonly input$ = new Subject<MovementInput>();
 
     public isBKeyHeld = false;
+    private pendingIdleAfterWalk = false;
+
+    // Rotation lock (Z key / gamepad Y)
+    private rotationLocked = false;
+    private rotationHighlight?: Phaser.GameObjects.Graphics;
+    private rotationGrid?: Phaser.GameObjects.Graphics;
+    private zKey?: Phaser.Input.Keyboard.Key;
+    private prevGamepadY = false;
+    private lastDiagonalTime = 0;
+    private readonly DIAGONAL_GRACE_MS = 120;
+
+    // Walk-to-idle: let walk cycle finish before switching to idle
+    private pendingWalkToIdle = false;
+    private walkToIdleHandler?: () => void;
 
     // Track subscriptions
     private updateSubscription?: Subscription;
@@ -81,16 +97,29 @@ export class DungeonPlayer {
     public useMove(animName: string): void {
         // treat like a one-shot action (same lock as attack)
         this.isAttacking = true;
-        this.currentActionName = animName;
 
         // cancel any pending movement so action starts clean
         this.isMoving = false;
         this.targetGridPosition = null;
         this.hasArrivedAtTile = false;
+        this.cancelPendingWalkToIdle();
+
+        const dir = this.currentDirection as Direction8;
 
         if (this.animationDriver) {
-            this.animationDriver.playNamed(animName, this.currentDirection as Direction8);
+            // Resolve to a playable animation, falling back to Attack
+            let resolved = animName;
+            if (this.animationDriver.hasAnimation && !this.animationDriver.hasAnimation(animName, dir)) {
+                resolved = 'Attack';
+            }
+            this.currentActionName = resolved;
+            if (resolved === 'Attack') {
+                this.animationDriver.playAttack(dir);
+            } else {
+                this.animationDriver.playNamed(resolved, dir);
+            }
         } else {
+            this.currentActionName = animName;
             this.sprite.play(`${animName}-${this.currentDirection}`);
             this.shadow.play(`${animName}-shadow-${this.currentDirection}`);
         }
@@ -143,24 +172,61 @@ export class DungeonPlayer {
                 tap(({ time, delta }) => {
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
+                    // Gamepad Y button toggle for rotation lock
+                    const gamepad = this.scene.input.gamepad?.getPad(0);
+                    if (gamepad) {
+                        const yPressed = gamepad.buttons[3]?.pressed ?? false;
+                        if (yPressed && !this.prevGamepadY) {
+                            this.rotationLocked = true;
+                            this.drawRotationGrid();
+                            this.drawRotationHighlight();
+                        } else if (!yPressed && this.prevGamepadY) {
+                            this.rotationLocked = false;
+                            this.clearRotationOverlay();
+                        }
+                        this.prevGamepadY = yPressed;
+                    }
+
                     if (this.isAttacking) {
                         this.updateAttackAnimation();
                     } else if (this.isMoving) {
                         this.updateMovement(delta);
+                    } else if (this.rotationLocked && !this.turnLocked) {
+                        // Rotation lock mode: change direction without moving
+                        const { dx, dy } = this.readRawDirection();
+                        if (dx !== 0 || dy !== 0) {
+                            const isDiagonal = dx !== 0 && dy !== 0;
+                            const now = this.scene.time.now;
+
+                            if (isDiagonal) {
+                                this.lastDiagonalTime = now;
+                                this.updateDirection(dx, dy);
+                            } else if (now - this.lastDiagonalTime > this.DIAGONAL_GRACE_MS) {
+                                this.updateDirection(dx, dy);
+                            }
+                            // else: within grace period — keep the diagonal direction
+
+                            if (this.animationDriver) {
+                                this.animationDriver.setIdle(this.currentDirection as Direction8);
+                            }
+                            this.drawRotationHighlight();
+                        }
                     } else {
                         const { dx, dy } = this.readInput();
                         if (dx !== 0 || dy !== 0) {
+                            this.cancelPendingWalkToIdle();
                             this.input$.next({ dx, dy, timestamp: time });
-                        } else {
-                            this.setIdleFrame();
+                        } else if (!this.isDirectionHeld() && !this.pendingWalkToIdle) {
+                            this.scheduleIdleAfterWalkCycle();
                         }
                     }
 
-                    // Attack input check
+                    // Attack input check — skip while rotation locked
                     if (
                         this.spaceKey &&
                         Phaser.Input.Keyboard.JustDown(this.spaceKey) &&
-                        !this.isAttacking
+                        !this.isAttacking &&
+                        !this.rotationLocked
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();
@@ -216,7 +282,7 @@ export class DungeonPlayer {
             this.isMoving = false;
             this.targetGridPosition = null;
             this.hasArrivedAtTile = true;
-            this.setIdleFrame();
+
             this.onTurnActionComplete?.({
                 type: 'move',
                 direction: this.currentDirection as Direction8,
@@ -257,15 +323,117 @@ export class DungeonPlayer {
         return { dx, dy };
     }
 
+    /** Check raw cursor state regardless of turnLocked — used to keep walk animation smooth */
+    private isDirectionHeld(): boolean {
+        if (!this.cursors) return false;
+        return this.cursors.left.isDown || this.cursors.right.isDown ||
+            this.cursors.up.isDown || this.cursors.down.isDown;
+    }
+
+    /** Read raw cursor + gamepad direction, ignoring turnLocked — for rotation mode */
+    private readRawDirection(): { dx: number; dy: number } {
+        let dx = 0;
+        let dy = 0;
+
+        // Keyboard
+        if (this.cursors?.left.isDown) dx = -1;
+        if (this.cursors?.right.isDown) dx = 1;
+        if (this.cursors?.up.isDown) dy = -1;
+        if (this.cursors?.down.isDown) dy = 1;
+
+        // Gamepad left stick (overrides keyboard if present)
+        const gamepad = this.scene.input.gamepad?.getPad(0);
+        if (gamepad) {
+            const lx = gamepad.leftStick.x;
+            const ly = gamepad.leftStick.y;
+            const deadzone = 0.3;
+            if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
+                dx = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
+                dy = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
+            }
+        }
+
+        return { dx, dy };
+    }
+
+    private drawRotationGrid(): void {
+        if (!this.rotationGrid) {
+            this.rotationGrid = this.scene.add.graphics();
+            this.rotationGrid.setDepth(998);
+        }
+        this.rotationGrid.clear();
+
+        const tileSize = this.TILE_SIZE;
+        const worldWidth = DungeonConfig.TILE.PATCHED.FLOOR_MAX_X * tileSize;
+        const worldHeight = DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y * tileSize;
+
+        this.rotationGrid.lineStyle(1, 0xff0000, 0.2);
+
+        for (let x = 0; x <= DungeonConfig.TILE.PATCHED.FLOOR_MAX_X; x++) {
+            this.rotationGrid.beginPath();
+            this.rotationGrid.moveTo(x * tileSize, 0);
+            this.rotationGrid.lineTo(x * tileSize, worldHeight);
+            this.rotationGrid.strokePath();
+        }
+
+        for (let y = 0; y <= DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y; y++) {
+            this.rotationGrid.beginPath();
+            this.rotationGrid.moveTo(0, y * tileSize);
+            this.rotationGrid.lineTo(worldWidth, y * tileSize);
+            this.rotationGrid.strokePath();
+        }
+    }
+
+    private drawRotationHighlight(): void {
+        if (!this.rotationHighlight) {
+            this.rotationHighlight = this.scene.add.graphics();
+            this.rotationHighlight.setDepth(999);
+        }
+        this.rotationHighlight.clear();
+
+        const dirOffsets: Record<string, { x: number; y: number }> = {
+            'up': { x: 0, y: -1 }, 'up-right': { x: 1, y: -1 },
+            'right': { x: 1, y: 0 }, 'down-right': { x: 1, y: 1 },
+            'down': { x: 0, y: 1 }, 'down-left': { x: -1, y: 1 },
+            'left': { x: -1, y: 0 }, 'up-left': { x: -1, y: -1 },
+        };
+
+        const offset = dirOffsets[this.currentDirection];
+        if (!offset) return;
+
+        const tileX = this.currentGridPosition.x + offset.x;
+        const tileY = this.currentGridPosition.y + offset.y;
+        const worldX = tileX * this.TILE_SIZE;
+        const worldY = tileY * this.TILE_SIZE;
+
+        // Cyan fill with low alpha + border
+        this.rotationHighlight.fillStyle(0x00ffff, 0.25);
+        this.rotationHighlight.fillRect(worldX, worldY, this.TILE_SIZE, this.TILE_SIZE);
+        this.rotationHighlight.lineStyle(1, 0x00ffff, 0.8);
+        this.rotationHighlight.strokeRect(worldX, worldY, this.TILE_SIZE, this.TILE_SIZE);
+    }
+
+    private clearRotationOverlay(): void {
+        this.rotationHighlight?.clear();
+        this.rotationGrid?.clear();
+    }
+
     private startWalkAnimation() {
+        this.pendingIdleAfterWalk = false;
+        this.cancelPendingWalkToIdle();
         if (this.animationDriver) {
-            this.animationDriver.playWalk(this.currentDirection as Direction8);
+            this.animationDriver.playWalk(this.currentDirection as Direction8, this.isBKeyHeld);
             return;
         }
         const walkKey = `Walk-${this.currentDirection}`;
         const shadowKey = `Walk-shadow-${this.currentDirection}`;
-        this.sprite.play(walkKey, true);
-        this.shadow.play(shadowKey, true);
+        // Don't restart if already playing the same walk direction
+        if (this.sprite.anims.currentAnim?.key !== walkKey || !this.sprite.anims.isPlaying) {
+            this.sprite.play(walkKey, true);
+        }
+        if (this.shadow.anims.currentAnim?.key !== shadowKey || !this.shadow.anims.isPlaying) {
+            this.shadow.play(shadowKey, true);
+        }
     }
 
     private onAnimationComplete(_animation: Phaser.Animations.Animation) {
@@ -282,12 +450,20 @@ export class DungeonPlayer {
                 });
                 return;
             }
+            // Walk cycle finished — transition to idle if no direction is held
+            if (this.pendingIdleAfterWalk) {
+                this.pendingIdleAfterWalk = false;
+                this.setIdleFrame();
+                return;
+            }
             if (this.isMoving) {
                 if (this.hasArrivedAtTile) {
                     // Movement already completed in updateMovement — just clean up anim state
                     this.hasArrivedAtTile = false;
                     this.isMoving = false;
-                    this.setIdleFrame();
+                    if (!this.isDirectionHeld()) {
+                        this.pendingIdleAfterWalk = true;
+                    }
                 } else {
                     // keep stepping while we haven't reached the tile yet
                     this.startWalkAnimation();
@@ -295,6 +471,39 @@ export class DungeonPlayer {
             }
             return;
         }
+    }
+
+    /**
+     * Let the current walk animation cycle finish before transitioning to idle.
+     * Uses the `animationrepeat` event for looping walk animations.
+     */
+    private scheduleIdleAfterWalkCycle(): void {
+        if (this.pendingWalkToIdle) return;
+
+        // Only delay for animation driver path with looping walk animations
+        if (this.animationDriver && this.sprite.anims.isPlaying) {
+            const currentAnim = this.sprite.anims.currentAnim;
+            if (currentAnim?.key.includes('_Walk_')) {
+                this.pendingWalkToIdle = true;
+                this.walkToIdleHandler = () => {
+                    this.cancelPendingWalkToIdle();
+                    this.setIdleFrame();
+                };
+                this.sprite.once('animationrepeat', this.walkToIdleHandler);
+                return;
+            }
+        }
+
+        // Fallback: immediate idle (non-driver path or non-walk animation)
+        this.setIdleFrame();
+    }
+
+    private cancelPendingWalkToIdle(): void {
+        if (this.walkToIdleHandler) {
+            this.sprite.off('animationrepeat', this.walkToIdleHandler);
+            this.walkToIdleHandler = undefined;
+        }
+        this.pendingWalkToIdle = false;
     }
 
     // todo-bt important, this gets called on tick. not gud
@@ -484,6 +693,18 @@ export class DungeonPlayer {
         BKey?.on('up', () => {
             this.isBKeyHeld = false;
         });
+
+        // Z key for rotation lock
+        this.zKey = this.scene.input.keyboard?.addKey('Z');
+        this.zKey?.on('down', () => {
+            this.rotationLocked = true;
+            this.drawRotationGrid();
+            this.drawRotationHighlight();
+        });
+        this.zKey?.on('up', () => {
+            this.rotationLocked = false;
+            this.clearRotationOverlay();
+        });
     }
 
     private setupDebug() {
@@ -556,11 +777,12 @@ export class DungeonPlayer {
         this.isMoving = false;
         this.targetGridPosition = null;
         this.hasArrivedAtTile = false;
+        this.cancelPendingWalkToIdle();
 
         this.isAttacking = true;
         this.currentActionName = 'Attack';
 
-        // Fire immediately on input — before animation plays
+        // Fire immediately on input — basic attack has no moveName
         this.onTurnActionDecided?.({
             type: 'attack',
             direction: this.currentDirection as Direction8,
@@ -666,13 +888,67 @@ export class DungeonPlayer {
         }
     }
 
+    public getAttackHitDelayMs(): number {
+        return this.animationDriver?.getAttackHitDelayMs?.() ?? 0;
+    }
+
+    public async playSpeedUpAnim(): Promise<void> {
+        const dir = this.currentDirection as Direction8;
+        if (!this.animationDriver?.hasAnimation?.('Double', dir)) return;
+
+        this.animationDriver.playNamed('Double', dir);
+        await new Promise<void>(resolve => {
+            let resolved = false;
+            const finish = () => {
+                if (resolved) return;
+                resolved = true;
+                this.sprite.off('animationcomplete', handler);
+                this.animationDriver?.setIdle(dir);
+                resolve();
+            };
+            const handler = () => finish();
+            this.sprite.on('animationcomplete', handler);
+            this.scene.time.delayedCall(500, finish);
+        });
+    }
+
+    public async playDamageFlash(blinkCount = 3, intervalMs = 60): Promise<void> {
+        // Play Hurt animation if available
+        const dir = this.currentDirection as Direction8;
+        if (this.animationDriver?.hasAnimation?.('Hurt', dir)) {
+            this.animationDriver.playNamed('Hurt', dir);
+        }
+
+        for (let i = 0; i < blinkCount; i++) {
+            this.sprite.setAlpha(0);
+            this.shadow.setAlpha(0);
+            await new Promise<void>(resolve => this.scene.time.delayedCall(intervalMs, resolve));
+            this.sprite.setAlpha(1);
+            this.shadow.setAlpha(1);
+            if (i < blinkCount - 1) {
+                await new Promise<void>(resolve => this.scene.time.delayedCall(intervalMs, resolve));
+            }
+        }
+
+        // Return to idle after hurt
+        if (this.animationDriver?.hasAnimation?.('Hurt', dir)) {
+            this.animationDriver.setIdle(dir);
+        }
+    }
+
     public destroy() {
         this.destroy$.next();
         this.destroy$.complete();
+        this.cancelPendingWalkToIdle();
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
         if (this.updateSubscription) {
             this.updateSubscription.unsubscribe();
         }
+
+        this.rotationHighlight?.destroy();
+        this.rotationHighlight = undefined;
+        this.rotationGrid?.destroy();
+        this.rotationGrid = undefined;
 
         if (this.sprite?.scene) {
             this.sprite.destroy();

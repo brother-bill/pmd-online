@@ -21,6 +21,9 @@ const ALL_OFFSETS: readonly GridPosition[] = [
 
 const ROOM_FLOOD_CAP = 100;
 
+/** Direction rotation order for front-1-wide and front-area calculations */
+const DIR_ORDER: Direction8[] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'];
+
 /**
  * Resolves PMDMoveRange to target tiles and finds entities in range.
  * Static utility class — no Phaser dependency.
@@ -34,20 +37,30 @@ export class RangeResolver {
         direction: Direction8,
         range: PMDMoveRange,
         isWalkable: (pos: GridPosition) => boolean,
+        cutsCorners = false,
+        getRoomIndex?: (pos: GridPosition) => number,
     ): GridPosition[] {
         switch (range) {
             case 'front-1':
-                return this.getFrontTiles(origin, direction, 1, false, isWalkable);
+                return this.getFrontTiles(origin, direction, 1, false, isWalkable, cutsCorners);
+            case 'front-1-wide':
+                return this.getFrontWideTiles(origin, direction, 1, isWalkable, cutsCorners);
             case 'front-2':
-                return this.getFrontTiles(origin, direction, 2, false, isWalkable);
+                return this.getFrontTiles(origin, direction, 2, false, isWalkable, cutsCorners);
+            case 'front-area':
+                return this.getFrontWideTiles(origin, direction, 2, isWalkable, cutsCorners);
+            case 'front-10':
+                return this.getFrontTiles(origin, direction, 10, false, isWalkable, cutsCorners);
             case 'front-10-piercing':
-                return this.getFrontTiles(origin, direction, 10, true, isWalkable);
+                return this.getFrontTiles(origin, direction, 10, true, isWalkable, cutsCorners);
+            case 'front-endlessly':
+                return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners);
             case 'around-1':
                 return this.getAroundTiles(origin, 1, isWalkable);
             case 'around-2':
                 return this.getAroundTiles(origin, 2, isWalkable);
             case 'room':
-                return this.getRoomTiles(origin, isWalkable);
+                return this.getRoomTiles(origin, isWalkable, getRoomIndex);
             case 'floor':
                 // Floor hits everything — return empty (caller handles as "all entities")
                 return [];
@@ -69,7 +82,7 @@ export class RangeResolver {
             move = getPMDMove(moveName);
         } catch {
             // Fallback: front-1 enemy targeting
-            move = { range: 'front-1' as PMDMoveRange, target: 'enemy' as PMDMoveTarget };
+            move = { range: 'front-1' as PMDMoveRange, target: 'enemy' as PMDMoveTarget, cutsCorners: false };
         }
 
         const tiles = this.getTargetTiles(
@@ -77,6 +90,8 @@ export class RangeResolver {
             attacker.direction,
             move.range,
             pos => context.isWalkable(pos),
+            move.cutsCorners ?? false,
+            context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
 
         console.debug(
@@ -85,11 +100,13 @@ export class RangeResolver {
 
         // For 'floor' range, we can't enumerate all tiles — handled by caller
         // For other ranges, check each tile for entities
+        const piercing = move.range.includes('piercing');
         const targets: DungeonEntity[] = [];
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (entity && entity.id !== attacker.id && this.matchesTarget(attacker, entity, move.target)) {
                 targets.push(entity);
+                if (!piercing) break; // Non-piercing: stop at first target hit
             }
         }
 
@@ -108,19 +125,71 @@ export class RangeResolver {
         maxDist: number,
         piercing: boolean,
         isWalkable: (pos: GridPosition) => boolean,
+        cutsCorners = false,
     ): GridPosition[] {
         const offset = DIRECTION_OFFSETS[direction];
         if (!offset) return [];
+
+        // PMD corner-cutting rule: diagonal attacks can't pass through wall corners
+        // unless the move explicitly cuts corners (e.g. Cut, Quick Attack)
+        if (!cutsCorners && offset.x !== 0 && offset.y !== 0) {
+            const c1 = { x: origin.x + offset.x, y: origin.y };
+            const c2 = { x: origin.x, y: origin.y + offset.y };
+            if (!isWalkable(c1) || !isWalkable(c2)) {
+                return [];
+            }
+        }
 
         const tiles: GridPosition[] = [];
         for (let i = 1; i <= maxDist; i++) {
             const pos = { x: origin.x + offset.x * i, y: origin.y + offset.y * i };
             if (!isWalkable(pos)) {
-                if (!piercing) break;
-                // Piercing stops at walls
+                // Both piercing and non-piercing stop at walls
                 break;
             }
             tiles.push(pos);
+        }
+        return tiles;
+    }
+
+    /**
+     * Get a wide arc of tiles: center + two diagonal flanks at each row.
+     * rows=1 → front-1-wide (3 tiles), rows=2 → front-area (6 tiles).
+     */
+    private static getFrontWideTiles(
+        origin: GridPosition,
+        direction: Direction8,
+        rows: number,
+        isWalkable: (pos: GridPosition) => boolean,
+        cutsCorners = false,
+    ): GridPosition[] {
+        const idx = DIR_ORDER.indexOf(direction);
+        if (idx < 0) return [];
+
+        // Three directions: center + clockwise flank + counter-clockwise flank
+        const dirs = [
+            DIR_ORDER[idx],
+            DIR_ORDER[(idx + 1) % 8],
+            DIR_ORDER[(idx + 7) % 8],
+        ];
+
+        const tiles: GridPosition[] = [];
+        for (let dist = 1; dist <= rows; dist++) {
+            for (const dir of dirs) {
+                const offset = DIRECTION_OFFSETS[dir];
+                const pos = { x: origin.x + offset.x * dist, y: origin.y + offset.y * dist };
+
+                // Corner check for diagonal tiles (only at distance 1 from origin)
+                if (!cutsCorners && dist === 1 && offset.x !== 0 && offset.y !== 0) {
+                    const c1 = { x: origin.x + offset.x, y: origin.y };
+                    const c2 = { x: origin.x, y: origin.y + offset.y };
+                    if (!isWalkable(c1) || !isWalkable(c2)) continue;
+                }
+
+                if (isWalkable(pos)) {
+                    tiles.push(pos);
+                }
+            }
         }
         return tiles;
     }
@@ -146,7 +215,11 @@ export class RangeResolver {
     private static getRoomTiles(
         origin: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
+        getRoomIndex?: (pos: GridPosition) => number,
     ): GridPosition[] {
+        const HALLWAY = 0xFF;
+        const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
+
         const tiles: GridPosition[] = [];
         const visited = new Set<string>();
         const queue: GridPosition[] = [origin];
@@ -165,9 +238,18 @@ export class RangeResolver {
                 const key = `${next.x},${next.y}`;
                 if (visited.has(key)) continue;
                 visited.add(key);
-                if (isWalkable(next)) {
-                    queue.push(next);
+                if (!isWalkable(next)) continue;
+
+                // Constrain flood-fill to the same room
+                if (getRoomIndex) {
+                    const nextRoom = getRoomIndex(next);
+                    // In a room: only include tiles with the same room index
+                    if (originRoom !== HALLWAY && nextRoom !== originRoom) continue;
+                    // In a hallway: only include adjacent hallway tiles (limited reach)
+                    if (originRoom === HALLWAY && nextRoom !== HALLWAY) continue;
                 }
+
+                queue.push(next);
             }
         }
 

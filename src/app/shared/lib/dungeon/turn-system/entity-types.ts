@@ -31,6 +31,8 @@ export interface EntityStats {
     types: TypeName[];
     ability?: string;
     statStages: PMDStatStages;
+    /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
+    travelSpeed: number;
 }
 
 export interface DungeonEntity {
@@ -44,9 +46,16 @@ export interface DungeonEntity {
     isPlayer: boolean;
     isAlly: boolean;
 
-    waitForAction(engine: TurnEngineContext): Promise<EntityAction>;
+    waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
     playFaint?(): Promise<void>;
+    playDamageFlash?(): Promise<void>;
+    /** Play the "Double" speed-up animation if available. */
+    playSpeedUpAnim?(): Promise<void>;
+    /** Time in ms from attack animation start to the hitFrame (moment of impact). */
+    getAttackHitDelayMs?(): number;
+    /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
+    returnToIdle?(): void;
     destroy(): void;
 }
 
@@ -63,6 +72,8 @@ export interface TurnEngineContext {
     getEntitiesById?(id: string): DungeonEntity | undefined;
     /** Whether the player is holding the run button (B key) */
     isRunning?(): boolean;
+    /** Get the room index for a tile (0xFF = hallway, other = room id) */
+    getRoomIndex?(pos: GridPosition): number;
 }
 
 export interface MoveSlotSnapshot {

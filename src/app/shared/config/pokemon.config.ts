@@ -528,11 +528,14 @@ const mostPokemon: PokemonConfig[] = [
 // Gen V+ (494-1025) - names resolved from @pkmn/data
 const _gens = new Generations(Dex);
 const _gen9 = _gens.get(9);
+const _numToName = new Map<number, string>();
+for (const species of _gen9.species) {
+    _numToName.set(species.num, species.name);
+}
 for (let i = 494; i <= 1025; i++) {
-    const species = _gen9.species.get(i.toString());
     mostPokemon.push({
         id: i.toString().padStart(4, '0'),
-        name: species?.name ?? 'Unknown',
+        name: _numToName.get(i) ?? 'Unknown',
     });
 }
 export const allPokemonList: PokemonConfig[] = [...mostPokemon];

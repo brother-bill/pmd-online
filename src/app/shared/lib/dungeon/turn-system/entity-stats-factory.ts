@@ -28,6 +28,7 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
             level,
             types: ['Normal'],
             statStages: { ...DEFAULT_PMD_STAT_STAGES },
+            travelSpeed: 1,
         };
     }
 
@@ -51,6 +52,7 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
         types: species.types,
         ability: species.abilities['0'],
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
+        travelSpeed: 1,
     };
 }
 

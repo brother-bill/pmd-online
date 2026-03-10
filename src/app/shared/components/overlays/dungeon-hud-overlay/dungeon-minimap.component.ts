@@ -9,9 +9,9 @@ import {
 } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 
-const PIXELS_PER_TILE = 2;
-const MAX_WIDTH = 200;
-const MAX_HEIGHT = 120;
+const PIXELS_PER_TILE = 3;
+const MAX_WIDTH = 300;
+const MAX_HEIGHT = 200;
 
 @Component({
     selector: 'app-dungeon-minimap',
@@ -29,9 +29,6 @@ const MAX_HEIGHT = 120;
         :host {
             display: block;
             pointer-events: none;
-            position: absolute;
-            top: 16px;
-            right: 16px;
         }
 
         .minimap-canvas {

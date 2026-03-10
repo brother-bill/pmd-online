@@ -1,5 +1,5 @@
 import { EventBus, AppEvents } from '../../../events';
-import { calculatePMDDamage, getPMDMove, stageToMultiplier } from '../../pokemon-data';
+import { calculatePMDDamage, getPMDMove, stageToMultiplier, pmdGenerations } from '../../pokemon-data';
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import type {
     DungeonEntity,
@@ -121,6 +121,11 @@ export class CombatResolver {
             };
         }
 
+        // Status moves: apply stat changes instead of damage
+        if (move?.category === 'Status') {
+            return this.resolveStatusEffect(attacker, target, moveName, move, context);
+        }
+
         // Roll for crit
         const isCritical = Math.random() < CRIT_RATE;
 
@@ -232,6 +237,78 @@ export class CombatResolver {
      * Check if a move hits based on PMD accuracy formula.
      * accuracy === 0 or true in @pkmn/data means "sure hit" (never misses).
      */
+    /**
+     * Resolve a Status move's effect (stat changes) against a single target.
+     * Status moves don't deal damage — they modify stat stages.
+     */
+    private static resolveStatusEffect(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        move: PMDMove,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const messages: string[] = [];
+
+        // Look up boosts from @pkmn/data
+        const gen = pmdGenerations.get(9);
+        const moveData = gen.moves.get(moveName);
+        const boosts = moveData?.boosts;
+
+        const STAT_NAMES: Record<string, string> = {
+            atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def',
+            spe: 'Speed', accuracy: 'accuracy', evasion: 'evasion',
+        };
+        const STAGE_KEY_MAP: Record<string, keyof typeof target.stats.statStages> = {
+            atk: 'atk', def: 'def', spa: 'spAtk', spd: 'spDef',
+            spe: 'speed', accuracy: 'accuracy', evasion: 'evasion',
+        };
+
+        if (boosts) {
+            for (const [stat, change] of Object.entries(boosts)) {
+                const stageKey = STAGE_KEY_MAP[stat];
+                if (!stageKey || !change) continue;
+
+                const oldStage = target.stats.statStages[stageKey];
+                const newStage = Math.max(0, Math.min(20, oldStage + change));
+                target.stats.statStages[stageKey] = newStage;
+
+                const statName = STAT_NAMES[stat] ?? stat;
+                if (newStage !== oldStage) {
+                    if (change > 0) {
+                        messages.push(`${target.speciesName}'s ${statName} rose!`);
+                    } else {
+                        messages.push(`${target.speciesName}'s ${statName} fell!`);
+                    }
+                } else {
+                    if (change > 0) {
+                        messages.push(`${target.speciesName}'s ${statName} won't go higher!`);
+                    } else {
+                        messages.push(`${target.speciesName}'s ${statName} won't go lower!`);
+                    }
+                }
+            }
+        } else {
+            messages.push(`${moveName} doesn't have an effect yet.`);
+        }
+
+        for (const msg of messages) {
+            context.addMessage(msg);
+        }
+
+        return {
+            hit: true,
+            damage: 0,
+            messages,
+            targetDefeated: false,
+            targetId: target.id,
+            particleKey: move.particleKey,
+            animationType: move.animationType,
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...target.position },
+        };
+    }
+
     private static checkAccuracy(
         moveAccuracy: number,
         attacker: DungeonEntity,

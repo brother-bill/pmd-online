@@ -27,7 +27,7 @@ export class DungeonGenerator {
             room_density: 6,
             item_density: 5,
             buried_item_density: 10,
-            enemy_density: 10,
+            enemy_density: 4,
             trap_density: 5,
             floor_connectivity: 15,
             num_extra_hallways: 10,

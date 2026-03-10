@@ -2,6 +2,7 @@ import type { Scene } from 'phaser';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { EnemyAI } from './enemy-ai';
+import { getPMDMove } from '../../pokemon-data';
 import type {
     DungeonEntity,
     EntityAction,
@@ -17,6 +18,8 @@ const ATTACK_TIMEOUT_MS = 400;
 const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
 const FAINT_DURATION_FAST_MS = 100;
+const BLINK_COUNT = 3;
+const BLINK_INTERVAL_MS = 60;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
@@ -32,6 +35,7 @@ export class EnemyEntity implements DungeonEntity {
 
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
+    private pendingIdleListener?: () => void;
 
     constructor(
         public readonly id: string,
@@ -55,8 +59,8 @@ export class EnemyEntity implements DungeonEntity {
         this.animationDriver.setIdle(this.direction);
     }
 
-    async waitForAction(engine: TurnEngineContext): Promise<EntityAction> {
-        return EnemyAI.decide(this, engine);
+    async waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
+        return EnemyAI.decide(this, engine, movementOnly);
     }
 
     async executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void> {
@@ -68,7 +72,8 @@ export class EnemyEntity implements DungeonEntity {
                 await this.executeAttack(action, engine);
                 break;
             case 'wait':
-                // No animation needed
+                // Stop walking if we were walking last turn
+                this.animationDriver.setIdle(this.direction);
                 break;
         }
     }
@@ -104,7 +109,9 @@ export class EnemyEntity implements DungeonEntity {
                 duration,
                 ease: 'Linear',
                 onComplete: () => {
-                    this.animationDriver.setIdle(this.direction);
+                    // Don't setIdle here — walk animation continues between tiles
+                    // for smooth multi-tile movement. Idle is set when the enemy
+                    // attacks, waits, or is destroyed.
                     resolve();
                 },
             });
@@ -125,7 +132,15 @@ export class EnemyEntity implements DungeonEntity {
         const fast = engine.isRunning?.() ?? false;
         const timeout = fast ? ATTACK_TIMEOUT_FAST_MS : ATTACK_TIMEOUT_MS;
 
-        this.animationDriver.playAttack(this.direction);
+        // Resolve best animation for this move
+        if (this.animationDriver.resolveAttackAnim && action.moveName) {
+            let animType: string | undefined;
+            try { animType = getPMDMove(action.moveName).animationType; } catch { /* fallback */ }
+            const animName = this.animationDriver.resolveAttackAnim(animType, action.moveName, this.direction);
+            this.animationDriver.playNamed(animName, this.direction);
+        } else {
+            this.animationDriver.playAttack(this.direction);
+        }
 
         await new Promise<void>(resolve => {
             let resolved = false;
@@ -141,6 +156,83 @@ export class EnemyEntity implements DungeonEntity {
 
             // Safety timeout in case animation is missing
             this.scene.time.delayedCall(timeout, finish);
+        });
+    }
+
+    getAttackHitDelayMs(): number {
+        return this.animationDriver.getAttackHitDelayMs?.() ?? 0;
+    }
+
+    returnToIdle(): void {
+        // If a walk animation is playing, wait for it to finish its cycle
+        // before transitioning to idle — prevents mid-frame snapping.
+        if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim?.key.includes('_Walk_')) {
+            this.clearPendingIdle();
+            const handler = () => {
+                this.pendingIdleListener = undefined;
+                this.sprite.off('animationcomplete', handler);
+                this.animationDriver.setIdle(this.direction);
+            };
+            this.pendingIdleListener = handler;
+            this.sprite.on('animationcomplete', handler);
+        } else {
+            this.animationDriver.setIdle(this.direction);
+        }
+    }
+
+    private clearPendingIdle(): void {
+        if (this.pendingIdleListener) {
+            this.sprite.off('animationcomplete', this.pendingIdleListener);
+            this.pendingIdleListener = undefined;
+        }
+    }
+
+    async playDamageFlash(): Promise<void> {
+        if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+
+        // Play Hurt animation if available
+        if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
+            this.animationDriver.playNamed('Hurt', this.direction);
+        }
+
+        for (let i = 0; i < BLINK_COUNT; i++) {
+            this.sprite.setAlpha(0);
+            this.shadow.setAlpha(0);
+            await this.delay(BLINK_INTERVAL_MS);
+            this.sprite.setAlpha(1);
+            this.shadow.setAlpha(1);
+            if (i < BLINK_COUNT - 1) {
+                await this.delay(BLINK_INTERVAL_MS);
+            }
+        }
+
+        // Return to idle after hurt
+        if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
+            this.animationDriver.setIdle(this.direction);
+        }
+    }
+
+    private delay(ms: number): Promise<void> {
+        return new Promise(resolve => this.scene.time.delayedCall(ms, resolve));
+    }
+
+    async playSpeedUpAnim(): Promise<void> {
+        if (!this.animationDriver.hasAnimation?.('Double', this.direction)) return;
+        if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) return;
+
+        this.animationDriver.playNamed('Double', this.direction);
+        await new Promise<void>(resolve => {
+            let resolved = false;
+            const finish = () => {
+                if (resolved) return;
+                resolved = true;
+                this.sprite.off('animationcomplete', handler);
+                this.animationDriver.setIdle(this.direction);
+                resolve();
+            };
+            const handler = () => finish();
+            this.sprite.on('animationcomplete', handler);
+            this.scene.time.delayedCall(500, finish);
         });
     }
 
@@ -171,6 +263,7 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     destroy(): void {
+        this.clearPendingIdle();
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

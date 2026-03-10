@@ -115,7 +115,15 @@ interface PokemonDisplay {
                     </div>
 
                     <div class="pokemon-details" *ngIf="selectedPokemon">
-                        <h3>{{ selectedPokemon.name }} Details</h3>
+                        <div class="details-header">
+                            <h3>{{ selectedPokemon.name }} Details</h3>
+                            <button
+                                class="apply-btn"
+                                (click)="applySelection()"
+                                [disabled]="selectedPokemon.isLoading">
+                                Apply to Game
+                            </button>
+                        </div>
 
                         <div class="variants-section" *ngIf="selectedPokemon.variants.length > 0">
                             <h4>Variants</h4>
@@ -219,14 +227,6 @@ interface PokemonDisplay {
                             </div>
                         </div>
 
-                        <div class="action-buttons">
-                            <button
-                                class="apply-btn"
-                                (click)="applySelection()"
-                                [disabled]="selectedPokemon.isLoading">
-                                Apply to Game
-                            </button>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -513,6 +513,13 @@ interface PokemonDisplay {
                 flex-direction: column;
                 gap: 16px;
                 overflow-y: auto;
+            }
+
+            .details-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
             }
 
             .pokemon-details h3 {
