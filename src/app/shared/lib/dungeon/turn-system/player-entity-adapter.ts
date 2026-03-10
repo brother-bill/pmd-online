@@ -55,6 +55,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
     async initMoves(): Promise<void> {
         this.moves = await getDefaultMoveset(this.speciesName, this.level);
+        this.player.defaultMoveName = this.moves[0] ?? 'Tackle';
     }
 
     wireEntityGrid(entityGrid: EntityGrid): void {
@@ -64,13 +65,18 @@ export class PlayerEntityAdapter implements DungeonEntity {
         };
     }
 
-    waitForAction(_engine: TurnEngineContext): Promise<EntityAction> {
+    waitForAction(_engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
         // Unlock player input so they can move/attack
         this.player.turnLocked = false;
 
         return new Promise<EntityAction>(resolve => {
             // Called when the player decides (immediately on key press)
             const onDecided = (action: EntityAction) => {
+                // In speed sub-rounds, only accept movement or wait
+                if (movementOnly && action.type !== 'move' && action.type !== 'wait') {
+                    return;
+                }
+
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
@@ -92,17 +98,32 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 resolve(action);
             };
 
-            // Called for menu actions (no animation to wait for)
+            // Called for menu actions
             const onMenuAction = (action: EntityAction) => {
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
-                this.player.onTurnActionComplete = undefined;
                 this.player.turnLocked = true;
 
-                // No animation for menu actions — resolve immediately
-                this.animationCompletePromise = Promise.resolve();
-                this.animationCompleteResolve = undefined;
+                if (action.type === 'attack' && action.moveName) {
+                    // Play the attack animation for menu-selected moves
+                    this.player.useMove(action.moveName);
+
+                    // Set up animation completion tracking
+                    this.animationCompletePromise = new Promise<void>(animResolve => {
+                        this.animationCompleteResolve = animResolve;
+                    });
+                    this.player.onTurnActionComplete = () => {
+                        this.player.onTurnActionComplete = undefined;
+                        this.animationCompleteResolve?.();
+                        this.animationCompleteResolve = undefined;
+                    };
+                } else {
+                    // Non-attack menu actions (items, wait) — no animation
+                    this.player.onTurnActionComplete = undefined;
+                    this.animationCompletePromise = Promise.resolve();
+                    this.animationCompleteResolve = undefined;
+                }
 
                 resolve(action);
             };
@@ -117,21 +138,38 @@ export class PlayerEntityAdapter implements DungeonEntity {
         });
     }
 
+    getAttackHitDelayMs(): number {
+        return this.player.getAttackHitDelayMs();
+    }
+
+    async playDamageFlash(): Promise<void> {
+        await this.player.playDamageFlash();
+    }
+
+    async playSpeedUpAnim(): Promise<void> {
+        await this.player.playSpeedUpAnim();
+    }
+
     async executeAction(_action: EntityAction, _engine: TurnEngineContext): Promise<void> {
         // Wait for the animation to finish (set up during waitForAction)
         await this.animationCompletePromise;
         this.animationCompletePromise = undefined;
     }
 
-    destroy(): void {
+    /** Lock all player input and clear pending action callbacks */
+    lockInput(): void {
+        this.player.turnLocked = true;
         this.actionSub?.unsubscribe();
         this.actionSub = undefined;
         this.player.onTurnActionComplete = undefined;
         this.player.onTurnActionDecided = undefined;
-        this.player.tileOccupiedCheck = undefined;
         this.animationCompleteResolve?.();
         this.animationCompleteResolve = undefined;
         this.animationCompletePromise = undefined;
-        this.player.turnLocked = false;
+    }
+
+    destroy(): void {
+        this.lockInput();
+        this.player.tileOccupiedCheck = undefined;
     }
 }

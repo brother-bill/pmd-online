@@ -1,8 +1,10 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     DestroyRef,
     effect,
+    HostListener,
     inject,
     signal,
 } from '@angular/core';
@@ -27,6 +29,13 @@ let nextMsgId = 0;
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="message-log" role="log" aria-live="polite" aria-label="Dungeon messages">
+            @if (previewOpen()) {
+                <div class="message-preview" (wheel)="$event.stopPropagation()">
+                    @for (msg of previewMessages(); track msg.turn + '-' + $index) {
+                        <p class="preview-line">{{ msg.text }}</p>
+                    }
+                </div>
+            }
             @for (msg of visibleMessages(); track msg.id) {
                 <p class="message" [class.animating]="msg.animating" [class.fading]="msg.fading"
                    [attr.aria-label]="msg.fullText">
@@ -68,6 +77,34 @@ let nextMsgId = 0;
         .message.fading {
             opacity: 0;
         }
+
+        .message-preview {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
+            max-height: 40vh;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 4px;
+            padding: 8px;
+            margin-bottom: 8px;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .preview-line {
+            margin: 0;
+            font-family: 'Pokemon-MD', sans-serif;
+            font-size: calc(12px * var(--ui-font-scale, 1));
+            color: rgba(255, 255, 255, 0.8);
+            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+            image-rendering: pixelated;
+            -webkit-font-smoothing: none;
+            padding: 2px 4px;
+        }
     `],
 })
 export class DungeonMessageLogComponent {
@@ -77,6 +114,11 @@ export class DungeonMessageLogComponent {
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly visibleMessages = signal<DisplayMessage[]>([]);
+    protected readonly previewOpen = signal(false);
+    protected readonly previewMessages = computed(() => {
+        const msgs = this.store.messages();
+        return msgs.slice(-100);
+    });
 
     private messageQueue: DisplayMessage[] = [];
     private isProcessing = false;
@@ -90,6 +132,13 @@ export class DungeonMessageLogComponent {
             if (messages.length > this.lastProcessedCount) {
                 const newMessages = messages.slice(this.lastProcessedCount);
                 this.lastProcessedCount = messages.length;
+
+                // If multiple messages arrive at once (e.g. room-wide move),
+                // flush the existing queue so they don't pile up
+                if (newMessages.length > 2 && this.messageQueue.length > 0) {
+                    this.flushQueue();
+                }
+
                 for (const msg of newMessages) {
                     this.enqueueMessage(msg.text);
                 }
@@ -99,6 +148,36 @@ export class DungeonMessageLogComponent {
         this.destroyRef.onDestroy(() => {
             this.cleanup();
         });
+    }
+
+    @HostListener('document:keydown', ['$event'])
+    onKeyDown(e: KeyboardEvent): void {
+        if (e.key === 't' || e.key === 'T') {
+            this.previewOpen.update(v => !v);
+        }
+    }
+
+    /**
+     * Instantly finish the current message and clear the queue.
+     * Used when a burst of messages arrives to prevent pile-up.
+     */
+    private flushQueue(): void {
+        // Finish current animation immediately
+        if (this.currentInterval) {
+            clearInterval(this.currentInterval);
+            this.currentInterval = undefined;
+        }
+
+        // Show all queued messages instantly (just the last few)
+        const remaining = this.messageQueue.splice(0);
+        for (const msg of remaining) {
+            msg.displayText = msg.fullText;
+            msg.animating = false;
+            this.addToVisible(msg);
+        }
+
+        this.isProcessing = false;
+        this.removeSkipHandler();
     }
 
     private enqueueMessage(text: string): void {
@@ -145,7 +224,7 @@ export class DungeonMessageLogComponent {
             if (char !== ' ' && char !== '.' && char !== ',' && char !== '!' && char !== '?') {
                 this.playSpeak();
             }
-        }, 30);
+        }, 25);
     }
 
     private finishMessage(msg: DisplayMessage): void {
@@ -159,7 +238,7 @@ export class DungeonMessageLogComponent {
         this.updateVisible();
         this.removeSkipHandler();
 
-        // Fade out after 5 seconds
+        // Fade out after delay
         msg.fadeTimeout = setTimeout(() => {
             msg.fading = true;
             this.updateVisible();
@@ -167,15 +246,17 @@ export class DungeonMessageLogComponent {
             setTimeout(() => {
                 this.removeFromVisible(msg.id);
             }, 500);
-        }, 5000);
+        }, 4000);
 
-        // Process next message after gap
-        setTimeout(() => this.processNext(), 150);
+        // Process next message after short gap
+        setTimeout(() => this.processNext(), 50);
     }
 
     private installSkipHandler(msg: DisplayMessage): void {
         this.removeSkipHandler();
-        this.skipHandler = (_e: KeyboardEvent) => {
+        this.skipHandler = (e: KeyboardEvent) => {
+            // Don't skip on T key (used for preview toggle)
+            if (e.key === 't' || e.key === 'T') return;
             // Skip: instantly show full text
             if (this.currentInterval) {
                 clearInterval(this.currentInterval);

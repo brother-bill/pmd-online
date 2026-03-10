@@ -76,7 +76,7 @@ export class EnemyAI {
      * 2. If player was recently seen (memory) → move toward last known position
      * 3. Otherwise → wander (corridor-aware)
      */
-    static decide(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+    static decide(entity: DungeonEntity, context: TurnEngineContext, movementOnly = false): EntityAction {
         const isWalkable = (pos: GridPosition) => context.isWalkable(pos);
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
@@ -90,20 +90,40 @@ export class EnemyAI {
 
             const dist = this.chebyshevDist(entity.position, player.position);
 
-            // 1. Try ranged attack
-            const rangedAttack = this.tryRangedAttack(entity, player, context);
-            if (rangedAttack) return rangedAttack;
+            if (!movementOnly) {
+                // 1. Try ranged attack
+                const rangedAttack = this.tryRangedAttack(entity, player, context);
+                if (rangedAttack) return rangedAttack;
 
-            // 2. Try melee attack (adjacent)
-            if (dist === 1) {
-                const dx = player.position.x - entity.position.x;
-                const dy = player.position.y - entity.position.y;
-                const bestMove = this.pickBestMove(entity, [player], context);
-                return {
-                    type: 'attack',
-                    direction: directionFromOffset(dx, dy),
-                    moveName: bestMove,
-                };
+                // 2. Try melee attack (adjacent)
+                if (dist === 1) {
+                    const dx = player.position.x - entity.position.x;
+                    const dy = player.position.y - entity.position.y;
+                    const bestMove = this.pickBestMove(entity, [player], context);
+
+                    // PMD corner-cutting rule: diagonal melee attacks can't hit through wall corners
+                    if (dx !== 0 && dy !== 0) {
+                        let moveCutsCorners = false;
+                        try {
+                            moveCutsCorners = getPMDMove(bestMove).cutsCorners;
+                        } catch { /* default false */ }
+
+                        if (!moveCutsCorners) {
+                            const c1 = { x: entity.position.x + dx, y: entity.position.y };
+                            const c2 = { x: entity.position.x, y: entity.position.y + dy };
+                            if (!isWalkable(c1) || !isWalkable(c2)) {
+                                // Can't melee through corner — pursue instead
+                                return this.pursueTarget(entity, player.position, context, isWalkable);
+                            }
+                        }
+                    }
+
+                    return {
+                        type: 'attack',
+                        direction: directionFromOffset(dx, dy),
+                        moveName: bestMove,
+                    };
+                }
             }
 
             // 3. Pursue — move toward player with diagonal preference

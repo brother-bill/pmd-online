@@ -38,9 +38,6 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
         }
 
         .status-panel {
-            position: absolute;
-            top: 16px;
-            left: 16px;
             background: rgba(0, 0, 0, 0.75);
             border: 2px solid rgba(255, 255, 255, 0.3);
             border-radius: 4px;

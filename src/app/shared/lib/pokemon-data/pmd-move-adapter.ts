@@ -24,9 +24,10 @@ const TACKLE_DEFAULTS: Pick<
 /**
  * Infer default PMD range from the mainline move's category and target.
  *
- * Only moves with explicit overrides in PMD_MOVE_OVERRIDES get front-10-piercing.
- * Unoverridden Special moves default to front-2 (short ranged),
- * and unoverridden Status moves default to front-2 or room.
+ * Most Special moves are ranged projectiles in PMD (Ember, Water Gun, etc.),
+ * so single-target Special moves default to front-10.
+ * Physical moves default to melee (front-1).
+ * Status moves default to front-2 (single-target) or room/self.
  */
 function inferRange(move: Move): PMDMoveRange {
     if (move.category === 'Status') {
@@ -55,9 +56,8 @@ function inferRange(move: Move): PMDMoveRange {
     if (move.target === 'all') {
         return 'room';
     }
-    // Default Special moves to front-2 (short ranged) — only explicitly
-    // overridden beam/projectile moves get front-10-piercing
-    return 'front-2';
+    // Single-target Special moves are ranged projectiles in PMD
+    return 'front-10';
 }
 
 /**
@@ -85,8 +85,8 @@ function inferTarget(move: Move): PMDMoveTarget {
  */
 function inferAnimationType(category: string, range: PMDMoveRange): PMDAnimationType {
     if (category === 'Status') return 'status';
-    if (range === 'front-1' || range === 'front-2') return 'melee';
-    if (range === 'room' || range === 'floor' || range === 'around-1' || range === 'around-2') {
+    if (range === 'front-1' || range === 'front-1-wide' || range === 'front-2') return 'melee';
+    if (range === 'front-area' || range === 'room' || range === 'floor' || range === 'around-1' || range === 'around-2') {
         return 'special';
     }
     return 'projectile';
@@ -131,6 +131,16 @@ export function getPMDMoveOverride(moveId: string): typeof PMD_MOVE_OVERRIDES ex
 }
 
 /**
+ * Infer a particle key from the move's display name.
+ * Converts "Ember" → "Ember", "Air Slash" → "Air_Slash".
+ * The particle resolver will try suffixes (.None, .Dir8, etc.)
+ * and silently skip if no matching asset exists.
+ */
+function inferParticleKey(move: Move): string {
+    return move.name.replace(/ /g, '_');
+}
+
+/**
  * Convert a @pkmn/data Move into a PMDMove.
  */
 function adaptMove(move: Move): PMDMove {
@@ -157,7 +167,7 @@ function adaptMove(move: Move): PMDMove {
         isTypeless: override?.isTypeless ?? false,
 
         animationType,
-        particleKey: override?.particleKey,
+        particleKey: override?.particleKey ?? inferParticleKey(move),
 
         isLinked: false,
         isSealable: true,

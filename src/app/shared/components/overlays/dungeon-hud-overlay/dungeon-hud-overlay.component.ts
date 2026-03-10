@@ -19,8 +19,10 @@ import { DungeonResultOverlayComponent } from './dungeon-result-overlay.componen
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (store.dungeonActive()) {
-            <app-dungeon-status-panel />
-            <app-dungeon-minimap />
+            <div class="top-bar">
+                <app-dungeon-status-panel />
+                <app-dungeon-minimap />
+            </div>
             <app-dungeon-message-log />
             <app-dungeon-ground-menu />
         }
@@ -37,6 +39,15 @@ import { DungeonResultOverlayComponent } from './dungeon-result-overlay.componen
             right: 0;
             bottom: 0;
             pointer-events: none;
+        }
+
+        .top-bar {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
         }
     `],
 })

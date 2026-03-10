@@ -70,6 +70,7 @@ export class SimpleDungeonRenderer {
                     {
                         type: dungeonMysteryToDTEFTerrainType,
                         variant: '0', // Initial variant, will be properly selected in dataManager
+                        roomIndex: tileMap[x][y].room_index,
                     },
                     tileIndex,
                 );

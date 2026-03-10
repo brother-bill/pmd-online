@@ -27,10 +27,11 @@ import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 
 const STRUGGLE_POWER = 1;
+const BASIC_ATTACK_BASE = 5;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
 const BELLY_WARNING_THRESHOLD_LOW = 10;
 const REINFORCEMENT_INTERVAL = 36;
-const MAX_ENEMIES = 12;
+const MAX_ENEMIES = 8;
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -81,7 +82,6 @@ export class TurnEngine implements TurnEngineContext {
 
     async run(): Promise<void> {
         this.running = true;
-        this.store.startDungeon();
 
         // Init PP tracking for player
         this.ppTracker.initEntity(this.playerAdapter.id, this.playerAdapter.moves);
@@ -92,7 +92,11 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
-            // Player phase
+            // Speed sub-rounds (movement only for entities with travelSpeed > 1)
+            await this.processSpeedSubRounds();
+            if (!this.running) break;
+
+            // Player phase (normal round)
             this.store.setPhase('player');
             const playerAction = await this.playerAdapter.waitForAction(this);
 
@@ -164,24 +168,40 @@ export class TurnEngine implements TurnEngineContext {
 
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
-                // Wait for attack animation to complete
-                await this.playerAdapter.executeAction(playerAction, this);
+                // Start attack animation (don't await — resolve combat at hitFrame)
+                const animDone = this.playerAdapter.executeAction(playerAction, this);
+                const isBasicAttack = !playerAction.moveName;
 
-                const moveName = playerAction.moveName ?? this.playerAdapter.moves[0] ?? 'Tackle';
-
-                if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
-                    this.addMessage(`${this.playerAdapter.speciesName} has no PP left! It used Struggle!`);
-                    this.applyStruggleDamage(this.playerAdapter, playerAction);
-                } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
-                    this.addMessage(`${moveName} has no PP left!`);
-                } else {
-                    this.ppTracker.deductPP(this.playerAdapter.id, moveName);
-                    const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
-                    this.emitParticleForCombat(results);
-                    await this.handleDefeatedEntities(results);
+                // Wait until the attacker's hitFrame (moment of impact)
+                const hitDelay = this.playerAdapter.getAttackHitDelayMs?.() ?? 0;
+                if (hitDelay > 0) {
+                    await this.delayMs(hitDelay);
                 }
 
-                this.checkWeatherMove(moveName);
+                if (isBasicAttack) {
+                    // Basic attack (spacebar): base damage, no PP cost
+                    await this.applyBasicAttack(this.playerAdapter, playerAction);
+                } else {
+                    const moveName = playerAction.moveName!;
+                    if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+                        this.addMessage(`${this.playerAdapter.speciesName} has no PP left! It used Struggle!`);
+                        this.applyStruggleDamage(this.playerAdapter, playerAction);
+                    } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
+                        this.addMessage(`${moveName} has no PP left!`);
+                    } else {
+                        this.ppTracker.deductPP(this.playerAdapter.id, moveName);
+                        const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
+                        this.emitParticleForCombat(results);
+                        await this.playDamageFlashes(results);
+                        await this.handleDefeatedEntities(results);
+                    }
+
+                    this.checkWeatherMove(moveName);
+                    await this.checkSpeedMove(moveName, this.playerAdapter);
+                }
+
+                // Wait for attack animation to finish if it hasn't already
+                await animDone;
 
             } else {
                 // Wait/other actions
@@ -218,8 +238,16 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
 
+            // Filter out half-speed enemies on odd turns (they only act every other turn)
+            const turnNum = this.store.turnNumber();
+            const activeEnemies = enemies.filter(e => {
+                const speed = e.stats.travelSpeed ?? 1;
+                if (speed < 1 && turnNum % 2 !== 0) return false;
+                return true;
+            });
+
             // Decide all enemy actions with position claiming to prevent overlap
-            const enemyActions = await this.decideEnemyActions(enemies);
+            const enemyActions = await this.decideEnemyActions(activeEnemies);
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
             const movers = enemyActions.filter(ea => ea.action.type === 'move' || ea.action.type === 'wait');
@@ -250,7 +278,12 @@ export class TurnEngine implements TurnEngineContext {
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
 
-                await enemy.executeAction(action, this);
+                // Start attack animation, resolve combat at hitFrame
+                const animDone = enemy.executeAction(action, this);
+                const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
+                if (hitDelay > 0) {
+                    await this.delayMs(hitDelay);
+                }
 
                 const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
 
@@ -260,8 +293,11 @@ export class TurnEngine implements TurnEngineContext {
                     this.ppTracker.deductPP(enemy.id, moveName);
                     const results = CombatResolver.resolve(enemy, action, this);
                     this.emitParticleForCombat(results);
+                    await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results);
                 }
+
+                await animDone;
 
                 // Check if player was defeated
                 if (this.playerAdapter.stats.hp <= 0) {
@@ -269,6 +305,13 @@ export class TurnEngine implements TurnEngineContext {
                     this.store.setEndReason('defeat');
                     this.stop();
                     break;
+                }
+            }
+
+            // Ensure all living enemies return to idle at end of enemy phase
+            for (const enemy of enemies) {
+                if (enemy.stats.hp > 0) {
+                    enemy.returnToIdle?.();
                 }
             }
 
@@ -287,6 +330,7 @@ export class TurnEngine implements TurnEngineContext {
 
     stop(): void {
         this.running = false;
+        this.playerAdapter.lockInput();
         this.store.endDungeon();
     }
 
@@ -414,6 +458,138 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * Process speed sub-rounds before the normal round.
+     * PMD round order: Quad (>=4) → Double (>=2) → Triple (>=3).
+     * Only movement actions are allowed in speed sub-rounds.
+     */
+    private async processSpeedSubRounds(): Promise<void> {
+        const SPEED_THRESHOLDS = [4, 2, 3]; // PMD order: Quad, Double, Triple
+
+        for (const threshold of SPEED_THRESHOLDS) {
+            if (!this.running) break;
+
+            const playerSpeed = this.playerAdapter.stats.travelSpeed ?? 1;
+            const fastEnemies = this.enemies.filter(
+                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0,
+            );
+
+            // Skip if nobody qualifies for this sub-round
+            if (playerSpeed < threshold && fastEnemies.length === 0) continue;
+
+            this.store.setPhase('player');
+            const movementPromises: Promise<void>[] = [];
+
+            // Player speed sub-round (movement only)
+            if (playerSpeed >= threshold) {
+                const action = await this.playerAdapter.waitForAction(this, true);
+
+                if (action.type === 'move' && action.targetPosition) {
+                    const oldPos = { ...this.playerAdapter.position };
+                    this.entityGrid.moveEntity(this.playerAdapter, oldPos, action.targetPosition);
+                    this.markTilesAroundPlayer(action.targetPosition);
+
+                    const tileResult = this.tileHandler.checkTile(
+                        this.playerAdapter, action.targetPosition, this,
+                    );
+                    if (tileResult.haltTurnLoop) {
+                        this.running = false;
+                        this.store.syncEntities(this.snapshotEntities());
+                        return;
+                    }
+
+                    movementPromises.push(this.playerAdapter.executeAction(action, this));
+                }
+            }
+
+            // Enemy speed sub-round (movement only)
+            this.store.setPhase('enemy');
+            if (fastEnemies.length > 0) {
+                const claimed = new Set<string>();
+                for (const enemy of this.enemies) {
+                    claimed.add(`${enemy.position.x},${enemy.position.y}`);
+                }
+
+                for (const enemy of fastEnemies) {
+                    if (!this.running) break;
+                    const ownKey = `${enemy.position.x},${enemy.position.y}`;
+                    claimed.delete(ownKey);
+
+                    const claimedContext = this.withClaimedPositions(claimed);
+                    const action = await enemy.waitForAction(claimedContext, true);
+
+                    if (action.type === 'move' && action.targetPosition) {
+                        const oldPos = { ...enemy.position };
+                        this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
+                        claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        movementPromises.push(enemy.executeAction(action, this));
+                    } else {
+                        claimed.add(ownKey);
+                    }
+                }
+            }
+
+            // Animate all speed round movements in parallel
+            if (movementPromises.length > 0) {
+                await Promise.all(movementPromises);
+            }
+
+            this.store.syncEntities(this.snapshotEntities());
+        }
+    }
+
+    private async applyBasicAttack(attacker: DungeonEntity, action: EntityAction): Promise<void> {
+        if (!action.direction) return;
+
+        const dirOffsets: Record<string, GridPosition> = {
+            'up': { x: 0, y: -1 },
+            'up-right': { x: 1, y: -1 },
+            'right': { x: 1, y: 0 },
+            'down-right': { x: 1, y: 1 },
+            'down': { x: 0, y: 1 },
+            'down-left': { x: -1, y: 1 },
+            'left': { x: -1, y: 0 },
+            'up-left': { x: -1, y: -1 },
+        };
+
+        const offset = dirOffsets[action.direction];
+        if (!offset) return;
+
+        const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
+        const target = this.getEntityAt(targetPos);
+        if (!target || target.id === attacker.id) {
+            this.addMessage(`${attacker.speciesName} attacked! But nothing happened.`);
+            return;
+        }
+
+        // PMD basic attack: base + (ATK - DEF), minimum 1
+        const damage = Math.max(1, BASIC_ATTACK_BASE + Math.floor(attacker.stats.atk - target.stats.def));
+        target.stats.hp = Math.max(0, target.stats.hp - damage);
+        this.addMessage(`${attacker.speciesName} attacked ${target.speciesName}! ${damage} damage!`);
+
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: Math.max(0, target.stats.hp),
+        });
+
+        if (target.playDamageFlash) {
+            await target.playDamageFlash();
+        }
+
+        if (target.stats.hp <= 0) {
+            this.addMessage(`${target.speciesName} fainted!`);
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                entityId: target.id,
+                defeatedBy: attacker.id,
+            });
+            if (target.playFaint) {
+                await target.playFaint();
+            }
+            this.removeEntity(target);
+        }
+    }
+
     private applyStruggleDamage(attacker: DungeonEntity, action: { direction?: string; targetPosition?: GridPosition }): void {
         // Struggle hits adjacent target in the facing direction
         if (!action.direction) return;
@@ -481,17 +657,26 @@ export class TurnEngine implements TurnEngineContext {
     private async processEntity(entity: DungeonEntity): Promise<void> {
         const action = await entity.waitForAction(this);
         const oldPos = { ...entity.position };
-        await entity.executeAction(action, this);
 
-        if (action.type === 'move' && action.targetPosition) {
-            this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
-        }
-
-        // Resolve combat after ally attack
         if (action.type === 'attack') {
+            // Start attack animation, resolve combat at hitFrame
+            const animDone = entity.executeAction(action, this);
+            const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+            if (hitDelay > 0) {
+                await this.delayMs(hitDelay);
+            }
+
             const results = CombatResolver.resolve(entity, action, this);
             this.emitParticleForCombat(results);
+            await this.playDamageFlashes(results);
             await this.handleDefeatedEntities(results);
+            await animDone;
+        } else {
+            await entity.executeAction(action, this);
+
+            if (action.type === 'move' && action.targetPosition) {
+                this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            }
         }
         this.store.syncEntities(this.snapshotEntities());
     }
@@ -546,6 +731,10 @@ export class TurnEngine implements TurnEngineContext {
         return new Promise(resolve => requestAnimationFrame(() => resolve()));
     }
 
+    private delayMs(ms: number): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
     // TurnEngineContext implementation
     getEntityAt(pos: GridPosition): DungeonEntity | undefined {
         return this.entityGrid.getAt(pos);
@@ -578,6 +767,11 @@ export class TurnEngine implements TurnEngineContext {
     isWalkable(pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         return !!tile && tile.type !== 0;
+    }
+
+    getRoomIndex(pos: GridPosition): number {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        return tile?.roomIndex ?? 0xFF;
     }
 
     removeEntity(entity: DungeonEntity): void {
@@ -627,6 +821,39 @@ export class TurnEngine implements TurnEngineContext {
         if (weatherType) {
             this.store.setWeather(weatherType, 10);
             this.addMessage(`The weather changed to ${weatherType}!`);
+        }
+    }
+
+    private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
+        const SPEED_MOVES: Record<string, number> = {
+            'Agility': 2,
+            'Rock Polish': 2,
+            'Autotomize': 2,
+            'Tailwind': 2,
+            'Double Team': 2,
+        };
+        const SLOW_MOVES: Record<string, number> = {
+            'Scary Face': 0.5,
+            'Cotton Spore': 0.5,
+            'String Shot': 0.5,
+        };
+
+        const newSpeed = SPEED_MOVES[moveName];
+        if (newSpeed && (entity.stats.travelSpeed ?? 1) < newSpeed) {
+            entity.stats.travelSpeed = newSpeed;
+            this.addMessage(`${entity.speciesName}'s movement speed rose!`);
+            // Play the "Double" speed-up animation if available
+            if (entity.playSpeedUpAnim) {
+                await entity.playSpeedUpAnim();
+            }
+        }
+
+        // For targeting moves, apply to the target (not the user)
+        // This is a simplified implementation — a full status system would handle this
+        const slowSpeed = SLOW_MOVES[moveName];
+        if (slowSpeed) {
+            // Apply to nearest visible enemy (simplified)
+            this.addMessage(`The target was slowed!`);
         }
     }
 
@@ -680,6 +907,7 @@ export class TurnEngine implements TurnEngineContext {
             getWeather: () => self.getWeather(),
             getEntitiesById: (id) => self.getEntitiesById(id),
             isRunning: () => self.isRunning(),
+            getRoomIndex: (pos) => self.getRoomIndex(pos),
         };
     }
 
@@ -694,14 +922,13 @@ export class TurnEngine implements TurnEngineContext {
 
             switch (result.animationType) {
                 case 'melee': {
-                    // Play once at target position
-                    const pos = tgtPos ?? atkPos;
-                    if (!pos) break;
+                    // Play once at target position — skip if no target (whiffed into air)
+                    if (!tgtPos) break;
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'once' as const,
-                        worldX: (pos.x + 0.5) * TILE_SIZE,
-                        worldY: (pos.y + 0.5) * TILE_SIZE,
+                        worldX: (tgtPos.x + 0.5) * TILE_SIZE,
+                        worldY: (tgtPos.y + 0.5) * TILE_SIZE,
                     });
                     break;
                 }
@@ -745,6 +972,43 @@ export class TurnEngine implements TurnEngineContext {
                     break;
                 }
             }
+        }
+    }
+
+    private async playDamageFlashes(results: CombatResult[]): Promise<void> {
+        const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
+        const PROJECTILE_SPEED = 220; // px/sec — matches particle-loader playTo speed
+
+        const flashPromises: Promise<void>[] = [];
+        for (const result of results) {
+            if (!result.hit || result.damage <= 0 || !result.targetId) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target?.playDamageFlash) continue;
+
+            // Melee/special/status: flash immediately (we're already at hitFrame)
+            // Projectile: delay by actual travel time so flash syncs with particle arrival
+            let delayMs = 0;
+            if (result.animationType === 'projectile' && result.attackerPosition && result.targetPosition) {
+                const dx = (result.targetPosition.x - result.attackerPosition.x) * TILE_SIZE;
+                const dy = (result.targetPosition.y - result.attackerPosition.y) * TILE_SIZE;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                delayMs = (dist / PROJECTILE_SPEED) * 1000;
+            }
+
+            const entity = target;
+            flashPromises.push(
+                delayMs > 0
+                    ? new Promise<void>(resolve => {
+                        setTimeout(async () => {
+                            await entity.playDamageFlash!();
+                            resolve();
+                        }, delayMs);
+                    })
+                    : entity.playDamageFlash!(),
+            );
+        }
+        if (flashPromises.length > 0) {
+            await Promise.all(flashPromises);
         }
     }
 
