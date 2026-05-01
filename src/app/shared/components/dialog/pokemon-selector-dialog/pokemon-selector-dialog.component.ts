@@ -226,7 +226,6 @@ interface PokemonDisplay {
                                 >
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>

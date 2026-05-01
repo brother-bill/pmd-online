@@ -30,82 +30,86 @@ let nextMsgId = 0;
     template: `
         <div class="message-log" role="log" aria-live="polite" aria-label="Dungeon messages">
             @if (previewOpen()) {
-                <div class="message-preview" (wheel)="$event.stopPropagation()">
-                    @for (msg of previewMessages(); track msg.turn + '-' + $index) {
-                        <p class="preview-line">{{ msg.text }}</p>
-                    }
-                </div>
-            }
-            @for (msg of visibleMessages(); track msg.id) {
-                <p class="message" [class.animating]="msg.animating" [class.fading]="msg.fading"
-                   [attr.aria-label]="msg.fullText">
-                    {{ msg.displayText }}
-                </p>
+            <div class="message-preview" (wheel)="$event.stopPropagation()">
+                @for (msg of previewMessages(); track msg.turn + '-' + $index) {
+                <p class="preview-line">{{ msg.text }}</p>
+                }
+            </div>
+            } @for (msg of visibleMessages(); track msg.id) {
+            <p
+                class="message"
+                [class.animating]="msg.animating"
+                [class.fading]="msg.fading"
+                [attr.aria-label]="msg.fullText">
+                {{ msg.displayText }}
+            </p>
             }
         </div>
     `,
-    styles: [`
-        :host {
-            display: block;
-            pointer-events: none;
-        }
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
 
-        .message-log {
-            position: absolute;
-            bottom: 16px;
-            left: 16px;
-            right: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
+            .message-log {
+                position: absolute;
+                bottom: 16px;
+                left: 16px;
+                right: 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
 
-        .message {
-            margin: 0;
-            font-family: 'Pokemon-MD', sans-serif;
-            font-size: calc(14px * var(--ui-font-scale, 1));
-            color: white;
-            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(0, 0, 0, 0.9);
-            image-rendering: pixelated;
-            -webkit-font-smoothing: none;
-            background: rgba(0, 0, 0, 0.5);
-            padding: 4px 8px;
-            border-radius: 2px;
-            transition: opacity 0.5s ease;
-        }
+            .message {
+                margin: 0;
+                font-family: 'Pokemon-MD', sans-serif;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                color: white;
+                text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(0, 0, 0, 0.9);
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+                background: rgba(0, 0, 0, 0.5);
+                padding: 4px 8px;
+                border-radius: 2px;
+                transition: opacity 0.5s ease;
+            }
 
-        .message.fading {
-            opacity: 0;
-        }
+            .message.fading {
+                opacity: 0;
+            }
 
-        .message-preview {
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            right: 0;
-            max-height: 40vh;
-            overflow-y: auto;
-            background: rgba(0, 0, 0, 0.75);
-            border-radius: 4px;
-            padding: 8px;
-            margin-bottom: 8px;
-            pointer-events: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
+            .message-preview {
+                position: absolute;
+                bottom: 100%;
+                left: 0;
+                right: 0;
+                max-height: 40vh;
+                overflow-y: auto;
+                background: rgba(0, 0, 0, 0.75);
+                border-radius: 4px;
+                padding: 8px;
+                margin-bottom: 8px;
+                pointer-events: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
 
-        .preview-line {
-            margin: 0;
-            font-family: 'Pokemon-MD', sans-serif;
-            font-size: calc(12px * var(--ui-font-scale, 1));
-            color: rgba(255, 255, 255, 0.8);
-            text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
-            image-rendering: pixelated;
-            -webkit-font-smoothing: none;
-            padding: 2px 4px;
-        }
-    `],
+            .preview-line {
+                margin: 0;
+                font-family: 'Pokemon-MD', sans-serif;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: rgba(255, 255, 255, 0.8);
+                text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+                padding: 2px 4px;
+            }
+        `,
+    ],
 })
 export class DungeonMessageLogComponent {
     private readonly store = inject(DungeonTurnStore);

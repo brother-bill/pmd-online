@@ -64,7 +64,12 @@ export class TurnEngine implements TurnEngineContext {
         this.itemHandler = new ItemUseHandler(store, this.ppTracker);
     }
 
-    setSpawnerContext(scene: Scene, listTiles: Tile[][], pokemonLoader: PokemonLoaderService, enemyPool: PokemonConfig[]): void {
+    setSpawnerContext(
+        scene: Scene,
+        listTiles: Tile[][],
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+    ): void {
         this.spawnerScene = scene;
         this.spawnerTiles = listTiles;
         this.spawnerLoader = pokemonLoader;
@@ -102,11 +107,7 @@ export class TurnEngine implements TurnEngineContext {
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
-                this.itemHandler.useItem(
-                    playerAction.itemKey,
-                    this.playerAdapter,
-                    this,
-                );
+                this.itemHandler.useItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
@@ -115,11 +116,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 // Item use consumes the player's turn, continue to ally/enemy/world phases
             } else if (playerAction.type === 'throwItem' && playerAction.itemKey) {
-                this.itemHandler.throwItem(
-                    playerAction.itemKey,
-                    this.playerAdapter,
-                    this,
-                );
+                this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
@@ -165,7 +162,6 @@ export class TurnEngine implements TurnEngineContext {
                         this.store.syncEntities(this.snapshotEntities());
                     }
                 }
-
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
                 // Start attack animation (don't await — resolve combat at hitFrame)
@@ -184,13 +180,19 @@ export class TurnEngine implements TurnEngineContext {
                 } else {
                     const moveName = playerAction.moveName!;
                     if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
-                        this.addMessage(`${this.playerAdapter.speciesName} has no PP left! It used Struggle!`);
+                        this.addMessage(
+                            `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
+                        );
                         this.applyStruggleDamage(this.playerAdapter, playerAction);
                     } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
                         this.addMessage(`${moveName} has no PP left!`);
                     } else {
                         this.ppTracker.deductPP(this.playerAdapter.id, moveName);
-                        const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
+                        const results = CombatResolver.resolve(
+                            this.playerAdapter,
+                            playerAction,
+                            this,
+                        );
                         this.emitParticleForCombat(results);
                         await this.playDamageFlashes(results);
                         await this.handleDefeatedEntities(results);
@@ -202,7 +204,6 @@ export class TurnEngine implements TurnEngineContext {
 
                 // Wait for attack animation to finish if it hasn't already
                 await animDone;
-
             } else {
                 // Wait/other actions
                 await this.playerAdapter.executeAction(playerAction, this);
@@ -250,7 +251,9 @@ export class TurnEngine implements TurnEngineContext {
             const enemyActions = await this.decideEnemyActions(activeEnemies);
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
-            const movers = enemyActions.filter(ea => ea.action.type === 'move' || ea.action.type === 'wait');
+            const movers = enemyActions.filter(
+                ea => ea.action.type === 'move' || ea.action.type === 'wait',
+            );
 
             // Update enemy grid positions synchronously first
             for (const { enemy, action, oldPos } of movers) {
@@ -345,11 +348,19 @@ export class TurnEngine implements TurnEngineContext {
         const belly = this.store.belly();
 
         // Belly warnings
-        if (belly <= BELLY_WARNING_THRESHOLD_LOW && belly > 0 && this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_LOW) {
+        if (
+            belly <= BELLY_WARNING_THRESHOLD_LOW &&
+            belly > 0 &&
+            this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_LOW
+        ) {
             this.addMessage("You're getting very hungry...");
             this.lastBellyWarning = BELLY_WARNING_THRESHOLD_LOW;
-        } else if (belly <= BELLY_WARNING_THRESHOLD_HIGH && belly > BELLY_WARNING_THRESHOLD_LOW && this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_HIGH) {
-            this.addMessage("Your belly is getting empty...");
+        } else if (
+            belly <= BELLY_WARNING_THRESHOLD_HIGH &&
+            belly > BELLY_WARNING_THRESHOLD_LOW &&
+            this.lastBellyWarning !== BELLY_WARNING_THRESHOLD_HIGH
+        ) {
+            this.addMessage('Your belly is getting empty...');
             this.lastBellyWarning = BELLY_WARNING_THRESHOLD_HIGH;
         }
 
@@ -437,7 +448,10 @@ export class TurnEngine implements TurnEngineContext {
             this.store.turnNumber() > 0 &&
             this.store.turnNumber() % REINFORCEMENT_INTERVAL === 0 &&
             this.enemies.length < MAX_ENEMIES &&
-            this.spawnerScene && this.spawnerTiles && this.spawnerLoader && this.spawnerPool
+            this.spawnerScene &&
+            this.spawnerTiles &&
+            this.spawnerLoader &&
+            this.spawnerPool
         ) {
             const newEnemy = await EnemySpawner.spawnSingleEnemy(
                 this.spawnerScene,
@@ -490,7 +504,9 @@ export class TurnEngine implements TurnEngineContext {
                     this.markTilesAroundPlayer(action.targetPosition);
 
                     const tileResult = this.tileHandler.checkTile(
-                        this.playerAdapter, action.targetPosition, this,
+                        this.playerAdapter,
+                        action.targetPosition,
+                        this,
                     );
                     if (tileResult.haltTurnLoop) {
                         this.running = false;
@@ -542,13 +558,13 @@ export class TurnEngine implements TurnEngineContext {
         if (!action.direction) return;
 
         const dirOffsets: Record<string, GridPosition> = {
-            'up': { x: 0, y: -1 },
+            up: { x: 0, y: -1 },
             'up-right': { x: 1, y: -1 },
-            'right': { x: 1, y: 0 },
+            right: { x: 1, y: 0 },
             'down-right': { x: 1, y: 1 },
-            'down': { x: 0, y: 1 },
+            down: { x: 0, y: 1 },
             'down-left': { x: -1, y: 1 },
-            'left': { x: -1, y: 0 },
+            left: { x: -1, y: 0 },
             'up-left': { x: -1, y: -1 },
         };
 
@@ -563,9 +579,14 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // PMD basic attack: base + (ATK - DEF), minimum 1
-        const damage = Math.max(1, BASIC_ATTACK_BASE + Math.floor(attacker.stats.atk - target.stats.def));
+        const damage = Math.max(
+            1,
+            BASIC_ATTACK_BASE + Math.floor(attacker.stats.atk - target.stats.def),
+        );
         target.stats.hp = Math.max(0, target.stats.hp - damage);
-        this.addMessage(`${attacker.speciesName} attacked ${target.speciesName}! ${damage} damage!`);
+        this.addMessage(
+            `${attacker.speciesName} attacked ${target.speciesName}! ${damage} damage!`,
+        );
 
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
@@ -590,18 +611,21 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
-    private applyStruggleDamage(attacker: DungeonEntity, action: { direction?: string; targetPosition?: GridPosition }): void {
+    private applyStruggleDamage(
+        attacker: DungeonEntity,
+        action: { direction?: string; targetPosition?: GridPosition },
+    ): void {
         // Struggle hits adjacent target in the facing direction
         if (!action.direction) return;
 
         const dirOffsets: Record<string, GridPosition> = {
-            'up': { x: 0, y: -1 },
+            up: { x: 0, y: -1 },
             'up-right': { x: 1, y: -1 },
-            'right': { x: 1, y: 0 },
+            right: { x: 1, y: 0 },
             'down-right': { x: 1, y: 1 },
-            'down': { x: 0, y: 1 },
+            down: { x: 0, y: 1 },
             'down-left': { x: -1, y: 1 },
-            'left': { x: -1, y: 0 },
+            left: { x: -1, y: 0 },
             'up-left': { x: -1, y: -1 },
         };
 
@@ -614,7 +638,9 @@ export class TurnEngine implements TurnEngineContext {
 
         // Struggle does fixed low damage
         target.stats.hp -= STRUGGLE_POWER;
-        this.addMessage(`${attacker.speciesName} used Struggle! ${target.speciesName} took ${STRUGGLE_POWER} damage!`);
+        this.addMessage(
+            `${attacker.speciesName} used Struggle! ${target.speciesName} took ${STRUGGLE_POWER} damage!`,
+        );
 
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
@@ -684,8 +710,10 @@ export class TurnEngine implements TurnEngineContext {
     private getSortedEnemies(): DungeonEntity[] {
         const playerPos = this.playerAdapter.position;
         return [...this.enemies].sort((a, b) => {
-            const distA = Math.abs(a.position.x - playerPos.x) + Math.abs(a.position.y - playerPos.y);
-            const distB = Math.abs(b.position.x - playerPos.x) + Math.abs(b.position.y - playerPos.y);
+            const distA =
+                Math.abs(a.position.x - playerPos.x) + Math.abs(a.position.y - playerPos.y);
+            const distB =
+                Math.abs(b.position.x - playerPos.x) + Math.abs(b.position.y - playerPos.y);
             return distA - distB;
         });
     }
@@ -771,7 +799,7 @@ export class TurnEngine implements TurnEngineContext {
 
     getRoomIndex(pos: GridPosition): number {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
-        return tile?.roomIndex ?? 0xFF;
+        return tile?.roomIndex ?? 0xff;
     }
 
     removeEntity(entity: DungeonEntity): void {
@@ -813,9 +841,9 @@ export class TurnEngine implements TurnEngineContext {
         const WEATHER_MOVES: Record<string, WeatherType> = {
             'Sunny Day': 'sunny',
             'Rain Dance': 'rain',
-            'Sandstorm': 'sandstorm',
-            'Hail': 'hail',
-            'Snowscape': 'hail',
+            Sandstorm: 'sandstorm',
+            Hail: 'hail',
+            Snowscape: 'hail',
         };
         const weatherType = WEATHER_MOVES[moveName];
         if (weatherType) {
@@ -826,10 +854,10 @@ export class TurnEngine implements TurnEngineContext {
 
     private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
         const SPEED_MOVES: Record<string, number> = {
-            'Agility': 2,
+            Agility: 2,
             'Rock Polish': 2,
-            'Autotomize': 2,
-            'Tailwind': 2,
+            Autotomize: 2,
+            Tailwind: 2,
             'Double Team': 2,
         };
         const SLOW_MOVES: Record<string, number> = {
@@ -857,7 +885,9 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
-    private async decideEnemyActions(enemies: DungeonEntity[]): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
+    private async decideEnemyActions(
+        enemies: DungeonEntity[],
+    ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
         const claimed = new Set<string>();
 
         // Pre-claim all current enemy positions
@@ -865,7 +895,8 @@ export class TurnEngine implements TurnEngineContext {
             claimed.add(`${enemy.position.x},${enemy.position.y}`);
         }
 
-        const enemyActions: { enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[] = [];
+        const enemyActions: { enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[] =
+            [];
 
         for (const enemy of enemies) {
             if (!this.running) break;
@@ -891,23 +922,22 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
-        const self = this;
         return {
-            getEntityAt: (pos) => self.getEntityAt(pos),
+            getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;
-                return self.canMoveTo(entity, pos);
+                return this.canMoveTo(entity, pos);
             },
-            isWalkable: (pos) => self.isWalkable(pos),
-            getTurnNumber: () => self.getTurnNumber(),
-            getPhase: () => self.getPhase(),
-            addMessage: (msg) => self.addMessage(msg),
-            removeEntity: (entity) => self.removeEntity(entity),
-            canEntityUseMove: (entityId, moveName) => self.canEntityUseMove(entityId, moveName),
-            getWeather: () => self.getWeather(),
-            getEntitiesById: (id) => self.getEntitiesById(id),
-            isRunning: () => self.isRunning(),
-            getRoomIndex: (pos) => self.getRoomIndex(pos),
+            isWalkable: pos => this.isWalkable(pos),
+            getTurnNumber: () => this.getTurnNumber(),
+            getPhase: () => this.getPhase(),
+            addMessage: msg => this.addMessage(msg),
+            removeEntity: entity => this.removeEntity(entity),
+            canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
+            getWeather: () => this.getWeather(),
+            getEntitiesById: id => this.getEntitiesById(id),
+            isRunning: () => this.isRunning(),
+            getRoomIndex: pos => this.getRoomIndex(pos),
         };
     }
 
@@ -988,7 +1018,11 @@ export class TurnEngine implements TurnEngineContext {
             // Melee/special/status: flash immediately (we're already at hitFrame)
             // Projectile: delay by actual travel time so flash syncs with particle arrival
             let delayMs = 0;
-            if (result.animationType === 'projectile' && result.attackerPosition && result.targetPosition) {
+            if (
+                result.animationType === 'projectile' &&
+                result.attackerPosition &&
+                result.targetPosition
+            ) {
                 const dx = (result.targetPosition.x - result.attackerPosition.x) * TILE_SIZE;
                 const dy = (result.targetPosition.y - result.attackerPosition.y) * TILE_SIZE;
                 const dist = Math.sqrt(dx * dx + dy * dy);
@@ -999,11 +1033,11 @@ export class TurnEngine implements TurnEngineContext {
             flashPromises.push(
                 delayMs > 0
                     ? new Promise<void>(resolve => {
-                        setTimeout(async () => {
-                            await entity.playDamageFlash!();
-                            resolve();
-                        }, delayMs);
-                    })
+                          setTimeout(async () => {
+                              await entity.playDamageFlash!();
+                              resolve();
+                          }, delayMs);
+                      })
                     : entity.playDamageFlash!(),
             );
         }

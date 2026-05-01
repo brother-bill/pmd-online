@@ -21,158 +21,170 @@ type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (menuState() !== 'closed') {
-            <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
-            <div class="ground-menu">
-                @switch (menuState()) {
-                    @case ('main') {
-                        <div class="menu-title">Actions</div>
-                        <button class="menu-item" [class.selected]="selectedIndex() === 0"
-                                (mouseenter)="selectIndex(0)" (click)="openMoves()">
-                            Moves
-                        </button>
-                        <button class="menu-item" [class.selected]="selectedIndex() === 1"
-                                (mouseenter)="selectIndex(1)" (click)="openItems()"
-                                [disabled]="store.inventory().length === 0">
-                            Items
-                        </button>
-                        <button class="menu-item" [class.selected]="selectedIndex() === 2"
-                                (mouseenter)="selectIndex(2)" (click)="openThrow()"
-                                [disabled]="store.inventory().length === 0">
-                            Throw
-                        </button>
-                        <button class="menu-item" [class.selected]="selectedIndex() === 3"
-                                (mouseenter)="selectIndex(3)" (click)="doWait()">
-                            Wait
-                        </button>
-                    }
-                    @case ('moves') {
-                        <div class="menu-title">Moves</div>
-                        @for (slot of moveSlots(); track slot.name; let i = $index) {
-                            <button class="menu-item move-item" [class.selected]="selectedIndex() === i"
-                                    (mouseenter)="selectIndex(i)"
-                                    (click)="selectMove(slot.name)"
-                                    [disabled]="slot.currentPp <= 0">
-                                <span class="move-name">{{ slot.name }}</span>
-                                <span class="move-pp" [class.empty]="slot.currentPp <= 0">
-                                    {{ slot.currentPp }}/{{ slot.maxPp }}
-                                </span>
-                            </button>
-                        }
-                    }
-                    @case ('items') {
-                        <div class="menu-title">Items</div>
-                        @for (item of inventoryItems(); track item.itemKey; let i = $index) {
-                            <button class="menu-item item-entry" [class.selected]="selectedIndex() === i"
-                                    (mouseenter)="selectIndex(i)"
-                                    (click)="selectItem(item.itemKey)">
-                                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
-                                <span class="item-count">x{{ item.count }}</span>
-                            </button>
-                        }
-                    }
-                    @case ('throw') {
-                        <div class="menu-title">Throw</div>
-                        @for (item of inventoryItems(); track item.itemKey; let i = $index) {
-                            <button class="menu-item item-entry" [class.selected]="selectedIndex() === i"
-                                    (mouseenter)="selectIndex(i)"
-                                    (click)="throwItem(item.itemKey)">
-                                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
-                                <span class="item-count">x{{ item.count }}</span>
-                            </button>
-                        }
-                    }
-                }
-            </div>
+        <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
+        <div class="ground-menu">
+            @switch (menuState()) { @case ('main') {
+            <div class="menu-title">Actions</div>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 0"
+                (mouseenter)="selectIndex(0)"
+                (click)="openMoves()">
+                Moves
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 1"
+                (mouseenter)="selectIndex(1)"
+                (click)="openItems()"
+                [disabled]="store.inventory().length === 0">
+                Items
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 2"
+                (mouseenter)="selectIndex(2)"
+                (click)="openThrow()"
+                [disabled]="store.inventory().length === 0">
+                Throw
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 3"
+                (mouseenter)="selectIndex(3)"
+                (click)="doWait()">
+                Wait
+            </button>
+            } @case ('moves') {
+            <div class="menu-title">Moves</div>
+            @for (slot of moveSlots(); track slot.name; let i = $index) {
+            <button
+                class="menu-item move-item"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="selectMove(slot.name)"
+                [disabled]="slot.currentPp <= 0">
+                <span class="move-name">{{ slot.name }}</span>
+                <span class="move-pp" [class.empty]="slot.currentPp <= 0">
+                    {{ slot.currentPp }}/{{ slot.maxPp }}
+                </span>
+            </button>
+            } } @case ('items') {
+            <div class="menu-title">Items</div>
+            @for (item of inventoryItems(); track item.itemKey; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="selectItem(item.itemKey)">
+                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
+                <span class="item-count">x{{ item.count }}</span>
+            </button>
+            } } @case ('throw') {
+            <div class="menu-title">Throw</div>
+            @for (item of inventoryItems(); track item.itemKey; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="throwItem(item.itemKey)">
+                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
+                <span class="item-count">x{{ item.count }}</span>
+            </button>
+            } } }
+        </div>
         }
     `,
-    styles: [`
-        :host {
-            display: block;
-            pointer-events: none;
-        }
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
 
-        .ground-menu-backdrop {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            pointer-events: auto;
-        }
+            .ground-menu-backdrop {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                pointer-events: auto;
+            }
 
-        .ground-menu {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.85);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-radius: 4px;
-            padding: 8px 0;
-            min-width: 280px;
-            font-family: 'Pokemon-MD', sans-serif;
-            color: white;
-            image-rendering: pixelated;
-            -webkit-font-smoothing: none;
-            pointer-events: auto;
-        }
+            .ground-menu {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: rgba(0, 0, 0, 0.85);
+                border: 2px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px;
+                padding: 8px 0;
+                min-width: 280px;
+                font-family: 'Pokemon-MD', sans-serif;
+                color: white;
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+                pointer-events: auto;
+            }
 
-        .menu-title {
-            font-size: calc(16px * var(--ui-font-scale, 1));
-            padding: 4px 16px 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-            margin-bottom: 4px;
-        }
+            .menu-title {
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                padding: 4px 16px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+                margin-bottom: 4px;
+            }
 
-        .menu-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            width: 100%;
-            padding: 6px 16px;
-            background: transparent;
-            color: white;
-            border: 0;
-            font-family: 'Pokemon-MD', sans-serif;
-            font-size: calc(14px * var(--ui-font-scale, 1));
-            cursor: pointer;
-            text-align: left;
-            image-rendering: pixelated;
-            -webkit-font-smoothing: none;
-        }
+            .menu-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                padding: 6px 16px;
+                background: transparent;
+                color: white;
+                border: 0;
+                font-family: 'Pokemon-MD', sans-serif;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                cursor: pointer;
+                text-align: left;
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+            }
 
-        .menu-item:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
+            .menu-item:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
 
-        .menu-item.selected {
-            background: rgba(255, 255, 255, 0.15);
-        }
+            .menu-item.selected {
+                background: rgba(255, 255, 255, 0.15);
+            }
 
-        .move-item {
-            gap: 16px;
-        }
+            .move-item {
+                gap: 16px;
+            }
 
-        .move-pp {
-            opacity: 0.7;
-            font-size: calc(12px * var(--ui-font-scale, 1));
-        }
+            .move-pp {
+                opacity: 0.7;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
 
-        .move-pp.empty {
-            color: #f44336;
-            opacity: 1;
-        }
+            .move-pp.empty {
+                color: #f44336;
+                opacity: 1;
+            }
 
-        .item-entry {
-            gap: 16px;
-        }
+            .item-entry {
+                gap: 16px;
+            }
 
-        .item-count {
-            opacity: 0.7;
-            font-size: calc(12px * var(--ui-font-scale, 1));
-        }
-    `],
+            .item-count {
+                opacity: 0.7;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+        `,
+    ],
 })
 export class DungeonGroundMenuComponent {
     protected readonly store = inject(DungeonTurnStore);

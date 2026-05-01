@@ -64,11 +64,7 @@ function inferRange(move: Move): PMDMoveRange {
  * Infer default PMD target from the mainline move's target.
  */
 function inferTarget(move: Move): PMDMoveTarget {
-    if (
-        move.target === 'self' ||
-        move.target === 'allySide' ||
-        move.target === 'allyTeam'
-    ) {
+    if (move.target === 'self' || move.target === 'allySide' || move.target === 'allyTeam') {
         return 'self';
     }
     if (move.target === 'adjacentAlly' || move.target === 'adjacentAllyOrSelf') {
@@ -86,7 +82,13 @@ function inferTarget(move: Move): PMDMoveTarget {
 function inferAnimationType(category: string, range: PMDMoveRange): PMDAnimationType {
     if (category === 'Status') return 'status';
     if (range === 'front-1' || range === 'front-1-wide' || range === 'front-2') return 'melee';
-    if (range === 'front-area' || range === 'room' || range === 'floor' || range === 'around-1' || range === 'around-2') {
+    if (
+        range === 'front-area' ||
+        range === 'room' ||
+        range === 'floor' ||
+        range === 'around-1' ||
+        range === 'around-2'
+    ) {
         return 'special';
     }
     return 'projectile';
@@ -126,7 +128,9 @@ export function getAllPMDMoves(genNum = 9): PMDMove[] {
 /**
  * Look up PMD move override data by move ID.
  */
-export function getPMDMoveOverride(moveId: string): typeof PMD_MOVE_OVERRIDES extends Record<string, infer V> ? V | undefined : never {
+export function getPMDMoveOverride(
+    moveId: string,
+): typeof PMD_MOVE_OVERRIDES extends Record<string, infer V> ? V | undefined : never {
     return PMD_MOVE_OVERRIDES[moveId.toLowerCase().replace(/[\s-]/g, '')];
 }
 

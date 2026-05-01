@@ -109,7 +109,10 @@ export class DungeonPlayer {
         if (this.animationDriver) {
             // Resolve to a playable animation, falling back to Attack
             let resolved = animName;
-            if (this.animationDriver.hasAnimation && !this.animationDriver.hasAnimation(animName, dir)) {
+            if (
+                this.animationDriver.hasAnimation &&
+                !this.animationDriver.hasAnimation(animName, dir)
+            ) {
                 resolved = 'Attack';
             }
             this.currentActionName = resolved;
@@ -326,8 +329,12 @@ export class DungeonPlayer {
     /** Check raw cursor state regardless of turnLocked — used to keep walk animation smooth */
     private isDirectionHeld(): boolean {
         if (!this.cursors) return false;
-        return this.cursors.left.isDown || this.cursors.right.isDown ||
-            this.cursors.up.isDown || this.cursors.down.isDown;
+        return (
+            this.cursors.left.isDown ||
+            this.cursors.right.isDown ||
+            this.cursors.up.isDown ||
+            this.cursors.down.isDown
+        );
     }
 
     /** Read raw cursor + gamepad direction, ignoring turnLocked — for rotation mode */
@@ -392,10 +399,14 @@ export class DungeonPlayer {
         this.rotationHighlight.clear();
 
         const dirOffsets: Record<string, { x: number; y: number }> = {
-            'up': { x: 0, y: -1 }, 'up-right': { x: 1, y: -1 },
-            'right': { x: 1, y: 0 }, 'down-right': { x: 1, y: 1 },
-            'down': { x: 0, y: 1 }, 'down-left': { x: -1, y: 1 },
-            'left': { x: -1, y: 0 }, 'up-left': { x: -1, y: -1 },
+            up: { x: 0, y: -1 },
+            'up-right': { x: 1, y: -1 },
+            right: { x: 1, y: 0 },
+            'down-right': { x: 1, y: 1 },
+            down: { x: 0, y: 1 },
+            'down-left': { x: -1, y: 1 },
+            left: { x: -1, y: 0 },
+            'up-left': { x: -1, y: -1 },
         };
 
         const offset = dirOffsets[this.currentDirection];
@@ -441,7 +452,6 @@ export class DungeonPlayer {
         if (this.animationDriver) {
             if (this.isAttacking) {
                 this.isAttacking = false;
-                const actionName = this.currentActionName;
                 this.currentActionName = null;
                 this.setIdleFrame();
                 this.onTurnActionComplete?.({
@@ -926,7 +936,9 @@ export class DungeonPlayer {
             this.sprite.setAlpha(1);
             this.shadow.setAlpha(1);
             if (i < blinkCount - 1) {
-                await new Promise<void>(resolve => this.scene.time.delayedCall(intervalMs, resolve));
+                await new Promise<void>(resolve =>
+                    this.scene.time.delayedCall(intervalMs, resolve),
+                );
             }
         }
 

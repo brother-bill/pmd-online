@@ -49,13 +49,33 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     megapunch: { range: 'front-1', animationType: 'melee', particleKey: 'Bullet_Punch' },
     megakick: { range: 'front-1', animationType: 'melee' },
     highhorsepower: { range: 'front-1', animationType: 'melee' },
-    earthquake: { range: 'room', target: 'all', animationType: 'special', particleKey: 'Earthquake_Ranger' },
+    earthquake: {
+        range: 'room',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Earthquake_Ranger',
+    },
     magnitude: { range: 'room', target: 'all', animationType: 'special' },
 
     // --- Extended melee (front-2) ---
-    extremespeed: { range: 'front-2', animationType: 'melee', cutsCorners: true, particleKey: 'Swift_Star' },
-    quickattack: { range: 'front-2', animationType: 'melee', cutsCorners: true, particleKey: 'Swift_Star' },
-    suckerpunch: { range: 'front-2', animationType: 'melee', cutsCorners: true, particleKey: 'Sucker_Punch_Hit' },
+    extremespeed: {
+        range: 'front-2',
+        animationType: 'melee',
+        cutsCorners: true,
+        particleKey: 'Swift_Star',
+    },
+    quickattack: {
+        range: 'front-2',
+        animationType: 'melee',
+        cutsCorners: true,
+        particleKey: 'Swift_Star',
+    },
+    suckerpunch: {
+        range: 'front-2',
+        animationType: 'melee',
+        cutsCorners: true,
+        particleKey: 'Sucker_Punch_Hit',
+    },
     feint: { range: 'front-2', animationType: 'melee' },
     vacuumwave: { range: 'front-2', animationType: 'melee', particleKey: 'Vacuum_Wave' },
 
@@ -69,7 +89,12 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // --- Front area attacks (front-area: 2-row cone) ---
     mudbomb: { range: 'front-area', target: 'enemy', animationType: 'special' },
     mudslap: { range: 'front-area', target: 'enemy', animationType: 'special' },
-    lavaPlume: { range: 'front-area', target: 'all', animationType: 'special', particleKey: 'Blast_Burn' },
+    lavaPlume: {
+        range: 'front-area',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Blast_Burn',
+    },
 
     // --- Projectile attacks (front-10 or similar) ---
     watergun: { range: 'front-10', animationType: 'projectile', particleKey: 'Bubbles_Blue' },
@@ -81,7 +106,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     icebeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Aurora_Beam_Custom' },
     blizzard: { range: 'room', target: 'all', animationType: 'special', particleKey: 'Ice_Pieces' },
     hyperbeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Charge_Beam_Shot' },
-    solarbeam: { range: 'front-10', animationType: 'projectile', particleKey: 'Solar_Beam_Particle' },
+    solarbeam: {
+        range: 'front-10',
+        animationType: 'projectile',
+        particleKey: 'Solar_Beam_Particle',
+    },
     shadowball: { range: 'front-10', animationType: 'projectile', particleKey: 'Shadow_Ball' },
     energyball: { range: 'front-10', animationType: 'projectile', particleKey: 'Energy_Ball' },
     aurasphere: { range: 'front-10', animationType: 'projectile', particleKey: 'Aura_Sphere_Shot' },
@@ -93,22 +122,61 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     dragonpulse: { range: 'front-10', animationType: 'projectile' },
     mudshot: { range: 'front-10', animationType: 'projectile' },
     seedbomb: { range: 'front-10', animationType: 'projectile', particleKey: 'Bullet_Seed_Seed' },
-    sludgebomb: { range: 'front-10', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
+    sludgebomb: {
+        range: 'front-10',
+        animationType: 'projectile',
+        particleKey: 'Poison_Ball_Ranger',
+    },
     powergem: { range: 'front-10', animationType: 'projectile' },
     airslash: { range: 'front-10', animationType: 'projectile', particleKey: 'Air_Slash_Particle' },
 
     // --- Area attacks (around/room) ---
-    explosion: { range: 'around-2', target: 'all', animationType: 'special', particleKey: 'Explosion' },
-    selfdestruct: { range: 'around-1', target: 'all', animationType: 'special', particleKey: 'Explosion' },
-    surf: { range: 'room', target: 'all', animationType: 'special', particleKey: 'Water_Column_Ranger' },
-    heatwave: { range: 'room', target: 'enemy', animationType: 'special', particleKey: 'Blast_Burn' },
-    discharge: { range: 'around-1', target: 'all', animationType: 'special', particleKey: 'Discharge' },
+    explosion: {
+        range: 'around-2',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Explosion',
+    },
+    selfdestruct: {
+        range: 'around-1',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Explosion',
+    },
+    surf: {
+        range: 'room',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Water_Column_Ranger',
+    },
+    heatwave: {
+        range: 'room',
+        target: 'enemy',
+        animationType: 'special',
+        particleKey: 'Blast_Burn',
+    },
+    discharge: {
+        range: 'around-1',
+        target: 'all',
+        animationType: 'special',
+        particleKey: 'Discharge',
+    },
     bulldoze: { range: 'around-1', target: 'all', animationType: 'special' },
-    rockslide: { range: 'room', target: 'enemy', animationType: 'special', particleKey: 'Stone_Edge_Rock' },
+    rockslide: {
+        range: 'room',
+        target: 'enemy',
+        animationType: 'special',
+        particleKey: 'Stone_Edge_Rock',
+    },
     dazzlinggleam: { range: 'around-1', target: 'enemy', animationType: 'special' },
 
     // --- Self-targeting status ---
-    swordsdance: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Swords_Dance' },
+    swordsdance: {
+        range: 'self',
+        target: 'self',
+        animationType: 'status',
+        particleKey: 'Swords_Dance',
+    },
     agility: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Swift_Star' },
     nastyplot: { range: 'self', target: 'self', animationType: 'status' },
     calmmind: { range: 'self', target: 'self', animationType: 'status' },
@@ -118,14 +186,39 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     detect: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Protect_Blue' },
     endure: { range: 'self', target: 'self', animationType: 'status' },
     rest: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Wish' },
-    recover: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Synthesis_Sparkle' },
-    synthesis: { range: 'self', target: 'self', animationType: 'status', particleKey: 'Synthesis_Sparkle' },
+    recover: {
+        range: 'self',
+        target: 'self',
+        animationType: 'status',
+        particleKey: 'Synthesis_Sparkle',
+    },
+    synthesis: {
+        range: 'self',
+        target: 'self',
+        animationType: 'status',
+        particleKey: 'Synthesis_Sparkle',
+    },
     moonlight: { range: 'self', target: 'self', animationType: 'status' },
 
     // --- Targeted status ---
-    thunderwave: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Wave_Circle_Yellow' },
-    willowisp: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Will_O_Wisp' },
-    toxic: { range: 'front-10', target: 'enemy', animationType: 'projectile', particleKey: 'Poison_Ball_Ranger' },
+    thunderwave: {
+        range: 'front-10',
+        target: 'enemy',
+        animationType: 'projectile',
+        particleKey: 'Wave_Circle_Yellow',
+    },
+    willowisp: {
+        range: 'front-10',
+        target: 'enemy',
+        animationType: 'projectile',
+        particleKey: 'Will_O_Wisp',
+    },
+    toxic: {
+        range: 'front-10',
+        target: 'enemy',
+        animationType: 'projectile',
+        particleKey: 'Poison_Ball_Ranger',
+    },
     confuseray: { range: 'front-10', target: 'enemy', animationType: 'projectile' },
     hypnosis: { range: 'front-10', target: 'enemy', animationType: 'projectile' },
     sing: { range: 'around-2', target: 'enemy', animationType: 'status' },
@@ -141,10 +234,20 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // --- Weather ---
     sunnyday: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Sun' },
     raindance: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Rain' },
-    sandstorm: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Sand_Tomb_Sand' },
+    sandstorm: {
+        range: 'floor',
+        target: 'all',
+        animationType: 'status',
+        particleKey: 'Sand_Tomb_Sand',
+    },
     hail: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Hail' },
     snowscape: { range: 'floor', target: 'all', animationType: 'status', particleKey: 'Hail' },
 
     // --- Typeless moves ---
-    struggle: { range: 'front-1', animationType: 'melee', isTypeless: true, particleKey: 'Hit_Neutral' },
+    struggle: {
+        range: 'front-1',
+        animationType: 'melee',
+        isTypeless: true,
+        particleKey: 'Hit_Neutral',
+    },
 };

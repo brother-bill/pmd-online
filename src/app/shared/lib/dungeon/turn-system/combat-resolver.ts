@@ -1,11 +1,12 @@
 import { EventBus, AppEvents } from '../../../events';
-import { calculatePMDDamage, getPMDMove, stageToMultiplier, pmdGenerations } from '../../pokemon-data';
+import {
+    calculatePMDDamage,
+    getPMDMove,
+    stageToMultiplier,
+    pmdGenerations,
+} from '../../pokemon-data';
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
-import type {
-    DungeonEntity,
-    EntityAction,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { RangeResolver } from './range-resolver';
 
 const CRIT_RATE = 0.12;
@@ -42,7 +43,9 @@ export class CombatResolver {
         let moveData: PMDMove | null = null;
         try {
             moveData = getPMDMove(moveName);
-        } catch { /* fallback */ }
+        } catch {
+            /* fallback */
+        }
 
         const rangeStr = moveData?.range ?? 'front-1';
 
@@ -50,20 +53,26 @@ export class CombatResolver {
         const targets = RangeResolver.findTargetsInRange(attacker, moveName, context);
 
         console.debug(
-            `[Combat] ${attacker.speciesName} used ${moveName} (${moveData?.category ?? '?'}/${rangeStr}) → ${targets.length} target(s)`,
+            `[Combat] ${attacker.speciesName} used ${moveName} (${
+                moveData?.category ?? '?'
+            }/${rangeStr}) → ${targets.length} target(s)`,
         );
 
         if (targets.length === 0) {
-            context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}! But it hit nothing.`);
-            return [{
-                hit: false,
-                damage: 0,
-                messages: [],
-                targetDefeated: false,
-                particleKey: moveData?.particleKey,
-                animationType: moveData?.animationType,
-                attackerPosition: { ...attacker.position },
-            }];
+            context.addMessage(
+                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}! But it hit nothing.`,
+            );
+            return [
+                {
+                    hit: false,
+                    damage: 0,
+                    messages: [],
+                    targetDefeated: false,
+                    particleKey: moveData?.particleKey,
+                    animationType: moveData?.animationType,
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
         }
 
         // Announce the move, including range info for non-melee attacks
@@ -72,9 +81,13 @@ export class CombatResolver {
             const dy = Math.abs(attacker.position.y - target.position.y);
             const dist = Math.max(dx, dy);
             if (dist > 1) {
-                context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName} from ${dist} tiles away!`);
+                context.addMessage(
+                    `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName} from ${dist} tiles away!`,
+                );
             } else {
-                context.addMessage(`Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName}!`);
+                context.addMessage(
+                    `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName}!`,
+                );
             }
         }
 
@@ -132,26 +145,21 @@ export class CombatResolver {
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
         try {
-            damageResult = calculatePMDDamage(
-                attacker.speciesName,
-                target.speciesName,
-                moveName,
-                {
-                    attackerLevel: attacker.stats.level,
-                    defenderLevel: target.stats.level,
-                    attackerStatStages: attacker.stats.statStages,
-                    defenderStatStages: target.stats.statStages,
-                    attackerAbility: attacker.stats.ability,
-                    defenderAbility: target.stats.ability,
-                    isCritical,
-                    isTeamMember: attacker.isPlayer || attacker.isAlly,
-                    weather: context.getWeather?.() ?? undefined,
-                },
-            );
+            damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
+                attackerLevel: attacker.stats.level,
+                defenderLevel: target.stats.level,
+                attackerStatStages: attacker.stats.statStages,
+                defenderStatStages: target.stats.statStages,
+                attackerAbility: attacker.stats.ability,
+                defenderAbility: target.stats.ability,
+                isCritical,
+                isTeamMember: attacker.isPlayer || attacker.isAlly,
+                weather: context.getWeather?.() ?? undefined,
+            });
         } catch {
             damageResult = {
                 damage: [3, 5],
-                damageRolls: Array.from({ length: 16 }, (_, i) => 3 + Math.floor(i * 2 / 15)),
+                damageRolls: Array.from({ length: 16 }, (_, i) => 3 + Math.floor((i * 2) / 15)),
                 typeEffectiveness: 1.0,
                 isCritical: false,
                 isSTAB: false,
@@ -193,7 +201,9 @@ export class CombatResolver {
 
         // Apply damage
         target.stats.hp -= damage;
-        messages.push(`${target.speciesName} took ${damage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`);
+        messages.push(
+            `${target.speciesName} took ${damage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
+        );
 
         // Emit damage event
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -256,12 +266,22 @@ export class CombatResolver {
         const boosts = moveData?.boosts;
 
         const STAT_NAMES: Record<string, string> = {
-            atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def',
-            spe: 'Speed', accuracy: 'accuracy', evasion: 'evasion',
+            atk: 'Attack',
+            def: 'Defense',
+            spa: 'Sp. Atk',
+            spd: 'Sp. Def',
+            spe: 'Speed',
+            accuracy: 'accuracy',
+            evasion: 'evasion',
         };
         const STAGE_KEY_MAP: Record<string, keyof typeof target.stats.statStages> = {
-            atk: 'atk', def: 'def', spa: 'spAtk', spd: 'spDef',
-            spe: 'speed', accuracy: 'accuracy', evasion: 'evasion',
+            atk: 'atk',
+            def: 'def',
+            spa: 'spAtk',
+            spd: 'spDef',
+            spe: 'speed',
+            accuracy: 'accuracy',
+            evasion: 'evasion',
         };
 
         if (boosts) {
@@ -323,7 +343,7 @@ export class CombatResolver {
         const evaMultiplier = stageToMultiplier(evaStage);
 
         // PMD accuracy: moveAcc * (accMultiplier / evaMultiplier) / 100
-        const hitChance = (moveAccuracy * accMultiplier / evaMultiplier) / 100;
+        const hitChance = (moveAccuracy * accMultiplier) / evaMultiplier / 100;
         return Math.random() < hitChance;
     }
 }

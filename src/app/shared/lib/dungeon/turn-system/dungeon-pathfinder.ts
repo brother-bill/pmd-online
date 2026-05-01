@@ -13,16 +13,43 @@ interface AStarNode {
 
 const CARDINAL_OFFSETS: readonly GridPosition[] = [
     { x: 0, y: -1 }, // up
-    { x: 1, y: 0 },  // right
-    { x: 0, y: 1 },  // down
+    { x: 1, y: 0 }, // right
+    { x: 0, y: 1 }, // down
     { x: -1, y: 0 }, // left
 ];
 
-const DIAGONAL_OFFSETS: readonly { offset: GridPosition; cardinals: [GridPosition, GridPosition] }[] = [
-    { offset: { x: 1, y: -1 },  cardinals: [{ x: 1, y: 0 }, { x: 0, y: -1 }] },  // up-right
-    { offset: { x: 1, y: 1 },   cardinals: [{ x: 1, y: 0 }, { x: 0, y: 1 }] },   // down-right
-    { offset: { x: -1, y: 1 },  cardinals: [{ x: -1, y: 0 }, { x: 0, y: 1 }] },  // down-left
-    { offset: { x: -1, y: -1 }, cardinals: [{ x: -1, y: 0 }, { x: 0, y: -1 }] }, // up-left
+const DIAGONAL_OFFSETS: readonly {
+    offset: GridPosition;
+    cardinals: [GridPosition, GridPosition];
+}[] = [
+    {
+        offset: { x: 1, y: -1 },
+        cardinals: [
+            { x: 1, y: 0 },
+            { x: 0, y: -1 },
+        ],
+    }, // up-right
+    {
+        offset: { x: 1, y: 1 },
+        cardinals: [
+            { x: 1, y: 0 },
+            { x: 0, y: 1 },
+        ],
+    }, // down-right
+    {
+        offset: { x: -1, y: 1 },
+        cardinals: [
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+        ],
+    }, // down-left
+    {
+        offset: { x: -1, y: -1 },
+        cardinals: [
+            { x: -1, y: 0 },
+            { x: 0, y: -1 },
+        ],
+    }, // up-left
 ];
 
 function posKey(x: number, y: number): string {
@@ -100,8 +127,14 @@ export class DungeonPathfinder {
                 if (!isWalkable({ x: nx, y: ny })) continue;
 
                 // PMD corner-cutting rule: both adjacent cardinals must be walkable
-                const c1 = { x: current.x + diag.cardinals[0].x, y: current.y + diag.cardinals[0].y };
-                const c2 = { x: current.x + diag.cardinals[1].x, y: current.y + diag.cardinals[1].y };
+                const c1 = {
+                    x: current.x + diag.cardinals[0].x,
+                    y: current.y + diag.cardinals[0].y,
+                };
+                const c2 = {
+                    x: current.x + diag.cardinals[1].x,
+                    y: current.y + diag.cardinals[1].y,
+                };
                 if (!isWalkable(c1) || !isWalkable(c2)) continue;
 
                 const g = current.g + SQRT2;

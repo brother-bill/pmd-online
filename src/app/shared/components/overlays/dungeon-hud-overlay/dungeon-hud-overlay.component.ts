@@ -19,37 +19,38 @@ import { DungeonResultOverlayComponent } from './dungeon-result-overlay.componen
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (store.dungeonActive()) {
-            <div class="top-bar">
-                <app-dungeon-status-panel />
-                <app-dungeon-minimap />
-            </div>
-            <app-dungeon-message-log />
-            <app-dungeon-ground-menu />
-        }
-        @if (!store.dungeonActive() && store.endReason()) {
-            <app-dungeon-result-overlay />
+        <div class="top-bar">
+            <app-dungeon-status-panel />
+            <app-dungeon-minimap />
+        </div>
+        <app-dungeon-message-log />
+        <app-dungeon-ground-menu />
+        } @if (!store.dungeonActive() && store.endReason()) {
+        <app-dungeon-result-overlay />
         }
     `,
-    styles: [`
-        :host {
-            display: block;
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            pointer-events: none;
-        }
+    styles: [
+        `
+            :host {
+                display: block;
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                pointer-events: none;
+            }
 
-        .top-bar {
-            position: absolute;
-            top: 16px;
-            left: 16px;
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-        }
-    `],
+            .top-bar {
+                position: absolute;
+                top: 16px;
+                left: 16px;
+                display: flex;
+                align-items: flex-start;
+                gap: 8px;
+            }
+        `,
+    ],
 })
 export class DungeonHudOverlayComponent {
     protected readonly store = inject(DungeonTurnStore);

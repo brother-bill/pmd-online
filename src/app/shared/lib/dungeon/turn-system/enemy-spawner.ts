@@ -49,8 +49,12 @@ export class EnemySpawner {
 
         // Load all Pokemon sprites + movesets in parallel
         const results = await Promise.allSettled(
-            spawnTasks.map(async (task) => {
-                const manager = await pokemonLoader.loadPokemon(scene, task.species.id, task.species.name);
+            spawnTasks.map(async task => {
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    task.species.id,
+                    task.species.name,
+                );
                 const moves = await getDefaultMoveset(task.species.name, task.level);
                 return { ...task, manager, moves };
             }),
@@ -77,7 +81,9 @@ export class EnemySpawner {
             );
 
             console.debug(
-                `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+                `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(
+                    ', ',
+                )}] HP=${stats.hp}`,
             );
 
             entityGrid.add(enemy);
@@ -143,7 +149,9 @@ export class EnemySpawner {
                 );
 
                 console.debug(
-                    `[Spawn] Reinforcement: ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+                    `[Spawn] Reinforcement: ${species.name} Lv${level} at (${pos.x},${
+                        pos.y
+                    }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
                 );
 
                 return enemy;

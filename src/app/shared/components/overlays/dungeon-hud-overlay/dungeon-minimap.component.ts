@@ -1,7 +1,7 @@
+import type { ElementRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
     effect,
     inject,
     signal,
@@ -22,22 +22,23 @@ const MAX_HEIGHT = 200;
             #minimapCanvas
             [width]="canvasWidth()"
             [height]="canvasHeight()"
-            class="minimap-canvas"
-        ></canvas>
+            class="minimap-canvas"></canvas>
     `,
-    styles: [`
-        :host {
-            display: block;
-            pointer-events: none;
-        }
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
 
-        .minimap-canvas {
-            background: rgba(0, 0, 0, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            border-radius: 2px;
-            image-rendering: pixelated;
-        }
-    `],
+            .minimap-canvas {
+                background: rgba(0, 0, 0, 0.6);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 2px;
+                image-rendering: pixelated;
+            }
+        `,
+    ],
 })
 export class DungeonMinimapComponent {
     protected readonly store = inject(DungeonTurnStore);
@@ -99,7 +100,11 @@ export class DungeonMinimapComponent {
                 if (!exploredSet.has(key)) continue;
 
                 let tileType = 0;
-                if (terrainData && terrainData[tx] !== undefined && terrainData[tx][ty] !== undefined) {
+                if (
+                    terrainData &&
+                    terrainData[tx] !== undefined &&
+                    terrainData[tx][ty] !== undefined
+                ) {
                     tileType = terrainData[tx][ty];
                 }
 
@@ -117,7 +122,12 @@ export class DungeonMinimapComponent {
                     ctx.fillStyle = '#442255';
                 }
 
-                ctx.fillRect(tx * PIXELS_PER_TILE, ty * PIXELS_PER_TILE, PIXELS_PER_TILE, PIXELS_PER_TILE);
+                ctx.fillRect(
+                    tx * PIXELS_PER_TILE,
+                    ty * PIXELS_PER_TILE,
+                    PIXELS_PER_TILE,
+                    PIXELS_PER_TILE,
+                );
             }
         }
 
