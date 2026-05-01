@@ -67,7 +67,9 @@ export const DungeonTurnStore = signalStore(
         latestMessages: computed(() => store.messages().slice(-5)),
         isBellyEmpty: computed(() => store.belly() <= 0),
         bellyPercent: computed(() => Math.round((store.belly() / store.maxBelly()) * 100)),
-        inventoryCount: computed(() => store.inventory().reduce((sum, item) => sum + item.count, 0)),
+        inventoryCount: computed(() =>
+            store.inventory().reduce((sum, item) => sum + item.count, 0),
+        ),
         currentWeather: computed(() => store.weather()?.type ?? null),
     })),
 

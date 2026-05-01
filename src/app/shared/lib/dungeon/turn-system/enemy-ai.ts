@@ -25,19 +25,25 @@ const MEMORY_TURNS = 4;
 const ROOM_NEIGHBOR_THRESHOLD = 4;
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    'up': { x: 0, y: -1 },
+    up: { x: 0, y: -1 },
     'up-right': { x: 1, y: -1 },
-    'right': { x: 1, y: 0 },
+    right: { x: 1, y: 0 },
     'down-right': { x: 1, y: 1 },
-    'down': { x: 0, y: 1 },
+    down: { x: 0, y: 1 },
     'down-left': { x: -1, y: 1 },
-    'left': { x: -1, y: 0 },
+    left: { x: -1, y: 0 },
     'up-left': { x: -1, y: -1 },
 };
 
 const ALL_DIRS: Direction8[] = [
-    'down', 'down-right', 'right', 'up-right',
-    'up', 'up-left', 'left', 'down-left',
+    'down',
+    'down-right',
+    'right',
+    'up-right',
+    'up',
+    'up-left',
+    'left',
+    'down-left',
 ];
 
 function directionFromOffset(dx: number, dy: number): Direction8 {
@@ -76,7 +82,11 @@ export class EnemyAI {
      * 2. If player was recently seen (memory) → move toward last known position
      * 3. Otherwise → wander (corridor-aware)
      */
-    static decide(entity: DungeonEntity, context: TurnEngineContext, movementOnly = false): EntityAction {
+    static decide(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        movementOnly = false,
+    ): EntityAction {
         const isWalkable = (pos: GridPosition) => context.isWalkable(pos);
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
@@ -106,14 +116,21 @@ export class EnemyAI {
                         let moveCutsCorners = false;
                         try {
                             moveCutsCorners = getPMDMove(bestMove).cutsCorners;
-                        } catch { /* default false */ }
+                        } catch {
+                            /* default false */
+                        }
 
                         if (!moveCutsCorners) {
                             const c1 = { x: entity.position.x + dx, y: entity.position.y };
                             const c2 = { x: entity.position.x, y: entity.position.y + dy };
                             if (!isWalkable(c1) || !isWalkable(c2)) {
                                 // Can't melee through corner — pursue instead
-                                return this.pursueTarget(entity, player.position, context, isWalkable);
+                                return this.pursueTarget(
+                                    entity,
+                                    player.position,
+                                    context,
+                                    isWalkable,
+                                );
                             }
                         }
                     }
@@ -168,7 +185,11 @@ export class EnemyAI {
 
     // ─── Target Memory ───
 
-    private static updateMemory(entity: DungeonEntity, playerPos: GridPosition | undefined, canSee: boolean): void {
+    private static updateMemory(
+        entity: DungeonEntity,
+        playerPos: GridPosition | undefined,
+        canSee: boolean,
+    ): void {
         const e = entity as any;
         if (canSee && playerPos) {
             e.lastKnownPlayerPos = { ...playerPos };
@@ -207,7 +228,13 @@ export class EnemyAI {
                 const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
                 const target = context.getEntityAt(pos);
                 if (target?.isPlayer) {
-                    if (DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)) {
+                    if (
+                        DungeonPathfinder.hasLineOfSight(
+                            entity.position,
+                            target.position,
+                            isWalkable,
+                        )
+                    ) {
                         return target;
                     }
                 }
@@ -265,7 +292,11 @@ export class EnemyAI {
     /**
      * Score moves and pick the best one against targets (type effectiveness).
      */
-    private static pickBestMove(entity: DungeonEntity, targets: DungeonEntity[], context?: TurnEngineContext): string {
+    private static pickBestMove(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context?: TurnEngineContext,
+    ): string {
         if (!entity.moves || entity.moves.length === 0) return 'Tackle';
 
         const gen = pmdGenerations.get(9);
@@ -390,16 +421,10 @@ export class EnemyAI {
         } else if (dx !== 0) {
             candidates.push({ x: from.x + dx, y: from.y });
             // Also try diagonals that move in the right x direction
-            candidates.push(
-                { x: from.x + dx, y: from.y - 1 },
-                { x: from.x + dx, y: from.y + 1 },
-            );
+            candidates.push({ x: from.x + dx, y: from.y - 1 }, { x: from.x + dx, y: from.y + 1 });
         } else if (dy !== 0) {
             candidates.push({ x: from.x, y: from.y + dy });
-            candidates.push(
-                { x: from.x - 1, y: from.y + dy },
-                { x: from.x + 1, y: from.y + dy },
-            );
+            candidates.push({ x: from.x - 1, y: from.y + dy }, { x: from.x + 1, y: from.y + dy });
         }
 
         const currentDist = this.chebyshevDist(from, target);
@@ -461,8 +486,9 @@ export class EnemyAI {
         }
 
         // Try other directions (excluding backtrack), preferring cardinal
-        const candidates = getAdjacentPositions(entity.position)
-            .filter(a => a.dir !== backDir && a.dir !== entity.direction);
+        const candidates = getAdjacentPositions(entity.position).filter(
+            a => a.dir !== backDir && a.dir !== entity.direction,
+        );
 
         // Shuffle for variety
         for (let i = candidates.length - 1; i > 0; i--) {

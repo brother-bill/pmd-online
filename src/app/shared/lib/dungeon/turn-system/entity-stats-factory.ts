@@ -61,7 +61,11 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
  * Uses @pkmn/data learnsets to find level-up moves the Pokemon would know.
  * Returns the last 4 moves learned at or below the given level.
  */
-export async function getDefaultMoveset(speciesName: string, level: number, genNum = 9): Promise<string[]> {
+export async function getDefaultMoveset(
+    speciesName: string,
+    level: number,
+    genNum = 9,
+): Promise<string[]> {
     const gen = gens.get(genNum);
 
     try {

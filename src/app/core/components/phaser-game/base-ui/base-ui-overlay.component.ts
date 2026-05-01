@@ -14,7 +14,12 @@ import { DungeonHudOverlayComponent } from '../../../../shared/components/overla
     templateUrl: './base-ui-overlay.component.html',
     styleUrls: ['./base-ui-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule, MainMenuOverlayComponent, PersonalityQuizOverlayComponent, DungeonHudOverlayComponent],
+    imports: [
+        CommonModule,
+        MainMenuOverlayComponent,
+        PersonalityQuizOverlayComponent,
+        DungeonHudOverlayComponent,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {

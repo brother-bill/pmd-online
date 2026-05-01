@@ -28,7 +28,11 @@ export interface IDungeonAnimationDriver {
      * Resolve the best animation name for a move based on animationType and move name.
      * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
      */
-    resolveAttackAnim?(animationType: string | undefined, moveName: string | undefined, direction: Direction8): string;
+    resolveAttackAnim?(
+        animationType: string | undefined,
+        moveName: string | undefined,
+        direction: Direction8,
+    ): string;
 }
 
 export type Direction8 =
@@ -152,7 +156,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * Resolve the best animation for a move.
      * Priority: move-specific name → animationType hint → Attack fallback.
      */
-    resolveAttackAnim(animationType: string | undefined, moveName: string | undefined, direction: Direction8): string {
+    resolveAttackAnim(
+        animationType: string | undefined,
+        moveName: string | undefined,
+        direction: Direction8,
+    ): string {
         // 1. Try move-specific animation (e.g. "Withdraw" for the Withdraw move)
         if (moveName) {
             // Capitalize first letter to match animation names (e.g. "withdraw" → "Withdraw")

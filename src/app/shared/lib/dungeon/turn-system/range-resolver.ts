@@ -4,25 +4,40 @@ import { getPMDMove } from '../../pokemon-data';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    'up': { x: 0, y: -1 },
+    up: { x: 0, y: -1 },
     'up-right': { x: 1, y: -1 },
-    'right': { x: 1, y: 0 },
+    right: { x: 1, y: 0 },
     'down-right': { x: 1, y: 1 },
-    'down': { x: 0, y: 1 },
+    down: { x: 0, y: 1 },
     'down-left': { x: -1, y: 1 },
-    'left': { x: -1, y: 0 },
+    left: { x: -1, y: 0 },
     'up-left': { x: -1, y: -1 },
 };
 
 const ALL_OFFSETS: readonly GridPosition[] = [
-    { x: 0, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 0 }, { x: 1, y: 1 },
-    { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -1, y: -1 },
+    { x: 0, y: -1 },
+    { x: 1, y: -1 },
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: 1 },
+    { x: -1, y: 1 },
+    { x: -1, y: 0 },
+    { x: -1, y: -1 },
 ];
 
 const ROOM_FLOOD_CAP = 100;
 
 /** Direction rotation order for front-1-wide and front-area calculations */
-const DIR_ORDER: Direction8[] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'];
+const DIR_ORDER: Direction8[] = [
+    'up',
+    'up-right',
+    'right',
+    'down-right',
+    'down',
+    'down-left',
+    'left',
+    'up-left',
+];
 
 /**
  * Resolves PMDMoveRange to target tiles and finds entities in range.
@@ -82,7 +97,11 @@ export class RangeResolver {
             move = getPMDMove(moveName);
         } catch {
             // Fallback: front-1 enemy targeting
-            move = { range: 'front-1' as PMDMoveRange, target: 'enemy' as PMDMoveTarget, cutsCorners: false };
+            move = {
+                range: 'front-1' as PMDMoveRange,
+                target: 'enemy' as PMDMoveTarget,
+                cutsCorners: false,
+            };
         }
 
         const tiles = this.getTargetTiles(
@@ -104,7 +123,11 @@ export class RangeResolver {
         const targets: DungeonEntity[] = [];
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
-            if (entity && entity.id !== attacker.id && this.matchesTarget(attacker, entity, move.target)) {
+            if (
+                entity &&
+                entity.id !== attacker.id &&
+                this.matchesTarget(attacker, entity, move.target)
+            ) {
                 targets.push(entity);
                 if (!piercing) break; // Non-piercing: stop at first target hit
             }
@@ -112,7 +135,9 @@ export class RangeResolver {
 
         if (targets.length > 0) {
             console.debug(
-                `[Range]   → targets: [${targets.map(t => `${t.speciesName}@(${t.position.x},${t.position.y})`).join(', ')}]`,
+                `[Range]   → targets: [${targets
+                    .map(t => `${t.speciesName}@(${t.position.x},${t.position.y})`)
+                    .join(', ')}]`,
             );
         }
 
@@ -167,11 +192,7 @@ export class RangeResolver {
         if (idx < 0) return [];
 
         // Three directions: center + clockwise flank + counter-clockwise flank
-        const dirs = [
-            DIR_ORDER[idx],
-            DIR_ORDER[(idx + 1) % 8],
-            DIR_ORDER[(idx + 7) % 8],
-        ];
+        const dirs = [DIR_ORDER[idx], DIR_ORDER[(idx + 1) % 8], DIR_ORDER[(idx + 7) % 8]];
 
         const tiles: GridPosition[] = [];
         for (let dist = 1; dist <= rows; dist++) {
@@ -217,7 +238,7 @@ export class RangeResolver {
         isWalkable: (pos: GridPosition) => boolean,
         getRoomIndex?: (pos: GridPosition) => number,
     ): GridPosition[] {
-        const HALLWAY = 0xFF;
+        const HALLWAY = 0xff;
         const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
 
         const tiles: GridPosition[] = [];

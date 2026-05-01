@@ -17,7 +17,6 @@ const MOVE_DURATION_FAST_MS = 50;
 const ATTACK_TIMEOUT_MS = 400;
 const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
-const FAINT_DURATION_FAST_MS = 100;
 const BLINK_COUNT = 3;
 const BLINK_INTERVAL_MS = 60;
 
@@ -135,8 +134,16 @@ export class EnemyEntity implements DungeonEntity {
         // Resolve best animation for this move
         if (this.animationDriver.resolveAttackAnim && action.moveName) {
             let animType: string | undefined;
-            try { animType = getPMDMove(action.moveName).animationType; } catch { /* fallback */ }
-            const animName = this.animationDriver.resolveAttackAnim(animType, action.moveName, this.direction);
+            try {
+                animType = getPMDMove(action.moveName).animationType;
+            } catch {
+                /* fallback */
+            }
+            const animName = this.animationDriver.resolveAttackAnim(
+                animType,
+                action.moveName,
+                this.direction,
+            );
             this.animationDriver.playNamed(animName, this.direction);
         } else {
             this.animationDriver.playAttack(this.direction);

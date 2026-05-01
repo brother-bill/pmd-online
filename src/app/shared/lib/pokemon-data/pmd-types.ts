@@ -1,4 +1,4 @@
-import type { TypeName, MoveCategory, StatID } from '@pkmn/data';
+import type { TypeName, MoveCategory } from '@pkmn/data';
 
 /** PMD dungeon move range patterns */
 export type PMDMoveRange =

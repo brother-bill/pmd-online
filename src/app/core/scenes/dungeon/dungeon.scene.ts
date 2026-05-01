@@ -24,7 +24,13 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
-import { EntityGrid, PlayerEntityAdapter, EnemySpawner, TurnEngine, DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
+import {
+    EntityGrid,
+    PlayerEntityAdapter,
+    EnemySpawner,
+    TurnEngine,
+    DungeonTurnStore,
+} from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 
@@ -168,7 +174,7 @@ export class DungeonScene extends BaseScene {
         this.setupEventHandlers();
     }
 
-    private async initTurnSystem(playerSpawnX: number, playerSpawnY: number): Promise<void> {
+    private async initTurnSystem(_playerSpawnX: number, _playerSpawnY: number): Promise<void> {
         if (!this.player) return;
 
         // Clear stale end-reason immediately so the defeat overlay doesn't flash
@@ -191,7 +197,9 @@ export class DungeonScene extends BaseScene {
         // Spawn enemies from f_monster flags
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
-        const enemyPool = availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
+        const enemyPool = availablePokemon.filter(
+            p => p.id !== '0000' && p.id !== this.currentPokemonId,
+        );
 
         this.enemies = await EnemySpawner.spawnEnemies(
             this,
@@ -210,7 +218,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonState,
         );
         this.turnEngine.setEnemies(this.enemies);
-        this.turnEngine.setSpawnerContext(this, lastStep.dungeon_data.list_tiles, this.pokemonLoader, enemyPool);
+        this.turnEngine.setSpawnerContext(
+            this,
+            lastStep.dungeon_data.list_tiles,
+            this.pokemonLoader,
+            enemyPool,
+        );
 
         // Build terrain data for minimap (2D array of terrain_type)
         const tiles = lastStep.dungeon_data.list_tiles;
@@ -325,9 +338,13 @@ export class DungeonScene extends BaseScene {
                 // Resolve all particle layers (multi-part moves like Petal Dance)
                 const allKeys = this.particleLoader.resolveAllParticleKeys(data.key);
                 // Fall back to single-key resolution for simple particles
-                const keys = allKeys.length > 0
-                    ? allKeys
-                    : (() => { const k = this.particleLoader.resolveParticleKey(data.key); return k ? [k] : []; })();
+                const keys =
+                    allKeys.length > 0
+                        ? allKeys
+                        : (() => {
+                              const k = this.particleLoader.resolveParticleKey(data.key);
+                              return k ? [k] : [];
+                          })();
 
                 if (keys.length === 0) {
                     console.debug(`[Particle] No manifest match for key "${data.key}", skipping`);
@@ -343,12 +360,25 @@ export class DungeonScene extends BaseScene {
                 const playLayer = async (resolvedKey: string) => {
                     switch (data.mode) {
                         case 'once':
-                            await this.particleLoader.playOnceAt(this, resolvedKey, posX, posY, dir);
+                            await this.particleLoader.playOnceAt(
+                                this,
+                                resolvedKey,
+                                posX,
+                                posY,
+                                dir,
+                            );
                             break;
 
                         case 'for': {
                             const ms = Math.max(0, data.durationMs ?? 2000);
-                            await this.particleLoader.playForAt(this, resolvedKey, posX, posY, ms, dir);
+                            await this.particleLoader.playForAt(
+                                this,
+                                resolvedKey,
+                                posX,
+                                posY,
+                                ms,
+                                dir,
+                            );
                             break;
                         }
 
@@ -553,8 +583,6 @@ export class DungeonScene extends BaseScene {
 
         // Keep current pokemon manager
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
-        const startX = this.player?.currentGridPosition.x ?? 0;
-        const startY = this.player?.currentGridPosition.y ?? 0;
 
         this.player?.destroy();
 
