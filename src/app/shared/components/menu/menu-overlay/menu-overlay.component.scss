@@ -1,83 +1,80 @@
 @use '../../../../../styles/assets';
 
-.menu-container {
-    display: flex;
-    flex-direction: column;
-    pointer-events: auto;
+// All visual styling for the menu lives in @singularity/ngx-ui's game-menu
+// component. This file only handles layout: positioning the inline menu and
+// the description box on top of the Phaser canvas, and applying Pokemon-
+// specific font/border overrides via the library's CSS custom properties.
+
+:host {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+}
+
+.menu-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.menu-overlay-menu {
     position: absolute;
     top: 50px;
     left: 50px;
-    border-top: 20px solid transparent;
-    border-right: 24px solid transparent;
-    border-bottom: 20px solid transparent;
-    border-left: 24px solid transparent;
-    image-rendering: pixelated;
-    background: rgb(36, 36, 36);
-    border-radius: 12px;
-    overflow: hidden;
+    pointer-events: auto;
+
+    // Pmd-specific overrides — these slot into the library's CSS custom
+    // properties so we keep the Pokemon font/colors without touching the lib.
+    --lib-game-menu-font-family: 'Pokemon-MD', sans-serif;
+    --lib-game-menu-font-size: calc(24px * var(--ui-font-scale, 1));
+    --lib-game-menu-bg: rgb(36 36 36);
+    --lib-game-menu-color: #ffffff;
+    --lib-game-menu-cursor-color: #ffffff;
+    --lib-game-menu-item-padding: 8px 28px 8px 56px;
+    // Matches the original .menu-container radius. Without this the opaque
+    // background fills the corner triangles outside the border-image's
+    // rounded curve, so the 4 corners read as "solid colour" instead of
+    // transparent. The radius clips the background to the rounded outer
+    // edge, letting the canvas show through outside the curve.
+    --lib-game-menu-radius: 12px;
+
+    // Cursor.png is a 22×11 sprite with the side-arrow in the left half. We
+    // clip to that frame (background-size: 22px 11px; position: 0 0), then
+    // render the 11×11 box scaled 4× so it shows at ~44×44 visual size — this
+    // is exactly how the original component rendered the cursor.
+    --lib-game-menu-cursor-width: 11px;
+    --lib-game-menu-cursor-height: 11px;
+    --lib-game-menu-cursor-scale: 4;
+    --lib-game-menu-cursor-bg-size: 22px 11px;
+    --lib-game-menu-cursor-bg-position: 0 0;
+    --lib-game-menu-cursor-offset-left: 22px;
+    // Hide the text-glyph fallback — the sprite is what we want here.
+    --lib-game-menu-cursor-content: '';
 }
 
-button[cdkMenuItem] {
-    position: relative;
-    font-size: calc(24px * var(--ui-font-scale, 1));
-    width: 100%;
-    padding: 8px 28px 8px 56px;
-    background: transparent;
-    color: white;
-    cursor: pointer;
-    font-family: 'Pokemon-MD', sans-serif;
-    border: 0;
-    image-rendering: pixelated;
-    -webkit-font-smoothing: none;
-    text-align: left;
-
-    &:disabled {
-        cursor: not-allowed;
-        color: rgba(255, 255, 255, 0.3);
-    }
-
-    &.selected::before {
-        content: '';
-        position: absolute;
-        left: 22px;
-        top: 50%;
-        transform: translateY(-50%) rotate(0deg) scale(4);
-        width: 11px;
-        height: 11px;
-        // We will use CSS variables for the cursor instead
-        background-image: var(--cursor-image-url);
-        background-position: 0 0;
-        background-size: 22px 11px;
-        animation: blink 0.5s infinite;
-        pointer-events: none;
-    }
-}
-
-@keyframes blink {
-    0%,
-    50%,
-    100% {
-        opacity: 1;
-    }
-    25%,
-    75% {
-        opacity: 0;
-    }
-}
-
-.menu-description {
+.menu-overlay-description {
     position: absolute;
-    width: 80%;
     bottom: 50px;
     left: 50%;
+    width: 80%;
     transform: translateX(-50%);
     padding: 16px;
-    font-size: calc(24px * var(--ui-font-scale, 1));
-    background: rgba(36, 36, 36, 0.9);
-    color: white;
+    pointer-events: auto;
     font-family: 'Pokemon-MD', sans-serif;
+    font-size: calc(24px * var(--ui-font-scale, 1));
+    color: #ffffff;
+    background: rgba(36, 36, 36, 0.9);
     border: 20px solid transparent;
+    border-image: var(--lib-game-menu-border-image, none);
     border-radius: 12px;
     image-rendering: pixelated;
     text-align: center;
+    // Vertically center the text so a single line doesn't sit at the top of
+    // the (taller-than-line-height) box. Dialog contexts want top alignment
+    // so text fills line-by-line; menu descriptions are short and should
+    // center.
+    min-height: 3em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }

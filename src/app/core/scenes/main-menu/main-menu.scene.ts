@@ -79,7 +79,9 @@ export class MainMenuScene extends BaseScene {
                 ],
             },
         ];
-        this.menuController.initialize(this, mainMenuOptions.length, 0.2);
+        // Keyboard + gamepad navigation is now driven by the ngx-ui
+        // <lib-game-menu> component via LibGamepadService, so we no longer
+        // need to wire up the Phaser-bound InputManagerService here.
         this.menuController.openMenu(mainMenuOptions);
 
         const bg = this.add.image(

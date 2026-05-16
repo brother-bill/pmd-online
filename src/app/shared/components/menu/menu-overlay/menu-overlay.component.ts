@@ -1,93 +1,115 @@
-import type { OnInit } from '@angular/core';
-import { Renderer2, ElementRef, inject } from '@angular/core';
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { CdkMenuModule } from '@angular/cdk/menu';
-import type { Observable } from 'rxjs';
-import { combineLatest } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs/operators';
+import {
+    LibGameMenuComponent,
+    type LibGameMenuOption,
+    type LibGameMenuSelectEvent,
+} from '@singularity/ngx-ui';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { SceneService } from '../../../../core/services/scene/scene.service';
-import { LoggerService } from '../../../../core/services/logger/logger.service';
+import type { MenuOption } from '../menu-option.model';
 
 @Component({
     selector: 'app-menu-overlay',
     standalone: true,
-    imports: [CommonModule, CdkMenuModule],
+    imports: [LibGameMenuComponent],
     template: `
-        <div class="menu-container" [style.border-image]="borderStyle$ | async" cdkMenu role="menu">
-            <button
-                *ngFor="let item of menuController.currentMenu$ | async; let i = index"
-                cdkMenuItem
-                [class.selected]="i === (menuController.selectedIndex$ | async)"
-                (mouseenter)="onItemHover(i)"
-                (click)="onItemClick(i)">
-                {{ item.label }}
-            </button>
-        </div>
-        <div class="menu-description" [style.border-image]="borderStyle$ | async">
-            {{ currentDescription$ | async }}
+        <div class="menu-overlay" [style.--lib-game-menu-border-image]="borderImage()">
+            <lib-game-menu
+                class="menu-overlay-menu"
+                [options]="menuItems()"
+                [(activeIndex)]="activeIndex"
+                ariaLabel="Main menu"
+                (selected)="onSelected($event)"
+                (back)="onBack()" />
+
+            <div class="menu-overlay-description" aria-live="polite">
+                {{ activeDescription() }}
+            </div>
         </div>
     `,
     styleUrls: ['./menu-overlay.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MenuOverlayComponent implements OnInit {
-    menuController = inject(MenuControllerService);
-    private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
-    private sceneService = inject(SceneService);
-    private logger = inject(LoggerService);
-    private renderer = inject(Renderer2);
-    private elementRef = inject(ElementRef);
+export class MenuOverlayComponent {
+    protected readonly menuController = inject(MenuControllerService);
+    private readonly assetLoader = inject(UiOverlayAssetLoaderService);
 
-    currentDescription$: Observable<string>;
-    borderStyle$: Observable<string | null>;
+    private readonly menuOptions = toSignal(this.menuController.currentMenu$, {
+        initialValue: [] as MenuOption[],
+    });
+    private readonly controllerIndex = toSignal(this.menuController.selectedIndex$, {
+        initialValue: 0,
+    });
+
+    /**
+     * Two-way bound to <lib-game-menu>. The controller is the source of truth
+     * for which menu is open (and resets to 0 on submenu push); user nav from
+     * the lib pushes back into the controller. We mirror controllerIndex into
+     * this writable signal whenever the controller changes value.
+     */
+    readonly activeIndex = signal(0);
+
+    readonly menuItems = computed<LibGameMenuOption<MenuOption>[]>(() =>
+        this.menuOptions().map(option => ({
+            label: option.label,
+            description: option.description,
+            value: option,
+        })),
+    );
+
+    readonly activeDescription = computed(
+        () => this.menuOptions()[this.activeIndex()]?.description ?? '',
+    );
+
+    readonly borderImage = toSignal(
+        this.assetLoader.borderState$.pipe(map(state => state.style ?? 'none')),
+        { initialValue: 'none' },
+    );
 
     constructor() {
-        this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
-            map(state => state.style),
-        );
+        // Phaser's cursor sprite is loaded into a CSS var so the library
+        // renders it via background-image. The lib falls back to a glyph if
+        // no image is provided.
+        this.assetLoader.cursorState$.subscribe(state => {
+            if (state.status === 'loaded' && state.url) {
+                document.documentElement.style.setProperty(
+                    '--lib-game-menu-cursor-image',
+                    `url('${state.url}')`,
+                );
+            }
+        });
+        this.assetLoader.loadCursorImage('ui/Cursor.png');
 
-        // Subscribe to cursor state changes and update CSS variable
-        this.uiOverlayAssetLoaderService.cursorState$
-            .pipe(
-                tap(state => {
-                    if (state.status === 'loaded' && state.url) {
-                        // Set the CSS variable for the cursor
-                        document.documentElement.style.setProperty(
-                            '--cursor-image-url',
-                            `url('${state.url}')`,
-                        );
-                    }
-                }),
-            )
-            .subscribe();
+        // Controller → menu: mirror the controller's index into our writable
+        // signal so submenu pushes (which reset the controller to 0) move the
+        // cursor to the first item of the new menu. The reverse direction —
+        // menu → controller — is handled by the [(activeIndex)] binding and
+        // the dedicated onActiveIndexChange effect below.
+        effect(() => {
+            const idx = this.controllerIndex();
+            if (idx !== this.activeIndex()) {
+                this.activeIndex.set(idx);
+            }
+        });
 
-        this.currentDescription$ = combineLatest([
-            this.menuController.currentMenu$,
-            this.menuController.selectedIndex$,
-        ]).pipe(
-            map(([menu, index]) => {
-                const item = menu[index];
-                return item && item.description ? item.description : '';
-            }),
-        );
+        // Menu → controller: when the user navigates the menu, push the new
+        // active index back into the controller so submenu state stays in sync.
+        effect(() => {
+            const idx = this.activeIndex();
+            if (idx !== this.controllerIndex()) {
+                this.menuController.setSelectedIndex(idx);
+            }
+        });
     }
 
-    ngOnInit(): void {
-        // Load the cursor image at component initialization
-        this.uiOverlayAssetLoaderService.loadCursorImage('ui/Cursor.png');
-    }
-
-    onItemHover(index: number): void {
-        // Delegate hover to the service so that selected index is updated
-        this.menuController.setSelectedIndex(index);
-        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.1 });
-    }
-
-    onItemClick(index: number): void {
-        this.menuController.setSelectedIndex(index);
+    onSelected(event: LibGameMenuSelectEvent<MenuOption>): void {
+        this.menuController.setSelectedIndex(event.index);
         this.menuController.selectCurrent();
+    }
+
+    onBack(): void {
+        this.menuController.back();
     }
 }
