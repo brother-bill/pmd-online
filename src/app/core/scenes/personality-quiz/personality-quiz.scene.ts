@@ -90,7 +90,6 @@ export class PersonalityQuizScene extends BaseScene {
             }),
         );
 
-        this.menuController.initialize(this, options.length, 0.2);
         this.menuController.openMenu(options);
     }
 
