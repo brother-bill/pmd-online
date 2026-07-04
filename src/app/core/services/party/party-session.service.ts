@@ -4,6 +4,7 @@ import type { Room } from 'trystero';
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
+import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 
 export interface PeerPresence {
     peerId: string;
@@ -78,6 +79,13 @@ export class PartySessionService {
 
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
+    /** Floor host handler: validate incoming intents (doc 10 §2). */
+    onFloorIntent?: (envelope: IntentEnvelope) => void;
+    /** Everyone applies ordered floor events through the pure reducer. */
+    onFloorEvent?: (event: FloorEvent) => void;
+
+    private sendIntentAction?: (payload: IntentEnvelope) => void;
+    private sendEventAction?: (payload: FloorEvent) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -108,6 +116,15 @@ export class PartySessionService {
             this.onRunStart?.(payload);
         };
 
+        // Floor-host arbitration channels (doc 10 §2): intents up, events down.
+        // Envelopes are plain JSON; cast at this one transport boundary.
+        const intents = this.room.makeAction('intent');
+        const events = this.room.makeAction('event');
+        this.sendIntentAction = payload => void intents.send(payload as never);
+        this.sendEventAction = payload => void events.send(payload as never);
+        intents.onMessage = payload => this.onFloorIntent?.(payload as unknown as IntentEnvelope);
+        events.onMessage = payload => this.onFloorEvent?.(payload as unknown as FloorEvent);
+
         this.room.onPeerJoin = () => {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
@@ -134,6 +151,8 @@ export class PartySessionService {
         this.room = null;
         this.sendPresenceAction = undefined;
         this.sendRunStartAction = undefined;
+        this.sendIntentAction = undefined;
+        this.sendEventAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -165,6 +184,18 @@ export class PartySessionService {
         }
         this.localStatus = next;
         this.broadcastPresence();
+    }
+
+    /** Non-host → host: submit an intent for validation (doc 10 §2). */
+    sendFloorIntent(envelope: IntentEnvelope): void {
+        this.sendIntentAction?.(envelope);
+    }
+
+    /** Host → everyone: broadcast validated, ordered events. */
+    broadcastFloorEvents(events: FloorEvent[]): void {
+        for (const event of events) {
+            this.sendEventAction?.(event);
+        }
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */

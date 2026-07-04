@@ -1,0 +1,191 @@
+import type { FloorEvent, GridPos } from './protocol';
+
+/**
+ * Shared floor state — the part of the simulation every peer must agree on.
+ * Applied exclusively through applyEvent (pure), so two peers replaying the
+ * same event log land on byte-identical states (doc 11 sim test).
+ */
+export interface FloorPeerState {
+    peerId: string;
+    pos: GridPos;
+    /** Room the peer currently occupies (0xFF = corridor). */
+    roomIndex: number;
+}
+
+export interface CombatLock {
+    roomIndex: number;
+    /** Turn rotation: players by join order, then enemies (doc 10 §3). */
+    order: string[];
+    turnIndex: number;
+}
+
+export interface FloorSimState {
+    floor: number;
+    /** Last applied event seq — gap detection triggers a resync request. */
+    seq: number;
+    hostId: string;
+    peers: Record<string, FloorPeerState>;
+    /** First-claim item arbitration: "x,y" keys already claimed. */
+    claimedItems: string[];
+    locks: CombatLock[];
+}
+
+export function initialFloorState(floor: number, hostId: string): FloorSimState {
+    return { floor, seq: 0, hostId, peers: {}, claimedItems: [], locks: [] };
+}
+
+export function upsertPeer(state: FloorSimState, peerId: string, pos: GridPos): FloorSimState {
+    return {
+        ...state,
+        peers: {
+            ...state.peers,
+            [peerId]: { peerId, pos, roomIndex: state.peers[peerId]?.roomIndex ?? 0xff },
+        },
+    };
+}
+
+function itemKeyAt(at: GridPos): string {
+    return `${at.x},${at.y}`;
+}
+
+export function isItemClaimed(state: FloorSimState, at: GridPos): boolean {
+    return state.claimedItems.includes(itemKeyAt(at));
+}
+
+export function lockForRoom(state: FloorSimState, roomIndex: number): CombatLock | undefined {
+    return state.locks.find(l => l.roomIndex === roomIndex);
+}
+
+export function currentActor(lock: CombatLock): string {
+    return lock.order[lock.turnIndex % lock.order.length];
+}
+
+/** THE reducer: every peer (host included) applies events only through here. */
+export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimState {
+    if (event.floor !== state.floor) return state;
+    // Events must apply in order; stale/duplicate events are ignored,
+    // gaps are the caller's cue to request a snapshot resync (doc 10 §4)
+    if (event.seq <= state.seq) return state;
+
+    const next: FloorSimState = { ...state, seq: event.seq };
+    const body = event.body;
+
+    switch (body.kind) {
+        case 'peerMoved':
+            return upsertPeer(next, body.peerId, body.to);
+
+        case 'peerActed':
+            return next; // combat resolution is local-deterministic; position unchanged
+
+        case 'itemClaimed': {
+            const key = itemKeyAt(body.at);
+            if (next.claimedItems.includes(key)) return next;
+            return { ...next, claimedItems: [...next.claimedItems, key] };
+        }
+
+        case 'combatStarted':
+            if (lockForRoom(next, body.roomIndex)) return next;
+            return {
+                ...next,
+                locks: [...next.locks, { roomIndex: body.roomIndex, order: [...body.order], turnIndex: 0 }],
+            };
+
+        case 'combatTurnAdvanced':
+            return {
+                ...next,
+                locks: next.locks.map(lock =>
+                    lock.roomIndex === body.roomIndex
+                        ? {
+                              ...lock,
+                              turnIndex:
+                                  (lock.order.indexOf(body.nextActor) + lock.order.length) %
+                                  lock.order.length,
+                          }
+                        : lock,
+                ),
+            };
+
+        case 'peerJoinedRotation':
+            return {
+                ...next,
+                locks: next.locks.map(lock =>
+                    lock.roomIndex === body.roomIndex && !lock.order.includes(body.peerId)
+                        ? { ...lock, order: [...lock.order, body.peerId] }
+                        : lock,
+                ),
+                peers: next.peers[body.peerId]
+                    ? {
+                          ...next.peers,
+                          [body.peerId]: { ...next.peers[body.peerId], roomIndex: body.roomIndex },
+                      }
+                    : next.peers,
+            };
+
+        case 'peerLeftRotation':
+            return {
+                ...next,
+                locks: next.locks.map(lock =>
+                    lock.roomIndex === body.roomIndex
+                        ? {
+                              ...lock,
+                              order: lock.order.filter(id => id !== body.peerId),
+                              turnIndex: lock.turnIndex % Math.max(1, lock.order.length - 1),
+                          }
+                        : lock,
+                ),
+            };
+
+        case 'combatEnded':
+            return { ...next, locks: next.locks.filter(l => l.roomIndex !== body.roomIndex) };
+
+        case 'peerLeftFloor': {
+            const peers = { ...next.peers };
+            delete peers[body.peerId];
+            return {
+                ...next,
+                peers,
+                locks: next.locks.map(lock => ({
+                    ...lock,
+                    order: lock.order.filter(id => id !== body.peerId),
+                })),
+            };
+        }
+
+        case 'hostChanged':
+            return { ...next, hostId: body.hostId };
+
+        case 'stateHash':
+            return next; // consumed by the desync detector, not the state
+
+        default:
+            return next;
+    }
+}
+
+/**
+ * Desync fingerprint (doc 10 §4): stable hash over the agreed-on state.
+ * Piggybacked on events periodically; a mismatch triggers a host resync.
+ */
+export function floorStateHash(state: FloorSimState): number {
+    let h = 2166136261;
+    const mix = (n: number) => {
+        h = Math.imul(h ^ n, 16777619);
+    };
+    mix(state.floor);
+    for (const peerId of Object.keys(state.peers).sort()) {
+        const peer = state.peers[peerId];
+        for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
+        mix(peer.pos.x);
+        mix(peer.pos.y);
+        mix(peer.roomIndex);
+    }
+    for (const key of [...state.claimedItems].sort()) {
+        for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
+    }
+    for (const lock of [...state.locks].sort((a, b) => a.roomIndex - b.roomIndex)) {
+        mix(lock.roomIndex);
+        mix(lock.turnIndex);
+        for (const id of lock.order) for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    return h >>> 0;
+}

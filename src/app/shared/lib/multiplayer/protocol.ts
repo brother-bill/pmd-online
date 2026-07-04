@@ -1,0 +1,59 @@
+/**
+ * Floor-host arbitration protocol (design doc 10 §2/§3).
+ *
+ * Non-hosts send INTENTS; the floor host validates them against its
+ * authoritative state and broadcasts ordered EVENTS (seq-numbered).
+ * Every sim — host included — applies events through the same pure
+ * reducer (floor-state.ts), so identical event logs produce identical
+ * states (the doc 11 sim-test invariant).
+ *
+ * Everything here must stay JSON-serializable and free of Angular/Phaser.
+ */
+
+export interface GridPos {
+    x: number;
+    y: number;
+}
+
+// ─── intents (non-host → host) ───
+
+export type FloorIntent =
+    | { kind: 'move'; to: GridPos }
+    | { kind: 'attack'; direction: string; moveName: string }
+    | { kind: 'claimItem'; at: GridPos; itemKey: string }
+    | { kind: 'enterRoom'; roomIndex: number }
+    | { kind: 'leaveRoom'; roomIndex: number }
+    | { kind: 'wait' };
+
+export interface IntentEnvelope {
+    from: string;
+    intent: FloorIntent;
+    /** Client's local time — the host's turn timer references its own clock. */
+    sentAt: number;
+}
+
+// ─── events (host → everyone, ordered) ───
+
+export type FloorEventBody =
+    | { kind: 'peerMoved'; peerId: string; to: GridPos }
+    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string }
+    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
+    | { kind: 'combatStarted'; roomIndex: number; order: string[] }
+    | { kind: 'combatTurnAdvanced'; roomIndex: number; nextActor: string }
+    | { kind: 'peerJoinedRotation'; roomIndex: number; peerId: string }
+    | { kind: 'peerLeftRotation'; roomIndex: number; peerId: string }
+    | { kind: 'combatEnded'; roomIndex: number }
+    | { kind: 'peerLeftFloor'; peerId: string }
+    | { kind: 'hostChanged'; hostId: string }
+    | { kind: 'stateHash'; hash: number };
+
+export interface FloorEvent {
+    seq: number;
+    floor: number;
+    body: FloorEventBody;
+}
+
+/** Soft turn timer in locked rooms (doc 10 §3): auto-wait on expiry. */
+export const TURN_TIMER_MS = 15_000;
+/** Missed turns before the host drops a peer from a rotation (doc 10 §4). */
+export const MAX_MISSED_TURNS = 2;
