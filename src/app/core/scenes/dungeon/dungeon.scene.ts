@@ -230,6 +230,14 @@ export class DungeonScene extends BaseScene {
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.dungeonTurnStore.startDungeon();
+            // Carry the persisted bag into the run (doc 08 §3/§4)
+            try {
+                for (const entry of await this.saveService.getBag()) {
+                    this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+                }
+            } catch {
+                /* no bag yet */
+            }
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
@@ -427,16 +435,29 @@ export class DungeonScene extends BaseScene {
             void this.persistLeader();
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
+            let inventory = this.dungeonTurnStore
+                .inventory()
+                .map(i => ({ itemId: i.itemKey, qty: i.count }));
             if (def && endReason === 'clear') {
                 // Revisit status must be read BEFORE the clear is recorded
                 const revisit = this.progress.isCleared(def.id);
                 void this.progress.markCleared(def.index, def.id);
+                // Victory rewards (doc 03 §1): money scales with dungeon level
+                void this.saveService.earnMoney(50 + this.run.dl() * 25);
                 if (revisit) {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
                 void this.applyCollapsePenalty();
+                // Collapse loses a fraction of carried items (doc 03 §4)
+                inventory = inventory
+                    .map(entry => ({
+                        ...entry,
+                        qty: Math.floor(entry.qty * (1 - BALANCE.collapseItemLossPct)),
+                    }))
+                    .filter(entry => entry.qty > 0);
             }
+            void this.saveService.setBag(inventory);
             this.run.endRun();
             this.cleanupTurnSystem();
             this.changeScene();
