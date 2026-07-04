@@ -1,4 +1,5 @@
 import type { TypeName } from '@pkmn/data';
+import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
 
 type AddMessage = (msg: string) => void;
@@ -319,12 +320,11 @@ export class StatusEngine {
         }
     }
 
-    /**
-     * Held-item immunity (Pecha Scarf, Sleepless…) — stub until the doc 06
-     * item registry lands; entities have no held-item slot yet.
-     */
-    private isItemImmune(_entity: DungeonEntity, _type: StatusType): boolean {
-        return false;
+    /** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
+    private isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
+        if (!entity.heldItem) return false;
+        const held = getItemDef(entity.heldItem)?.held;
+        return held?.immuneStatuses?.includes(type) ?? false;
     }
 
     private remove(entity: DungeonEntity, type: StatusType): void {

@@ -254,9 +254,15 @@ export class CombatResolver {
             remainingHp: Math.max(0, target.stats.hp),
         });
 
-        // Check for defeat
+        // Check for defeat — Reviver Seed intercepts player-side faints first
         let targetDefeated = false;
-        if (target.stats.hp <= 0) {
+        if (
+            target.stats.hp <= 0 &&
+            (target.isPlayer || target.isAlly) &&
+            context.tryReviverIntercept?.(target)
+        ) {
+            targetDefeated = false;
+        } else if (target.stats.hp <= 0) {
             target.stats.hp = 0;
             targetDefeated = true;
             messages.push(`${target.speciesName} fainted!`);

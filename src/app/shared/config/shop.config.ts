@@ -1,4 +1,5 @@
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
+import { ITEM_REGISTRY } from './item-registry';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
@@ -12,19 +13,13 @@ export interface ShopPricing {
     shopWeight: number;
 }
 
-export const SHOP_PRICING: Record<string, ShopPricing> = {
-    oran_berry: { buyPrice: 50, sellPrice: 15, shopWeight: 10 },
-    sitrus_berry: { buyPrice: 150, sellPrice: 45, shopWeight: 5 },
-    apple_red: { buyPrice: 40, sellPrice: 10, shopWeight: 10 },
-    elixir: { buyPrice: 120, sellPrice: 35, shopWeight: 6 },
-    max_elixir: { buyPrice: 350, sellPrice: 100, shopWeight: 2 },
-    blast_seed: { buyPrice: 90, sellPrice: 25, shopWeight: 6 },
-    sleep_seed: { buyPrice: 80, sellPrice: 25, shopWeight: 6 },
-    reviver_seed: { buyPrice: 500, sellPrice: 150, shopWeight: 3 },
-    petrify_orb: { buyPrice: 200, sellPrice: 60, shopWeight: 4 },
-    escape_orb: { buyPrice: 150, sellPrice: 45, shopWeight: 5 },
-    wonder_orb: { buyPrice: 250, sellPrice: 75, shopWeight: 3 },
-};
+/** Derived from the item registry (doc 06) — prices tune there, not here. */
+export const SHOP_PRICING: Record<string, ShopPricing> = Object.fromEntries(
+    Object.values(ITEM_REGISTRY).map(item => [
+        item.id,
+        { buyPrice: item.buyPrice, sellPrice: item.sellPrice, shopWeight: item.shopWeight },
+    ]),
+);
 
 export interface ShopStockEntry {
     itemKey: string;

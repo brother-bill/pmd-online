@@ -1,9 +1,13 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { getItemDef } from '../../../config/item-registry';
+import type { ItemDef, ItemEffect } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
+import { pmdGenerations } from '../../pokemon-data';
+import { applyLevelUps, xpForLevel } from '../progression';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
+import type { StatusEngine } from './status-engine';
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
     up: { x: 0, y: -1 },
@@ -16,202 +20,69 @@ const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
     'up-left': { x: -1, y: -1 },
 };
 
+const THROW_RANGE = 10;
+const GRIMY_STATUS_CHANCE = 0.3;
+
 /**
- * Handles using items from inventory. Pure logic, no Phaser.
+ * Executes item effects from the data-driven registry (design doc 06 §4).
+ * One executor per ItemEffect kind; using and throwing share them —
+ * a thrown Sleep Seed feeds its eat effect to the target, PMD-style.
+ * Pure logic, no Phaser.
  */
 export class ItemUseHandler {
-    constructor(private readonly store: DungeonTurnStore, private ppTracker?: PPTracker) {}
+    constructor(
+        private readonly store: DungeonTurnStore,
+        private ppTracker?: PPTracker,
+        private statusEngine?: StatusEngine,
+    ) {}
 
     setPPTracker(tracker: PPTracker): void {
         this.ppTracker = tracker;
     }
 
-    useItem(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
-        const inv = this.store.inventory();
-        const has = inv.some(i => i.itemKey === itemKey && i.count > 0);
-        if (!has) {
-            context.addMessage("You don't have that item!");
+    setStatusEngine(engine: StatusEngine): void {
+        this.statusEngine = engine;
+    }
+
+    async useItem(
+        itemKey: string,
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def) {
+            context.addMessage("Nothing happens...");
             return false;
         }
 
-        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
-        let used = false;
-
-        switch (itemKey) {
-            case 'oran_berry': {
-                const healed = Math.min(100, entity.stats.maxHp - entity.stats.hp);
-                entity.stats.hp = Math.min(entity.stats.maxHp, entity.stats.hp + 100);
-                context.addMessage(
-                    `${entity.speciesName} ate the ${itemName}! Restored ${healed} HP.`,
-                );
-                used = true;
-                break;
-            }
-
-            case 'sitrus_berry': {
-                const healed = Math.min(200, entity.stats.maxHp - entity.stats.hp);
-                entity.stats.hp = Math.min(entity.stats.maxHp, entity.stats.hp + 200);
-                context.addMessage(
-                    `${entity.speciesName} ate the ${itemName}! Restored ${healed} HP.`,
-                );
-                used = true;
-                break;
-            }
-
-            case 'apple_red':
-                this.store.restoreBelly(50);
-                context.addMessage(
-                    `${entity.speciesName} ate the ${itemName}! Belly restored by 50.`,
-                );
-                used = true;
-                break;
-
-            case 'elixir': {
-                // Restore 10 PP to the first move that needs it
-                if (this.ppTracker) {
-                    const slots = this.ppTracker.getMoveSlotsForEntity(entity.id);
-                    const slot = slots?.find(s => s.currentPp < s.maxPp);
-                    if (slot) {
-                        this.ppTracker.restorePP(entity.id, slot.name, 10);
-                        context.addMessage(
-                            `${entity.speciesName} used the ${itemName}! ${slot.name}'s PP was restored.`,
-                        );
-                        used = true;
-                    } else {
-                        context.addMessage('All moves have full PP!');
-                        return false;
-                    }
-                }
-                break;
-            }
-
-            case 'max_elixir': {
-                // Restore all PP for all moves
-                if (this.ppTracker) {
-                    this.ppTracker.restoreAllPP(entity.id);
-                    context.addMessage(
-                        `${entity.speciesName} used the ${itemName}! All PP was restored!`,
-                    );
-                    used = true;
-                }
-                break;
-            }
-
-            case 'blast_seed': {
-                // 40 fixed damage to the entity in front
-                const offset = DIRECTION_OFFSETS[entity.direction];
-                if (offset) {
-                    const targetPos = {
-                        x: entity.position.x + offset.x,
-                        y: entity.position.y + offset.y,
-                    };
-                    const target = context.getEntityAt(targetPos);
-                    if (target && target.id !== entity.id) {
-                        const damage = 40;
-                        target.stats.hp -= damage;
-                        context.addMessage(
-                            `${entity.speciesName} used the ${itemName}! ${target.speciesName} took ${damage} damage!`,
-                        );
-                        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                            entityId: target.id,
-                            damage,
-                            remainingHp: Math.max(0, target.stats.hp),
-                        });
-                        if (target.stats.hp <= 0) {
-                            target.stats.hp = 0;
-                            context.addMessage(`${target.speciesName} fainted!`);
-                            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
-                                entityId: target.id,
-                                defeatedBy: entity.id,
-                            });
-                        }
-                        used = true;
-                    } else {
-                        context.addMessage(
-                            `${entity.speciesName} used the ${itemName}! But nothing happened.`,
-                        );
-                        used = true;
-                    }
-                }
-                break;
-            }
-
-            case 'sleep_seed': {
-                // Apply sleep to entity in front (simplified: skip turns)
-                const offset = DIRECTION_OFFSETS[entity.direction];
-                if (offset) {
-                    const targetPos = {
-                        x: entity.position.x + offset.x,
-                        y: entity.position.y + offset.y,
-                    };
-                    const target = context.getEntityAt(targetPos);
-                    if (target && target.id !== entity.id) {
-                        context.addMessage(
-                            `${entity.speciesName} used the ${itemName}! ${target.speciesName} fell asleep!`,
-                        );
-                        used = true;
-                    } else {
-                        context.addMessage(
-                            `${entity.speciesName} used the ${itemName}! But nothing happened.`,
-                        );
-                        used = true;
-                    }
-                }
-                break;
-            }
-
-            case 'reviver_seed':
-                // Passive item — auto-revive is handled in KO resolution
-                context.addMessage(
-                    `Can't use ${itemName} directly. It activates automatically when you faint.`,
-                );
-                return false;
-
-            case 'petrify_orb':
-                // Paralyze all visible enemies (simplified: just a message)
-                context.addMessage(
-                    `${entity.speciesName} used the ${itemName}! All enemies were petrified!`,
-                );
-                used = true;
-                break;
-
-            case 'escape_orb':
-                context.addMessage(
-                    `${entity.speciesName} used the ${itemName}! Escaping the dungeon...`,
-                );
-                this.store.setEndReason('escape');
-                used = true;
-                break;
-
-            default:
-                context.addMessage(`Can't use ${itemName} right now.`);
-                return false;
-        }
-
+        const used = await this.execute(def.effect, def, entity, entity, context);
         if (used) {
             this.store.removeFromInventory(itemKey);
         }
-
         return used;
     }
 
     /**
-     * Throw an item in the facing direction. Hits the first entity within 10 tiles.
+     * Throw at the first entity within 10 tiles of the facing line
+     * (piercing throwables hit everything on the line). Doc 06 §3.2.
      */
-    throwItem(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
-        const inv = this.store.inventory();
-        const has = inv.some(i => i.itemKey === itemKey && i.count > 0);
-        if (!has) {
-            context.addMessage("You don't have that item!");
-            return false;
-        }
+    async throwItem(
+        itemKey: string,
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def) return false;
 
-        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
         const offset = DIRECTION_OFFSETS[entity.direction];
         if (!offset) return false;
 
-        // Find first entity in facing direction within 10 tiles
-        for (let i = 1; i <= 10; i++) {
+        const itemName = def.name;
+        const pierce = def.throwable?.pierce ?? false;
+        const targets: DungeonEntity[] = [];
+        for (let i = 1; i <= THROW_RANGE; i++) {
             const pos = {
                 x: entity.position.x + offset.x * i,
                 y: entity.position.y + offset.y * i,
@@ -219,35 +90,312 @@ export class ItemUseHandler {
             if (!context.isWalkable(pos)) break;
             const target = context.getEntityAt(pos);
             if (target && target.id !== entity.id) {
-                context.addMessage(
-                    `${entity.speciesName} threw the ${itemName} at ${target.speciesName}!`,
-                );
-                // Apply a base 10 damage for thrown items
-                const damage = 10;
-                target.stats.hp -= damage;
-                context.addMessage(`${target.speciesName} took ${damage} damage!`);
-                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                    entityId: target.id,
-                    damage,
-                    remainingHp: Math.max(0, target.stats.hp),
-                });
-                if (target.stats.hp <= 0) {
-                    target.stats.hp = 0;
-                    context.addMessage(`${target.speciesName} fainted!`);
-                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
-                        entityId: target.id,
-                        defeatedBy: entity.id,
-                    });
-                }
-                this.store.removeFromInventory(itemKey);
-                return true;
+                targets.push(target);
+                if (!pierce) break;
             }
         }
 
-        context.addMessage(
-            `${entity.speciesName} threw the ${itemName}! But it didn't hit anything.`,
-        );
+        context.addMessage(`${entity.speciesName} threw the ${itemName}!`);
+        if (targets.length === 0) {
+            context.addMessage('It sailed through the air and vanished.');
+            this.store.removeFromInventory(itemKey);
+            return true;
+        }
+
+        for (const target of targets) {
+            if (def.throwable?.damage) {
+                this.dealDamage(target, def.throwable.damage, entity, context);
+            }
+            if (def.throwable?.applyEffectOnHit) {
+                await this.execute(def.effect, def, entity, target, context);
+            }
+        }
+
         this.store.removeFromInventory(itemKey);
         return true;
+    }
+
+    // ─── effect executors (doc 06 §4) ───
+
+    private async execute(
+        effect: ItemEffect,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        const name = def.name;
+        switch (effect.kind) {
+            case 'heal-hp': {
+                const healed = Math.min(effect.amount, target.stats.maxHp - target.stats.hp);
+                target.stats.hp += healed;
+                context.addMessage(
+                    `${target.speciesName} ate the ${name}! Restored ${healed} HP.`,
+                );
+                return true;
+            }
+
+            case 'heal-belly': {
+                this.store.restoreBelly(effect.amount);
+                context.addMessage(
+                    `${target.speciesName} ate the ${name}! Belly restored by ${effect.amount}.`,
+                );
+                if (effect.grimyRisk && Math.random() < GRIMY_STATUS_CHANCE) {
+                    const status = Math.random() < 0.5 ? 'poison' : 'sleep';
+                    this.statusEngine?.apply(target, status, m => context.addMessage(m));
+                }
+                return true;
+            }
+
+            case 'restore-pp': {
+                if (!this.ppTracker) return false;
+                if (effect.amount === 'all') {
+                    this.ppTracker.restoreAllPP(target.id);
+                    context.addMessage(`${target.speciesName} drank the ${name}! All PP restored!`);
+                    return true;
+                }
+                const slots = this.ppTracker.getMoveSlotsForEntity(target.id);
+                const slot = slots?.find(s => s.currentPp < s.maxPp);
+                if (!slot) {
+                    context.addMessage('All moves have full PP!');
+                    return false;
+                }
+                this.ppTracker.restorePP(target.id, slot.name, effect.amount);
+                context.addMessage(
+                    `${target.speciesName} drank the ${name}! ${slot.name}'s PP was restored.`,
+                );
+                return true;
+            }
+
+            case 'cure-status': {
+                if (!this.statusEngine) return false;
+                const present = target.statuses ?? [];
+                const toCure =
+                    effect.statuses === 'all'
+                        ? present.map(s => s.type)
+                        : effect.statuses.filter(s => present.some(p => p.type === s));
+                if (toCure.length === 0) {
+                    context.addMessage(`${target.speciesName} ate the ${name}. Nothing happened.`);
+                    return true; // still consumed
+                }
+                for (const status of toCure) {
+                    this.statusEngine.cure(target, status, m => context.addMessage(m));
+                }
+                return true;
+            }
+
+            case 'apply-status': {
+                this.statusEngine?.apply(target, effect.status, m => context.addMessage(m));
+                return true;
+            }
+
+            case 'damage': {
+                // Eaten/used blast items hit the tile in front of the user
+                const offset = DIRECTION_OFFSETS[user.direction];
+                const frontTarget =
+                    target !== user
+                        ? target
+                        : offset
+                          ? context.getEntityAt({
+                                x: user.position.x + offset.x,
+                                y: user.position.y + offset.y,
+                            })
+                          : undefined;
+                if (!frontTarget || frontTarget.id === user.id) {
+                    context.addMessage(`${user.speciesName} used the ${name}! Nothing happened.`);
+                    return true;
+                }
+                this.dealDamage(frontTarget, effect.amount, user, context);
+                return true;
+            }
+
+            case 'warp': {
+                const moved = context.warpEntity?.(target) ?? false;
+                context.addMessage(
+                    moved
+                        ? `${target.speciesName} was warped away!`
+                        : 'Nothing happened.',
+                );
+                return true;
+            }
+
+            case 'permanent-stat': {
+                if (effect.stat === 'maxHp') {
+                    target.stats.maxHp += effect.amount;
+                    target.stats.hp += effect.amount;
+                } else {
+                    target.stats[effect.stat] += effect.amount;
+                }
+                context.addMessage(`${target.speciesName} drank the ${name}! Its power grew!`);
+                return true;
+            }
+
+            case 'level-change': {
+                if (effect.delta > 0) {
+                    const result = applyLevelUps(
+                        target.stats,
+                        target.speciesName,
+                        target.stats.level + effect.delta,
+                    );
+                    target.stats.xp = xpForLevel(result.newLevel);
+                    context.addMessage(
+                        `${target.speciesName} ate the ${name}! Grew to level ${result.newLevel}!`,
+                    );
+                } else {
+                    target.stats.level = Math.max(1, target.stats.level + effect.delta);
+                    target.stats.xp = xpForLevel(target.stats.level);
+                    context.addMessage(
+                        `${target.speciesName} ate the ${name}... Fell to level ${target.stats.level}!`,
+                    );
+                }
+                return true;
+            }
+
+            case 'revive':
+                context.addMessage(
+                    `Can't use the ${name} directly. It activates automatically when a team member faints.`,
+                );
+                return false;
+
+            case 'escape':
+                context.addMessage(`${user.speciesName} used the ${name}! Escaping the dungeon...`);
+                this.store.setEndReason('escape');
+                return true;
+
+            case 'room-effect':
+                return this.executeRoomEffect(effect.effect, def, user, context);
+
+            case 'teach-move':
+                return this.teachMove(effect.move, def, target, context);
+
+            case 'held':
+                context.addMessage(`The ${name} should be given to a team member in the hub.`);
+                return false;
+
+            case 'none':
+            default:
+                context.addMessage(`Can't use the ${name} right now.`);
+                return false;
+        }
+    }
+
+    private executeRoomEffect(
+        effect: 'reveal-map' | 'confuse-foes' | 'warp-foes' | 'hold-foes' | 'team-speed',
+        def: ItemDef,
+        user: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const name = def.name;
+        context.addMessage(`${user.speciesName} used the ${name}!`);
+        const enemies = context.getAllEnemies?.() ?? [];
+
+        switch (effect) {
+            case 'reveal-map': {
+                const terrain = this.store.terrainData();
+                if (terrain) {
+                    const tiles: { x: number; y: number }[] = [];
+                    for (let x = 0; x < terrain.length; x++) {
+                        for (let y = 0; y < terrain[x].length; y++) {
+                            if (terrain[x][y] !== 0) tiles.push({ x, y });
+                        }
+                    }
+                    this.store.markExplored(tiles);
+                }
+                context.addMessage('The whole floor was revealed!');
+                return true;
+            }
+            case 'confuse-foes':
+                for (const enemy of enemies) {
+                    this.statusEngine?.apply(enemy, 'confusion', m => context.addMessage(m));
+                }
+                return true;
+            case 'hold-foes':
+                for (const enemy of enemies) {
+                    this.statusEngine?.apply(enemy, 'petrified', m => context.addMessage(m));
+                }
+                return true;
+            case 'warp-foes':
+                for (const enemy of enemies) {
+                    context.warpEntity?.(enemy);
+                }
+                context.addMessage('The foes were scattered across the floor!');
+                return true;
+            case 'team-speed': {
+                user.stats.travelSpeed = Math.max(user.stats.travelSpeed ?? 1, 2);
+                context.addMessage('The team sped up!');
+                return true;
+            }
+        }
+    }
+
+    private async teachMove(
+        move: string,
+        def: ItemDef,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        if (target.moves.includes(move)) {
+            context.addMessage(`${target.speciesName} already knows ${move}!`);
+            return false;
+        }
+        const compatible = await this.canLearn(target.speciesName, move);
+        if (!compatible) {
+            context.addMessage(`${target.speciesName} can't learn ${move}.`);
+            return false;
+        }
+        if (target.moves.length >= 4) {
+            // Keep-4 replace prompt is a known leftover (doc 03 §5)
+            context.addMessage(
+                `${target.speciesName} wants to learn ${move}, but already knows 4 moves.`,
+            );
+            return false;
+        }
+        target.moves.push(move);
+        this.ppTracker?.addMove(target.id, move);
+        context.addMessage(`${target.speciesName} learned ${move} from the ${def.name}!`);
+        return true;
+    }
+
+    // ─── helpers ───
+
+    private hasItem(itemKey: string, context: TurnEngineContext): boolean {
+        const has = this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0);
+        if (!has) context.addMessage("You don't have that item!");
+        return has;
+    }
+
+    private dealDamage(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+    ): void {
+        target.stats.hp -= damage;
+        context.addMessage(`${target.speciesName} took ${damage} damage!`);
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: Math.max(0, target.stats.hp),
+        });
+        if (target.stats.hp <= 0) {
+            target.stats.hp = 0;
+            context.addMessage(`${target.speciesName} fainted!`);
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                entityId: target.id,
+                defeatedBy: attacker.id,
+            });
+        }
+    }
+
+    private async canLearn(speciesName: string, moveName: string): Promise<boolean> {
+        try {
+            const gen = pmdGenerations.get(9);
+            const learnset = await gen.learnsets.get(speciesName);
+            if (!learnset?.learnset) return false;
+            const moveId = moveName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            return moveId in learnset.learnset;
+        } catch {
+            return false;
+        }
     }
 }
