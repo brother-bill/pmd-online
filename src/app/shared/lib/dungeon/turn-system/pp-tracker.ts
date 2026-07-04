@@ -51,6 +51,14 @@ export class PPTracker {
         return slots?.map(s => ({ ...s }));
     }
 
+    /** Track a newly learned move (level-up learning) without resetting PP. */
+    addMove(entityId: string, moveName: string): void {
+        const slots = this.entityMoves.get(entityId);
+        if (!slots || slots.some(s => s.name === moveName)) return;
+        const move = getPMDMove(moveName);
+        slots.push({ name: moveName, currentPp: move.pp, maxPp: move.maxPp });
+    }
+
     restorePP(entityId: string, moveName: string, amount: number): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots) return;

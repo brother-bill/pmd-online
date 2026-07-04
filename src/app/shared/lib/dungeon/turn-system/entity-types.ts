@@ -49,6 +49,8 @@ export interface EntityStats {
     spDef: number;
     speed: number;
     level: number;
+    /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
+    xp?: number;
     types: TypeName[];
     ability?: string;
     statStages: PMDStatStages;

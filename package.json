@@ -11,7 +11,10 @@
         "test:e2e": "playwright test --config=e2e/playwright.config.ts",
         "test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",
-        "test:coverage": "bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
+        "test:coverage": "bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
+        "generate:spawn-tables": "node --experimental-strip-types scripts/generate-spawn-tables.ts",
+        "validate:content": "node --experimental-strip-types scripts/validate-dungeon-registry.ts",
+        "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts"
     },
     "dependencies": {
         "@angular/aria": "catalog:",
