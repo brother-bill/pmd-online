@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdProgressSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -12,6 +12,36 @@ interface QuizAnswer {
     questionId: string;
     selectedOption: number;
     timestamp: string;
+}
+
+export interface PmdProfile {
+    id: string;
+    teamName: string;
+    quizCompletedAt?: string | null;
+    quizNature?: string | null;
+    money: number;
+    rankPoints: number;
+    storyFlags: Record<string, boolean>;
+    updatedAt: string;
+}
+
+export interface PmdRosterEntry {
+    id: string;
+    species: string;
+    dexNo: number;
+    level: number;
+    xp: number;
+    moves: string[];
+    heldItem?: string | null;
+    /** 0 = leader, 1-2 = active party, -1 = storage. */
+    partySlot: number;
+    isBossRecruit: boolean;
+    recruitedAt: string;
+}
+
+export interface PmdBagEntry {
+    itemId: string;
+    qty: number;
 }
 
 export interface PmdProgress {
@@ -24,6 +54,9 @@ export interface PmdProgress {
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
+    pmdProfile: RxCollection<PmdProfile>;
+    pmdRoster: RxCollection<PmdRosterEntry>;
+    pmdBag: RxCollection<PmdBagEntry>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -78,6 +111,15 @@ export class DatabaseService {
                 pmdProgress: {
                     schema: pmdProgressSchema,
                 },
+                pmdProfile: {
+                    schema: pmdProfileSchema,
+                },
+                pmdRoster: {
+                    schema: pmdRosterSchema,
+                },
+                pmdBag: {
+                    schema: pmdBagSchema,
+                },
             });
 
             // Check if migration is needed
@@ -106,6 +148,12 @@ export class DatabaseService {
         } catch (error) {
             this.logger.error('Failed to initialize database:', error);
         }
+    }
+
+    /** Direct collection access for the SaveService (await `ready` first). */
+    async collections() {
+        await this.ready;
+        return this.database!.collections;
     }
 
     /** Load (or create) the single main-quest progress doc. */

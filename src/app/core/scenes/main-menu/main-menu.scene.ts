@@ -8,12 +8,14 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { AssetService } from '../../services/asset.service';
+import { SaveService } from '../../services/save/save.service';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly userService = inject(UserService);
     private readonly trans = inject(TranslationService);
     private readonly assetService = inject(AssetService);
+    private readonly saveService = inject(SaveService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -104,7 +106,9 @@ export class MainMenuScene extends BaseScene {
     override onDestroy(): void {}
 
     private async changeScene(): Promise<void> {
-        const nextSceneKey = this.userService.hasPokemon()
+        // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
+        const quizDone = await this.saveService.isQuizCompleted();
+        const nextSceneKey = quizDone || this.userService.hasPokemon()
             ? await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene)
             : await this.addInjectableSceneIfNotExists(
                   Scenes.PersonalityQuiz,
