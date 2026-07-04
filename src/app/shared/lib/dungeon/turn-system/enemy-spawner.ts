@@ -7,6 +7,7 @@ import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
+import { gameplayRng } from '../rng';
 
 const MAX_ENEMIES_PER_FLOOR = 4;
 
@@ -21,7 +22,7 @@ function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
     if (pool.length === 0) return undefined;
     const weights = pool.map(p => Math.max(1, (p as { weight?: number }).weight ?? 1));
     const total = weights.reduce((a, b) => a + b, 0);
-    let roll = Math.random() * total;
+    let roll = gameplayRng() * total;
     for (let i = 0; i < pool.length; i++) {
         roll -= weights[i];
         if (roll <= 0) return pool[i];
@@ -30,9 +31,9 @@ function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
 }
 
 function rollLevel(options?: SpawnOptions): number {
-    if (!options) return 2 + Math.floor(Math.random() * 5); // legacy debug range 2-6
+    if (!options) return 2 + Math.floor(gameplayRng() * 5); // legacy debug range 2-6
     const span = options.levelMax - options.levelMin + 1;
-    return options.levelMin + Math.floor(Math.random() * span);
+    return options.levelMin + Math.floor(gameplayRng() * span);
 }
 
 export class EnemySpawner {
@@ -138,9 +139,9 @@ export class EnemySpawner {
         // Find a walkable tile far from the player (>10 tiles)
         const maxAttempts = 100;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
-            const x = Math.floor(Math.random() * listTiles.length);
+            const x = Math.floor(gameplayRng() * listTiles.length);
             if (!listTiles[x]) continue;
-            const y = Math.floor(Math.random() * listTiles[x].length);
+            const y = Math.floor(gameplayRng() * listTiles[x].length);
             if (!listTiles[x][y]) continue;
 
             const tile = listTiles[x][y];

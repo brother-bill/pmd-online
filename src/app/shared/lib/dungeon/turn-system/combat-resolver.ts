@@ -9,6 +9,7 @@ import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { hasStatus, mapDexStatus } from './status-engine';
+import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
 
 const CRIT_RATE = 0.12;
@@ -155,7 +156,7 @@ export class CombatResolver {
         }
 
         // Roll for crit
-        const isCritical = Math.random() < CRIT_RATE;
+        const isCritical = gameplayRng() < CRIT_RATE;
 
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
@@ -183,7 +184,7 @@ export class CombatResolver {
         }
 
         // Pick a random roll from the 16 damage rolls
-        const rollIndex = Math.floor(Math.random() * damageResult.damageRolls.length);
+        const rollIndex = Math.floor(gameplayRng() * damageResult.damageRolls.length);
         let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
         // Burned attackers deal reduced physical damage (any side)
@@ -395,7 +396,7 @@ export class CombatResolver {
         const messages: string[] = [];
         for (const secondary of secondaries) {
             const chance = (secondary.chance ?? 100) / 100;
-            if (Math.random() >= chance) continue;
+            if (gameplayRng() >= chance) continue;
 
             if (secondary.status) {
                 const status = mapDexStatus(secondary.status);
@@ -487,6 +488,6 @@ export class CombatResolver {
 
         // PMD accuracy: moveAcc * (accMultiplier / evaMultiplier) / 100
         const hitChance = (moveAccuracy * accMultiplier) / evaMultiplier / 100;
-        return Math.random() < hitChance;
+        return gameplayRng() < hitChance;
     }
 }

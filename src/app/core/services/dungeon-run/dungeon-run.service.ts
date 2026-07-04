@@ -7,6 +7,7 @@ import {
 } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { floorSeedFrom } from '../../../shared/lib/dungeon/rng';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 
 /**
@@ -19,14 +20,26 @@ import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.confi
 export class DungeonRunService {
     private readonly _dungeon = signal<DungeonDef | null>(null);
     private readonly _onBossFloor = signal(false);
+    /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
+    private readonly _runSeed = signal<number>(0);
 
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
 
-    startRun(def: DungeonDef): void {
+    startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
+        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+    }
+
+    runSeed(): number {
+        return this._runSeed();
+    }
+
+    /** Deterministic seed for a floor of the active run. */
+    floorSeed(floor: number): number {
+        return floorSeedFrom(this._runSeed(), floor);
     }
 
     endRun(): void {

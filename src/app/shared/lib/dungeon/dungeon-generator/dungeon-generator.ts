@@ -65,11 +65,16 @@ export class DungeonGenerator {
             fixed_room_tiles: [],
             active_traps: new Array(64),
         };
+        const advancedSettings = config.advancedSettings || new AdvancedGenerationSettings();
+        if (config.seed !== undefined) {
+            advancedSettings.generation_seed = config.seed;
+        }
+
         GenerateDungeon(
             config.floorProperties || new FloorProperties(),
             config.dungeonData || new Dungeon(),
             config.generationConstants || new GenerationConstants(),
-            config.advancedSettings || new AdvancedGenerationSettings(),
+            advancedSettings,
             (
                 generation_step_level,
                 generation_type,

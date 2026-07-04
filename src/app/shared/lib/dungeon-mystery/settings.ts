@@ -18,6 +18,13 @@ export class GenerationConstants {
  */
 export class AdvancedGenerationSettings {
     /**
+     * Deterministic generation seed. When set, the whole floor layout is a
+     * pure function of this value (shared-seed multiplayer, rescue replays,
+     * golden tests). Unset = a random seed is rolled per generation.
+     */
+    generation_seed?: number;
+
+    /**
      * In GenerateMazeRoom, one of the initial checks tests if the current number of
      * floor generation attempts is below 0, which is an impossible condition.
      *
