@@ -18,6 +18,7 @@ import { Dex } from '@pkmn/dex';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/shared/config/dungeon-spawn-tables.generated.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
+import { DEFAULT_BOARD_DUNGEONS } from '../../../libs/pmd-contracts/src/mission.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 const SKIP_CDN = process.env['SKIP_CDN'] === '1';
@@ -53,6 +54,21 @@ for (const d of DUNGEON_REGISTRY) {
     if (d.boss.dexNo < 1 || d.boss.dexNo > MAX_SPRITE_ID) {
         fail(`${d.id}: boss dexNo ${d.boss.dexNo} outside sprite range 1..${MAX_SPRITE_ID}`);
     }
+}
+
+// ─── pmd-contracts parity (doc 09: server board-gen uses the snapshot) ───
+
+if (DEFAULT_BOARD_DUNGEONS.length !== DUNGEON_REGISTRY.length) {
+    fail(
+        `pmd-contracts DEFAULT_BOARD_DUNGEONS has ${DEFAULT_BOARD_DUNGEONS.length} entries, registry has ${DUNGEON_REGISTRY.length} — regenerate the snapshot`,
+    );
+} else {
+    DUNGEON_REGISTRY.forEach((d, i) => {
+        const snap = DEFAULT_BOARD_DUNGEONS[i];
+        if (snap.id !== d.id || snap.index !== d.index) {
+            fail(`pmd-contracts snapshot mismatch at ${i}: ${snap.id}/${snap.index} ≠ ${d.id}/${d.index}`);
+        }
+    });
 }
 
 // ─── spawn tables ───

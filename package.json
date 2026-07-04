@@ -29,6 +29,7 @@
         "@pkmn/data": "^0.10.6",
         "@pkmn/dex": "^0.10.6",
         "@singularity/contracts": "workspace:*",
+        "@singularity/pmd-contracts": "workspace:*",
         "@singularity/ngx-auth": "workspace:*",
         "@singularity/ngx-ui": "workspace:*",
         "@singularity/ngx-utils": "workspace:*",

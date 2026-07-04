@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { generateDailyBoard } from '@singularity/pmd-contracts';
+import type { Mission } from '@singularity/pmd-contracts';
+import { getDungeonById } from '../../../config/dungeon-registry';
 
 /**
- * Bulletin board shell (doc 08 §2). The daily seeded mission board and
- * rescue jobs arrive with M6/M8 — this is the walk-up surface they plug into.
+ * Bulletin board (doc 08 §2). The daily tab renders the seeded shared
+ * board (same rotation for every player); accepting missions and rescue
+ * jobs arrive with M6/M8.
  */
 @Component({
     selector: 'app-bulletin-board-dialog',
@@ -25,12 +29,28 @@ import { DialogRef } from '@angular/cdk/dialog';
                 </button>
                 }
             </div>
+            @if (tab() === 'daily') {
+            <ul class="missions">
+                @for (mission of missions(); track mission.id) {
+                <li class="mission">
+                    <span class="mission-title">
+                        {{ missionTitle(mission) }}
+                    </span>
+                    <span class="mission-detail">
+                        {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
+                        {{ '★'.repeat(mission.difficulty) }} · {{ mission.reward.money }}P +
+                        {{ mission.reward.rp }} RP
+                    </span>
+                    <span class="mission-accept" aria-hidden="true">Accepting opens with the mission system</span>
+                </li>
+                }
+            </ul>
+            } @else {
             <p class="empty">
-                @switch (tab()) { @case ('daily') { The day's mission board is being pinned up —
-                daily missions arrive with the mission system. } @case ('rescue') { No rescue jobs
-                posted yet. Fallen teams will appear here. } @case ('accepted') { You haven't
-                accepted any missions. } }
+                @switch (tab()) { @case ('rescue') { No rescue jobs posted yet. Fallen teams will
+                appear here. } @case ('accepted') { You haven't accepted any missions. } }
             </p>
+            }
             <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
         </div>
     `,
@@ -75,6 +95,35 @@ import { DialogRef } from '@angular/cdk/dialog';
                 background: rgba(255, 255, 255, 0.25);
             }
 
+            .missions {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                overflow-y: auto;
+                max-height: 50vh;
+            }
+
+            .mission {
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .mission-detail {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .mission-accept {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                opacity: 0.5;
+            }
+
             .empty {
                 min-height: 80px;
                 margin: 0;
@@ -105,4 +154,27 @@ export class BulletinBoardDialogComponent {
         { key: 'accepted' as const, label: 'Accepted' },
     ];
     protected readonly tab = signal<'daily' | 'rescue' | 'accepted'>('daily');
+    /** Same seeded board the server generates (doc 05 §2 offline fallback). */
+    protected readonly missions = signal<Mission[]>(
+        generateDailyBoard(new Date().toISOString().slice(0, 10)),
+    );
+
+    protected dungeonName(id: string): string {
+        return getDungeonById(id)?.displayName ?? id;
+    }
+
+    protected missionTitle(mission: Mission): string {
+        switch (mission.type) {
+            case 'rescue':
+                return `${mission.client}: "Please rescue ${mission.target}!"`;
+            case 'defeat-outlaw':
+                return `WANTED: ${mission.target}`;
+            case 'find-item':
+                return `${mission.client}: "Find my ${mission.target}!"`;
+            case 'deliver-item':
+                return `${mission.client}: "Deliver a ${mission.target}!"`;
+            case 'escort':
+                return `${mission.client}: "Escort me, please!"`;
+        }
+    }
 }
