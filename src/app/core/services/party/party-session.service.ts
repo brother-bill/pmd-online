@@ -1,0 +1,201 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { joinRoom, selfId } from 'trystero';
+import type { Room } from 'trystero';
+import { SaveService } from '../save/save.service';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { generateShareCode } from './share-code';
+
+export interface PeerPresence {
+    peerId: string;
+    name: string;
+    species: string;
+    badge: string;
+    floor: number;
+    hp: number;
+    maxHp: number;
+    x: number;
+    y: number;
+    lastSeen: number;
+}
+
+interface PresencePayload {
+    [key: string]: string | number;
+    name: string;
+    species: string;
+    badge: string;
+    floor: number;
+    hp: number;
+    maxHp: number;
+    x: number;
+    y: number;
+}
+
+interface RunStartPayload {
+    [key: string]: string | number;
+    dungeonId: string;
+    runSeed: number;
+}
+
+const APP_ID = 'pmd-online';
+const MAX_PEERS = 3; // 2-4 players per session including self (doc 10 §2)
+const PRESENCE_INTERVAL_MS = 3000;
+
+/**
+ * Trystero party session (design doc 10 §2): serverless WebRTC rooms keyed
+ * by a short share code. This layer covers create/join, presence, position
+ * broadcast, and shared-seed run starts; floor-host arbitration and the
+ * room combat lock build on top of it.
+ */
+@Injectable({ providedIn: 'root' })
+export class PartySessionService {
+    private readonly save = inject(SaveService);
+
+    private room: Room | null = null;
+    private sendPresenceAction?: (payload: PresencePayload) => void;
+    private sendRunStartAction?: (payload: RunStartPayload) => void;
+    private heartbeat?: ReturnType<typeof setInterval>;
+    private localStatus: PresencePayload = {
+        name: 'Rescue Team',
+        species: 'Unknown',
+        badge: '⚪',
+        floor: 0,
+        hp: 0,
+        maxHp: 0,
+        x: 0,
+        y: 0,
+    };
+
+    private readonly _shareCode = signal<string | null>(null);
+    private readonly _peers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
+    private readonly _unavailable = signal(false);
+
+    readonly shareCode = this._shareCode.asReadonly();
+    readonly isActive = computed(() => this._shareCode() !== null);
+    /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
+    readonly unavailable = this._unavailable.asReadonly();
+    readonly peers = computed(() => [...this._peers().values()]);
+    readonly selfId = selfId;
+
+    /** Hub registers this to react to a party member starting a run. */
+    onRunStart?: (payload: RunStartPayload) => void;
+
+    createParty(): string | null {
+        const code = generateShareCode();
+        return this.joinParty(code) ? code : null;
+    }
+
+    joinParty(code: string): boolean {
+        this.leaveParty();
+        try {
+            this.room = joinRoom({ appId: APP_ID }, `party-${code}`);
+        } catch {
+            this._unavailable.set(true);
+            return false;
+        }
+
+        const presence = this.room.makeAction<PresencePayload>('presence');
+        const runStart = this.room.makeAction<RunStartPayload>('runStart');
+        this.sendPresenceAction = payload => void presence.send(payload);
+        this.sendRunStartAction = payload => void runStart.send(payload);
+
+        presence.onMessage = (payload, context) => {
+            const next = new Map(this._peers());
+            next.set(context.peerId, { ...payload, peerId: context.peerId, lastSeen: Date.now() });
+            this._peers.set(next);
+        };
+
+        runStart.onMessage = payload => {
+            this.onRunStart?.(payload);
+        };
+
+        this.room.onPeerJoin = () => {
+            // A newcomer needs our state immediately, not on the next beat
+            this.broadcastPresence();
+        };
+
+        this.room.onPeerLeave = peerId => {
+            const next = new Map(this._peers());
+            next.delete(peerId);
+            this._peers.set(next);
+        };
+
+        this._shareCode.set(code);
+        void this.loadLocalIdentity();
+        this.heartbeat = setInterval(() => this.broadcastPresence(), PRESENCE_INTERVAL_MS);
+        return true;
+    }
+
+    leaveParty(): void {
+        if (this.heartbeat) {
+            clearInterval(this.heartbeat);
+            this.heartbeat = undefined;
+        }
+        void this.room?.leave();
+        this.room = null;
+        this.sendPresenceAction = undefined;
+        this.sendRunStartAction = undefined;
+        this._shareCode.set(null);
+        this._peers.set(new Map());
+    }
+
+    /** True when the session is full (self + MAX_PEERS). */
+    isFull(): boolean {
+        return this._peers().size >= MAX_PEERS;
+    }
+
+    /**
+     * Deterministic floor-host election (doc 10 §2): lowest peer id among
+     * everyone on the floor, self included.
+     */
+    isFloorHost(floor: number): boolean {
+        const candidates = this.peers()
+            .filter(p => p.floor === floor)
+            .map(p => p.peerId);
+        candidates.push(selfId);
+        return candidates.sort()[0] === selfId;
+    }
+
+    /** Scene pushes live status (floor/HP/position); heartbeat carries it. */
+    updateLocalStatus(
+        patch: Partial<Pick<PresencePayload, 'floor' | 'hp' | 'maxHp' | 'x' | 'y'>>,
+    ): void {
+        const next: PresencePayload = { ...this.localStatus };
+        for (const [key, value] of Object.entries(patch)) {
+            if (value !== undefined) next[key] = value;
+        }
+        this.localStatus = next;
+        this.broadcastPresence();
+    }
+
+    /** Broadcast a shared-seed run start so the party generates identical floors. */
+    broadcastRunStart(dungeonId: string, runSeed: number): void {
+        this.sendRunStartAction?.({ dungeonId, runSeed });
+    }
+
+    /** Peers currently on the given floor (ghost rendering). */
+    peersOnFloor(floor: number): PeerPresence[] {
+        return this.peers().filter(p => p.floor === floor);
+    }
+
+    private broadcastPresence(): void {
+        this.sendPresenceAction?.(this.localStatus);
+    }
+
+    private async loadLocalIdentity(): Promise<void> {
+        try {
+            const [profile, leader] = await Promise.all([
+                this.save.getProfile(),
+                this.save.getLeader(),
+            ]);
+            this.localStatus = {
+                ...this.localStatus,
+                name: profile.teamName,
+                species: leader?.species ?? 'Unknown',
+                badge: rankForRp(profile.rankPoints).badge,
+            };
+            this.broadcastPresence();
+        } catch {
+            /* identity stays default */
+        }
+    }
+}
