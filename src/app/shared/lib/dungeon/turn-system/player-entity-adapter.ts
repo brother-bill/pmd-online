@@ -19,6 +19,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     readonly isAlly = false;
     moves: string[] = ['Tackle'];
     statuses?: EntityStatus[];
+    heldItem?: string | null;
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;

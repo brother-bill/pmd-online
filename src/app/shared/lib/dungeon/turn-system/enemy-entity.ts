@@ -32,6 +32,7 @@ export class EnemyEntity implements DungeonEntity {
     stats: EntityStats;
     moves: string[];
     statuses?: EntityStatus[];
+    heldItem?: string | null;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
 

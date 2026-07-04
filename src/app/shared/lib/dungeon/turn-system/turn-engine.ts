@@ -112,7 +112,7 @@ export class TurnEngine implements TurnEngineContext {
         this.ppTracker = new PPTracker();
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine);
-        this.itemHandler = new ItemUseHandler(store, this.ppTracker);
+        this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine);
     }
 
     setSpawnerContext(
@@ -173,7 +173,7 @@ export class TurnEngine implements TurnEngineContext {
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
-                this.itemHandler.useItem(playerAction.itemKey, this.playerAdapter, this);
+                await this.itemHandler.useItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
@@ -182,7 +182,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 // Item use consumes the player's turn, continue to ally/enemy/world phases
             } else if (playerAction.type === 'throwItem' && playerAction.itemKey) {
-                this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
+                await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
@@ -924,6 +924,35 @@ export class TurnEngine implements TurnEngineContext {
         this.statusEngine.onDamaged(target, m => this.addMessage(m), moveType);
     }
 
+    getAllEnemies(): DungeonEntity[] {
+        return this.enemies.filter(e => e.stats.hp > 0);
+    }
+
+    warpEntity(entity: DungeonEntity): boolean {
+        const pos = this.findRandomWalkableTile();
+        if (!pos) return false;
+        const oldPos = { ...entity.position };
+        entity.position = pos;
+        this.entityGrid.moveEntity(entity, oldPos, pos);
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
+    /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint. */
+    tryReviverIntercept(target: DungeonEntity): boolean {
+        if (!target.isPlayer && !target.isAlly) return false;
+        const hasSeed = this.store
+            .inventory()
+            .some(i => i.itemKey === 'reviver_seed' && i.count > 0);
+        if (!hasSeed) return false;
+        this.store.removeFromInventory('reviver_seed');
+        target.stats.hp = target.stats.maxHp;
+        this.statusEngine.clearAll(target);
+        this.addMessage(`The Reviver Seed activated! ${target.speciesName} was revived!`);
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
     /**
      * Confusion redirect (doc 07 §1): 50% chance the chosen action goes in a
      * random direction. The player's movement is exempt — its sprite has
@@ -1084,6 +1113,9 @@ export class TurnEngine implements TurnEngineContext {
             addDamageTrace: trace => this.addDamageTrace(trace),
             applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
+            getAllEnemies: () => this.getAllEnemies(),
+            warpEntity: entity => this.warpEntity(entity),
+            tryReviverIntercept: target => this.tryReviverIntercept(target),
         };
     }
 
@@ -1266,6 +1298,7 @@ export class TurnEngine implements TurnEngineContext {
      * Returns true when a successor took over.
      */
     private async handlePlayerDown(): Promise<boolean> {
+        if (this.tryReviverIntercept(this.playerAdapter)) return true;
         const successor = this.entityGrid.getAllAllies().find(a => a.stats.hp > 0);
         if (!successor) {
             this.playerAdapter.stats.hp = 0;

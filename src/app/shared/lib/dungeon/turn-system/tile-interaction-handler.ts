@@ -59,10 +59,12 @@ export class TileInteractionHandler {
         // Priority 2: Item pickup
         if (tileState.hasItem && !tileState.hasItem.pickedUp) {
             const itemKey = tileState.hasItem.itemKey;
-            this.dungeonState.pickUpItem(pos.x, pos.y);
-            this.store.addToInventory(itemKey);
-
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+            if (!this.store.addToInventory(itemKey)) {
+                context.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+                return { type: 'none' };
+            }
+            this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage(`You picked up a ${itemName}!`);
             EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey });
             return { type: 'item', itemKey };

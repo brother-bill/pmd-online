@@ -40,6 +40,8 @@ export interface DungeonTurnState {
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
     damageTraces: DamageTrace[];
     damageTraceEnabled: boolean;
+    /** Distinct-item bag slots allowed (team rank, doc 04). */
+    bagCap: number;
 }
 
 const initialState: DungeonTurnState = {
@@ -59,6 +61,7 @@ const initialState: DungeonTurnState = {
     terrainData: null,
     damageTraces: [],
     damageTraceEnabled: false,
+    bagCap: 16,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -134,10 +137,18 @@ export const DungeonTurnStore = signalStore(
         advanceFloor() {
             patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
         },
-        addToInventory(itemKey: string, count = 1) {
+        setBagCap(cap: number) {
+            patchState(store, { bagCap: cap });
+        },
+        /** False when a NEW item would exceed the bag's slot cap (doc 06 §3.1). */
+        addToInventory(itemKey: string, count = 1): boolean {
+            const existing = store.inventory().find(i => i.itemKey === itemKey);
+            if (!existing && store.inventory().length >= store.bagCap()) {
+                return false;
+            }
             patchState(store, s => {
-                const existing = s.inventory.find(i => i.itemKey === itemKey);
-                if (existing) {
+                const slot = s.inventory.find(i => i.itemKey === itemKey);
+                if (slot) {
                     return {
                         inventory: s.inventory.map(i =>
                             i.itemKey === itemKey ? { ...i, count: i.count + count } : i,
@@ -146,6 +157,7 @@ export const DungeonTurnStore = signalStore(
                 }
                 return { inventory: [...s.inventory, { itemKey, count }] };
             });
+            return true;
         },
         removeFromInventory(itemKey: string, count = 1) {
             patchState(store, s => {

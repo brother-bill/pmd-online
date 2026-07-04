@@ -1,4 +1,10 @@
 // dungeon-item-types.ts
+//
+// Legacy view over the data-driven item registry (doc 06). ITEM_CONFIGS is
+// derived from ITEM_REGISTRY so floor rendering / messages keep working;
+// new code should read the registry directly.
+import { ITEM_REGISTRY } from '../config/item-registry';
+import type { ItemCategoryId } from '../config/item-registry';
 
 export enum ItemCategory {
     Berry = 'berry',
@@ -8,6 +14,10 @@ export enum ItemCategory {
     Scarf = 'scarf',
     Box = 'box',
     Food = 'food',
+    Drink = 'drink',
+    Held = 'held',
+    Tm = 'tm',
+    Throwable = 'throwable',
 }
 
 export interface ItemConfig {
@@ -19,82 +29,26 @@ export interface ItemConfig {
     hidden?: boolean; // Is item initially hidden?
 }
 
-export const ITEM_CONFIGS: Record<string, ItemConfig> = {
-    oran_berry: {
-        key: 'oran_berry',
-        name: 'Oran Berry',
-        category: ItemCategory.Berry,
-        texture: 'Berry_Oran.None',
-        stackable: true,
-    },
-    wonder_orb: {
-        key: 'wonder_orb',
-        name: 'Wonder Orb',
-        category: ItemCategory.Orb,
-        texture: 'Orb_Blue.None',
-        stackable: false,
-    },
-    apple_red: {
-        key: 'apple_red',
-        name: 'Apple',
-        category: ItemCategory.Food,
-        texture: 'Apple_Red.None',
-        stackable: false,
-    },
-    sitrus_berry: {
-        key: 'sitrus_berry',
-        name: 'Sitrus Berry',
-        category: ItemCategory.Berry,
-        texture: 'Berry_Sitrus.None',
-        stackable: true,
-    },
-    elixir: {
-        key: 'elixir',
-        name: 'Elixir',
-        category: ItemCategory.Seed,
-        texture: 'Seed_Blue.None',
-        stackable: true,
-    },
-    max_elixir: {
-        key: 'max_elixir',
-        name: 'Max Elixir',
-        category: ItemCategory.Seed,
-        texture: 'Seed_White.None',
-        stackable: true,
-    },
-    blast_seed: {
-        key: 'blast_seed',
-        name: 'Blast Seed',
-        category: ItemCategory.Seed,
-        texture: 'Seed_Red.None',
-        stackable: true,
-    },
-    sleep_seed: {
-        key: 'sleep_seed',
-        name: 'Sleep Seed',
-        category: ItemCategory.Seed,
-        texture: 'Seed_Green.None',
-        stackable: true,
-    },
-    reviver_seed: {
-        key: 'reviver_seed',
-        name: 'Reviver Seed',
-        category: ItemCategory.Seed,
-        texture: 'Seed_Yellow.None',
-        stackable: true,
-    },
-    petrify_orb: {
-        key: 'petrify_orb',
-        name: 'Petrify Orb',
-        category: ItemCategory.Orb,
-        texture: 'Orb_Brown.None',
-        stackable: false,
-    },
-    escape_orb: {
-        key: 'escape_orb',
-        name: 'Escape Orb',
-        category: ItemCategory.Orb,
-        texture: 'Orb_Green.None',
-        stackable: false,
-    },
+const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
+    food: ItemCategory.Food,
+    berry: ItemCategory.Berry,
+    seed: ItemCategory.Seed,
+    orb: ItemCategory.Orb,
+    drink: ItemCategory.Drink,
+    held: ItemCategory.Held,
+    tm: ItemCategory.Tm,
+    throwable: ItemCategory.Throwable,
 };
+
+export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(
+    Object.values(ITEM_REGISTRY).map(item => [
+        item.id,
+        {
+            key: item.id,
+            name: item.name,
+            category: CATEGORY_MAP[item.category],
+            texture: item.texture,
+            stackable: item.stackable,
+        },
+    ]),
+);

@@ -72,6 +72,8 @@ export interface DungeonEntity {
     isBoss?: boolean;
     /** Active status conditions; lazily initialized by the StatusEngine. */
     statuses?: EntityStatus[];
+    /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
+    heldItem?: string | null;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -109,6 +111,12 @@ export interface TurnEngineContext {
     addDamageTrace?(trace: DamageTrace): void;
     /** Apply a status condition through the StatusEngine (immunities, messages). */
     applyStatusToEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /** All living hostile entities (orb room effects). */
+    getAllEnemies?(): DungeonEntity[];
+    /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
+    warpEntity?(entity: DungeonEntity): boolean;
+    /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */
+    tryReviverIntercept?(target: DungeonEntity): boolean;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
 }

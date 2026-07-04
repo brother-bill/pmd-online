@@ -1,4 +1,5 @@
 import type { Tile } from '../dungeon-mystery';
+import { FLOOR_LOOT_POOL } from '../../config/item-registry';
 
 export interface TileState {
     hasItem?: {
@@ -81,10 +82,9 @@ export class DungeonStateManager {
             }
         }
     }
-    // Helper for random item selection
+    // Floor loot rolls from the registry pool (doc 06 §2)
     private getRandomItemKey(): string {
-        const items = ['oran_berry', 'wonder_orb', 'apple_red', 'sitrus_berry'];
-        return items[Math.floor(Math.random() * items.length)];
+        return FLOOR_LOOT_POOL[Math.floor(Math.random() * FLOOR_LOOT_POOL.length)];
     }
 
     /** Guarantee a mission item on a tile (doc 05 find-item). */

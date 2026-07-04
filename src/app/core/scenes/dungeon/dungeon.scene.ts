@@ -36,6 +36,7 @@ import {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EntityStats, GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import { bossRecruitChance, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { getItemDef } from '../../../shared/config/item-registry';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -263,6 +264,8 @@ export class DungeonScene extends BaseScene {
         if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
+        this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
+        this.applyHeldBonuses(this.playerAdapter);
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -361,12 +364,18 @@ export class DungeonScene extends BaseScene {
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
 
-        // Rank recruit bonus (doc 04) applies to wild rolls this run
+        // Rank recruit bonus (doc 04) + leader's Friend Bow (doc 06) on wild rolls;
+        // bag cap follows the rank tier (doc 04)
         try {
             const profile = await this.saveService.getProfile();
+            const tier = rankForRp(profile.rankPoints);
+            const friendBow =
+                getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0;
             this.turnEngine.recruitMods = {
-                rankBonus: rankForRp(profile.rankPoints).recruitBonus,
+                rankBonus: tier.recruitBonus,
+                friendBowBonus: friendBow,
             };
+            this.dungeonTurnStore.setBagCap(tier.bagSlots);
         } catch {
             /* fresh profile */
         }
@@ -894,9 +903,21 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         ally.isAlly = true;
+        ally.heldItem = entry.heldItem ?? null;
+        this.applyHeldBonuses(ally);
         this.entityGrid.add(ally);
         this.allyRoster.set(entry.id, entry);
         return true;
+    }
+
+    /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
+    private applyHeldBonuses(entity: { heldItem?: string | null; stats: EntityStats }): void {
+        const held = getItemDef(entity.heldItem ?? '')?.held;
+        if (!held) return;
+        entity.stats.atk += held.atk ?? 0;
+        entity.stats.def += held.def ?? 0;
+        entity.stats.spAtk += held.spAtk ?? 0;
+        entity.stats.spDef += held.spDef ?? 0;
     }
 
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
@@ -925,7 +946,11 @@ export class DungeonScene extends BaseScene {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
         if (await this.saveService.hasBossRecruit(def.boss.species)) return;
         const profile = await this.saveService.getProfile();
-        const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus };
+        const leader = await this.saveService.getLeader();
+        const mods = {
+            rankBonus: rankForRp(profile.rankPoints).recruitBonus,
+            friendBowBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
+        };
         if (Math.random() >= bossRecruitChance(mods)) return;
 
         const level = this.run.bossLevel();

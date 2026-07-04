@@ -1,0 +1,166 @@
+import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
+
+/**
+ * Data-driven item registry (design doc 06). Effects execute through the
+ * item-use-handler executor; textures are CDN-verified (audit-item-assets).
+ *
+ * TEXTURE NOTE: the CDN item palette is color-coded families (berries ×3,
+ * gummis ×9, seeds ×6, orbs ×8, boxes ×4, chests ×2) — classic PMD reuses
+ * silhouettes the same way. Cure berries currently wear gummi sprites and
+ * held items wear box/gummi sprites; swap when the CDN palette grows.
+ */
+
+export type PermanentStat = 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp';
+
+export type RoomEffect =
+    | 'reveal-map'
+    | 'confuse-foes'
+    | 'warp-foes'
+    | 'hold-foes'
+    | 'team-speed';
+
+export type ItemEffect =
+    | { kind: 'heal-hp'; amount: number }
+    | { kind: 'heal-belly'; amount: number; grimyRisk?: boolean }
+    | { kind: 'restore-pp'; amount: number | 'all' }
+    | { kind: 'cure-status'; statuses: StatusType[] | 'all' }
+    | { kind: 'apply-status'; status: StatusType }
+    | { kind: 'damage'; amount: number }
+    | { kind: 'warp' }
+    | { kind: 'permanent-stat'; stat: PermanentStat; amount: number }
+    | { kind: 'level-change'; delta: number }
+    | { kind: 'revive' }
+    | { kind: 'escape' }
+    | { kind: 'room-effect'; effect: RoomEffect }
+    | { kind: 'teach-move'; move: string }
+    | { kind: 'held' }
+    | { kind: 'none' };
+
+export type ItemCategoryId =
+    | 'food'
+    | 'berry'
+    | 'seed'
+    | 'orb'
+    | 'drink'
+    | 'held'
+    | 'tm'
+    | 'throwable';
+
+export interface HeldBonuses {
+    atk?: number;
+    def?: number;
+    spAtk?: number;
+    spDef?: number;
+    /** Statuses this held item blocks (doc 07 immunity hook). */
+    immuneStatuses?: StatusType[];
+    /** Friend Bow: additive recruit-chance bonus (doc 03). */
+    recruitBonus?: number;
+}
+
+export interface ItemDef {
+    id: string;
+    name: string;
+    category: ItemCategoryId;
+    /** CDN item/{texture}.png — must pass scripts/audit-item-assets.ts. */
+    texture: string;
+    buyPrice: number;
+    sellPrice: number;
+    effect: ItemEffect;
+    /** Present when the item can be thrown at a target. */
+    throwable?: { pierce?: boolean; damage?: number; applyEffectOnHit?: boolean };
+    /** 0 = never in Kecleon stock. */
+    shopWeight: number;
+    /** Appears in dungeon floor loot pools. */
+    floorLoot?: boolean;
+    /** Passive stat/immunity/recruit hooks while held (category 'held'). */
+    held?: HeldBonuses;
+    stackable?: boolean;
+}
+
+function def(item: ItemDef): ItemDef {
+    return item;
+}
+
+export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
+    [
+        // ─── food ───
+        def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 10, floorLoot: true, stackable: true }),
+        def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),
+        def({ id: 'grimy_food', name: 'Grimy Food', category: 'food', texture: 'Gummi_Brown.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
+        def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
+
+        // ─── berries ───
+        def({ id: 'oran_berry', name: 'Oran Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 15, effect: { kind: 'heal-hp', amount: 100 }, throwable: { applyEffectOnHit: true }, shopWeight: 10, floorLoot: true, stackable: true }),
+        def({ id: 'sitrus_berry', name: 'Sitrus Berry', category: 'berry', texture: 'Berry_Sitrus.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'heal-hp', amount: 200 }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'lum_berry', name: 'Lum Berry', category: 'berry', texture: 'Berry_Lum.None', buyPrice: 250, sellPrice: 70, effect: { kind: 'cure-status', statuses: 'all' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'pecha_berry', name: 'Pecha Berry', category: 'berry', texture: 'Gummi_Pink.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['poison', 'badPoison'] }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'cheri_berry', name: 'Cheri Berry', category: 'berry', texture: 'Gummi_Red.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['paralysis'] }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'chesto_berry', name: 'Chesto Berry', category: 'berry', texture: 'Gummi_Blue.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['sleep', 'yawn'] }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'rawst_berry', name: 'Rawst Berry', category: 'berry', texture: 'Gummi_Green.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['burn'] }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'aspear_berry', name: 'Aspear Berry', category: 'berry', texture: 'Gummi_Yellow.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'cure-status', statuses: ['freeze'] }, shopWeight: 6, floorLoot: true, stackable: true }),
+
+        // ─── seeds (throwing a seed feeds it to the target — PMD-critical) ───
+        def({ id: 'reviver_seed', name: 'Reviver Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'revive' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'blast_seed', name: 'Blast Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'damage', amount: 40 }, throwable: { damage: 40 }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'sleep_seed', name: 'Sleep Seed', category: 'seed', texture: 'Seed_Green.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'sleep' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'stun_seed', name: 'Stun Seed', category: 'seed', texture: 'Seed_Brown.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'paralysis' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'warp_seed', name: 'Warp Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 70, sellPrice: 20, effect: { kind: 'warp' }, throwable: { applyEffectOnHit: true }, shopWeight: 4, floorLoot: true, stackable: true }),
+        def({ id: 'heal_seed', name: 'Heal Seed', category: 'seed', texture: 'Seed_White.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'cure-status', statuses: 'all' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'doom_seed', name: 'Doom Seed', category: 'seed', texture: 'Seed_Brown.None', buyPrice: 30, sellPrice: 5, effect: { kind: 'level-change', delta: -1 }, throwable: { applyEffectOnHit: true }, shopWeight: 0, floorLoot: true, stackable: true }),
+        def({ id: 'joy_seed', name: 'Joy Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 2000, sellPrice: 500, effect: { kind: 'level-change', delta: 1 }, shopWeight: 1, floorLoot: true, stackable: true }),
+
+        // ─── drinks ───
+        def({ id: 'elixir', name: 'Elixir', category: 'drink', texture: 'Seed_Blue.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'restore-pp', amount: 10 }, shopWeight: 6, floorLoot: true, stackable: true }),
+        def({ id: 'max_elixir', name: 'Max Elixir', category: 'drink', texture: 'Seed_White.None', buyPrice: 350, sellPrice: 100, effect: { kind: 'restore-pp', amount: 'all' }, shopWeight: 2, floorLoot: true, stackable: true }),
+        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Box_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1 }),
+        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1 }),
+        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Box_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1 }),
+        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Box_Green.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
+
+        // ─── orbs (room scope) ───
+        def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true }),
+        def({ id: 'escape_orb', name: 'Escape Orb', category: 'orb', texture: 'Orb_Green.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'escape' }, shopWeight: 5, floorLoot: true }),
+        def({ id: 'petrify_orb', name: 'Petrify Orb', category: 'orb', texture: 'Orb_Brown.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 4, floorLoot: true }),
+        def({ id: 'luminous_orb', name: 'Luminous Orb', category: 'orb', texture: 'Orb_Yellow.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 4, floorLoot: true }),
+        def({ id: 'all_mach_orb', name: 'All-Mach Orb', category: 'orb', texture: 'Orb_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'room-effect', effect: 'team-speed' }, shopWeight: 2, floorLoot: true }),
+        def({ id: 'totter_orb', name: 'Totter Orb', category: 'orb', texture: 'Orb_Pink.None', buyPrice: 220, sellPrice: 65, effect: { kind: 'room-effect', effect: 'confuse-foes' }, shopWeight: 3, floorLoot: true }),
+        def({ id: 'foe_hold_orb', name: 'Foe-Hold Orb', category: 'orb', texture: 'Orb_Purple.None', buyPrice: 280, sellPrice: 85, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 2, floorLoot: true }),
+        def({ id: 'warp_orb', name: 'Warp Orb', category: 'orb', texture: 'Orb_White.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'warp-foes' }, shopWeight: 3, floorLoot: true }),
+
+        // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
+        def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Chest_Red.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2 }),
+        def({ id: 'special_band', name: 'Special Band', category: 'held', texture: 'Chest_Blue.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spAtk: 10 }, shopWeight: 2 }),
+        def({ id: 'defense_scarf', name: 'Defense Scarf', category: 'held', texture: 'Box_Green.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { def: 10 }, shopWeight: 2 }),
+        def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Box_Yellow.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2 }),
+        def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Gummi_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1 }),
+        def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Gummi_Purple.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
+        def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Gummi_Gold.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
+        def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Gummi_White.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: {}, shopWeight: 1 }),
+
+        // ─── throwables ───
+        def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Orb_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10 }, shopWeight: 8, floorLoot: true, stackable: true }),
+        def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Seed_Brown.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'silver_spike', name: 'Silver Spike', category: 'throwable', texture: 'Seed_White.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'damage', amount: 20 }, throwable: { damage: 20, pierce: true }, shopWeight: 3, floorLoot: true, stackable: true }),
+
+        // ─── TMs (single-use, learnset-checked) ───
+        def({ id: 'tm_dig', name: 'TM Dig', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1000, sellPrice: 300, effect: { kind: 'teach-move', move: 'Dig' }, shopWeight: 1 }),
+        def({ id: 'tm_thunderbolt', name: 'TM Thunderbolt', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Thunderbolt' }, shopWeight: 1 }),
+        def({ id: 'tm_ice_beam', name: 'TM Ice Beam', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Ice Beam' }, shopWeight: 1 }),
+        def({ id: 'tm_flamethrower', name: 'TM Flamethrower', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Flamethrower' }, shopWeight: 1 }),
+        def({ id: 'tm_surf', name: 'TM Surf', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Surf' }, shopWeight: 1 }),
+        def({ id: 'tm_shadow_ball', name: 'TM Shadow Ball', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Shadow Ball' }, shopWeight: 1 }),
+        def({ id: 'tm_earthquake', name: 'TM Earthquake', category: 'tm', texture: 'Box_Blue.None', buyPrice: 2500, sellPrice: 750, effect: { kind: 'teach-move', move: 'Earthquake' }, shopWeight: 1 }),
+        def({ id: 'tm_psychic', name: 'TM Psychic', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Psychic' }, shopWeight: 1 }),
+        def({ id: 'tm_rock_slide', name: 'TM Rock Slide', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Rock Slide' }, shopWeight: 1 }),
+        def({ id: 'tm_swords_dance', name: 'TM Swords Dance', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Swords Dance' }, shopWeight: 1 }),
+    ].map(item => [item.id, item]),
+);
+
+/** Floor loot pool (dungeon pickups roll from this). */
+export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
+    .filter(item => item.floorLoot)
+    .map(item => item.id);
+
+export function getItemDef(id: string): ItemDef | undefined {
+    return ITEM_REGISTRY[id];
+}
