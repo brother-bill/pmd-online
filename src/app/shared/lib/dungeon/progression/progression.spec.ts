@@ -1,0 +1,69 @@
+import { levelForXp, shareXp, xpForLevel, xpYield } from './xp-engine';
+import { applyLevelUps } from './level-up';
+import { movesLearnedAtLevel } from './move-learn';
+import { createEntityStats } from '../turn-system/entity-stats-factory';
+
+describe('xp-engine', () => {
+    it('yields BST- and level-scaled XP', () => {
+        // BST 300 → baseExp 150; level 10 → floor(1500/7) = 214
+        expect(xpYield(300, 10)).toBe(214);
+        expect(xpYield(300, 1)).toBe(21);
+    });
+
+    it('gives the killer full XP and others half', () => {
+        expect(shareXp(100, true)).toBe(100);
+        expect(shareXp(100, false)).toBe(50);
+        expect(shareXp(1, false)).toBe(1); // never zero
+    });
+
+    it('inverts the medium-fast curve', () => {
+        expect(xpForLevel(10)).toBe(1000);
+        expect(levelForXp(1000)).toBe(10);
+        expect(levelForXp(999)).toBe(9);
+        expect(levelForXp(0)).toBe(1);
+        expect(levelForXp(101 ** 3)).toBe(100); // cap
+    });
+});
+
+describe('applyLevelUps', () => {
+    it('recomputes stats at the new level and grows current HP by the max-HP delta', () => {
+        const stats = createEntityStats('Charmander', 5);
+        stats.hp -= 3; // took some damage
+        const damagedHp = stats.hp;
+        const oldMax = stats.maxHp;
+        const oldAtk = stats.atk;
+
+        const result = applyLevelUps(stats, 'Charmander', 10);
+
+        expect(result.levelsGained).toBe(5);
+        expect(stats.level).toBe(10);
+        expect(stats.maxHp).toBeGreaterThan(oldMax);
+        expect(stats.atk).toBeGreaterThan(oldAtk);
+        // Damage is preserved: hp rose exactly by the max-HP gain
+        expect(stats.hp).toBe(damagedHp + result.hpGained);
+        expect(stats.maxHp - stats.hp).toBe(3);
+    });
+
+    it('is a no-op for equal or lower levels', () => {
+        const stats = createEntityStats('Charmander', 10);
+        const result = applyLevelUps(stats, 'Charmander', 10);
+        expect(result.levelsGained).toBe(0);
+    });
+});
+
+describe('movesLearnedAtLevel', () => {
+    it('returns exactly the level-up moves for that level', async () => {
+        expect(await movesLearnedAtLevel('Charmander', 4)).toEqual(['Ember']);
+        expect(await movesLearnedAtLevel('Charmander', 12)).toEqual(['Dragon Breath']);
+    });
+
+    it('returns L1 moves at level 1', async () => {
+        const moves = await movesLearnedAtLevel('Charmander', 1);
+        expect(moves).toContain('Scratch');
+        expect(moves).toContain('Growl');
+    });
+
+    it('returns empty for unknown species', async () => {
+        expect(await movesLearnedAtLevel('NotARealPokemon', 5)).toEqual([]);
+    });
+});

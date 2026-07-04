@@ -15,6 +15,15 @@ import type {
     TurnPhase,
 } from './entity-types';
 import { StatusEngine } from './status-engine';
+import { getPMDSpecies } from '../../pokemon-data';
+import {
+    applyLevelUps,
+    levelForXp,
+    movesLearnedAtLevel,
+    shareXp,
+    xpForLevel,
+    xpYield,
+} from '../progression';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
@@ -225,7 +234,7 @@ export class TurnEngine implements TurnEngineContext {
                         );
                         this.emitParticleForCombat(results);
                         await this.playDamageFlashes(results);
-                        await this.handleDefeatedEntities(results);
+                        await this.handleDefeatedEntities(results, this.playerAdapter);
                     }
 
                     this.checkWeatherMove(moveName);
@@ -327,7 +336,7 @@ export class TurnEngine implements TurnEngineContext {
                     const results = CombatResolver.resolve(enemy, action, this);
                     this.emitParticleForCombat(results);
                     await this.playDamageFlashes(results);
-                    await this.handleDefeatedEntities(results);
+                    await this.handleDefeatedEntities(results, enemy);
                     this.checkWeatherMove(moveName);
                 }
 
@@ -743,7 +752,7 @@ export class TurnEngine implements TurnEngineContext {
             const results = CombatResolver.resolve(entity, action, this);
             this.emitParticleForCombat(results);
             await this.playDamageFlashes(results);
-            await this.handleDefeatedEntities(results);
+            await this.handleDefeatedEntities(results, entity);
             await animDone;
         } else {
             await entity.executeAction(action, this);
@@ -1159,16 +1168,83 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
-    private async handleDefeatedEntities(results: CombatResult[]): Promise<void> {
+    private async handleDefeatedEntities(
+        results: CombatResult[],
+        killer?: DungeonEntity,
+    ): Promise<void> {
         for (const result of results) {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
 
+            if (killer && (killer.isPlayer || killer.isAlly)) {
+                await this.awardExperience(killer, defeated);
+            }
+
             if (defeated.playFaint) {
                 await defeated.playFaint();
             }
             this.removeEntity(defeated);
+        }
+    }
+
+    /**
+     * XP on kill, PMD share rule: killer 100%, other party members 50%
+     * (doc 03 §5). Level-ups recompute stats and learn level-up moves.
+     */
+    private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
+        if (defeated.isPlayer || defeated.isAlly) return;
+
+        const species = getPMDSpecies(defeated.speciesName);
+        const bst = species
+            ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
+            : 300;
+        const total = xpYield(bst, defeated.stats.level);
+
+        const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        for (const member of party) {
+            if (member.stats.hp <= 0) continue;
+            const gained = shareXp(total, member.id === killer.id);
+
+            member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
+            if (member.isPlayer) {
+                this.addMessage(`Got ${gained} EXP!`);
+            }
+
+            const newLevel = levelForXp(member.stats.xp);
+            if (newLevel > member.stats.level) {
+                const oldLevel = member.stats.level;
+                const result = applyLevelUps(member.stats, member.speciesName, newLevel);
+                this.addMessage(
+                    `${member.speciesName} grew to level ${result.newLevel}! (+${result.hpGained} HP)`,
+                );
+                await this.learnLevelUpMoves(member, oldLevel, newLevel);
+            }
+        }
+
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    private async learnLevelUpMoves(
+        entity: DungeonEntity,
+        oldLevel: number,
+        newLevel: number,
+    ): Promise<void> {
+        for (let level = oldLevel + 1; level <= newLevel; level++) {
+            const learned = await movesLearnedAtLevel(entity.speciesName, level);
+            for (const moveName of learned) {
+                if (entity.moves.includes(moveName)) continue;
+                if (entity.moves.length < 4) {
+                    entity.moves.push(moveName);
+                    this.ppTracker.addMove(entity.id, moveName);
+                    this.addMessage(`${entity.speciesName} learned ${moveName}!`);
+                } else {
+                    // Keep-4 replace prompt lands with the dialog flow (doc 03 §5)
+                    this.addMessage(
+                        `${entity.speciesName} wants to learn ${moveName}, but already knows 4 moves.`,
+                    );
+                }
+            }
         }
     }
 }

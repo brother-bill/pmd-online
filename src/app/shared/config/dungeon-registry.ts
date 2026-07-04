@@ -1,0 +1,235 @@
+/**
+ * The 104-dungeon main quest registry (design doc 02).
+ *
+ * This file is the authoritative source for the linear unlock chain: one
+ * entry per dungeon, strict National Dex boss order, each boss hand-mapped
+ * to a thematic tileset (canon PMD boss locations honored where they exist).
+ *
+ * Deliberately dependency-free (type-only imports at most) so the node
+ * content scripts (`scripts/generate-spawn-tables.ts`,
+ * `scripts/validate-dungeon-registry.ts`) can import it directly via
+ * `node --experimental-strip-types`.
+ */
+
+/** Theme tags drive spawn-table generation (doc 02 §5 rule 1). */
+export type ThemeTag =
+    | 'forest'
+    | 'meadow'
+    | 'jungle'
+    | 'grass'
+    | 'ice'
+    | 'electric'
+    | 'fire'
+    | 'water'
+    | 'cave'
+    | 'rock'
+    | 'crystal'
+    | 'mountain'
+    | 'desert'
+    | 'steel'
+    | 'ruin'
+    | 'sky'
+    | 'spooky'
+    | 'space'
+    | 'poison';
+
+export interface SpawnEntry {
+    species: string;
+    /** Relative weight within the dungeon's pool. */
+    weight: number;
+}
+
+export interface BossDef {
+    species: string;
+    dexNo: number;
+    /** Number of copies for swarm fights (Bidoof ×4, Meltan ×4). */
+    count?: number;
+}
+
+export interface DungeonDef {
+    /** kebab-case slug, stable id for saves/missions. */
+    id: string;
+    /** 1..104, unlock order. */
+    index: number;
+    displayName: string;
+    /** One of the CDN tileset names (tilesets/<name>/dungeon-atlas.*). */
+    tileset: string;
+    /** Regular floors before the boss floor. Main quest is always 5. */
+    floors: number;
+    boss: BossDef;
+    /** Spawn generation inputs; the generated table is keyed by `id`. */
+    themeTags: ThemeTag[];
+}
+
+// ─── Level scaling (doc 02 §3) ───
+
+/** Dungeon level: one linear ramp across the whole quest. */
+export function dungeonLevel(index: number): number {
+    return Math.min(100, 3 + Math.round((index - 1) * 0.95));
+}
+
+/** Enemy level on a given regular floor (1-based); floors 1..5 span DL−2..DL+2. */
+export function enemyLevelForFloor(dl: number, floor: number): number {
+    return Math.max(1, dl - 2 + (floor - 1));
+}
+
+export function bossLevel(dl: number): number {
+    return Math.min(100, dl + 5);
+}
+
+export function recommendedLevel(index: number): number {
+    return dungeonLevel(index);
+}
+
+/** Cosmetic display band on the dungeon map (doc 02 §3, rank names per doc 04). */
+export function rankBand(index: number): string {
+    if (index <= 10) return 'Normal';
+    if (index <= 25) return 'Bronze';
+    if (index <= 40) return 'Silver';
+    if (index <= 55) return 'Gold';
+    if (index <= 70) return 'Diamond';
+    if (index <= 85) return 'Super';
+    if (index <= 95) return 'Ultra';
+    return 'Master';
+}
+
+// ─── Lookup helpers ───
+
+export function getDungeonByIndex(index: number): DungeonDef | undefined {
+    return DUNGEON_REGISTRY[index - 1];
+}
+
+export function getDungeonById(id: string): DungeonDef | undefined {
+    return DUNGEON_REGISTRY.find(d => d.id === id);
+}
+
+function def(
+    index: number,
+    displayName: string,
+    tileset: string,
+    species: string,
+    dexNo: number,
+    themeTags: ThemeTag[],
+    count?: number,
+): DungeonDef {
+    return {
+        id: displayName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, ''),
+        index,
+        displayName,
+        tileset,
+        floors: 5,
+        boss: count ? { species, dexNo, count } : { species, dexNo },
+        themeTags,
+    };
+}
+
+/** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
+export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
+    def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 4),
+    def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest']),
+    def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
+    def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain']),
+    def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']),
+    def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']),
+    def(7, 'Lightning Field', 'LightningField', 'Raikou', 243, ['electric', 'meadow']),
+    def(8, 'Deep Dark Crater', 'DeepDarkCrater', 'Entei', 244, ['fire', 'cave']),
+    def(9, 'Northwind Field', 'NorthwindField', 'Suicune', 245, ['water', 'meadow']),
+    def(10, 'Surrounded Sea', 'SurroundedSea', 'Lugia', 249, ['water']),
+    def(11, 'Mt. Faraway', 'MtFaraway2', 'Ho-Oh', 250, ['ice', 'mountain']),
+    def(12, 'Purity Forest', 'PurityForest2', 'Celebi', 251, ['forest']),
+    def(13, 'Aegis Cave — Rock', 'RockAegisCave', 'Regirock', 377, ['rock', 'cave']),
+    def(14, 'Aegis Cave — Ice', 'IceAegisCave', 'Regice', 378, ['ice', 'cave']),
+    def(15, 'Aegis Cave — Steel', 'SteelAegisCave', 'Registeel', 379, ['steel', 'cave']),
+    def(16, 'Pitfall Valley', 'PitfallValley1', 'Latias', 380, ['sky']),
+    def(17, 'Northern Range', 'NorthernRange1', 'Latios', 381, ['sky', 'mountain']),
+    def(18, 'Stormy Sea', 'StormySea1', 'Kyogre', 382, ['water']),
+    def(19, 'Magma Cavern', 'MagmaCavern2', 'Groudon', 383, ['fire', 'cave']),
+    def(20, 'Sky Tower', 'SkyTower', 'Rayquaza', 384, ['sky']),
+    def(21, 'Wish Cave', 'WishCave1', 'Jirachi', 385, ['cave']),
+    def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave']),
+    def(23, 'Foggy Forest', 'FoggyForest', 'Uxie', 480, ['forest', 'spooky']),
+    def(24, 'Quicksand Cave', 'QuicksandCave', 'Mesprit', 481, ['desert', 'cave']),
+    def(25, 'Crystal Crossing', 'CrystalCrossing', 'Azelf', 482, ['crystal']),
+    def(26, 'Temporal Tower', 'TemporalTower', 'Dialga', 483, ['space', 'ruin']),
+    def(27, 'Spacial Rift', 'SpacialRift1', 'Palkia', 484, ['space']),
+    def(28, 'Magma Cavern Pit', 'MagmaCavern3', 'Heatran', 485, ['fire', 'cave']),
+    def(29, 'Concealed Ruins', 'ConcealedRuins', 'Regigigas', 486, ['ruin', 'spooky']),
+    def(30, 'World Abyss', 'WorldAbyss2', 'Giratina', 487, ['spooky', 'cave']),
+    def(31, 'The Nightmare', 'TheNightmare', 'Cresselia', 488, ['spooky', 'space']),
+    def(32, 'Miracle Sea', 'MiracleSea', 'Phione', 489, ['water']),
+    def(33, 'Waterfall Pond', 'WaterfallPond', 'Manaphy', 490, ['water']),
+    def(34, 'Dark Crater', 'DarkCrater', 'Darkrai', 491, ['fire', 'spooky']),
+    def(35, 'Sky Peak Summit', 'SkyPeakSummitPass', 'Shaymin', 492, ['sky', 'mountain']),
+    def(36, 'Hidden Land', 'HiddenLand', 'Arceus', 493, ['ruin', 'sky']),
+    def(37, 'Final Maze', 'FinalMaze2', 'Victini', 494, ['cave', 'ruin']),
+    def(38, 'Mt. Steel Depths', 'MtSteel2', 'Cobalion', 638, ['steel', 'mountain']),
+    def(39, 'Great Canyon', 'GreatCanyon', 'Terrakion', 639, ['desert', 'mountain']),
+    def(40, 'Lush Prairie', 'LushPrairie', 'Virizion', 640, ['meadow', 'grass']),
+    def(41, 'Sky Peak Pass', 'SkyPeak4thPass', 'Tornadus', 641, ['sky', 'mountain']),
+    def(42, 'Amp Plains', 'AmpPlains', 'Thundurus', 642, ['electric', 'meadow']),
+    def(43, 'Wyvern Hill', 'WyvernHill', 'Reshiram', 643, ['sky', 'mountain']),
+    def(44, 'Far Amp Plains', 'FarAmpPlains', 'Zekrom', 644, ['electric', 'meadow']),
+    def(45, 'Northern Desert', 'NorthernDesert1', 'Landorus', 645, ['desert']),
+    def(46, 'Vast Ice Mountain', 'VastIceMountain', 'Kyurem', 646, ['ice', 'mountain']),
+    def(47, 'Craggy Coast', 'CraggyCoast', 'Keldeo', 647, ['water', 'rock']),
+    def(48, 'Mystifying Forest', 'MystifyingForest', 'Meloetta', 648, ['forest']),
+    def(49, 'Darknight Relic', 'DarknightRelic', 'Genesect', 649, ['ruin', 'spooky']),
+    def(50, 'Treeshroud Forest', 'TreeshroudForest1', 'Xerneas', 716, ['forest']),
+    def(51, 'Dark Wasteland', 'DarkWasteland', 'Yveltal', 717, ['spooky', 'desert']),
+    def(52, 'Southern Cavern', 'SouthernCavern1', 'Zygarde', 718, ['cave']),
+    def(53, 'Crystal Cave', 'CrystalCave1', 'Diancie', 719, ['crystal', 'cave']),
+    def(54, 'Deep Sealed Ruin', 'DeepSealedRuin', 'Hoopa', 720, ['ruin', 'spooky']),
+    def(55, 'Steam Cave', 'SteamCave', 'Volcanion', 721, ['fire', 'cave']),
+    def(56, 'Electric Maze', 'ElectricMaze', 'Tapu Koko', 785, ['electric']),
+    def(57, 'Joyous Tower', 'JoyousTower', 'Tapu Lele', 786, ['meadow', 'forest']),
+    def(58, 'Grass Maze', 'GrassMaze', 'Tapu Bulu', 787, ['grass']),
+    def(59, 'Water Maze', 'WaterMaze', 'Tapu Fini', 788, ['water']),
+    def(60, 'Sky Peak 7th Pass', 'SkyPeak7thPass', 'Cosmog', 789, ['sky', 'mountain']),
+    def(61, 'Spacial Cliffs', 'SpacialCliffs', 'Cosmoem', 790, ['space']),
+    def(62, 'Solar Cave', 'SolarCave1', 'Solgaleo', 791, ['cave', 'space']),
+    def(63, 'Moonlit Courtyard', 'MoonlitCourtyard', 'Lunala', 792, ['ruin', 'space']),
+    def(64, 'Poison Maze', 'PoisonMaze', 'Nihilego', 793, ['poison']),
+    def(65, 'Southern Jungle', 'SouthernJungle', 'Buzzwole', 794, ['jungle']),
+    def(66, 'Mystery Jungle', 'MysteryJungle1', 'Pheromosa', 795, ['jungle']),
+    def(67, 'Thunderwave Cave', 'ThunderwaveCave', 'Xurkitree', 796, ['electric', 'cave']),
+    def(68, 'Hidden Highland', 'HiddenHighland', 'Celesteela', 797, ['sky', 'meadow']),
+    def(69, 'Treeshroud Thicket', 'TreeshroudForest2', 'Kartana', 798, ['forest']),
+    def(70, 'Murky Cave', 'MurkyCave', 'Guzzlord', 799, ['cave', 'poison']),
+    def(71, 'Dark Hill', 'DarkHill1', 'Necrozma', 800, ['spooky']),
+    def(72, 'Buried Relic Vault', 'BuriedRelic2', 'Magearna', 801, ['ruin', 'steel']),
+    def(73, 'Murky Forest', 'MurkyForest', 'Marshadow', 802, ['forest', 'spooky']),
+    def(74, 'Chasm Cave', 'ChasmCave1', 'Poipole', 803, ['cave', 'poison']),
+    def(75, 'Chasm Cave Depths', 'ChasmCave2', 'Naganadel', 804, ['cave', 'poison']),
+    def(76, 'Rock Maze', 'RockMaze', 'Stakataka', 805, ['rock']),
+    def(77, 'Dark Hill Summit', 'DarkHill2', 'Blacephalon', 806, ['spooky']),
+    def(78, 'Northern Range Peak', 'NorthernRange2', 'Zeraora', 807, ['mountain', 'electric']),
+    def(79, 'Mt. Steel', 'MtSteel1', 'Meltan', 808, ['steel', 'mountain'], 4),
+    def(80, 'Deep Boulder Quarry', 'DeepBoulderQuarry', 'Melmetal', 809, ['rock', 'steel']),
+    def(81, 'Howling Forest', 'HowlingForest1', 'Zacian', 888, ['forest']),
+    def(82, 'Howling Forest Depths', 'HowlingForest2', 'Zamazenta', 889, ['forest', 'spooky']),
+    def(83, 'Barren Valley', 'BarrenValley', 'Eternatus', 890, ['desert', 'poison']),
+    def(84, 'Mt. Travail', 'MtTravail', 'Kubfu', 891, ['mountain']),
+    def(85, 'Mt. Horn', 'MtHorn', 'Urshifu', 892, ['mountain']),
+    def(86, 'Mystery Jungle Depths', 'MysteryJungle2', 'Zarude', 893, ['jungle']),
+    def(87, 'Sealed Ruin', 'SealedRuin', 'Regieleki', 894, ['ruin', 'electric']),
+    def(88, 'Southern Cavern Pit', 'SouthernCavern2', 'Regidrago', 895, ['cave']),
+    def(89, 'Snow Path', 'SnowPath', 'Glastrier', 896, ['ice']),
+    def(90, 'Dusk Forest', 'DuskForest1', 'Spectrier', 897, ['spooky', 'forest']),
+    def(91, 'Apple Woods', 'AppleWoods', 'Calyrex', 898, ['forest', 'grass']),
+    def(92, 'Tiny Meadow', 'TinyMeadow', 'Enamorus', 905, ['meadow']),
+    def(93, 'Deep Dusk Forest', 'DeepDuskForest1', 'Wo-Chien', 1001, ['spooky', 'forest']),
+    def(94, 'Ice Maze', 'IceMaze', 'Chien-Pao', 1002, ['ice']),
+    def(95, 'Desert Region', 'DesertRegion', 'Ting-Lu', 1003, ['desert']),
+    def(96, 'Golden Chamber', 'GoldenChamber', 'Chi-Yu', 1004, ['ruin', 'fire']),
+    def(97, 'Deep Limestone Cavern', 'DeepLimestoneCavern', 'Koraidon', 1007, ['cave', 'crystal']),
+    def(98, 'Future Temporal Tower', 'FutureTemporalTower', 'Miraidon', 1008, ['space', 'steel']),
+    def(99, 'Rock Path', 'RockPathTDS', 'Okidogi', 1014, ['rock', 'poison']),
+    def(100, 'Side Path', 'SidePath', 'Munkidori', 1015, ['meadow', 'poison']),
+    def(101, 'Forest Path', 'ForestPath', 'Fezandipiti', 1016, ['forest', 'poison']),
+    def(102, 'Uproar Forest', 'UproarForest', 'Ogerpon', 1017, ['forest', 'grass']),
+    def(103, 'Crystal Cave Depths', 'CrystalCave2', 'Terapagos', 1024, ['crystal', 'cave']),
+    def(104, 'Silent Chasm', 'SilentChasm', 'Pecharunt', 1025, ['spooky', 'poison']),
+];
