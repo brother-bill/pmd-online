@@ -5946,6 +5946,11 @@ export function GenerateDungeon(
         advancedGenerationSettings = new AdvancedGenerationSettings();
     }
 
+    // Deterministic when a seed is provided (doc 10 §2 determinism-first)
+    const generationSeed =
+        advancedGenerationSettings.generation_seed ?? ((Math.random() * 0x7fffffff) | 0);
+    dungeonRand.InitDungeonRng(generationSeed | 1);
+
     if (typeof dungeon_generation_callback !== 'undefined') {
         dungeonGenerationCallback = dungeon_generation_callback;
     }

@@ -15,6 +15,7 @@ import type {
     TurnPhase,
 } from './entity-types';
 import { StatusEngine } from './status-engine';
+import { gameplayRng } from '../rng';
 import { getPMDSpecies } from '../../pokemon-data';
 import {
     applyLevelUps,
@@ -737,8 +738,8 @@ export class TurnEngine implements TurnEngineContext {
         const maxAttempts = 200;
 
         for (let i = 0; i < maxAttempts; i++) {
-            const x = Math.floor(Math.random() * width);
-            const y = Math.floor(Math.random() * height);
+            const x = Math.floor(gameplayRng() * width);
+            const y = Math.floor(gameplayRng() * height);
             const pos = { x, y };
             if (this.isWalkable(pos) && !this.getEntityAt(pos)) {
                 return pos;
@@ -964,7 +965,7 @@ export class TurnEngine implements TurnEngineContext {
         if (entity.isPlayer && action.type === 'move') return action;
 
         const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
-        const dir = dirs[Math.floor(Math.random() * dirs.length)];
+        const dir = dirs[Math.floor(gameplayRng() * dirs.length)];
         this.addMessage(`${entity.speciesName} is confused!`);
 
         if (action.type === 'attack') {
@@ -1278,7 +1279,7 @@ export class TurnEngine implements TurnEngineContext {
             candidate.level,
             this.recruitMods,
         );
-        if (Math.random() >= chance) return;
+        if (gameplayRng() >= chance) return;
 
         this.addMessage(`Woah! ${candidate.species} wants to join your team!`);
         const placement = await this.onWildRecruit(candidate);

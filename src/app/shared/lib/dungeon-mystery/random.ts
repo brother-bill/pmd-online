@@ -1,4 +1,6 @@
-//TODO: This class has not been set up to use original behavior and is currently using JS Random
+// Seeded LCG faithful to the decomp structure (int32 math via Math.imul so
+// results are identical on every platform). Seed with InitDungeonRng for
+// deterministic floors (multiplayer shared seeds, rescues, golden tests).
 
 const LCG_MULTIPLIER = 0x5d588b65;
 const ADD_T1 = 0x269ec3;
@@ -73,21 +75,16 @@ export class DungeonRandom {
         if (!this.use_secondary) {
             this.seq_num_primary++;
 
-            const intermediate = this.last_value_primary * LCG_MULTIPLIER + 1;
-            //console.log("Intermediate: " + intermediate + " Binary: " + dec2bin(intermediate));
-            result = intermediate & 0xffff0000;
-
-            //console.log("New Result: " + result + " Binary: " + dec2bin(result));
+            const intermediate = (Math.imul(this.last_value_primary, LCG_MULTIPLIER) + 1) | 0;
             this.last_value_primary = intermediate;
+            result = intermediate;
         } else {
-            result = LCG_MULTIPLIER * this.seeds_t1[this.idx_secondary] + ADD_T1;
-
-            this.seeds_t1[this.idx_secondary] = result;
-
-            result = result * 0x10000;
+            const next = (Math.imul(this.seeds_t1[this.idx_secondary], LCG_MULTIPLIER) + ADD_T1) | 0;
+            this.seeds_t1[this.idx_secondary] = next;
+            result = next;
         }
 
-        return result >> 0x10; //Right shift 16
+        return (result >>> 16) & 0xffff;
     }
 
     /**
@@ -97,10 +94,9 @@ export class DungeonRandom {
      * returns: pseudorandom integer on the interval [0, n - 1]
      */
     RandInt(n: number): number {
-        /*
-		let value = this.Rand16Bit();
-		return ((value & 0xFFFF) * n) >> 0x10 & 0xFFFF;*/
-        return Math.floor(Math.random() * n);
+        if (n <= 0) return 0;
+        const value = this.Rand16Bit() & 0xffff;
+        return Math.floor((value * n) / 0x10000);
     }
 
     /**
@@ -110,19 +106,10 @@ export class DungeonRandom {
      * returns: pseudorandom integer on the interval [min(x, y), max(x, y) - 1]
      */
     RandRange(x: number, y: number): number {
-        /*
-		let randValue;
-
-		if(x == y) return x;
-
-		randValue = this.Rand16Bit();*/
-        if (x < y) {
-            //return x + (((randValue & 0xFFFF) * (y - x)) >> 0x10) & 0xFFFF; //0xFFFF should be unsigned
-            return Math.floor(Math.random() * (y - x)) + x;
-        } else {
-            //return y + (((randValue & 0xFFFF) * (x - y)) >> 0x10) & 0xFFFF;
-            return Math.floor(Math.random() * (x - y)) + y;
-        }
+        if (x === y) return x;
+        const lo = Math.min(x, y);
+        const hi = Math.max(x, y);
+        return lo + this.RandInt(hi - lo);
     }
 
     /**

@@ -19,6 +19,7 @@ vi.mock('phaser', () => ({
 }));
 
 import { CombatResolver } from './combat-resolver';
+import { resetGameplayRng, setGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../pokemon-data';
@@ -69,14 +70,12 @@ function makeContext(entities: DungeonEntity[]) {
 }
 
 describe('CombatResolver enemy damage tuning', () => {
-    const originalRandom = Math.random;
-
     beforeEach(() => {
-        Math.random = () => PINNED_RANDOM;
+        setGameplayRng(() => PINNED_RANDOM);
     });
 
     afterEach(() => {
-        Math.random = originalRandom;
+        resetGameplayRng();
     });
 
     function expectedRawDamage(attackerName: string, defenderName: string, isTeamMember: boolean) {

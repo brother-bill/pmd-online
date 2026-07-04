@@ -8,6 +8,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
+import { gameplayRng } from '../rng';
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
     up: { x: 0, y: -1 },
@@ -140,8 +141,8 @@ export class ItemUseHandler {
                 context.addMessage(
                     `${target.speciesName} ate the ${name}! Belly restored by ${effect.amount}.`,
                 );
-                if (effect.grimyRisk && Math.random() < GRIMY_STATUS_CHANCE) {
-                    const status = Math.random() < 0.5 ? 'poison' : 'sleep';
+                if (effect.grimyRisk && gameplayRng() < GRIMY_STATUS_CHANCE) {
+                    const status = gameplayRng() < 0.5 ? 'poison' : 'sleep';
                     this.statusEngine?.apply(target, status, m => context.addMessage(m));
                 }
                 return true;

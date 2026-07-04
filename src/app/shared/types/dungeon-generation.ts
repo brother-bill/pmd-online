@@ -10,6 +10,8 @@ import type {
 } from '../lib/dungeon-mystery';
 
 export interface DungeonGenerationConfig {
+    /** Deterministic floor seed (doc 10): same seed → identical layout. */
+    seed?: number;
     floorProperties?: FloorProperties;
     advancedSettings?: AdvancedGenerationSettings;
     generationConstants?: GenerationConstants;

@@ -1,5 +1,6 @@
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
+import { gameplayRng } from '../rng';
 import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
 
 type AddMessage = (msg: string) => void;
@@ -156,7 +157,7 @@ export function hasAnyStatus(entity: DungeonEntity): boolean {
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
 export class StatusEngine {
-    constructor(private readonly rng: () => number = Math.random) {}
+    constructor(private readonly rng: () => number = gameplayRng) {}
 
     /**
      * Try to apply a status. Returns true when it stuck.

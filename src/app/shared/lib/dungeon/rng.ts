@@ -1,0 +1,50 @@
+/**
+ * Gameplay RNG stream (design doc 10 §2 "determinism first").
+ *
+ * All combat/AI/spawn/status rolls route through gameplayRng() so a floor
+ * seed reproduces the entire simulation — the prerequisite for shared-seed
+ * multiplayer, same-seed rescue runs (doc 05 §4), and combat golden tests
+ * (doc 11). Unseeded (single-player free roam) it falls back to
+ * Math.random, so nothing changes until a seed is set.
+ */
+
+function mulberry32(seed: number): () => number {
+    let a = seed;
+    return () => {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+let current: () => number = () => Math.random();
+
+/** Roll [0, 1) from the active gameplay stream. */
+export function gameplayRng(): number {
+    return current();
+}
+
+/** Seed the stream for a floor (call on every floor build in seeded runs). */
+export function seedGameplayRng(seed: number): void {
+    current = mulberry32(seed | 0);
+}
+
+/** Back to non-deterministic Math.random (free-roam debug). */
+export function resetGameplayRng(): void {
+    current = () => Math.random();
+}
+
+/** Inject an arbitrary stream (tests, future MP event replay). */
+export function setGameplayRng(fn: () => number): void {
+    current = fn;
+}
+
+/** Derive a floor seed from a run seed (stable, string-hash based). */
+export function floorSeedFrom(runSeed: number, floor: number): number {
+    let h = 2166136261 ^ runSeed;
+    h = Math.imul(h ^ floor, 16777619);
+    h = Math.imul(h ^ (h >>> 13), 16777619);
+    return h | 0;
+}

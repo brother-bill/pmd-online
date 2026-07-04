@@ -1,6 +1,7 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 import { isMoveBpAllowedForEnemy } from '../../../config/balance.config';
+import { gameplayRng } from '../rng';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
@@ -391,7 +392,7 @@ export class EnemyAI {
 
         // Score-weighted random pick
         const total = candidates.reduce((sum, c) => sum + c.score, 0);
-        let roll = Math.random() * total;
+        let roll = gameplayRng() * total;
         for (const candidate of candidates) {
             roll -= candidate.score;
             if (roll <= 0) return candidate.name;
@@ -550,7 +551,7 @@ export class EnemyAI {
 
         // Shuffle for variety
         for (let i = candidates.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(gameplayRng() * (i + 1));
             [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
         }
 
@@ -578,7 +579,7 @@ export class EnemyAI {
     private static randomWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
         const adjacent = getAdjacentPositions(entity.position);
         for (let i = adjacent.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(gameplayRng() * (i + 1));
             [adjacent[i], adjacent[j]] = [adjacent[j], adjacent[i]];
         }
 

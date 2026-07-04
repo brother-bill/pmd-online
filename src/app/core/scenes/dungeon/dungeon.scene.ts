@@ -37,6 +37,7 @@ import {
 import type { EntityStats, GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import { bossRecruitChance, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -777,14 +778,25 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Build or rebuild a dungeon using a given tileset */
-    private async buildDungeon(mapName: string) {
+    private async buildDungeon(mapName: string, floorNumber = 1) {
         // Ensure tileset is loaded
         const loaded = await this.dungeonLoader.load(this, mapName);
         if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
 
+        // Seeded runs are fully deterministic per floor (doc 10 §2):
+        // layout AND every gameplay roll replay from the same run seed
+        const seeded = this.run.isActive();
+        const floorSeed = seeded ? this.run.floorSeed(floorNumber) : undefined;
+        if (floorSeed !== undefined) {
+            seedGameplayRng(floorSeed ^ 0x9e3779b9);
+        } else {
+            resetGameplayRng();
+        }
+
         // (Re)generate dungeon data
         this.dungeonGenerationResult = DungeonGenerator.generateDungeonSync({
             storeAllSteps: false,
+            seed: floorSeed,
         });
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
@@ -1142,8 +1154,8 @@ export class DungeonScene extends BaseScene {
 
         this.player?.destroy();
 
-        // Rebuild dungeon with same tileset
-        await this.buildDungeon(this.currentMapName);
+        // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
+        await this.buildDungeon(this.currentMapName, this.dungeonTurnStore.floorNumber() + 1);
 
         // Advance floor in store
         this.dungeonTurnStore.advanceFloor();
