@@ -21,6 +21,7 @@ import {
     levelForXp,
     movesLearnedAtLevel,
     shareXp,
+    wildRecruitChance,
     xpForLevel,
     xpYield,
 } from '../progression';
@@ -78,6 +79,18 @@ export class TurnEngine implements TurnEngineContext {
     /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
     private annihilationVictory = false;
 
+    /**
+     * Wild recruitment placement hook (doc 03 §3) — set by the scene, which
+     * owns the roster and ally sprite spawning. Returns where the recruit
+     * landed, or null when recruitment is unavailable.
+     */
+    onWildRecruit?: (recruit: {
+        species: string;
+        level: number;
+        moves: string[];
+        position: GridPosition;
+    }) => Promise<'party' | 'storage' | null>;
+
     // Reinforcement spawning context
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
@@ -124,8 +137,11 @@ export class TurnEngine implements TurnEngineContext {
     async run(): Promise<void> {
         this.running = true;
 
-        // Init PP tracking for player
+        // Init PP tracking for player + allies
         this.ppTracker.initEntity(this.playerAdapter.id, this.playerAdapter.moves);
+        for (const ally of this.entityGrid.getAllAllies()) {
+            this.ppTracker.initEntity(ally.id, ally.moves);
+        }
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
@@ -349,12 +365,10 @@ export class TurnEngine implements TurnEngineContext {
 
                 await animDone;
 
-                // Check if player was defeated
+                // Check if player was defeated (faint cascade, doc 03 §4)
                 if (this.playerAdapter.stats.hp <= 0) {
-                    this.addMessage('You fainted!');
-                    this.store.setEndReason('defeat');
-                    this.stop();
-                    break;
+                    const cascaded = await this.handlePlayerDown();
+                    if (!cascaded) break;
                 }
             }
 
@@ -418,11 +432,7 @@ export class TurnEngine implements TurnEngineContext {
             EventBus.emit(AppEvents.BELLY_EMPTY, {} as Record<string, never>);
 
             if (this.playerAdapter.stats.hp <= 0) {
-                this.playerAdapter.stats.hp = 0;
-                this.addMessage('You fainted from hunger!');
-                this.store.setEndReason('defeat');
-                this.stop();
-                return;
+                if (!(await this.handlePlayerDown())) return;
             }
         }
 
@@ -438,11 +448,7 @@ export class TurnEngine implements TurnEngineContext {
             });
 
             if (this.playerAdapter.stats.hp <= 0) {
-                this.playerAdapter.stats.hp = 0;
-                this.addMessage('You fainted!');
-                this.store.setEndReason('defeat');
-                this.stop();
-                return;
+                if (!(await this.handlePlayerDown())) return;
             }
         }
 
@@ -495,11 +501,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             if (this.playerAdapter.stats.hp <= 0) {
-                this.playerAdapter.stats.hp = 0;
-                this.addMessage(`You fainted from the ${weatherTick}!`);
-                this.store.setEndReason('defeat');
-                this.stop();
-                return;
+                if (!(await this.handlePlayerDown())) return;
             }
         }
 
@@ -1199,11 +1201,94 @@ export class TurnEngine implements TurnEngineContext {
                 await this.awardExperience(killer, defeated);
             }
 
+            const recruitCandidate = {
+                species: defeated.speciesName,
+                level: defeated.stats.level,
+                moves: [...defeated.moves],
+                position: { ...defeated.position },
+                isBoss: !!defeated.isBoss,
+                isEnemy: !defeated.isPlayer && !defeated.isAlly,
+            };
+
             if (defeated.playFaint) {
                 await defeated.playFaint();
             }
             this.removeEntity(defeated);
+
+            // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
+            // rolled after removal so the recruit can take the fallen tile
+            if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
+                await this.tryWildRecruit(recruitCandidate);
+            }
         }
+    }
+
+    private async tryWildRecruit(candidate: {
+        species: string;
+        level: number;
+        moves: string[];
+        position: GridPosition;
+    }): Promise<void> {
+        if (!this.onWildRecruit) return;
+        if (!this.running) return; // annihilation victory already ended the run
+
+        const species = getPMDSpecies(candidate.species);
+        const bst = species
+            ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
+            : 300;
+        const chance = wildRecruitChance(bst, this.playerAdapter.stats.level, candidate.level);
+        if (Math.random() >= chance) return;
+
+        this.addMessage(`Woah! ${candidate.species} wants to join your team!`);
+        const placement = await this.onWildRecruit(candidate);
+        if (placement === 'party') {
+            this.addMessage(`${candidate.species} joined the party!`);
+            const recruit = this.entityGrid.getAt(candidate.position);
+            if (recruit) this.ppTracker.initEntity(recruit.id, recruit.moves);
+        } else if (placement === 'storage') {
+            this.addMessage(`${candidate.species} was sent to Kangaskhan Storage.`);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Leader faint (doc 03 §4): control passes to the next living party
+     * member; with nobody left the team collapses and the run ends.
+     * Returns true when a successor took over.
+     */
+    private async handlePlayerDown(): Promise<boolean> {
+        const successor = this.entityGrid.getAllAllies().find(a => a.stats.hp > 0);
+        if (!successor) {
+            this.playerAdapter.stats.hp = 0;
+            this.addMessage('You fainted! Your team collapsed...');
+            this.store.setEndReason('defeat');
+            this.stop();
+            return false;
+        }
+
+        this.addMessage(
+            `${this.playerAdapter.speciesName} fainted! ${successor.speciesName} took the lead!`,
+        );
+
+        const stats = { ...successor.stats, statStages: { ...successor.stats.statStages } };
+        const moves = [...successor.moves];
+
+        this.entityGrid.remove(successor);
+        this.ppTracker.removeEntity(successor.id);
+        successor.destroy();
+
+        this.playerAdapter.stats = stats;
+        this.playerAdapter.moves = moves;
+        this.statusEngine.clearAll(this.playerAdapter);
+        this.ppTracker.initEntity(this.playerAdapter.id, moves);
+
+        EventBus.emit(AppEvents.LEADER_CHANGED, {
+            rosterId: successor.id,
+            speciesName: successor.speciesName,
+            pokemonId: successor.pokemonId,
+        });
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
     }
 
     /**
