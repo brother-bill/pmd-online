@@ -41,6 +41,7 @@ import { DungeonActionService } from '../../services/dungeon-action/dungeon-acti
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
+import { SyncService } from '../../services/sync/sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
@@ -73,6 +74,7 @@ export class DungeonScene extends BaseScene {
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly saveService = inject(SaveService);
+    private readonly syncService = inject(SyncService);
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
@@ -458,6 +460,8 @@ export class DungeonScene extends BaseScene {
                     .filter(entry => entry.qty > 0);
             }
             void this.saveService.setBag(inventory);
+            // Checkpoint sync (doc 09 §2) — validated no-op until login lands
+            void this.syncService.pushSnapshot();
             this.run.endRun();
             this.cleanupTurnSystem();
             this.changeScene();
