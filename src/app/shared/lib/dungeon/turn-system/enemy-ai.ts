@@ -1,5 +1,6 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import { isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
@@ -271,6 +272,13 @@ export class EnemyAI {
 
             if (move.range === 'front-1' || move.range === 'self') continue;
             if (move.category === 'Status') continue;
+            // BP cap by dungeon level (balance.config.ts): capped-out moves are
+            // treated as unknown so early dungeons feel like early dungeons.
+            if (
+                !isMoveBpAllowedForEnemy(move.basePower || 0, context.getDungeonLevel?.() ?? 1)
+            ) {
+                continue;
+            }
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -300,8 +308,10 @@ export class EnemyAI {
         if (!entity.moves || entity.moves.length === 0) return 'Tackle';
 
         const gen = pmdGenerations.get(9);
+        const dungeonLevel = context?.getDungeonLevel?.() ?? 1;
         let bestScore = -1;
-        let bestMove = entity.moves[0] ?? 'Tackle';
+        // Fall back to the basic attack when every known move is capped out
+        let bestMove = 'Tackle';
 
         for (const moveName of entity.moves) {
             if (context?.canEntityUseMove?.(entity.id, moveName) === false) continue;
@@ -314,6 +324,7 @@ export class EnemyAI {
             }
 
             if (move.category === 'Status') continue;
+            if (!isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel)) continue;
 
             let score = move.basePower || 40;
 

@@ -1,0 +1,83 @@
+import { ChangeDetectionStrategy, Component, HostListener, inject, isDevMode } from '@angular/core';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+
+/**
+ * Dev-only damage tuning overlay (design doc 01 tuning workflow).
+ * Toggled with F3 while in a dungeon; prints per hit:
+ * raw calc damage → post-tuning damage → HP remaining.
+ */
+@Component({
+    selector: 'app-dungeon-damage-trace',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (devMode && store.damageTraceEnabled()) {
+        <div class="trace-panel" aria-hidden="true">
+            <div class="trace-title">dmg trace (F3)</div>
+            @for (trace of store.damageTraces(); track $index) {
+            <div class="trace-row" [class.tuned]="trace.rawDamage !== trace.tunedDamage">
+                <span class="turn">T{{ trace.turn }}</span>
+                {{ trace.attacker }} → {{ trace.target }} · {{ trace.moveName }} ·
+                {{ trace.rawDamage }} → {{ trace.tunedDamage }} · HP
+                {{ trace.targetHpAfter }}/{{ trace.targetMaxHp }}
+            </div>
+            } @empty {
+            <div class="trace-row">no hits yet</div>
+            }
+        </div>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
+
+            .trace-panel {
+                position: absolute;
+                bottom: 16px;
+                right: 16px;
+                max-width: 420px;
+                background: rgba(0, 0, 0, 0.8);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px;
+                padding: 6px 8px;
+                font-family: monospace;
+                font-size: 11px;
+                color: #cfd8dc;
+            }
+
+            .trace-title {
+                color: #ffd54f;
+                margin-bottom: 4px;
+            }
+
+            .trace-row {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .trace-row.tuned {
+                color: #80deea;
+            }
+
+            .turn {
+                opacity: 0.6;
+                margin-right: 4px;
+            }
+        `,
+    ],
+})
+export class DungeonDamageTraceComponent {
+    protected readonly store = inject(DungeonTurnStore);
+    protected readonly devMode = isDevMode();
+
+    @HostListener('window:keydown.f3', ['$event'])
+    onToggle(event: Event): void {
+        if (!this.devMode) return;
+        event.preventDefault();
+        this.store.toggleDamageTrace();
+    }
+}

@@ -4,6 +4,7 @@ import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manage
 import type { DungeonStateManager } from '../dungeon-state';
 import type { EntityGrid } from './entity-grid';
 import type {
+    DamageTrace,
     DungeonEntity,
     DungeonEntitySnapshot,
     EntityAction,
@@ -36,6 +37,8 @@ const MAX_ENEMIES = 8;
 export class TurnEngine implements TurnEngineContext {
     private running = false;
     private enemies: DungeonEntity[] = [];
+    /** Dungeon level (DL) — set from the dungeon registry entry (doc 02); drives AI BP caps. */
+    private dungeonLevel = 1;
 
     private readonly ppTracker: PPTracker;
     private readonly tileHandler: TileInteractionHandler;
@@ -817,6 +820,18 @@ export class TurnEngine implements TurnEngineContext {
         return this.store.currentWeather?.() ?? null;
     }
 
+    setDungeonLevel(level: number): void {
+        this.dungeonLevel = level;
+    }
+
+    getDungeonLevel(): number {
+        return this.dungeonLevel;
+    }
+
+    addDamageTrace(trace: DamageTrace): void {
+        this.store.addDamageTrace(trace);
+    }
+
     isRunning(): boolean {
         return this.playerAdapter.isRunMode;
     }
@@ -938,6 +953,8 @@ export class TurnEngine implements TurnEngineContext {
             getEntitiesById: id => this.getEntitiesById(id),
             isRunning: () => this.isRunning(),
             getRoomIndex: pos => this.getRoomIndex(pos),
+            getDungeonLevel: () => this.getDungeonLevel(),
+            addDamageTrace: trace => this.addDamageTrace(trace),
         };
     }
 

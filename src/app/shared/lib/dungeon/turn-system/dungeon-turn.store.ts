@@ -1,6 +1,6 @@
 import { computed } from '@angular/core';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
-import type { TurnPhase, DungeonEntitySnapshot, TurnMessage } from './entity-types';
+import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 
 export interface InventoryItem {
     itemKey: string;
@@ -37,6 +37,9 @@ export interface DungeonTurnState {
     endReason: DungeonEndReason | null;
     exploredTiles: string[];
     terrainData: number[][] | null;
+    /** Dev-only damage tuning traces (doc 01 tuning workflow). */
+    damageTraces: DamageTrace[];
+    damageTraceEnabled: boolean;
 }
 
 const initialState: DungeonTurnState = {
@@ -54,7 +57,12 @@ const initialState: DungeonTurnState = {
     endReason: null,
     exploredTiles: [],
     terrainData: null,
+    damageTraces: [],
+    damageTraceEnabled: false,
 };
+
+/** Keep only the most recent traces on screen. */
+const MAX_DAMAGE_TRACES = 12;
 
 export const DungeonTurnStore = signalStore(
     { providedIn: 'root' },
@@ -88,7 +96,16 @@ export const DungeonTurnStore = signalStore(
                 endReason: null,
                 exploredTiles: [],
                 terrainData: null,
+                damageTraces: [],
             });
+        },
+        addDamageTrace(trace: DamageTrace) {
+            patchState(store, s => ({
+                damageTraces: [...s.damageTraces, trace].slice(-MAX_DAMAGE_TRACES),
+            }));
+        },
+        toggleDamageTrace() {
+            patchState(store, s => ({ damageTraceEnabled: !s.damageTraceEnabled }));
         },
         advanceTurn() {
             patchState(store, s => ({ turnNumber: s.turnNumber + 1 }));

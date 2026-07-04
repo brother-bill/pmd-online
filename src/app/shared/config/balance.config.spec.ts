@@ -1,0 +1,80 @@
+import {
+    BALANCE,
+    applyEnemyDamageTuning,
+    getEnemyBpCap,
+    isMeleeRange,
+    isMoveBpAllowedForEnemy,
+} from './balance.config';
+
+describe('balance.config', () => {
+    describe('applyEnemyDamageTuning', () => {
+        it('scales melee enemy damage by the enemy scalar only', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-1' })).toBe(
+                Math.floor(100 * BALANCE.enemyDamageScalar),
+            );
+        });
+
+        it('compounds the ranged penalty for non-melee ranges', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-10' })).toBe(
+                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+            );
+            expect(applyEnemyDamageTuning(100, { range: 'front-10-piercing' })).toBe(
+                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+            );
+            expect(applyEnemyDamageTuning(100, { range: 'room' })).toBe(
+                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+            );
+        });
+
+        it('treats around-1 and self as melee (no ranged penalty)', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'around-1' })).toBe(
+                Math.floor(100 * BALANCE.enemyDamageScalar),
+            );
+            expect(isMeleeRange('self')).toBe(true);
+            expect(isMeleeRange('front-2')).toBe(false);
+        });
+
+        it('never reduces a real hit below 1 damage', () => {
+            expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(1);
+            expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(1);
+        });
+
+        it('passes zero/negative damage through untouched', () => {
+            expect(applyEnemyDamageTuning(0, { range: 'front-1' })).toBe(0);
+        });
+
+        it('uses the boss scalar for boss attackers', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', isBoss: true })).toBe(
+                Math.floor(100 * BALANCE.bossDamageScalar),
+            );
+        });
+    });
+
+    describe('getEnemyBpCap', () => {
+        it('pins the cap table from the design doc', () => {
+            expect(getEnemyBpCap(1)).toBe(40);
+            expect(getEnemyBpCap(10)).toBe(40);
+            expect(getEnemyBpCap(11)).toBe(60);
+            expect(getEnemyBpCap(25)).toBe(60);
+            expect(getEnemyBpCap(26)).toBe(80);
+            expect(getEnemyBpCap(50)).toBe(80);
+            expect(getEnemyBpCap(51)).toBe(Infinity);
+            expect(getEnemyBpCap(100)).toBe(Infinity);
+        });
+
+        it('falls back to no cap above the table', () => {
+            expect(getEnemyBpCap(101)).toBe(Infinity);
+        });
+    });
+
+    describe('isMoveBpAllowedForEnemy', () => {
+        it('blocks nukes at low dungeon levels', () => {
+            expect(isMoveBpAllowedForEnemy(90, 5)).toBe(false); // Sludge Bomb at DL5
+            expect(isMoveBpAllowedForEnemy(40, 5)).toBe(true); // Tackle at DL5
+        });
+
+        it('allows anything at endgame dungeon levels', () => {
+            expect(isMoveBpAllowedForEnemy(250, 100)).toBe(true);
+        });
+    });
+});

@@ -1,10 +1,7 @@
-import { Dex } from '@pkmn/dex';
-import { Generations } from '@pkmn/data';
 import type { TypeName } from '@pkmn/data';
 
 import type { PMDSpriteInfo } from './pmd-types';
-
-const gens = new Generations(Dex);
+import { pmdGenerations as gens } from './pmd-generations';
 
 /** Substitute sprite ID used when a Pokemon has no PMD sprite */
 const SUBSTITUTE_SPRITE_ID = '0000';
@@ -49,7 +46,17 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
  * @param speciesName - Pokemon species name
  * @param genNum - Generation number (default: 9)
  */
-export function getPMDSpecies(speciesName: string, genNum = 9) {
+export interface PMDSpeciesInfo {
+    id: string;
+    name: string;
+    num: number;
+    types: TypeName[];
+    baseStats: Readonly<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>;
+    abilities: Readonly<{ 0: string; 1?: string; H?: string; S?: string }>;
+    spriteInfo: PMDSpriteInfo;
+}
+
+export function getPMDSpecies(speciesName: string, genNum = 9): PMDSpeciesInfo | null {
     const gen = gens.get(genNum);
     const species = gen.species.get(speciesName);
 
@@ -76,9 +83,9 @@ export function getPMDSpecies(speciesName: string, genNum = 9) {
  * @param genNum - Generation number (default: 9)
  * @param limit - Max results to return (default: 20)
  */
-export function searchPMDSpecies(query: string, genNum = 9, limit = 20) {
+export function searchPMDSpecies(query: string, genNum = 9, limit = 20): PMDSpeciesInfo[] {
     const gen = gens.get(genNum);
-    const results: ReturnType<typeof getPMDSpecies>[] = [];
+    const results: (PMDSpeciesInfo | null)[] = [];
     const lowerQuery = query.toLowerCase();
 
     for (const species of gen.species) {
@@ -88,7 +95,7 @@ export function searchPMDSpecies(query: string, genNum = 9, limit = 20) {
         }
     }
 
-    return results.filter(Boolean);
+    return results.filter((r): r is PMDSpeciesInfo => r !== null);
 }
 
 /**
