@@ -46,6 +46,7 @@ import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.servic
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
 import { SyncService } from '../../services/sync/sync.service';
+import { PartySessionService } from '../../services/party/party-session.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
@@ -79,6 +80,15 @@ export class DungeonScene extends BaseScene {
     private readonly progress = inject(ProgressService);
     private readonly saveService = inject(SaveService);
     private readonly syncService = inject(SyncService);
+    private readonly session = inject(PartySessionService);
+
+    /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
+    private ghostSprites = new Map<
+        string,
+        { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite; species: string }
+    >();
+    private ghostsLoading = new Set<string>();
+    private lastPresenceSync = 0;
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
@@ -228,6 +238,89 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(spawnX, spawnY);
 
         this.setupEventHandlers();
+
+        // Party presence sync + ghost reconciliation (throttled)
+        this.events.on('update', () => this.syncPartyPresence());
+    }
+
+    /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
+    private syncPartyPresence(): void {
+        if (!this.session.isActive()) return;
+        const now = Date.now();
+        if (now - this.lastPresenceSync < 200) return;
+        this.lastPresenceSync = now;
+
+        const adapter = this.playerAdapter;
+        if (adapter) {
+            this.session.updateLocalStatus({
+                floor: this.dungeonTurnStore.floorNumber(),
+                hp: adapter.stats.hp,
+                maxHp: adapter.stats.maxHp,
+                x: adapter.position.x,
+                y: adapter.position.y,
+            });
+        }
+        this.reconcileGhosts();
+    }
+
+    private reconcileGhosts(): void {
+        const TILE = DungeonConfig.TILE.TILE_SIZE;
+        const floor = this.dungeonTurnStore.floorNumber();
+        const onFloor = this.session.peersOnFloor(floor);
+        const present = new Set(onFloor.map(p => p.peerId));
+
+        // Remove ghosts that left the floor/party
+        for (const [peerId, ghost] of this.ghostSprites) {
+            if (!present.has(peerId)) {
+                ghost.sprite.destroy();
+                ghost.shadow.destroy();
+                this.ghostSprites.delete(peerId);
+            }
+        }
+
+        for (const peer of onFloor) {
+            const existing = this.ghostSprites.get(peer.peerId);
+            if (existing) {
+                existing.sprite.setPosition((peer.x + 0.5) * TILE, (peer.y + 0.5) * TILE);
+                existing.shadow.setPosition((peer.x + 0.5) * TILE, (peer.y + 0.5) * TILE);
+                continue;
+            }
+            if (this.ghostsLoading.has(peer.peerId)) continue;
+            this.ghostsLoading.add(peer.peerId);
+            void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y);
+        }
+    }
+
+    private async spawnGhost(peerId: string, species: string, x: number, y: number): Promise<void> {
+        try {
+            const TILE = DungeonConfig.TILE.TILE_SIZE;
+            const spriteInfo = getPMDSpriteInfo(species);
+            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species);
+            if (!manager || this.ghostSprites.has(peerId)) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites((x + 0.5) * TILE, (y + 0.5) * TILE);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            // Translucent so teammates never read as targetable entities
+            sprites.sprite.setAlpha(0.55);
+            sprites.shadow.setAlpha(0.3);
+            this.ghostSprites.set(peerId, {
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                species,
+            });
+        } finally {
+            this.ghostsLoading.delete(peerId);
+        }
+    }
+
+    private destroyGhosts(): void {
+        for (const ghost of this.ghostSprites.values()) {
+            ghost.sprite.destroy();
+            ghost.shadow.destroy();
+        }
+        this.ghostSprites.clear();
+        this.ghostsLoading.clear();
     }
 
     private async initTurnSystem(
@@ -399,6 +492,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private cleanupTurnSystem(): void {
+        this.destroyGhosts();
         this.turnEngine?.stop();
         this.turnEngine = undefined;
         this.playerAdapter?.destroy();

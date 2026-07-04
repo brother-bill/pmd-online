@@ -15,13 +15,16 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { PartySessionService } from '../../services/party/party-session.service';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 
-type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz';
+type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz' | 'party';
 
 interface HubStation {
     key: StationKey;
@@ -43,6 +46,7 @@ export class HubWorldScene extends BaseScene {
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly session = inject(PartySessionService);
 
     /** Pokémon Square stations (doc 08) — positions are map-tunable. */
     private readonly stations: HubStation[] = [
@@ -52,6 +56,7 @@ export class HubWorldScene extends BaseScene {
         { key: 'team', label: 'Team', x: 170, y: 400, npcId: '0113', npcName: 'Chansey' },
         { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
         { key: 'quiz', label: 'Quiz Tent', x: 300, y: 460, npcId: '0202', npcName: 'Wobbuffet' },
+        { key: 'party', label: 'Play Together', x: 540, y: 340, npcId: '0446', npcName: 'Munchlax' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -88,6 +93,14 @@ export class HubWorldScene extends BaseScene {
 
     override async onCreate() {
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+
+        // A party member started a shared-seed run (doc 10 §2) — follow them
+        this.session.onRunStart = payload => {
+            const def = getDungeonById(payload.dungeonId);
+            if (!def || this.run.isActive()) return;
+            this.run.startRun(def, payload.runSeed);
+            void this.changeScene();
+        };
 
         // Add background image
         this.background = this.add.image(0, 0, 'tiles');
@@ -231,6 +244,9 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'quiz':
                 this.openQuizTent();
+                return;
+            case 'party':
+                this.openSimpleDialog(PartyDialogComponent);
                 return;
         }
     }
@@ -397,6 +413,7 @@ export class HubWorldScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.session.onRunStart = undefined;
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
     }
@@ -415,6 +432,11 @@ export class HubWorldScene extends BaseScene {
             const def = result as DungeonDef | undefined;
             if (def) {
                 this.run.startRun(def);
+                // Party sessions share the seed so everyone generates the
+                // exact same floors (doc 10 §2)
+                if (this.session.isActive()) {
+                    this.session.broadcastRunStart(def.id, this.run.runSeed());
+                }
                 void this.changeScene();
             }
         });
