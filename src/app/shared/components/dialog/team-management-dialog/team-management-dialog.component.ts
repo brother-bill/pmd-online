@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { rankProgress } from '../../../lib/dungeon/progression';
+import type { RankProgress } from '../../../lib/dungeon/progression';
 
 /**
  * Team management (doc 08 §5): choose the leader + up to 2 party members
@@ -14,6 +16,16 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
     template: `
         <div class="panel" role="dialog" aria-label="Team management">
             <h2 class="title">Team</h2>
+            @if (rank(); as r) {
+            <p class="rank-card" role="status">
+                {{ r.tier.badge }} {{ r.tier.name }} Rank
+                @if (r.nextTier) {
+                <span class="rank-progress">
+                    · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for {{ r.nextTier.name }}
+                </span>
+                }
+            </p>
+            }
             <p class="hint">Leader + up to 2 members enter dungeons together.</p>
             <ul class="roster-list">
                 @for (member of roster(); track member.id) {
@@ -79,6 +91,17 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
             .title {
                 margin: 0 0 2px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .rank-card {
+                margin: 0 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                color: #ffd54f;
+            }
+
+            .rank-progress {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: #80d8ff;
             }
 
             .hint {
@@ -168,9 +191,11 @@ export class TeamManagementDialogComponent {
 
     protected readonly roster = signal<PmdRosterEntry[]>([]);
     protected readonly notice = signal('');
+    protected readonly rank = signal<RankProgress | null>(null);
 
     constructor() {
         void this.refresh();
+        void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
     }
 
     protected slotLabel(slot: number): string {

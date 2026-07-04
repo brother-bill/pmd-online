@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -44,6 +44,18 @@ export interface PmdBagEntry {
     qty: number;
 }
 
+export type PmdMissionStatus = 'accepted' | 'completed' | 'claimed';
+
+export interface PmdMissionDoc {
+    /** Mission id (unique per board day). */
+    id: string;
+    boardDate: string;
+    missionJson: Record<string, unknown>;
+    status: PmdMissionStatus;
+    progress: Record<string, boolean>;
+    acceptedAt: string;
+}
+
 export interface PmdProgress {
     id: string;
     highestUnlockedIndex: number;
@@ -57,6 +69,7 @@ interface DatabaseCollections {
     pmdProfile: RxCollection<PmdProfile>;
     pmdRoster: RxCollection<PmdRosterEntry>;
     pmdBag: RxCollection<PmdBagEntry>;
+    pmdMissions: RxCollection<PmdMissionDoc>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -119,6 +132,9 @@ export class DatabaseService {
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
+                },
+                pmdMissions: {
+                    schema: pmdMissionSchema,
                 },
             });
 
