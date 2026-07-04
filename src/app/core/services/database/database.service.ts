@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { quizAnswerSchema } from './database.schema';
+import { pmdProgressSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -14,8 +14,16 @@ interface QuizAnswer {
     timestamp: string;
 }
 
+export interface PmdProgress {
+    id: string;
+    highestUnlockedIndex: number;
+    clearedIds: string[];
+    updatedAt: string;
+}
+
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
+    pmdProgress: RxCollection<PmdProgress>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -28,6 +36,9 @@ export class DatabaseService {
 
     private database: MyDatabase | null = null;
     private readonly DB_NAME = 'pmd_online_db';
+    private resolveReady!: () => void;
+    /** Resolves once collections exist — await before any DB access. */
+    readonly ready = new Promise<void>(resolve => (this.resolveReady = resolve));
 
     constructor() {
         // Set up plugins immediately
@@ -64,6 +75,9 @@ export class DatabaseService {
                     // Set to false to handle migrations manually
                     autoMigrate: false,
                 },
+                pmdProgress: {
+                    schema: pmdProgressSchema,
+                },
             });
 
             // Check if migration is needed
@@ -88,9 +102,40 @@ export class DatabaseService {
             }
 
             this.logger.info('Database initialized successfully');
+            this.resolveReady();
         } catch (error) {
             this.logger.error('Failed to initialize database:', error);
         }
+    }
+
+    /** Load (or create) the single main-quest progress doc. */
+    async getProgress(): Promise<PmdProgress> {
+        await this.ready;
+        const existing = await this.database!.pmdProgress.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdProgress;
+        const fresh: PmdProgress = {
+            id: 'main',
+            highestUnlockedIndex: 1,
+            clearedIds: [],
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdProgress.insert(fresh);
+        return fresh;
+    }
+
+    /** Record a first (or repeat) clear; unlocks the next dungeon in the chain. */
+    async markDungeonCleared(index: number, dungeonId: string): Promise<PmdProgress> {
+        const current = await this.getProgress();
+        const updated: PmdProgress = {
+            ...current,
+            highestUnlockedIndex: Math.max(current.highestUnlockedIndex, index + 1),
+            clearedIds: current.clearedIds.includes(dungeonId)
+                ? current.clearedIds
+                : [...current.clearedIds, dungeonId],
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdProgress.upsert(updated);
+        return updated;
     }
 
     // Utility method for development

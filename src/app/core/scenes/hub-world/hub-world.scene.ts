@@ -6,10 +6,18 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { DungeonScene } from '../index';
 import { AssetService } from '../../services/asset.service';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { ProgressService } from '../../services/progress/progress.service';
+import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 
 export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
+    private readonly dialogService = inject(DialogService);
+    private readonly run = inject(DungeonRunService);
+    private readonly progress = inject(ProgressService);
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -41,10 +49,9 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
-        setTimeout(() => {
-            console.info('change scene');
-            this.changeScene();
-        }, 2000);
+        // Dungeon gate: pick from the unlocked chain (doc 02); Enter reopens it
+        void this.openDungeonSelect();
+        this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
 
         // Add background image
         this.background = this.add.image(0, 0, 'tiles');
@@ -222,6 +229,25 @@ export class HubWorldScene extends BaseScene {
     protected override onShutdown(): void {
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
+    }
+
+    private selectOpen = false;
+
+    private async openDungeonSelect(): Promise<void> {
+        if (this.selectOpen) return;
+        this.selectOpen = true;
+        await this.progress.whenLoaded();
+        const ref = this.dialogService.open<DungeonSelectDialogComponent>(
+            DungeonSelectDialogComponent,
+        );
+        ref.closed.subscribe(result => {
+            this.selectOpen = false;
+            const def = result as DungeonDef | undefined;
+            if (def) {
+                this.run.startRun(def);
+                void this.changeScene();
+            }
+        });
     }
 
     async changeScene() {
