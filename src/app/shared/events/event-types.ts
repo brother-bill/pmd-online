@@ -15,9 +15,11 @@ export const AppEvents = {
     FLOOR_ADVANCED: 'floor-advanced',
     BELLY_EMPTY: 'belly-empty',
     RETURN_TO_HUB: 'return-to-hub',
+    LEADER_CHANGED: 'leader-changed',
 } as const;
 
 export interface EventMap {
+    [AppEvents.LEADER_CHANGED]: { rosterId: string; speciesName: string; pokemonId: string };
     [AppEvents.DUNGEON_GENERATED]: { dungeon: DungeonGenerationResult };
     [AppEvents.DUNGEON_CHANGED]: { mapName: string };
     [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string };

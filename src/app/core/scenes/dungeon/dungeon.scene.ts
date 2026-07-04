@@ -34,7 +34,9 @@ import {
     createEntityStats,
     getDefaultMoveset,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { EntityStats } from '../../../shared/lib/dungeon/turn-system';
+import type { EntityStats, GridPosition } from '../../../shared/lib/dungeon/turn-system';
+import { bossRecruitChance } from '../../../shared/lib/dungeon/progression';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
@@ -74,6 +76,10 @@ export class DungeonScene extends BaseScene {
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
+    /** Roster entries backing the active allies, keyed by entity/roster id. */
+    private allyRoster = new Map<string, PmdRosterEntry>();
+    /** Ally stats carried across floor rebuilds (fainted allies drop out). */
+    private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
 
     private bossArena?: BossArena;
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
@@ -259,6 +265,9 @@ export class DungeonScene extends BaseScene {
         this.playerAdapter.wireEntityGrid(this.entityGrid);
         this.entityGrid.add(this.playerAdapter);
 
+        // Party of leader + up to 2 (doc 03 §4)
+        await this.spawnPartyAllies();
+
         // Tiles: boss floors use the fixed arena, everything else the PIGO output
         const tiles = bossFloor
             ? this.bossArena!.tiles
@@ -309,6 +318,20 @@ export class DungeonScene extends BaseScene {
         }
         this.turnEngine.setEnemies(this.enemies);
 
+        this.turnEngine.onWildRecruit = async recruit => {
+            const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
+                moves: recruit.moves,
+            });
+            if (entry.partySlot > 0 && this.entityGrid) {
+                const spawned = await this.spawnAllyEntity(entry, recruit.position);
+                if (spawned) return 'party';
+                // Couldn't materialize the sprite — demote to storage
+                await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
+                return 'storage';
+            }
+            return entry.partySlot > 0 ? 'party' : 'storage';
+        };
+
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
         for (let x = 0; x < tiles.length; x++) {
@@ -336,6 +359,9 @@ export class DungeonScene extends BaseScene {
         this.turnEngine = undefined;
         this.playerAdapter?.destroy();
         this.playerAdapter = undefined;
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            ally.destroy();
+        }
         for (const enemy of this.enemies) {
             enemy.destroy();
         }
@@ -397,16 +423,33 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        EventBus.on(AppEvents.RETURN_TO_HUB, () => {
+        EventBus.on(AppEvents.RETURN_TO_HUB, async () => {
             void this.persistLeader();
             const def = this.run.dungeon();
-            if (def && this.dungeonTurnStore.endReason() === 'clear') {
-                // First clear unlocks the next dungeon in the chain
+            const endReason = this.dungeonTurnStore.endReason();
+            if (def && endReason === 'clear') {
+                // Revisit status must be read BEFORE the clear is recorded
+                const revisit = this.progress.isCleared(def.id);
                 void this.progress.markCleared(def.index, def.id);
+                if (revisit) {
+                    await this.maybeRecruitBoss(def);
+                }
+            } else if (endReason === 'defeat') {
+                void this.applyCollapsePenalty();
             }
             this.run.endRun();
             this.cleanupTurnSystem();
             this.changeScene();
+        });
+
+        EventBus.on(AppEvents.LEADER_CHANGED, async data => {
+            // Faint cascade: the successor's roster doc now drives persistence
+            const entry = this.allyRoster.get(data.rosterId);
+            if (entry) {
+                this.leaderEntry = entry;
+                this.allyRoster.delete(data.rosterId);
+            }
+            await this.switchPokemon(data.pokemonId);
         });
 
         EventBus.on(AppEvents.PLAY_ANIMATION, data => {
@@ -680,23 +723,155 @@ export class DungeonScene extends BaseScene {
         return arr && arr.length ? arr[arr.length - 1] : undefined;
     }
 
-    /** Snapshot the player's stats/moves so floor rebuilds don't wipe progress. */
+    /** Snapshot the party's stats/moves so floor rebuilds don't wipe progress. */
     private captureCarryOver(): void {
         if (!this.playerAdapter) return;
         this.carryOver = {
             stats: { ...this.playerAdapter.stats },
             moves: [...this.playerAdapter.moves],
         };
+        this.allyCarry.clear();
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            // Fainted allies sit out the rest of the run (PMD rule)
+            if (ally.stats.hp > 0) {
+                this.allyCarry.set(ally.id, {
+                    stats: { ...ally.stats },
+                    moves: [...ally.moves],
+                });
+            }
+        }
     }
 
-    /** Auto-save checkpoint (doc 09 §1): leader level/xp/moves back to the roster. */
-    private async persistLeader(): Promise<void> {
-        if (!this.leaderEntry || !this.playerAdapter) return;
-        await this.saveService.updateRosterEntry(this.leaderEntry.id, {
-            level: this.playerAdapter.stats.level,
-            xp: this.playerAdapter.stats.xp ?? 0,
-            moves: [...this.playerAdapter.moves],
+    /** Spawn the saved party (slots 1-2) around the leader. */
+    private async spawnPartyAllies(): Promise<void> {
+        if (!this.entityGrid || !this.playerAdapter) return;
+        this.allyRoster.clear();
+        const party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
+        for (const member of party) {
+            // Mid-run: only allies that survived the previous floor return
+            if (this.allyCarry.size > 0 || this.carryOver) {
+                if (!this.allyCarry.has(member.id) && this.dungeonTurnStore.floorNumber() > 1) {
+                    continue;
+                }
+            }
+            const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+            if (!pos) continue;
+            await this.spawnAllyEntity(member, pos);
+        }
+    }
+
+    private async spawnAllyEntity(
+        entry: PmdRosterEntry,
+        position: GridPosition,
+    ): Promise<boolean> {
+        if (!this.entityGrid) return false;
+        const spriteId = String(entry.dexNo).padStart(4, '0');
+        const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species);
+        if (!manager) return false;
+
+        const carry = this.allyCarry.get(entry.id);
+        const stats = carry
+            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES } }
+            : createEntityStats(entry.species, entry.level);
+        if (!carry && entry.xp > 0) {
+            stats.xp = entry.xp;
+        }
+        const moves = carry
+            ? [...carry.moves]
+            : entry.moves.length > 0
+              ? [...entry.moves]
+              : await getDefaultMoveset(entry.species, entry.level);
+
+        const driver = new PMDAnimationDriver(this, manager);
+        const ally = new EnemyEntity(
+            entry.id,
+            entry.species,
+            spriteId,
+            { ...position },
+            this,
+            driver,
+            stats,
+            moves,
+        );
+        ally.isAlly = true;
+        this.entityGrid.add(ally);
+        this.allyRoster.set(entry.id, entry);
+        return true;
+    }
+
+    private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
+        const offsets = [
+            [0, 1],
+            [1, 0],
+            [-1, 0],
+            [0, -1],
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1],
+        ];
+        for (const [dx, dy] of offsets) {
+            const pos = { x: center.x + dx, y: center.y + dy };
+            const tile = this.dungeonRenderer.getDataManager().getTileAt(pos.x, pos.y);
+            if (tile && tile.type !== 0 && !this.entityGrid?.getAt(pos)) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    /** Boss revisit recruitment (doc 03 §2): 20% base, unique per species. */
+    private async maybeRecruitBoss(def: DungeonDef): Promise<void> {
+        if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
+        if (await this.saveService.hasBossRecruit(def.boss.species)) return;
+        if (Math.random() >= bossRecruitChance()) return;
+
+        const level = this.run.bossLevel();
+        const moves = await getDefaultMoveset(def.boss.species, level);
+        await this.saveService.addToRoster(def.boss.species, level, {
+            moves,
+            isBossRecruit: true,
         });
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: {
+                    lines: [
+                        `Woah! ${def.boss.species} wants to join your team!`,
+                        `${def.boss.species} was added to the roster!`,
+                    ],
+                },
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag. */
+    private async applyCollapsePenalty(): Promise<void> {
+        const profile = await this.saveService.getProfile();
+        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
+        if (moneyLost > 0) {
+            await this.saveService.updateProfile({ money: profile.money - moneyLost });
+        }
+    }
+
+    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves back to the roster. */
+    private async persistLeader(): Promise<void> {
+        if (this.leaderEntry && this.playerAdapter) {
+            await this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                level: this.playerAdapter.stats.level,
+                xp: this.playerAdapter.stats.xp ?? 0,
+                moves: [...this.playerAdapter.moves],
+            });
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (!this.allyRoster.has(ally.id)) continue;
+            await this.saveService.updateRosterEntry(ally.id, {
+                level: ally.stats.level,
+                xp: ally.stats.xp ?? 0,
+                moves: [...ally.moves],
+            });
+        }
     }
 
     /** Advance to the next floor (same tileset, new layout) */
@@ -898,6 +1073,7 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
         EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
         EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);
+        EventBus.removeAllListeners(AppEvents.LEADER_CHANGED);
         // Free textures for current map (optional)
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }

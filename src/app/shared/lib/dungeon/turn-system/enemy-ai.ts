@@ -74,14 +74,23 @@ function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Dire
     return result;
 }
 
+/** Opposing sides: enemies target the player's team; allies target enemies. */
+function isHostileTo(self: DungeonEntity, other: DungeonEntity): boolean {
+    const selfIsEnemy = !self.isPlayer && !self.isAlly;
+    const otherIsEnemy = !other.isPlayer && !other.isAlly;
+    return selfIsEnemy !== otherIsEnemy;
+}
+
 export class EnemyAI {
     /**
-     * Main decision entry point. Called once per enemy per turn.
+     * Main decision entry point. Called once per enemy OR ally per turn —
+     * targeting is side-relative (doc 03 §3: recruited allies reuse this AI
+     * retargeted at hostile entities).
      *
      * Priority order (matching PMD):
-     * 1. If player is visible → try ranged attack → try melee → pursue
-     * 2. If player was recently seen (memory) → move toward last known position
-     * 3. Otherwise → wander (corridor-aware)
+     * 1. If a hostile is visible → try ranged attack → try melee → pursue
+     * 2. If a hostile was recently seen (memory) → move toward last position
+     * 3. Allies: follow the leader; enemies: wander (corridor-aware)
      */
     static decide(
         entity: DungeonEntity,
@@ -92,8 +101,8 @@ export class EnemyAI {
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
 
-        // Try to detect the player
-        const player = this.findPlayer(entity, context, isWalkable, sightRange);
+        // Try to detect the nearest hostile target
+        const player = this.findTarget(entity, context, isWalkable, sightRange);
 
         if (player) {
             // Update memory — we can see the player right now
@@ -163,6 +172,15 @@ export class EnemyAI {
             }
         }
 
+        // Allies with nothing to fight stay with the leader (PMD follow)
+        if (entity.isAlly) {
+            const leader = context.getEntitiesById?.('player');
+            if (leader && this.chebyshevDist(entity.position, leader.position) > 1) {
+                return this.pursueTarget(entity, leader.position, context, isWalkable);
+            }
+            return { type: 'wait' };
+        }
+
         // No target — wander (corridor-aware)
         return this.wander(entity, context, isWalkable);
     }
@@ -215,33 +233,34 @@ export class EnemyAI {
     // ─── Detection ───
 
     /**
-     * Find the player within sight range with LOS check.
+     * Find the nearest hostile entity within sight range with LOS check.
      */
-    private static findPlayer(
+    private static findTarget(
         entity: DungeonEntity,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
         sightRange: number,
     ): DungeonEntity | undefined {
+        let best: DungeonEntity | undefined;
+        let bestDist = Infinity;
         for (let dx = -sightRange; dx <= sightRange; dx++) {
             for (let dy = -sightRange; dy <= sightRange; dy++) {
-                if (Math.max(Math.abs(dx), Math.abs(dy)) > sightRange) continue;
+                const dist = Math.max(Math.abs(dx), Math.abs(dy));
+                if (dist > sightRange || dist >= bestDist) continue;
                 const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
                 const target = context.getEntityAt(pos);
-                if (target?.isPlayer) {
-                    if (
-                        DungeonPathfinder.hasLineOfSight(
-                            entity.position,
-                            target.position,
-                            isWalkable,
-                        )
-                    ) {
-                        return target;
-                    }
+                if (
+                    target &&
+                    target.stats.hp > 0 &&
+                    isHostileTo(entity, target) &&
+                    DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
+                ) {
+                    best = target;
+                    bestDist = dist;
                 }
             }
         }
-        return undefined;
+        return best;
     }
 
     // ─── Attacking ───
@@ -274,7 +293,9 @@ export class EnemyAI {
             if (move.category === 'Status') continue;
             // BP cap by dungeon level (balance.config.ts): capped-out moves are
             // treated as unknown so early dungeons feel like early dungeons.
+            // Player-side allies are exempt — the cap tunes enemies only.
             if (
+                !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(move.basePower || 0, context.getDungeonLevel?.() ?? 1)
             ) {
                 continue;
@@ -331,7 +352,9 @@ export class EnemyAI {
                 if (move.range !== 'self') statusMoves.push(moveName);
                 continue;
             }
-            if (!isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel)) continue;
+            if (!entity.isAlly && !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel)) {
+                continue;
+            }
 
             let score = move.basePower || 40;
 

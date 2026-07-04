@@ -26,7 +26,8 @@ const STATUS_GLYPH_OFFSET_Y = 18;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
-    readonly isAlly = false;
+    /** Recruited allies are EnemyEntity instances flipped to the player's side. */
+    isAlly = false;
     direction: Direction8 = 'down';
     stats: EntityStats;
     moves: string[];
