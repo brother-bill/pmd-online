@@ -104,6 +104,35 @@ export const pmdBagSchema = {
     required: ['itemId', 'qty'],
 };
 
+/** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
+export const pmdMissionSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 64,
+        },
+        boardDate: {
+            type: 'string',
+        },
+        missionJson: {
+            type: 'object',
+        },
+        status: {
+            type: 'string',
+        },
+        progress: {
+            type: 'object',
+        },
+        acceptedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'boardDate', 'missionJson', 'status', 'progress', 'acceptedAt'],
+};
+
 /** Main-quest unlock chain (doc 02): single doc, linear progression. */
 export const pmdProgressSchema = {
     version: 0,

@@ -25,6 +25,7 @@ import {
     xpForLevel,
     xpYield,
 } from '../progression';
+import type { RecruitModifiers } from '../progression';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
@@ -90,6 +91,9 @@ export class TurnEngine implements TurnEngineContext {
         moves: string[];
         position: GridPosition;
     }) => Promise<'party' | 'storage' | null>;
+
+    /** Rank/held-item recruit modifiers (docs 03/04) — set by the scene. */
+    recruitMods: RecruitModifiers = {};
 
     // Reinforcement spawning context
     private spawnerScene?: Scene;
@@ -1236,7 +1240,12 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
-        const chance = wildRecruitChance(bst, this.playerAdapter.stats.level, candidate.level);
+        const chance = wildRecruitChance(
+            bst,
+            this.playerAdapter.stats.level,
+            candidate.level,
+            this.recruitMods,
+        );
         if (Math.random() >= chance) return;
 
         this.addMessage(`Woah! ${candidate.species} wants to join your team!`);

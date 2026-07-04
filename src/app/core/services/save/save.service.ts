@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
+import type { Mission } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
+import type {
+    PmdMissionDoc,
+    PmdMissionStatus,
+    PmdProfile,
+    PmdRosterEntry,
+} from '../database/database.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import type { RankTier } from '../../../shared/config/rank.config';
 import { nextPartySlot } from './party-slots';
 
 const PROFILE_ID = 'main';
@@ -203,6 +211,72 @@ export class SaveService {
         for (const entry of entries.filter(e => e.qty > 0)) {
             await collections.pmdBag.insert({ itemId: entry.itemId, qty: entry.qty });
         }
+    }
+
+    // ─── missions (doc 05) ───
+
+    async getMissions(): Promise<PmdMissionDoc[]> {
+        const collections = await this.db.collections();
+        const docs = await collections.pmdMissions.find().exec();
+        return docs.map(d => d.toJSON() as PmdMissionDoc);
+    }
+
+    /** Accept a mission from the board; cap 8 active (doc 05 §1). */
+    async acceptMission(
+        mission: Mission,
+    ): Promise<'accepted' | 'full' | 'duplicate'> {
+        const collections = await this.db.collections();
+        const missions = await this.getMissions();
+        if (missions.some(m => m.id === mission.id)) return 'duplicate';
+        const active = missions.filter(m => m.status !== 'claimed');
+        if (active.length >= 8) return 'full';
+        await collections.pmdMissions.insert({
+            id: mission.id,
+            boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
+            missionJson: mission as unknown as Record<string, unknown>,
+            status: 'accepted',
+            progress: {},
+            acceptedAt: new Date().toISOString(),
+        });
+        return 'accepted';
+    }
+
+    async abandonMission(id: string): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdMissions.findOne(id).exec();
+        if (doc && doc.status !== 'claimed') await doc.remove();
+    }
+
+    async updateMissionProgress(id: string, patch: Record<string, boolean>): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdMissions.findOne(id).exec();
+        if (!doc || doc.status === 'claimed') return;
+        await doc.incrementalPatch({ progress: { ...doc.progress, ...patch } });
+    }
+
+    async setMissionStatus(id: string, status: PmdMissionStatus): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdMissions.findOne(id).exec();
+        if (doc) await doc.incrementalPatch({ status });
+    }
+
+    // ─── rank points (doc 04) ───
+
+    /**
+     * Award RP and apply crossed-tier money rewards. Rank-ups only ever
+     * happen through here — and this is only called from hub flows.
+     */
+    async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankTier[] }> {
+        const profile = await this.getProfile();
+        const oldRp = profile.rankPoints;
+        const newRp = oldRp + Math.max(0, amount);
+        const crossed = tiersCrossed(oldRp, newRp);
+        const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
+        await this.updateProfile({
+            rankPoints: newRp,
+            money: profile.money + rewardMoney,
+        });
+        return { oldRp, newRp, crossed };
     }
 
     // ─── money ───

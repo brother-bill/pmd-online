@@ -35,7 +35,9 @@ import {
     getDefaultMoveset,
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EntityStats, GridPosition } from '../../../shared/lib/dungeon/turn-system';
-import { bossRecruitChance } from '../../../shared/lib/dungeon/progression';
+import { bossRecruitChance, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import type { Mission } from '@singularity/pmd-contracts';
+import type { PmdMissionDoc } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
@@ -84,6 +86,10 @@ export class DungeonScene extends BaseScene {
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
 
     private bossArena?: BossArena;
+    /** Accepted missions targeting the active dungeon (doc 05). */
+    private activeMissions: { doc: PmdMissionDoc; mission: Mission }[] = [];
+    /** Mission-client sprites to destroy on floor teardown, by mission id. */
+    private missionClientSprites = new Map<string, { destroy(): void }>();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: { stats: EntityStats; moves: string[] };
 
@@ -355,6 +361,24 @@ export class DungeonScene extends BaseScene {
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
 
+        // Rank recruit bonus (doc 04) applies to wild rolls this run
+        try {
+            const profile = await this.saveService.getProfile();
+            this.turnEngine.recruitMods = {
+                rankBonus: rankForRp(profile.rankPoints).recruitBonus,
+            };
+        } catch {
+            /* fresh profile */
+        }
+
+        // Mission objectives on this floor (doc 05 §1)
+        if (runActive && !bossFloor) {
+            if (freshEntry) {
+                await this.loadActiveMissions();
+            }
+            await this.spawnMissionObjectives();
+        }
+
         // Boss floors open with the scripted interaction (doc 03 §1)
         if (bossFloor) {
             await this.showBossIntro();
@@ -446,6 +470,10 @@ export class DungeonScene extends BaseScene {
                 void this.progress.markCleared(def.index, def.id);
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 void this.saveService.earnMoney(50 + this.run.dl() * 25);
+                if (!revisit) {
+                    // First clear grants a little RP (doc 04) — ceremony in the hub
+                    void this.saveService.awardRp(firstClearRp(this.run.dl()));
+                }
                 if (revisit) {
                     await this.maybeRecruitBoss(def);
                 }
@@ -459,12 +487,59 @@ export class DungeonScene extends BaseScene {
                     }))
                     .filter(entry => entry.qty > 0);
             }
+            // find-item missions complete on ANY exit except a collapse (doc 05 §1)
+            if (endReason !== 'defeat') {
+                for (const { doc, mission } of this.activeMissions) {
+                    if (mission.type === 'find-item' && doc.status === 'accepted') {
+                        void (async () => {
+                            const fresh = (await this.saveService.getMissions()).find(
+                                m => m.id === mission.id,
+                            );
+                            if (fresh?.progress['found']) {
+                                await this.saveService.setMissionStatus(mission.id, 'completed');
+                            }
+                        })();
+                    }
+                }
+            }
+            this.activeMissions = [];
+            for (const sprite of this.missionClientSprites.values()) sprite.destroy();
+            this.missionClientSprites.clear();
             void this.saveService.setBag(inventory);
             // Checkpoint sync (doc 09 §2) — validated no-op until login lands
             void this.syncService.pushSnapshot();
             this.run.endRun();
             this.cleanupTurnSystem();
             this.changeScene();
+        });
+
+        // Mission objective events (doc 05 §1)
+        EventBus.on(AppEvents.ENTITY_DEFEATED, data => {
+            if (!data.entityId.startsWith('outlaw-')) return;
+            const missionId = data.entityId.slice('outlaw-'.length);
+            this.dungeonTurnStore.addMessage('The outlaw was defeated! Mission complete!');
+            void this.saveService.updateMissionProgress(missionId, { defeated: true });
+            void this.saveService.setMissionStatus(missionId, 'completed');
+        });
+
+        EventBus.on(AppEvents.MISSION_CLIENT_REACHED, data => {
+            if (!data.satisfied) return;
+            this.missionClientSprites.get(data.missionId)?.destroy();
+            this.missionClientSprites.delete(data.missionId);
+            this.dungeonTurnStore.addMessage('Mission complete! Claim your reward at the bulletin board.');
+            void this.saveService.updateMissionProgress(data.missionId, { reached: true });
+            void this.saveService.setMissionStatus(data.missionId, 'completed');
+        });
+
+        EventBus.on(AppEvents.ITEM_PICKED_UP, data => {
+            for (const { mission } of this.activeMissions) {
+                if (mission.type === 'find-item' && mission.target === data.itemKey) {
+                    this.dungeonTurnStore.addMessage(
+                        'That looks like the requested item! Bring it out of the dungeon.',
+                    );
+                    void this.saveService.updateMissionProgress(mission.id, { found: true });
+                }
+            }
         });
 
         EventBus.on(AppEvents.LEADER_CHANGED, async data => {
@@ -849,7 +924,9 @@ export class DungeonScene extends BaseScene {
     private async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
         if (await this.saveService.hasBossRecruit(def.boss.species)) return;
-        if (Math.random() >= bossRecruitChance()) return;
+        const profile = await this.saveService.getProfile();
+        const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus };
+        if (Math.random() >= bossRecruitChance(mods)) return;
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
@@ -878,6 +955,135 @@ export class DungeonScene extends BaseScene {
         if (moneyLost > 0) {
             await this.saveService.updateProfile({ money: profile.money - moneyLost });
         }
+    }
+
+    /** Load accepted missions that target the active dungeon. */
+    private async loadActiveMissions(): Promise<void> {
+        const def = this.run.dungeon();
+        this.activeMissions = [];
+        if (!def) return;
+        const docs = await this.saveService.getMissions();
+        for (const doc of docs) {
+            if (doc.status !== 'accepted') continue;
+            const mission = doc.missionJson as unknown as Mission;
+            if (mission.dungeonId === def.id) {
+                this.activeMissions.push({ doc, mission });
+            }
+        }
+    }
+
+    /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
+    private async spawnMissionObjectives(): Promise<void> {
+        const floor = this.dungeonTurnStore.floorNumber();
+        for (const { mission } of this.activeMissions) {
+            if (mission.targetFloor !== floor) continue;
+
+            if (mission.type === 'defeat-outlaw' && mission.target) {
+                await this.spawnOutlaw(mission);
+            } else if (
+                (mission.type === 'rescue' || mission.type === 'escort') &&
+                mission.target
+            ) {
+                await this.spawnMissionClient(mission, 'rescue', mission.target);
+            } else if (mission.type === 'deliver-item' && mission.target) {
+                await this.spawnMissionClient(mission, 'deliver', mission.client, mission.target);
+            } else if (mission.type === 'find-item' && mission.target) {
+                const pos = this.findFreeMissionTile();
+                if (pos) {
+                    this.dungeonState.setItemAt(pos.x, pos.y, mission.target);
+                    this.itemManager?.clear();
+                    this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                }
+            }
+        }
+    }
+
+    private async spawnOutlaw(mission: Mission): Promise<void> {
+        if (!this.entityGrid || !mission.target) return;
+        const pos = this.findFreeMissionTile();
+        if (!pos) return;
+        const sprite = getPMDSpriteInfo(mission.target);
+        const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, mission.target);
+        if (!manager) return;
+
+        // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
+        const level = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + 3;
+        const stats = createEntityStats(mission.target, level);
+        stats.atk = Math.round(stats.atk * 1.1);
+        stats.def = Math.round(stats.def * 1.1);
+        const moves = await getDefaultMoveset(mission.target, level);
+
+        const driver = new PMDAnimationDriver(this, manager);
+        const outlaw = new EnemyEntity(
+            `outlaw-${mission.id}`,
+            mission.target,
+            sprite.spriteId,
+            pos,
+            this,
+            driver,
+            stats,
+            moves,
+        );
+        this.entityGrid.add(outlaw);
+        this.enemies.push(outlaw);
+        this.turnEngine?.setEnemies(this.enemies);
+        this.dungeonTurnStore.addMessage(`A menacing presence lurks on this floor... (WANTED: ${mission.target})`);
+    }
+
+    private async spawnMissionClient(
+        mission: Mission,
+        kind: 'rescue' | 'deliver',
+        species: string,
+        wants?: string,
+    ): Promise<void> {
+        const pos = this.findFreeMissionTile();
+        if (!pos) return;
+        this.dungeonState.setMissionClient(pos.x, pos.y, {
+            missionId: mission.id,
+            species,
+            kind,
+            wants,
+        });
+        try {
+            const sprite = getPMDSpriteInfo(species);
+            const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
+            if (manager) {
+                const driver = new PMDAnimationDriver(this, manager);
+                const TILE = DungeonConfig.TILE.TILE_SIZE;
+                const sprites = driver.initSprites((pos.x + 0.5) * TILE, (pos.y + 0.5) * TILE);
+                driver.ensureAnimations();
+                driver.setIdle('down');
+                this.missionClientSprites.set(mission.id, {
+                    destroy: () => {
+                        sprites.sprite.destroy();
+                        sprites.shadow.destroy();
+                    },
+                });
+            }
+        } catch {
+            /* tile state alone still completes the mission */
+        }
+    }
+
+    /** Random walkable, unoccupied, feature-free tile away from the player. */
+    private findFreeMissionTile(): GridPosition | null {
+        const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
+            .list_tiles;
+        const playerPos = this.playerAdapter?.position ?? { x: 0, y: 0 };
+        for (let attempt = 0; attempt < 200; attempt++) {
+            const x = Math.floor(Math.random() * tiles.length);
+            const y = Math.floor(Math.random() * tiles[0].length);
+            const tile = tiles[x]?.[y];
+            if (!tile || tile.terrain_flags.terrain_type === 0) continue;
+            if (Math.abs(x - playerPos.x) + Math.abs(y - playerPos.y) < 8) continue;
+            if (this.entityGrid?.getAt({ x, y })) continue;
+            const state = this.dungeonState.getTileStateAt(x, y);
+            if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
+                continue;
+            }
+            return { x, y };
+        }
+        return null;
     }
 
     /** Auto-save checkpoint (doc 09 §1): party level/xp/moves back to the roster. */
@@ -1099,6 +1305,8 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
         EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);
         EventBus.removeAllListeners(AppEvents.LEADER_CHANGED);
+        EventBus.removeAllListeners(AppEvents.ENTITY_DEFEATED);
+        EventBus.removeAllListeners(AppEvents.MISSION_CLIENT_REACHED);
         // Free textures for current map (optional)
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }

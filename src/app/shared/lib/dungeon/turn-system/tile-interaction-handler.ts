@@ -68,6 +68,44 @@ export class TileInteractionHandler {
             return { type: 'item', itemKey };
         }
 
+        // Priority 2.5: Mission client (rescue/deliver — doc 05)
+        if (tileState.hasMissionClient) {
+            const client = tileState.hasMissionClient;
+            if (client.kind === 'rescue') {
+                context.addMessage(`You found ${client.species}! They were whisked to safety!`);
+                this.dungeonState.clearMissionClient(pos.x, pos.y);
+                EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                    missionId: client.missionId,
+                    kind: 'rescue',
+                    satisfied: true,
+                });
+            } else {
+                const wanted = client.wants ?? '';
+                const hasItem = this.store.inventory().some(i => i.itemKey === wanted && i.count > 0);
+                if (hasItem) {
+                    this.store.removeFromInventory(wanted, 1);
+                    context.addMessage(
+                        `${client.species}: "That's exactly what I needed! Thank you!"`,
+                    );
+                    this.dungeonState.clearMissionClient(pos.x, pos.y);
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'deliver',
+                        satisfied: true,
+                    });
+                } else {
+                    context.addMessage(
+                        `${client.species}: "Do you have my ${wanted}? I'll wait right here."`,
+                    );
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'deliver',
+                        satisfied: false,
+                    });
+                }
+            }
+        }
+
         // Priority 3: Trap
         if (tileState.hasTrap && !tileState.hasTrap.revealed) {
             const trapType = this.dungeonState.revealTrap(pos.x, pos.y);

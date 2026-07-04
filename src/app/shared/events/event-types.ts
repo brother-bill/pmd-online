@@ -16,10 +16,16 @@ export const AppEvents = {
     BELLY_EMPTY: 'belly-empty',
     RETURN_TO_HUB: 'return-to-hub',
     LEADER_CHANGED: 'leader-changed',
+    MISSION_CLIENT_REACHED: 'mission-client-reached',
 } as const;
 
 export interface EventMap {
     [AppEvents.LEADER_CHANGED]: { rosterId: string; speciesName: string; pokemonId: string };
+    [AppEvents.MISSION_CLIENT_REACHED]: {
+        missionId: string;
+        kind: 'rescue' | 'deliver';
+        satisfied: boolean;
+    };
     [AppEvents.DUNGEON_GENERATED]: { dungeon: DungeonGenerationResult };
     [AppEvents.DUNGEON_CHANGED]: { mapName: string };
     [AppEvents.POKEMON_CHANGED]: { pokemonId: string; variantId: string };

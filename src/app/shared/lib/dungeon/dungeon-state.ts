@@ -14,6 +14,14 @@ export interface TileState {
         trapType: string;
         revealed: boolean;
     };
+    /** Mission client standing on this tile (doc 05 rescue/deliver). */
+    hasMissionClient?: {
+        missionId: string;
+        species: string;
+        kind: 'rescue' | 'deliver';
+        /** Item key the client wants (deliver missions). */
+        wants?: string;
+    };
     // Add other tile features as needed
 }
 interface ItemTypeTest {
@@ -77,6 +85,33 @@ export class DungeonStateManager {
     private getRandomItemKey(): string {
         const items = ['oran_berry', 'wonder_orb', 'apple_red', 'sitrus_berry'];
         return items[Math.floor(Math.random() * items.length)];
+    }
+
+    /** Guarantee a mission item on a tile (doc 05 find-item). */
+    setItemAt(x: number, y: number, itemKey: string): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasItem = { itemKey, count: 1, pickedUp: false };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /** Place a rescue/deliver mission client (doc 05 §1). */
+    setMissionClient(
+        x: number,
+        y: number,
+        client: { missionId: string; species: string; kind: 'rescue' | 'deliver'; wants?: string },
+    ): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasMissionClient = client;
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    clearMissionClient(x: number, y: number): void {
+        const state = this.tileStates.get(`${x},${y}`);
+        if (state) state.hasMissionClient = undefined;
     }
 
     getTileStateAt(x: number, y: number): TileState | undefined {
