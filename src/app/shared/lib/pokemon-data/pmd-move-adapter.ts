@@ -1,11 +1,8 @@
-import { Dex } from '@pkmn/dex';
-import { Generations } from '@pkmn/data';
 import type { Move, TypeName } from '@pkmn/data';
 
 import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
-
-const gens = new Generations(Dex);
+import { pmdGenerations as gens } from './pmd-generations';
 
 /** The default fallback move when a move isn't found */
 const TACKLE_DEFAULTS: Pick<

@@ -6,6 +6,7 @@ import {
     pmdGenerations,
 } from '../../pokemon-data';
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
+import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { RangeResolver } from './range-resolver';
 
@@ -169,10 +170,21 @@ export class CombatResolver {
 
         // Pick a random roll from the 16 damage rolls
         const rollIndex = Math.floor(Math.random() * damageResult.damageRolls.length);
-        const damage = Math.max(1, damageResult.damageRolls[rollIndex]);
+        const rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
+
+        // Enemy tuning layer (balance.config.ts): enemy → player/ally hits only
+        const attackerIsEnemy = !attacker.isPlayer && !attacker.isAlly;
+        const targetIsPlayerSide = target.isPlayer || target.isAlly;
+        const damage =
+            attackerIsEnemy && targetIsPlayerSide
+                ? applyEnemyDamageTuning(rawDamage, {
+                      range: move?.range ?? 'front-1',
+                      isBoss: attacker.isBoss,
+                  })
+                : rawDamage;
 
         console.debug(
-            `[Combat]   ${moveName} → ${target.speciesName}: dmg=${damage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
+            `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${damage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
         );
 
         // Generate effectiveness messages
@@ -204,6 +216,17 @@ export class CombatResolver {
         messages.push(
             `${target.speciesName} took ${damage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
         );
+
+        context.addDamageTrace?.({
+            attacker: attacker.speciesName,
+            target: target.speciesName,
+            moveName,
+            rawDamage,
+            tunedDamage: damage,
+            targetHpAfter: Math.max(0, target.stats.hp),
+            targetMaxHp: target.stats.maxHp,
+            turn: context.getTurnNumber(),
+        });
 
         // Emit damage event
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {

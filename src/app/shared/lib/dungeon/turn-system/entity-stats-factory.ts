@@ -1,11 +1,7 @@
-import { Dex } from '@pkmn/dex';
-import { Generations } from '@pkmn/data';
 import type { StatID } from '@pkmn/data';
 
-import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
+import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES, pmdGenerations as gens } from '../../pokemon-data';
 import type { EntityStats } from './entity-types';
-
-const gens = new Generations(Dex);
 
 /**
  * Create real EntityStats for a Pokemon species at a given level.

@@ -1,0 +1,78 @@
+import type { PMDMoveRange } from '../lib/pokemon-data';
+
+/**
+ * Global difficulty tuning layer (design doc 01-difficulty-and-balance.md).
+ *
+ * Applied AFTER `@smogon/calc` damage, only to enemy → player/ally hits.
+ * Player damage is untouched. All knobs live here so tuning is data-only —
+ * changing a value must never require another code edit.
+ */
+export const BALANCE = {
+    /** Applied to all enemy outgoing damage vs player/allies. */
+    enemyDamageScalar: 0.65,
+    /**
+     * Extra multiplier when the attacking move's PMD range is beyond melee
+     * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
+     */
+    enemyRangedPenalty: 0.75,
+    /**
+     * Enemies may not use moves above this base power until the given
+     * dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
+     */
+    enemyMoveBpCapByDL: [
+        { maxDL: 10, bpCap: 40 },
+        { maxDL: 25, bpCap: 60 },
+        { maxDL: 50, bpCap: 80 },
+        { maxDL: 100, bpCap: Infinity },
+    ],
+    /** Boss multipliers (design doc 03) */
+    bossHpMultiplier: 3.0,
+    /** Bosses hit harder than mobs but are still scaled below raw calc. */
+    bossDamageScalar: 0.85,
+    /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
+    minPlayerHpAfterFullHit: 0,
+} as const;
+
+/** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
+const MELEE_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
+    'front-1',
+    'around-1',
+    'self',
+]);
+
+export function isMeleeRange(range: PMDMoveRange): boolean {
+    return MELEE_RANGES.has(range);
+}
+
+export interface EnemyDamageTuningContext {
+    /** Resolved PMD range of the attacking move. */
+    range: PMDMoveRange;
+    /** True when the attacker is a boss (uses bossDamageScalar instead). */
+    isBoss?: boolean;
+}
+
+/**
+ * Scale a raw calc damage roll for an enemy → player/ally hit.
+ * Pure function: floor after multiplying, but never below 1 for a real hit.
+ */
+export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContext): number {
+    if (raw <= 0) return raw;
+    let damage = raw * (ctx.isBoss ? BALANCE.bossDamageScalar : BALANCE.enemyDamageScalar);
+    if (!isMeleeRange(ctx.range)) {
+        damage *= BALANCE.enemyRangedPenalty;
+    }
+    return Math.max(1, Math.floor(damage));
+}
+
+/** Base-power cap for enemy AI move selection at a given dungeon level. */
+export function getEnemyBpCap(dungeonLevel: number): number {
+    for (const entry of BALANCE.enemyMoveBpCapByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.bpCap;
+    }
+    return Infinity;
+}
+
+/** Whether an enemy may select a move of this base power at this dungeon level. */
+export function isMoveBpAllowedForEnemy(basePower: number, dungeonLevel: number): boolean {
+    return basePower <= getEnemyBpCap(dungeonLevel);
+}

@@ -1,12 +1,9 @@
-import { Dex } from '@pkmn/dex';
-import { Generations } from '@pkmn/data';
 import type { TypeName } from '@pkmn/data';
 import { calculate, Pokemon, Move, Field } from '@smogon/calc';
 
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
-
-const gens = new Generations(Dex);
+import { pmdGenerations as gens } from './pmd-generations';
 
 /**
  * Calculate PMD-style damage using @smogon/calc as the base engine.

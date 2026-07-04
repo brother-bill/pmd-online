@@ -45,6 +45,8 @@ export interface DungeonEntity {
     moves: string[];
     isPlayer: boolean;
     isAlly: boolean;
+    /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
+    isBoss?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -74,6 +76,24 @@ export interface TurnEngineContext {
     isRunning?(): boolean;
     /** Get the room index for a tile (0xFF = hallway, other = room id) */
     getRoomIndex?(pos: GridPosition): number;
+    /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
+    getDungeonLevel?(): number;
+    /** Dev-only: record a per-hit damage trace for the tuning overlay. */
+    addDamageTrace?(trace: DamageTrace): void;
+}
+
+/** One resolved hit, before/after the enemy tuning layer (doc 01 tuning workflow). */
+export interface DamageTrace {
+    attacker: string;
+    target: string;
+    moveName: string;
+    /** Raw @smogon/calc roll before the tuning layer. */
+    rawDamage: number;
+    /** Damage actually applied after scalar/ranged penalty (equals raw for player hits). */
+    tunedDamage: number;
+    targetHpAfter: number;
+    targetMaxHp: number;
+    turn: number;
 }
 
 export interface MoveSlotSnapshot {
