@@ -38,6 +38,8 @@ import type { EntityStats } from '../../../shared/lib/dungeon/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
+import { SaveService } from '../../services/save/save.service';
+import type { PmdRosterEntry } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -68,6 +70,10 @@ export class DungeonScene extends BaseScene {
     private readonly dungeonActionService = inject(DungeonActionService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
+    private readonly saveService = inject(SaveService);
+
+    /** The saved roster leader driving species/level/xp/moves this run. */
+    private leaderEntry?: PmdRosterEntry;
 
     private bossArena?: BossArena;
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
@@ -89,6 +95,16 @@ export class DungeonScene extends BaseScene {
     override async onPreload() {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+
+        // The saved leader decides which sprite/species the player runs as
+        try {
+            this.leaderEntry = await this.saveService.getLeader();
+            if (this.leaderEntry) {
+                this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
+            }
+        } catch {
+            /* fresh install without a roster — keep the debug default */
+        }
 
         // 1) queue items/objects first
         this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
@@ -148,11 +164,14 @@ export class DungeonScene extends BaseScene {
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
         let activeManager = this.pokemonManagers.get(this.currentPokemonId);
         if (!activeManager) {
-            const initial = availablePokemon.find(p => p.id === this.currentPokemonId)!;
+            const leaderName =
+                this.leaderEntry?.species ??
+                availablePokemon.find(p => p.id === this.currentPokemonId)?.name ??
+                'Bulbasaur';
             activeManager = await this.pokemonLoader.loadPokemon(
                 this,
                 this.currentPokemonId,
-                initial.name,
+                leaderName,
             );
             if (!activeManager) return;
             this.pokemonManagers.set(this.currentPokemonId, activeManager);
@@ -214,11 +233,14 @@ export class DungeonScene extends BaseScene {
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
         this.playerAdapter = new PlayerEntityAdapter(
             this.player,
-            pokemonCfg?.name ?? 'Unknown',
+            this.leaderEntry?.species ?? pokemonCfg?.name ?? 'Unknown',
             this.currentPokemonId,
-            5,
+            this.leaderEntry?.level ?? 5,
             this.dungeonActionService,
         );
+        if (this.leaderEntry && this.leaderEntry.xp > 0) {
+            this.playerAdapter.stats.xp = this.leaderEntry.xp;
+        }
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -228,6 +250,9 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
             this.carryOver = undefined;
+        } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
+            this.playerAdapter.moves = [...this.leaderEntry.moves];
+            this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
         } else {
             await this.playerAdapter.initMoves();
         }
@@ -373,6 +398,7 @@ export class DungeonScene extends BaseScene {
         });
 
         EventBus.on(AppEvents.RETURN_TO_HUB, () => {
+            void this.persistLeader();
             const def = this.run.dungeon();
             if (def && this.dungeonTurnStore.endReason() === 'clear') {
                 // First clear unlocks the next dungeon in the chain
@@ -663,8 +689,19 @@ export class DungeonScene extends BaseScene {
         };
     }
 
+    /** Auto-save checkpoint (doc 09 §1): leader level/xp/moves back to the roster. */
+    private async persistLeader(): Promise<void> {
+        if (!this.leaderEntry || !this.playerAdapter) return;
+        await this.saveService.updateRosterEntry(this.leaderEntry.id, {
+            level: this.playerAdapter.stats.level,
+            xp: this.playerAdapter.stats.xp ?? 0,
+            moves: [...this.playerAdapter.moves],
+        });
+    }
+
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        void this.persistLeader();
         this.captureCarryOver();
         // Clean up turn system
         this.cleanupTurnSystem();

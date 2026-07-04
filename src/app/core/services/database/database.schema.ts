@@ -1,3 +1,109 @@
+/** Player profile singleton (doc 09 §1): quiz result, currencies, story flags. */
+export const pmdProfileSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        teamName: {
+            type: 'string',
+        },
+        quizCompletedAt: {
+            type: ['string', 'null'],
+        },
+        quizNature: {
+            type: ['string', 'null'],
+        },
+        money: {
+            type: 'number',
+        },
+        rankPoints: {
+            type: 'number',
+        },
+        storyFlags: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'teamName', 'money', 'rankPoints', 'storyFlags', 'updatedAt'],
+};
+
+/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1-2 = party, -1 = storage. */
+export const pmdRosterSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 64,
+        },
+        species: {
+            type: 'string',
+        },
+        dexNo: {
+            type: 'number',
+        },
+        level: {
+            type: 'number',
+        },
+        xp: {
+            type: 'number',
+        },
+        moves: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        heldItem: {
+            type: ['string', 'null'],
+        },
+        partySlot: {
+            type: 'number',
+        },
+        isBossRecruit: {
+            type: 'boolean',
+        },
+        recruitedAt: {
+            type: 'string',
+        },
+    },
+    required: [
+        'id',
+        'species',
+        'dexNo',
+        'level',
+        'xp',
+        'moves',
+        'partySlot',
+        'isBossRecruit',
+        'recruitedAt',
+    ],
+};
+
+/** Bag inventory entries (doc 09 §1). */
+export const pmdBagSchema = {
+    version: 0,
+    primaryKey: 'itemId',
+    type: 'object',
+    properties: {
+        itemId: {
+            type: 'string',
+            maxLength: 64,
+        },
+        qty: {
+            type: 'number',
+        },
+    },
+    required: ['itemId', 'qty'],
+};
+
 /** Main-quest unlock chain (doc 02): single doc, linear progression. */
 export const pmdProgressSchema = {
     version: 0,

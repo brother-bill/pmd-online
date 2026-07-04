@@ -5,6 +5,7 @@ import { HubWorldScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../services/database/database.service';
+import { SaveService } from '../../services/save/save.service';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { QUIZ_CONFIG } from './game-config';
 import { AssetService } from '../../services/asset.service';
@@ -13,6 +14,7 @@ export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly trans = inject(TranslationService);
     private readonly databaseService = inject(DatabaseService);
+    private readonly saveService = inject(SaveService);
     private readonly assetService = inject(AssetService);
 
     private currentQuestionIndex = 0;
@@ -133,6 +135,10 @@ export class PersonalityQuizScene extends BaseScene {
             'result',
             Object.keys(QUIZ_CONFIG.nature_to_pokemon).indexOf(dominantNature),
         );
+
+        // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
+        // retakes add a starter without resetting quizCompletedAt
+        await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
 
         await this.changeScene();
     }
