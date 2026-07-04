@@ -10,6 +10,31 @@ import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 
 const MAX_ENEMIES_PER_FLOOR = 4;
 
+export interface SpawnOptions {
+    /** Inclusive enemy level range (doc 02 §3: DL−2..DL+2 across floors). */
+    levelMin: number;
+    levelMax: number;
+}
+
+/** Weighted roulette when pool entries carry a `weight`; uniform otherwise. */
+function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
+    if (pool.length === 0) return undefined;
+    const weights = pool.map(p => Math.max(1, (p as { weight?: number }).weight ?? 1));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+        roll -= weights[i];
+        if (roll <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+}
+
+function rollLevel(options?: SpawnOptions): number {
+    if (!options) return 2 + Math.floor(Math.random() * 5); // legacy debug range 2-6
+    const span = options.levelMax - options.levelMin + 1;
+    return options.levelMin + Math.floor(Math.random() * span);
+}
+
 export class EnemySpawner {
     static getMonsterSpawnLocations(listTiles: Tile[][]): GridPosition[] {
         const locations: GridPosition[] = [];
@@ -29,6 +54,7 @@ export class EnemySpawner {
         entityGrid: EntityGrid,
         pokemonLoader: PokemonLoaderService,
         enemyPool: PokemonConfig[],
+        options?: SpawnOptions,
     ): Promise<EnemyEntity[]> {
         const spawnLocations = this.getMonsterSpawnLocations(listTiles);
 
@@ -40,9 +66,9 @@ export class EnemySpawner {
         const spawnTasks = selectedLocations
             .filter(pos => !entityGrid.getAt(pos))
             .map((pos, i) => {
-                const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+                const species = pickSpecies(enemyPool);
                 if (!species) return null;
-                const level = 2 + Math.floor(Math.random() * 5); // Level 2-6
+                const level = rollLevel(options);
                 return { pos, species, level, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -104,8 +130,9 @@ export class EnemySpawner {
         enemyPool: PokemonConfig[],
         playerPos: GridPosition,
         existingEnemyCount: number,
+        options?: SpawnOptions,
     ): Promise<EnemyEntity | null> {
-        const species = enemyPool[Math.floor(Math.random() * enemyPool.length)];
+        const species = pickSpecies(enemyPool);
         if (!species) return null;
 
         // Find a walkable tile far from the player (>10 tiles)
@@ -132,7 +159,7 @@ export class EnemySpawner {
                 const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name);
                 if (!manager) continue;
 
-                const level = 2 + Math.floor(Math.random() * 5);
+                const level = rollLevel(options);
                 const stats = createEntityStats(species.name, level);
                 const moves = await getDefaultMoveset(species.name, level);
 

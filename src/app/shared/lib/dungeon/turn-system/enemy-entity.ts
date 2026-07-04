@@ -31,6 +31,8 @@ export class EnemyEntity implements DungeonEntity {
     stats: EntityStats;
     moves: string[];
     statuses?: EntityStatus[];
+    /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
+    isBoss = false;
 
     /** AI memory: last known player position */
     lastKnownPlayerPos?: GridPosition;

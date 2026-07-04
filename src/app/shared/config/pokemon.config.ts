@@ -1,10 +1,14 @@
-import { Dex } from '@pkmn/dex';
-import { Generations } from '@pkmn/data';
+import { pmdGenerations } from '../lib/pokemon-data/pmd-generations';
 
 // Available Pokemon configuration
 export interface PokemonConfig {
     id: string;
     name: string;
+}
+
+/** Spawn-pool entry with a relative roll weight (doc 02 §5). */
+export interface WeightedPokemonConfig extends PokemonConfig {
+    weight: number;
 }
 
 // todo-bt important
@@ -526,8 +530,7 @@ const mostPokemon: PokemonConfig[] = [
 ];
 
 // Gen V+ (494-1025) - names resolved from @pkmn/data
-const _gens = new Generations(Dex);
-const _gen9 = _gens.get(9);
+const _gen9 = pmdGenerations.get(9);
 const _numToName = new Map<number, string>();
 for (const species of _gen9.species) {
     _numToName.set(species.num, species.name);

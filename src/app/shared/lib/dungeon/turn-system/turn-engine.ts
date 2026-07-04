@@ -34,6 +34,7 @@ import { EventBus, AppEvents } from '../../../events';
 import type { WeatherType } from './dungeon-turn.store';
 import { CombatResolver } from './combat-resolver';
 import { EnemySpawner } from './enemy-spawner';
+import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
@@ -74,11 +75,15 @@ export class TurnEngine implements TurnEngineContext {
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
 
+    /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
+    private annihilationVictory = false;
+
     // Reinforcement spawning context
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
     private spawnerLoader?: PokemonLoaderService;
     private spawnerPool?: PokemonConfig[];
+    private spawnerOptions?: SpawnOptions;
 
     constructor(
         private readonly store: DungeonTurnStore,
@@ -98,11 +103,13 @@ export class TurnEngine implements TurnEngineContext {
         listTiles: Tile[][],
         pokemonLoader: PokemonLoaderService,
         enemyPool: PokemonConfig[],
+        options?: SpawnOptions,
     ): void {
         this.spawnerScene = scene;
         this.spawnerTiles = listTiles;
         this.spawnerLoader = pokemonLoader;
         this.spawnerPool = enemyPool;
+        this.spawnerOptions = options;
     }
 
     setEnemies(enemies: DungeonEntity[]): void {
@@ -514,6 +521,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.spawnerPool,
                 this.playerAdapter.position,
                 this.enemies.length,
+                this.spawnerOptions,
             );
 
             if (newEnemy) {
@@ -866,6 +874,12 @@ export class TurnEngine implements TurnEngineContext {
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         entity.destroy();
+
+        if (this.annihilationVictory && this.running && this.enemies.length === 0) {
+            this.addMessage('Victory! The dungeon has been conquered!');
+            this.store.setEndReason('clear');
+            this.stop();
+        }
     }
 
     canEntityUseMove(entityId: string, moveName: string): boolean {
@@ -878,6 +892,10 @@ export class TurnEngine implements TurnEngineContext {
 
     setDungeonLevel(level: number): void {
         this.dungeonLevel = level;
+    }
+
+    setAnnihilationVictory(enabled: boolean): void {
+        this.annihilationVictory = enabled;
     }
 
     getDungeonLevel(): number {

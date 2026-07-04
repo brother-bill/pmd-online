@@ -30,9 +30,21 @@ import {
     EnemySpawner,
     TurnEngine,
     DungeonTurnStore,
+    EnemyEntity,
+    createEntityStats,
+    getDefaultMoveset,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system';
+import type { EntityStats } from '../../../shared/lib/dungeon/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { ProgressService } from '../../services/progress/progress.service';
+import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { firstValueFrom } from 'rxjs';
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -54,6 +66,12 @@ export class DungeonScene extends BaseScene {
     private particleLoader = inject(ParticleLoaderService);
     private readonly dungeonTurnStore = inject(DungeonTurnStore);
     private readonly dungeonActionService = inject(DungeonActionService);
+    private readonly run = inject(DungeonRunService);
+    private readonly progress = inject(ProgressService);
+
+    private bossArena?: BossArena;
+    /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
+    private carryOver?: { stats: EntityStats; moves: string[] };
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
@@ -69,6 +87,9 @@ export class DungeonScene extends BaseScene {
     }
 
     override async onPreload() {
+        // Active main-quest run drives the tileset (doc 02); fallback = debug map
+        this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+
         // 1) queue items/objects first
         this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
         this.itemManager.preloadItemTextures();
@@ -174,11 +195,19 @@ export class DungeonScene extends BaseScene {
         this.setupEventHandlers();
     }
 
-    private async initTurnSystem(_playerSpawnX: number, _playerSpawnY: number): Promise<void> {
+    private async initTurnSystem(
+        _playerSpawnX: number,
+        _playerSpawnY: number,
+        freshEntry = true,
+    ): Promise<void> {
         if (!this.player) return;
 
-        // Clear stale end-reason immediately so the defeat overlay doesn't flash
-        this.dungeonTurnStore.startDungeon();
+        // Only a fresh entry resets floor/belly/inventory — floor advances keep them
+        if (freshEntry) {
+            this.dungeonTurnStore.startDungeon();
+        }
+
+        const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
 
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
@@ -190,26 +219,37 @@ export class DungeonScene extends BaseScene {
             5,
             this.dungeonActionService,
         );
-        await this.playerAdapter.initMoves();
+        if (this.carryOver) {
+            // Carry stats/XP/moves across the floor rebuild; stages reset per floor
+            this.playerAdapter.stats = {
+                ...this.carryOver.stats,
+                statStages: { ...DEFAULT_PMD_STAT_STAGES },
+            };
+            this.playerAdapter.moves = [...this.carryOver.moves];
+            this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            this.carryOver = undefined;
+        } else {
+            await this.playerAdapter.initMoves();
+        }
         this.playerAdapter.wireEntityGrid(this.entityGrid);
         this.entityGrid.add(this.playerAdapter);
 
-        // Spawn enemies from f_monster flags
-        const steps = this.dungeonGenerationResult.generationSteps;
-        const lastStep = this.last(steps)!;
-        const enemyPool = availablePokemon.filter(
-            p => p.id !== '0000' && p.id !== this.currentPokemonId,
-        );
+        // Tiles: boss floors use the fixed arena, everything else the PIGO output
+        const tiles = bossFloor
+            ? this.bossArena!.tiles
+            : this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles;
 
-        this.enemies = await EnemySpawner.spawnEnemies(
-            this,
-            lastStep.dungeon_data.list_tiles,
-            this.entityGrid,
-            this.pokemonLoader,
-            enemyPool,
-        );
+        // Registry-driven pool + per-floor level; debug pool in free-roam mode
+        const runActive = this.run.isActive();
+        const enemyPool = runActive
+            ? this.run.buildEnemyPool()
+            : availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
+        const floorLevel = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber());
+        const spawnOptions = runActive
+            ? { levelMin: floorLevel, levelMax: floorLevel }
+            : undefined;
 
-        // Create and start the turn engine
+        // Create the turn engine before spawning so boss spawns can use it
         this.turnEngine = new TurnEngine(
             this.dungeonTurnStore,
             this.entityGrid,
@@ -217,16 +257,34 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter,
             this.dungeonState,
         );
+        if (runActive) {
+            this.turnEngine.setDungeonLevel(this.run.dl());
+        }
+
+        if (bossFloor) {
+            this.enemies = await this.spawnBosses();
+            this.turnEngine.setAnnihilationVictory(true);
+            // No reinforcements on a boss floor — spawner context not set
+        } else {
+            this.enemies = await EnemySpawner.spawnEnemies(
+                this,
+                tiles,
+                this.entityGrid,
+                this.pokemonLoader,
+                enemyPool,
+                spawnOptions,
+            );
+            this.turnEngine.setSpawnerContext(
+                this,
+                tiles,
+                this.pokemonLoader,
+                enemyPool,
+                spawnOptions,
+            );
+        }
         this.turnEngine.setEnemies(this.enemies);
-        this.turnEngine.setSpawnerContext(
-            this,
-            lastStep.dungeon_data.list_tiles,
-            this.pokemonLoader,
-            enemyPool,
-        );
 
         // Build terrain data for minimap (2D array of terrain_type)
-        const tiles = lastStep.dungeon_data.list_tiles;
         const terrainData: number[][] = [];
         for (let x = 0; x < tiles.length; x++) {
             terrainData[x] = [];
@@ -238,6 +296,11 @@ export class DungeonScene extends BaseScene {
 
         // Lock player input until turn engine grants it
         this.player.turnLocked = true;
+
+        // Boss floors open with the scripted interaction (doc 03 §1)
+        if (bossFloor) {
+            await this.showBossIntro();
+        }
 
         // Fire-and-forget: the turn loop runs until dungeon ends
         this.turnEngine.run();
@@ -297,10 +360,25 @@ export class DungeonScene extends BaseScene {
         });
 
         EventBus.on(AppEvents.FLOOR_ADVANCED, async () => {
-            await this.advanceFloor();
+            // Floor 5's stairs lead to the fixed boss arena (doc 03 §1)
+            if (
+                this.run.isActive() &&
+                !this.run.onBossFloor() &&
+                this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
+            ) {
+                await this.enterBossFloor();
+            } else {
+                await this.advanceFloor();
+            }
         });
 
         EventBus.on(AppEvents.RETURN_TO_HUB, () => {
+            const def = this.run.dungeon();
+            if (def && this.dungeonTurnStore.endReason() === 'clear') {
+                // First clear unlocks the next dungeon in the chain
+                void this.progress.markCleared(def.index, def.id);
+            }
+            this.run.endRun();
             this.cleanupTurnSystem();
             this.changeScene();
         });
@@ -576,8 +654,18 @@ export class DungeonScene extends BaseScene {
         return arr && arr.length ? arr[arr.length - 1] : undefined;
     }
 
+    /** Snapshot the player's stats/moves so floor rebuilds don't wipe progress. */
+    private captureCarryOver(): void {
+        if (!this.playerAdapter) return;
+        this.carryOver = {
+            stats: { ...this.playerAdapter.stats },
+            moves: [...this.playerAdapter.moves],
+        };
+    }
+
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        this.captureCarryOver();
         // Clean up turn system
         this.cleanupTurnSystem();
 
@@ -610,7 +698,122 @@ export class DungeonScene extends BaseScene {
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
 
         // Re-initialize turn system
-        await this.initTurnSystem(spawnX, spawnY);
+        await this.initTurnSystem(spawnX, spawnY, false);
+    }
+
+    /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
+    private async enterBossFloor(): Promise<void> {
+        const def = this.run.dungeon();
+        if (!def) return;
+
+        this.captureCarryOver();
+        this.run.enterBossFloor();
+        this.cleanupTurnSystem();
+
+        const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
+        this.player?.destroy();
+
+        // Fixed arena replaces PIGO generation for this floor
+        this.bossArena = buildBossArena(def.boss.count ?? 1);
+        if (this.dungeonRenderer) this.dungeonRenderer.destroy();
+        this.dungeonRenderer = new SimpleDungeonRenderer(
+            this,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            this.currentMapName,
+            this.dungeonLoader.atlasKey(this.currentMapName),
+        );
+        this.dungeonRenderer.renderTiles(this.bossArena.tiles);
+        this.dungeonState.processGenerationResult(this.bossArena.tiles);
+        this.itemManager?.clear();
+        this.objectManager?.clear();
+
+        this.dungeonTurnStore.advanceFloor();
+        this.dungeonTurnStore.resetForNewFloor();
+
+        const spawn = this.bossArena.playerSpawn;
+        const driver = new PMDAnimationDriver(this, activeMgr!);
+        this.player = new DungeonPlayer(
+            this,
+            spawn.x,
+            spawn.y,
+            this.dungeonRenderer.getDataManager(),
+            driver,
+        );
+        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+
+        await this.initTurnSystem(spawn.x, spawn.y, false);
+    }
+
+    /** Spawn the boss (or swarm) at the arena's north positions. */
+    private async spawnBosses(): Promise<EnemyEntity[]> {
+        const def = this.run.dungeon();
+        const arena = this.bossArena;
+        if (!def || !arena || !this.entityGrid) return [];
+
+        const level = this.run.bossLevel();
+        const isSwarm = (def.boss.count ?? 1) > 1;
+        // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls
+        const hpMultiplier = isSwarm ? 1 : BALANCE.bossHpMultiplier;
+        const sprite = getPMDSpriteInfo(def.boss.species);
+        const moves = await getDefaultMoveset(def.boss.species, level);
+
+        const bosses: EnemyEntity[] = [];
+        for (let i = 0; i < arena.bossSpawns.length; i++) {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                sprite.spriteId,
+                def.boss.species,
+            );
+            if (!manager) continue;
+
+            const stats = createEntityStats(def.boss.species, level);
+            stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
+            stats.hp = stats.maxHp;
+
+            const driver = new PMDAnimationDriver(this, manager);
+            const boss = new EnemyEntity(
+                `boss-${i}`,
+                def.boss.species,
+                sprite.spriteId,
+                { ...arena.bossSpawns[i] },
+                this,
+                driver,
+                stats,
+                [...moves],
+            );
+            boss.isBoss = true;
+            boss.direction = 'down';
+            this.entityGrid.add(boss);
+            bosses.push(boss);
+        }
+        return bosses;
+    }
+
+    /** 2–4 scripted dialogue boxes before the fight (doc 03 §1). */
+    private async showBossIntro(): Promise<void> {
+        const def = this.run.dungeon();
+        if (!def) return;
+
+        const count = def.boss.count ?? 1;
+        const lines =
+            count > 1
+                ? [
+                      `You've reached the heart of ${def.displayName}...`,
+                      `${def.boss.species}: "This is OUR territory!"`,
+                      `${count} ${def.boss.species} block your way!`,
+                  ]
+                : [
+                      `A mighty presence fills ${def.displayName}...`,
+                      `${def.boss.species} looms before you!`,
+                      `${def.boss.species}'s eyes lock onto your team. Battle!`,
+                  ];
+
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            { data: { lines }, disableClose: true },
+        );
+        await firstValueFrom(ref.closed);
     }
 
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */
