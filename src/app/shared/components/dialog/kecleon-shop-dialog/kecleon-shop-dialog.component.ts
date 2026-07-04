@@ -1,0 +1,251 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
+import type { ShopStockEntry } from '../../../config/shop.config';
+import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+
+interface BagRow {
+    itemId: string;
+    name: string;
+    qty: number;
+    sellPrice: number;
+}
+
+/**
+ * Kecleon Shop (doc 08 §3): seeded daily rotation — same stock for every
+ * player — with buy/sell at registry prices against the profile's money.
+ */
+@Component({
+    selector: 'app-kecleon-shop-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div class="panel" role="dialog" aria-label="Kecleon Shop">
+            <h2 class="title">Kecleon Shop</h2>
+            <p class="money" role="status">💰 {{ money() }} Poké</p>
+            <div class="tabs" role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="tab() === 'buy'"
+                    class="tab"
+                    [class.active]="tab() === 'buy'"
+                    (click)="tab.set('buy')">
+                    Buy
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="tab() === 'sell'"
+                    class="tab"
+                    [class.active]="tab() === 'sell'"
+                    (click)="tab.set('sell')">
+                    Sell
+                </button>
+            </div>
+
+            @if (tab() === 'buy') {
+            <ul class="rows">
+                @for (entry of stock(); track entry.itemKey) {
+                <li class="row">
+                    <span class="name">{{ entry.name }} <small>×{{ entry.qty }}</small></span>
+                    <span class="price">{{ entry.buyPrice }}P</span>
+                    <button
+                        type="button"
+                        class="action"
+                        [disabled]="entry.qty === 0"
+                        [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
+                        (click)="buy(entry)">
+                        Buy
+                    </button>
+                </li>
+                } @empty {
+                <li class="row">Sold out for today — come back tomorrow!</li>
+                }
+            </ul>
+            } @else {
+            <ul class="rows">
+                @for (row of bag(); track row.itemId) {
+                <li class="row">
+                    <span class="name">{{ row.name }} <small>×{{ row.qty }}</small></span>
+                    <span class="price">{{ row.sellPrice }}P</span>
+                    <button
+                        type="button"
+                        class="action"
+                        [attr.aria-label]="'Sell ' + row.name + ' for ' + row.sellPrice"
+                        (click)="sell(row)">
+                        Sell
+                    </button>
+                </li>
+                } @empty {
+                <li class="row">Your bag is empty.</li>
+                }
+            </ul>
+            }
+
+            @if (notice()) {
+            <p class="notice" role="status">{{ notice() }}</p>
+            }
+            <button type="button" class="action close" (click)="dialogRef.close()">Leave</button>
+        </div>
+    `,
+    styles: [
+        `
+            .panel {
+                width: 420px;
+                max-height: 70vh;
+                display: flex;
+                flex-direction: column;
+                background: rgba(16, 24, 48, 0.97);
+                border: 3px solid #f8f8f8;
+                border-radius: 8px;
+                padding: 14px;
+                font-family: 'Pokemon-MD', sans-serif;
+                color: white;
+            }
+
+            .title {
+                margin: 0;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .money {
+                margin: 2px 0 10px;
+                color: #ffd54f;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: flex;
+                gap: 4px;
+                margin-bottom: 8px;
+            }
+
+            .tab {
+                flex: 1;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px 4px 0 0;
+                color: inherit;
+                font: inherit;
+                padding: 4px;
+                cursor: pointer;
+            }
+
+            .tab.active {
+                background: rgba(255, 255, 255, 0.25);
+            }
+
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                overflow-y: auto;
+            }
+
+            .row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .name {
+                flex: 1;
+            }
+
+            .price {
+                color: #ffd54f;
+            }
+
+            .action {
+                background: rgba(255, 255, 255, 0.12);
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 3px 12px;
+                cursor: pointer;
+            }
+
+            .action:hover:not(:disabled) {
+                background: rgba(255, 255, 255, 0.25);
+            }
+
+            .action:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+
+            .close {
+                margin-top: 10px;
+                align-self: flex-end;
+            }
+
+            .notice {
+                margin: 8px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+        `,
+    ],
+})
+export class KecleonShopDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly save = inject(SaveService);
+
+    protected readonly tab = signal<'buy' | 'sell'>('buy');
+    protected readonly money = signal(0);
+    protected readonly stock = signal<ShopStockEntry[]>([]);
+    protected readonly bag = signal<BagRow[]>([]);
+    protected readonly notice = signal('');
+
+    constructor() {
+        this.stock.set(dailyShopStock(new Date().toISOString().slice(0, 10)));
+        void this.refresh();
+    }
+
+    protected async buy(entry: ShopStockEntry): Promise<void> {
+        if (entry.qty <= 0) return;
+        const paid = await this.save.spendMoney(entry.buyPrice);
+        if (!paid) {
+            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            return;
+        }
+        await this.save.addToBag(entry.itemKey, 1);
+        this.stock.update(rows =>
+            rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
+        );
+        this.notice.set(`Bought ${entry.name}!`);
+        await this.refresh();
+    }
+
+    protected async sell(row: BagRow): Promise<void> {
+        const removed = await this.save.removeFromBag(row.itemId, 1);
+        if (!removed) return;
+        await this.save.earnMoney(row.sellPrice);
+        this.notice.set(`Sold ${row.name} for ${row.sellPrice} Poké.`);
+        await this.refresh();
+    }
+
+    private async refresh(): Promise<void> {
+        const profile = await this.save.getProfile();
+        this.money.set(profile.money);
+        const bag = await this.save.getBag();
+        this.bag.set(
+            bag.map(entry => ({
+                itemId: entry.itemId,
+                name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
+                qty: entry.qty,
+                sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+            })),
+        );
+    }
+}

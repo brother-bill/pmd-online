@@ -10,7 +10,31 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
+import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
+import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { PersonalityQuizScene } from '../index';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+
+type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz';
+
+interface HubStation {
+    key: StationKey;
+    label: string;
+    x: number;
+    y: number;
+    /** Padded dex id of the NPC sprite manning the station (omit for signs). */
+    npcId?: string;
+    npcName?: string;
+}
+
+/** Walk-up interaction radius in pixels. */
+const STATION_RADIUS = 56;
 
 export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -18,6 +42,20 @@ export class HubWorldScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
+    private readonly pokemonLoader = inject(PokemonLoaderService);
+
+    /** Pokémon Square stations (doc 08) — positions are map-tunable. */
+    private readonly stations: HubStation[] = [
+        { key: 'gate', label: 'Dungeon Gate', x: 300, y: 150 },
+        { key: 'shop', label: 'Kecleon Shop', x: 170, y: 280, npcId: '0352', npcName: 'Kecleon' },
+        { key: 'storage', label: 'Kangaskhan Storage', x: 430, y: 280, npcId: '0115', npcName: 'Kangaskhan' },
+        { key: 'team', label: 'Team', x: 170, y: 400, npcId: '0113', npcName: 'Chansey' },
+        { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
+        { key: 'quiz', label: 'Quiz Tent', x: 300, y: 460, npcId: '0202', npcName: 'Wobbuffet' },
+    ];
+    private interactPrompt?: Phaser.GameObjects.Text;
+    private nearestStation: HubStation | null = null;
+    private dialogBusy = false;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -49,8 +87,6 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
-        // Dungeon gate: pick from the unlocked chain (doc 02); Enter reopens it
-        void this.openDungeonSelect();
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
 
         // Add background image
@@ -94,6 +130,140 @@ export class HubWorldScene extends BaseScene {
         if (isDevMode()) {
             this.setupDevControls();
         }
+
+        // Pokémon Square stations: walk up + press E/Space (doc 08)
+        await this.createStations();
+        this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
+        this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
+        this.events.on('update', () => this.updateStationPrompt());
+    }
+
+    private async createStations(): Promise<void> {
+        for (const station of this.stations) {
+            this.add
+                .text(station.x, station.y - 30, station.label, {
+                    fontSize: '10px',
+                    color: '#ffffff',
+                    backgroundColor: '#00000088',
+                    padding: { x: 4, y: 2 },
+                })
+                .setOrigin(0.5, 1)
+                .setDepth(50);
+
+            if (station.npcId) {
+                try {
+                    const manager = await this.pokemonLoader.loadPokemon(
+                        this,
+                        station.npcId,
+                        station.npcName ?? station.label,
+                    );
+                    if (manager) {
+                        const driver = new PMDAnimationDriver(this, manager);
+                        const sprites = driver.initSprites(station.x, station.y);
+                        driver.ensureAnimations();
+                        driver.setIdle('down');
+                        sprites.sprite.setDepth(40);
+                    }
+                } catch {
+                    /* NPC sprite is flavor — the station still works */
+                }
+            }
+        }
+
+        this.interactPrompt = this.add
+            .text(0, 0, '', {
+                fontSize: '11px',
+                color: '#ffd54f',
+                backgroundColor: '#000000aa',
+                padding: { x: 5, y: 3 },
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(60)
+            .setVisible(false);
+    }
+
+    private updateStationPrompt(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.interactPrompt) return;
+
+        let nearest: HubStation | null = null;
+        let nearestDist = STATION_RADIUS;
+        for (const station of this.stations) {
+            const dist = Phaser.Math.Distance.Between(sprite.x, sprite.y, station.x, station.y);
+            if (dist < nearestDist) {
+                nearest = station;
+                nearestDist = dist;
+            }
+        }
+        this.nearestStation = nearest;
+
+        if (nearest) {
+            this.interactPrompt
+                .setText(`[E] ${nearest.label}`)
+                .setPosition(sprite.x, sprite.y - 24)
+                .setVisible(true);
+        } else {
+            this.interactPrompt.setVisible(false);
+        }
+    }
+
+    private interactWithNearestStation(): void {
+        if (!this.nearestStation || this.dialogBusy) return;
+        void this.openStation(this.nearestStation.key);
+    }
+
+    private async openStation(key: StationKey): Promise<void> {
+        switch (key) {
+            case 'gate':
+                await this.openDungeonSelect();
+                return;
+            case 'shop':
+                this.openSimpleDialog(KecleonShopDialogComponent);
+                return;
+            case 'storage':
+                this.openSimpleDialog(StorageDialogComponent);
+                return;
+            case 'team':
+                this.openSimpleDialog(TeamManagementDialogComponent);
+                return;
+            case 'board':
+                this.openSimpleDialog(BulletinBoardDialogComponent);
+                return;
+            case 'quiz':
+                this.openQuizTent();
+                return;
+        }
+    }
+
+    private openSimpleDialog(component: Parameters<DialogService['open']>[0]): void {
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(component);
+        ref.closed.subscribe(() => (this.dialogBusy = false));
+    }
+
+    /** Quiz tent (doc 08 §6): retakes add starters, never wipe progress. */
+    private openQuizTent(): void {
+        this.dialogBusy = true;
+        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
+            ConfirmDialogComponent,
+            {
+                data: {
+                    title: 'Quiz Tent',
+                    body: 'Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.',
+                    confirmLabel: 'Take the quiz',
+                    cancelLabel: 'Not now',
+                },
+            },
+        );
+        ref.closed.subscribe(async confirmed => {
+            this.dialogBusy = false;
+            if (!confirmed) return;
+            const key = await this.addInjectableSceneIfNotExists(
+                Scenes.PersonalityQuiz,
+                PersonalityQuizScene,
+            );
+            this.scene.transition({ target: key, duration: 0, moveAbove: true, remove: false });
+        });
     }
 
     private async waitForPlayerInitialization(): Promise<void> {

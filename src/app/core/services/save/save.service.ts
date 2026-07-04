@@ -124,4 +124,100 @@ export class SaveService {
         const roster = await this.getRoster();
         return roster.some(r => r.isBossRecruit && r.species === species);
     }
+
+    // ─── party management (doc 08 §5: editing only in the hub) ───
+
+    /** Promote a roster member to leader; the old leader takes its slot. */
+    async setLeader(id: string): Promise<void> {
+        const roster = await this.getRoster();
+        const target = roster.find(r => r.id === id);
+        if (!target || target.partySlot === 0) return;
+        const oldLeader = roster.find(r => r.partySlot === 0);
+        const vacated = target.partySlot;
+        await this.updateRosterEntry(id, { partySlot: 0 });
+        if (oldLeader) {
+            await this.updateRosterEntry(oldLeader.id, { partySlot: vacated });
+        }
+    }
+
+    /** Move a storage member into party slot 1/2; false when the party is full. */
+    async moveToParty(id: string): Promise<boolean> {
+        const roster = await this.getRoster();
+        const target = roster.find(r => r.id === id);
+        if (!target) return false;
+        if (target.partySlot >= 0) return true;
+        const occupied = roster.map(r => r.partySlot);
+        for (let slot = 1; slot <= 2; slot++) {
+            if (!occupied.includes(slot)) {
+                await this.updateRosterEntry(id, { partySlot: slot });
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Send a non-leader party member to storage. */
+    async moveToStorage(id: string): Promise<boolean> {
+        const roster = await this.getRoster();
+        const target = roster.find(r => r.id === id);
+        if (!target || target.partySlot <= 0) return false;
+        await this.updateRosterEntry(id, { partySlot: -1 });
+        return true;
+    }
+
+    // ─── bag ───
+
+    async getBag(): Promise<{ itemId: string; qty: number }[]> {
+        const collections = await this.db.collections();
+        const docs = await collections.pmdBag.find().exec();
+        return docs.map(d => ({ itemId: d.itemId, qty: d.qty }));
+    }
+
+    async addToBag(itemId: string, qty = 1): Promise<void> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdBag.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({ qty: existing.qty + qty });
+        } else {
+            await collections.pmdBag.insert({ itemId, qty });
+        }
+    }
+
+    async removeFromBag(itemId: string, qty = 1): Promise<boolean> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdBag.findOne(itemId).exec();
+        if (!existing || existing.qty < qty) return false;
+        if (existing.qty === qty) {
+            await existing.remove();
+        } else {
+            await existing.incrementalPatch({ qty: existing.qty - qty });
+        }
+        return true;
+    }
+
+    /** Replace the whole bag (run end writes the carried inventory back). */
+    async setBag(entries: { itemId: string; qty: number }[]): Promise<void> {
+        const collections = await this.db.collections();
+        const docs = await collections.pmdBag.find().exec();
+        await Promise.all(docs.map(d => d.remove()));
+        for (const entry of entries.filter(e => e.qty > 0)) {
+            await collections.pmdBag.insert({ itemId: entry.itemId, qty: entry.qty });
+        }
+    }
+
+    // ─── money ───
+
+    async earnMoney(amount: number): Promise<number> {
+        const profile = await this.getProfile();
+        const updated = await this.updateProfile({ money: profile.money + Math.max(0, amount) });
+        return updated.money;
+    }
+
+    /** False (and no change) when funds are insufficient. */
+    async spendMoney(amount: number): Promise<boolean> {
+        const profile = await this.getProfile();
+        if (profile.money < amount) return false;
+        await this.updateProfile({ money: profile.money - amount });
+        return true;
+    }
 }
