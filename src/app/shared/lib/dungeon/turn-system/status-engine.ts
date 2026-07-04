@@ -1,0 +1,363 @@
+import type { TypeName } from '@pkmn/data';
+import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
+
+type AddMessage = (msg: string) => void;
+
+interface StatusMeta {
+    /** Display label for messages and HUD chips. */
+    label: string;
+    /** Glyph shown above the sprite / in HUD chips. */
+    glyph: string;
+    /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
+    major: boolean;
+    /** [min, max] turns rolled on application; null = until cured / floor end. */
+    duration: [number, number] | null;
+    /** Types that can never receive this status. */
+    immuneTypes: TypeName[];
+    /** Bosses shrug this off entirely (doc 03 boss caps). */
+    bossImmune: boolean;
+    applyMsg: (name: string) => string;
+    expireMsg: (name: string) => string;
+}
+
+export const STATUS_META: Record<StatusType, StatusMeta> = {
+    sleep: {
+        label: 'Sleep',
+        glyph: '💤',
+        major: true,
+        duration: [3, 6],
+        immuneTypes: [],
+        bossImmune: true,
+        applyMsg: n => `${n} fell asleep!`,
+        expireMsg: n => `${n} woke up!`,
+    },
+    poison: {
+        label: 'Poison',
+        glyph: '🟣',
+        major: true,
+        duration: null,
+        immuneTypes: ['Poison', 'Steel'],
+        bossImmune: false,
+        applyMsg: n => `${n} was poisoned!`,
+        expireMsg: n => `${n} recovered from the poison!`,
+    },
+    badPoison: {
+        label: 'Bad Poison',
+        glyph: '☠️',
+        major: true,
+        duration: null,
+        immuneTypes: ['Poison', 'Steel'],
+        bossImmune: false,
+        applyMsg: n => `${n} was badly poisoned!`,
+        expireMsg: n => `${n} recovered from the poison!`,
+    },
+    burn: {
+        label: 'Burn',
+        glyph: '🔥',
+        major: true,
+        duration: null,
+        immuneTypes: ['Fire'],
+        bossImmune: false,
+        applyMsg: n => `${n} was burned!`,
+        expireMsg: n => `${n}'s burn healed!`,
+    },
+    paralysis: {
+        label: 'Paralysis',
+        glyph: '⚡',
+        major: true,
+        duration: [4, 7],
+        immuneTypes: ['Electric'],
+        bossImmune: false,
+        applyMsg: n => `${n} is paralyzed! It may be unable to act!`,
+        expireMsg: n => `${n}'s paralysis wore off!`,
+    },
+    freeze: {
+        label: 'Freeze',
+        glyph: '❄️',
+        major: true,
+        duration: [3, 5],
+        immuneTypes: ['Ice'],
+        bossImmune: true,
+        applyMsg: n => `${n} was frozen solid!`,
+        expireMsg: n => `${n} thawed out!`,
+    },
+    confusion: {
+        label: 'Confusion',
+        glyph: '💫',
+        major: false,
+        duration: [4, 7],
+        immuneTypes: [],
+        bossImmune: false,
+        applyMsg: n => `${n} became confused!`,
+        expireMsg: n => `${n} snapped out of confusion!`,
+    },
+    yawn: {
+        label: 'Yawn',
+        glyph: '🥱',
+        major: false,
+        duration: [3, 3],
+        immuneTypes: [],
+        bossImmune: true,
+        applyMsg: n => `${n} was made drowsy!`,
+        expireMsg: n => `${n} is no longer drowsy.`,
+    },
+    cringe: {
+        label: 'Cringe',
+        glyph: '😖',
+        major: false,
+        duration: [1, 1],
+        immuneTypes: [],
+        bossImmune: false,
+        applyMsg: n => `${n} cringed!`,
+        expireMsg: () => '',
+    },
+    petrified: {
+        label: 'Petrified',
+        glyph: '🗿',
+        major: true,
+        duration: [10, 10],
+        immuneTypes: [],
+        bossImmune: true,
+        applyMsg: n => `${n} was petrified!`,
+        expireMsg: n => `${n} is no longer petrified.`,
+    },
+};
+
+/** Damage-over-time cadence: deal `damage` every `everyTurns` world ticks. */
+const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number }>> = {
+    poison: { damage: 1, everyTurns: 2 },
+    badPoison: { damage: 2, everyTurns: 2 },
+    burn: { damage: 2, everyTurns: 3 },
+};
+
+/** Chance a sleeping entity wakes when hit. */
+const WAKE_ON_HIT_CHANCE = 0.5;
+/** Chance paralysis skips the turn. */
+const PARALYSIS_SKIP_CHANCE = 0.5;
+/** Chance confusion redirects the chosen action. */
+const CONFUSION_REDIRECT_CHANCE = 0.5;
+
+export function getStatuses(entity: DungeonEntity): EntityStatus[] {
+    return entity.statuses ?? [];
+}
+
+export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
+    return getStatuses(entity).some(s => s.type === type);
+}
+
+export function hasAnyStatus(entity: DungeonEntity): boolean {
+    return getStatuses(entity).length > 0;
+}
+
+/**
+ * PMD status condition engine (design doc 07). Pure logic — no Phaser.
+ * All randomness flows through the injected rng so tests (and later the
+ * M2 seeded-RNG determinism work) can pin outcomes.
+ */
+export class StatusEngine {
+    constructor(private readonly rng: () => number = Math.random) {}
+
+    /**
+     * Try to apply a status. Returns true when it stuck.
+     * Checks, in order: type immunity, boss immunity, held-item immunity
+     * (stub until doc 06), duplicate, one-major-at-a-time.
+     */
+    apply(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage): boolean {
+        const meta = STATUS_META[type];
+
+        if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) {
+            addMessage?.(`It doesn't affect ${entity.speciesName}...`);
+            return false;
+        }
+        if (entity.isBoss && meta.bossImmune) {
+            addMessage?.(`${entity.speciesName} shrugged it off!`);
+            return false;
+        }
+        if (this.isItemImmune(entity, type)) {
+            return false;
+        }
+
+        entity.statuses ??= [];
+        if (hasStatus(entity, type)) return false;
+        if (meta.major && entity.statuses.some(s => STATUS_META[s.type].major)) {
+            // One major status at a time (PMD rule)
+            return false;
+        }
+
+        const turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        entity.statuses.push({ type, turnsLeft, data: {} });
+        addMessage?.(meta.applyMsg(entity.speciesName));
+        entity.updateStatusIndicator?.(entity.statuses);
+        return true;
+    }
+
+    /**
+     * World-phase tick: damage-over-time, duration decrement, expiry.
+     * Returns total HP damage to apply to the entity (caller owns HP/faint).
+     */
+    tick(entity: DungeonEntity, addMessage?: AddMessage): { damage: number } {
+        const statuses = entity.statuses;
+        if (!statuses || statuses.length === 0) return { damage: 0 };
+
+        let damage = 0;
+        const expired: StatusType[] = [];
+
+        for (const status of statuses) {
+            const dot = DOT_TABLE[status.type];
+            if (dot) {
+                status.data ??= {};
+                status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
+                if (status.data.tickCounter % dot.everyTurns === 0) {
+                    damage += dot.damage;
+                    const label = status.type === 'burn' ? 'burn' : 'poison';
+                    addMessage?.(
+                        `The ${label} hurt ${entity.speciesName}! (−${dot.damage} HP)`,
+                    );
+                }
+            }
+
+            if (status.turnsLeft > 0) {
+                status.turnsLeft--;
+                if (status.turnsLeft === 0) {
+                    expired.push(status.type);
+                }
+            }
+        }
+
+        for (const type of expired) {
+            this.remove(entity, type);
+            const msg = STATUS_META[type].expireMsg(entity.speciesName);
+            if (msg) addMessage?.(msg);
+            if (type === 'yawn' && !hasStatus(entity, 'sleep')) {
+                this.apply(entity, 'sleep', addMessage);
+            }
+        }
+
+        if (expired.length > 0) {
+            entity.updateStatusIndicator?.(entity.statuses ?? []);
+        }
+
+        return { damage };
+    }
+
+    /**
+     * Whether the entity may act this turn. Emits the skip message itself.
+     * Cringe is consumed here (it only ever skips one turn).
+     */
+    canAct(entity: DungeonEntity, addMessage?: AddMessage): boolean {
+        if (hasStatus(entity, 'cringe')) {
+            this.remove(entity, 'cringe');
+            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            addMessage?.(`${entity.speciesName} flinched and couldn't act!`);
+            return false;
+        }
+        if (hasStatus(entity, 'sleep')) {
+            addMessage?.(`${entity.speciesName} is fast asleep.`);
+            return false;
+        }
+        if (hasStatus(entity, 'freeze')) {
+            addMessage?.(`${entity.speciesName} is frozen solid!`);
+            return false;
+        }
+        if (hasStatus(entity, 'petrified')) {
+            addMessage?.(`${entity.speciesName} is petrified and can't act!`);
+            return false;
+        }
+        if (hasStatus(entity, 'paralysis') && this.rng() < PARALYSIS_SKIP_CHANCE) {
+            addMessage?.(`${entity.speciesName} is paralyzed! It can't act!`);
+            return false;
+        }
+        return true;
+    }
+
+    /** Confusion roll — true means the chosen action should be redirected randomly. */
+    confusionRoll(entity: DungeonEntity): boolean {
+        return hasStatus(entity, 'confusion') && this.rng() < CONFUSION_REDIRECT_CHANCE;
+    }
+
+    /**
+     * Hook for when the entity takes a damaging hit:
+     * sleepers may wake, fire thaws freeze, any hit breaks petrification.
+     */
+    onDamaged(entity: DungeonEntity, addMessage?: AddMessage, moveType?: string): void {
+        let changed = false;
+        if (hasStatus(entity, 'sleep') && this.rng() < WAKE_ON_HIT_CHANCE) {
+            this.remove(entity, 'sleep');
+            addMessage?.(`${entity.speciesName} woke up!`);
+            changed = true;
+        }
+        if (hasStatus(entity, 'freeze') && moveType === 'Fire') {
+            this.remove(entity, 'freeze');
+            addMessage?.(`${entity.speciesName} thawed out!`);
+            changed = true;
+        }
+        if (hasStatus(entity, 'petrified')) {
+            this.remove(entity, 'petrified');
+            addMessage?.(`${entity.speciesName} is no longer petrified.`);
+            changed = true;
+        }
+        if (changed) {
+            entity.updateStatusIndicator?.(entity.statuses ?? []);
+        }
+    }
+
+    /** Cure a specific status (berries, Heal Seed — doc 06 hooks call this). */
+    cure(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage): boolean {
+        if (!hasStatus(entity, type)) return false;
+        this.remove(entity, type);
+        const msg = STATUS_META[type].expireMsg(entity.speciesName);
+        if (msg) addMessage?.(msg);
+        entity.updateStatusIndicator?.(entity.statuses ?? []);
+        return true;
+    }
+
+    /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
+    clearAll(entity: DungeonEntity): void {
+        if (entity.statuses?.length) {
+            entity.statuses = [];
+            entity.updateStatusIndicator?.([]);
+        }
+    }
+
+    /**
+     * Held-item immunity (Pecha Scarf, Sleepless…) — stub until the doc 06
+     * item registry lands; entities have no held-item slot yet.
+     */
+    private isItemImmune(_entity: DungeonEntity, _type: StatusType): boolean {
+        return false;
+    }
+
+    private remove(entity: DungeonEntity, type: StatusType): void {
+        entity.statuses = (entity.statuses ?? []).filter(s => s.type !== type);
+    }
+
+    private rollDuration([min, max]: [number, number]): number {
+        return min + Math.floor(this.rng() * (max - min + 1));
+    }
+}
+
+/** Map mainline dex status/volatile ids to PMD status types. */
+export function mapDexStatus(id: string): StatusType | null {
+    switch (id) {
+        case 'slp':
+            return 'sleep';
+        case 'psn':
+            return 'poison';
+        case 'tox':
+            return 'badPoison';
+        case 'brn':
+            return 'burn';
+        case 'par':
+            return 'paralysis';
+        case 'frz':
+            return 'freeze';
+        case 'confusion':
+            return 'confusion';
+        case 'flinch':
+            return 'cringe';
+        case 'yawn':
+            return 'yawn';
+        default:
+            return null;
+    }
+}

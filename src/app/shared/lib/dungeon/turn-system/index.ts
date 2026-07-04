@@ -9,7 +9,11 @@ export type {
     DungeonEntitySnapshot,
     MoveSlotSnapshot,
     TurnMessage,
+    StatusType,
+    EntityStatus,
+    DamageTrace,
 } from './entity-types';
+export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from './status-engine';
 export { EntityGrid } from './entity-grid';
 export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';

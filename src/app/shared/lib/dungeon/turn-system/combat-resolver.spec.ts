@@ -49,6 +49,7 @@ function makeEntity(
 function makeContext(entities: DungeonEntity[]) {
     const messages: string[] = [];
     const traces: DamageTrace[] = [];
+    const appliedStatuses: { targetId: string; status: string }[] = [];
     const context: TurnEngineContext = {
         getEntityAt: pos =>
             entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
@@ -59,8 +60,12 @@ function makeContext(entities: DungeonEntity[]) {
         addMessage: msg => void messages.push(msg),
         removeEntity: () => undefined,
         addDamageTrace: trace => void traces.push(trace),
+        applyStatusToEntity: (target, status) => {
+            appliedStatuses.push({ targetId: target.id, status });
+            return true;
+        },
     };
-    return { context, messages, traces };
+    return { context, messages, traces, appliedStatuses };
 }
 
 describe('CombatResolver enemy damage tuning', () => {
@@ -132,6 +137,100 @@ describe('CombatResolver enemy damage tuning', () => {
         expect(results).toHaveLength(1);
         expect(results[0].damage).toBe(raw);
         expect(traces[0].rawDamage).toBe(traces[0].tunedDamage);
+    });
+
+    it('reduces a burned attacker’s physical damage by 25%', () => {
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+            statuses: [{ type: 'burn', turnsLeft: -1 }],
+        });
+        const enemy = makeEntity({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 2, y: 1 },
+        });
+        const { context } = makeContext([player, enemy]);
+
+        const results = CombatResolver.resolve(player, { type: 'attack', moveName: 'Tackle' }, context);
+
+        const raw = expectedRawDamage('Pikachu', 'Rattata', true);
+        expect(results[0].damage).toBe(Math.max(1, Math.floor(raw * 0.75)));
+    });
+
+    it('procs dex secondary effects (Nuzzle always paralyzes)', () => {
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+        });
+        const enemy = makeEntity({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 2, y: 1 },
+        });
+        const { context, appliedStatuses } = makeContext([player, enemy]);
+
+        CombatResolver.resolve(player, { type: 'attack', moveName: 'Nuzzle' }, context);
+
+        expect(appliedStatuses).toContainEqual({ targetId: 'enemy-1', status: 'paralysis' });
+    });
+
+    it('maps pure status stat drops onto the PMD scale at ×2 (Growl)', () => {
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+        });
+        const enemy = makeEntity({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 2, y: 1 },
+        });
+        const { context } = makeContext([player, enemy]);
+
+        CombatResolver.resolve(player, { type: 'attack', moveName: 'Growl' }, context);
+
+        expect(enemy.stats.statStages.atk).toBe(8);
+    });
+
+    it('executes pure status infliction moves (Thunder Wave)', () => {
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+        });
+        const enemy = makeEntity({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 2, y: 1 },
+        });
+        const { context, appliedStatuses } = makeContext([player, enemy]);
+
+        CombatResolver.resolve(player, { type: 'attack', moveName: 'Thunder Wave' }, context);
+
+        expect(appliedStatuses).toContainEqual({ targetId: 'enemy-1', status: 'paralysis' });
+    });
+
+    it('resolves self-targeting heal moves on the user (Recover)', () => {
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+        });
+        player.stats.hp = 4;
+        const { context } = makeContext([player]);
+
+        const results = CombatResolver.resolve(player, { type: 'attack', moveName: 'Recover' }, context);
+
+        expect(results).toHaveLength(1);
+        expect(player.stats.hp).toBe(4 + Math.floor(player.stats.maxHp / 2));
     });
 
     it('scales enemy → ally damage as well', () => {

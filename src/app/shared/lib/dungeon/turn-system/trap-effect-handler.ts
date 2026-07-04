@@ -1,6 +1,7 @@
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { StatusEngine } from './status-engine';
 import { TrapType } from './tile-interaction-handler';
 
 export interface TrapEffectResult {
@@ -12,7 +13,10 @@ export interface TrapEffectResult {
  * Applies trap effects after a trap is triggered. Pure logic, no Phaser.
  */
 export class TrapEffectHandler {
-    constructor(private readonly store: DungeonTurnStore) {}
+    constructor(
+        private readonly store: DungeonTurnStore,
+        private readonly statusEngine: StatusEngine,
+    ) {}
 
     applyTrapEffect(
         trapType: string,
@@ -25,16 +29,11 @@ export class TrapEffectHandler {
                 return { warp: true };
 
             case TrapType.Spin:
-                context.addMessage(`${entity.speciesName} got confused and lost a turn!`);
-                return { skipTurn: true };
+                this.statusEngine.apply(entity, 'confusion', msg => context.addMessage(msg));
+                return {};
 
             case TrapType.Poison:
-                context.addMessage(`${entity.speciesName} was poisoned!`);
-                this.store.addStatusEffect({
-                    type: 'poison',
-                    remainingTurns: 5,
-                    damagePerTurn: 1,
-                });
+                this.statusEngine.apply(entity, 'poison', msg => context.addMessage(msg));
                 return {};
 
             case TrapType.Trip: {

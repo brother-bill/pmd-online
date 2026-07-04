@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
+import type { StatusType } from '../../../lib/dungeon/turn-system';
 
 @Component({
     selector: 'app-dungeon-status-panel',
@@ -25,10 +26,12 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
             </div>
             @if (store.currentWeather(); as weather) {
             <div class="weather-label">{{ weather }}</div>
-            } @if (store.statusEffects().length > 0) {
+            } @if (playerStatuses().length > 0) {
             <div class="status-effects">
-                @for (effect of store.statusEffects(); track effect.type) {
-                <span class="status-badge">{{ effect.type }}</span>
+                @for (status of playerStatuses(); track status.type) {
+                <span class="status-badge"
+                    >{{ statusGlyph(status.type) }} {{ statusLabel(status.type) }}</span
+                >
                 }
             </div>
             }
@@ -143,4 +146,14 @@ export class DungeonStatusPanelComponent {
         if (!p?.stats) return 100;
         return Math.round((p.stats.hp / p.stats.maxHp) * 100);
     });
+
+    protected readonly playerStatuses = computed(() => this.player()?.statuses ?? []);
+
+    protected statusGlyph(type: StatusType): string {
+        return STATUS_META[type].glyph;
+    }
+
+    protected statusLabel(type: StatusType): string {
+        return STATUS_META[type].label;
+    }
 }
