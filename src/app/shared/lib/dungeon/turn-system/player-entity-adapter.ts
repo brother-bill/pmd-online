@@ -5,6 +5,7 @@ import type {
     DungeonEntity,
     EntityAction,
     EntityStats,
+    EntityStatus,
     GridPosition,
     TurnEngineContext,
 } from './entity-types';
@@ -17,6 +18,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     readonly isPlayer = true;
     readonly isAlly = false;
     moves: string[] = ['Tackle'];
+    statuses?: EntityStatus[];
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;

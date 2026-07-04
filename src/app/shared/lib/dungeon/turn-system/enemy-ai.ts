@@ -298,7 +298,11 @@ export class EnemyAI {
     }
 
     /**
-     * Score moves and pick the best one against targets (type effectiveness).
+     * Score moves and pick one against targets. Damaging moves score by base
+     * power × type effectiveness; status moves score 0.5 × the best damaging
+     * score when the target carries no status yet (doc 07 §3 launch
+     * heuristic). Selection is score-weighted random, PMD-style, so status
+     * moves actually get used instead of losing every argmax.
      */
     private static pickBestMove(
         entity: DungeonEntity,
@@ -309,9 +313,8 @@ export class EnemyAI {
 
         const gen = pmdGenerations.get(9);
         const dungeonLevel = context?.getDungeonLevel?.() ?? 1;
-        let bestScore = -1;
-        // Fall back to the basic attack when every known move is capped out
-        let bestMove = 'Tackle';
+        const candidates: { name: string; score: number }[] = [];
+        const statusMoves: string[] = [];
 
         for (const moveName of entity.moves) {
             if (context?.canEntityUseMove?.(entity.id, moveName) === false) continue;
@@ -323,7 +326,11 @@ export class EnemyAI {
                 continue;
             }
 
-            if (move.category === 'Status') continue;
+            if (move.category === 'Status') {
+                // Scored after damaging moves — needs the best damage score
+                if (move.range !== 'self') statusMoves.push(moveName);
+                continue;
+            }
             if (!isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel)) continue;
 
             let score = move.basePower || 40;
@@ -343,13 +350,30 @@ export class EnemyAI {
                 }
             }
 
-            if (score > bestScore) {
-                bestScore = score;
-                bestMove = moveName;
+            candidates.push({ name: moveName, score });
+        }
+
+        const bestDamageScore = candidates.reduce((max, c) => Math.max(max, c.score), 0);
+
+        // Status moves are only worth using on un-statused targets
+        const anyTargetUnstatused = targets.some(t => (t.statuses?.length ?? 0) === 0);
+        if (bestDamageScore > 0 && anyTargetUnstatused) {
+            for (const name of statusMoves) {
+                candidates.push({ name, score: bestDamageScore * 0.5 });
             }
         }
 
-        return bestMove;
+        // Fall back to the basic attack when every known move is capped out
+        if (candidates.length === 0) return 'Tackle';
+
+        // Score-weighted random pick
+        const total = candidates.reduce((sum, c) => sum + c.score, 0);
+        let roll = Math.random() * total;
+        for (const candidate of candidates) {
+            roll -= candidate.score;
+            if (roll <= 0) return candidate.name;
+        }
+        return candidates[candidates.length - 1].name;
     }
 
     // ─── Movement ───

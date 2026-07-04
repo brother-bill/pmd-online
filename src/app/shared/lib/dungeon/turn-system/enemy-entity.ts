@@ -7,9 +7,11 @@ import type {
     DungeonEntity,
     EntityAction,
     EntityStats,
+    EntityStatus,
     GridPosition,
     TurnEngineContext,
 } from './entity-types';
+import { STATUS_META } from './status-engine';
 
 const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
 const MOVE_DURATION_MS = 200;
@@ -19,6 +21,8 @@ const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
 const BLINK_COUNT = 3;
 const BLINK_INTERVAL_MS = 60;
+/** Pixels above the sprite center where the status glyph floats. */
+const STATUS_GLYPH_OFFSET_Y = 18;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
@@ -26,6 +30,7 @@ export class EnemyEntity implements DungeonEntity {
     direction: Direction8 = 'down';
     stats: EntityStats;
     moves: string[];
+    statuses?: EntityStatus[];
 
     /** AI memory: last known player position */
     lastKnownPlayerPos?: GridPosition;
@@ -35,6 +40,8 @@ export class EnemyEntity implements DungeonEntity {
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private pendingIdleListener?: () => void;
+    private statusGlyph?: Phaser.GameObjects.Text;
+    private statusGlyphFollow?: () => void;
 
     constructor(
         public readonly id: string,
@@ -269,8 +276,45 @@ export class EnemyEntity implements DungeonEntity {
         return cam.contains(worldX, worldY) || cam.contains(this.sprite.x, this.sprite.y);
     }
 
+    /** Floating status glyph above the sprite (doc 07 §4 entity indicator). */
+    updateStatusIndicator(statuses: EntityStatus[]): void {
+        const text = statuses.map(s => STATUS_META[s.type].glyph).join('');
+        if (!text) {
+            this.destroyStatusGlyph();
+            return;
+        }
+
+        if (this.statusGlyph) {
+            this.statusGlyph.setText(text);
+            return;
+        }
+
+        this.statusGlyph = this.scene.add
+            .text(this.sprite.x, this.sprite.y - STATUS_GLYPH_OFFSET_Y, text, {
+                fontSize: '12px',
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(this.sprite.depth + 1);
+        // Follow the sprite every frame so the glyph tracks movement tweens
+        this.statusGlyphFollow = () => {
+            this.statusGlyph?.setPosition(this.sprite.x, this.sprite.y - STATUS_GLYPH_OFFSET_Y);
+            this.statusGlyph?.setAlpha(this.sprite.alpha);
+        };
+        this.scene.events.on('update', this.statusGlyphFollow);
+    }
+
+    private destroyStatusGlyph(): void {
+        if (this.statusGlyphFollow) {
+            this.scene.events.off('update', this.statusGlyphFollow);
+            this.statusGlyphFollow = undefined;
+        }
+        if (this.statusGlyph?.scene) this.statusGlyph.destroy();
+        this.statusGlyph = undefined;
+    }
+
     destroy(): void {
         this.clearPendingIdle();
+        this.destroyStatusGlyph();
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

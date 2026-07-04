@@ -7,6 +7,27 @@ export interface GridPosition {
     y: number;
 }
 
+/** The 10 launch status conditions (design doc 07 §1). */
+export type StatusType =
+    | 'sleep'
+    | 'poison'
+    | 'badPoison'
+    | 'burn'
+    | 'paralysis'
+    | 'freeze'
+    | 'confusion'
+    | 'yawn'
+    | 'cringe'
+    | 'petrified';
+
+export interface EntityStatus {
+    type: StatusType;
+    /** Turns until natural expiry; -1 = until cured / floor end. */
+    turnsLeft: number;
+    /** Per-status scratch data (e.g. damage-tick cadence counter). */
+    data?: { tickCounter?: number };
+}
+
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
 
 export type EntityActionType = 'move' | 'attack' | 'useItem' | 'throwItem' | 'wait' | 'useMove';
@@ -47,6 +68,8 @@ export interface DungeonEntity {
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
+    /** Active status conditions; lazily initialized by the StatusEngine. */
+    statuses?: EntityStatus[];
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -58,6 +81,8 @@ export interface DungeonEntity {
     getAttackHitDelayMs?(): number;
     /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
     returnToIdle?(): void;
+    /** Refresh the floating status glyph shown above the sprite. */
+    updateStatusIndicator?(statuses: EntityStatus[]): void;
     destroy(): void;
 }
 
@@ -80,6 +105,10 @@ export interface TurnEngineContext {
     getDungeonLevel?(): number;
     /** Dev-only: record a per-hit damage trace for the tuning overlay. */
     addDamageTrace?(trace: DamageTrace): void;
+    /** Apply a status condition through the StatusEngine (immunities, messages). */
+    applyStatusToEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
+    notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
 }
 
 /** One resolved hit, before/after the enemy tuning layer (doc 01 tuning workflow). */
@@ -113,6 +142,7 @@ export interface DungeonEntitySnapshot {
     moveSlots?: MoveSlotSnapshot[];
     isPlayer: boolean;
     isAlly: boolean;
+    statuses?: EntityStatus[];
 }
 
 export interface TurnMessage {

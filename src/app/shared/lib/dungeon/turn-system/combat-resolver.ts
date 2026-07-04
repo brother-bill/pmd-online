@@ -8,9 +8,14 @@ import {
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import { hasStatus, mapDexStatus } from './status-engine';
 import { RangeResolver } from './range-resolver';
 
 const CRIT_RATE = 0.12;
+/** Burned attackers deal −25% with physical moves (doc 07 §1). */
+const BURN_PHYSICAL_SCALAR = 0.75;
+/** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
+const PMD_STAGES_PER_MAINLINE_STAGE = 2;
 
 export interface CombatResult {
     hit: boolean;
@@ -49,6 +54,15 @@ export class CombatResolver {
         }
 
         const rangeStr = moveData?.range ?? 'front-1';
+
+        // Self-targeting moves (Recover, Swords Dance…) never enter range
+        // resolution — findTargetsInRange excludes the attacker itself.
+        if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
+            context.addMessage(
+                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
+            );
+            return [this.resolveStatusEffect(attacker, attacker, moveName, moveData, context)];
+        }
 
         // Find all valid targets using RangeResolver
         const targets = RangeResolver.findTargetsInRange(attacker, moveName, context);
@@ -170,7 +184,12 @@ export class CombatResolver {
 
         // Pick a random roll from the 16 damage rolls
         const rollIndex = Math.floor(Math.random() * damageResult.damageRolls.length);
-        const rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
+        let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
+
+        // Burned attackers deal reduced physical damage (any side)
+        if (move?.category === 'Physical' && hasStatus(attacker, 'burn')) {
+            rawDamage = Math.max(1, Math.floor(rawDamage * BURN_PHYSICAL_SCALAR));
+        }
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits only
         const attackerIsEnemy = !attacker.isPlayer && !attacker.isAlly;
@@ -253,6 +272,13 @@ export class CombatResolver {
             context.addMessage(msg);
         }
 
+        if (!targetDefeated) {
+            // Wake/thaw/petrify-break rolls for the hit target
+            context.notifyEntityDamaged?.(target, move?.type);
+            // Secondary effects straight from dex data (Thunderbolt's 10% par, etc.)
+            this.applySecondaryEffects(attacker, target, moveName, context);
+        }
+
         return {
             hit: true,
             damage,
@@ -271,8 +297,8 @@ export class CombatResolver {
      * accuracy === 0 or true in @pkmn/data means "sure hit" (never misses).
      */
     /**
-     * Resolve a Status move's effect (stat changes) against a single target.
-     * Status moves don't deal damage — they modify stat stages.
+     * Resolve a Status (non-damaging) move against a single target:
+     * stat stages, status infliction, and healing — all from dex data.
      */
     private static resolveStatusEffect(
         attacker: DungeonEntity,
@@ -283,55 +309,48 @@ export class CombatResolver {
     ): CombatResult {
         const messages: string[] = [];
 
-        // Look up boosts from @pkmn/data
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
-        const boosts = moveData?.boosts;
+        let attempted = false;
 
-        const STAT_NAMES: Record<string, string> = {
-            atk: 'Attack',
-            def: 'Defense',
-            spa: 'Sp. Atk',
-            spd: 'Sp. Def',
-            spe: 'Speed',
-            accuracy: 'accuracy',
-            evasion: 'evasion',
-        };
-        const STAGE_KEY_MAP: Record<string, keyof typeof target.stats.statStages> = {
-            atk: 'atk',
-            def: 'def',
-            spa: 'spAtk',
-            spd: 'spDef',
-            spe: 'speed',
-            accuracy: 'accuracy',
-            evasion: 'evasion',
-        };
+        if (moveData?.boosts) {
+            attempted = true;
+            this.applyStatStages(target, moveData.boosts, messages);
+        }
 
-        if (boosts) {
-            for (const [stat, change] of Object.entries(boosts)) {
-                const stageKey = STAGE_KEY_MAP[stat];
-                if (!stageKey || !change) continue;
-
-                const oldStage = target.stats.statStages[stageKey];
-                const newStage = Math.max(0, Math.min(20, oldStage + change));
-                target.stats.statStages[stageKey] = newStage;
-
-                const statName = STAT_NAMES[stat] ?? stat;
-                if (newStage !== oldStage) {
-                    if (change > 0) {
-                        messages.push(`${target.speciesName}'s ${statName} rose!`);
-                    } else {
-                        messages.push(`${target.speciesName}'s ${statName} fell!`);
-                    }
-                } else {
-                    if (change > 0) {
-                        messages.push(`${target.speciesName}'s ${statName} won't go higher!`);
-                    } else {
-                        messages.push(`${target.speciesName}'s ${statName} won't go lower!`);
-                    }
-                }
+        if (moveData?.status) {
+            attempted = true;
+            const status = mapDexStatus(moveData.status);
+            if (status) {
+                context.applyStatusToEntity?.(target, status);
             }
-        } else {
+        }
+
+        if (moveData?.volatileStatus) {
+            attempted = true;
+            const status = mapDexStatus(String(moveData.volatileStatus));
+            if (status) {
+                context.applyStatusToEntity?.(target, status);
+            }
+        }
+
+        if (moveData?.heal) {
+            attempted = true;
+            const [num, den] = moveData.heal;
+            const missing = target.stats.maxHp - target.stats.hp;
+            const healAmount = Math.min(
+                missing,
+                Math.max(1, Math.floor((target.stats.maxHp * num) / den)),
+            );
+            if (healAmount > 0) {
+                target.stats.hp += healAmount;
+                messages.push(`${target.speciesName} recovered ${healAmount} HP!`);
+            } else {
+                messages.push(`${target.speciesName}'s HP is already full!`);
+            }
+        }
+
+        if (!attempted) {
             messages.push(`${moveName} doesn't have an effect yet.`);
         }
 
@@ -350,6 +369,101 @@ export class CombatResolver {
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
         };
+    }
+
+    /**
+     * Roll dex secondary effects for a damaging hit (status procs, stat drops,
+     * self boosts). Thunderbolt gets its 10% paralysis for free from dex data.
+     */
+    private static applySecondaryEffects(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+    ): void {
+        const gen = pmdGenerations.get(9);
+        const moveData = gen.moves.get(moveName);
+        const secondaries = moveData?.secondaries ?? [];
+        if (secondaries.length === 0) return;
+
+        const messages: string[] = [];
+        for (const secondary of secondaries) {
+            const chance = (secondary.chance ?? 100) / 100;
+            if (Math.random() >= chance) continue;
+
+            if (secondary.status) {
+                const status = mapDexStatus(secondary.status);
+                if (status) context.applyStatusToEntity?.(target, status);
+            }
+            if (secondary.volatileStatus) {
+                const status = mapDexStatus(String(secondary.volatileStatus));
+                if (status) context.applyStatusToEntity?.(target, status);
+            }
+            if (secondary.boosts) {
+                this.applyStatStages(target, secondary.boosts, messages);
+            }
+            if (secondary.self?.boosts) {
+                this.applyStatStages(attacker, secondary.self.boosts, messages);
+            }
+        }
+
+        for (const msg of messages) {
+            context.addMessage(msg);
+        }
+    }
+
+    /**
+     * Apply mainline boost data onto the PMD 0–20 stat-stage scale
+     * (±2 PMD stages per mainline stage — doc 07 §3).
+     */
+    private static applyStatStages(
+        target: DungeonEntity,
+        boosts: Partial<Record<string, number | undefined>>,
+        messages: string[],
+    ): void {
+        const STAT_NAMES: Record<string, string> = {
+            atk: 'Attack',
+            def: 'Defense',
+            spa: 'Sp. Atk',
+            spd: 'Sp. Def',
+            spe: 'Speed',
+            accuracy: 'accuracy',
+            evasion: 'evasion',
+        };
+        const STAGE_KEY_MAP: Record<string, keyof DungeonEntity['stats']['statStages']> = {
+            atk: 'atk',
+            def: 'def',
+            spa: 'spAtk',
+            spd: 'spDef',
+            spe: 'speed',
+            accuracy: 'accuracy',
+            evasion: 'evasion',
+        };
+
+        for (const [stat, change] of Object.entries(boosts)) {
+            const stageKey = STAGE_KEY_MAP[stat];
+            if (!stageKey || !change) continue;
+
+            const pmdChange = change * PMD_STAGES_PER_MAINLINE_STAGE;
+            const oldStage = target.stats.statStages[stageKey];
+            const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
+            target.stats.statStages[stageKey] = newStage;
+
+            const statName = STAT_NAMES[stat] ?? stat;
+            if (newStage !== oldStage) {
+                messages.push(
+                    change > 0
+                        ? `${target.speciesName}'s ${statName} rose!`
+                        : `${target.speciesName}'s ${statName} fell!`,
+                );
+            } else {
+                messages.push(
+                    change > 0
+                        ? `${target.speciesName}'s ${statName} won't go higher!`
+                        : `${target.speciesName}'s ${statName} won't go lower!`,
+                );
+            }
+        }
     }
 
     private static checkAccuracy(

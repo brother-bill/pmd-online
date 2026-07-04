@@ -3,15 +3,18 @@ import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
 import type { EntityGrid } from './entity-grid';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type {
     DamageTrace,
     DungeonEntity,
     DungeonEntitySnapshot,
     EntityAction,
     GridPosition,
+    StatusType,
     TurnEngineContext,
     TurnPhase,
 } from './entity-types';
+import { StatusEngine } from './status-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
@@ -33,6 +36,19 @@ const BELLY_WARNING_THRESHOLD_HIGH = 20;
 const BELLY_WARNING_THRESHOLD_LOW = 10;
 const REINFORCEMENT_INTERVAL = 36;
 const MAX_ENEMIES = 8;
+/** Pause after a status-skipped turn so the skip reads as a real turn. */
+const STATUS_SKIP_DELAY_MS = 350;
+
+const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
+    up: { x: 0, y: -1 },
+    'up-right': { x: 1, y: -1 },
+    right: { x: 1, y: 0 },
+    'down-right': { x: 1, y: 1 },
+    down: { x: 0, y: 1 },
+    'down-left': { x: -1, y: 1 },
+    left: { x: -1, y: 0 },
+    'up-left': { x: -1, y: -1 },
+};
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -44,6 +60,7 @@ export class TurnEngine implements TurnEngineContext {
     private readonly tileHandler: TileInteractionHandler;
     private readonly trapHandler: TrapEffectHandler;
     private readonly itemHandler: ItemUseHandler;
+    readonly statusEngine = new StatusEngine();
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
@@ -63,7 +80,7 @@ export class TurnEngine implements TurnEngineContext {
     ) {
         this.ppTracker = new PPTracker();
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
-        this.trapHandler = new TrapEffectHandler(store);
+        this.trapHandler = new TrapEffectHandler(store, this.statusEngine);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker);
     }
 
@@ -106,7 +123,17 @@ export class TurnEngine implements TurnEngineContext {
 
             // Player phase (normal round)
             this.store.setPhase('player');
-            const playerAction = await this.playerAdapter.waitForAction(this);
+            let playerAction: EntityAction;
+            if (!this.statusEngine.canAct(this.playerAdapter, m => this.addMessage(m))) {
+                playerAction = { type: 'wait' };
+                this.store.syncEntities(this.snapshotEntities());
+                await this.delayMs(STATUS_SKIP_DELAY_MS);
+            } else {
+                playerAction = this.redirectIfConfused(
+                    this.playerAdapter,
+                    await this.playerAdapter.waitForAction(this),
+                );
+            }
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
@@ -301,6 +328,7 @@ export class TurnEngine implements TurnEngineContext {
                     this.emitParticleForCombat(results);
                     await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results);
+                    this.checkWeatherMove(moveName);
                 }
 
                 await animDone;
@@ -382,24 +410,37 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        // Tick status effects (poison, etc.)
-        const { totalDamage } = this.store.tickStatusEffects();
-        if (totalDamage > 0) {
-            this.playerAdapter.stats.hp -= totalDamage;
-            this.addMessage(`Took ${totalDamage} damage from poison!`);
+        // Tick status conditions on every entity (DoT, duration expiry)
+        const playerTick = this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m));
+        if (playerTick.damage > 0) {
+            this.playerAdapter.stats.hp -= playerTick.damage;
 
             EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                 entityId: this.playerAdapter.id,
-                damage: totalDamage,
+                damage: playerTick.damage,
                 remainingHp: Math.max(0, this.playerAdapter.stats.hp),
             });
 
             if (this.playerAdapter.stats.hp <= 0) {
                 this.playerAdapter.stats.hp = 0;
-                this.addMessage('You fainted from poison!');
+                this.addMessage('You fainted!');
                 this.store.setEndReason('defeat');
                 this.stop();
                 return;
+            }
+        }
+
+        for (const enemy of [...this.enemies]) {
+            if (enemy.stats.hp <= 0) continue;
+            const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m));
+            if (enemyTick.damage > 0) {
+                enemy.stats.hp -= enemyTick.damage;
+                if (enemy.stats.hp <= 0) {
+                    enemy.stats.hp = 0;
+                    this.addMessage(`${enemy.speciesName} fainted!`);
+                    if (enemy.playFaint) await enemy.playFaint();
+                    this.removeEntity(enemy);
+                }
             }
         }
 
@@ -684,7 +725,11 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private async processEntity(entity: DungeonEntity): Promise<void> {
-        const action = await entity.waitForAction(this);
+        if (!this.statusEngine.canAct(entity, m => this.addMessage(m))) {
+            this.store.syncEntities(this.snapshotEntities());
+            return;
+        }
+        const action = this.redirectIfConfused(entity, await entity.waitForAction(this));
         const oldPos = { ...entity.position };
 
         if (action.type === 'attack') {
@@ -736,6 +781,7 @@ export class TurnEngine implements TurnEngineContext {
             moveSlots: this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
             isPlayer: true,
             isAlly: false,
+            statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
         });
 
         // Enemies
@@ -752,6 +798,7 @@ export class TurnEngine implements TurnEngineContext {
                 moveSlots: this.ppTracker.getMoveSlotsForEntity(enemy.id),
                 isPlayer: false,
                 isAlly: enemy.isAlly,
+                statuses: (enemy.statuses ?? []).map(s => ({ ...s })),
             });
         }
 
@@ -830,6 +877,48 @@ export class TurnEngine implements TurnEngineContext {
 
     addDamageTrace(trace: DamageTrace): void {
         this.store.addDamageTrace(trace);
+    }
+
+    applyStatusToEntity(target: DungeonEntity, status: StatusType): boolean {
+        const applied = this.statusEngine.apply(target, status, m => this.addMessage(m));
+        if (applied) {
+            this.store.syncEntities(this.snapshotEntities());
+        }
+        return applied;
+    }
+
+    notifyEntityDamaged(target: DungeonEntity, moveType?: string): void {
+        this.statusEngine.onDamaged(target, m => this.addMessage(m), moveType);
+    }
+
+    /**
+     * Confusion redirect (doc 07 §1): 50% chance the chosen action goes in a
+     * random direction. The player's movement is exempt — its sprite has
+     * already committed to the move by the time the action resolves.
+     */
+    private redirectIfConfused(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (action.type !== 'attack' && action.type !== 'move') return action;
+        if (!this.statusEngine.confusionRoll(entity)) return action;
+        if (entity.isPlayer && action.type === 'move') return action;
+
+        const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
+        const dir = dirs[Math.floor(Math.random() * dirs.length)];
+        this.addMessage(`${entity.speciesName} is confused!`);
+
+        if (action.type === 'attack') {
+            entity.direction = dir;
+            return { ...action, direction: dir };
+        }
+
+        const offset = DIRECTION_OFFSETS[dir];
+        const targetPosition = {
+            x: entity.position.x + offset.x,
+            y: entity.position.y + offset.y,
+        };
+        if (this.canMoveTo(entity, targetPosition)) {
+            return { type: 'move', direction: dir, targetPosition };
+        }
+        return { type: 'wait' };
     }
 
     isRunning(): boolean {
@@ -922,7 +1011,12 @@ export class TurnEngine implements TurnEngineContext {
 
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
-            const action = await enemy.waitForAction(claimedContext);
+            let action: EntityAction;
+            if (!this.statusEngine.canAct(enemy, m => this.addMessage(m))) {
+                action = { type: 'wait' };
+            } else {
+                action = this.redirectIfConfused(enemy, await enemy.waitForAction(claimedContext));
+            }
             enemyActions.push({ enemy, action, oldPos: { ...enemy.position } });
 
             // Claim the target position (or re-claim current if not moving)
@@ -955,6 +1049,8 @@ export class TurnEngine implements TurnEngineContext {
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
             addDamageTrace: trace => this.addDamageTrace(trace),
+            applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
+            notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
         };
     }
 
