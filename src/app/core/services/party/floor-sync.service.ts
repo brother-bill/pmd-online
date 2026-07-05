@@ -1,0 +1,340 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { PartySessionService } from './party-session.service';
+import { FloorHost, electHost } from '../../../shared/lib/multiplayer/floor-host';
+import {
+    applyEvent,
+    currentActor,
+    floorStateHash,
+    initialFloorState,
+    lockForRoom,
+    upsertPeer,
+} from '../../../shared/lib/multiplayer/floor-state';
+import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { FloorEvent, FloorIntent, GridPos } from '../../../shared/lib/multiplayer/protocol';
+import { TURN_TIMER_MS } from '../../../shared/lib/multiplayer/protocol';
+
+/**
+ * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
+ * hosts validate intents through the pure FloorHost, everyone applies the
+ * ordered events through the pure reducer, and this service owns the
+ * impure edges — transport, clocks (turn timer, hash cadence), host
+ * migration, and snapshot resync.
+ *
+ * Shared floor state covers PLAYER positions, item first-claim, the room
+ * combat-lock rotation, and the enemy LIFECYCLE: kills are first-claim
+ * arbitrated (one peer's KO removes the enemy on every screen) and
+ * reinforcement spawns are host-announced so rosters stay identical.
+ * Per-enemy pathing/AI still simulates per-client from the shared seed —
+ * positions may drift cosmetically, but who exists and who is dead is
+ * host-ordered truth.
+ */
+@Injectable({ providedIn: 'root' })
+export class FloorSyncService {
+    private readonly session = inject(PartySessionService);
+
+    private state: FloorSimState | null = null;
+    private host: FloorHost | null = null;
+    private turnTimer: ReturnType<typeof setTimeout> | null = null;
+    private hashTimer: ReturnType<typeof setInterval> | null = null;
+    private lastRemoteHash: { seq: number; hash: number } | null = null;
+    /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
+    private readonly pendingClaims = new Map<string, string>();
+
+    private readonly _lockedRoom = signal<number | null>(null);
+    private readonly _myTurn = signal(true);
+    private readonly _currentActor = signal<string | null>(null);
+
+    /** Room index my leader is locked into, when any. */
+    readonly lockedRoom = this._lockedRoom.asReadonly();
+    /** In a locked room: whether it's my turn to act. */
+    readonly myTurn = this._myTurn.asReadonly();
+    readonly currentTurnActor = this._currentActor.asReadonly();
+    readonly isSyncing = computed(() => this.state !== null);
+
+    /** Scene callback: another peer's optimistic claim beat ours — roll back. */
+    onClaimRejected?: (at: GridPos, itemKey: string) => void;
+    /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
+    onRevived?: (byPeerId: string) => void;
+    /** A teammate's KO was ordered first — remove the enemy from our sim. */
+    onEnemyDefeated?: (enemyId: string, byPeerId: string) => void;
+    /** The host spawned a reinforcement — replicate it locally (non-hosts). */
+    onEnemyReinforced?: (spawn: {
+        enemyId: string;
+        species: string;
+        level: number;
+        at: GridPos;
+    }) => void;
+
+    hasLockInRoom(roomIndex: number): boolean {
+        return !!this.state && !!lockForRoom(this.state, roomIndex);
+    }
+
+    /** Room indexes with active combat locks (host end-detection sweep). */
+    activeLocks(): number[] {
+        return this.state?.locks.map(l => l.roomIndex) ?? [];
+    }
+
+    isHosting(): boolean {
+        return this.host !== null;
+    }
+
+    /** Begin syncing a floor (call on every floor build in a party run). */
+    startFloor(floor: number): void {
+        this.stopFloor();
+        const hostId = this.electFloorHost(floor);
+        this.state = initialFloorState(floor, hostId);
+        if (hostId === this.session.selfId) {
+            this.host = new FloorHost(floor);
+        }
+
+        this.session.onFloorIntent = envelope => this.handleIntent(envelope.from, envelope.intent);
+        this.session.onFloorEvent = event => this.applyIncoming(event);
+        this.session.onSnapshotRequest = peerId => {
+            if (this.host && this.state) {
+                this.session.sendSnapshot(this.state, peerId);
+            }
+        };
+        this.session.onSnapshot = snapshot => {
+            if (snapshot.floor === this.state?.floor) {
+                this.state = snapshot;
+                this.refreshLockSignals();
+            }
+        };
+
+        // Periodic desync fingerprint from the host (doc 10 §4)
+        this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
+    }
+
+    stopFloor(): void {
+        this.state = null;
+        this.host = null;
+        this.lastRemoteHash = null;
+        this.pendingClaims.clear();
+        this._lockedRoom.set(null);
+        this._myTurn.set(true);
+        this._currentActor.set(null);
+        if (this.turnTimer) clearTimeout(this.turnTimer);
+        if (this.hashTimer) clearInterval(this.hashTimer);
+        this.turnTimer = null;
+        this.hashTimer = null;
+        this.session.onFloorIntent = undefined;
+        this.session.onFloorEvent = undefined;
+        this.session.onSnapshotRequest = undefined;
+        this.session.onSnapshot = undefined;
+    }
+
+    // ─── intents from the local player ───
+
+    /** Route an intent: hosts validate locally, others send to the host. */
+    submitIntent(intent: FloorIntent): void {
+        if (!this.state) return;
+        if (this.host) {
+            this.handleIntent(this.session.selfId, intent);
+        } else {
+            this.session.sendFloorIntent({
+                from: this.session.selfId,
+                intent,
+                sentAt: Date.now(),
+            });
+        }
+    }
+
+    /** Optimistic pickup: remember it so a rival claim can roll it back. */
+    claimItem(at: GridPos, itemKey: string): void {
+        this.pendingClaims.set(`${at.x},${at.y}`, itemKey);
+        this.submitIntent({ kind: 'claimItem', at, itemKey });
+    }
+
+    /** Track the local player's position in shared state (host echoes it). */
+    reportMove(to: GridPos): void {
+        this.submitIntent({ kind: 'move', to });
+    }
+
+    /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
+    reviveTeammate(targetPeerId: string): void {
+        this.submitIntent({ kind: 'reviveTeammate', targetPeerId });
+    }
+
+    /** Our sim resolved an enemy KO — the host orders it for everyone. */
+    reportEnemyDefeated(enemyId: string): void {
+        this.submitIntent({ kind: 'defeatEnemy', enemyId });
+    }
+
+    // ─── host duties ───
+
+    /** The host's local sim detected a combat lock (enemy aggro in a room). */
+    hostStartCombat(roomIndex: number, playerOrder: string[]): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.startCombat(roomIndex, playerOrder)]);
+        this.armTurnTimer(roomIndex);
+    }
+
+    hostEndCombat(roomIndex: number): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.endCombat(roomIndex)]);
+    }
+
+    /** The host's sim spawned a reinforcement — announce it to every peer. */
+    hostAnnounceReinforcement(
+        enemyId: string,
+        species: string,
+        level: number,
+        at: GridPos,
+    ): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at)]);
+    }
+
+    // ─── internals ───
+
+    private electFloorHost(floor: number): string {
+        const onFloor = this.session
+            .peersOnFloor(floor)
+            .map(p => p.peerId)
+            .concat(this.session.selfId);
+        return electHost(onFloor);
+    }
+
+    private handleIntent(from: string, intent: FloorIntent): void {
+        if (!this.host || !this.state) return;
+        // Make sure the peer exists in shared state before validating moves
+        if (intent.kind === 'move' && !this.state.peers[from]) {
+            this.state = upsertPeer(this.state, from, intent.to);
+        }
+        const events = this.host.validate(this.state, from, intent);
+        if (events.length > 0) {
+            this.broadcastAndApply(events);
+        } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
+            // Our own optimistic claim was rejected (someone was first)
+            const key = `${intent.at.x},${intent.at.y}`;
+            const itemKey = this.pendingClaims.get(key);
+            if (itemKey) {
+                this.pendingClaims.delete(key);
+                this.onClaimRejected?.(intent.at, itemKey);
+            }
+        }
+    }
+
+    private broadcastAndApply(events: FloorEvent[]): void {
+        // Trystero doesn't loop sends back to self — apply locally too
+        this.session.broadcastFloorEvents(events);
+        for (const event of events) {
+            this.applyIncoming(event);
+        }
+    }
+
+    private applyIncoming(event: FloorEvent): void {
+        if (!this.state) return;
+
+        // Sequence gap → we missed events; ask the host to resync us
+        if (event.seq > this.state.seq + 1 && !this.host) {
+            this.session.requestSnapshot(this.state.floor);
+        }
+
+        if (event.body.kind === 'stateHash') {
+            this.checkRemoteHash(event.seq, event.body.hash);
+            return;
+        }
+
+        const before = this.state;
+        this.state = applyEvent(this.state, event);
+
+        if (event.body.kind === 'itemClaimed') {
+            const key = `${event.body.at.x},${event.body.at.y}`;
+            const pending = this.pendingClaims.get(key);
+            if (pending !== undefined) {
+                this.pendingClaims.delete(key);
+                if (event.body.peerId !== this.session.selfId) {
+                    // We picked it up optimistically but someone beat us
+                    this.onClaimRejected?.(event.body.at, pending);
+                }
+            }
+        }
+
+        if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
+            this.onRevived?.(event.body.byPeerId);
+        }
+
+        // Enemy lifecycle (doc 10 §2): the author already applied it locally
+        if (event.body.kind === 'enemyDefeated' && event.body.byPeerId !== this.session.selfId) {
+            this.onEnemyDefeated?.(event.body.enemyId, event.body.byPeerId);
+        }
+        if (event.body.kind === 'enemyReinforced' && !this.host) {
+            this.onEnemyReinforced?.({
+                enemyId: event.body.enemyId,
+                species: event.body.species,
+                level: event.body.level,
+                at: event.body.at,
+            });
+        }
+
+        if (
+            event.body.kind === 'peerLeftFloor' &&
+            before.hostId === event.body.peerId &&
+            this.state
+        ) {
+            this.migrateHostIfNeeded();
+        }
+
+        this.refreshLockSignals();
+
+        if (this.host && event.body.kind === 'combatTurnAdvanced') {
+            this.armTurnTimer(event.body.roomIndex);
+        }
+    }
+
+    /** Host drop (doc 10 §4): next lowest peer resumes from the last seq. */
+    private migrateHostIfNeeded(): void {
+        if (!this.state) return;
+        const newHostId = this.electFloorHost(this.state.floor);
+        if (newHostId === this.session.selfId && !this.host) {
+            this.host = new FloorHost(this.state.floor, this.state.seq);
+            this.broadcastAndApply([this.host.announceHost(newHostId)]);
+        }
+    }
+
+    private armTurnTimer(roomIndex: number): void {
+        if (!this.host) return;
+        if (this.turnTimer) clearTimeout(this.turnTimer);
+        this.turnTimer = setTimeout(() => {
+            if (!this.host || !this.state) return;
+            const timeout = this.host.timeoutTurn(this.state, roomIndex);
+            if (timeout) {
+                this.broadcastAndApply([timeout]);
+            }
+        }, TURN_TIMER_MS);
+    }
+
+    private broadcastOrCheckHash(): void {
+        if (!this.state) return;
+        if (this.host) {
+            this.broadcastAndApply([this.host.stateHashEvent(floorStateHash(this.state))]);
+        }
+    }
+
+    private checkRemoteHash(seq: number, remoteHash: number): void {
+        if (!this.state || this.host) return;
+        // Only comparable when we've applied everything up to the hash event
+        if (this.state.seq < seq - 1) return;
+        if (floorStateHash(this.state) !== remoteHash) {
+            this.lastRemoteHash = { seq, hash: remoteHash };
+            this.session.requestSnapshot(this.state.floor);
+        }
+    }
+
+    private refreshLockSignals(): void {
+        if (!this.state) return;
+        const me = this.state.peers[this.session.selfId];
+        const lock = me ? lockForRoom(this.state, me.roomIndex) : undefined;
+        if (lock && lock.order.length > 0) {
+            const actor = currentActor(lock);
+            this._lockedRoom.set(lock.roomIndex);
+            this._currentActor.set(actor);
+            this._myTurn.set(actor === this.session.selfId);
+        } else {
+            this._lockedRoom.set(null);
+            this._currentActor.set(null);
+            this._myTurn.set(true);
+        }
+    }
+}

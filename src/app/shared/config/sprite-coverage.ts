@@ -5,11 +5,13 @@
  * 2026-07-04 HEAD audit (949 of 1025 present). Regenerate with:
  *   node --input-type=module scripts/audit-sprite-coverage.ts
  *
- * Used by the spawn-table generator (sprite-less species never spawn wild —
- * they'd render as Substitute) and by content validation. Six main-quest
- * BOSSES are in this list (889 Zamazenta, 893 Zarude, 896 Glastrier,
- * 1001 Wo-Chien, 1002 Chien-Pao, 1014 Okidogi) — resolving those is a
- * content decision (add sprites, or swap those dungeons into the bonus pool).
+ * Used by the spawn-table generator (sprite-less species stay out of wild
+ * pools so floors don't fill with "?" mobs), by content validation, and by
+ * getPMDSpriteInfo. DECIDED 2026-07-04: species in this list render as the
+ * Substitute "?" Pokémon (0000) with their real stats/moves/abilities —
+ * this covers the six main-quest bosses (889 Zamazenta, 893 Zarude,
+ * 896 Glastrier, 1001 Wo-Chien, 1002 Chien-Pao, 1014 Okidogi) until their
+ * sprites are uploaded.
  */
 export const MISSING_SPRITE_DEX_NOS: ReadonlySet<number> = new Set([
     514, 516, 520, 522, 523, 538, 539, 558, 564, 565, 580, 588, 591, 592, 594, 599, 600, 601,

@@ -39,12 +39,23 @@ export interface SpawnEntry {
     weight: number;
 }
 
+/**
+ * Scripted gimmick for stat-weak bosses (doc 03 §1): flee-and-chase warps
+ * the boss across the arena at HP thresholds; add-waves calls dungeon mobs
+ * as reinforcements at the same thresholds. Swarms use `count` instead.
+ */
+export type BossScript = 'flee-and-chase' | 'add-waves';
+
 export interface BossDef {
     species: string;
     dexNo: number;
     /** Number of copies for swarm fights (Bidoof ×4, Meltan ×4). */
     count?: number;
+    script?: BossScript;
 }
+
+/** Floor weather candidates (doc 02 §2). Matches the store's WeatherType. */
+export type DungeonWeather = 'sunny' | 'rain' | 'sandstorm' | 'hail' | 'fog';
 
 export interface DungeonDef {
     /** kebab-case slug, stable id for saves/missions. */
@@ -59,6 +70,8 @@ export interface DungeonDef {
     boss: BossDef;
     /** Spawn generation inputs; the generated table is keyed by `id`. */
     themeTags: ThemeTag[];
+    /** Hand-tuned weather override; omitted → derived from themeTags. */
+    weatherPool?: DungeonWeather[];
 }
 
 // ─── Level scaling (doc 02 §3) ───
@@ -93,6 +106,33 @@ export function rankBand(index: number): string {
     return 'Master';
 }
 
+// ─── Weather (doc 02 §2) ───
+
+/** Theme → candidate floor weather; themes absent here stay clear-skied. */
+const THEME_WEATHER: Partial<Record<ThemeTag, DungeonWeather[]>> = {
+    desert: ['sandstorm', 'sunny'],
+    fire: ['sunny'],
+    ice: ['hail'],
+    water: ['rain', 'fog'],
+    sky: ['rain', 'sunny'],
+    spooky: ['fog'],
+    jungle: ['rain'],
+    mountain: ['fog'],
+    space: ['fog'],
+};
+
+/** Floor weather candidates: explicit pool if set, else derived from themes. */
+export function weatherPoolFor(dungeon: DungeonDef): DungeonWeather[] {
+    if (dungeon.weatherPool) return dungeon.weatherPool;
+    const pool: DungeonWeather[] = [];
+    for (const tag of dungeon.themeTags) {
+        for (const weather of THEME_WEATHER[tag] ?? []) {
+            if (!pool.includes(weather)) pool.push(weather);
+        }
+    }
+    return pool;
+}
+
 // ─── Lookup helpers ───
 
 export function getDungeonByIndex(index: number): DungeonDef | undefined {
@@ -111,7 +151,11 @@ function def(
     dexNo: number,
     themeTags: ThemeTag[],
     count?: number,
+    script?: BossScript,
 ): DungeonDef {
+    const boss: BossDef = { species, dexNo };
+    if (count) boss.count = count;
+    if (script) boss.script = script;
     return {
         id: displayName
             .toLowerCase()
@@ -121,7 +165,7 @@ function def(
         displayName,
         tileset,
         floors: 5,
-        boss: count ? { species, dexNo, count } : { species, dexNo },
+        boss,
         themeTags,
     };
 }
@@ -159,7 +203,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(29, 'Concealed Ruins', 'ConcealedRuins', 'Regigigas', 486, ['ruin', 'spooky']),
     def(30, 'World Abyss', 'WorldAbyss2', 'Giratina', 487, ['spooky', 'cave']),
     def(31, 'The Nightmare', 'TheNightmare', 'Cresselia', 488, ['spooky', 'space']),
-    def(32, 'Miracle Sea', 'MiracleSea', 'Phione', 489, ['water']),
+    def(32, 'Miracle Sea', 'MiracleSea', 'Phione', 489, ['water'], undefined, 'add-waves'),
     def(33, 'Waterfall Pond', 'WaterfallPond', 'Manaphy', 490, ['water']),
     def(34, 'Dark Crater', 'DarkCrater', 'Darkrai', 491, ['fire', 'spooky']),
     def(35, 'Sky Peak Summit', 'SkyPeakSummitPass', 'Shaymin', 492, ['sky', 'mountain']),
@@ -187,7 +231,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(57, 'Joyous Tower', 'JoyousTower', 'Tapu Lele', 786, ['meadow', 'forest']),
     def(58, 'Grass Maze', 'GrassMaze', 'Tapu Bulu', 787, ['grass']),
     def(59, 'Water Maze', 'WaterMaze', 'Tapu Fini', 788, ['water']),
-    def(60, 'Sky Peak 7th Pass', 'SkyPeak7thPass', 'Cosmog', 789, ['sky', 'mountain']),
+    def(60, 'Sky Peak 7th Pass', 'SkyPeak7thPass', 'Cosmog', 789, ['sky', 'mountain'], undefined, 'flee-and-chase'),
     def(61, 'Spacial Cliffs', 'SpacialCliffs', 'Cosmoem', 790, ['space']),
     def(62, 'Solar Cave', 'SolarCave1', 'Solgaleo', 791, ['cave', 'space']),
     def(63, 'Moonlit Courtyard', 'MoonlitCourtyard', 'Lunala', 792, ['ruin', 'space']),

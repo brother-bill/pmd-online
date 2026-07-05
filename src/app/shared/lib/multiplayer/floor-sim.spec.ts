@@ -158,4 +158,43 @@ describe('floor-host arbitration (doc 10 §2/§3)', () => {
         const replayed = applyEvent(state, move);
         expect(replayed).toBe(state); // strict same reference — no-op
     });
+
+    it('enemy kills are first-claim arbitrated (doc 10 §2)', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+
+        const first = host.validate(state, PEER, { kind: 'defeatEnemy', enemyId: 'enemy-3' });
+        expect(first).toHaveLength(1);
+        expect(first[0].body).toEqual({
+            kind: 'enemyDefeated',
+            enemyId: 'enemy-3',
+            byPeerId: PEER,
+        });
+        state = applyEvent(state, first[0]);
+        expect(state.defeatedEnemies).toEqual(['enemy-3']);
+
+        // The host's own later KO of the same enemy is rejected
+        const second = host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: 'enemy-3' });
+        expect(second).toHaveLength(0);
+    });
+
+    it('host-announced reinforcements replicate identically and hash in', () => {
+        const host = new FloorHost(2);
+        const base = seedState();
+        const before = floorStateHash(base);
+
+        const event = host.reinforceEnemy('enemy-r7', 'Zubat', 12, { x: 9, y: 4 });
+        const simA = applyEvent(seedState(), event);
+        const simB = applyEvent(seedState(), event);
+
+        expect(simA.reinforcements).toEqual([
+            { enemyId: 'enemy-r7', species: 'Zubat', level: 12, at: { x: 9, y: 4 } },
+        ]);
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).not.toBe(before); // roster changes are hash-visible
+
+        // Duplicate announcement (resent event) is idempotent
+        const again = applyEvent(simA, { ...event, seq: event.seq + 1 });
+        expect(again.reinforcements).toHaveLength(1);
+    });
 });

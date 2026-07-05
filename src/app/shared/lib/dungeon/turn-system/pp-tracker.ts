@@ -51,6 +51,16 @@ export class PPTracker {
         return slots?.map(s => ({ ...s }));
     }
 
+    /** Swap a forgotten move's slot for a newly learned one (keep-4 flow). */
+    replaceMove(entityId: string, forgetName: string, learnName: string): void {
+        const slots = this.entityMoves.get(entityId);
+        if (!slots) return;
+        const index = slots.findIndex(s => s.name === forgetName);
+        if (index === -1) return;
+        const move = getPMDMove(learnName);
+        slots[index] = { name: learnName, currentPp: move.pp, maxPp: move.maxPp };
+    }
+
     /** Track a newly learned move (level-up learning) without resetting PP. */
     addMove(entityId: string, moveName: string): void {
         const slots = this.entityMoves.get(entityId);

@@ -96,6 +96,29 @@ export class TurnEngine implements TurnEngineContext {
     /** Rank/held-item recruit modifiers (docs 03/04) — set by the scene. */
     recruitMods: RecruitModifiers = {};
 
+    /**
+     * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
+     * player's turn is held (another party member is acting in the locked
+     * room). Single-player leaves this unset.
+     */
+    externalTurnGate?: () => boolean;
+    /** Fires after the player's action resolves — MP mirrors it as an intent. */
+    onPlayerActionCommitted?: (action: EntityAction) => void;
+    /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
+    onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
+
+    async promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null> {
+        return this.onMoveReplacePrompt ? this.onMoveReplacePrompt(entity, newMove) : null;
+    }
+
+    /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
+    onWorldPhaseEnd?: () => Promise<void> | void;
+
+    /** MP non-hosts skip local reinforcements — the host announces them (doc 10 §2). */
+    suppressReinforcements = false;
+    /** MP host: a reinforcement spawned locally — announce it to the party. */
+    onReinforcementSpawned?: (enemy: DungeonEntity) => void;
+
     // Reinforcement spawning context
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
@@ -160,6 +183,13 @@ export class TurnEngine implements TurnEngineContext {
 
             // Player phase (normal round)
             this.store.setPhase('player');
+
+            // MP room lock: hold the player's turn until the rotation reaches us
+            if (this.externalTurnGate && !this.externalTurnGate()) {
+                await this.delayMs(250);
+                continue;
+            }
+
             let playerAction: EntityAction;
             if (!this.statusEngine.canAct(this.playerAdapter, m => this.addMessage(m))) {
                 playerAction = { type: 'wait' };
@@ -277,6 +307,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.store.syncEntities(this.snapshotEntities());
+            this.onPlayerActionCommitted?.(playerAction);
 
             if (!this.running) break;
 
@@ -512,6 +543,7 @@ export class TurnEngine implements TurnEngineContext {
 
         // Reinforcement spawning
         if (
+            !this.suppressReinforcements &&
             this.store.turnNumber() > 0 &&
             this.store.turnNumber() % REINFORCEMENT_INTERVAL === 0 &&
             this.enemies.length < MAX_ENEMIES &&
@@ -532,12 +564,21 @@ export class TurnEngine implements TurnEngineContext {
             );
 
             if (newEnemy) {
-                this.enemies.push(newEnemy);
-                this.entityGrid.add(newEnemy);
-                this.ppTracker.initEntity(newEnemy.id, newEnemy.moves);
+                this.addEnemy(newEnemy);
                 this.addMessage('Something is stirring...');
+                this.onReinforcementSpawned?.(newEnemy);
             }
         }
+
+        if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
+    }
+
+    /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
+    addEnemy(enemy: DungeonEntity): void {
+        this.enemies.push(enemy);
+        this.entityGrid.add(enemy);
+        this.ppTracker.initEntity(enemy.id, enemy.moves);
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**
@@ -1117,6 +1158,7 @@ export class TurnEngine implements TurnEngineContext {
             getAllEnemies: () => this.getAllEnemies(),
             warpEntity: entity => this.warpEntity(entity),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
+            promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
         };
     }
 
@@ -1384,11 +1426,23 @@ export class TurnEngine implements TurnEngineContext {
                     entity.moves.push(moveName);
                     this.ppTracker.addMove(entity.id, moveName);
                     this.addMessage(`${entity.speciesName} learned ${moveName}!`);
-                } else {
-                    // Keep-4 replace prompt lands with the dialog flow (doc 03 §5)
+                    continue;
+                }
+                // Keep-4 flow (doc 03 §5): the scene's dialog picks the forget
+                const forget = await this.promptMoveReplace(entity, moveName);
+                if (forget && entity.moves.includes(forget)) {
+                    entity.moves[entity.moves.indexOf(forget)] = moveName;
+                    this.ppTracker.replaceMove(entity.id, forget, moveName);
+                    if (entity.isPlayer && 'defaultMoveName' in entity) {
+                        // keep the quick-attack binding valid
+                        (entity as { defaultMoveName?: string }).defaultMoveName =
+                            entity.moves[0];
+                    }
                     this.addMessage(
-                        `${entity.speciesName} wants to learn ${moveName}, but already knows 4 moves.`,
+                        `${entity.speciesName} forgot ${forget} and learned ${moveName}!`,
                     );
+                } else {
+                    this.addMessage(`${entity.speciesName} kept its current moves.`);
                 }
             }
         }

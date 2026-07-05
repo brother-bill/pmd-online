@@ -117,6 +117,11 @@ export interface TurnEngineContext {
     warpEntity?(entity: DungeonEntity): boolean;
     /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */
     tryReviverIntercept?(target: DungeonEntity): boolean;
+    /**
+     * Keep-4 flow (doc 03 §5): ask which move to forget for `newMove`.
+     * Resolves with the forgotten move's name, or null to skip learning.
+     */
+    promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
 }

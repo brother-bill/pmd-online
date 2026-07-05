@@ -1,0 +1,91 @@
+# 07 — Status Effects & Move Secondary Effects
+
+Today only poison exists (`tickStatusEffects()` in the turn store; the store's
+`StatusEffect.type` is literally `'poison'`). Moves deal damage only — no
+secondary procs, no stat-stage moves, no pure status moves. This doc makes
+status a first-class system.
+
+## §1 Status condition set (launch)
+
+PMD semantics (turn-based durations, not battle-based):
+
+| Status | Effect per turn | Duration | Cure |
+|---|---|---|---|
+| Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, wake |
+| Poison | −1 HP every 2 turns (PMD-slow) | until cured/floor end | Pecha Berry, Heal Seed |
+| Bad Poison | −2 HP every 2 turns | until cured | Pecha Berry |
+| Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry |
+| Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry |
+| Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, fire hit |
+| Confusion | 50% move in random direction / attack random adjacent | 4–7 turns | walk it off |
+| Yawn | Falls asleep in 3 turns | — | Heal Seed before it lands |
+| Flinch/Cringe | Skip next turn only | 1 turn | — |
+| Petrified | Cannot act until hit or 10 turns (Petrify Orb — exists) | 10 turns | hit |
+
+Stat stages already exist (0–20 PMD scale in `pmd-damage.ts`) — this doc adds
+*sources* (moves, seeds, bands) and per-floor reset.
+
+## §2 Architecture
+
+- Widen the turn-store status model to
+  `{ type: StatusType; turnsLeft: number; data?: {...} }[]` per entity
+  (player, allies, enemies all use the same shape — enemies can sleep too;
+  the AI must skip statused turns).
+- New `shared/lib/dungeon/turn-system/status-engine.ts`:
+  - `applyStatus(entity, status, source)` — immunity checks first: type-based
+    (Electric can't be paralyzed, Fire can't burn, Ice can't freeze),
+    held-item (Pecha Scarf, Sleepless — doc 06), `isBoss` caps (doc 03),
+    already-statused rules (one *major* status at a time, PMD-style).
+  - `tickStatuses(entity)` — called in the World phase (where belly already
+    ticks): apply per-turn damage, decrement, expire with message.
+  - `canAct(entity)` / `actionOverride(entity)` — consulted by the turn
+    engine before executing player input or AI action (sleep skip, paralysis
+    roll, confusion redirect).
+- Floor transition clears all statuses and stat stages (PMD rule).
+
+## §3 Move secondary effects
+
+Wire the data that `@pkmn/dex` already gives us (`move.secondaries`,
+`move.status`, `move.boosts`, `move.target`):
+
+1. **Secondary procs** (`combat-resolver.ts` post-damage): roll
+   `secondary.chance` → `applyStatus` / stat-stage change. Thunderbolt gets
+   its 10% paralysis for free from dex data.
+2. **Pure status moves**: currently unusable. Route non-damaging moves
+   through a status-move executor: status infliction (Thunder Wave, Spore),
+   stat stages (Growl, Swords Dance — map mainline ±boosts onto the 0–20 PMD
+   scale, ±2 PMD stages per mainline stage), healing (Recover = 50% max HP),
+   weather moves (weather system exists — Rain Dance etc. just set it).
+3. **PMD overrides**: `pmd-move-overrides.ts` already exists for range data —
+   extend entries with effect overrides where mainline semantics don't
+   translate (e.g. protect/counter family: out of scope at launch, moves
+   flagged `unsupported` fall back to Tackle-equivalent, which is the
+   existing unknown-move behavior).
+4. **Enemy AI**: `enemy-ai.ts` move scoring learns status value — cheap
+   heuristic: status moves score as `0.5 × best damage move` when the target
+   is un-statused, 0 otherwise. (The old roadmap deferred "status move AI";
+   this heuristic is the launch version.)
+
+## §4 Surfacing to the player (explicit requirement)
+
+Every status application, tick, and expiry must be visible:
+
+- **Message log** (exists in HUD): "Zubat fell asleep!", "The poison hurt
+  you! (−1 HP)", "You woke up!" — i18n keys per status × event.
+- **Entity indicator**: floating status glyph above the sprite (Phaser
+  sprite/animated emoji per status — check CDN + the 665 particle effects
+  for canon status VFX like sleep "Z" bubbles; fall back to a small
+  bitmap-font badge).
+- **HUD**: leader's active statuses as chips next to the HP bar.
+- **AI chat/log stream**: the message log doubles as the "chat bot" surface
+  the spec mentions — statuses are guaranteed to be textual there even
+  before VFX polish lands.
+
+## Definition of done (M1)
+
+- [ ] Status engine with the 10 launch conditions, immunities, boss caps
+- [ ] Turn engine consults canAct/actionOverride for all entity classes
+- [ ] Secondary procs from dex data; pure status moves executable (status/stages/heal/weather)
+- [ ] Berry/seed/scarf cure+immunity hooks (lands fully with doc 06, stubs now)
+- [ ] Message log + sprite glyphs + HUD chips for every status event
+- [ ] Unit tests: immunity matrix, tick math, duration ranges, proc rates (seeded RNG)

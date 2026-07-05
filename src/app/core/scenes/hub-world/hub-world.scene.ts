@@ -16,6 +16,7 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -23,8 +24,15 @@ import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { firstValueFrom } from 'rxjs';
+import { DatabaseService } from '../../services/database/database.service';
+import type { PmdRunState } from '../../services/database/database.service';
+import { SaveService } from '../../services/save/save.service';
+import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { Mission } from '@singularity/pmd-contracts';
 
-type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz' | 'party';
+type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz' | 'party' | 'spring';
 
 interface HubStation {
     key: StationKey;
@@ -47,6 +55,9 @@ export class HubWorldScene extends BaseScene {
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly session = inject(PartySessionService);
+    private readonly db = inject(DatabaseService);
+    private readonly save = inject(SaveService);
+    private readonly rescue = inject(RescueService);
 
     /** Pokémon Square stations (doc 08) — positions are map-tunable. */
     private readonly stations: HubStation[] = [
@@ -57,6 +68,7 @@ export class HubWorldScene extends BaseScene {
         { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
         { key: 'quiz', label: 'Quiz Tent', x: 300, y: 460, npcId: '0202', npcName: 'Wobbuffet' },
         { key: 'party', label: 'Play Together', x: 540, y: 340, npcId: '0446', npcName: 'Munchlax' },
+        { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -119,6 +131,9 @@ export class HubWorldScene extends BaseScene {
         const _worldLayer = map.createLayer('World (Collide)', tileset, 0, 0);
         const _aboveLayer = map.createLayer('Above Player', tileset, 0, 0);
 
+        // Stations anchor to the map's "Stations" object layer when present
+        this.applyStationAnchors(map);
+
         // Initialize player at spawn position
         const spawnX = 300;
         const spawnY = 300;
@@ -149,6 +164,135 @@ export class HubWorldScene extends BaseScene {
         this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
         this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
         this.events.on('update', () => this.updateStationPrompt());
+
+        // A frozen run (mid-run refresh or posted SOS) resolves on hub entry
+        void this.resolveFrozenRun();
+    }
+
+    /** PMD-styled yes/no; resolves the player's pick. */
+    private async confirm(data: ConfirmData): Promise<boolean> {
+        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
+            ConfirmDialogComponent,
+            { data, disableClose: true },
+        );
+        // DialogService types closed as the component; it emits close(boolean)
+        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+    }
+
+    /**
+     * Frozen-run resolution (doc 05 §4): a runState doc means the last run
+     * didn't end cleanly — a mid-run refresh ('active') or an SOS awaiting
+     * rescue. Offer resume / continue-from-floor / settle the collapse.
+     */
+    private async resolveFrozenRun(): Promise<void> {
+        if (this.run.isActive()) return;
+        const state = await this.db.getRunState();
+        if (!state) return;
+        const def = getDungeonById(state.dungeonId);
+        if (!def) {
+            await this.db.clearRunState();
+            return;
+        }
+
+        if (state.status === 'active') {
+            const resume = await this.confirm({
+                title: 'Resume expedition?',
+                body: `Your team is still on B${state.floorNumber}F of ${def.displayName}. Pick up where you left off?`,
+                confirmLabel: 'Resume',
+                cancelLabel: 'Head home',
+            });
+            if (resume) {
+                this.launchFrozenRun(def, state);
+            } else {
+                // Voluntary retreat: loot returns to the bag, no penalty
+                await this.save.setBag(
+                    state.inventory.map(i => ({ itemId: i.itemKey, qty: i.count })),
+                );
+                await this.db.clearRunState();
+            }
+            return;
+        }
+
+        // Awaiting rescue: the server decides how this ends (doc 05 §4)
+        const jobs = await this.rescue.listMine();
+        const job = jobs.find(j => j.id === state.rescueJobId);
+        if (job && (job.status === 'open' || job.status === 'claimed')) {
+            return; // still waiting — the run stays frozen
+        }
+        if (job?.status === 'rescued') {
+            const cont = await this.confirm({
+                title: 'You were rescued!',
+                body: `A rescue team saved you on B${state.floorNumber}F of ${def.displayName}! Continue the run from where you fell, or head home with your loot?`,
+                confirmLabel: 'Continue the run',
+                cancelLabel: 'Exit with loot',
+            });
+            if (cont) {
+                this.launchFrozenRun(def, state);
+            } else {
+                await this.save.setBag(
+                    state.inventory.map(i => ({ itemId: i.itemKey, qty: i.count })),
+                );
+                await this.db.clearRunState();
+            }
+            return;
+        }
+
+        // Expired (or job unreachable/deleted): the collapse lands now (§4 rule 5)
+        if (!job && state.rescueJobId != null) {
+            return; // offline — keep the run frozen until we can ask the server
+        }
+        const profile = await this.save.getProfile();
+        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
+        if (moneyLost > 0) {
+            await this.save.updateProfile({ money: profile.money - moneyLost });
+        }
+        await this.save.setBag(
+            state.inventory
+                .map(i => ({
+                    itemId: i.itemKey,
+                    qty: Math.floor(i.count * (1 - BALANCE.collapseItemLossPct)),
+                }))
+                .filter(e => e.qty > 0),
+        );
+        await this.db.clearRunState();
+        await this.confirm({
+            title: 'No rescue came…',
+            body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',
+            confirmLabel: 'OK',
+            cancelLabel: 'Close',
+        });
+    }
+
+    /** Relaunch a frozen run at its quicksaved floor with the same seed. */
+    private launchFrozenRun(def: DungeonDef, state: PmdRunState): void {
+        this.run.startRun(def, state.runSeed);
+        this.run.setResume({
+            floor: Math.min(state.floorNumber, def.floors),
+            belly: state.belly,
+            inventory: state.inventory,
+        });
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(def.id, this.run.runSeed());
+        }
+        void this.changeScene();
+    }
+
+    /**
+     * Anchor stations to a Tiled object layer named "Stations" (doc 08):
+     * point objects named by station key (gate, shop, storage, team, board,
+     * quiz, party, spring) override the hardcoded defaults. Maps without
+     * the layer keep the defaults, so annotation can land map-side later.
+     */
+    private applyStationAnchors(map: Phaser.Tilemaps.Tilemap): void {
+        const layer = map.getObjectLayer('Stations');
+        if (!layer) return;
+        for (const obj of layer.objects) {
+            const station = this.stations.find(s => s.key === obj.name);
+            if (station && typeof obj.x === 'number' && typeof obj.y === 'number') {
+                station.x = Math.round(obj.x);
+                station.y = Math.round(obj.y);
+            }
+        }
     }
 
     private async createStations(): Promise<void> {
@@ -247,6 +391,9 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'party':
                 this.openSimpleDialog(PartyDialogComponent);
+                return;
+            case 'spring':
+                this.openSimpleDialog(LuminousSpringDialogComponent);
                 return;
         }
     }
@@ -431,15 +578,39 @@ export class HubWorldScene extends BaseScene {
             this.selectOpen = false;
             const def = result as DungeonDef | undefined;
             if (def) {
-                this.run.startRun(def);
-                // Party sessions share the seed so everyone generates the
-                // exact same floors (doc 10 §2)
-                if (this.session.isActive()) {
-                    this.session.broadcastRunStart(def.id, this.run.runSeed());
-                }
-                void this.changeScene();
+                void this.launchRun(def);
             }
         });
+    }
+
+    private async launchRun(def: DungeonDef): Promise<void> {
+        // A claimed player-rescue replays the fallen team's exact seed
+        // (doc 05 §4) so the rescuer walks the identical floors
+        const rescueSeed = await this.claimedRescueSeed(def.id);
+        this.run.startRun(def, rescueSeed ?? undefined);
+        // Party sessions share the seed so everyone generates the
+        // exact same floors (doc 10 §2)
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(def.id, this.run.runSeed());
+        }
+        void this.changeScene();
+    }
+
+    /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
+    private async claimedRescueSeed(dungeonId: string): Promise<number | null> {
+        const missions = await this.save.getMissions();
+        const carriesRescueHere = missions.some(
+            m =>
+                m.status === 'accepted' &&
+                rescueJobIdFrom(m.id) !== null &&
+                (m.missionJson as unknown as Mission).dungeonId === dungeonId,
+        );
+        if (!carriesRescueHere) return null;
+        const mine = await this.rescue.listMine();
+        const job = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
+        if (!job) return null;
+        const seed = Number(job.seed);
+        return Number.isFinite(seed) ? seed | 0 : null;
     }
 
     async changeScene() {

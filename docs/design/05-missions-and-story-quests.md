@@ -1,0 +1,117 @@
+# 05 — Missions & Story Quests
+
+Three quest surfaces, one shared runtime:
+
+1. **Daily bulletin board** — procedurally generated rescue missions, reset daily (server-seeded).
+2. **Story questlines** — hand-authored, per-dungeon arcs with unique rewards.
+3. **Player-rescue jobs** — rescue another player's collapsed team (the classic PMD rescue system, made real via the server).
+
+The PIGO port already understands missions: `shared/lib/dungeon-mystery/enums.ts`
+defines `MissionType` (rescue/escort/find-item/deliver/arrest-outlaw/challenge…)
+and `MissionDestinationInfo` feeds the generator (special floor handling,
+guaranteed spawns). This plan builds the gameplay layer on top of that
+existing generation support.
+
+## §1 Mission model
+
+```ts
+export interface Mission {
+  id: string;
+  kind: 'daily' | 'story' | 'player-rescue';
+  type: MissionType;                 // reuse dungeon-mystery enum
+  dungeonId: string;                 // any unlocked dungeon (or bonus-pool dungeon)
+  targetFloor: number;               // 1..5
+  client: string;                    // species asking (flavor + escort body)
+  target?: string;                   // species to rescue/defeat, item to fetch
+  difficulty: 1 | 2 | 3 | 4 | 5;     // drives RP + reward table
+  reward: { money: number; rp: number; item?: string };
+  expiresAt?: string;                // dailies expire at board reset
+}
+```
+
+Mission types at launch (each maps to generator + runtime behavior):
+
+| Type | On the target floor | Complete when |
+|---|---|---|
+| Rescue | Client Pokémon spawns on a tile ("Help me!") | Player reaches it → warps out with them |
+| Defeat outlaw | Stronger hostile with outlaw marker (+3 levels, slight stat boost) | Outlaw defeated |
+| Find item | Mission item guaranteed in floor item pool | Item picked up + dungeon exited (any direction) |
+| Deliver item | Client waits on floor | Hand over the requested item from bag |
+| Escort | Client joins as fragile ally on floor 1 | Client alive at target floor destination |
+
+**Overlap is allowed and encouraged:** multiple accepted missions can point
+at the same dungeon and resolve in a single run ("you can overlap quests for
+a specific dungeon"). Active missions cap: 8 accepted at once.
+
+## §2 Daily bulletin board
+
+- **Server-generated** (needs auth, doc 09): endpoint `GET /api/pmd/board?date=`
+  returns the day's missions, generated deterministically from
+  `seed = hash(dateUTC)` — same board for every player, resets at 00:00 UTC.
+  8–12 missions/day spanning difficulty 1–5, targeting dungeons across the DL
+  range plus 1–2 bonus-pool dungeons (doc 02 §6).
+- **Offline/guest fallback:** client generates the identical board locally
+  from the same seed function (shared pure code in
+  `shared/lib/missions/board-gen.ts`) — server and client literally run the
+  same function; the server call exists for completion validation + RP award
+  integrity, not for the data.
+- Completion: client marks done → syncs `POST /api/pmd/board/complete`
+  (idempotent, one completion per mission per user per day).
+
+## §3 Story questlines
+
+Hand-authored content in `shared/config/story-quests.ts`. Each quest: id,
+prerequisite (dungeon cleared / rank / prior quest), dialogue script
+(i18n keys), mission payload (same `Mission` model), unique reward, and
+`storyFlags` writes. The `Player.storyFlags` field that already exists in
+`shared/types/pokemon.ts` becomes the persistence for quest state.
+
+Authoring direction (content, not code): 2–4 short arcs per rank band,
+themed on the dungeon + boss lore established in doc 02's mapping — e.g. a
+Team Skull-style rival gang around the early dungeons; Uxie/Mesprit/Azelf
+chain where each lake guardian's quest unlocks the next; the Loyal Three
+ambush arc on the Path dungeons before Ogerpon's dungeon; a Cosmog escort
+line that pays off at Solgaleo/Lunala's dungeons. Launch target: ~25 quests
+covering bands 1–4, grow from there.
+
+## §4 Player-rescue jobs (the marquee feature)
+
+Faithful to the originals' rescue system, but live:
+
+1. **Collapse:** a logged-in player's team collapses on floor N of dungeon D
+   → client posts `POST /api/pmd/rescues` `{dungeonId, floor, seed, teamName,
+   leaderSpecies}` and the run enters **awaiting-rescue** state (player can
+   abandon instead → normal fail penalty).
+2. **Board:** other players see open rescue jobs on the bulletin board
+   (`GET /api/pmd/rescues?open=true`), filtered to dungeons they've unlocked.
+3. **Rescue run:** rescuer accepts (job locks for, say, 2h), runs the same
+   dungeon **with the same seed** (identical layout — that's the poetry of
+   it, and the deterministic generator makes it free), reaches floor N where
+   a "fallen team" marker spawns, touches it → rescue complete.
+4. **Resolution:** server marks rescued; the fallen player's client (on next
+   launch/poll) offers **continue from floor N** with full HP or exit with
+   loot intact. Rescuer gets 30 RP + a reward item mailed to storage.
+   Rescued player can send a thank-you item (classic).
+5. Jobs expire after 48h → auto-fail to normal collapse penalty.
+
+This is server-authoritative end to end (both parties may be offline at
+different times) — exactly the split chosen in the persistence decision.
+
+## §5 Runtime pieces to build
+
+- `shared/lib/missions/` — `mission-runtime.ts` (accept/track/complete state
+  machine, listens to EventBus: FLOOR_ADVANCED, entity-defeated, item-picked),
+  `board-gen.ts` (seeded daily generator, shared client/server),
+  `mission-objectives.ts` (per-type objective handlers feeding
+  `MissionDestinationInfo` into `DungeonGenerator`).
+- Bulletin board UI in the hub (doc 08) + "active missions" panel in the
+  dungeon HUD.
+- api-time endpoints: doc 09 §4.
+
+## Definition of done (M6 + M8 slice)
+
+- [ ] Mission runtime with all 5 launch types resolving in-dungeon
+- [ ] Seeded daily board, identical client/server output (golden test, doc 11)
+- [ ] Accept/turn-in loop in hub with RP + rewards
+- [ ] Story quest engine + first quest arc playable end-to-end
+- [ ] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor

@@ -2,6 +2,7 @@ import type { TypeName } from '@pkmn/data';
 
 import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
+import { hasSprite } from '../../config/sprite-coverage';
 
 /** Substitute sprite ID used when a Pokemon has no PMD sprite */
 const SUBSTITUTE_SPRITE_ID = '0000';
@@ -30,13 +31,16 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
     }
 
     const dexNum = species.num;
-    const hasSprite = dexNum > 0 && dexNum <= MAX_SPRITE_ID;
+    // Anything without a real CDN sprite (out of range OR in the missing
+    // list — e.g. the six bosses 889/893/896/1001/1002/1014) renders as the
+    // Substitute "?" Pokémon while keeping its real stats/moves/abilities.
+    const spriteAvailable = dexNum > 0 && dexNum <= MAX_SPRITE_ID && hasSprite(dexNum);
 
     return {
-        spriteId: hasSprite ? dexNum.toString().padStart(4, '0') : SUBSTITUTE_SPRITE_ID,
+        spriteId: spriteAvailable ? dexNum.toString().padStart(4, '0') : SUBSTITUTE_SPRITE_ID,
         name: species.name,
-        isSubstitute: !hasSprite,
-        hasSprite,
+        isSubstitute: !spriteAvailable,
+        hasSprite: spriteAvailable,
     };
 }
 

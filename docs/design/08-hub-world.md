@@ -1,0 +1,67 @@
+# 08 — Hub World (Pokémon Square)
+
+The hub scene exists (`core/scenes/hub-world/hub-world.scene.ts`, Tiled map
+"pokemon-square-final.json", walkable player) but is a stub that auto-warps
+to the dungeon after 2s. This doc turns it into the game's home base. All hub
+UI is **Angular overlay** (Aria patterns, WCAG 2.2 AA — repo requirement),
+not Phaser-drawn text; Phaser handles the town, NPCs, and walk-up triggers.
+
+## Stations (walk up + interact key → overlay)
+
+### 1. Dungeon gate / world map
+- Lists unlocked dungeons (registry order) with: display name, DL /
+  recommended level, rank band badge, boss silhouette (revealed after first
+  clear), active mission markers.
+- Select → party confirmation panel (current party, bag summary) → enter.
+- This replaces today's auto-warp and the debug map selector as the way
+  players reach dungeons.
+
+### 2. Bulletin board
+- Tabs: **Daily missions** (today's seeded board, doc 05 §2), **Rescue jobs**
+  (open player rescues, doc 05 §4), **Accepted** (up to 8, abandon option).
+- Turn-in happens here: completed missions show "Claim" → reward + RP
+  ceremony (rank-up check, doc 04).
+
+### 3. Kecleon Shop (rotating)
+- Daily stock: 6–10 items rolled from `item-registry.ts` `shopWeight`,
+  seeded by `hash(dateUTC + 'shop')` — same rotation for everyone, matching
+  the daily board; stock quality/size scales with team rank tier.
+- Buy/sell at registry prices. Money is the existing `Player.money`.
+- (In-dungeon Kecleon shops — PIGO already generates the tiles — reuse the
+  same overlay with floor-local stock and the classic "pay before you leave
+  the carpet" rule; thief mode = every enemy aggros, is a post-launch gag.)
+
+### 4. Kangaskhan Storage
+- Two inventories: **item storage** (cap by rank, doc 04) and the **Pokémon
+  roster** (recruit list). Deposit/withdraw items; inspect roster members
+  (level, moves, held item).
+- In-game menu UI: list + detail panes, keyboard navigable.
+
+### 5. Team management
+- Choose leader + up to 2 party members from roster (doc 03 §4); assign held
+  items; view badge/rank card. Editing allowed only here.
+
+### 6. Quiz tent
+- NPC that re-runs the personality quiz (scene exists) any number of times.
+  Retaking offers "start a new leader as <result>?" — adds that starter to
+  the roster and optionally sets it leader; it never wipes progress.
+  First-run behavior + persistence rules live in doc 09 §5.
+
+## Scene flow changes
+
+- After Preloader → MainMenu: **quiz only if profile lacks `quizCompletedAt`**
+  (doc 09), else straight to HubWorld.
+- Dungeon exit/clear/fail always returns to HubWorld (with results summary
+  overlay first).
+- Hub gets ambient NPCs (a few wandering species using existing sprite +
+  animation systems) for life; interactions optional flavor lines.
+
+## Definition of done (M4)
+
+- [ ] Auto-warp removed; interact triggers on mapped station tiles
+- [ ] Dungeon gate with unlock list + party confirm + enter
+- [ ] Storage + team management overlays (roster CRUD, held items)
+- [ ] Kecleon shop with seeded daily rotation + buy/sell
+- [ ] Bulletin board overlay (missions land in M6; board shell + dailies read in M4)
+- [ ] Quiz tent + conditional quiz-on-first-run flow
+- [ ] All overlays keyboard-navigable + screen-reader labeled (repo a11y bar)

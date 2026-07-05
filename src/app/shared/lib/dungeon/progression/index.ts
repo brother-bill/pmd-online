@@ -11,4 +11,6 @@ export {
     tiersCrossed,
 } from './rank-engine';
 export type { RankProgress } from './rank-engine';
+export { evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
+export type { EvolutionOption } from './evolution';
 export type { RecruitModifiers } from './recruitment';

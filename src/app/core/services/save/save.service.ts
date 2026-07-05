@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
     PmdMissionDoc,
@@ -125,6 +125,18 @@ export class SaveService {
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
         await doc.incrementalPatch(patch);
+    }
+
+    /**
+     * Evolve a roster member (doc 12): species/dexNo change, everything
+     * else — id, slot, level, xp, moves, held item — is preserved. Stats
+     * recompute from the new species at spawn time by construction.
+     */
+    async applyEvolution(id: string, toSpecies: string, toDexNo: number): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return;
+        await doc.incrementalPatch({ species: toSpecies, dexNo: toDexNo });
     }
 
     /** True when this boss species was already recruited (uniqueness, doc 03 §2). */
@@ -277,6 +289,43 @@ export class SaveService {
             money: profile.money + rewardMoney,
         });
         return { oldRp, newRp, crossed };
+    }
+
+    // ─── snapshot restore (doc 09 §2) ───
+
+    /** A save with no quiz and no roster is safe to overwrite silently. */
+    async isFreshInstall(): Promise<boolean> {
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        return !profile.quizCompletedAt && roster.length === 0;
+    }
+
+    /**
+     * Replace the entire local save with a server snapshot. The blob was
+     * already validated against PmdSaveBlobSchema by the caller.
+     */
+    async importBlob(blob: PmdSaveBlob): Promise<void> {
+        const collections = await this.db.collections();
+
+        const wipe = async (collection: {
+            find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> };
+        }) => {
+            const docs = await collection.find().exec();
+            await Promise.all(docs.map(d => d.remove()));
+        };
+
+        await wipe(collections.pmdProfile);
+        await wipe(collections.pmdRoster);
+        await wipe(collections.pmdBag);
+        await wipe(collections.pmdProgress);
+
+        await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
+        for (const entry of blob.roster) {
+            await collections.pmdRoster.insert({ ...entry, heldItem: entry.heldItem ?? null });
+        }
+        for (const entry of blob.bag) {
+            await collections.pmdBag.insert(entry);
+        }
+        await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
     }
 
     // ─── money ───

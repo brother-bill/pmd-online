@@ -5,6 +5,7 @@ import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
 import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
+import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 
 export interface PeerPresence {
     peerId: string;
@@ -83,9 +84,15 @@ export class PartySessionService {
     onFloorIntent?: (envelope: IntentEnvelope) => void;
     /** Everyone applies ordered floor events through the pure reducer. */
     onFloorEvent?: (event: FloorEvent) => void;
+    /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
+    onSnapshotRequest?: (fromPeerId: string) => void;
+    /** Requester applies the host's authoritative snapshot. */
+    onSnapshot?: (state: FloorSimState) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
+    private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
+    private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -125,6 +132,15 @@ export class PartySessionService {
         intents.onMessage = payload => this.onFloorIntent?.(payload as unknown as IntentEnvelope);
         events.onMessage = payload => this.onFloorEvent?.(payload as unknown as FloorEvent);
 
+        const snapshotRequests = this.room.makeAction('snapReq');
+        const snapshots = this.room.makeAction('snap');
+        this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
+        this.sendSnapshotAction = (payload, to) =>
+            void snapshots.send(payload as never, { target: to } as never);
+        snapshotRequests.onMessage = (_payload, context) =>
+            this.onSnapshotRequest?.(context.peerId);
+        snapshots.onMessage = payload => this.onSnapshot?.(payload as unknown as FloorSimState);
+
         this.room.onPeerJoin = () => {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
@@ -153,6 +169,8 @@ export class PartySessionService {
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
+        this.sendSnapshotRequestAction = undefined;
+        this.sendSnapshotAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -196,6 +214,16 @@ export class PartySessionService {
         for (const event of events) {
             this.sendEventAction?.(event);
         }
+    }
+
+    /** Ask the current floor host for an authoritative snapshot (doc 10 §4). */
+    requestSnapshot(floor: number): void {
+        this.sendSnapshotRequestAction?.({ floor });
+    }
+
+    /** Host → one requester: the authoritative floor state. */
+    sendSnapshot(state: FloorSimState, toPeerId: string): void {
+        this.sendSnapshotAction?.(state, toPeerId);
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */
