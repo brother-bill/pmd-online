@@ -27,7 +27,9 @@ const POOL_MIN = 8;
 const CONCURRENCY = 10;
 
 const errors: string[] = [];
+const warnings: string[] = [];
 const fail = (msg: string) => errors.push(msg);
+const warn = (msg: string) => warnings.push(msg);
 
 // ─── registry invariants ───
 
@@ -127,9 +129,9 @@ if (!SKIP_CDN) {
         checks.push(async () => {
             const url = `${ASSET_BASE}/sprites/${padded}/manifest.json`;
             if (!(await headOk(url))) {
-                fail(
-                    `boss sprite missing: dex ${padded} — content decision: swap this boss's dungeon into the bonus pool`,
-                );
+                // Accepted fallback (content decision 2026-07-04): sprite-less
+                // bosses render as the Substitute "?" Pokémon with real stats
+                warn(`boss sprite missing: dex ${padded} — will render as Substitute (0000)`);
             }
         });
     }
@@ -141,6 +143,10 @@ if (!SKIP_CDN) {
 
 // ─── report ───
 
+if (warnings.length > 0) {
+    console.warn(`⚠ ${warnings.length} warning(s):`);
+    for (const w of warnings) console.warn(`  - ${w}`);
+}
 if (errors.length > 0) {
     console.error(`\n✗ ${errors.length} content validation failure(s):`);
     for (const e of errors) console.error(`  - ${e}`);

@@ -34,19 +34,27 @@ import {
     createEntityStats,
     getDefaultMoveset,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { EntityStats, GridPosition } from '../../../shared/lib/dungeon/turn-system';
+import type {
+    EntityStats,
+    GridPosition,
+    SpawnOptions,
+} from '../../../shared/lib/dungeon/turn-system';
+import type { PokemonConfig } from '../../../shared/config/pokemon.config';
+import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossRecruitChance, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
+import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
@@ -54,6 +62,13 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
+import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { DatabaseService } from '../../services/database/database.service';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { firstValueFrom } from 'rxjs';
 
 export class DungeonScene extends BaseScene {
@@ -81,6 +96,16 @@ export class DungeonScene extends BaseScene {
     private readonly saveService = inject(SaveService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
+    private readonly floorSync = inject(FloorSyncService);
+    private readonly db = inject(DatabaseService);
+    private readonly auth = inject(PmdAuthService);
+    private readonly rescue = inject(RescueService);
+    /** Room my leader occupied on the last presence tick (lock join/leave). */
+    private lastRoomIndex = 0xff;
+    private lastReportedPos = { x: -1, y: -1 };
+    /** Revives already sent / fallen-teammate hints shown (per floor). */
+    private revivesSent = new Set<string>();
+    private fallenHinted = new Set<string>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -98,6 +123,8 @@ export class DungeonScene extends BaseScene {
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
 
     private bossArena?: BossArena;
+    /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
+    private bossScriptThresholds: number[] = [];
     /** Accepted missions targeting the active dungeon (doc 05). */
     private activeMissions: { doc: PmdMissionDoc; mission: Mission }[] = [];
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
@@ -184,8 +211,9 @@ export class DungeonScene extends BaseScene {
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
 
-        // Build the initial dungeon with whatever is loaded now
-        await this.buildDungeon(this.currentMapName);
+        // Build the initial dungeon with whatever is loaded now (a quicksave
+        // resume seeds the saved floor's layout instead of floor 1)
+        await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
 
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
         let activeManager = this.pokemonManagers.get(this.currentPokemonId);
@@ -243,6 +271,24 @@ export class DungeonScene extends BaseScene {
         this.events.on('update', () => this.syncPartyPresence());
     }
 
+    /** Mirror committed player actions into the floor protocol (doc 10 §2). */
+    private mirrorActionToParty(action: { type: string; direction?: string; moveName?: string }): void {
+        if (!this.session.isActive() || !this.playerAdapter) return;
+        const locked = this.floorSync.lockedRoom() !== null;
+        if (action.type === 'attack') {
+            if (locked) {
+                this.floorSync.submitIntent({
+                    kind: 'attack',
+                    direction: action.direction ?? 'down',
+                    moveName: action.moveName ?? 'Tackle',
+                });
+            }
+        } else if (action.type === 'wait' && locked) {
+            this.floorSync.submitIntent({ kind: 'wait' });
+        }
+        // Moves flow through reportMove on the presence tick (below)
+    }
+
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
@@ -259,8 +305,116 @@ export class DungeonScene extends BaseScene {
                 x: adapter.position.x,
                 y: adapter.position.y,
             });
+            this.syncFloorProtocol(adapter.position);
+            if (adapter.stats.hp > 0) {
+                this.tryReviveFallenTeammate(adapter.position);
+            }
         }
         this.reconcileGhosts();
+    }
+
+    /** Position/room reporting + host lock detection, once per tick. */
+    private syncFloorProtocol(pos: GridPosition): void {
+        // Shared-state position (host echoes it as an ordered event)
+        if (pos.x !== this.lastReportedPos.x || pos.y !== this.lastReportedPos.y) {
+            this.lastReportedPos = { ...pos };
+            this.floorSync.reportMove({ x: pos.x, y: pos.y });
+        }
+
+        // Locked-room join/leave on room transitions (doc 10 §1)
+        const roomIndex = this.roomIndexAt(pos);
+        if (roomIndex !== this.lastRoomIndex) {
+            if (this.lastRoomIndex !== 0xff && this.floorSync.hasLockInRoom(this.lastRoomIndex)) {
+                this.floorSync.submitIntent({ kind: 'leaveRoom', roomIndex: this.lastRoomIndex });
+            }
+            if (roomIndex !== 0xff && this.floorSync.hasLockInRoom(roomIndex)) {
+                this.floorSync.submitIntent({ kind: 'enterRoom', roomIndex });
+            }
+            this.lastRoomIndex = roomIndex;
+        }
+
+        // Host duty: detect lock start/end from the local (authoritative) sim
+        if (this.floorSync.isHosting()) {
+            this.detectCombatLocks(pos, roomIndex);
+        }
+    }
+
+    private detectCombatLocks(playerPos: GridPosition, playerRoom: number): void {
+        // Lock condition: a living enemy shares the player's room (doc 10 §1)
+        if (playerRoom !== 0xff && !this.floorSync.hasLockInRoom(playerRoom)) {
+            const hostile = this.enemies.some(
+                e => e.stats.hp > 0 && this.roomIndexAt(e.position) === playerRoom,
+            );
+            if (hostile) {
+                // Turn order: players on the floor by peer id (deterministic),
+                // enemies act inside each client's own enemy phase
+                const players = this.session
+                    .peersOnFloor(this.dungeonTurnStore.floorNumber())
+                    .map(p => p.peerId)
+                    .concat(this.session.selfId)
+                    .sort();
+                this.floorSync.hostStartCombat(playerRoom, players);
+            }
+        }
+
+        // Release locks for rooms with no living enemies left
+        for (const roomIndex of this.floorSync.activeLocks()) {
+            const stillHostile = this.enemies.some(
+                e => e.stats.hp > 0 && this.roomIndexAt(e.position) === roomIndex,
+            );
+            if (!stillHostile) {
+                this.floorSync.hostEndCombat(roomIndex);
+            }
+        }
+    }
+
+    /**
+     * In-session co-op revive, reviver side (doc 10 §5): standing on a
+     * fallen teammate's tile with a Reviver Seed in the bag spends it and
+     * sends the revive through the floor host.
+     */
+    private tryReviveFallenTeammate(myPos: GridPosition): void {
+        const fallen = this.session
+            .peersOnFloor(this.dungeonTurnStore.floorNumber())
+            .find(p => p.hp <= 0 && p.maxHp > 0 && p.x === myPos.x && p.y === myPos.y);
+        if (!fallen || this.revivesSent.has(fallen.peerId)) return;
+        const hasSeed = this.dungeonTurnStore
+            .inventory()
+            .some(i => i.itemKey === 'reviver_seed' && i.count > 0);
+        if (!hasSeed) {
+            if (!this.fallenHinted.has(fallen.peerId)) {
+                this.fallenHinted.add(fallen.peerId);
+                this.dungeonTurnStore.addMessage(
+                    `${fallen.name} has fallen here… a Reviver Seed could bring them back!`,
+                );
+            }
+            return;
+        }
+        this.revivesSent.add(fallen.peerId);
+        this.dungeonTurnStore.removeFromInventory('reviver_seed', 1);
+        this.floorSync.reviveTeammate(fallen.peerId);
+        this.dungeonTurnStore.addMessage(`You used a Reviver Seed on ${fallen.name}!`);
+    }
+
+    /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
+    private handleCoopRevive(byPeerId: string): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || adapter.stats.hp > 0) return;
+        if (this.dungeonTurnStore.endReason() !== 'defeat') return;
+
+        adapter.stats.hp = Math.max(1, Math.floor(adapter.stats.maxHp / 2));
+        this.turnEngine?.statusEngine.clearAll(adapter);
+        this.dungeonTurnStore.resumeDungeon();
+        const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
+        this.dungeonTurnStore.addMessage(
+            `${rescuer?.name ?? 'A teammate'} revived you! Back on your feet!`,
+        );
+        // Restart the halted turn loop
+        void this.turnEngine?.run();
+    }
+
+    private roomIndexAt(pos: GridPosition): number {
+        return this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y)?.roomIndex ?? 0xff;
     }
 
     private reconcileGhosts(): void {
@@ -333,13 +487,26 @@ export class DungeonScene extends BaseScene {
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.dungeonTurnStore.startDungeon();
-            // Carry the persisted bag into the run (doc 08 §3/§4)
-            try {
-                for (const entry of await this.saveService.getBag()) {
-                    this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+            const resume = this.run.consumeResume();
+            if (resume) {
+                // Quicksave resume (doc 05 §4): saved floor/belly/loot, not the bag
+                this.dungeonTurnStore.resumeRunState(
+                    resume.floor,
+                    resume.belly,
+                    resume.inventory.map(i => ({ itemKey: i.itemKey, count: i.count })),
+                );
+                this.dungeonTurnStore.addMessage(
+                    `Resumed the expedition on B${resume.floor}F.`,
+                );
+            } else {
+                // Carry the persisted bag into the run (doc 08 §3/§4)
+                try {
+                    for (const entry of await this.saveService.getBag()) {
+                        this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+                    }
+                } catch {
+                    /* no bag yet */
                 }
-            } catch {
-                /* no bag yet */
             }
         }
 
@@ -412,6 +579,7 @@ export class DungeonScene extends BaseScene {
             this.enemies = await this.spawnBosses();
             this.turnEngine.setAnnihilationVictory(true);
             // No reinforcements on a boss floor — spawner context not set
+            this.armBossScript(enemyPool, spawnOptions);
         } else {
             this.enemies = await EnemySpawner.spawnEnemies(
                 this,
@@ -480,6 +648,64 @@ export class DungeonScene extends BaseScene {
                 await this.loadActiveMissions();
             }
             await this.spawnMissionObjectives();
+            this.rollFloorWeather();
+        }
+
+        // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue lifecycle
+        if (runActive) {
+            void this.quicksaveRun();
+        }
+
+        // Keep-4 move learning (doc 03 §5): ask which move to forget
+        this.turnEngine.onMoveReplacePrompt = async (entity, newMove) => {
+            const ref = this.dialogService.open<MoveReplaceDialogComponent, MoveReplaceData>(
+                MoveReplaceDialogComponent,
+                {
+                    data: {
+                        speciesName: entity.speciesName,
+                        newMove,
+                        currentMoves: [...entity.moves],
+                    },
+                    disableClose: true,
+                },
+            );
+            // DialogService types closed as the component; it emits close(value)
+            const forgotten = (await firstValueFrom(ref.closed)) as unknown as
+                | string
+                | null
+                | undefined;
+            return forgotten ?? null;
+        };
+
+        // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
+        if (this.session.isActive()) {
+            this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
+            this.floorSync.onClaimRejected = (at, itemKey) => {
+                this.dungeonTurnStore.removeFromInventory(itemKey, 1);
+                this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
+            };
+            this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
+            this.turnEngine.onPlayerActionCommitted = action =>
+                this.mirrorActionToParty(action);
+            this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
+            // Enemy lifecycle replication (doc 10 §2): the host announces
+            // reinforcements; every peer mirrors ordered kills. (A mid-floor
+            // host migration keeps suppression until the next floor build.)
+            this.turnEngine.suppressReinforcements = !this.floorSync.isHosting();
+            this.turnEngine.onReinforcementSpawned = enemy =>
+                this.floorSync.hostAnnounceReinforcement(
+                    enemy.id,
+                    enemy.speciesName,
+                    enemy.stats.level,
+                    { ...enemy.position },
+                );
+            this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            this.floorSync.onEnemyReinforced = spawn =>
+                void this.spawnReplicatedReinforcement(spawn);
+            this.lastRoomIndex = 0xff;
+            this.lastReportedPos = { x: -1, y: -1 };
+            this.revivesSent.clear();
+            this.fallenHinted.clear();
         }
 
         // Boss floors open with the scripted interaction (doc 03 §1)
@@ -491,7 +717,31 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.run();
     }
 
+    /**
+     * Floor weather (doc 02 §2): seeded roll from the dungeon's weather pool.
+     * Uses gameplayRng so seeded runs replay the same skies on every peer.
+     */
+    private rollFloorWeather(): void {
+        const dungeon = this.run.dungeon();
+        if (!dungeon) return;
+        const pool = weatherPoolFor(dungeon);
+        if (pool.length === 0 || gameplayRng() >= BALANCE.floorWeatherChance) return;
+
+        const type = pool[Math.floor(gameplayRng() * pool.length)];
+        const damaging = type === 'sandstorm' || type === 'hail';
+        this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
+        const flavor: Record<string, string> = {
+            sunny: 'The sunlight is strong!',
+            rain: 'It started to rain!',
+            sandstorm: 'A sandstorm is raging!',
+            hail: 'It started to hail!',
+            fog: 'A thick fog swirls around the floor…',
+        };
+        this.dungeonTurnStore.addMessage(flavor[type] ?? `The weather changed to ${type}!`);
+    }
+
     private cleanupTurnSystem(): void {
+        this.floorSync.stopFloor();
         this.destroyGhosts();
         this.turnEngine?.stop();
         this.turnEngine = undefined;
@@ -568,6 +818,7 @@ export class DungeonScene extends BaseScene {
             let inventory = this.dungeonTurnStore
                 .inventory()
                 .map(i => ({ itemId: i.itemKey, qty: i.count }));
+            let runFrozen = false;
             if (def && endReason === 'clear') {
                 // Revisit status must be read BEFORE the clear is recorded
                 const revisit = this.progress.isCleared(def.id);
@@ -582,14 +833,18 @@ export class DungeonScene extends BaseScene {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
-                void this.applyCollapsePenalty();
-                // Collapse loses a fraction of carried items (doc 03 §4)
-                inventory = inventory
-                    .map(entry => ({
-                        ...entry,
-                        qty: Math.floor(entry.qty * (1 - BALANCE.collapseItemLossPct)),
-                    }))
-                    .filter(entry => entry.qty > 0);
+                // Signed-in players may post an SOS and freeze the run instead
+                runFrozen = def ? await this.maybePostRescue(def) : false;
+                if (!runFrozen) {
+                    void this.applyCollapsePenalty();
+                    // Collapse loses a fraction of carried items (doc 03 §4)
+                    inventory = inventory
+                        .map(entry => ({
+                            ...entry,
+                            qty: Math.floor(entry.qty * (1 - BALANCE.collapseItemLossPct)),
+                        }))
+                        .filter(entry => entry.qty > 0);
+                }
             }
             // find-item missions complete on ANY exit except a collapse (doc 05 §1)
             if (endReason !== 'defeat') {
@@ -609,7 +864,12 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
-            void this.saveService.setBag(inventory);
+            if (runFrozen) {
+                // Awaiting rescue: loot stays in the frozen run, not the bag
+            } else {
+                void this.saveService.setBag(inventory);
+                void this.db.clearRunState();
+            }
             // Checkpoint sync (doc 09 §2) — validated no-op until login lands
             void this.syncService.pushSnapshot();
             this.run.endRun();
@@ -619,6 +879,20 @@ export class DungeonScene extends BaseScene {
 
         // Mission objective events (doc 05 §1)
         EventBus.on(AppEvents.ENTITY_DEFEATED, data => {
+            // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
+            // arbitrated by the host so the enemy dies on every screen
+            if (
+                this.session.isActive() &&
+                (data.entityId.startsWith('enemy-') || data.entityId.startsWith('boss-'))
+            ) {
+                this.floorSync.reportEnemyDefeated(data.entityId);
+            }
+            if (data.entityId.startsWith('escort-')) {
+                this.dungeonTurnStore.addMessage(
+                    'The escort has fallen… the mission failed for this run.',
+                );
+                return;
+            }
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
             this.dungeonTurnStore.addMessage('The outlaw was defeated! Mission complete!');
@@ -633,9 +907,19 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.addMessage('Mission complete! Claim your reward at the bulletin board.');
             void this.saveService.updateMissionProgress(data.missionId, { reached: true });
             void this.saveService.setMissionStatus(data.missionId, 'completed');
+            // Player-rescue (doc 05 §4): tell the server the fallen team is saved
+            const rescueJobId = rescueJobIdFrom(data.missionId);
+            if (rescueJobId !== null) {
+                this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
+                void this.rescue.complete(rescueJobId);
+            }
         });
 
         EventBus.on(AppEvents.ITEM_PICKED_UP, data => {
+            // MP first-claim arbitration (doc 10 §2): optimistic + rollback
+            if (this.session.isActive()) {
+                this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey);
+            }
             for (const { mission } of this.activeMissions) {
                 if (mission.type === 'find-item' && mission.target === data.itemKey) {
                     this.dungeonTurnStore.addMessage(
@@ -1079,6 +1363,131 @@ export class DungeonScene extends BaseScene {
         await firstValueFrom(ref.closed);
     }
 
+    /** A teammate's KO was ordered first — mirror the removal (doc 10 §2). */
+    private removeReplicatedEnemy(enemyId: string): void {
+        const engine = this.turnEngine;
+        const enemy = engine?.getAllEnemies().find(e => e.id === enemyId);
+        if (!engine || !enemy) return;
+        enemy.stats.hp = 0;
+        engine.removeEntity(enemy);
+        this.enemies = engine.getAllEnemies() as EnemyEntity[];
+        this.dungeonTurnStore.addMessage(`A teammate defeated ${enemy.speciesName}!`);
+    }
+
+    /** The host spawned a reinforcement — replicate the exact enemy (doc 10 §2). */
+    private async spawnReplicatedReinforcement(spawn: {
+        enemyId: string;
+        species: string;
+        level: number;
+        at: { x: number; y: number };
+    }): Promise<void> {
+        const engine = this.turnEngine;
+        if (!engine || !this.entityGrid) return;
+        if (engine.getAllEnemies().some(e => e.id === spawn.enemyId)) return;
+        try {
+            const sprite = getPMDSpriteInfo(spawn.species);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                sprite.spriteId,
+                spawn.species,
+            );
+            if (!manager) return;
+            const stats = createEntityStats(spawn.species, spawn.level);
+            const moves = await getDefaultMoveset(spawn.species, spawn.level);
+            const driver = new PMDAnimationDriver(this, manager);
+            const enemy = new EnemyEntity(
+                spawn.enemyId,
+                spawn.species,
+                sprite.spriteId,
+                { ...spawn.at },
+                this,
+                driver,
+                stats,
+                moves,
+            );
+            engine.addEnemy(enemy);
+            this.enemies = engine.getAllEnemies() as EnemyEntity[];
+            this.dungeonTurnStore.addMessage('Something is stirring...');
+        } catch {
+            /* sprite hiccup — the periodic hash sweep resyncs the roster */
+        }
+    }
+
+    /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
+    private async quicksaveRun(): Promise<void> {
+        const def = this.run.dungeon();
+        if (!def) return;
+        await this.db.saveRunState({
+            dungeonId: def.id,
+            runSeed: this.run.runSeed(),
+            floorNumber: this.dungeonTurnStore.floorNumber(),
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            status: 'active',
+            rescueJobId: null,
+        });
+    }
+
+    /**
+     * Collapse choice (doc 05 §4): a signed-in player can post an SOS instead
+     * of eating the penalty. Returns true when the run froze awaiting rescue.
+     */
+    private async maybePostRescue(def: DungeonDef): Promise<boolean> {
+        if (!this.auth.isSignedIn()) return false;
+
+        const floor = this.dungeonTurnStore.floorNumber();
+        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
+            ConfirmDialogComponent,
+            {
+                data: {
+                    title: 'Send an SOS?',
+                    body:
+                        `Your team collapsed on B${floor}F of ${def.displayName}. ` +
+                        'Post a rescue job so another player can save you? ' +
+                        'Abandoning applies the normal collapse penalty.',
+                    confirmLabel: 'Post SOS',
+                    cancelLabel: 'Abandon run',
+                },
+                disableClose: true,
+            },
+        );
+        // DialogService types closed as the component; it emits close(boolean)
+        const wantsRescue = ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+        if (!wantsRescue) return false;
+
+        const profile = await this.saveService.getProfile();
+        const job = await this.rescue.post({
+            dungeonId: def.id,
+            dungeonIndex: def.index,
+            floor: Math.min(floor, 6),
+            seed: String(this.run.runSeed() >>> 0),
+            teamName: profile.teamName,
+            leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
+        });
+        if (!job) {
+            this.dungeonTurnStore.addMessage(
+                "The SOS couldn't be sent (offline?) — the collapse stands.",
+            );
+            return false;
+        }
+
+        // Freeze the run: loot intact, no penalty, continue offered on rescue
+        await this.db.saveRunState({
+            dungeonId: def.id,
+            runSeed: this.run.runSeed(),
+            floorNumber: floor,
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            status: 'awaiting-rescue',
+            rescueJobId: job.id,
+        });
+        return true;
+    }
+
     /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag. */
     private async applyCollapsePenalty(): Promise<void> {
         const profile = await this.saveService.getProfile();
@@ -1106,15 +1515,18 @@ export class DungeonScene extends BaseScene {
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
         const floor = this.dungeonTurnStore.floorNumber();
+
+        // Escorts join as fragile allies on floor 1 and must survive to the
+        // target floor (doc 05 §1); respawned from carry-over between floors
+        await this.spawnEscortClients(floor);
+
         for (const { mission } of this.activeMissions) {
             if (mission.targetFloor !== floor) continue;
+            if (mission.type === 'escort') continue; // handled above
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
                 await this.spawnOutlaw(mission);
-            } else if (
-                (mission.type === 'rescue' || mission.type === 'escort') &&
-                mission.target
-            ) {
+            } else if (mission.type === 'rescue' && mission.target) {
                 await this.spawnMissionClient(mission, 'rescue', mission.target);
             } else if (mission.type === 'deliver-item' && mission.target) {
                 await this.spawnMissionClient(mission, 'deliver', mission.client, mission.target);
@@ -1193,6 +1605,81 @@ export class DungeonScene extends BaseScene {
             }
         } catch {
             /* tile state alone still completes the mission */
+        }
+    }
+
+    /**
+     * Escort lifecycle (doc 05 §1). The client walks as an ally (same brain,
+     * fragile natural stats), carries across floors via allyCarry, completes
+     * on reaching the target floor alive, and fails the run's attempt when
+     * it faints (the mission stays accepted for a retry).
+     */
+    private async spawnEscortClients(floor: number): Promise<void> {
+        if (!this.entityGrid || !this.playerAdapter) return;
+        for (const { mission } of this.activeMissions) {
+            if (mission.type !== 'escort') continue;
+            const escortId = `escort-${mission.id}`;
+
+            // Fainted mid-run (not in carry-over) → this attempt failed
+            const carried = this.allyCarry.get(escortId);
+            if (floor > 1 && !carried) {
+                continue;
+            }
+
+            // Reached the destination floor alive → mission complete
+            if (floor >= mission.targetFloor) {
+                if (floor > 1 && carried) {
+                    this.dungeonTurnStore.addMessage(
+                        `${mission.client}: "This is my stop — thank you for guarding me!"`,
+                    );
+                    this.dungeonTurnStore.addMessage(
+                        'Escort complete! Claim your reward at the bulletin board.',
+                    );
+                    void this.saveService.updateMissionProgress(mission.id, { escorted: true });
+                    void this.saveService.setMissionStatus(mission.id, 'completed');
+                    this.allyCarry.delete(escortId);
+                }
+                continue;
+            }
+
+            const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+            if (!pos) continue;
+            const spriteInfo = getPMDSpriteInfo(mission.client);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                spriteInfo.spriteId,
+                mission.client,
+            );
+            if (!manager) continue;
+
+            // Fragile: a few levels under the floor curve, no carry inflation
+            const level = Math.max(
+                1,
+                this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2,
+            );
+            const stats = carried
+                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES } }
+                : createEntityStats(mission.client, level);
+            const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
+
+            const driver = new PMDAnimationDriver(this, manager);
+            const escort = new EnemyEntity(
+                escortId,
+                mission.client,
+                spriteInfo.spriteId,
+                pos,
+                this,
+                driver,
+                stats,
+                moves,
+            );
+            escort.isAlly = true;
+            this.entityGrid.add(escort);
+            if (floor === 1 && !carried) {
+                this.dungeonTurnStore.addMessage(
+                    `${mission.client}: "Please escort me to B${mission.targetFloor}F!"`,
+                );
+            }
         }
     }
 
@@ -1362,6 +1849,62 @@ export class DungeonScene extends BaseScene {
             bosses.push(boss);
         }
         return bosses;
+    }
+
+    /**
+     * Gimmick bossScript (doc 03 §1): arm HP-threshold triggers, checked at
+     * the end of every world phase. Stat-weak mythicals fight with tricks —
+     * flee-and-chase warps away, add-waves calls dungeon mobs for backup.
+     */
+    private armBossScript(enemyPool: PokemonConfig[], spawnOptions?: SpawnOptions): void {
+        const script = this.run.dungeon()?.boss.script;
+        if (!script || !this.turnEngine) return;
+        this.bossScriptThresholds = [0.66, 0.33];
+        this.turnEngine.onWorldPhaseEnd = () =>
+            this.runBossScript(script, enemyPool, spawnOptions);
+    }
+
+    private async runBossScript(
+        script: BossScript,
+        enemyPool: PokemonConfig[],
+        spawnOptions?: SpawnOptions,
+    ): Promise<void> {
+        const engine = this.turnEngine;
+        const boss = engine?.getAllEnemies().find(e => (e as EnemyEntity).isBoss);
+        if (!engine || !boss) return;
+
+        const hpPct = boss.stats.hp / boss.stats.maxHp;
+        while (this.bossScriptThresholds.length > 0 && hpPct <= this.bossScriptThresholds[0]) {
+            this.bossScriptThresholds.shift();
+            if (script === 'flee-and-chase') {
+                if (engine.warpEntity(boss)) {
+                    engine.addMessage(`${boss.speciesName} teleported across the arena!`);
+                }
+            } else if (this.bossArena && this.entityGrid && this.playerAdapter) {
+                let called = 0;
+                for (let i = 0; i < 2; i++) {
+                    const wave = await EnemySpawner.spawnSingleEnemy(
+                        this,
+                        this.bossArena.tiles,
+                        this.entityGrid,
+                        this.pokemonLoader,
+                        enemyPool,
+                        this.playerAdapter.position,
+                        this.enemies.length,
+                        spawnOptions,
+                    );
+                    if (wave) {
+                        engine.addEnemy(wave);
+                        called++;
+                    }
+                }
+                if (called > 0) {
+                    engine.addMessage(`${boss.speciesName} called for help!`);
+                    // Resync the scene's list (the engine owns the live array)
+                    this.enemies = engine.getAllEnemies() as EnemyEntity[];
+                }
+            }
+        }
     }
 
     /** 2–4 scripted dialogue boxes before the fight (doc 03 §1). */

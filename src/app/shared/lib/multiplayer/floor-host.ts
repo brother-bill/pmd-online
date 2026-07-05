@@ -1,6 +1,6 @@
 import type { FloorEvent, FloorEventBody, FloorIntent } from './protocol';
 import type { FloorSimState } from './floor-state';
-import { currentActor, isItemClaimed, lockForRoom } from './floor-state';
+import { currentActor, isEnemyDefeated, isItemClaimed, lockForRoom } from './floor-state';
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -94,6 +94,23 @@ export class FloorHost {
                 return [this.emit({ kind: 'peerLeftRotation', roomIndex: intent.roomIndex, peerId: from })];
             }
 
+            case 'defeatEnemy':
+                // First kill wins (doc 10 §2): the reporter already resolved
+                // the KO in its local sim; the host just orders it so every
+                // peer removes the same enemy exactly once.
+                if (isEnemyDefeated(state, intent.enemyId)) return [];
+                return [
+                    this.emit({ kind: 'enemyDefeated', enemyId: intent.enemyId, byPeerId: from }),
+                ];
+
+            case 'reviveTeammate':
+                // In-session co-op revive (doc 10 §5): the reviver consumed
+                // their own Reviver Seed locally — inventories are
+                // client-authoritative, so the host just orders the event.
+                return [
+                    this.emit({ kind: 'peerRevived', peerId: intent.targetPeerId, byPeerId: from }),
+                ];
+
             case 'wait': {
                 const peer = state.peers[from];
                 const lock = peer ? lockForRoom(state, peer.roomIndex) : undefined;
@@ -115,6 +132,16 @@ export class FloorHost {
 
     endCombat(roomIndex: number): FloorEvent {
         return this.emit({ kind: 'combatEnded', roomIndex });
+    }
+
+    /** The host's sim spawned a reinforcement — every peer replicates it. */
+    reinforceEnemy(
+        enemyId: string,
+        species: string,
+        level: number,
+        at: { x: number; y: number },
+    ): FloorEvent {
+        return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at });
     }
 
     /** Turn timer expiry (doc 10 §3) — the host auto-advances past the actor. */

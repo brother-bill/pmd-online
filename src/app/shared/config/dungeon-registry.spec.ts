@@ -6,6 +6,7 @@ import {
     getDungeonById,
     getDungeonByIndex,
     rankBand,
+    weatherPoolFor,
 } from './dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
 
@@ -72,5 +73,24 @@ describe('dungeon registry', () => {
 
     it('looks up by id', () => {
         expect(getDungeonById('frosty-forest')?.boss.species).toBe('Articuno');
+    });
+
+    it('assigns bossScripts to the gimmick mythicals (doc 03 §1)', () => {
+        expect(getDungeonById('miracle-sea')?.boss.script).toBe('add-waves');
+        expect(getDungeonById('sky-peak-7th-pass')?.boss.script).toBe('flee-and-chase');
+        // Swarms use count, not script
+        expect(getDungeonById('tiny-woods')?.boss.count).toBe(4);
+        expect(getDungeonById('tiny-woods')?.boss.script).toBeUndefined();
+    });
+
+    it('derives floor weather pools from theme tags (doc 02 §2)', () => {
+        const frosty = getDungeonById('frosty-forest')!;
+        expect(weatherPoolFor(frosty)).toContain('hail');
+
+        // Hand-tuned override wins over derivation
+        expect(weatherPoolFor({ ...frosty, weatherPool: ['fog'] })).toEqual(['fog']);
+
+        // Untagged themes stay clear-skied — weather is a themed flourish, not universal
+        expect(DUNGEON_REGISTRY.some(d => weatherPoolFor(d).length === 0)).toBe(true);
     });
 });

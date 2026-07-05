@@ -9,6 +9,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { AssetService } from '../../services/asset.service';
 import { SaveService } from '../../services/save/save.service';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -16,6 +18,7 @@ export class MainMenuScene extends BaseScene {
     private readonly trans = inject(TranslationService);
     private readonly assetService = inject(AssetService);
     private readonly saveService = inject(SaveService);
+    private readonly dialogService = inject(DialogService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -44,6 +47,14 @@ export class MainMenuScene extends BaseScene {
                 action: () => {
                     this.sound.play('menuClick', { volume: 0.1 });
                     this.changeScene();
+                },
+            },
+            {
+                label: 'Account',
+                description: 'Sign in with Google to back up your team and enable rescues.',
+                action: () => {
+                    this.sound.play('menuClick', { volume: 0.1 });
+                    this.dialogService.open(SignInDialogComponent);
                 },
             },
             {

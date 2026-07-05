@@ -1,0 +1,101 @@
+# 03 — Boss Floors, Recruitment, Party & Leveling
+
+## §1 Boss floors
+
+After floor 5's stairs, the player enters a **fixed arena floor** (not PIGO-
+generated): a single large room built from the dungeon's tileset, player
+spawns at the south entrance, boss at the north with a short scripted
+interaction (2–4 dialogue boxes through the existing dialog service), then
+combat starts on the same turn engine.
+
+- **Dungeon 1 (Tiny Woods):** brief Bidoof interaction, then **4 Bidoof**
+  spawn (the named one + 3). Teaches multi-enemy positioning with harmless
+  stats. Mt. Steel later mirrors this with Meltan ×4.
+- **Legendary bosses:** single entity, `bossLevel = DL + 5`, with
+  `bossHpMultiplier` (3×) and `bossDamageScalar` from `balance.config.ts`
+  (doc 01). Bosses are immune to instant-fail effects (sleep capped at 1
+  turn, no petrify, reduced status durations — a `isBoss` flag checked in
+  the status system, doc 07).
+- **Gimmick bosses** (Cosmog, Phione, Meltan, and similar stat-weak
+  mythicals): scripted variation instead of a stat wall — swarms (×4),
+  flee-and-chase (boss teleports across arena at HP thresholds), or
+  add-waves. Defined per-entry via an optional `bossScript` field in the
+  registry.
+- **Victory:** clear cutscene → rewards (money, rank points per doc 04, first-
+  clear item) → next dungeon unlocked → return to hub. **Defeat:** standard
+  dungeon-fail rules (§4 collapse).
+
+## §2 Boss recruitment (revisit only)
+
+- **First clear: recruitment impossible** — the boss faints, story proceeds.
+- **Revisits:** beating the boss again rolls recruitment:
+
+```
+bossRecruitChance = 20%                        // base, per user spec
+                  + rankRecruitBonus            // 0..+5% by team rank (doc 04)
+                  + friendBowBonus              // +10% if leader holds Friend Bow
+                  (cap 40%)
+```
+
+- One boss of each species can ever be recruited (they're unique). A
+  recruited boss joins at `bossLevel`, usable like any roster member.
+  Registry marks recruited bosses so the boss floor still runs (fight a
+  "wild echo") but never re-rolls recruitment for an owned species.
+
+## §3 Wild recruitment (regular floors)
+
+Faithful-ish to the originals, simplified to visible math:
+
+- Trigger: an enemy is defeated by the **player's team leader** (like PMD,
+  where the leader must land the KO), player has party room or roster space.
+- Chance:
+
+```
+recruitChance = speciesBase                     // from BST band: ≤300 BST: 12%, ≤420: 8%, ≤540: 4%
+              + levelBonus                      // +0.1% per player-leader level over enemy level (cap +5%)
+              + rankRecruitBonus                // doc 04, 0..+5%
+              + friendBowBonus                  // +10% (leader held item)
+```
+
+- On success: PMD-style "Woah! <species> wants to join your team!" message in
+  the log; the recruit either **joins the active party** (if a slot is free —
+  becomes an AllyEntity for the rest of the run) or is **sent to storage**
+  ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
+- Recruited allies use the existing enemy AI (`enemy-ai.ts`) retargeted to
+  hostile entities — this finally fills the `AllyEntity` slot the turn engine
+  already reserves in its Ally phase.
+
+## §4 Party model
+
+- **Roster** (unbounded list of recruited Pokémon) lives in RxDB (doc 09).
+- **Active party: leader + up to 2 recruits = 3 max in dungeon**, per the
+  spec "they can bring two pokemon with them". Party is edited **only in the
+  hub** (doc 08).
+- **Faint cascade:** if the leader faints and a party member remains, control
+  passes to the next member (it "appears"/becomes leader). When the last
+  member faints → **team collapse**: run ends, PMD penalty (lose money +
+  half items… tunable in `balance.config.ts`), and — when logged in — a
+  **rescue job** is posted so another player can rescue the collapsed team
+  (doc 05 §4). Reviver Seed check happens before any faint (doc 06).
+
+## §5 XP, leveling, moves
+
+- XP on kill, shared: killer 100%, other party members 50% (PMD-style).
+  XP yield from `@pkmn/data` base exp scaled by level ratio.
+- Growth: use each species' mainline growth-rate curve for level thresholds.
+- **Level-up move learning:** prompt when a learnset move unlocks (keep 4,
+  replace flow via dialog service). Out-of-dungeon relearning is a hub
+  feature (later).
+- **Evolution:** deferred design (hub facility, M4+); levels/stats must not
+  assume it exists.
+- New module: `shared/lib/dungeon/progression/` — `xp-engine.ts`,
+  `level-up.ts`, `move-learn.ts`; pure functions, unit-tested (doc 11).
+
+## Definition of done (M2/M3 parts)
+
+- [ ] Boss floor scene path: arena build, dialogue, fight, victory/defeat flow
+- [ ] Bidoof ×4 opener; `bossScript` hook for gimmick bosses
+- [ ] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
+- [ ] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
+- [ ] Party of 3 with faint cascade and collapse flow
+- [ ] XP/level/move-learn engines with unit tests

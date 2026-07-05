@@ -16,12 +16,20 @@ import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.confi
  * and to route floor 5's stairs onto the boss floor. Null dungeon = the
  * legacy free-roam debug mode (endless floors, debug spawn pool).
  */
+/** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
+export interface RunResume {
+    floor: number;
+    belly: number;
+    inventory: { itemKey: string; count: number }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class DungeonRunService {
     private readonly _dungeon = signal<DungeonDef | null>(null);
     private readonly _onBossFloor = signal(false);
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
     private readonly _runSeed = signal<number>(0);
+    private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
@@ -45,6 +53,24 @@ export class DungeonRunService {
     endRun(): void {
         this._dungeon.set(null);
         this._onBossFloor.set(false);
+        this._resume = null;
+    }
+
+    /** Arm a quicksave resume before changing to the dungeon scene. */
+    setResume(resume: RunResume): void {
+        this._resume = resume;
+    }
+
+    /** The floor the initial build should seed (1 unless a resume is armed). */
+    peekResumeFloor(): number {
+        return this._resume?.floor ?? 1;
+    }
+
+    /** One-shot: the scene consumes the resume payload on first floor entry. */
+    consumeResume(): RunResume | null {
+        const resume = this._resume;
+        this._resume = null;
+        return resume;
     }
 
     /** Dungeon level (DL) for the active run. */

@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -63,6 +63,21 @@ export interface PmdProgress {
     updatedAt: string;
 }
 
+export type PmdRunStatus = 'active' | 'awaiting-rescue';
+
+/** Mid-run quicksave (doc 05 §4): floor-granular, single 'active' doc. */
+export interface PmdRunState {
+    id: string;
+    dungeonId: string;
+    runSeed: number;
+    floorNumber: number;
+    belly: number;
+    inventory: { itemKey: string; count: number }[];
+    status: PmdRunStatus;
+    rescueJobId?: number | null;
+    updatedAt: string;
+}
+
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
@@ -70,6 +85,7 @@ interface DatabaseCollections {
     pmdRoster: RxCollection<PmdRosterEntry>;
     pmdBag: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
+    pmdRunState: RxCollection<PmdRunState>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -136,6 +152,9 @@ export class DatabaseService {
                 pmdMissions: {
                     schema: pmdMissionSchema,
                 },
+                pmdRunState: {
+                    schema: pmdRunStateSchema,
+                },
             });
 
             // Check if migration is needed
@@ -200,6 +219,32 @@ export class DatabaseService {
         };
         await this.database!.pmdProgress.upsert(updated);
         return updated;
+    }
+
+    // ─── Run-state quicksave (doc 05 §4) ───
+
+    /** The active run's floor-granular snapshot, or null when no run is frozen. */
+    async getRunState(): Promise<PmdRunState | null> {
+        await this.ready;
+        const doc = await this.database!.pmdRunState.findOne('active').exec();
+        return doc ? (doc.toJSON() as PmdRunState) : null;
+    }
+
+    /** Snapshot the run at a floor boundary (or freeze it awaiting rescue). */
+    async saveRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        await this.ready;
+        await this.database!.pmdRunState.upsert({
+            ...state,
+            id: 'active',
+            updatedAt: new Date().toISOString(),
+        });
+    }
+
+    /** Drop the quicksave (run finished, abandoned, or resumed). */
+    async clearRunState(): Promise<void> {
+        await this.ready;
+        const doc = await this.database!.pmdRunState.findOne('active').exec();
+        await doc?.remove();
     }
 
     // Utility method for development

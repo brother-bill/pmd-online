@@ -136,6 +136,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Gummi_Purple.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Gummi_Gold.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Gummi_White.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: {}, shopWeight: 1 }),
+        // Evolution catch-all (design doc 12): stands in for stones/trade/
+        // friendship conditions at the Luminous Spring; consumed on use
+        def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Box_Yellow.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
 
         // ─── throwables ───
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Orb_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10 }, shopWeight: 8, floorLoot: true, stackable: true }),

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -12,6 +13,11 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
     template: `
         @if (session.isActive() && session.peers().length > 0) {
         <aside class="sidebar" aria-label="Party members">
+            @if (floorSync.lockedRoom() !== null) {
+            <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()">
+                {{ floorSync.myTurn() ? 'Your turn!' : 'Waiting for ' + actorLabel() + '…' }}
+            </div>
+            }
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer">
                 <div class="peer-name">{{ peer.badge }} {{ peer.name }}</div>
@@ -42,6 +48,22 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
+            }
+
+            .turn-banner {
+                background: rgba(0, 0, 0, 0.85);
+                border: 2px solid #80d8ff;
+                border-radius: 4px;
+                padding: 5px 8px;
+                font-family: 'Pokemon-MD', sans-serif;
+                color: #80d8ff;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                text-align: center;
+            }
+
+            .turn-banner.mine {
+                border-color: #ffd54f;
+                color: #ffd54f;
             }
 
             .peer {
@@ -81,4 +103,11 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
 })
 export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
+    protected readonly floorSync = inject(FloorSyncService);
+
+    protected actorLabel(): string {
+        const actorId = this.floorSync.currentTurnActor();
+        const peer = this.session.peers().find(p => p.peerId === actorId);
+        return peer?.name ?? 'teammate';
+    }
 }

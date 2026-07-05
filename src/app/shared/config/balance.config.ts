@@ -35,6 +35,10 @@ export const BALANCE = {
     collapseMoneyLossPct: 1.0,
     /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
     collapseItemLossPct: 0.5,
+    /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
+    floorWeatherChance: 0.3,
+    /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */
+    damagingWeatherTurns: 30,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

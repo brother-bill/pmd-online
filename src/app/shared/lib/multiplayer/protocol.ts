@@ -23,6 +23,8 @@ export type FloorIntent =
     | { kind: 'claimItem'; at: GridPos; itemKey: string }
     | { kind: 'enterRoom'; roomIndex: number }
     | { kind: 'leaveRoom'; roomIndex: number }
+    | { kind: 'reviveTeammate'; targetPeerId: string }
+    | { kind: 'defeatEnemy'; enemyId: string }
     | { kind: 'wait' };
 
 export interface IntentEnvelope {
@@ -43,6 +45,9 @@ export type FloorEventBody =
     | { kind: 'peerJoinedRotation'; roomIndex: number; peerId: string }
     | { kind: 'peerLeftRotation'; roomIndex: number; peerId: string }
     | { kind: 'combatEnded'; roomIndex: number }
+    | { kind: 'peerRevived'; peerId: string; byPeerId: string }
+    | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
+    | { kind: 'enemyReinforced'; enemyId: string; species: string; level: number; at: GridPos }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };

@@ -159,6 +159,60 @@ export const pmdProgressSchema = {
     required: ['id', 'highestUnlockedIndex', 'clearedIds', 'updatedAt'],
 };
 
+/**
+ * Mid-run quicksave (doc 05 §4 + doc 09): a single doc snapshotted at every
+ * floor advance. Powers refresh-resume and the awaiting-rescue lifecycle
+ * (continue-from-floor after another player completes the rescue).
+ */
+export const pmdRunStateSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        dungeonId: {
+            type: 'string',
+        },
+        runSeed: {
+            type: 'number',
+        },
+        floorNumber: {
+            type: 'number',
+        },
+        belly: {
+            type: 'number',
+        },
+        inventory: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        status: {
+            type: 'string',
+        },
+        rescueJobId: {
+            type: ['number', 'null'],
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: [
+        'id',
+        'dungeonId',
+        'runSeed',
+        'floorNumber',
+        'belly',
+        'inventory',
+        'status',
+        'updatedAt',
+    ],
+};
+
 export const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',

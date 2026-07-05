@@ -19,6 +19,7 @@ export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';
 export { EnemyAI } from './enemy-ai';
 export { EnemySpawner } from './enemy-spawner';
+export type { SpawnOptions } from './enemy-spawner';
 export { DungeonTurnStore } from './dungeon-turn.store';
 export type {
     DungeonTurnState,

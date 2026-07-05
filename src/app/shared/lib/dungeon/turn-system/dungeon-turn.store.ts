@@ -137,6 +137,10 @@ export const DungeonTurnStore = signalStore(
         advanceFloor() {
             patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
         },
+        /** Jump a fresh run onto a quicksaved floor (doc 05 §4 resume). */
+        resumeRunState(floorNumber: number, belly: number, inventory: InventoryItem[]) {
+            patchState(store, { floorNumber, belly, inventory });
+        },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
         },
@@ -222,6 +226,10 @@ export const DungeonTurnStore = signalStore(
         },
         setEndReason(reason: DungeonEndReason) {
             patchState(store, { endReason: reason });
+        },
+        /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
+        resumeDungeon() {
+            patchState(store, { dungeonActive: true, endReason: null, phase: 'player' as TurnPhase });
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {

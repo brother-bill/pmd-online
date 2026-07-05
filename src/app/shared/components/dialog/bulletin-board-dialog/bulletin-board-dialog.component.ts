@@ -8,6 +8,22 @@ import type { PmdMissionDoc } from '../../../../core/services/database/database.
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import {
+    availableStoryQuests,
+    getStoryQuest,
+    storyQuestToMission,
+} from '../../../config/story-quests';
+import type { StoryQuestDef } from '../../../config/story-quests';
+import { rankForRp } from '../../../lib/dungeon/progression';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import {
+    RESCUE_REWARD_RP,
+    RescueService,
+    rescueJobToMission,
+} from '../../../../core/services/rescue/rescue.service';
+import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 
 /**
  * Bulletin board (doc 08 §2). The daily tab renders the seeded shared
@@ -62,6 +78,31 @@ import type { StoryTextData } from '../story-text-dialog/story-text-dialog.compo
                 </li>
                 }
             </ul>
+            } @else if (tab() === 'story') {
+            <ul class="missions">
+                @for (quest of storyQuests(); track quest.id) {
+                <li class="mission">
+                    <span class="mission-title">📜 {{ quest.title }}</span>
+                    <span class="mission-detail">
+                        {{ dungeonName(quest.mission.dungeonId) }} · B{{ quest.mission.targetFloor }}F ·
+                        {{ quest.reward.money }}P + {{ quest.reward.rp }} RP
+                    </span>
+                    <span class="mission-actions">
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Accept quest ' + quest.title"
+                            (click)="acceptStory(quest)">
+                            Accept
+                        </button>
+                    </span>
+                </li>
+                } @empty {
+                <li class="mission">
+                    No story leads right now — clear more dungeons and check back.
+                </li>
+                }
+            </ul>
             } @else if (tab() === 'accepted') {
             <ul class="missions">
                 @for (doc of accepted(); track doc.id) {
@@ -95,9 +136,36 @@ import type { StoryTextData } from '../story-text-dialog/story-text-dialog.compo
                 <li class="mission">You haven't accepted any missions.</li>
                 }
             </ul>
+            } @else { @if (!signedIn()) {
+            <p class="empty">Sign in from the main menu to see live rescue jobs.</p>
             } @else {
-            <p class="empty">No rescue jobs posted yet. Fallen teams will appear here.</p>
-            }
+            <ul class="missions">
+                @for (job of rescueJobs(); track job.id) {
+                <li class="mission">
+                    <span class="mission-title">
+                        🆘 {{ job.teamName }} ({{ job.leaderSpecies }})
+                    </span>
+                    <span class="mission-detail">
+                        Fell in {{ dungeonName(job.dungeonId) }} · B{{ job.floor }}F · same-seed
+                        run · {{ rescueRp }} RP
+                    </span>
+                    <span class="mission-actions">
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Claim rescue for ' + job.teamName"
+                            (click)="claimRescue(job)">
+                            Claim
+                        </button>
+                    </span>
+                </li>
+                } @empty {
+                <li class="mission">
+                    No open rescue jobs right now — fallen teams will appear here.
+                </li>
+                }
+            </ul>
+            } }
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
@@ -234,12 +302,14 @@ export class BulletinBoardDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
+    private readonly sync = inject(SyncService);
     protected readonly tabs = [
         { key: 'daily' as const, label: 'Daily' },
+        { key: 'story' as const, label: 'Story' },
         { key: 'rescue' as const, label: 'Rescues' },
         { key: 'accepted' as const, label: 'Accepted' },
     ];
-    protected readonly tab = signal<'daily' | 'rescue' | 'accepted'>('daily');
+    protected readonly tab = signal<'daily' | 'story' | 'rescue' | 'accepted'>('daily');
     /** Same seeded board the server generates (doc 05 §2 offline fallback). */
     protected readonly missions = signal<Mission[]>(
         generateDailyBoard(new Date().toISOString().slice(0, 10)),
@@ -249,12 +319,71 @@ export class BulletinBoardDialogComponent {
     protected readonly acceptedIds = signal<ReadonlySet<string>>(new Set());
     protected readonly notice = signal('');
 
+    protected readonly storyQuests = signal<StoryQuestDef[]>([]);
+    private readonly db = inject(DatabaseService);
+    private readonly rescueService = inject(RescueService);
+    private readonly auth = inject(PmdAuthService);
+
+    protected readonly rescueRp = RESCUE_REWARD_RP;
+    protected readonly signedIn = this.auth.isSignedIn;
+    protected readonly rescueJobs = signal<RescueJob[]>([]);
+
     constructor() {
         void this.refresh();
+        void this.loadRescues();
+    }
+
+    /** Open jobs, filtered to dungeons I've unlocked (doc 05 §4 rule 2). */
+    private async loadRescues(): Promise<void> {
+        if (!this.auth.isSignedIn()) return;
+        const [jobs, progress] = await Promise.all([
+            this.rescueService.listOpen(),
+            this.db.getProgress(),
+        ]);
+        this.rescueJobs.set(jobs.filter(j => j.dungeonIndex <= progress.highestUnlockedIndex));
+    }
+
+    /** Claim locks the job server-side, then rides the mission runtime. */
+    protected async claimRescue(job: RescueJob): Promise<void> {
+        // Check capacity BEFORE locking the job for everyone else
+        const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
+        if (active.length >= 8) {
+            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+            return;
+        }
+        const claimed = await this.rescueService.claim(job.id);
+        if (!claimed) {
+            this.notice.set('Could not claim — someone may have beaten you to it.');
+            await this.loadRescues();
+            return;
+        }
+        const result = await this.save.acceptMission(rescueJobToMission(claimed));
+        if (result === 'full') {
+            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+            return;
+        }
+        this.notice.set(
+            `Rescue claimed! Enter ${this.dungeonName(job.dungeonId)} — the floors will match theirs exactly.`,
+        );
+        await Promise.all([this.refresh(), this.loadRescues()]);
     }
 
     protected asMission(doc: PmdMissionDoc): Mission {
         return doc.missionJson as unknown as Mission;
+    }
+
+    /** Accept a story quest: intro dialogue, then the shared mission runtime. */
+    protected async acceptStory(quest: StoryQuestDef): Promise<void> {
+        const result = await this.save.acceptMission(storyQuestToMission(quest));
+        if (result === 'full') {
+            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+            return;
+        }
+        this.notice.set(`Quest accepted: ${quest.title}`);
+        this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+            data: { lines: quest.intro },
+        });
+        await this.refresh();
     }
 
     protected async accept(mission: Mission): Promise<void> {
@@ -286,6 +415,25 @@ export class BulletinBoardDialogComponent {
         }
         const { crossed } = await this.save.awardRp(mission.reward.rp);
         this.notice.set(`Claimed ${mission.reward.money}P + ${mission.reward.rp} RP!`);
+        // Server-side idempotent completion record (RP audit, doc 05 §2);
+        // plus a hub checkpoint for the save snapshot
+        void this.sync.completeBoardMission(doc.boardDate, doc.id);
+        this.sync.markDirty();
+
+        // Story quests write their flags and play the outro (doc 05 §3)
+        if (mission.kind === 'story') {
+            const quest = getStoryQuest(mission.id.replace(/^story-/, ''));
+            if (quest) {
+                const profile = await this.save.getProfile();
+                const storyFlags = { ...profile.storyFlags };
+                for (const flag of quest.setsFlags) storyFlags[flag] = true;
+                await this.save.updateProfile({ storyFlags });
+                this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                    StoryTextDialogComponent,
+                    { data: { lines: quest.outro } },
+                );
+            }
+        }
         await this.refresh();
 
         for (const tier of crossed) {
@@ -310,6 +458,25 @@ export class BulletinBoardDialogComponent {
         const missions = await this.save.getMissions();
         this.accepted.set(missions.filter(m => m.status !== 'claimed'));
         this.acceptedIds.set(new Set(missions.map(m => m.id)));
+
+        // Story availability: prereqs from cleared dungeons, rank, and flags
+        const [profile, progress] = await Promise.all([
+            this.save.getProfile(),
+            this.db.getProgress(),
+        ]);
+        const storyIds = (prefixStatus: (m: PmdMissionDoc) => boolean) =>
+            missions
+                .filter(m => m.id.startsWith('story-') && prefixStatus(m))
+                .map(m => m.id.replace(/^story-/, ''));
+        this.storyQuests.set(
+            availableStoryQuests({
+                clearedIds: progress.clearedIds,
+                rankTier: rankForRp(profile.rankPoints).tier,
+                storyFlags: profile.storyFlags,
+                claimedQuestIds: storyIds(m => m.status === 'claimed'),
+                acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
+            }),
+        );
     }
 
     protected dungeonName(id: string): string {

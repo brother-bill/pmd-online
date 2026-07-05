@@ -19,6 +19,14 @@ export interface CombatLock {
     turnIndex: number;
 }
 
+/** A host-announced reinforcement spawn, replicated by every peer (doc 10 §2). */
+export interface EnemyReinforcement {
+    enemyId: string;
+    species: string;
+    level: number;
+    at: GridPos;
+}
+
 export interface FloorSimState {
     floor: number;
     /** Last applied event seq — gap detection triggers a resync request. */
@@ -28,10 +36,22 @@ export interface FloorSimState {
     /** First-claim item arbitration: "x,y" keys already claimed. */
     claimedItems: string[];
     locks: CombatLock[];
+    /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
+    defeatedEnemies: string[];
+    reinforcements: EnemyReinforcement[];
 }
 
 export function initialFloorState(floor: number, hostId: string): FloorSimState {
-    return { floor, seq: 0, hostId, peers: {}, claimedItems: [], locks: [] };
+    return {
+        floor,
+        seq: 0,
+        hostId,
+        peers: {},
+        claimedItems: [],
+        locks: [],
+        defeatedEnemies: [],
+        reinforcements: [],
+    };
 }
 
 export function upsertPeer(state: FloorSimState, peerId: string, pos: GridPos): FloorSimState {
@@ -54,6 +74,10 @@ export function isItemClaimed(state: FloorSimState, at: GridPos): boolean {
 
 export function lockForRoom(state: FloorSimState, roomIndex: number): CombatLock | undefined {
     return state.locks.find(l => l.roomIndex === roomIndex);
+}
+
+export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean {
+    return state.defeatedEnemies.includes(enemyId);
 }
 
 export function currentActor(lock: CombatLock): string {
@@ -151,6 +175,25 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'enemyDefeated':
+            if (next.defeatedEnemies.includes(body.enemyId)) return next;
+            return { ...next, defeatedEnemies: [...next.defeatedEnemies, body.enemyId] };
+
+        case 'enemyReinforced':
+            if (next.reinforcements.some(r => r.enemyId === body.enemyId)) return next;
+            return {
+                ...next,
+                reinforcements: [
+                    ...next.reinforcements,
+                    {
+                        enemyId: body.enemyId,
+                        species: body.species,
+                        level: body.level,
+                        at: { ...body.at },
+                    },
+                ],
+            };
+
         case 'hostChanged':
             return { ...next, hostId: body.hostId };
 
@@ -186,6 +229,17 @@ export function floorStateHash(state: FloorSimState): number {
         mix(lock.roomIndex);
         mix(lock.turnIndex);
         for (const id of lock.order) for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    for (const id of [...state.defeatedEnemies].sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    for (const r of [...state.reinforcements].sort((a, b) =>
+        a.enemyId < b.enemyId ? -1 : a.enemyId > b.enemyId ? 1 : 0,
+    )) {
+        for (let i = 0; i < r.enemyId.length; i++) mix(r.enemyId.charCodeAt(i));
+        mix(r.level);
+        mix(r.at.x);
+        mix(r.at.y);
     }
     return h >>> 0;
 }

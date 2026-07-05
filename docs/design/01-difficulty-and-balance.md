@@ -1,0 +1,82 @@
+# 01 — Difficulty & Balance Tuning Layer
+
+## Problem
+
+We use mainline damage math (`@smogon/calc` via
+`shared/lib/pokemon-data/pmd-damage.ts`). Mainline movesets/stats are balanced
+for 1v1 switch battles, not for a player who is mobbed by 3–8 enemies on a
+grid. The worst offenders are enemies with strong long-range moves: they open
+fire from 10 tiles away, before the player can act, and stack damage across
+multiple enemies per turn. Real PMD keeps enemy damage low and flat; we need
+that pacing without abandoning `@smogon/calc`.
+
+## Approach: one tunable layer, applied after the calc
+
+Do **not** modify `pmd-damage.ts` math or species stats. Add a post-calc
+modifier applied only to **enemy → player/ally** damage, driven by a single
+config file so iteration is data-only.
+
+### New file: `shared/config/balance.config.ts`
+
+```ts
+export const BALANCE = {
+  // Applied to all enemy outgoing damage vs player/allies.
+  enemyDamageScalar: 0.65,          // start here; tune via playtests
+  // Extra multiplier when the attacking move's PMD range is beyond melee
+  // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.
+  enemyRangedPenalty: 0.75,
+  // Enemies may not use moves above this base power until the given
+  // dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
+  enemyMoveBpCapByDL: [
+    { maxDL: 10, bpCap: 40 },
+    { maxDL: 25, bpCap: 60 },
+    { maxDL: 50, bpCap: 80 },
+    { maxDL: 100, bpCap: Infinity },
+  ],
+  // Boss multipliers (see doc 03)
+  bossHpMultiplier: 3.0,
+  bossDamageScalar: 0.85,           // bosses hit harder than mobs but still scaled
+  // Player-side safety valves
+  minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
+} as const;
+```
+
+### Integration points
+
+1. **`combat-resolver.ts`** — after `calculatePMDDamage()` returns, if
+   `attacker.isEnemy && defender.isPlayerSide`, multiply by
+   `enemyDamageScalar`, then by `enemyRangedPenalty` when the resolved
+   `PMDMoveRange` is not `front-1`/`around-1`/`self`. Round down, min 1.
+2. **`enemy-ai.ts` move selection** — filter candidate moves through
+   `enemyMoveBpCapByDL` for the current dungeon's DL *before* scoring.
+   Capped-out moves are treated as unknown (AI falls back to basic attack /
+   weaker moves), so early dungeons feel like early dungeons even when
+   `@pkmn/dex` gives a species a nuke in its learnset.
+3. **Spawn movesets** (`enemy-spawner.ts` / `entity-stats-factory.ts`) —
+   when rolling an enemy's known moves, prefer level-appropriate learnset
+   entries (moves learnable at ≤ its level), never TM/egg moves. This is the
+   root fix for "why does this Dratini know Draco Meteor".
+
+### Explicitly not doing
+
+- No stat flattening toward PMD curves (rejected option — larger change,
+  touches the player side).
+- No player-side buffs to compensate (rejected — masks the problem).
+
+## Tuning workflow
+
+- All knobs live in `balance.config.ts`; changing them must require **no other
+  code edits**.
+- Add a dev-only overlay toggle (existing dungeon HUD) that prints, per hit:
+  raw calc damage → post-scalar damage → HP remaining. Playtuning is blind
+  without this.
+- Unit-testable by construction: `applyEnemyDamageTuning(raw, ctx)` is a pure
+  function. Golden tests pin the table (doc 11).
+
+## Definition of done (M0)
+
+- [ ] `balance.config.ts` exists; scalar + ranged penalty applied in `combat-resolver.ts`
+- [ ] BP cap filters enemy AI move selection by DL
+- [ ] Enemy movesets rolled from level-appropriate learnset only
+- [ ] Dev damage-trace overlay
+- [ ] Unit tests: scalar math, cap table lookup, learnset filter

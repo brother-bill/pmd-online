@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
 import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
 import type { ShopStockEntry } from '../../../config/shop.config';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
@@ -200,6 +201,7 @@ interface BagRow {
 export class KecleonShopDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
 
     protected readonly tab = signal<'buy' | 'sell'>('buy');
     protected readonly money = signal(0);
@@ -236,6 +238,7 @@ export class KecleonShopDialogComponent {
     }
 
     private async refresh(): Promise<void> {
+        this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         const bag = await this.save.getBag();

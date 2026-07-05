@@ -1,0 +1,78 @@
+# PMD-Online — Game Design & Implementation Plan
+
+_Last updated: 2026-07-04. This plan supersedes the old phase roadmap (Phases 1–8)._
+
+PMD-Online is a multiplayer Pokémon Mystery Dungeon built to look and feel like the
+originals, while supporting **all generations of Pokémon** via mainline data
+(`@pkmn/dex` + `@smogon/calc`). This document set is the authoritative design +
+implementation plan for taking the current engine (working floor generation, turn
+system, combat, enemy AI) to a full game: linear dungeon progression with legendary
+bosses, team ranks, mission boards, story quests, recruitment, items, a living hub,
+account persistence, and same-dungeon multiplayer.
+
+## Decisions already made (do not re-litigate)
+
+| Decision | Choice |
+|---|---|
+| Boss roster | Legendaries + mythicals + Ultra Beasts, strict National Dex order → 103 bosses + Bidoof starter dungeon = **104 main-quest dungeons** |
+| Difficulty fix | Keep `@smogon/calc`; add a **global enemy tuning layer** (outgoing-damage scalar, long-range penalty, tier caps). Player damage untouched. |
+| Networking | **Trystero** (serverless WebRTC rooms) + **RxDB** (already installed) for local persistence & doc replication |
+| Persistence | **Client-authoritative** RxDB with checkpoint snapshot sync to **api-time**; server authoritative only for cross-player data (rescue board, daily missions, rescue jobs) |
+| Server | Reuse `apps/api-time` (NestJS + MikroORM + Postgres) with a new `pmd` module; shared `user` table, Google-OAuth JWT |
+
+## Document index
+
+| Doc | Covers |
+|---|---|
+| [01-difficulty-and-balance.md](01-difficulty-and-balance.md) | Enemy damage tuning layer, ranged-move penalty, tier caps, tuning workflow |
+| [02-dungeon-progression.md](02-dungeon-progression.md) | The 104-dungeon linear main quest, full boss↔tileset mapping table, dungeon level scaling, unlocks, bonus dungeons |
+| [03-bosses-and-recruitment.md](03-bosses-and-recruitment.md) | Boss floor mechanics (Bidoof×4 opener, legendary fights), boss recruit-on-revisit, wild recruitment, party & roster management |
+| [04-team-rank.md](04-team-rank.md) | Rank tiers, rank points, badges, bag/storage growth, rewards |
+| [05-missions-and-story-quests.md](05-missions-and-story-quests.md) | Daily bulletin board, mission types, story questlines, player-rescue (collapsed team) jobs |
+| [06-items.md](06-items.md) | Item registry expansion, categories, effects, throwing, animation requirements, asset audit |
+| [07-status-effects-and-moves.md](07-status-effects-and-moves.md) | Full status-condition system, move secondary effects, stat stages, message/log surfacing |
+| [08-hub-world.md](08-hub-world.md) | Pokémon Square: rotating Kecleon shop, storage, bulletin board, team management, quiz redo, dungeon-select map |
+| [09-persistence-and-api.md](09-persistence-and-api.md) | RxDB schema, api-time `pmd` module entities/endpoints, snapshot sync protocol, quiz/starter persistence |
+| [10-multiplayer.md](10-multiplayer.md) | Trystero rooms, deterministic shared-seed dungeons, per-room turn lock, presence, desync handling |
+| [11-testing.md](11-testing.md) | Unit test targets (formulas, engines), deterministic golden tests, Playwright e2e suites, multiplayer sim tests |
+
+## Current state (verified 2026-07-04)
+
+**Working:** PIGO floor generator port (`shared/lib/dungeon-mystery/`, ~6.9k LOC),
+turn engine with Player→Ally→Enemy→World phases, `@smogon/calc` damage with PMD
+type multipliers (1.4/0.7/0.5) and stat stages, PMD-faithful enemy AI (A*, LOS,
+move scoring), PP tracking, belly, 5 trap types, weather (5 types), auto-pickup
+items (11 configs), floor advancement, personality quiz (16 natures → starter
+pairs, answers persisted to RxDB), hub scene shell, 145 dungeon tilesets on CDN,
+950 Pokémon sprites, 665 particle effects.
+
+**Missing (what this plan builds):** every status effect except poison, move
+secondary effects, party/recruitment logic (types exist, no code), XP/leveling,
+all persistence beyond quiz answers, hub interactions, quests/ranks/missions,
+dungeon progression data, boss fights, shop/storage, all networking, and a real
+test suite (4 unit specs + 2 e2e specs today).
+
+## Milestones
+
+Ordered by dependency; each is shippable. Rough sizing in parentheses.
+
+- **M0 — Balance layer** (S): tuning config + enemy damage scalar. Unblocks playtesting everything else. → doc 01
+- **M1 — Status effects & move effects** (M): full condition set + secondary effects + message log surfacing. → doc 07
+- **M2 — Progression core** (M): XP/leveling/move-learning; dungeon registry (104 entries) with level scaling; linear unlock chain; boss floors with Bidoof opener. → docs 02, 03
+- **M3 — Party, recruitment, persistence** (M/L): roster + party of 2, wild recruitment, RxDB save system (profile, roster, bag, storage, unlocks, story flags), quiz-completion persistence + start-as-quiz-starter. → docs 03, 09
+- **M4 — Hub world** (M): Pokémon Square interactions — team management, Kangaskhan storage, rotating Kecleon shop, dungeon-select, quiz redo NPC. → doc 08
+- **M5 — Server sync** (M): api-time `pmd` module, snapshot sync, account link. → doc 09
+- **M6 — Ranks, missions, story quests** (M/L): rank point engine + badges + bag growth; daily bulletin board (server-seeded); story questlines; boss recruit-on-revisit. → docs 04, 05
+- **M7 — Items expansion** (M): full item registry (orbs, seeds, TMs, held items, throwables) + animations + Kecleon shop stock tables. → doc 06
+- **M8 — Multiplayer** (L): Trystero rooms, shared-seed dungeons, per-room turn lock, then player-rescue jobs (needs M5). → docs 10, 05
+- **M9 — Test hardening** (ongoing, starts at M0): every milestone lands with its tests; M9 closes gaps (golden tests, e2e flows, MP sims). → doc 11
+
+Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven
+throughout. M0–M2 make the single-player loop *fun*; M3–M5 make it *persistent*;
+M6–M7 make it *deep*; M8 makes it *multiplayer*.
+
+## Open questions (deferred, not blocking)
+
+1. **Sprite coverage audit** — sprites cap at ID 1025; a build-time script must verify every boss in the registry has a sprite (fallback: swap that boss's dungeon into the bonus pool). See doc 02 §7.
+2. **Evolution** — where/how pokémon evolve (Luminous Spring equivalent in hub?) — design in M4, not scoped in detail here.
+3. **PvP / friend systems** — out of scope for this plan.

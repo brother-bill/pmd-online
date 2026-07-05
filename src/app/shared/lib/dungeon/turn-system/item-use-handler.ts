@@ -345,11 +345,18 @@ export class ItemUseHandler {
             return false;
         }
         if (target.moves.length >= 4) {
-            // Keep-4 replace prompt is a known leftover (doc 03 §5)
+            // Keep-4 flow (doc 03 §5)
+            const forget = (await context.promptMoveReplace?.(target, move)) ?? null;
+            if (!forget || !target.moves.includes(forget)) {
+                context.addMessage(`${target.speciesName} kept its current moves.`);
+                return false; // TM not consumed
+            }
+            target.moves[target.moves.indexOf(forget)] = move;
+            this.ppTracker?.replaceMove(target.id, forget, move);
             context.addMessage(
-                `${target.speciesName} wants to learn ${move}, but already knows 4 moves.`,
+                `${target.speciesName} forgot ${forget} and learned ${move} from the ${def.name}!`,
             );
-            return false;
+            return true;
         }
         target.moves.push(move);
         this.ppTracker?.addMove(target.id, move);

@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { rankProgress } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
+import { getItemDef } from '../../../config/item-registry';
 
 /**
  * Team management (doc 08 §5): choose the leader + up to 2 party members
@@ -33,8 +35,31 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
                     <span class="slot" aria-hidden="true">
                         {{ slotLabel(member.partySlot) }}
                     </span>
-                    <span class="name">{{ member.species }} <small>Lv {{ member.level }}</small></span>
+                    <span class="name">
+                        {{ member.species }} <small>Lv {{ member.level }}</small>
+                        @if (member.heldItem; as held) {
+                        <small class="held">holds {{ itemName(held) }}</small>
+                        }
+                    </span>
                     <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
+                    @if (givingTo() === member.id) {
+                    <span class="give-picker">
+                        @for (entry of bagHeldItems(); track entry.itemId) {
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Give ' + entry.name + ' to ' + member.species"
+                            (click)="give(member, entry.itemId)">
+                            {{ entry.name }} ×{{ entry.qty }}
+                        </button>
+                        } @empty {
+                        <span class="empty-hint">No held items in the bag.</span>
+                        }
+                        <button type="button" class="action" (click)="givingTo.set(null)">
+                            Cancel
+                        </button>
+                    </span>
+                    }
                     <span class="actions">
                         @if (member.partySlot !== 0) {
                         <button
@@ -59,6 +84,22 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
                             [attr.aria-label]="'Send ' + member.species + ' to storage'"
                             (click)="toStorage(member)">
                             Rest
+                        </button>
+                        } @if (member.heldItem) {
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Take ' + itemName(member.heldItem) + ' from ' + member.species"
+                            (click)="take(member)">
+                            Take
+                        </button>
+                        } @else {
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Give a held item to ' + member.species"
+                            (click)="givingTo.set(member.id)">
+                            Give
                         </button>
                         }
                     </span>
@@ -120,7 +161,7 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
             .member {
                 display: grid;
                 grid-template-columns: 3.5em 1fr auto;
-                grid-template-areas: 'slot name actions' 'slot moves actions';
+                grid-template-areas: 'slot name actions' 'slot moves actions' 'picker picker picker';
                 gap: 0 8px;
                 align-items: center;
                 background: rgba(255, 255, 255, 0.07);
@@ -147,6 +188,25 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
 
             .moves {
                 grid-area: moves;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.6;
+            }
+
+            .held {
+                color: #ffd54f;
+                margin-left: 6px;
+            }
+
+            .give-picker {
+                grid-area: picker;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+                padding-top: 6px;
+                align-items: center;
+            }
+
+            .empty-hint {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.6;
             }
@@ -188,10 +248,13 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
 export class TeamManagementDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
 
     protected readonly roster = signal<PmdRosterEntry[]>([]);
     protected readonly notice = signal('');
     protected readonly rank = signal<RankProgress | null>(null);
+    protected readonly givingTo = signal<string | null>(null);
+    protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
 
     constructor() {
         void this.refresh();
@@ -222,13 +285,50 @@ export class TeamManagementDialogComponent {
         await this.refresh();
     }
 
+    protected itemName(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
+
+    /** Give a held item from the bag (swapping any current one back in). */
+    protected async give(member: PmdRosterEntry, itemId: string): Promise<void> {
+        const taken = await this.save.removeFromBag(itemId, 1);
+        if (!taken) {
+            this.notice.set('That item is no longer in the bag.');
+            this.givingTo.set(null);
+            await this.refresh();
+            return;
+        }
+        if (member.heldItem) {
+            await this.save.addToBag(member.heldItem, 1);
+        }
+        await this.save.updateRosterEntry(member.id, { heldItem: itemId });
+        this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
+        this.givingTo.set(null);
+        await this.refresh();
+    }
+
+    protected async take(member: PmdRosterEntry): Promise<void> {
+        if (!member.heldItem) return;
+        await this.save.addToBag(member.heldItem, 1);
+        await this.save.updateRosterEntry(member.id, { heldItem: null });
+        this.notice.set(`Took the ${this.itemName(member.heldItem)} back.`);
+        await this.refresh();
+    }
+
     private async refresh(): Promise<void> {
+        this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const roster = await this.save.getRoster();
         this.roster.set(
             [...roster].sort((a, b) => {
                 const rank = (slot: number) => (slot === 0 ? 0 : slot > 0 ? slot : 99);
                 return rank(a.partySlot) - rank(b.partySlot);
             }),
+        );
+        const bag = await this.save.getBag();
+        this.bagHeldItems.set(
+            bag
+                .filter(e => e.qty > 0 && getItemDef(e.itemId)?.category === 'held')
+                .map(e => ({ itemId: e.itemId, name: this.itemName(e.itemId), qty: e.qty })),
         );
     }
 }
