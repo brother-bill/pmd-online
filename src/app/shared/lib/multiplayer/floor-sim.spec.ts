@@ -122,8 +122,8 @@ describe('floor-host arbitration (doc 10 §2/§3)', () => {
 
         // PEER times out → back to HOST (doc 10 §3 soft timer)
         const timeout = host.timeoutTurn(state, 4);
-        expect(timeout).not.toBeNull();
-        state = applyEvent(state, timeout!);
+        expect(timeout.length).toBeGreaterThan(0);
+        for (const event of timeout) state = applyEvent(state, event);
         expect(currentActor(lockForRoom(state, 4)!)).toBe(HOST);
 
         // PEER leaves the rotation
@@ -131,6 +131,76 @@ describe('floor-host arbitration (doc 10 §2/§3)', () => {
             state = applyEvent(state, event);
         }
         expect(lockForRoom(state, 4)!.order).toEqual([HOST]);
+    });
+
+    it('peer drop lifecycle: 2 missed turns drop the peer, grace expiry despawns it (doc 10 §4)', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = applyEvent(state, host.startCombat(4, [HOST, PEER]));
+        state = { ...state, peers: { ...state.peers, [HOST]: { ...state.peers[HOST], roomIndex: 4 } } };
+
+        const timeoutRound = () => {
+            // HOST acts, then PEER's timer expires
+            for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+                state = applyEvent(state, event);
+            }
+            for (const event of host.timeoutTurn(state, 4)) {
+                state = applyEvent(state, event);
+            }
+        };
+
+        // First miss: PEER stays in the rotation
+        timeoutRound();
+        expect(lockForRoom(state, 4)!.order).toContain(PEER);
+
+        // Second consecutive miss: dropped from rotation, entity persists
+        timeoutRound();
+        expect(lockForRoom(state, 4)!.order).toEqual([HOST]);
+        expect(state.peers[PEER]).toBeDefined();
+
+        // Grace window: 10 further turn advances (HOST playing on) → despawn
+        for (let turn = 0; turn < 10; turn++) {
+            expect(state.peers[PEER]).toBeDefined();
+            for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+                state = applyEvent(state, event);
+            }
+        }
+        expect(state.peers[PEER]).toBeUndefined();
+    });
+
+    it('peer drop lifecycle: an intent within the grace window cancels the despawn', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = applyEvent(state, host.startCombat(4, [HOST, PEER]));
+        state = { ...state, peers: { ...state.peers, [HOST]: { ...state.peers[HOST], roomIndex: 4 } } };
+
+        // Two consecutive misses drop PEER from the rotation
+        for (let miss = 0; miss < 2; miss++) {
+            for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+                state = applyEvent(state, event);
+            }
+            for (const event of host.timeoutTurn(state, 4)) {
+                state = applyEvent(state, event);
+            }
+        }
+        expect(lockForRoom(state, 4)!.order).toEqual([HOST]);
+
+        // PEER comes back (rejoins the room) before the grace runs out
+        for (const event of host.validate(state, PEER, { kind: 'enterRoom', roomIndex: 4 })) {
+            state = applyEvent(state, event);
+        }
+        expect(lockForRoom(state, 4)!.order).toContain(PEER);
+
+        // Many turns later the peer is still on the floor — no queued despawn
+        for (let turn = 0; turn < 15; turn++) {
+            for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+                state = applyEvent(state, event);
+            }
+            for (const event of host.validate(state, PEER, { kind: 'wait' })) {
+                state = applyEvent(state, event);
+            }
+        }
+        expect(state.peers[PEER]).toBeDefined();
     });
 
     it('host migration: next lowest peer id resumes from the last seq', () => {

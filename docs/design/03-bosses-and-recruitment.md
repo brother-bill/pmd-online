@@ -81,8 +81,10 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 ## §5 XP, leveling, moves
 
 - XP on kill, shared: killer 100%, other party members 50% (PMD-style).
-  XP yield from `@pkmn/data` base exp scaled by level ratio.
-- Growth: use each species' mainline growth-rate curve for level thresholds.
+  XP yield approximates base exp as BST ÷ 2 scaled by level ratio — the
+  Showdown dex carries no base-exp data (see `xp-engine.ts`).
+- Growth: one medium-fast (level³) curve for every species — per-species
+  mainline curves need data the dex doesn't ship; revisit if it ever does.
 - **Level-up move learning:** prompt when a learnset move unlocks (keep 4,
   replace flow via dialog service). Out-of-dungeon relearning is a hub
   feature (later).

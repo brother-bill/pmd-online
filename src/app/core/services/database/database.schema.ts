@@ -1,6 +1,6 @@
-/** Player profile singleton (doc 09 §1): quiz result, currencies, story flags. */
+/** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -26,6 +26,9 @@ export const pmdProfileSchema = {
         storyFlags: {
             type: 'object',
         },
+        settings: {
+            type: 'object',
+        },
         updatedAt: {
             type: 'string',
         },
@@ -35,7 +38,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1-2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -59,6 +62,12 @@ export const pmdRosterSchema = {
             type: 'array',
             items: {
                 type: 'string',
+            },
+        },
+        pp: {
+            type: 'array',
+            items: {
+                type: 'number',
             },
         },
         heldItem: {
@@ -89,6 +98,23 @@ export const pmdRosterSchema = {
 
 /** Bag inventory entries (doc 09 §1). */
 export const pmdBagSchema = {
+    version: 0,
+    primaryKey: 'itemId',
+    type: 'object',
+    properties: {
+        itemId: {
+            type: 'string',
+            maxLength: 64,
+        },
+        qty: {
+            type: 'number',
+        },
+    },
+    required: ['itemId', 'qty'],
+};
+
+/** Kangaskhan storage inventory (doc 09 §1) — same shape as the bag. */
+export const pmdStorageSchema = {
     version: 0,
     primaryKey: 'itemId',
     type: 'object',
@@ -135,7 +161,7 @@ export const pmdMissionSchema = {
 
 /** Main-quest unlock chain (doc 02): single doc, linear progression. */
 export const pmdProgressSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -152,6 +178,9 @@ export const pmdProgressSchema = {
                 type: 'string',
             },
         },
+        firstClearedAt: {
+            type: 'object',
+        },
         updatedAt: {
             type: 'string',
         },
@@ -165,7 +194,7 @@ export const pmdProgressSchema = {
  * (continue-from-floor after another player completes the rescue).
  */
 export const pmdRunStateSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -190,6 +219,15 @@ export const pmdRunStateSchema = {
             items: {
                 type: 'object',
             },
+        },
+        party: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        turnCount: {
+            type: 'number',
         },
         status: {
             type: 'string',

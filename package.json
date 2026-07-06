@@ -7,6 +7,7 @@
         "build": "ng build",
         "lint": "eslint .",
         "test": "ng test --watch=false",
+        "test:goldens:update": "UPDATE_GOLDENS=1 ng test --watch=false",
         "test:watch": "ng test --watch",
         "test:e2e": "playwright test --config=e2e/playwright.config.ts",
         "test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",

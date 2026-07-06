@@ -1,0 +1,100 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
+ * quiz scene → answer the real DOM question menu → the quiz result becomes
+ * the starter/leader → reload skips the quiz and Play goes straight to
+ * the hub.
+ *
+ * Requires the game asset CDN (menu/quiz art + audio, hub tileset); the
+ * whole suite skips itself when assets are unreachable (e.g. CI without
+ * the asset host).
+ */
+
+ 
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via Node-scope helpers.
+
+async function waitForTestApi(page: Page): Promise<void> {
+    await page.goto('/');
+    await page.waitForSelector('app-root');
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
+}
+
+async function assetsReachable(page: Page): Promise<boolean> {
+    return page.evaluate(async () => {
+        try {
+            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
+            const res = await fetch(url, { method: 'HEAD' });
+            return res.ok;
+        } catch {
+            return false;
+        }
+    });
+}
+
+test.describe('personality quiz through the real scenes', () => {
+    test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
+        page,
+    }) => {
+        test.setTimeout(180_000); // real asset loads + 10 typed-out questions
+        await waitForTestApi(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        // Fresh profile: quiz pending, empty roster
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
+            false,
+        );
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
+
+        // Main menu is a DOM lib-game-menu — Play routes into the quiz (doc 09 §4)
+        await page.getByRole('button', { name: /^play/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+            { timeout: 30_000 },
+        );
+
+        // Answer the questions through the real DOM menu: always pick the
+        // first option. The quiz picks 10 random questions; after the last
+        // answer the scene computes the nature and completes the quiz.
+        const firstOption = page.locator('app-personality-quiz-overlay button').first();
+        for (let i = 0; i < 30; i++) {
+            if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
+                break;
+            }
+            // The menu re-renders between questions — a missed click just retries
+            await firstOption.click({ timeout: 2000 }).catch(() => undefined);
+            await page.waitForTimeout(300);
+        }
+        await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
+            timeout: 15_000,
+        });
+
+        // The quiz result is the starter and leads the roster (doc 09 §4)
+        const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
+        expect(roster).toHaveLength(1);
+        expect(roster[0].partySlot).toBe(0); // starter is the leader
+        expect(roster[0].species.length).toBeGreaterThan(0);
+        const profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+        expect(profile.quizNature.length).toBeGreaterThan(0);
+
+        // The quiz hands off to the hub
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            { timeout: 60_000 },
+        );
+
+        // Reload: quizCompletedAt persists, so Play skips the quiz entirely
+        await waitForTestApi(page);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
+            true,
+        );
+        await page.getByRole('button', { name: /^play/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+            { timeout: 60_000 },
+        );
+        await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);
+    });
+});

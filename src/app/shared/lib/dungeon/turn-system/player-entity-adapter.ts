@@ -11,7 +11,11 @@ import type {
 } from './entity-types';
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
+import { STATUS_META } from './status-engine';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+
+/** Pixels above the sprite center where the status glyph floats. */
+const STATUS_GLYPH_OFFSET_Y = 18;
 
 export class PlayerEntityAdapter implements DungeonEntity {
     readonly id = 'player';
@@ -20,6 +24,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     moves: string[] = ['Tackle'];
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    private statusGlyph?: Phaser.GameObjects.Text;
+    private statusGlyphFollow?: () => void;
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;
@@ -159,6 +165,42 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.animationCompletePromise = undefined;
     }
 
+    /** Floating status glyph above the leader's sprite (doc 07 §4 entity indicator). */
+    updateStatusIndicator(statuses: EntityStatus[]): void {
+        const sprite = this.player.sprite;
+        if (!sprite?.scene) return;
+
+        const text = statuses.map(s => STATUS_META[s.type].glyph).join('');
+        if (!text) {
+            this.destroyStatusGlyph();
+            return;
+        }
+        if (this.statusGlyph) {
+            this.statusGlyph.setText(text);
+            return;
+        }
+
+        this.statusGlyph = sprite.scene.add
+            .text(sprite.x, sprite.y - STATUS_GLYPH_OFFSET_Y, text, { fontSize: '12px' })
+            .setOrigin(0.5, 1)
+            .setDepth(sprite.depth + 1);
+        // Follow the sprite every frame so the glyph tracks movement tweens
+        this.statusGlyphFollow = () => {
+            this.statusGlyph?.setPosition(sprite.x, sprite.y - STATUS_GLYPH_OFFSET_Y);
+            this.statusGlyph?.setAlpha(sprite.alpha);
+        };
+        sprite.scene.events.on('update', this.statusGlyphFollow);
+    }
+
+    private destroyStatusGlyph(): void {
+        if (this.statusGlyphFollow) {
+            this.player.sprite?.scene?.events.off('update', this.statusGlyphFollow);
+            this.statusGlyphFollow = undefined;
+        }
+        if (this.statusGlyph?.scene) this.statusGlyph.destroy();
+        this.statusGlyph = undefined;
+    }
+
     /** Lock all player input and clear pending action callbacks */
     lockInput(): void {
         this.player.turnLocked = true;
@@ -173,6 +215,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
     destroy(): void {
         this.lockInput();
+        this.destroyStatusGlyph();
         this.player.tileOccupiedCheck = undefined;
     }
 }

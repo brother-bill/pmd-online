@@ -21,6 +21,9 @@ export interface RunResume {
     floor: number;
     belly: number;
     inventory: { itemKey: string; count: number }[];
+    /** Party vitals at the quicksave (doc 09 §1 runState). */
+    party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
+    turnCount?: number;
 }
 
 @Injectable({ providedIn: 'root' })

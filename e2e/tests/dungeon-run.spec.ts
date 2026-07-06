@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
  * itself when assets are unreachable (e.g. CI without the asset host).
  */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 

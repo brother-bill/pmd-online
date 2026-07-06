@@ -41,11 +41,11 @@ import type {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossRecruitChance, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
-import type { PmdMissionDoc } from '../../services/database/database.service';
+import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
@@ -64,12 +64,18 @@ import { StoryTextDialogComponent } from '../../../shared/components/dialog/stor
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
+import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
+import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
+
+/** Wait-for-party window after stepping stairs in a party run (doc 10 §3). */
+const STAIRS_VOTE_MS = 30_000;
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -100,6 +106,7 @@ export class DungeonScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
+    private readonly testApi = inject(TestApiService);
     /** Room my leader occupied on the last presence tick (lock join/leave). */
     private lastRoomIndex = 0xff;
     private lastReportedPos = { x: -1, y: -1 };
@@ -119,6 +126,14 @@ export class DungeonScene extends BaseScene {
     private leaderEntry?: PmdRosterEntry;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
+    /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
+    private pendingVitalsRestore: PmdRunPartyMember[] | null = null;
+    /** Active wait-for-party stair vote (doc 10 §3), null outside a window. */
+    private stairsVote: {
+        floor: number;
+        ready: Set<string>;
+        timer?: ReturnType<typeof setTimeout>;
+    } | null = null;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
 
@@ -494,7 +509,9 @@ export class DungeonScene extends BaseScene {
                     resume.floor,
                     resume.belly,
                     resume.inventory.map(i => ({ itemKey: i.itemKey, count: i.count })),
+                    resume.turnCount ?? 0,
                 );
+                this.pendingVitalsRestore = resume.party ?? null;
                 this.dungeonTurnStore.addMessage(
                     `Resumed the expedition on B${resume.floor}F.`,
                 );
@@ -571,6 +588,8 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter,
             this.dungeonState,
         );
+        // e2e status/state hooks reach the live engine through the test api
+        this.testApi.registerTurnEngine(this.turnEngine);
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
@@ -677,6 +696,30 @@ export class DungeonScene extends BaseScene {
             return forgotten ?? null;
         };
 
+        // Full-bag swap/leave prompt (doc 06 §3.1)
+        this.turnEngine.onFullBagPrompt = async itemKey => {
+            const bag = this.dungeonTurnStore.inventory().map(i => ({
+                itemKey: i.itemKey,
+                name: ITEM_CONFIGS[i.itemKey]?.name ?? i.itemKey,
+                count: i.count,
+            }));
+            const ref = this.dialogService.open<ItemSwapDialogComponent, ItemSwapData>(
+                ItemSwapDialogComponent,
+                {
+                    data: {
+                        newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                        bag,
+                    },
+                    disableClose: true,
+                },
+            );
+            const swapped = (await firstValueFrom(ref.closed)) as unknown as
+                | string
+                | null
+                | undefined;
+            return swapped ?? null;
+        };
+
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
         if (this.session.isActive()) {
             this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
@@ -702,6 +745,28 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
             this.floorSync.onEnemyReinforced = spawn =>
                 void this.spawnReplicatedReinforcement(spawn);
+            // Stair vote (doc 10 §3): teammates' proposals/readiness land here
+            this.session.onStairsVote = (payload, fromPeerId) => {
+                const floor = this.dungeonTurnStore.floorNumber();
+                if (payload.floor !== floor) return;
+                if (this.stairsVote) {
+                    this.markStairsReady(fromPeerId);
+                    return;
+                }
+                this.stairsVote = { floor, ready: new Set([fromPeerId]) };
+                this.dungeonTurnStore.addMessage(
+                    'A teammate found the stairs! Gather up — leaving in 30s.',
+                );
+                this.stairsVote.timer = setTimeout(
+                    () => void this.resolveStairsVote(),
+                    STAIRS_VOTE_MS,
+                );
+            };
+            this.session.onStairsReady = (payload, fromPeerId) => {
+                if (this.stairsVote && payload.floor === this.stairsVote.floor) {
+                    this.markStairsReady(fromPeerId);
+                }
+            };
             this.lastRoomIndex = 0xff;
             this.lastReportedPos = { x: -1, y: -1 };
             this.revivesSent.clear();
@@ -713,8 +778,51 @@ export class DungeonScene extends BaseScene {
             await this.showBossIntro();
         }
 
+        // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
+        this.applySavedVitals();
+
         // Fire-and-forget: the turn loop runs until dungeon ends
         this.turnEngine.run();
+    }
+
+    /** Re-apply quicksaved party vitals to the freshly spawned entities. */
+    private applySavedVitals(): void {
+        const saved = this.pendingVitalsRestore;
+        if (!saved || !this.turnEngine) return;
+        this.pendingVitalsRestore = null;
+        for (const vitals of saved) {
+            const entity =
+                this.leaderEntry && vitals.rosterId === this.leaderEntry.id
+                    ? this.playerAdapter
+                    : this.entityGrid?.getAllAllies().find(a => a.id === vitals.rosterId);
+            if (!entity) continue;
+            entity.stats.hp = Math.max(1, Math.min(entity.stats.maxHp, vitals.hp));
+            this.turnEngine.setPpRestore(entity.id, vitals.pp);
+        }
+    }
+
+    /** Party vitals for the floor-granular quicksave (doc 09 §1 runState). */
+    private snapshotPartyVitals(): PmdRunPartyMember[] {
+        const party: PmdRunPartyMember[] = [];
+        if (this.leaderEntry && this.playerAdapter) {
+            party.push({
+                rosterId: this.leaderEntry.id,
+                hp: this.playerAdapter.stats.hp,
+                maxHp: this.playerAdapter.stats.maxHp,
+                // Empty pp = fully rested (floor-start snapshots pre-date PP tracking)
+                pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
+            });
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (!this.allyRoster.has(ally.id)) continue;
+            party.push({
+                rosterId: ally.id,
+                hp: ally.stats.hp,
+                maxHp: ally.stats.maxHp,
+                pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
+            });
+        }
+        return party;
     }
 
     /**
@@ -740,11 +848,121 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage(flavor[type] ?? `The weather changed to ${type}!`);
     }
 
+    /**
+     * Throw visual (doc 06 §3.6): the item sprite arcs (or darts, for
+     * piercing spikes) from the thrower to the landing tile.
+     */
+    private playThrowTween(data: {
+        itemKey: string;
+        from: { x: number; y: number };
+        to: { x: number; y: number };
+        pierce: boolean;
+    }): void {
+        const texture = ITEM_CONFIGS[data.itemKey]?.texture;
+        if (!texture || !this.textures.exists(texture)) return;
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const fromX = (data.from.x + 0.5) * tile;
+        const fromY = (data.from.y + 0.5) * tile;
+        const toX = (data.to.x + 0.5) * tile;
+        const toY = (data.to.y + 0.5) * tile;
+
+        const sprite = this.add
+            .image(fromX, fromY, texture)
+            .setDepth(10_000)
+            .setScale(0.8);
+        const distance = Math.hypot(toX - fromX, toY - fromY);
+        const duration = Math.max(120, Math.min(450, distance * 1.2));
+        const arcHeight = data.pierce ? 0 : Math.min(28, distance * 0.3);
+
+        this.tweens.add({
+            targets: sprite,
+            x: toX,
+            duration,
+            ease: data.pierce ? 'Linear' : 'Sine.easeOut',
+            onUpdate: tween => {
+                const t = tween.progress;
+                // Parabolic arc: peak at mid-flight, zero at both ends
+                sprite.y = fromY + (toY - fromY) * t - arcHeight * 4 * t * (1 - t);
+            },
+            onComplete: () => sprite.destroy(),
+        });
+    }
+
+    /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
+    private async performFloorAdvance(): Promise<void> {
+        if (
+            this.run.isActive() &&
+            !this.run.onBossFloor() &&
+            this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
+        ) {
+            await this.enterBossFloor();
+        } else {
+            await this.advanceFloor();
+        }
+    }
+
+    // ─── Stair vote (doc 10 §3): wait-for-party window before advancing ───
+
+    /**
+     * Stepping stairs with party members on the floor opens (or joins) a 30s
+     * vote instead of advancing at once. Returns true when the vote owns the
+     * advance; false = single-player / alone, advance immediately.
+     */
+    private maybeStartStairsVote(): boolean {
+        if (!this.session.isActive() || !this.run.isActive()) return false;
+        const floor = this.dungeonTurnStore.floorNumber();
+        if (this.session.peersOnFloor(floor).length === 0) return false;
+
+        if (this.stairsVote) {
+            this.markStairsReady(this.session.selfId);
+            this.session.signalStairsReady(floor);
+            return true;
+        }
+        this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
+        this.session.proposeStairsVote(floor);
+        this.dungeonTurnStore.addMessage('Waiting for your party to gather… (30s)');
+        this.stairsVote.timer = setTimeout(
+            () => void this.resolveStairsVote(),
+            STAIRS_VOTE_MS,
+        );
+        return true;
+    }
+
+    private markStairsReady(peerId: string): void {
+        const vote = this.stairsVote;
+        if (!vote) return;
+        vote.ready.add(peerId);
+        const participants = [
+            this.session.selfId,
+            ...this.session.peersOnFloor(vote.floor).map(p => p.peerId),
+        ];
+        if (participants.every(id => vote.ready.has(id))) {
+            void this.resolveStairsVote();
+        }
+    }
+
+    /** Vote over (all ready or 30s passed): the whole party moves on together. */
+    private async resolveStairsVote(): Promise<void> {
+        const vote = this.stairsVote;
+        if (!vote) return;
+        if (vote.timer) clearTimeout(vote.timer);
+        this.stairsVote = null;
+        this.dungeonTurnStore.addMessage('Onward! The party moves to the next floor.');
+        await this.performFloorAdvance();
+    }
+
+    private clearStairsVote(): void {
+        if (this.stairsVote?.timer) clearTimeout(this.stairsVote.timer);
+        this.stairsVote = null;
+    }
+
     private cleanupTurnSystem(): void {
+        this.clearStairsVote();
         this.floorSync.stopFloor();
         this.destroyGhosts();
         this.turnEngine?.stop();
         this.turnEngine = undefined;
+        this.testApi.registerTurnEngine(undefined);
         this.playerAdapter?.destroy();
         this.playerAdapter = undefined;
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -793,22 +1011,24 @@ export class DungeonScene extends BaseScene {
             this.itemManager?.removeItem(data.x, data.y);
         });
 
+        // Full-bag swap dropped a stack — re-render the floor's items
+        EventBus.on(AppEvents.ITEM_DROPPED, () => {
+            this.itemManager?.clear();
+            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        });
+
+        // Arc/pierce throw visual (doc 06 §3.6)
+        EventBus.on(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
+
         EventBus.on(AppEvents.TRAP_TRIGGERED, data => {
             const trapKey = `trap_${data.trapType.toLowerCase()}`;
             this.objectManager?.createObjectFromConfig(data.x, data.y, trapKey);
         });
 
         EventBus.on(AppEvents.FLOOR_ADVANCED, async () => {
-            // Floor 5's stairs lead to the fixed boss arena (doc 03 §1)
-            if (
-                this.run.isActive() &&
-                !this.run.onBossFloor() &&
-                this.run.stairsLeadToBoss(this.dungeonTurnStore.floorNumber())
-            ) {
-                await this.enterBossFloor();
-            } else {
-                await this.advanceFloor();
-            }
+            // In a party, stairs open a wait-for-party window first (doc 10 §3)
+            if (this.maybeStartStairsVote()) return;
+            await this.performFloorAdvance();
         });
 
         EventBus.on(AppEvents.RETURN_TO_HUB, async () => {
@@ -828,6 +1048,9 @@ export class DungeonScene extends BaseScene {
                 if (!revisit) {
                     // First clear grants a little RP (doc 04) — ceremony in the hub
                     void this.saveService.awardRp(firstClearRp(this.run.dl()));
+                    // …plus the first-clear item (doc 03 §1 victory rewards)
+                    const clearReward = firstClearItem(this.run.dl());
+                    void this.saveService.addToBag(clearReward.itemId, clearReward.qty);
                 }
                 if (revisit) {
                     await this.maybeRecruitBoss(def);
@@ -1425,6 +1648,8 @@ export class DungeonScene extends BaseScene {
             inventory: this.dungeonTurnStore
                 .inventory()
                 .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            party: this.snapshotPartyVitals(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
             status: 'active',
             rescueJobId: null,
         });
@@ -1482,6 +1707,8 @@ export class DungeonScene extends BaseScene {
             inventory: this.dungeonTurnStore
                 .inventory()
                 .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            party: this.snapshotPartyVitals(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
         });
@@ -1704,21 +1931,25 @@ export class DungeonScene extends BaseScene {
         return null;
     }
 
-    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves back to the roster. */
+    /** Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the roster. */
     private async persistLeader(): Promise<void> {
         if (this.leaderEntry && this.playerAdapter) {
+            const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
+                ...(pp ? { pp } : {}),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
+            const pp = this.turnEngine?.getPpSnapshot(ally.id);
             await this.saveService.updateRosterEntry(ally.id, {
                 level: ally.stats.level,
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
+                ...(pp ? { pp } : {}),
             });
         }
     }

@@ -38,6 +38,12 @@ interface RunStartPayload {
     runSeed: number;
 }
 
+/** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
+interface StairsVotePayload {
+    [key: string]: number;
+    floor: number;
+}
+
 const APP_ID = 'pmd-online';
 const MAX_PEERS = 3; // 2-4 players per session including self (doc 10 §2)
 const PRESENCE_INTERVAL_MS = 3000;
@@ -88,9 +94,15 @@ export class PartySessionService {
     onSnapshotRequest?: (fromPeerId: string) => void;
     /** Requester applies the host's authoritative snapshot. */
     onSnapshot?: (state: FloorSimState) => void;
+    /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
+    onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /** A party member reached the stairs during the window. */
+    onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
+    private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
+    private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
 
@@ -132,6 +144,16 @@ export class PartySessionService {
         intents.onMessage = payload => this.onFloorIntent?.(payload as unknown as IntentEnvelope);
         events.onMessage = payload => this.onFloorEvent?.(payload as unknown as FloorEvent);
 
+        // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
+        const stairsVote = this.room.makeAction<StairsVotePayload>('stairsVote');
+        const stairsReady = this.room.makeAction<StairsVotePayload>('stairsRdy');
+        this.sendStairsVoteAction = payload => void stairsVote.send(payload);
+        this.sendStairsReadyAction = payload => void stairsReady.send(payload);
+        stairsVote.onMessage = (payload, context) =>
+            this.onStairsVote?.(payload, context.peerId);
+        stairsReady.onMessage = (payload, context) =>
+            this.onStairsReady?.(payload, context.peerId);
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -169,6 +191,8 @@ export class PartySessionService {
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
+        this.sendStairsVoteAction = undefined;
+        this.sendStairsReadyAction = undefined;
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this._shareCode.set(null);
@@ -202,6 +226,16 @@ export class PartySessionService {
         }
         this.localStatus = next;
         this.broadcastPresence();
+    }
+
+    /** Stair-stepper → everyone: open the 30s wait-for-party window (doc 10 §3). */
+    proposeStairsVote(floor: number): void {
+        this.sendStairsVoteAction?.({ floor });
+    }
+
+    /** Peer → everyone: I reached the stairs too — count me ready. */
+    signalStairsReady(floor: number): void {
+        this.sendStairsReadyAction?.({ floor });
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */

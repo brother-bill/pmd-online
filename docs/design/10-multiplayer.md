@@ -46,8 +46,9 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
 
 ### Session lifecycle
 - Hub → "Play together" → create/join party (Trystero room id = short share
-  code). Party enters the dungeon together; each floor is a logical channel
-  in the same room (`floor:<n>` message namespace).
+  code). Party enters the dungeon together; every floor event carries a `floor`
+  field on the shared intent/event channels and sims drop events for other
+  floors — floor-scoped in effect, one transport channel in practice.
 - 2–4 players per session (PMD-appropriate; also keeps host-arbitration
   cheap). Each player brings their own party leader only in MP (allies
   disabled in multiplayer at launch — 4 players × 3 pokémon × enemies is a

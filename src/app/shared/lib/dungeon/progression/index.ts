@@ -6,7 +6,7 @@ export { wildRecruitBase, wildRecruitChance, bossRecruitChance } from './recruit
 export {
     rankForRp,
     rankProgress,
-    bulletinMissionRp,
+    firstClearItem,
     firstClearRp,
     tiersCrossed,
 } from './rank-engine';

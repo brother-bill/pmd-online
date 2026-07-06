@@ -55,6 +55,8 @@ export interface HeldBonuses {
     immuneStatuses?: StatusType[];
     /** Friend Bow: additive recruit-chance bonus (doc 03). */
     recruitBonus?: number;
+    /** Joy Ribbon: XP gained per point of damage taken (doc 06 §2). */
+    xpFromDamage?: number;
 }
 
 export interface ItemDef {
@@ -75,6 +77,8 @@ export interface ItemDef {
     /** Passive stat/immunity/recruit hooks while held (category 'held'). */
     held?: HeldBonuses;
     stackable?: boolean;
+    /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
+    particle?: string;
 }
 
 function def(item: ItemDef): ItemDef {
@@ -118,14 +122,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Box_Green.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1 }),
 
         // ─── orbs (room scope) ───
-        def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true }),
-        def({ id: 'escape_orb', name: 'Escape Orb', category: 'orb', texture: 'Orb_Green.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'escape' }, shopWeight: 5, floorLoot: true }),
-        def({ id: 'petrify_orb', name: 'Petrify Orb', category: 'orb', texture: 'Orb_Brown.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 4, floorLoot: true }),
-        def({ id: 'luminous_orb', name: 'Luminous Orb', category: 'orb', texture: 'Orb_Yellow.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 4, floorLoot: true }),
-        def({ id: 'all_mach_orb', name: 'All-Mach Orb', category: 'orb', texture: 'Orb_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'room-effect', effect: 'team-speed' }, shopWeight: 2, floorLoot: true }),
-        def({ id: 'totter_orb', name: 'Totter Orb', category: 'orb', texture: 'Orb_Pink.None', buyPrice: 220, sellPrice: 65, effect: { kind: 'room-effect', effect: 'confuse-foes' }, shopWeight: 3, floorLoot: true }),
-        def({ id: 'foe_hold_orb', name: 'Foe-Hold Orb', category: 'orb', texture: 'Orb_Purple.None', buyPrice: 280, sellPrice: 85, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 2, floorLoot: true }),
-        def({ id: 'warp_orb', name: 'Warp Orb', category: 'orb', texture: 'Orb_White.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'warp-foes' }, shopWeight: 3, floorLoot: true }),
+        def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
+        def({ id: 'escape_orb', name: 'Escape Orb', category: 'orb', texture: 'Orb_Green.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'escape' }, shopWeight: 5, floorLoot: true, particle: 'Vacuum_Wave' }),
+        def({ id: 'petrify_orb', name: 'Petrify Orb', category: 'orb', texture: 'Orb_Brown.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 4, floorLoot: true, particle: 'Stone_Edge_Rock' }),
+        def({ id: 'luminous_orb', name: 'Luminous Orb', category: 'orb', texture: 'Orb_Yellow.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 4, floorLoot: true, particle: 'Sun' }),
+        def({ id: 'all_mach_orb', name: 'All-Mach Orb', category: 'orb', texture: 'Orb_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'room-effect', effect: 'team-speed' }, shopWeight: 2, floorLoot: true, particle: 'Swift_Star' }),
+        def({ id: 'totter_orb', name: 'Totter Orb', category: 'orb', texture: 'Orb_Pink.None', buyPrice: 220, sellPrice: 65, effect: { kind: 'room-effect', effect: 'confuse-foes' }, shopWeight: 3, floorLoot: true, particle: 'Wave_Circle_Pink' }),
+        def({ id: 'foe_hold_orb', name: 'Foe-Hold Orb', category: 'orb', texture: 'Orb_Purple.None', buyPrice: 280, sellPrice: 85, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
+        def({ id: 'warp_orb', name: 'Warp Orb', category: 'orb', texture: 'Orb_White.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'warp-foes' }, shopWeight: 3, floorLoot: true, particle: 'Wave_Circle_Yellow' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
         def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Chest_Red.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2 }),
@@ -135,7 +139,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Gummi_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1 }),
         def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Gummi_Purple.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Gummi_Gold.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
-        def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Gummi_White.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: {}, shopWeight: 1 }),
+        def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Gummi_White.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Box_Yellow.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),

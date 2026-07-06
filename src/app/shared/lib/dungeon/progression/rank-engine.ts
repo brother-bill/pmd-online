@@ -35,14 +35,22 @@ export function rankProgress(rp: number): RankProgress {
     };
 }
 
-/** RP for a bulletin mission of the given difficulty (doc 04). */
-export function bulletinMissionRp(difficulty: number): number {
-    return RP_AWARDS.bulletinPerDifficulty * Math.max(1, Math.min(5, difficulty));
-}
+// Bulletin-mission RP comes from the board generator's reward table
+// (libs/pmd-contracts board-gen.ts REWARD_TABLE) — the mission payload
+// carries its own reward; nothing recomputes it here (doc 04).
 
 /** RP for a dungeon first clear at the given dungeon level. */
 export function firstClearRp(dungeonLevel: number): number {
     return RP_AWARDS.firstClearBase + Math.floor(dungeonLevel / RP_AWARDS.firstClearDlDivisor);
+}
+
+/** First-clear reward item, scaled by dungeon level (doc 03 §1 victory rewards). */
+export function firstClearItem(dungeonLevel: number): { itemId: string; qty: number } {
+    if (dungeonLevel < 15) return { itemId: 'reviver_seed', qty: 1 };
+    if (dungeonLevel < 35) return { itemId: 'max_elixir', qty: 1 };
+    if (dungeonLevel < 55) return { itemId: 'protein', qty: 1 };
+    if (dungeonLevel < 75) return { itemId: 'joy_seed', qty: 1 };
+    return { itemId: 'joy_seed', qty: 2 };
 }
 
 /** Tiers crossed when RP moves oldRp → newRp (rank-ups happen in the hub). */

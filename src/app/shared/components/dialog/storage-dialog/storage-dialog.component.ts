@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 
 /**
- * Kangaskhan Storage (doc 08 §4): inspect the recruited roster and the item
- * bag. Item deposit/withdraw splits arrive with the doc 06 item expansion —
- * today the bag IS the carried inventory.
+ * Kangaskhan Storage (doc 08 §4): inspect the recruited roster, and move
+ * items bag ⇄ storage. Storage capacity reads from the team rank tier
+ * (doc 04); the bag's slot cap applies on withdraw.
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -55,17 +56,46 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 }
             </ul>
             } @else {
+            <p class="usage">Vault: {{ used() }}/{{ cap() }} items stored</p>
+            <h3 class="section">Your bag</h3>
             <ul class="rows">
                 @for (row of bag(); track row.itemId) {
                 <li class="row">
                     <span class="name">{{ row.name }}</span>
                     <span class="detail">×{{ row.qty }}</span>
+                    <button
+                        type="button"
+                        class="action"
+                        [attr.aria-label]="'Deposit one ' + row.name"
+                        (click)="deposit(row.itemId)">
+                        Deposit
+                    </button>
+                </li>
+                } @empty {
+                <li class="row">Your bag is empty.</li>
+                }
+            </ul>
+            <h3 class="section">In storage</h3>
+            <ul class="rows">
+                @for (row of storage(); track row.itemId) {
+                <li class="row">
+                    <span class="name">{{ row.name }}</span>
+                    <span class="detail">×{{ row.qty }}</span>
+                    <button
+                        type="button"
+                        class="action"
+                        [attr.aria-label]="'Withdraw one ' + row.name"
+                        (click)="withdraw(row.itemId)">
+                        Withdraw
+                    </button>
                 </li>
                 } @empty {
                 <li class="row">The item vault is empty.</li>
                 }
             </ul>
-            }
+            @if (notice()) {
+            <p class="notice" role="status">{{ notice() }}</p>
+            } }
             <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
         </div>
     `,
@@ -115,6 +145,37 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 margin: 0;
                 padding: 0;
                 overflow-y: auto;
+            }
+
+            .usage {
+                margin: 0 0 6px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .section {
+                margin: 6px 0 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                opacity: 0.8;
+            }
+
+            .notice {
+                margin: 8px 0 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .action {
+                grid-area: slot;
+                align-self: center;
+                background: rgba(255, 255, 255, 0.12);
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 3px 10px;
+                cursor: pointer;
             }
 
             .row {
@@ -168,10 +229,15 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 export class StorageDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
 
     protected readonly tab = signal<'pokemon' | 'items'>('pokemon');
     protected readonly roster = signal<PmdRosterEntry[]>([]);
     protected readonly bag = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    protected readonly storage = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    protected readonly used = signal(0);
+    protected readonly cap = signal(0);
+    protected readonly notice = signal('');
 
     constructor() {
         void this.refresh();
@@ -183,15 +249,43 @@ export class StorageDialogComponent {
         return 'Storage';
     }
 
+    protected async deposit(itemId: string): Promise<void> {
+        const moved = await this.save.depositToStorage(itemId, 1);
+        this.notice.set(
+            moved
+                ? `Stored 1 ${this.itemName(itemId)}.`
+                : 'Kangaskhan: “The vault is full, dear! Rank up for more room.”',
+        );
+        if (moved) this.sync.markDirty();
+        await this.refresh();
+    }
+
+    protected async withdraw(itemId: string): Promise<void> {
+        const moved = await this.save.withdrawFromStorage(itemId, 1);
+        this.notice.set(
+            moved
+                ? `Took back 1 ${this.itemName(itemId)}.`
+                : 'Kangaskhan: “Your bag has no free slot for that, dear!”',
+        );
+        if (moved) this.sync.markDirty();
+        await this.refresh();
+    }
+
+    private itemName(itemId: string): string {
+        return ITEM_CONFIGS[itemId]?.name ?? itemId;
+    }
+
     private async refresh(): Promise<void> {
         this.roster.set(await this.save.getRoster());
-        const bag = await this.save.getBag();
-        this.bag.set(
-            bag.map(entry => ({
-                itemId: entry.itemId,
-                name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
-                qty: entry.qty,
-            })),
-        );
+        const toRow = (entry: { itemId: string; qty: number }) => ({
+            itemId: entry.itemId,
+            name: this.itemName(entry.itemId),
+            qty: entry.qty,
+        });
+        this.bag.set((await this.save.getBag()).map(toRow));
+        this.storage.set((await this.save.getStorage()).map(toRow));
+        const usage = await this.save.getStorageUsage();
+        this.used.set(usage.used);
+        this.cap.set(usage.cap);
     }
 }

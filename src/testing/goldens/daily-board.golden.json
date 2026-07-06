@@ -1,0 +1,184 @@
+[
+  {
+    "id": "daily-2026-01-15-0",
+    "kind": "daily",
+    "type": "escort",
+    "dungeonId": "frosty-forest",
+    "targetFloor": 3,
+    "client": "Smoochum",
+    "difficulty": 1,
+    "reward": {
+      "money": 100,
+      "rp": 10
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z"
+  },
+  {
+    "id": "daily-2026-01-15-1",
+    "kind": "daily",
+    "type": "escort",
+    "dungeonId": "purity-forest",
+    "targetFloor": 1,
+    "client": "Poochyena",
+    "difficulty": 2,
+    "reward": {
+      "money": 250,
+      "rp": 25
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z"
+  },
+  {
+    "id": "daily-2026-01-15-2",
+    "kind": "daily",
+    "type": "find-item",
+    "dungeonId": "crystal-crossing",
+    "targetFloor": 3,
+    "client": "Shroomish",
+    "difficulty": 2,
+    "reward": {
+      "money": 250,
+      "rp": 25,
+      "item": "apple_red"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "blast_seed"
+  },
+  {
+    "id": "daily-2026-01-15-3",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "the-nightmare",
+    "targetFloor": 1,
+    "client": "Hoothoot",
+    "difficulty": 3,
+    "reward": {
+      "money": 500,
+      "rp": 50,
+      "item": "blast_seed"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "oran_berry"
+  },
+  {
+    "id": "daily-2026-01-15-4",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "lush-prairie",
+    "targetFloor": 3,
+    "client": "Whismur",
+    "difficulty": 3,
+    "reward": {
+      "money": 500,
+      "rp": 50,
+      "item": "escape_orb"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "oran_berry"
+  },
+  {
+    "id": "daily-2026-01-15-5",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "darknight-relic",
+    "targetFloor": 3,
+    "client": "Sunkern",
+    "difficulty": 3,
+    "reward": {
+      "money": 500,
+      "rp": 50
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "escape_orb"
+  },
+  {
+    "id": "daily-2026-01-15-6",
+    "kind": "daily",
+    "type": "escort",
+    "dungeonId": "deep-sealed-ruin",
+    "targetFloor": 2,
+    "client": "Sunkern",
+    "difficulty": 3,
+    "reward": {
+      "money": 500,
+      "rp": 50,
+      "item": "sleep_seed"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z"
+  },
+  {
+    "id": "daily-2026-01-15-7",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "spacial-cliffs",
+    "targetFloor": 3,
+    "client": "Pichu",
+    "difficulty": 4,
+    "reward": {
+      "money": 900,
+      "rp": 90
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "escape_orb"
+  },
+  {
+    "id": "daily-2026-01-15-8",
+    "kind": "daily",
+    "type": "find-item",
+    "dungeonId": "dark-hill",
+    "targetFloor": 3,
+    "client": "Hoothoot",
+    "difficulty": 4,
+    "reward": {
+      "money": 900,
+      "rp": 90
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "sleep_seed"
+  },
+  {
+    "id": "daily-2026-01-15-9",
+    "kind": "daily",
+    "type": "find-item",
+    "dungeonId": "mystery-jungle-depths",
+    "targetFloor": 2,
+    "client": "Smoochum",
+    "difficulty": 5,
+    "reward": {
+      "money": 1500,
+      "rp": 150,
+      "item": "sleep_seed"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "escape_orb"
+  },
+  {
+    "id": "daily-2026-01-15-10",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "tiny-meadow",
+    "targetFloor": 5,
+    "client": "Togepi",
+    "difficulty": 5,
+    "reward": {
+      "money": 1500,
+      "rp": 150
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "apple_red"
+  },
+  {
+    "id": "daily-2026-01-15-11",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "deep-limestone-cavern",
+    "targetFloor": 3,
+    "client": "Spearow",
+    "difficulty": 5,
+    "reward": {
+      "money": 1500,
+      "rp": 150
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "escape_orb"
+  }
+]

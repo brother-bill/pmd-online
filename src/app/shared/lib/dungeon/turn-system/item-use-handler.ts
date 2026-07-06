@@ -60,6 +60,10 @@ export class ItemUseHandler {
         const used = await this.execute(def.effect, def, entity, entity, context);
         if (used) {
             this.store.removeFromInventory(itemKey);
+            // Orb flash etc. — the scene resolves and plays the particle
+            if (def.particle) {
+                EventBus.emit(AppEvents.PLAY_PARTICLE, { key: def.particle, mode: 'once' });
+            }
         }
         return used;
     }
@@ -83,12 +87,14 @@ export class ItemUseHandler {
         const itemName = def.name;
         const pierce = def.throwable?.pierce ?? false;
         const targets: DungeonEntity[] = [];
+        let landing = { ...entity.position };
         for (let i = 1; i <= THROW_RANGE; i++) {
             const pos = {
                 x: entity.position.x + offset.x * i,
                 y: entity.position.y + offset.y * i,
             };
             if (!context.isWalkable(pos)) break;
+            landing = pos;
             const target = context.getEntityAt(pos);
             if (target && target.id !== entity.id) {
                 targets.push(target);
@@ -97,6 +103,13 @@ export class ItemUseHandler {
         }
 
         context.addMessage(`${entity.speciesName} threw the ${itemName}!`);
+        // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
+        EventBus.emit(AppEvents.ITEM_THROWN, {
+            itemKey,
+            from: { ...entity.position },
+            to: targets.length > 0 && !pierce ? { ...targets[0].position } : landing,
+            pierce,
+        });
         if (targets.length === 0) {
             context.addMessage('It sailed through the air and vanished.');
             this.store.removeFromInventory(itemKey);

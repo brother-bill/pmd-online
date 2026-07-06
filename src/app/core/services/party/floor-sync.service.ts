@@ -299,8 +299,8 @@ export class FloorSyncService {
         this.turnTimer = setTimeout(() => {
             if (!this.host || !this.state) return;
             const timeout = this.host.timeoutTurn(this.state, roomIndex);
-            if (timeout) {
-                this.broadcastAndApply([timeout]);
+            if (timeout.length > 0) {
+                this.broadcastAndApply(timeout);
             }
         }, TURN_TIMER_MS);
     }

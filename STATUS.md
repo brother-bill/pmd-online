@@ -3,10 +3,11 @@
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 3.
 
 **Last updated: 2026-07-05.** The 12-document design plan (`docs/design/`, M0–M9)
-is **fully implemented**, plus the post-plan backlog (see below). Verified state:
-143 unit tests across 27 files, 9 Playwright e2e passing (+3 environment-gated
-skips), `pnpm validate:content` green (6 boss-sprite substitute warnings),
-production build passing.
+is **fully implemented**, plus the post-plan backlog and the roadmap-audit fix
+campaign (below). Verified state: 152 unit tests across 28 files (pmd-online),
+35 pmd-module tests (api-time), 18 Playwright e2e collected (hub suite runs
+DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
+(6 boss-sprite substitute warnings), lint clean, production build passing.
 
 ---
 
@@ -19,10 +20,11 @@ production build passing.
 | Pokemon Data | @pkmn/dex + @pkmn/data | Species, moves, types, abilities (all gens) |
 | Damage Calc | @smogon/calc/adaptable | Mainline damage engine, PMD-adjusted |
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |
-| Persistence | RxDB (Dexie/IndexedDB) | Profile, roster, bag, missions, progress, run quicksave |
+| Persistence | RxDB (Dexie/IndexedDB) | Profile, roster, bag, storage, missions, progress, run quicksave |
 | Sync / API | api-time (NestJS) | Save snapshots, daily board, rescue jobs, auth |
 | Multiplayer | Trystero 0.25 (WebRTC) | Party sessions, floor-host protocol |
 | Dungeon Gen | PIGO-based generator (seeded) | Deterministic floor layout per (runSeed, floor) |
+| Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
 - `docs/design/` — the 12 design docs; each cites its milestone and definition of done
@@ -30,9 +32,10 @@ production build passing.
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
-- `src/app/shared/config/` — dungeon registry (104), items, shops, story quests, balance
+- `src/app/shared/config/` — dungeon registry (104), items, shops, story quests (25), balance
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
-- `e2e/tests/` — Playwright specs driven through `window.__pmdTestApi`
+- `src/testing/goldens/` — committed JSON golden fixtures (`pnpm test:goldens:update`)
+- `e2e/tests/` — 9 Playwright suites driven through `window.__pmdTestApi`
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
 
 ---
@@ -45,95 +48,130 @@ production build passing.
 - **M2 bosses & recruitment** — fixed boss arenas, swarms (Bidoof/Meltan ×4), boss
   recruit rolls on revisit, wild recruitment, faint cascade, collapse penalty
 - **M3 progression** — XP/level-up/move-learning, team rank (10 tiers, bag caps, RP)
-- **M4 items** — ~51-item registry, bag cap by rank, throwables, TMs, held items, shop
+- **M4 items** — ~56-item registry, bag cap by rank, throwables, TMs, held items, shop
 - **M5 statuses & moves** — 10 launch statuses, secondaries from dex data, stat stages,
   weather engine, boss status caps, held-item immunities
 - **M6 missions & story** — daily seeded board (client/server golden-tested), 5 mission
-  types resolving in-dungeon (outlaw/rescue/find/deliver/escort), 10 story quests
-- **M7 hub & persistence** — Pokémon Square stations with NPC shopkeepers (Kecleon,
-  Kangaskhan, Chansey, Wobbuffet, Munchlax, Manaphy), RxDB save, personality quiz
+  types resolving in-dungeon, 25 story quests across bands 1–7
+- **M7 hub & persistence** — Pokémon Square stations with NPC shopkeepers, RxDB save,
+  personality quiz
 - **M8 auth/sync/MP** — GIS sign-in → bearer TokenPair, client-authoritative save
   snapshots with fork resolution, Trystero party sessions, floor-host protocol
   (intents → validated ordered events → pure reducer, state-hash desync detection,
   host migration), combat locks, co-op revive
-- **M9 testing** — seeded combat golden test (pinned hash 1053043427), sim replay
-  tests, e2e via dev-only `__pmdTestApi`, CI content gate
-- **M8c/escorts/evolution/e2e follow-ups** — escort floor-carry allies, story shell,
-  Luminous Spring evolution (level/ribbon methods, roster-id-stable), sprite fallback
-  to Substitute (0000) for the 76 sprite-less species incl. 6 bosses
+- **M9 testing** — seeded goldens as committed JSON fixtures, sim replay tests,
+  e2e via dev-only `__pmdTestApi`, CI content gate
+- **Backlog (2026-07-04)** — keep-4 move replace, held-item give/take, weather pools,
+  bossScript variants (flee-and-chase / add-waves), run quicksave + rescue jobs,
+  MP enemy lifecycle replication, hub Tiled anchoring, canvas e2e
 
-## Completed (post-plan backlog, session of 2026-07-04)
+## Completed (roadmap-audit fix campaign, 2026-07-05)
 
-1. **Keep-4 move replace** — dialog prompts which move to forget (level-up + TM);
-   declined TMs are not consumed (`onMoveReplacePrompt`, `MoveReplaceDialogComponent`)
-2. **Held-item give/take** — team dialog shows held items; Give picks from bag's
-   held-category items (swaps old back), Take returns it
-3. **Weather pools** — `weatherPoolFor()` derives candidates from theme tags
-   (+ optional per-entry `weatherPool` override); 30% seeded roll per floor;
-   sandstorm/hail expire after 30 turns, ambient weather lasts the floor
-4. **bossScript variants** — `boss.script`: Cosmog = `flee-and-chase` (warps at
-   66%/33% HP), Phione = `add-waves` (calls 2 mobs per threshold); engine hook
-   `onWorldPhaseEnd`
-5. **Run quicksave + rescue jobs** (doc 05 §4 marquee) —
-   - `pmdRunState` RxDB doc written every floor; hub offers **Resume expedition**
-     after a mid-run refresh (same seed → same floor layout)
-   - Collapse while signed in → **Send an SOS?** → `POST /pmd/rescues`, run freezes
-     (no penalty, loot intact)
-   - Board **Rescues tab** lists open jobs (filtered to unlocked dungeons); claiming
-     rides the mission runtime; the rescue run uses the fallen team's **exact seed**;
-     marker (fallen leader's sprite) on the collapse floor completes the job (30 RP)
-   - Fallen player gets **Continue from floor N / exit with loot**; expired SOS
-     applies the normal collapse penalty
-6. **MP enemy lifecycle replication** — `defeatEnemy` intent + `enemyDefeated` /
-   `enemyReinforced` events: kills are first-claim arbitrated (one KO removes the
-   enemy on every screen); reinforcements spawn host-only and replicate exactly.
-   Enemy pathing/AI still per-client from the shared seed (documented limitation)
-7. **Hub Tiled anchoring + deeper e2e** — stations read a Tiled object layer named
-   `Stations` (point objects named `gate|shop|storage|team|board|quiz|party|spring`),
-   hardcoded coords as fallback; new e2e: `run-state.spec.ts` (IndexedDB round-trip)
-   and `dungeon-run.spec.ts` (real canvas run: menu → hub → Tiny Woods → engine live
-   → quicksave written; self-skips when the asset CDN is unreachable)
+A 4-agent audit of docs 01–11 against the code surfaced ~20 gaps; all closed:
+
+**Correctness / data-loss (Tier 1)**
+1. Sync blob now carries `storage` + `missions` (schema back-fills `[]` on old
+   blobs) — accepted missions survive cross-device restore; `importBlob` wipes
+   and restores both
+2. Resume fidelity — roster persists per-move PP; run quicksave stores party
+   HP/PP + turn count and `launchFrozenRun` restores them
+3. Kecleon stock scales with rank tier (call site now passes the tier)
+4. Reward plumbing — first-clear item (`firstClearItem`, DL-scaled), rank
+   tier-reward items (Reviver Seeds/Power Band/Friend Bow/orb bundle/Joy
+   Ribbon), rescuer reward item by difficulty
+5. Caps enforced — hub shop buys check the rank bag cap; storage cap enforced
+   on deposit
+6. Boss status model per doc 03 — petrify blocked, sleep/freeze land capped at
+   1 turn, other timed statuses halved (was blanket immunity)
+7. Player/leader now renders the floating status glyph (was enemies only)
+8. MP peer-drop lifecycle — 2 missed turns drop the peer from rotation, entity
+   persists 10 turns for rejoin, then despawns; intent within grace cancels
+
+**Missing features (Tier 2)**
+- Kangaskhan storage is real: `pmdStorage` collection, deposit/withdraw UI,
+  rank cap, synced in the blob
+- Dungeon gate: party-confirmation panel (party + bag summary) before entry,
+  boss `???` silhouette until first clear (backed by `firstClearedAt`),
+  accepted-mission markers per dungeon
+- MP stair vote: stepping stairs in a party opens a 30s wait-for-party window
+  (all-ready short-circuits)
+- Item polish: arc/pierce throw tween, orb→particle mapping, full-bag
+  swap/leave dialog (classic PMD), Joy Ribbon XP-on-damage
+- Story quests 10 → 25 (beasts, Regi cipher, temporal/nightmare, genies,
+  tapu/moon, Absol ledger arcs)
+
+**Test debt (Tier 3)**
+- Goldens are committed JSON fixtures under `src/testing/goldens/` with
+  `pnpm test:goldens:update` (combat replay + daily board)
+- New unit: faint-cascade → collapse state machine; boss status caps
+- New e2e: `quiz.spec`, `hub.spec` (runs green), `status.spec`
+- api-time: `pmd.service.spec` + `pmd.controller.spec` (35 tests — save
+  round-trip, board idempotency, rescue lifecycle, unlock-range sanity)
+
+**Docs reconciled** (accepted divergences now documented): bulletin RP uses the
+board-gen reward table 10/25/50/90/150 (dead `bulletinMissionRp` removed); XP
+yield ≈ BST/2 with a single medium-fast curve; floor events are floor-tagged on
+one channel; `ItemDef`/`DungeonDef` shapes match the registries; gummi is a
+belly food until IQ exists.
 
 ---
 
-## ⚠ Uncommitted work (deliberately held — "commit later")
+## Asset serving (changed 2026-07-05)
 
-Everything after the M8 auth chain **and all backlog items** are uncommitted in this
-submodule (design docs too). The parent repo also carries an uncommitted
-`deploy-frontends.yml` tweak (content gate → full CDN audit mode). Proposed split:
+`apps/pmd-online/local-assets/` was found empty (root-owned stub dir created
+Jul 2 when dev-nginx restarted; the original content vanished earlier and left
+no trace — not in git (ignored), trash, docker volumes, or shell history).
 
-1. Substitute sprite fallback + validation warnings + CI gate
-2. Auth chain (GIS + bearer tokens) + save sync + fork resolution
-3. M8c floor sync, combat locks, co-op revive
-4. Escorts + story quests + evolution
-5. Test API + e2e suite
-6. Backlog ①–④ (moves/held items/weather/bossScripts)
-7. Rescue lifecycle + run quicksave (client; api-time endpoints already committed)
-8. MP enemy lifecycle replication
-9. Hub Tiled anchoring + canvas e2e
-10. Design docs (`docs/design/`) + STATUS.md refresh
+**Decision: dev now loads assets from the prod CDN** (`assetBaseUrl:
+https://assets.tahatime.com` in both environment files) so dev always exercises
+prod image serving. The CDN is a Cloudflare R2 bucket behind a custom domain;
+`pnpm validate:content` verifies it daily in CI (all 104 tilesets, boss
+sprites, item textures present). Raw asset pipeline sources remain at
+`~/pokemon-assets` (8.4 GB: SpriteCollab, PMDODump, generator scripts) if
+regeneration is ever needed. The dev-nginx `/local-assets` location and bind
+mount are vestigial and can be removed from `infra/tahatime/` at leisure.
 
-## Needs the user
+## ⚠ Needs the user
 
-- **`environment.googleClientId`** is `''` in both environment files — sign-in is
-  gracefully disabled until filled. Prod `apiBaseUrl` is `/api` (assumes same-origin
-  proxy; set an absolute URL if the game is served from a different origin).
-- **Run `dungeon-run.spec.ts` locally** with the asset server up (it skips where
-  `local1.pmd-online.com` is unreachable).
+- **CDN CORS (final two steps)** — the shadowing tahatime.com-zone Transform
+  Rule is deleted; remaining: set the R2 bucket CORS Allowed Origins to `*`
+  (an origin list is NOT cache-safe — Cloudflare's cache ignores
+  `Vary: Origin`) and purge the tahatime.com zone cache once. Full writeup +
+  debugging checklist: [`docs/asset-cdn.md`](docs/asset-cdn.md).
+- **Run the canvas e2e** once CORS is fixed: `pnpm test:e2e` — dungeon-run,
+  quiz, and status suites currently self-skip when the CDN probe fails.
 - **6 bosses render as Substitute** (see `sprite-coverage.ts`) — real stats,
-  placeholder sprite. Add CDN sprites when available; validation warns, not fails.
+  placeholder sprite. Upload CDN sprites when available; validation warns.
 - **Tiled map annotation (optional)** — add a `Stations` object layer to
   `pokemon-square-final.json` to position hub NPCs map-side.
-- Done already: api-time migration ran; pmd-online added to ALLOWED_ORIGINS.
+- Done: googleClientId filled in both environments (2026-07-05); api-time
+  migration ran; pmd-online in ALLOWED_ORIGINS.
+
+## ⚠ Uncommitted work (2026-07-05 campaign)
+
+Everything from the fix campaign is uncommitted across three repos:
+- **pmd-online**: all Tier 1/2/3 fixes, e2e suites, goldens, doc updates,
+  environment change
+- **singularity (parent)**: `libs/pmd-contracts` schema additions
+  (storage/missions/pp/settings/firstClearedAt), submodule pointer bumps
+- **api-time**: pmd.service/controller specs
+
+Suggested split: ① contracts schema + RxDB migrations + sync/importBlob,
+② rewards + caps + shop scaling, ③ boss status model + player glyph,
+④ MP peer-drop + stair vote, ⑤ storage + gate + item polish, ⑥ story quests,
+⑦ test debt (goldens/collapse/e2e/api-time), ⑧ asset-serving switch + docs +
+STATUS.md.
 
 ## Known gaps / future work
 
-- MP: per-enemy pathing not host-replicated (positions can drift cosmetically);
-  a mid-floor host migration keeps reinforcement suppression until next floor
-- Rescue claims never expire server-side (doc suggests a 2h lock); thank-you item
-  mail (`PmdRescueThanks` entity exists, no UI); abandoning a claimed rescue
-  mission leaves the job locked until the 48h expiry
+- Rescue server lifecycle: claims never expire (doc suggests a 2h lock);
+  thank-you item mail (`PmdRescueThanks` entity exists, no UI); abandoning a
+  claimed rescue leaves the job locked until the 48h expiry
+- MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
+  migration keeps reinforcement suppression until next floor
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
 - Protect/counter move family unsupported (falls back per doc 07 §3)
 - Audio: menu/fanfare SFX only — no dungeon music, no per-move SFX
+- Poké floor-pickup + 'money'/'key' item categories wait on a coin texture
+  reaching the CDN
 - Storage/team/party dialogs are functional but minimal (user OK'd menu-only)

@@ -13,13 +13,16 @@ it grows past ~600 lines). Every item:
 ```ts
 export interface ItemDef {
   id: string;
-  category: 'food' | 'berry' | 'seed' | 'orb' | 'drink' | 'held' | 'tm' | 'throwable' | 'money' | 'key';
+  category: 'food' | 'berry' | 'seed' | 'orb' | 'drink' | 'held' | 'tm' | 'throwable';
+  // 'money' (Poké floor pickup) waits on a coin texture reaching the CDN;
+  // 'key' is post-launch.
   texture: string;               // CDN item/{texture}.png
   buyPrice: number; sellPrice: number;
   effect: ItemEffect;            // discriminated union, executed by item-use-handler
-  throwable?: { arc: boolean; damage?: number; applyEffectOnHit?: boolean };
+  throwable?: { pierce?: boolean; damage?: number; applyEffectOnHit?: boolean }; // arc is the default; pierce = whole-line spikes
   shopWeight: number;            // 0 = never in Kecleon stock
-  minDL?: number;                // don't appear in dungeons below this DL
+  floorLoot?: boolean;           // appears in dungeon floor loot pools (replaces minDL gating)
+  particle?: string;             // particle/manifest.json base name played on use (orbs)
 }
 ```
 
@@ -27,7 +30,7 @@ export interface ItemDef {
 
 | Category | Items |
 |---|---|
-| Food | Apple, Big Apple, Grimy Food (belly + status risk), Gummis (rainbow only at launch — flat IQ→recruit-bonus stat until IQ exists) |
+| Food | Apple, Big Apple, Grimy Food (belly + status risk), Gummis (rainbow only at launch — a premium belly food until IQ exists) |
 | Berries | Oran, Sitrus, Pecha (cure poison), Cheri (cure paralysis), Chesto (cure sleep), Rawst (cure burn), Aspear (cure freeze) — cures land with doc 07's status system |
 | Seeds | Reviver (auto-revive, consumed — checked before faint), Blast, Sleep, Stun, Warp, Heal, Doom (level −1, classic trap loot), Joy (level +1, rare) |
 | Drinks | Elixir, Max Elixir (exist), Protein/Iron/Calcium/Zinc (+1 permanent stat, rare) |

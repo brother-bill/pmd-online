@@ -1,12 +1,11 @@
 import {
-    AfterViewInit,
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
     ViewChild,
     inject,
     signal,
 } from '@angular/core';
+import type { AfterViewInit, ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';

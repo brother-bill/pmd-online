@@ -32,6 +32,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
+import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import type { WeatherType } from './dungeon-turn.store';
@@ -111,6 +112,33 @@ export class TurnEngine implements TurnEngineContext {
         return this.onMoveReplacePrompt ? this.onMoveReplacePrompt(entity, newMove) : null;
     }
 
+    /**
+     * Full-bag prompt (doc 06 §3.1): the scene asks which bag stack to swap
+     * onto the tile; resolves with its itemKey, or null to leave the item.
+     */
+    onFullBagPrompt?: (itemKey: string) => Promise<string | null>;
+
+    /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
+    private async handleFullBag(itemKey: string, pos: GridPosition): Promise<void> {
+        const itemName = getItemDef(itemKey)?.name ?? itemKey;
+        const dropKey = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        const slot = dropKey
+            ? this.store.inventory().find(i => i.itemKey === dropKey)
+            : undefined;
+        if (!dropKey || !slot) {
+            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            return;
+        }
+        // Trade the tile's item for the dropped stack (classic PMD swap)
+        this.store.removeFromInventory(dropKey, slot.count);
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        this.store.addToInventory(itemKey);
+        this.dungeonState.setItemAt(pos.x, pos.y, dropKey, slot.count);
+        const dropName = getItemDef(dropKey)?.name ?? dropKey;
+        this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: dropKey });
+    }
+
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
     onWorldPhaseEnd?: () => Promise<void> | void;
 
@@ -162,6 +190,18 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /** Remaining PP in move order for a tracked entity (quicksave, doc 09 §1). */
+    getPpSnapshot(entityId: string): number[] | undefined {
+        return this.ppTracker.snapshotPp(entityId);
+    }
+
+    /** Queue a saved PP snapshot to apply once PP tracking initializes. */
+    setPpRestore(entityId: string, pp: number[]): void {
+        this.pendingPpRestore.set(entityId, pp);
+    }
+
+    private readonly pendingPpRestore = new Map<string, number[]>();
+
     async run(): Promise<void> {
         this.running = true;
 
@@ -170,6 +210,11 @@ export class TurnEngine implements TurnEngineContext {
         for (const ally of this.entityGrid.getAllAllies()) {
             this.ppTracker.initEntity(ally.id, ally.moves);
         }
+        // Resumed runs restore saved PP over the fresh init (doc 05 §4)
+        for (const [entityId, pp] of this.pendingPpRestore) {
+            this.ppTracker.applyPpSnapshot(entityId, pp);
+        }
+        this.pendingPpRestore.clear();
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
@@ -232,6 +277,10 @@ export class TurnEngine implements TurnEngineContext {
                     playerAction.targetPosition,
                     this,
                 );
+
+                if (tileResult.type === 'full-bag' && tileResult.itemKey) {
+                    await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                }
 
                 if (tileResult.haltTurnLoop) {
                     this.running = false;
@@ -617,6 +666,9 @@ export class TurnEngine implements TurnEngineContext {
                         action.targetPosition,
                         this,
                     );
+                    if (tileResult.type === 'full-bag' && tileResult.itemKey) {
+                        await this.handleFullBag(tileResult.itemKey, action.targetPosition);
+                    }
                     if (tileResult.haltTurnLoop) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());

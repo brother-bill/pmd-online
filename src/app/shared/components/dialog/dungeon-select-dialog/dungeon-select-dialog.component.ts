@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import {
@@ -7,6 +7,9 @@ import {
     rankBand,
 } from '../../../config/dungeon-registry';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import type { Mission } from '@singularity/pmd-contracts';
 
 interface DungeonRow {
     def: DungeonDef;
@@ -14,12 +17,16 @@ interface DungeonRow {
     cleared: boolean;
     recommendedLevel: number;
     band: string;
+    /** Accepted missions targeting this dungeon (doc 08 §1 markers). */
+    missionCount: number;
 }
 
 /**
- * Dungeon-select list (doc 02 DoD): unlocked dungeons with recommended
- * level and rank band; locked entries greyed. Closes with the chosen
- * DungeonDef (or undefined on cancel).
+ * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
+ * recommended level, rank band, boss silhouette (revealed after first
+ * clear), and active-mission markers; locked entries greyed. Selecting a
+ * dungeon opens the party-confirmation panel (current party, bag summary)
+ * before entering. Closes with the chosen DungeonDef (or undefined).
  */
 @Component({
     selector: 'app-dungeon-select-dialog',
@@ -27,6 +34,7 @@ interface DungeonRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="select-panel" role="dialog" aria-label="Choose a dungeon">
+            @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
             <ul class="dungeon-list">
                 @for (row of rows(); track row.def.id) {
@@ -40,9 +48,19 @@ interface DungeonRow {
                         <span class="index">{{ row.def.index }}</span>
                         <span class="name">
                             {{ row.unlocked ? row.def.displayName : '???' }}
+                            <small class="boss" [class.hidden-boss]="!row.cleared">
+                                {{ row.unlocked ? bossLabel(row) : '' }}
+                            </small>
                         </span>
                         <span class="meta">
                             @if (row.unlocked) {
+                            @if (row.missionCount > 0) {
+                            <span
+                                class="missions"
+                                [title]="row.missionCount + ' accepted mission(s) here'">
+                                📋{{ row.missionCount }}
+                            </span>
+                            }
                             <span class="band">{{ row.band }}</span>
                             <span class="level">Lv ~{{ row.recommendedLevel }}</span>
                             @if (row.cleared) {
@@ -55,6 +73,31 @@ interface DungeonRow {
                 </li>
                 }
             </ul>
+            } @else {
+            <!-- Party confirmation panel (doc 08 §1): party + bag, then enter -->
+            <h2 class="title">{{ confirming()!.def.displayName }}</h2>
+            <p class="confirm-meta">
+                {{ confirming()!.band }} band · Lv ~{{ confirming()!.recommendedLevel }} ·
+                {{ confirming()!.def.floors }} floors + boss
+            </p>
+            <h3 class="section">Your party</h3>
+            <ul class="rows">
+                @for (member of party(); track member.id) {
+                <li class="row">
+                    <span>{{ member.species }} <small>Lv {{ member.level }}</small></span>
+                    <span class="slot">{{ member.partySlot === 0 ? 'Leader' : 'Ally' }}</span>
+                </li>
+                } @empty {
+                <li class="row">No party — complete the quiz first!</li>
+                }
+            </ul>
+            <h3 class="section">Bag</h3>
+            <p class="confirm-meta">{{ bagSummary() }}</p>
+            <div class="confirm-actions">
+                <button type="button" class="action" (click)="confirming.set(null)">Back</button>
+                <button type="button" class="action enter" (click)="enter()">Enter!</button>
+            </div>
+            }
         </div>
     `,
     styles: [
@@ -124,6 +167,16 @@ interface DungeonRow {
                 flex: 1;
             }
 
+            .boss {
+                display: block;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.6;
+            }
+
+            .boss.hidden-boss {
+                opacity: 0.35;
+            }
+
             .meta {
                 display: flex;
                 gap: 8px;
@@ -142,12 +195,80 @@ interface DungeonRow {
             .cleared {
                 color: #ffd54f;
             }
+
+            .missions {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #a5d6a7;
+            }
+
+            .confirm-meta {
+                margin: 0 0 8px;
+                text-align: center;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                opacity: 0.8;
+            }
+
+            .section {
+                margin: 6px 0 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                opacity: 0.8;
+            }
+
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                overflow-y: auto;
+            }
+
+            .row {
+                display: flex;
+                justify-content: space-between;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .slot {
+                color: #80d8ff;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .confirm-actions {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 10px;
+            }
+
+            .action {
+                background: rgba(255, 255, 255, 0.12);
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+                padding: 4px 14px;
+                cursor: pointer;
+            }
+
+            .action.enter {
+                background: rgba(128, 216, 255, 0.25);
+            }
         `,
     ],
 })
 export class DungeonSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<DungeonDef | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
+    private readonly save = inject(SaveService);
+
+    /** dungeonId → accepted-mission count, loaded once on open. */
+    private readonly missionCounts = signal<Record<string, number>>({});
+    protected readonly confirming = signal<DungeonRow | null>(null);
+    protected readonly party = signal<PmdRosterEntry[]>([]);
+    protected readonly bagSummary = signal('');
 
     protected readonly rows = computed<DungeonRow[]>(() =>
         DUNGEON_REGISTRY.map(def => ({
@@ -156,11 +277,45 @@ export class DungeonSelectDialogComponent {
             cleared: this.progress.isCleared(def.id),
             recommendedLevel: dungeonLevel(def.index),
             band: rankBand(def.index),
+            missionCount: this.missionCounts()[def.id] ?? 0,
         })),
     );
 
+    constructor() {
+        void this.loadMissionCounts();
+    }
+
+    /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
+    protected bossLabel(row: DungeonRow): string {
+        return row.cleared ? `Boss: ${row.def.boss.species}` : 'Boss: ???';
+    }
+
     protected choose(row: DungeonRow): void {
         if (!row.unlocked) return;
-        this.dialogRef.close(row.def);
+        this.confirming.set(row);
+        void this.loadConfirmPanel();
+    }
+
+    protected enter(): void {
+        const row = this.confirming();
+        if (row) this.dialogRef.close(row.def);
+    }
+
+    private async loadConfirmPanel(): Promise<void> {
+        this.party.set(await this.save.getParty());
+        const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
+        const total = bag.reduce((sum, e) => sum + e.qty, 0);
+        this.bagSummary.set(`${bag.length}/${cap} slots used · ${total} items carried`);
+    }
+
+    private async loadMissionCounts(): Promise<void> {
+        const docs = await this.save.getMissions();
+        const counts: Record<string, number> = {};
+        for (const doc of docs) {
+            if (doc.status !== 'accepted') continue;
+            const mission = doc.missionJson as unknown as Mission;
+            counts[mission.dungeonId] = (counts[mission.dungeonId] ?? 0) + 1;
+        }
+        this.missionCounts.set(counts);
     }
 }

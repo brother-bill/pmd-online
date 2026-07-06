@@ -8,7 +8,7 @@ import type {
     PmdRosterEntry,
 } from '../database/database.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { nextPartySlot } from './party-slots';
 
@@ -119,7 +119,9 @@ export class SaveService {
 
     async updateRosterEntry(
         id: string,
-        patch: Partial<Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'heldItem' | 'partySlot'>>,
+        patch: Partial<
+            Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot'>
+        >,
     ): Promise<void> {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
@@ -193,14 +195,37 @@ export class SaveService {
         return docs.map(d => ({ itemId: d.itemId, qty: d.qty }));
     }
 
-    async addToBag(itemId: string, qty = 1): Promise<void> {
+    /** Distinct-stack cap from the current rank tier (doc 04). */
+    async getBagCap(): Promise<number> {
+        const profile = await this.getProfile();
+        return rankForRp(profile.rankPoints).bagSlots;
+    }
+
+    /** Whether one more of this item fits under the rank's slot cap. */
+    async canAddToBag(itemId: string): Promise<boolean> {
+        const bag = await this.getBag();
+        if (bag.some(e => e.itemId === itemId)) return true;
+        return bag.length < (await this.getBagCap());
+    }
+
+    /**
+     * Add to the bag. With `enforceCap` (hub shop buys, doc 04 DoD) a NEW
+     * stack that would exceed the rank's slot cap is refused; reward grants
+     * bypass the cap so earned items are never silently lost.
+     */
+    async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
         if (existing) {
             await existing.incrementalPatch({ qty: existing.qty + qty });
-        } else {
-            await collections.pmdBag.insert({ itemId, qty });
+            return true;
         }
+        if (opts.enforceCap) {
+            const [stacks, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
+            if (stacks.length >= cap) return false;
+        }
+        await collections.pmdBag.insert({ itemId, qty });
+        return true;
     }
 
     async removeFromBag(itemId: string, qty = 1): Promise<boolean> {
@@ -223,6 +248,52 @@ export class SaveService {
         for (const entry of entries.filter(e => e.qty > 0)) {
             await collections.pmdBag.insert({ itemId: entry.itemId, qty: entry.qty });
         }
+    }
+
+    // ─── Kangaskhan storage (doc 08 §4 / doc 09 §1) ───
+
+    async getStorage(): Promise<{ itemId: string; qty: number }[]> {
+        const collections = await this.db.collections();
+        const docs = await collections.pmdStorage.find().exec();
+        return docs.map(d => ({ itemId: d.itemId, qty: d.qty }));
+    }
+
+    /** Total stored item count vs. the rank tier's storage cap (doc 04). */
+    async getStorageUsage(): Promise<{ used: number; cap: number }> {
+        const [storage, profile] = await Promise.all([this.getStorage(), this.getProfile()]);
+        return {
+            used: storage.reduce((sum, s) => sum + s.qty, 0),
+            cap: rankForRp(profile.rankPoints).storageCap,
+        };
+    }
+
+    /** Move items bag → storage; false when the storage cap would overflow. */
+    async depositToStorage(itemId: string, qty = 1): Promise<boolean> {
+        const { used, cap } = await this.getStorageUsage();
+        if (used + qty > cap) return false;
+        if (!(await this.removeFromBag(itemId, qty))) return false;
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({ qty: existing.qty + qty });
+        } else {
+            await collections.pmdStorage.insert({ itemId, qty });
+        }
+        return true;
+    }
+
+    /** Move items storage → bag; false when missing or the bag is full. */
+    async withdrawFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (!existing || existing.qty < qty) return false;
+        if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
+        if (existing.qty === qty) {
+            await existing.remove();
+        } else {
+            await existing.incrementalPatch({ qty: existing.qty - qty });
+        }
+        return true;
     }
 
     // ─── missions (doc 05) ───
@@ -275,8 +346,8 @@ export class SaveService {
     // ─── rank points (doc 04) ───
 
     /**
-     * Award RP and apply crossed-tier money rewards. Rank-ups only ever
-     * happen through here — and this is only called from hub flows.
+     * Award RP and apply crossed-tier money + item rewards (doc 04). Rank-ups
+     * only ever happen through here — and this is only called from hub flows.
      */
     async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankTier[] }> {
         const profile = await this.getProfile();
@@ -288,6 +359,11 @@ export class SaveService {
             rankPoints: newRp,
             money: profile.money + rewardMoney,
         });
+        for (const tier of crossed) {
+            for (const reward of tier.rewardItems) {
+                await this.addToBag(reward.itemId, reward.qty);
+            }
+        }
         return { oldRp, newRp, crossed };
     }
 
@@ -316,6 +392,8 @@ export class SaveService {
         await wipe(collections.pmdProfile);
         await wipe(collections.pmdRoster);
         await wipe(collections.pmdBag);
+        await wipe(collections.pmdStorage);
+        await wipe(collections.pmdMissions);
         await wipe(collections.pmdProgress);
 
         await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
@@ -324,6 +402,12 @@ export class SaveService {
         }
         for (const entry of blob.bag) {
             await collections.pmdBag.insert(entry);
+        }
+        for (const entry of blob.storage ?? []) {
+            await collections.pmdStorage.insert(entry);
+        }
+        for (const mission of blob.missions ?? []) {
+            await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
     }

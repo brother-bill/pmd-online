@@ -1,5 +1,5 @@
 import {
-    bulletinMissionRp,
+    firstClearItem,
     firstClearRp,
     rankForRp,
     rankProgress,
@@ -40,12 +40,12 @@ describe('rank engine (doc 04)', () => {
         }
     });
 
-    it('awards RP per the doc table', () => {
-        expect(bulletinMissionRp(1)).toBe(10);
-        expect(bulletinMissionRp(5)).toBe(50);
-        expect(bulletinMissionRp(99)).toBe(50); // clamped
+    it('awards first-clear RP and a DL-scaled reward item (doc 03 §1)', () => {
         expect(firstClearRp(3)).toBe(5);
         expect(firstClearRp(100)).toBe(15);
+        expect(firstClearItem(3)).toEqual({ itemId: 'reviver_seed', qty: 1 });
+        expect(firstClearItem(40)).toEqual({ itemId: 'protein', qty: 1 });
+        expect(firstClearItem(90)).toEqual({ itemId: 'joy_seed', qty: 2 });
     });
 
     it('reports every tier crossed by one award', () => {

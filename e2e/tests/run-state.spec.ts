@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  * and real IndexedDB.
  */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
