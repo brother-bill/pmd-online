@@ -16,8 +16,10 @@ interface StatusMeta {
     duration: [number, number] | null;
     /** Types that can never receive this status. */
     immuneTypes: TypeName[];
-    /** Bosses shrug this off entirely (doc 03 boss caps). */
-    bossImmune: boolean;
+    /** Bosses never receive this status at all (doc 03 §1: "no petrify"). */
+    bossBlocked?: boolean;
+    /** Hard turn cap on bosses, applied after the halved-duration rule. */
+    bossMaxTurns?: number;
     applyMsg: (name: string) => string;
     expireMsg: (name: string) => string;
 }
@@ -29,7 +31,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: [3, 6],
         immuneTypes: [],
-        bossImmune: true,
+        bossMaxTurns: 1,
         applyMsg: n => `${n} fell asleep!`,
         expireMsg: n => `${n} woke up!`,
     },
@@ -39,7 +41,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
-        bossImmune: false,
         applyMsg: n => `${n} was poisoned!`,
         expireMsg: n => `${n} recovered from the poison!`,
     },
@@ -49,7 +50,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
-        bossImmune: false,
         applyMsg: n => `${n} was badly poisoned!`,
         expireMsg: n => `${n} recovered from the poison!`,
     },
@@ -59,7 +59,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: null,
         immuneTypes: ['Fire'],
-        bossImmune: false,
         applyMsg: n => `${n} was burned!`,
         expireMsg: n => `${n}'s burn healed!`,
     },
@@ -69,7 +68,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
-        bossImmune: false,
         applyMsg: n => `${n} is paralyzed! It may be unable to act!`,
         expireMsg: n => `${n}'s paralysis wore off!`,
     },
@@ -79,7 +77,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: [3, 5],
         immuneTypes: ['Ice'],
-        bossImmune: true,
+        bossMaxTurns: 1,
         applyMsg: n => `${n} was frozen solid!`,
         expireMsg: n => `${n} thawed out!`,
     },
@@ -89,7 +87,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [4, 7],
         immuneTypes: [],
-        bossImmune: false,
         applyMsg: n => `${n} became confused!`,
         expireMsg: n => `${n} snapped out of confusion!`,
     },
@@ -99,7 +96,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [3, 3],
         immuneTypes: [],
-        bossImmune: true,
+        bossMaxTurns: 2,
         applyMsg: n => `${n} was made drowsy!`,
         expireMsg: n => `${n} is no longer drowsy.`,
     },
@@ -109,7 +106,6 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: false,
         duration: [1, 1],
         immuneTypes: [],
-        bossImmune: false,
         applyMsg: n => `${n} cringed!`,
         expireMsg: () => '',
     },
@@ -119,7 +115,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         major: true,
         duration: [10, 10],
         immuneTypes: [],
-        bossImmune: true,
+        bossBlocked: true,
         applyMsg: n => `${n} was petrified!`,
         expireMsg: n => `${n} is no longer petrified.`,
     },
@@ -161,8 +157,10 @@ export class StatusEngine {
 
     /**
      * Try to apply a status. Returns true when it stuck.
-     * Checks, in order: type immunity, boss immunity, held-item immunity
-     * (stub until doc 06), duplicate, one-major-at-a-time.
+     * Checks, in order: type immunity, boss block (petrify), held-item
+     * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
+     * at halved duration, further capped per status (doc 03 §1: sleep caps
+     * at 1 turn).
      */
     apply(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage): boolean {
         const meta = STATUS_META[type];
@@ -171,7 +169,7 @@ export class StatusEngine {
             addMessage?.(`It doesn't affect ${entity.speciesName}...`);
             return false;
         }
-        if (entity.isBoss && meta.bossImmune) {
+        if (entity.isBoss && meta.bossBlocked) {
             addMessage?.(`${entity.speciesName} shrugged it off!`);
             return false;
         }
@@ -186,7 +184,14 @@ export class StatusEngine {
             return false;
         }
 
-        const turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        let turnsLeft = meta.duration ? this.rollDuration(meta.duration) : -1;
+        if (entity.isBoss && turnsLeft > 0) {
+            // Boss caps (doc 03 §1): reduced (halved) durations, per-status cap
+            turnsLeft = Math.max(1, Math.ceil(turnsLeft / 2));
+            if (meta.bossMaxTurns !== undefined) {
+                turnsLeft = Math.min(turnsLeft, meta.bossMaxTurns);
+            }
+        }
         entity.statuses.push({ type, turnsLeft, data: {} });
         addMessage?.(meta.applyMsg(entity.speciesName));
         entity.updateStatusIndicator?.(entity.statuses);

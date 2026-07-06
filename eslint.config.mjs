@@ -12,6 +12,9 @@ const config = createAngularConfig({
 config.push({
     ignores: [
         'scripts/**/*.js',
+        // Node CLI scripts (run via --experimental-strip-types) live outside
+        // the app tsconfig projects, so the typed linter can't parse them
+        'scripts/**/*.ts',
         // Exclude dungeon-mystery library fork from linting
         'src/app/shared/lib/dungeon-mystery/**',
     ],

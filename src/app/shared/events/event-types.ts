@@ -11,6 +11,8 @@ export const AppEvents = {
     ENTITY_DAMAGED: 'entity-damaged',
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
+    ITEM_THROWN: 'item-thrown',
+    ITEM_DROPPED: 'item-dropped',
     TRAP_TRIGGERED: 'trap-triggered',
     FLOOR_ADVANCED: 'floor-advanced',
     BELLY_EMPTY: 'belly-empty',
@@ -54,6 +56,15 @@ export interface EventMap {
     [AppEvents.ENTITY_DAMAGED]: { entityId: string; damage: number; remainingHp: number };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string };
+    /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
+    [AppEvents.ITEM_THROWN]: {
+        itemKey: string;
+        from: { x: number; y: number };
+        to: { x: number; y: number };
+        pierce: boolean;
+    };
+    /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
+    [AppEvents.ITEM_DROPPED]: { x: number; y: number; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     [AppEvents.BELLY_EMPTY]: Record<string, never>;

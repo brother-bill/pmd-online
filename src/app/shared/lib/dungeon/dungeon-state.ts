@@ -87,11 +87,11 @@ export class DungeonStateManager {
         return FLOOR_LOOT_POOL[Math.floor(Math.random() * FLOOR_LOOT_POOL.length)];
     }
 
-    /** Guarantee a mission item on a tile (doc 05 find-item). */
-    setItemAt(x: number, y: number, itemKey: string): void {
+    /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
+    setItemAt(x: number, y: number, itemKey: string, count = 1): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
-        state.hasItem = { itemKey, count: 1, pickedUp: false };
+        state.hasItem = { itemKey, count, pickedUp: false };
         this.tileStates.set(key, state);
         this.changes.add(key);
     }

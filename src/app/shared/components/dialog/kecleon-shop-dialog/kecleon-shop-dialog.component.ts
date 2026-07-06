@@ -4,6 +4,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
 import type { ShopStockEntry } from '../../../config/shop.config';
+import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 
 interface BagRow {
@@ -210,12 +211,21 @@ export class KecleonShopDialogComponent {
     protected readonly notice = signal('');
 
     constructor() {
-        this.stock.set(dailyShopStock(new Date().toISOString().slice(0, 10)));
+        // Stock quality/size scales with team rank tier (doc 08 §3)
+        void this.save.getProfile().then(profile => {
+            const tier = rankForRp(profile.rankPoints).tier;
+            this.stock.set(dailyShopStock(new Date().toISOString().slice(0, 10), tier));
+        });
         void this.refresh();
     }
 
     protected async buy(entry: ShopStockEntry): Promise<void> {
         if (entry.qty <= 0) return;
+        // Rank bag cap applies to hub buys too (doc 04 DoD)
+        if (!(await this.save.canAddToBag(entry.itemKey))) {
+            this.notice.set('Kecleon: “Your bag is stuffed full! Make some room first.”');
+            return;
+        }
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
             this.notice.set("Kecleon: “You're a little short on Poké, friend!”");

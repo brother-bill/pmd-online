@@ -4,6 +4,8 @@ import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
@@ -11,6 +13,23 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
+import { SceneService } from '../scene/scene.service';
+import { DialogService } from '../dialog/dialog.service';
+import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
+import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+
+/** Hub stations e2e can open directly (same components the hub scene opens). */
+const HUB_STATION_DIALOGS: Record<
+    'shop' | 'storage' | 'team' | 'board',
+    Parameters<DialogService['open']>[0]
+> = {
+    shop: KecleonShopDialogComponent,
+    storage: StorageDialogComponent,
+    team: TeamManagementDialogComponent,
+    board: BulletinBoardDialogComponent,
+};
 
 /**
  * Dev-only e2e hook (design doc 11 §1): `window.__pmdTestApi` exposes game
@@ -26,6 +45,15 @@ export class TestApiService {
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
     private readonly assets = inject(AssetService);
+    private readonly scenes = inject(SceneService);
+    private readonly dialogs = inject(DialogService);
+
+    /** Live turn engine, registered by the dungeon scene while a run plays. */
+    private turnEngine?: TurnEngine;
+
+    registerTurnEngine(engine: TurnEngine | undefined): void {
+        this.turnEngine = engine;
+    }
 
     install(): void {
         if (!isDevMode()) return;
@@ -48,10 +76,14 @@ export class TestApiService {
                 runSeed: this.run.isActive() ? this.run.runSeed() : null,
             }),
 
+            /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
+            currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
             getRoster: () => this.save.getRoster(),
             getBag: () => this.save.getBag(),
+            getStorage: () => this.save.getStorage(),
             getMissions: () => this.save.getMissions(),
             isQuizCompleted: () => this.save.isQuizCompleted(),
             highestUnlockedIndex: () => this.progress.highestUnlockedIndex(),
@@ -68,6 +100,29 @@ export class TestApiService {
                 if (!def) return false;
                 this.run.startRun(def, seed);
                 return true;
+            },
+            /**
+             * Open a hub station dialog (doc 08) without the walk-up: the
+             * exact components HubWorldScene.openStation opens, so hub e2e
+             * can exercise shop/storage/team/board flows DOM-only.
+             */
+            openHubStation: (station: keyof typeof HUB_STATION_DIALOGS) => {
+                const component = HUB_STATION_DIALOGS[station];
+                if (!component) return false;
+                this.dialogs.open(component);
+                return true;
+            },
+            /**
+             * Apply a status to the live player through the real
+             * StatusEngine (doc 07) — message + HUD chip flow untouched.
+             * Requires an active dungeon run; returns whether it stuck.
+             */
+            applyStatusToPlayer: (status: StatusType) => {
+                const engine = this.turnEngine;
+                const playerId = this.store.playerEntity()?.id;
+                if (!engine || !playerId) return false;
+                const player = engine.getEntitiesById(playerId);
+                return player ? engine.applyStatusToEntity(player, status) : false;
             },
 
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */

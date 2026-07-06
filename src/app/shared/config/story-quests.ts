@@ -200,6 +200,269 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         reward: { money: 6000, rp: 150, item: 'joy_seed' },
         setsFlags: ['loyal_three_hunted'],
     }),
+
+    // ─── Band 1: the roaming beasts arc (Raikou → Entei → Suicune) ───
+    quest({
+        id: 'beasts-thunder-relic',
+        title: 'What the Storm Left Behind',
+        requires: { dungeonCleared: 'lightning-field' },
+        intro: [
+            'Growlithe: "After the thunder beast ran, the whole field kept sparking…"',
+            'Growlithe: "Grandpa says a charged relic fell out there. Fetch it before the scavengers do!"',
+        ],
+        outro: [
+            'Growlithe: "It still crackles! Grandpa will cry — happy tears, promise."',
+        ],
+        mission: { type: 'find-item', dungeonId: 'lightning-field', targetFloor: 4, client: 'Growlithe', target: 'stun_seed' },
+        reward: { money: 700, rp: 35 },
+        setsFlags: ['beasts_arc_started'],
+    }),
+    quest({
+        id: 'beasts-crater-rescue',
+        title: 'Smoke over the Crater',
+        requires: { quest: 'beasts-thunder-relic', dungeonCleared: 'deep-dark-crater' },
+        intro: [
+            'Growlithe: "Grandpa went to see where the flame beast slept — and hasn\'t come back!"',
+            'Growlithe: "The crater still smoulders. Please, bring him home!"',
+        ],
+        outro: [
+            'Arcanine: "Hrmph. I was FINE. …But the young ones did well to send you."',
+            'Growlithe tackles his grandfather, sobbing happily into his mane.',
+        ],
+        mission: { type: 'rescue', dungeonId: 'deep-dark-crater', targetFloor: 4, client: 'Growlithe', target: 'Arcanine' },
+        reward: { money: 900, rp: 45, item: 'rawst_berry' },
+        setsFlags: ['beasts_arc_crater'],
+    }),
+    quest({
+        id: 'beasts-north-wind',
+        title: 'The Water That Purifies',
+        requires: { quest: 'beasts-crater-rescue', dungeonCleared: 'northwind-field' },
+        intro: [
+            'Arcanine: "Three beasts ran from the tower fire. The last one purifies what it touches."',
+            'Arcanine: "Carry this tainted spring water where the north wind blows. See what returns."',
+        ],
+        outro: [
+            'The vial comes back crystal clear — and smells faintly of rain.',
+            'Arcanine: "So the legends live. Guard that knowledge, young team."',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'northwind-field', targetFloor: 5, client: 'Arcanine', target: 'heal_seed' },
+        reward: { money: 1200, rp: 55, item: 'max_elixir' },
+        setsFlags: ['beasts_arc_done'],
+    }),
+
+    // ─── Band 2: the Aegis Cave cipher (Regirock → Regice → Registeel) ───
+    quest({
+        id: 'regi-cipher-rock',
+        title: 'The Braille on the Wall',
+        requires: { dungeonCleared: 'aegis-cave-rock', rankTier: 2 },
+        intro: [
+            'Baltoy: "The rock golem\'s chamber is covered in dot-script nobody can read…"',
+            'Baltoy: "A rubbing stone went missing on the way out. Find it and the Ruin Scholars can begin!"',
+        ],
+        outro: [
+            'Baltoy spins with excitement. "The first cipher line reads: SEALED WHEN THREE…"',
+        ],
+        mission: { type: 'find-item', dungeonId: 'aegis-cave-rock', targetFloor: 3, client: 'Baltoy', target: 'iron_thorn' },
+        reward: { money: 1000, rp: 50 },
+        setsFlags: ['regi_cipher_rock'],
+    }),
+    quest({
+        id: 'regi-cipher-ice',
+        title: 'A Scholar on Thin Ice',
+        requires: { quest: 'regi-cipher-rock', dungeonCleared: 'aegis-cave-ice' },
+        intro: [
+            'Baltoy: "Elder Claydol insists on reading the ice chamber walls personally."',
+            'Baltoy: "Please walk the Elder through — those floors freeze careless feet solid."',
+        ],
+        outro: [
+            'Claydol: "…SEALED WHEN THREE STAND APART. The cipher continues. Marvelous."',
+        ],
+        mission: { type: 'escort', dungeonId: 'aegis-cave-ice', targetFloor: 4, client: 'Claydol' },
+        reward: { money: 1400, rp: 60 },
+        setsFlags: ['regi_cipher_ice'],
+    }),
+    quest({
+        id: 'regi-cipher-steel',
+        title: 'The Vault Robber',
+        requires: { quest: 'regi-cipher-ice', dungeonCleared: 'aegis-cave-steel' },
+        intro: [
+            'Baltoy: "A thief is chiselling the steel chamber\'s dot-script off the walls to SELL it!"',
+            'Baltoy: "Stop them before the third line is lost forever!"',
+        ],
+        outro: [
+            'The recovered fragments read: …WAKE WHEN THREE STAND TOGETHER.',
+            'Claydol: "Then the giant sleeping in the Concealed Ruins is no myth at all."',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'aegis-cave-steel', targetFloor: 4, client: 'Baltoy', target: 'Sableye' },
+        reward: { money: 2000, rp: 80, item: 'iron' },
+        setsFlags: ['regi_cipher_done'],
+    }),
+    quest({
+        id: 'wish-maker-pilgrim',
+        title: 'A Thousand-Year Wish',
+        requires: { dungeonCleared: 'wish-cave', rankTier: 3 },
+        intro: [
+            'Shroomish: "They say the wish Pokémon wakes for only seven days in a thousand years."',
+            'Shroomish: "My family has carried this offering for six generations. Deliver it to the deepest altar."',
+        ],
+        outro: [
+            'The offering vanishes from the altar in a curl of starlight.',
+            'Somewhere far below, something giggles in its sleep.',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'wish-cave', targetFloor: 5, client: 'Shroomish', target: 'apple_red' },
+        reward: { money: 1800, rp: 70, item: 'joy_seed' },
+        setsFlags: ['wish_delivered'],
+    }),
+
+    // ─── Band 3: time, space, and nightmares (Silver) ───
+    quest({
+        id: 'temporal-echo',
+        title: 'The Second That Slipped',
+        requires: { dungeonCleared: 'temporal-tower', rankTier: 4 },
+        intro: [
+            'Bronzor: "Since the tower fight, one second per day goes… missing. We measured."',
+            'Bronzor: "A gear fragment must still lie on the upper floors. Retrieve it before time forgets us."',
+        ],
+        outro: [
+            'The fragment hums like a heartbeat. The missing second returns that very night.',
+        ],
+        mission: { type: 'find-item', dungeonId: 'temporal-tower', targetFloor: 5, client: 'Bronzor', target: 'warp_seed' },
+        reward: { money: 2600, rp: 90 },
+        setsFlags: ['temporal_echo_fixed'],
+    }),
+    quest({
+        id: 'nightmare-patient',
+        title: 'The One Who Won\'t Wake',
+        requires: { dungeonCleared: 'the-nightmare', rankTier: 4 },
+        intro: [
+            'Audino: "A patient of mine fell asleep nine days ago and cannot be woken."',
+            'Audino: "The lunar Pokémon\'s feather could reach her dream — but she\'s trapped INSIDE it. Go in after her."',
+        ],
+        outro: [
+            'The patient wakes mid-sentence, finishing a conversation nine days old.',
+            'Audino: "Whatever you told her in there… thank you."',
+        ],
+        mission: { type: 'rescue', dungeonId: 'the-nightmare', targetFloor: 4, client: 'Audino', target: 'Munna' },
+        reward: { money: 3000, rp: 100, item: 'sleep_seed' },
+        setsFlags: ['nightmare_patient_saved'],
+    }),
+    quest({
+        id: 'canyon-post',
+        title: 'The Undeliverable Letter',
+        requires: { dungeonCleared: 'great-canyon', rankTier: 4 },
+        intro: [
+            'Pelipper: "Postal regulation 7-C: no carrier may cross the Great Canyon in storm season."',
+            'Pelipper: "This letter is forty years late. The recipient\'s grandchild waits at the far rim. Regulations say nothing about rescue teams."',
+        ],
+        outro: [
+            'The grandchild reads the letter twice, laughs once, and cries for a while.',
+            'Pelipper stamps the delivery log with tremendous dignity.',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'great-canyon', targetFloor: 5, client: 'Pelipper', target: 'chesto_berry' },
+        reward: { money: 2200, rp: 85 },
+        setsFlags: ['canyon_letter_delivered'],
+    }),
+
+    // ─── Band 4: the storm genies (Gold) ───
+    quest({
+        id: 'genie-stormfront',
+        title: 'Two Storms, One Sky',
+        requires: { dungeonCleared: 'amp-plains', rankTier: 5 },
+        intro: [
+            'Maractus: "Our rains come all at once now — the plains flood, then crack dry for weeks."',
+            'Maractus: "A trickster rides the thunderhead whipping the storms wild. Drive it off!"',
+        ],
+        outro: [
+            'The thunderhead breaks into honest, boring rain.',
+            'Maractus dances. The whole village dances. It goes on for some time.',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'amp-plains', targetFloor: 5, client: 'Maractus', target: 'Pawniard' },
+        reward: { money: 4500, rp: 110 },
+        setsFlags: ['genie_storm_broken'],
+    }),
+    quest({
+        id: 'genie-landsong',
+        title: 'The Fertile Furrow',
+        requires: { quest: 'genie-stormfront', dungeonCleared: 'northern-desert' },
+        intro: [
+            'Maractus: "An old farmer swears the land genie owes him a favor from before the desert WAS a desert."',
+            'Maractus: "He means to collect. He is 96. Please make sure he survives the trip."',
+        ],
+        outro: [
+            'Whatever passed between the farmer and the sands, he returns with a pocketful of rich black soil.',
+            '"Told you," he says, and plants it.',
+        ],
+        mission: { type: 'escort', dungeonId: 'northern-desert', targetFloor: 5, client: 'Sunflora' },
+        reward: { money: 5000, rp: 120, item: 'protein' },
+        setsFlags: ['genie_debt_collected'],
+    }),
+    quest({
+        id: 'tao-embers',
+        title: 'Truth in the Ashes',
+        requires: { dungeonCleared: 'wyvern-hill', rankTier: 5 },
+        intro: [
+            'Deino: "Gramps says our clan guarded a truth-flame for the white dragon, ages back."',
+            'Deino: "The old shrine on Wyvern Hill should still hold its ember. I can\'t see, so… you look."',
+        ],
+        outro: [
+            'The ember weighs nothing and warms everything.',
+            'Deino holds it very carefully and promises to guard it "better than Gramps did, even."',
+        ],
+        mission: { type: 'find-item', dungeonId: 'wyvern-hill', targetFloor: 4, client: 'Deino', target: 'blast_seed' },
+        reward: { money: 4000, rp: 110 },
+        setsFlags: ['tao_ember_found'],
+    }),
+
+    // ─── Band 5+ seeds: island guardians and the moon (Ultra) ───
+    quest({
+        id: 'tapu-offering',
+        title: 'The Guardian\'s Due',
+        requires: { dungeonCleared: 'electric-maze', rankTier: 6 },
+        intro: [
+            'Oricorio: "The maze guardian expects its seasonal offering, and the village dancers are ALL sick."',
+            'Oricorio: "Someone must carry the sweet offering to the maze heart. Mind the lightning. And the pride."',
+        ],
+        outro: [
+            'Thunder rolls twice — the guardian\'s way of saying "acceptable."',
+            'Oricorio: "Acceptable is the happiest it\'s been in years!"',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'electric-maze', targetFloor: 5, client: 'Oricorio', target: 'sitrus_berry' },
+        reward: { money: 7000, rp: 130 },
+        setsFlags: ['tapu_offering_made'],
+    }),
+    quest({
+        id: 'moonlight-vigil',
+        title: 'Vigil in the Courtyard',
+        requires: { dungeonCleared: 'moonlit-courtyard', rankTier: 6 },
+        intro: [
+            'Lunatone: "An astronomer camped in the courtyard to sketch the moon beast\'s halo."',
+            'Lunatone: "That was two moons ago. The courtyard does strange things to time. Retrieve them."',
+        ],
+        outro: [
+            'The astronomer\'s sketchbook holds one drawing: a vast wing over a tiny, sleeping figure.',
+            '"It watched over me the whole time," they whisper. "I just couldn\'t leave."',
+        ],
+        mission: { type: 'rescue', dungeonId: 'moonlit-courtyard', targetFloor: 5, client: 'Lunatone', target: 'Elgyem' },
+        reward: { money: 8000, rp: 140, item: 'luminous_orb' },
+        setsFlags: ['moonlight_vigil_done'],
+    }),
+    quest({
+        id: 'ruin-treasures-warning',
+        title: 'Four Sins, One Ledger',
+        requires: { dungeonCleared: 'deep-dusk-forest', rankTier: 7 },
+        intro: [
+            'Absol appears without a sound, as it always does before disaster.',
+            '"A ledger of old sins lies in the deep forest. The moss serpent draws power from every name in it."',
+            '"Bring it to me unopened. Do not read it. Especially not the last page."',
+        ],
+        outro: [
+            'Absol takes the ledger and walks into the fog.',
+            'You did not read the last page. You are almost entirely sure you did not read the last page.',
+        ],
+        mission: { type: 'find-item', dungeonId: 'deep-dusk-forest', targetFloor: 5, client: 'Absol', target: 'doom_seed' },
+        reward: { money: 10000, rp: 150, item: 'zinc' },
+        setsFlags: ['ruin_ledger_recovered'],
+    }),
 ];
 
 /** Quest availability (pure — spec'd): prereqs met, not yet claimed. */

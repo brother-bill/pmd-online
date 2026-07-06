@@ -1,0 +1,141 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * Hub stations e2e (doc 11 §4): shop buy/sell, storage deposit/withdraw,
+ * party edit, board accept. The stations open the same DOM dialog
+ * components HubWorldScene.openStation opens — driven here through the
+ * dev-only test api hook so the suite stays DOM-only (no canvas/CDN),
+ * following persistence.spec.ts's approach. The walk-up-to-station canvas
+ * path is covered by dungeon-run.spec.ts's hub traversal.
+ */
+
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via Node-scope helpers.
+
+async function waitForTestApi(page: Page): Promise<void> {
+    await page.goto('/');
+    await page.waitForSelector('app-root');
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
+}
+
+test.describe('hub stations (doc 08)', () => {
+    test('Kecleon shop: seeded money buys stock, the bag sells back', async ({ page }) => {
+        await waitForTestApi(page);
+
+        // Seed money (test api) + a known sellable item
+        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
+        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 2));
+        const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('shop'));
+        const shop = page.getByRole('dialog', { name: 'Kecleon Shop' });
+        await expect(shop).toBeVisible();
+
+        // Buy: the seeded daily rotation always stocks 6–10 entries
+        const buyRow = shop.getByRole('button', { name: /^buy .+ for \d+/i }).first();
+        await expect(buyRow).toBeVisible();
+        await buyRow.click();
+        await expect(shop.getByText(/^Bought .+!/)).toBeVisible();
+
+        const afterBuy = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+        expect(afterBuy.money).toBeLessThan(before.money);
+
+        // Sell: the seeded Oran Berry from the bag
+        await shop.getByRole('tab', { name: 'Sell' }).click();
+        await shop.getByRole('button', { name: /^sell oran berry/i }).click();
+        await expect(shop.getByText(/^Sold Oran Berry/)).toBeVisible();
+
+        const afterSell = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+        expect(afterSell.money).toBe(afterBuy.money + 15); // registry sellPrice
+        const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
+        expect(bag.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty).toBe(1);
+
+        await shop.getByRole('button', { name: 'Leave' }).click();
+        await expect(shop).toHaveCount(0);
+    });
+
+    test('Kangaskhan storage: items deposit into the vault and withdraw back', async ({
+        page,
+    }) => {
+        await waitForTestApi(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 1));
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
+        const storage = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
+        await expect(storage).toBeVisible();
+        await storage.getByRole('tab', { name: 'Items' }).click();
+
+        // Deposit: bag → vault
+        await storage.getByRole('button', { name: 'Deposit one Oran Berry' }).click();
+        await expect(storage.getByText('Stored 1 Oran Berry.')).toBeVisible();
+        expect(
+            await page.evaluate(() =>
+                (window as any).__pmdTestApi
+                    .getStorage()
+                    .then((s: { itemId: string; qty: number }[]) =>
+                        s.find(e => e.itemId === 'oran_berry')?.qty,
+                    ),
+            ),
+        ).toBe(1);
+
+        // Withdraw: vault → bag
+        await storage.getByRole('button', { name: 'Withdraw one Oran Berry' }).click();
+        await expect(storage.getByText('Took back 1 Oran Berry.')).toBeVisible();
+        const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
+        expect(bag.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty).toBe(1);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.getStorage())).toHaveLength(
+            0,
+        );
+    });
+
+    test('team management: a quiz retake recruit can take the lead', async ({ page }) => {
+        await waitForTestApi(page);
+
+        // Starter leads; a quiz retake adds a second member (doc 08 §6)
+        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
+        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Brave', 'Bulbasaur'));
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('team'));
+        const team = page.getByRole('dialog', { name: 'Team management' });
+        await expect(team).toBeVisible();
+        await expect(team.getByText('Charmander')).toBeVisible();
+        await expect(team.getByText('Bulbasaur')).toBeVisible();
+
+        // Party edit: promote the recruit to leader (doc 08 §5)
+        await team.getByRole('button', { name: 'Make Bulbasaur the leader' }).click();
+        await expect(team.getByText('Bulbasaur is now the leader.')).toBeVisible();
+
+        const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
+        expect(roster.find((r: { species: string }) => r.species === 'Bulbasaur')?.partySlot).toBe(
+            0,
+        );
+        expect(roster.find((r: { species: string }) => r.species === 'Charmander')?.partySlot).toBe(
+            1,
+        );
+    });
+
+    test('bulletin board: accepting a daily mission persists it', async ({ page }) => {
+        await waitForTestApi(page);
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
+        const board = page.getByRole('dialog', { name: 'Bulletin board' });
+        await expect(board).toBeVisible();
+
+        // Daily tab is the default; accept the first posting
+        const accept = board.getByRole('button', { name: /^accept mission /i }).first();
+        await expect(accept).toBeVisible();
+        await accept.click();
+        await expect(
+            board.getByText('Mission accepted! Objectives appear on the target floor.'),
+        ).toBeVisible();
+        await expect(board.getByText('Accepted', { exact: true }).first()).toBeVisible();
+
+        // Persisted with the shared seeded board's mission id
+        const missions = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
+        const daily = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
+        expect(missions).toHaveLength(1);
+        expect(missions[0].status).toBe('accepted');
+        expect(daily.map((m: { id: string }) => m.id)).toContain(missions[0].id);
+    });
+});

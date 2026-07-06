@@ -7,6 +7,7 @@ import {
 } from '../../pokemon-data';
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
+import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { hasStatus, mapDexStatus } from './status-engine';
 import { gameplayRng } from '../rng';
@@ -254,6 +255,13 @@ export class CombatResolver {
             damage,
             remainingHp: Math.max(0, target.stats.hp),
         });
+
+        // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
+        const xpPerDamage = getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0;
+        if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
+            target.stats.xp = (target.stats.xp ?? 0) + damage * xpPerDamage;
+            messages.push(`${target.speciesName}'s Joy Ribbon turned the pain into experience!`);
+        }
 
         // Check for defeat — Reviver Seed intercepts player-side faints first
         let targetDefeated = false;

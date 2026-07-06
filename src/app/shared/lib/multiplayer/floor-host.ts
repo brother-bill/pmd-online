@@ -1,4 +1,5 @@
 import type { FloorEvent, FloorEventBody, FloorIntent } from './protocol';
+import { DROPPED_PEER_GRACE_TURNS, MAX_MISSED_TURNS } from './protocol';
 import type { FloorSimState } from './floor-state';
 import { currentActor, isEnemyDefeated, isItemClaimed, lockForRoom } from './floor-state';
 
@@ -9,6 +10,10 @@ import { currentActor, isEnemyDefeated, isItemClaimed, lockForRoom } from './flo
  */
 export class FloorHost {
     private nextSeq: number;
+    /** Consecutive turn-timer expiries per peer (doc 10 §4 drop rule). */
+    private readonly missedTurns = new Map<string, number>();
+    /** Dropped peers → grace turns left before their entity despawns. */
+    private readonly droppedPeers = new Map<string, number>();
 
     constructor(private readonly floor: number, startSeq = 0) {
         this.nextSeq = startSeq + 1;
@@ -28,6 +33,10 @@ export class FloorHost {
      * Returns the ordered events to broadcast, or [] when rejected.
      */
     validate(state: FloorSimState, from: string, intent: FloorIntent): FloorEvent[] {
+        // Any intent proves the peer is alive: reset its missed-turn count
+        // and cancel a pending despawn (rejoin within the grace window).
+        this.missedTurns.delete(from);
+        this.droppedPeers.delete(from);
         switch (intent.kind) {
             case 'move': {
                 // Locked-room members may only act on their turn (doc 10 §3)
@@ -43,7 +52,7 @@ export class FloorHost {
                 if (occupied) return [];
                 const events = [this.emit({ kind: 'peerMoved', peerId: from, to: intent.to })];
                 if (lock && currentActor(lock) === from) {
-                    events.push(this.advanceTurn(state, lock.roomIndex, from));
+                    events.push(this.advanceTurn(state, lock.roomIndex, from), ...this.tickDespawns());
                 }
                 return events;
             }
@@ -63,7 +72,7 @@ export class FloorHost {
                     }),
                 ];
                 if (lock && currentActor(lock) === from) {
-                    events.push(this.advanceTurn(state, lock.roomIndex, from));
+                    events.push(this.advanceTurn(state, lock.roomIndex, from), ...this.tickDespawns());
                 }
                 return events;
             }
@@ -115,7 +124,7 @@ export class FloorHost {
                 const peer = state.peers[from];
                 const lock = peer ? lockForRoom(state, peer.roomIndex) : undefined;
                 if (lock && currentActor(lock) === from) {
-                    return [this.advanceTurn(state, lock.roomIndex, from)];
+                    return [this.advanceTurn(state, lock.roomIndex, from), ...this.tickDespawns()];
                 }
                 return [];
             }
@@ -144,14 +153,53 @@ export class FloorHost {
         return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at });
     }
 
-    /** Turn timer expiry (doc 10 §3) — the host auto-advances past the actor. */
-    timeoutTurn(state: FloorSimState, roomIndex: number): FloorEvent | null {
+    /**
+     * Turn timer expiry (doc 10 §3) — the host auto-advances past the actor.
+     * After MAX_MISSED_TURNS consecutive expiries the actor is dropped from
+     * the rotation; its entity persists DROPPED_PEER_GRACE_TURNS turns for a
+     * rejoin, then despawns (doc 10 §4).
+     */
+    timeoutTurn(state: FloorSimState, roomIndex: number): FloorEvent[] {
         const lock = lockForRoom(state, roomIndex);
-        if (!lock || lock.order.length === 0) return null;
-        return this.advanceTurn(state, roomIndex, currentActor(lock));
+        if (!lock || lock.order.length === 0) return [];
+        const actor = currentActor(lock);
+
+        const misses = (this.missedTurns.get(actor) ?? 0) + 1;
+        this.missedTurns.set(actor, misses);
+
+        if (misses >= MAX_MISSED_TURNS && state.peers[actor]) {
+            this.missedTurns.delete(actor);
+            this.droppedPeers.set(actor, DROPPED_PEER_GRACE_TURNS);
+            // Rotation without the dropped actor decides who acts next
+            const remaining = lock.order.filter(id => id !== actor);
+            const idx = lock.order.indexOf(actor);
+            const nextActor = remaining.length > 0 ? remaining[idx % remaining.length] : actor;
+            // The drop turn itself doesn't consume the grace window
+            return [
+                this.emit({ kind: 'peerLeftRotation', roomIndex, peerId: actor }),
+                this.emit({ kind: 'combatTurnAdvanced', roomIndex, nextActor }),
+            ];
+        }
+        return [this.advanceTurn(state, roomIndex, actor), ...this.tickDespawns()];
+    }
+
+    /** Grace countdown for dropped peers; expiry removes them from the floor. */
+    private tickDespawns(): FloorEvent[] {
+        const events: FloorEvent[] = [];
+        for (const [peerId, turnsLeft] of this.droppedPeers) {
+            if (turnsLeft <= 1) {
+                this.droppedPeers.delete(peerId);
+                events.push(this.emit({ kind: 'peerLeftFloor', peerId }));
+            } else {
+                this.droppedPeers.set(peerId, turnsLeft - 1);
+            }
+        }
+        return events;
     }
 
     peerLeft(peerId: string): FloorEvent {
+        this.missedTurns.delete(peerId);
+        this.droppedPeers.delete(peerId);
         return this.emit({ kind: 'peerLeftFloor', peerId });
     }
 

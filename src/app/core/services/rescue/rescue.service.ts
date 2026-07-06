@@ -45,7 +45,11 @@ export function rescueJobIdFrom(missionId: string): number | null {
  * fallen-team marker is a 'rescue' client on the collapse floor, reached by
  * running the same dungeon with the job's seed.
  */
+/** Rescuer reward item by mission difficulty (doc 05 §4 "30 RP + a reward item"). */
+const RESCUE_REWARD_ITEMS = ['reviver_seed', 'max_elixir', 'protein', 'joy_seed', 'joy_seed'] as const;
+
 export function rescueJobToMission(job: RescueJob): Mission {
+    const difficulty = Math.min(5, Math.max(1, Math.ceil(job.dungeonIndex / 21)));
     return {
         id: rescueMissionId(job.id),
         kind: 'player-rescue',
@@ -56,8 +60,8 @@ export function rescueJobToMission(job: RescueJob): Mission {
         client: job.teamName,
         // target doubles as the marker sprite in-dungeon — show the fallen leader
         target: job.leaderSpecies,
-        difficulty: Math.min(5, Math.max(1, Math.ceil(job.dungeonIndex / 21))),
-        reward: { money: 0, rp: RESCUE_REWARD_RP },
+        difficulty,
+        reward: { money: 0, rp: RESCUE_REWARD_RP, item: RESCUE_REWARD_ITEMS[difficulty - 1] },
     };
 }
 

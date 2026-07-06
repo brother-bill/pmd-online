@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -22,6 +22,7 @@ export interface PmdProfile {
     money: number;
     rankPoints: number;
     storyFlags: Record<string, boolean>;
+    settings?: Record<string, string | number | boolean>;
     updatedAt: string;
 }
 
@@ -32,6 +33,8 @@ export interface PmdRosterEntry {
     level: number;
     xp: number;
     moves: string[];
+    /** Remaining PP parallel to `moves`; absent = fully rested. */
+    pp?: number[];
     heldItem?: string | null;
     /** 0 = leader, 1-2 = active party, -1 = storage. */
     partySlot: number;
@@ -60,10 +63,21 @@ export interface PmdProgress {
     id: string;
     highestUnlockedIndex: number;
     clearedIds: string[];
+    /** dungeonId → ISO timestamp of the first clear (doc 08 §1 silhouette reveal). */
+    firstClearedAt?: Record<string, string>;
     updatedAt: string;
 }
 
 export type PmdRunStatus = 'active' | 'awaiting-rescue';
+
+/** Per-member vitals snapshotted at floor boundaries (doc 09 §1 runState). */
+export interface PmdRunPartyMember {
+    rosterId: string;
+    hp: number;
+    maxHp: number;
+    /** Remaining PP parallel to the member's move list. */
+    pp: number[];
+}
 
 /** Mid-run quicksave (doc 05 §4): floor-granular, single 'active' doc. */
 export interface PmdRunState {
@@ -73,6 +87,8 @@ export interface PmdRunState {
     floorNumber: number;
     belly: number;
     inventory: { itemKey: string; count: number }[];
+    party?: PmdRunPartyMember[];
+    turnCount?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
     updatedAt: string;
@@ -84,6 +100,7 @@ interface DatabaseCollections {
     pmdProfile: RxCollection<PmdProfile>;
     pmdRoster: RxCollection<PmdRosterEntry>;
     pmdBag: RxCollection<PmdBagEntry>;
+    pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
 }
@@ -139,21 +156,32 @@ export class DatabaseService {
                 },
                 pmdProgress: {
                     schema: pmdProgressSchema,
+                    // v1 added optional firstClearedAt
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdProfile: {
                     schema: pmdProfileSchema,
+                    // v1 added optional settings
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
+                    // v1 added optional pp (absent = fully rested)
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
+                },
+                pmdStorage: {
+                    schema: pmdStorageSchema,
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,
+                    // v1 added optional party vitals + turnCount
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
             });
 
@@ -209,12 +237,14 @@ export class DatabaseService {
     /** Record a first (or repeat) clear; unlocks the next dungeon in the chain. */
     async markDungeonCleared(index: number, dungeonId: string): Promise<PmdProgress> {
         const current = await this.getProgress();
+        const firstClear = !current.clearedIds.includes(dungeonId);
         const updated: PmdProgress = {
             ...current,
             highestUnlockedIndex: Math.max(current.highestUnlockedIndex, index + 1),
-            clearedIds: current.clearedIds.includes(dungeonId)
-                ? current.clearedIds
-                : [...current.clearedIds, dungeonId],
+            clearedIds: firstClear ? [...current.clearedIds, dungeonId] : current.clearedIds,
+            firstClearedAt: firstClear
+                ? { ...current.firstClearedAt, [dungeonId]: new Date().toISOString() }
+                : current.firstClearedAt,
             updatedAt: new Date().toISOString(),
         };
         await this.database!.pmdProgress.upsert(updated);

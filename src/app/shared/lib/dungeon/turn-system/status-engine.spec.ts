@@ -61,14 +61,27 @@ describe('StatusEngine', () => {
             expect(hasStatus(entity, status)).toBe(false);
         });
 
-        it('bosses shrug off sleep/freeze/petrify/yawn but not burn', () => {
-            const engine = new StatusEngine(seqRng(0));
+        it('bosses block petrify; sleep/freeze land capped at 1 turn (doc 03 §1)', () => {
+            const engine = new StatusEngine(seqRng(0.99));
             const boss = makeEntity(['Normal'], true);
-            expect(engine.apply(boss, 'sleep')).toBe(false);
-            expect(engine.apply(boss, 'freeze')).toBe(false);
             expect(engine.apply(boss, 'petrified')).toBe(false);
-            expect(engine.apply(boss, 'yawn')).toBe(false);
-            expect(engine.apply(boss, 'burn')).toBe(true);
+            // Max roll (6 turns) still caps to 1 on a boss
+            expect(engine.apply(boss, 'sleep')).toBe(true);
+            expect(boss.statuses?.find(s => s.type === 'sleep')?.turnsLeft).toBe(1);
+            expect(engine.apply(boss, 'yawn')).toBe(true);
+            expect(boss.statuses?.find(s => s.type === 'yawn')?.turnsLeft).toBe(2);
+        });
+
+        it('bosses take other timed statuses at halved duration', () => {
+            const engine = new StatusEngine(seqRng(0.99));
+            const boss = makeEntity(['Normal'], true);
+            // Paralysis max roll = 7 → ceil(7/2) = 4 on a boss
+            expect(engine.apply(boss, 'paralysis')).toBe(true);
+            expect(boss.statuses?.find(s => s.type === 'paralysis')?.turnsLeft).toBe(4);
+            // Untimed statuses are unchanged
+            const boss2 = makeEntity(['Normal'], true);
+            expect(engine.apply(boss2, 'burn')).toBe(true);
+            expect(boss2.statuses?.find(s => s.type === 'burn')?.turnsLeft).toBe(-1);
         });
 
         it('allows only one major status at a time, volatiles stack', () => {

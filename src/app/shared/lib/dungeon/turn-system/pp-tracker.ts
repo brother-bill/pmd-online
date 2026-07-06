@@ -69,6 +69,23 @@ export class PPTracker {
         slots.push({ name: moveName, currentPp: move.pp, maxPp: move.maxPp });
     }
 
+    /** Remaining PP in slot order (quicksave snapshot, doc 09 §1). */
+    snapshotPp(entityId: string): number[] | undefined {
+        return this.entityMoves.get(entityId)?.map(s => s.currentPp);
+    }
+
+    /** Apply a saved PP snapshot (parallel to slot order), clamped to max. */
+    applyPpSnapshot(entityId: string, pp: number[]): void {
+        const slots = this.entityMoves.get(entityId);
+        if (!slots) return;
+        slots.forEach((slot, i) => {
+            const saved = pp[i];
+            if (typeof saved === 'number') {
+                slot.currentPp = Math.max(0, Math.min(slot.maxPp, saved));
+            }
+        });
+    }
+
     restorePP(entityId: string, moveName: string, amount: number): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots) return;

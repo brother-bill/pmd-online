@@ -138,11 +138,16 @@ export class HubWorldScene extends BaseScene {
         const spawnX = 300;
         const spawnY = 300;
 
+        // Walk the square as the team leader (quiz starter / promoted member)
+        const leader = await this.save.getLeader();
+        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+
         // Create player and wait for initialization
         this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
             this,
             spawnX,
             spawnY,
+            leaderDexId,
         ]);
 
         // Wait for player to be fully initialized
@@ -270,6 +275,8 @@ export class HubWorldScene extends BaseScene {
             floor: Math.min(state.floorNumber, def.floors),
             belly: state.belly,
             inventory: state.inventory,
+            party: state.party,
+            turnCount: state.turnCount,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(def.id, this.run.runSeed());
@@ -297,15 +304,32 @@ export class HubWorldScene extends BaseScene {
 
     private async createStations(): Promise<void> {
         for (const station of this.stations) {
+            // resolution renders the text canvas at 4× density so labels
+            // stay crisp under the 2.5× camera zoom
             this.add
                 .text(station.x, station.y - 30, station.label, {
                     fontSize: '10px',
-                    color: '#ffffff',
+                    color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
                     backgroundColor: '#00000088',
                     padding: { x: 4, y: 2 },
+                    resolution: 4,
                 })
                 .setOrigin(0.5, 1)
                 .setDepth(50);
+
+            if (station.key === 'gate') {
+                // Make the adventure entry point unmissable (doc 08 §1)
+                this.add
+                    .text(station.x, station.y - 16, 'Start your adventure!', {
+                        fontSize: '8px',
+                        color: '#ffffff',
+                        backgroundColor: '#00000066',
+                        padding: { x: 3, y: 1 },
+                        resolution: 4,
+                    })
+                    .setOrigin(0.5, 1)
+                    .setDepth(50);
+            }
 
             if (station.npcId) {
                 try {
@@ -333,6 +357,7 @@ export class HubWorldScene extends BaseScene {
                 color: '#ffd54f',
                 backgroundColor: '#000000aa',
                 padding: { x: 5, y: 3 },
+                resolution: 4,
             })
             .setOrigin(0.5, 1)
             .setDepth(60)
@@ -525,31 +550,23 @@ export class HubWorldScene extends BaseScene {
 
         if (this.player?.sprite) {
             this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            this.camera.setZoom(1.5);
+            // Tight PMD-style framing on the leader (2.5× the 16px tiles)
+            this.camera.setZoom(2.5);
             this.camera.roundPixels = true;
         }
     }
 
     private setupDevControls() {
-        const cursors = this.input.keyboard?.createCursorKeys();
-        const zoomInKey = this.input.keyboard?.addKey('Q');
-        const zoomOutKey = this.input.keyboard?.addKey('E');
+        // Zoom tuning only — brackets, NOT Q/E (E interacts) and no arrow-key
+        // camera scroll (arrows move the player; scrolling fought the follow)
+        const zoomInKey = this.input.keyboard?.addKey(
+            Phaser.Input.Keyboard.KeyCodes.CLOSED_BRACKET,
+        );
+        const zoomOutKey = this.input.keyboard?.addKey(
+            Phaser.Input.Keyboard.KeyCodes.OPEN_BRACKET,
+        );
 
         this.events.on('update', () => {
-            const speed = 8;
-            if (cursors?.left.isDown) {
-                this.camera.scrollX -= speed;
-            }
-            if (cursors?.right.isDown) {
-                this.camera.scrollX += speed;
-            }
-            if (cursors?.up.isDown) {
-                this.camera.scrollY -= speed;
-            }
-            if (cursors?.down.isDown) {
-                this.camera.scrollY += speed;
-            }
-
             if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
                 this.camera.zoom = Phaser.Math.Clamp(this.camera.zoom + 0.1, 0.5, 5);
             }

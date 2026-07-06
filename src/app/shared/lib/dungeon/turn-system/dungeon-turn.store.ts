@@ -138,8 +138,13 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
         },
         /** Jump a fresh run onto a quicksaved floor (doc 05 §4 resume). */
-        resumeRunState(floorNumber: number, belly: number, inventory: InventoryItem[]) {
-            patchState(store, { floorNumber, belly, inventory });
+        resumeRunState(
+            floorNumber: number,
+            belly: number,
+            inventory: InventoryItem[],
+            turnNumber = 0,
+        ) {
+            patchState(store, { floorNumber, belly, inventory, turnNumber });
         },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });

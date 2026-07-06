@@ -21,7 +21,7 @@ export const TRAP_POOL: TrapType[] = [
 ];
 
 export interface TileInteractionResult {
-    type: 'stairs' | 'item' | 'trap' | 'none';
+    type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'none';
     haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
@@ -59,10 +59,11 @@ export class TileInteractionHandler {
         // Priority 2: Item pickup
         if (tileState.hasItem && !tileState.hasItem.pickedUp) {
             const itemKey = tileState.hasItem.itemKey;
+            const count = tileState.hasItem.count ?? 1;
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
-            if (!this.store.addToInventory(itemKey)) {
-                context.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
-                return { type: 'none' };
+            if (!this.store.addToInventory(itemKey, count)) {
+                // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
+                return { type: 'full-bag', itemKey };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage(`You picked up a ${itemName}!`);

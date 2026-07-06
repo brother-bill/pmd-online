@@ -17,6 +17,8 @@ vi.mock('phaser', () => ({
     },
 }));
 
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CombatResolver } from './combat-resolver';
 import { StatusEngine } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
@@ -25,10 +27,17 @@ import { resetGameplayRng, seedGameplayRng } from '../rng';
 
 /**
  * Combat replay golden (doc 11 §3.2): a scripted, seeded encounter whose
- * full outcome log is pinned. Any change to damage math, status procs, or
- * accuracy shows up here as a reviewable diff — bump the fixture hash
- * deliberately when a balance change is intended.
+ * full outcome log is pinned as a committed JSON fixture
+ * (src/testing/goldens/). Any change to damage math, status procs, or
+ * accuracy shows up here as a reviewable data diff — regenerate with
+ * `pnpm test:goldens:update` when a balance change is intended.
  */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom), so
+// reach process via globalThis — a bare `process` fails the bundle step.
+const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined>; cwd(): string } }).process;
+const GOLDEN_PATH = join(nodeProcess?.cwd() ?? '', 'src/testing/goldens/combat-replay.golden.json');
+const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
 
 function makeEntity(
     id: string,
@@ -51,19 +60,6 @@ function makeEntity(
         destroy: () => undefined,
     };
 }
-
-function hashLog(lines: string[]): number {
-    let h = 2166136261;
-    for (const line of lines) {
-        for (let i = 0; i < line.length; i++) {
-            h = Math.imul(h ^ line.charCodeAt(i), 16777619);
-        }
-    }
-    return h >>> 0;
-}
-
-/** Pinned fixture hash for seed 0xc0ffee — see the golden test below. */
-const GOLDEN_LOG_HASH = 1053043427;
 
 describe('combat replay golden (doc 11 §3)', () => {
     afterEach(() => resetGameplayRng());
@@ -118,10 +114,15 @@ describe('combat replay golden (doc 11 §3)', () => {
         expect(a[a.length - 1]).toMatch(/^final /);
     });
 
-    it('pins the golden outcome (bump deliberately on balance changes)', () => {
+    it('pins the golden outcome (regenerate via pnpm test:goldens:update)', () => {
         const log = runEncounter();
+        if (UPDATE_GOLDENS) {
+            writeFileSync(GOLDEN_PATH, JSON.stringify(log, null, 2) + '\n');
+            return;
+        }
         // If this fails after an intended damage/status/accuracy change,
-        // review the log diff and update the constant — that IS the review.
-        expect(hashLog(log)).toBe(GOLDEN_LOG_HASH);
+        // review the fixture diff and commit it — that IS the review.
+        const golden = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as string[];
+        expect(log).toEqual(golden);
     });
 });

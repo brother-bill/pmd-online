@@ -62,3 +62,5 @@ export interface FloorEvent {
 export const TURN_TIMER_MS = 15_000;
 /** Missed turns before the host drops a peer from a rotation (doc 10 §4). */
 export const MAX_MISSED_TURNS = 2;
+/** Turns a dropped peer's entity persists for rejoin before despawn (doc 10 §4). */
+export const DROPPED_PEER_GRACE_TURNS = 10;

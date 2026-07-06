@@ -32,10 +32,10 @@ The recruit bonus column is the `rankRecruitBonus` referenced in doc 03.
 
 | Source | RP |
 |---|---|
-| Bulletin mission | 10 × difficulty tier (1–5) of the mission |
+| Bulletin mission | reward table by difficulty: 10/25/50/90/150 (board-gen `REWARD_TABLE`, carried on the mission payload — superlinear so hard missions stay worth it) |
 | Player-rescue job | 30 (they're the marquee co-op act) |
-| Story quest | quest-defined (20–100) |
-| Dungeon first clear | 5 + floor DL ÷ 10 |
+| Story quest | quest-defined (20–150) |
+| Dungeon first clear | 5 + floor DL ÷ 10, plus a DL-scaled first-clear item (`firstClearItem`) |
 
 ## Badges
 
