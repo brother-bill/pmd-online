@@ -45,7 +45,7 @@ export class MainMenuScene extends BaseScene {
                 label: this.trans.instant('common_play'),
                 description: 'Start your adventure.',
                 action: () => {
-                    this.sound.play('menuClick', { volume: 0.1 });
+                    this.playSfx('menuClick');
                     this.changeScene();
                 },
             },
@@ -53,7 +53,7 @@ export class MainMenuScene extends BaseScene {
                 label: 'Account',
                 description: 'Sign in with Google to back up your team and enable rescues.',
                 action: () => {
-                    this.sound.play('menuClick', { volume: 0.1 });
+                    this.playSfx('menuClick');
                     this.dialogService.open(SignInDialogComponent);
                 },
             },
@@ -106,7 +106,11 @@ export class MainMenuScene extends BaseScene {
         const scaleY = this.cameras.main.height / bg.height;
         bg.setScale(Math.max(scaleX, scaleY));
 
-        this.sound.play('menuTheme', { loop: true, volume: 0.05 });
+        // A failed audio load (offline CDN, headless CI) must not throw out
+        // of create — the menu works fine without music
+        if (this.cache.audio.exists('menuTheme')) {
+            this.sound.play('menuTheme', { loop: true, volume: 0.05 });
+        }
     }
 
     // shutdown is not guaranteed. onDestroy isnt either
@@ -115,6 +119,13 @@ export class MainMenuScene extends BaseScene {
     }
 
     override onDestroy(): void {}
+
+    /** Play a UI sound only when its load actually succeeded. */
+    private playSfx(key: string): void {
+        if (this.cache.audio.exists(key)) {
+            this.sound.play(key, { volume: 0.1 });
+        }
+    }
 
     private async changeScene(): Promise<void> {
         // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)

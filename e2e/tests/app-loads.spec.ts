@@ -18,11 +18,9 @@ test.describe('pmd-online application', () => {
     test('should show game or landing page', async ({ page }) => {
         await page.goto('/');
 
-        // Application should show either game UI or landing page
-        const hasCanvas = await page.locator('canvas').count();
-        const hasAuth = await page.locator('button', { hasText: /sign in|log in/i }).count();
-        const hasLanding = await page.locator('h1, h2').count();
-
-        expect(hasCanvas + hasAuth + hasLanding).toBeGreaterThan(0);
+        // Application should show either game UI or landing page — bootstrap
+        // awaits the i18n load, so let Playwright wait rather than counting
+        // synchronously right after goto
+        await expect(page.locator('canvas, h1, h2').first()).toBeVisible({ timeout: 30_000 });
     });
 });

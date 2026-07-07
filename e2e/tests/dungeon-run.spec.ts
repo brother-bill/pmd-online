@@ -43,7 +43,7 @@ test.describe('dungeon run through the real scenes', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
         // Main menu is a DOM lib-game-menu — click Play
-        await page.getByRole('button', { name: /^play/i }).click();
+        await page.getByRole('menuitem', { name: /^play/i }).click();
 
         // The hub binds Enter → dungeon select; scene creation is async, so
         // keep knocking until the dialog answers
@@ -54,11 +54,19 @@ test.describe('dungeon run through the real scenes', () => {
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
 
-        // The dungeon scene builds floor 1 and starts the turn engine
+        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
+        await page.getByRole('button', { name: /enter!/i }).click();
+
+        // The dungeon scene builds floor 1 and the turn engine's first
+        // entity sync lands the player in the store snapshot
         await page.waitForFunction(
             () => {
                 const api = (window as any).__pmdTestApi;
-                return api.runState().dungeonId === 'tiny-woods' && api.dungeonState().dungeonActive;
+                return (
+                    api.runState().dungeonId === 'tiny-woods' &&
+                    api.dungeonState().dungeonActive &&
+                    api.dungeonState().player !== null
+                );
             },
             { timeout: 60_000 },
         );

@@ -42,13 +42,16 @@ test.describe('status conditions in a live dungeon', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
 
         // Main menu → hub → Tiny Woods, same path as dungeon-run.spec
-        await page.getByRole('button', { name: /^play/i }).click();
+        await page.getByRole('menuitem', { name: /^play/i }).click();
         const tinyWoods = page.getByRole('button', { name: /tiny woods/i });
         await expect(async () => {
             await page.keyboard.press('Enter');
             await expect(tinyWoods).toBeVisible({ timeout: 1000 });
         }).toPass({ timeout: 30_000 });
         await tinyWoods.click();
+
+        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
+        await page.getByRole('button', { name: /enter!/i }).click();
 
         // The dungeon scene builds floor 1 and starts the turn engine
         await page.waitForFunction(
