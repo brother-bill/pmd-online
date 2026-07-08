@@ -477,9 +477,19 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
-    stop(): void {
+    /**
+     * Halt the turn loop without ending the run in the store — for teardown
+     * between floors (stairs, boss arena, pokemon switch), where the next
+     * engine's run() still needs dungeonActive to be true.
+     */
+    halt(): void {
         this.running = false;
         this.playerAdapter.lockInput();
+    }
+
+    /** End the run for real (escape, defeat, victory): halt + close the store. */
+    stop(): void {
+        this.halt();
         this.store.endDungeon();
     }
 

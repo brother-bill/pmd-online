@@ -224,12 +224,15 @@ export class DungeonPlayer {
                         }
                     }
 
-                    // Attack input check — skip while rotation locked
+                    // Attack input check — skip while rotation locked or the
+                    // turn engine hasn't granted input (else the animation
+                    // plays without an action ever being committed)
                     if (
                         this.spaceKey &&
                         Phaser.Input.Keyboard.JustDown(this.spaceKey) &&
                         !this.isAttacking &&
-                        !this.rotationLocked
+                        !this.rotationLocked &&
+                        !this.turnLocked
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();

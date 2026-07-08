@@ -218,7 +218,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
                 margin: 0;
                 padding: 0;
                 overflow-y: auto;
-                max-height: 50vh;
+                max-height: calc(50vh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .mission {

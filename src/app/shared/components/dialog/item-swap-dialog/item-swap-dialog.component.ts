@@ -44,7 +44,7 @@ export interface ItemSwapData {
         `
             .panel {
                 width: 380px;
-                max-height: 70vh;
+                max-height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
                 background: rgba(16, 24, 48, 0.97);
                 border: 3px solid #f8f8f8;
                 border-radius: 8px;
