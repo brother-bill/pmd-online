@@ -21,7 +21,10 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer">
                 <div class="peer-name">{{ peer.badge }} {{ peer.name }}</div>
-                <div class="peer-detail">{{ peer.species }} · B{{ peer.floor }}F</div>
+                <div class="peer-detail">
+                    {{ peer.species }} ·
+                    {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
+                </div>
                 <div class="hp-bar" role="img" [attr.aria-label]="peer.hp + ' of ' + peer.maxHp + ' HP'">
                     <div
                         class="hp-fill"

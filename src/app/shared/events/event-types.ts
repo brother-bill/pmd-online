@@ -6,6 +6,7 @@ export const AppEvents = {
     POKEMON_CHANGED: 'pokemon-changed',
     PLAY_ANIMATION: 'play-animation',
     PLAY_PARTICLE: 'play-particle',
+    PLAY_BATTLE_SFX: 'play-battle-sfx',
     VARIANT_CHANGED: 'variant-changed',
     TURN_STARTED: 'turn-started',
     ENTITY_DAMAGED: 'entity-damaged',
@@ -50,6 +51,13 @@ export interface EventMap {
         worldY?: number;
         targetWorldX?: number;
         targetWorldY?: number;
+    };
+    /** Combat audio cues, mapped to sound/battle/DUN_*.ogg by BattleSfxService. */
+    [AppEvents.PLAY_BATTLE_SFX]: {
+        kind: 'use' | 'hit' | 'miss';
+        moveName?: string;
+        /** Type effectiveness of the hit (>1 super, <1 NVE, 0 immune). */
+        effectiveness?: number;
     };
     [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
     [AppEvents.TURN_STARTED]: { turnNumber: number };

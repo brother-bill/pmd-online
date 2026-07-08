@@ -7,11 +7,19 @@ import { generateShareCode } from './share-code';
 import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 
+/**
+ * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
+ * 'hub' positions are hub-world pixels. Missing (older payloads) reads as
+ * 'dungeon' to keep floor-ghost behavior.
+ */
+export type PresenceLocation = 'hub' | 'dungeon';
+
 export interface PeerPresence {
     peerId: string;
     name: string;
     species: string;
     badge: string;
+    location?: PresenceLocation;
     floor: number;
     hp: number;
     maxHp: number;
@@ -25,6 +33,7 @@ interface PresencePayload {
     name: string;
     species: string;
     badge: string;
+    location: PresenceLocation;
     floor: number;
     hp: number;
     maxHp: number;
@@ -66,6 +75,7 @@ export class PartySessionService {
         name: 'Rescue Team',
         species: 'Unknown',
         badge: '⚪',
+        location: 'hub',
         floor: 0,
         hp: 0,
         maxHp: 0,
@@ -209,16 +219,16 @@ export class PartySessionService {
      * everyone on the floor, self included.
      */
     isFloorHost(floor: number): boolean {
-        const candidates = this.peers()
-            .filter(p => p.floor === floor)
-            .map(p => p.peerId);
+        // peersOnFloor excludes hub peers — a teammate idling in the square
+        // with a stale floor number must not win (or split) the election
+        const candidates = this.peersOnFloor(floor).map(p => p.peerId);
         candidates.push(selfId);
         return candidates.sort()[0] === selfId;
     }
 
-    /** Scene pushes live status (floor/HP/position); heartbeat carries it. */
+    /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
     updateLocalStatus(
-        patch: Partial<Pick<PresencePayload, 'floor' | 'hp' | 'maxHp' | 'x' | 'y'>>,
+        patch: Partial<Pick<PresencePayload, 'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y'>>,
     ): void {
         const next: PresencePayload = { ...this.localStatus };
         for (const [key, value] of Object.entries(patch)) {
@@ -265,9 +275,16 @@ export class PartySessionService {
         this.sendRunStartAction?.({ dungeonId, runSeed });
     }
 
-    /** Peers currently on the given floor (ghost rendering). */
+    /** Peers currently on the given dungeon floor (ghost rendering). */
     peersOnFloor(floor: number): PeerPresence[] {
-        return this.peers().filter(p => p.floor === floor);
+        return this.peers().filter(
+            p => (p.location ?? 'dungeon') === 'dungeon' && p.floor === floor,
+        );
+    }
+
+    /** Peers currently in the hub world (hub ghost rendering); x/y are pixels. */
+    peersInHub(): PeerPresence[] {
+        return this.peers().filter(p => p.location === 'hub');
     }
 
     private broadcastPresence(): void {

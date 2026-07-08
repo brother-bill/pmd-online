@@ -73,6 +73,7 @@ export const DungeonTurnStore = signalStore(
 
     withComputed(store => ({
         playerEntity: computed(() => store.entities().find(e => e.isPlayer)),
+        allyEntities: computed(() => store.entities().filter(e => e.isAlly && !e.isPlayer)),
         enemyCount: computed(() => store.entities().filter(e => !e.isPlayer && !e.isAlly).length),
         isPlayerTurn: computed(() => store.phase() === 'player'),
         latestMessages: computed(() => store.messages().slice(-5)),

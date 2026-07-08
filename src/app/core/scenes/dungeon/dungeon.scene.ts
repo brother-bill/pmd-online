@@ -50,6 +50,13 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { MusicService } from '../../services/music/music.service';
+import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { BOSS_BATTLE_BGM, bgmForDungeon } from '../../../shared/config/music-registry';
+import { playBidoofIntro, playBidoofOutro } from './tiny-woods-cutscene';
+import type { BidoofCutsceneContext, CutsceneActor } from './tiny-woods-cutscene';
+import { environment } from '../../../../environments/environment';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -107,6 +114,8 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly testApi = inject(TestApiService);
+    private readonly musicService = inject(MusicService);
+    private readonly battleSfx = inject(BattleSfxService);
     /** Room my leader occupied on the last presence tick (lock join/leave). */
     private lastRoomIndex = 0xff;
     private lastReportedPos = { x: -1, y: -1 };
@@ -314,6 +323,7 @@ export class DungeonScene extends BaseScene {
         const adapter = this.playerAdapter;
         if (adapter) {
             this.session.updateLocalStatus({
+                location: 'dungeon',
                 floor: this.dungeonTurnStore.floorNumber(),
                 hp: adapter.stats.hp,
                 maxHp: adapter.stats.maxHp,
@@ -501,6 +511,9 @@ export class DungeonScene extends BaseScene {
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
+            // A new run must not inherit carry state from the previous one
+            this.carryOver = undefined;
+            this.allyCarry.clear();
             this.dungeonTurnStore.startDungeon();
             const resume = this.run.consumeResume();
             if (resume) {
@@ -528,6 +541,17 @@ export class DungeonScene extends BaseScene {
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
+
+        // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
+        // (play() no-ops when the track is already running, so per-floor
+        // rebuilds don't restart it)
+        const runDef = this.run.dungeon();
+        if (runDef && !bossFloor) {
+            this.musicService.play(bgmForDungeon(runDef), { crossfadeMs: 500 });
+        }
+        // Full cinematic boss interaction (Tiny Woods; single-player only —
+        // the cutscene isn't floor-sync'd, MP parties get the classic intro)
+        const cinematicBoss = bossFloor && runDef?.id === 'tiny-woods' && !this.session.isActive();
 
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
@@ -563,7 +587,7 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(this.playerAdapter);
 
         // Party of leader + up to 2 (doc 03 §4)
-        await this.spawnPartyAllies();
+        await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, everything else the PIGO output
         const tiles = bossFloor
@@ -595,10 +619,16 @@ export class DungeonScene extends BaseScene {
         }
 
         if (bossFloor) {
-            this.enemies = await this.spawnBosses();
             this.turnEngine.setAnnihilationVictory(true);
-            // No reinforcements on a boss floor — spawner context not set
-            this.armBossScript(enemyPool, spawnOptions);
+            if (cinematicBoss) {
+                // The swarm spawns at the END of the intro cutscene instead
+                this.enemies = [];
+                this.turnEngine.onAnnihilationVictory = () => this.runBossOutroCinematic();
+            } else {
+                this.enemies = await this.spawnBosses();
+                // No reinforcements on a boss floor — spawner context not set
+                this.armBossScript(enemyPool, spawnOptions);
+            }
         } else {
             this.enemies = await EnemySpawner.spawnEnemies(
                 this,
@@ -775,7 +805,12 @@ export class DungeonScene extends BaseScene {
 
         // Boss floors open with the scripted interaction (doc 03 §1)
         if (bossFloor) {
-            await this.showBossIntro();
+            if (cinematicBoss) {
+                await this.runBossIntroCinematic(enemyPool, spawnOptions);
+            } else {
+                this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+                await this.showBossIntro();
+            }
         }
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
@@ -960,6 +995,11 @@ export class DungeonScene extends BaseScene {
         this.clearStairsVote();
         this.floorSync.stopFloor();
         this.destroyGhosts();
+        // The engine's enemy list is authoritative: it gains reinforcements
+        // and gets reassigned on kills, so this.enemies is a stale spawn-time
+        // snapshot — destroying only it leaks late-spawned sprites into the
+        // next floor (idle ghosts stuck inside the new layout's walls)
+        const liveEnemies = new Set([...(this.turnEngine?.getAllEnemies() ?? []), ...this.enemies]);
         // halt, not stop: floor advances must keep the store's dungeonActive
         // true or the next engine's run() loop exits before unlocking input
         this.turnEngine?.halt();
@@ -970,7 +1010,7 @@ export class DungeonScene extends BaseScene {
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             ally.destroy();
         }
-        for (const enemy of this.enemies) {
+        for (const enemy of liveEnemies) {
             enemy.destroy();
         }
         this.enemies = [];
@@ -980,12 +1020,34 @@ export class DungeonScene extends BaseScene {
 
     private setupEventHandlers() {
         this.input.keyboard?.on('keydown-ESC', () => {
-            this.dialogService.open(DialogDungeonGeneratorComponent, {
-                data: { dungeon: this.dungeonGenerationResult },
-            });
+            this.dialogService.open(
+                DialogDungeonGeneratorComponent,
+                { data: { dungeon: this.dungeonGenerationResult } },
+                // Legacy screen-space dialog: sized in real px, pre-dates the
+                // canvas-follow zoom — scaling pushes it off-screen
+                { scaled: false },
+            );
         });
 
         this.input.keyboard?.on('keydown-P', () => this.openPokemonSelector());
+
+        // Dev floor-skip hotkeys (testing boss cutscenes without the grind):
+        // N = next floor, G = jump straight to the boss floor. Enabled in
+        // dev builds, or anywhere via the ?debug URL param.
+        const debugHotkeys =
+            !environment.production || new URLSearchParams(window.location.search).has('debug');
+        if (debugHotkeys) {
+            this.input.keyboard?.on('keydown-N', () => {
+                if (this.run.isActive() && !this.run.onBossFloor()) {
+                    void this.performFloorAdvance();
+                }
+            });
+            this.input.keyboard?.on('keydown-G', () => {
+                if (this.run.isActive() && !this.run.onBossFloor()) {
+                    void this.enterBossFloor();
+                }
+            });
+        }
 
         EventBus.on(AppEvents.DUNGEON_GENERATED, data => {
             this.dungeonGenerationResult = data.dungeon;
@@ -1021,6 +1083,13 @@ export class DungeonScene extends BaseScene {
 
         // Arc/pierce throw visual (doc 06 §3.6)
         EventBus.on(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
+
+        // Combat audio cues (sound/battle rip): move use + hit/miss outcome
+        EventBus.on(AppEvents.PLAY_BATTLE_SFX, data => {
+            if (data.kind === 'use' && data.moveName) this.battleSfx.playMove(data.moveName);
+            else if (data.kind === 'hit') this.battleSfx.playHit(data.effectiveness);
+            else if (data.kind === 'miss') this.battleSfx.playMiss();
+        });
 
         EventBus.on(AppEvents.TRAP_TRIGGERED, data => {
             const trapKey = `trap_${data.trapType.toLowerCase()}`;
@@ -1313,22 +1382,34 @@ export class DungeonScene extends BaseScene {
     }
 
     private openPokemonSelector() {
-        this.dialogService.open(DialogPokemonSelectorComponent, {
-            data: {
-                currentPokemonId: this.currentPokemonId,
-                allPokemonList,
-                loader: this.pokemonLoader,
-                scene: this,
-                // NEW: pass dungeon props
-                currentMapName: this.currentMapName,
+        this.dialogService.open(
+            DialogPokemonSelectorComponent,
+            {
+                data: {
+                    currentPokemonId: this.currentPokemonId,
+                    allPokemonList,
+                    loader: this.pokemonLoader,
+                    scene: this,
+                    // NEW: pass dungeon props
+                    currentMapName: this.currentMapName,
+                },
+                width: '900px',
+                height: '650px',
             },
-            width: '900px',
-            height: '650px',
-        });
+            // Legacy screen-space dialog: sized in real px, pre-dates the
+            // canvas-follow zoom — scaling pushes it off-screen
+            { scaled: false },
+        );
     }
 
     private async switchPokemon(pokemonId: string): Promise<void> {
         if (pokemonId === this.currentPokemonId) return;
+
+        // Mid-run swaps (faint cascade, selector) must keep the run: carry the
+        // adapter's live stats/moves and re-init with freshEntry=false, or
+        // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
+        const midRun = this.dungeonTurnStore.dungeonActive();
+        if (midRun) this.captureCarryOver();
 
         // Clean up turn system before switching pokemon
         this.cleanupTurnSystem();
@@ -1377,7 +1458,7 @@ export class DungeonScene extends BaseScene {
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
 
         // Re-initialize turn system with new player
-        await this.initTurnSystem(startX, startY);
+        await this.initTurnSystem(startX, startY, !midRun);
     }
 
     /** Build or rebuild a dungeon using a given tileset */
@@ -1467,16 +1548,19 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Spawn the saved party (slots 1-2) around the leader. */
-    private async spawnPartyAllies(): Promise<void> {
+    private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         this.allyRoster.clear();
         const party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
         for (const member of party) {
-            // Mid-run: only allies that survived the previous floor return
-            if (this.allyCarry.size > 0 || this.carryOver) {
-                if (!this.allyCarry.has(member.id) && this.dungeonTurnStore.floorNumber() > 1) {
-                    continue;
-                }
+            // Mid-run rebuilds (floor advance, leader swap): only allies that
+            // survived the previous floor return — fainted allies sit out the
+            // rest of the run (PMD rule) and revive on the next fresh entry.
+            // (Gate on freshEntry, NOT on carryOver/allyCarry contents: with
+            // every ally fainted allyCarry is empty, which used to slip dead
+            // allies back in at full HP.)
+            if (!freshEntry && !this.allyCarry.has(member.id)) {
+                continue;
             }
             const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
@@ -2166,6 +2250,140 @@ export class DungeonScene extends BaseScene {
         await firstValueFrom(ref.closed);
     }
 
+    // ─── Tiny Woods cinematic boss interaction (doc 03 §1, full variant) ───
+
+    /** Shared context handed to the tiny-woods cutscene script. */
+    private buildBidoofCutsceneCtx(): BidoofCutsceneContext | null {
+        const arena = this.bossArena;
+        const player = this.player;
+        if (!arena || !player || arena.bossSpawns.length === 0) return null;
+
+        const director = new CutsceneDirector(this);
+        const bidoofTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
+        const walkInTarget = {
+            x: arena.playerSpawn.x,
+            y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
+        };
+        return {
+            director,
+            music: this.musicService,
+            sfx: this.battleSfx,
+            player,
+            playerDexNo: this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1),
+            say: async lines => {
+                const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                    StoryTextDialogComponent,
+                    { data: { lines }, disableClose: true },
+                );
+                await firstValueFrom(ref.closed);
+            },
+            spawnLoneBidoof: pos => this.spawnCutsceneActor('Bidoof', pos),
+            placeGoldenChest: pos => this.placeGoldenChest(pos),
+            awardMoney: amount => void this.saveService.earnMoney(amount),
+            walkInTarget,
+            bidoofTile,
+        };
+    }
+
+    /**
+     * Cinematic intro: resolves once the boss swarm is spawned and the
+     * screen has faded back in — the engine's run() starts right after.
+     */
+    private async runBossIntroCinematic(
+        enemyPool: PokemonConfig[],
+        spawnOptions?: SpawnOptions,
+    ): Promise<void> {
+        const ctx = this.buildBidoofCutsceneCtx();
+        if (!ctx || !this.turnEngine) {
+            // Missing pieces (shouldn't happen) — fall back to the classic intro
+            this.enemies = await this.spawnBosses();
+            this.turnEngine?.setEnemies(this.enemies);
+            await this.showBossIntro();
+            return;
+        }
+
+        const gridFrom = { ...ctx.player.currentGridPosition };
+        try {
+            await playBidoofIntro(ctx);
+        } finally {
+            this.resyncPlayerGrid(gridFrom);
+        }
+
+        // Screen is white here: swap the lone guardian for the real swarm
+        this.enemies = await this.spawnBosses();
+        this.turnEngine.setEnemies(this.enemies);
+        this.armBossScript(enemyPool, spawnOptions);
+        await ctx.director.fadeFromWhite(700);
+    }
+
+    /** Post-victory cutscene, run inside the engine's annihilation hook. */
+    private async runBossOutroCinematic(): Promise<void> {
+        const ctx = this.buildBidoofCutsceneCtx();
+        if (!ctx) return;
+        const gridFrom = { ...ctx.player.currentGridPosition };
+        try {
+            await playBidoofOutro(ctx);
+        } catch (error) {
+            this.logger.error('Boss outro cutscene failed', error);
+        } finally {
+            this.resyncPlayerGrid(gridFrom);
+        }
+    }
+
+    /** Fix the entity grid's position index after a scripted (tweened) walk. */
+    private resyncPlayerGrid(from: GridPosition): void {
+        if (this.entityGrid && this.playerAdapter) {
+            this.entityGrid.moveEntity(this.playerAdapter, from, {
+                ...this.playerAdapter.position,
+            });
+        }
+    }
+
+    /** A display-only Pokémon actor (no turn-system entity), facing down. */
+    private async spawnCutsceneActor(
+        species: string,
+        pos: GridPosition,
+    ): Promise<CutsceneActor | null> {
+        const info = getPMDSpriteInfo(species);
+        const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, species);
+        if (!manager) return null;
+
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const driver = new PMDAnimationDriver(this, manager);
+        const { sprite, shadow } = driver.initSprites((pos.x + 0.5) * tile, (pos.y + 0.5) * tile);
+        driver.ensureAnimations();
+        driver.setIdle('down');
+        return {
+            sprite,
+            shadow,
+            destroy: () => {
+                sprite.destroy();
+                shadow.destroy();
+            },
+        };
+    }
+
+    /** The golden treasure chest prop (texture lives on the CDN item set). */
+    private async placeGoldenChest(pos: GridPosition): Promise<{ destroy(): void } | null> {
+        const key = 'Chest_Gold.None';
+        if (!this.textures.exists(key)) {
+            await new Promise<void>(resolve => {
+                this.load.image(key, this.assetService.getAssetUrl(`item/${key}.png`));
+                this.load.once('complete', () => resolve());
+                this.load.once('loaderror', () => resolve());
+                this.load.start();
+            });
+        }
+        if (!this.textures.exists(key)) return null;
+
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const chest = this.add
+            .image((pos.x + 0.5) * tile, (pos.y + 0.5) * tile, key)
+            .setDisplaySize(tile, tile)
+            .setDepth(500);
+        return { destroy: () => chest.destroy() };
+    }
+
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */
     private async switchDungeon(mapName: string) {
         // Clean up turn system before destroying player
@@ -2210,6 +2428,7 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
         EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED);
         EventBus.removeAllListeners(AppEvents.ITEM_PICKED_UP);
+        EventBus.removeAllListeners(AppEvents.PLAY_BATTLE_SFX);
         EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
         EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
         EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);

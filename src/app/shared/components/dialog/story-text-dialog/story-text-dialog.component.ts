@@ -1,14 +1,50 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    HostListener,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 
-export interface StoryTextData {
-    /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
-    lines: string[];
+/** A speaking character, drawn as a PMD portrait beside the text box. */
+export interface StorySpeaker {
+    /** National dex number (portrait id, e.g. Bidoof = 399). */
+    dexNo: number;
+    /** Portrait trait/emotion (Normal, Angry, Happy, ...). Missing traits fall back. */
+    emotion?: string;
+    name?: string;
 }
 
 /**
+ * One dialogue box. Plain strings still work (no portrait). Inline
+ * `[item]...[/item]` renders in the special-item color.
+ */
+export interface StoryLine {
+    text: string;
+    speaker?: StorySpeaker;
+}
+
+export interface StoryTextData {
+    /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
+    lines: (string | StoryLine)[];
+}
+
+/** Requested emotions that SpriteCollab portraits name differently. */
+const EMOTION_ALIASES: Record<string, string[]> = {
+    cheerful: ['Joyous', 'Happy', 'Inspired'],
+    happy: ['Happy', 'Joyous'],
+    angry: ['Angry', 'Determined', 'Shouting'],
+    sad: ['Sad', 'Crying', 'Worried'],
+    surprised: ['Surprised', 'Shouting'],
+};
+
+/**
  * PMD-style scripted dialogue box (doc 03 §1 boss interactions, reusable
- * for story quests). Blocks until the last line is advanced.
+ * for story quests). Blocks until the last line is advanced. Speaker
+ * portraits render top-right of the box, PMD-style.
  */
 @Component({
     selector: 'app-story-text-dialog',
@@ -23,7 +59,23 @@ export interface StoryTextData {
             (click)="advance()"
             (keydown.enter)="advance()"
             (keydown.space)="advance()">
-            <p class="story-line">{{ currentLine() }}</p>
+            @if (portraitUrl(); as url) {
+                <div class="portrait-frame" aria-hidden="true">
+                    <img class="portrait" [src]="url" [alt]="''" />
+                    @if (speakerName(); as name) {
+                        <span class="speaker-name">{{ name }}</span>
+                    }
+                </div>
+            }
+            <p class="story-line">
+                @for (part of parts(); track $index) {
+                    @if (part.item) {
+                        <span class="item-text">{{ part.text }}</span>
+                    } @else {
+                        <span>{{ part.text }}</span>
+                    }
+                }
+            </p>
             <span class="advance-hint" aria-hidden="true">▼</span>
         </div>
     `,
@@ -48,9 +100,43 @@ export interface StoryTextData {
                 image-rendering: pixelated;
             }
 
+            .portrait-frame {
+                position: absolute;
+                right: 8px;
+                top: -96px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+            }
+
+            .portrait {
+                width: 80px;
+                height: 80px;
+                image-rendering: pixelated;
+                border: 3px solid #f8f8f8;
+                border-radius: 6px;
+                background: rgba(16, 24, 48, 0.95);
+            }
+
+            .speaker-name {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                background: rgba(16, 24, 48, 0.95);
+                border: 2px solid #f8f8f8;
+                border-radius: 4px;
+                padding: 1px 6px;
+                white-space: nowrap;
+            }
+
             .story-line {
                 margin: 0;
                 line-height: 1.5;
+                min-height: 1.5em;
+            }
+
+            .item-text {
+                color: #ffd76a;
+                text-shadow: 0 0 6px rgba(255, 200, 60, 0.55);
             }
 
             .advance-hint {
@@ -75,9 +161,36 @@ export interface StoryTextData {
 export class StoryTextDialogComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
+    private readonly portraits = inject(PortraitLoaderService);
 
     private readonly index = signal(0);
-    protected readonly currentLine = signal(this.data.lines[0] ?? '');
+    protected readonly portraitUrl = signal<string | null>(null);
+
+    private readonly currentLine = computed<StoryLine>(() => {
+        const raw = this.data.lines[this.index()] ?? '';
+        return typeof raw === 'string' ? { text: raw } : raw;
+    });
+
+    protected readonly speakerName = computed(() => this.currentLine().speaker?.name ?? null);
+
+    /** `[item]...[/item]` segments rendered in the special-item color. */
+    protected readonly parts = computed(() => {
+        const text = this.currentLine().text;
+        const parts: { text: string; item: boolean }[] = [];
+        const re = /\[item\](.*?)\[\/item\]/g;
+        let last = 0;
+        for (let m = re.exec(text); m; m = re.exec(text)) {
+            if (m.index > last) parts.push({ text: text.slice(last, m.index), item: false });
+            parts.push({ text: m[1], item: true });
+            last = m.index + m[0].length;
+        }
+        if (last < text.length) parts.push({ text: text.slice(last), item: false });
+        return parts.length ? parts : [{ text, item: false }];
+    });
+
+    constructor() {
+        void this.loadPortrait();
+    }
 
     @HostListener('document:keydown.enter')
     @HostListener('document:keydown.space')
@@ -92,6 +205,45 @@ export class StoryTextDialogComponent {
             return;
         }
         this.index.set(next);
-        this.currentLine.set(this.data.lines[next]);
+        void this.loadPortrait();
+    }
+
+    private async loadPortrait(): Promise<void> {
+        const speaker = this.currentLine().speaker;
+        if (!speaker) {
+            this.portraitUrl.set(null);
+            return;
+        }
+        const shownIndex = this.index();
+        const id = String(speaker.dexNo).padStart(4, '0');
+        try {
+            const { variant } = await this.portraits.getTraitsForVariant(id);
+            if (!variant) {
+                if (this.index() === shownIndex) this.portraitUrl.set(null);
+                return;
+            }
+            const trait = this.resolveTrait(speaker.emotion, variant.traits);
+            await this.portraits.preloadTraits(id, variant, [trait]);
+            // Ignore stale loads if the user already advanced past this line
+            if (this.index() === shownIndex) {
+                this.portraitUrl.set(this.portraits.buildImageUrl(id, variant, trait));
+            }
+        } catch {
+            if (this.index() === shownIndex) this.portraitUrl.set(null);
+        }
+    }
+
+    private resolveTrait(requested: string | undefined, traits: string[]): string {
+        if (traits.length === 0) return 'Normal';
+        const find = (name: string) => traits.find(t => t.toLowerCase() === name.toLowerCase());
+        if (requested) {
+            const exact = find(requested);
+            if (exact) return exact;
+            for (const alias of EMOTION_ALIASES[requested.toLowerCase()] ?? []) {
+                const hit = find(alias);
+                if (hit) return hit;
+            }
+        }
+        return find('Normal') ?? traits[0];
     }
 }

@@ -70,7 +70,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
     wireEntityGrid(entityGrid: EntityGrid): void {
         this.player.tileOccupiedCheck = (x, y) => {
             const entity = entityGrid.getAt({ x, y });
-            return !!entity && entity.id !== this.id;
+            // Allies don't block: stepping onto one swaps places (PMD rule);
+            // the turn engine performs the swap when it commits the move
+            return !!entity && entity.id !== this.id && !entity.isAlly;
         };
     }
 

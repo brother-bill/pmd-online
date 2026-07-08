@@ -24,7 +24,24 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 <div class="bar-fill belly" [style.width.%]="store.bellyPercent()"></div>
                 <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
             </div>
-            @if (store.currentWeather(); as weather) {
+            @for (ally of store.allyEntities(); track ally.id) {
+            <div class="ally-row">
+                <span class="ally-name">{{ ally.speciesName }}</span>
+                <div
+                    class="hp-bar ally-hp"
+                    role="img"
+                    [attr.aria-label]="
+                        ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'
+                    ">
+                    <div
+                        class="bar-fill hp"
+                        [class.yellow]="allyHpPercent(ally) <= 50 && allyHpPercent(ally) > 25"
+                        [class.red]="allyHpPercent(ally) <= 25"
+                        [style.width.%]="allyHpPercent(ally)"></div>
+                    <span class="bar-text">{{ ally.stats.hp }} / {{ ally.stats.maxHp }}</span>
+                </div>
+            </div>
+            } @if (store.currentWeather(); as weather) {
             <div class="weather-label">{{ weather }}</div>
             } @if (playerStatuses().length > 0) {
             <div class="status-effects">
@@ -112,6 +129,33 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
             }
 
+            .ally-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 4px;
+            }
+
+            .ally-name {
+                flex: 0 0 auto;
+                max-width: 45%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.9;
+            }
+
+            .ally-row .hp-bar {
+                flex: 1 1 auto;
+                margin-bottom: 0;
+                height: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .ally-row .bar-text {
+                line-height: calc(10px * var(--ui-font-scale, 1));
+            }
+
             .weather-label {
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: #80d8ff;
@@ -148,6 +192,11 @@ export class DungeonStatusPanelComponent {
     });
 
     protected readonly playerStatuses = computed(() => this.player()?.statuses ?? []);
+
+    protected allyHpPercent(ally: { stats: { hp: number; maxHp: number } }): number {
+        if (!ally.stats.maxHp) return 0;
+        return Math.round((ally.stats.hp / ally.stats.maxHp) * 100);
+    }
 
     protected statusGlyph(type: StatusType): string {
         return STATUS_META[type].glyph;
