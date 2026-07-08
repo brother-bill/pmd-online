@@ -125,6 +125,21 @@ export class TestApiService {
                 return player ? engine.applyStatusToEntity(player, status) : false;
             },
 
+            /**
+             * Trigger the stairs floor advance without walking to the tile —
+             * emits the same FLOOR_ADVANCED the tile handler fires, so the
+             * scene's teardown → rebuild → re-init path runs for real.
+             * (EventBus is dynamically imported: it pulls Phaser in, which
+             * would break jsdom unit suites if imported statically here.)
+             */
+            advanceFloor: async () => {
+                const { EventBus } = await import('../../../shared/events/event-bus');
+                const { AppEvents } = await import('../../../shared/events/event-types');
+                EventBus.emit(AppEvents.FLOOR_ADVANCED, {
+                    floor: this.store.floorNumber() + 1,
+                });
+            },
+
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
 

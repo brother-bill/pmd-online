@@ -14,6 +14,15 @@ export class DialogService {
         component: ComponentType<T>,
         config?: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet>,
     ): DialogRef<T> {
-        return this.dialog.open(component, config);
+        // Every game dialog pane zooms with the canvas via --ui-dialog-zoom
+        // (see base-ui-overlay + .pmd-dialog-pane in styles.scss).
+        const mergedConfig: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet> = {
+            ...config,
+            panelClass: [
+                'pmd-dialog-pane',
+                ...(config?.panelClass ? [config.panelClass].flat() : []),
+            ],
+        };
+        return this.dialog.open(component, mergedConfig);
     }
 }

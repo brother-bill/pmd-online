@@ -20,6 +20,9 @@
     height: 1080px;
     transform-origin: top left;
     transform: scale(var(--ui-scale, 1));
-    /* Define a default font multiplier (1 means no change) */
+    /* Design-space font multiplier: children author px values as if on a
+       1920x1080 canvas and multiply them by this constant. Screen-space UI
+       (CDK dialog panes) gets the equivalent magnification via
+       --ui-dialog-zoom (= 3 * --ui-scale) instead — see styles.scss. */
     --ui-font-scale: 3;
 }

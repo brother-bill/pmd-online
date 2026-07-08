@@ -960,7 +960,9 @@ export class DungeonScene extends BaseScene {
         this.clearStairsVote();
         this.floorSync.stopFloor();
         this.destroyGhosts();
-        this.turnEngine?.stop();
+        // halt, not stop: floor advances must keep the store's dungeonActive
+        // true or the next engine's run() loop exits before unlocking input
+        this.turnEngine?.halt();
         this.turnEngine = undefined;
         this.testApi.registerTurnEngine(undefined);
         this.playerAdapter?.destroy();
@@ -2198,6 +2200,8 @@ export class DungeonScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.cleanupTurnSystem();
+        // cleanupTurnSystem only halts the loop; leaving the scene ends the run
+        this.dungeonTurnStore.endDungeon();
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();

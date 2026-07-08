@@ -34,6 +34,18 @@
     --color-on-surface: #00ff00;
 }
 
+// Screen-space game UI. CDK dialogs render in the body-level overlay
+// container, outside .overlay-wrapper's transform, so they scale via zoom
+// instead: 3x the canvas scale, matching the wrapper's effective
+// magnification (--ui-scale transform x local --ui-font-scale: 3).
+// base-ui-overlay.component.ts keeps --ui-dialog-zoom on :root in sync with
+// the canvas size. Caveat: zoom multiplies vh/vw lengths too, so
+// viewport-relative caps inside a pane must multiply by
+// --ui-dialog-zoom-inv to stay relative to the real viewport.
+.pmd-dialog-pane {
+    zoom: var(--ui-dialog-zoom, 3);
+}
+
 html,
 body {
     height: 100%;

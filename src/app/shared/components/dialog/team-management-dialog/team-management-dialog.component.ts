@@ -118,7 +118,7 @@ import { getItemDef } from '../../../config/item-registry';
         `
             .panel {
                 width: 480px;
-                max-height: 70vh;
+                max-height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);

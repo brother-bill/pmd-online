@@ -380,10 +380,10 @@ interface PokemonDisplay {
                 background: #2a2438;
                 border-radius: 8px;
                 color: #ffffff;
-                width: 80vw;
-                max-width: 90vw;
-                height: 80vh;
-                max-height: 90vh;
+                width: calc(80vw * var(--ui-dialog-zoom-inv, 0.3333));
+                max-width: calc(90vw * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(80vh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(90vh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 resize: both; /* shows the bottom-right grip */
                 overflow: auto; /* required for resize to appear */

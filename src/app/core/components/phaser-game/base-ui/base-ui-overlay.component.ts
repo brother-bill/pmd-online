@@ -43,19 +43,18 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
                 const scaleY = containerHeight / 1080;
                 // To ensure the overlay never overflows, choose the smaller factor.
                 const scale = Math.min(scaleX, scaleY);
-                console.info('Container:', containerWidth, containerHeight, 'Scale:', scale);
-                (this.elementRef.nativeElement as HTMLElement).style.setProperty(
-                    '--ui-scale',
-                    scale.toString(),
-                );
-
-                // For example, if the overall scale is above 1 (large screen),
-                // apply an extra multiplier to fonts. Adjust the factor as needed.
-                const fontMultiplier = scale > 1 ? scale : scale;
-                (this.elementRef.nativeElement as HTMLElement).style.setProperty(
-                    '--ui-font-scale',
-                    fontMultiplier.toString(),
-                );
+                // Set on :root so screen-space UI (CDK dialogs portaled to the
+                // body-level overlay container) can scale too, not just this
+                // overlay's descendants.
+                const root = document.documentElement;
+                root.style.setProperty('--ui-scale', scale.toString());
+                // CDK dialog panes zoom by 3x the canvas scale — the same
+                // effective magnification as .overlay-wrapper (transform:
+                // scale(--ui-scale) with its local --ui-font-scale: 3).
+                root.style.setProperty('--ui-dialog-zoom', (scale * 3).toString());
+                // Inside a zoomed pane vh/vw are multiplied by the zoom factor;
+                // viewport-relative caps multiply by this to undo that.
+                root.style.setProperty('--ui-dialog-zoom-inv', (1 / (scale * 3)).toString());
             }
         });
         this.resizeObserver.observe(this.elementRef.nativeElement);
@@ -67,5 +66,9 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
         if (this.resizeObserver) {
             this.resizeObserver.disconnect();
         }
+        const root = document.documentElement;
+        root.style.removeProperty('--ui-scale');
+        root.style.removeProperty('--ui-dialog-zoom');
+        root.style.removeProperty('--ui-dialog-zoom-inv');
     }
 }
