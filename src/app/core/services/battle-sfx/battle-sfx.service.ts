@@ -1,0 +1,99 @@
+import { Injectable, inject } from '@angular/core';
+import Phaser from 'phaser';
+import { AssetService } from '../asset.service';
+import { SceneService } from '../scene/scene.service';
+
+/**
+ * One-shot battle sound effects from the CDN's PMDODump rip
+ * (`sound/battle/DUN_<Move_Name>.ogg`, 759 files — original names kept to
+ * preserve the move mapping).
+ *
+ * SFX are Phaser-scene-scoped on purpose (unlike MusicService): a stray
+ * move sound has no business outliving the dungeon scene. Files load on
+ * demand; a move without its own file falls back to the generic
+ * `DUN_Attack`, and known-missing keys are negative-cached so each 404 is
+ * paid once.
+ */
+@Injectable({ providedIn: 'root' })
+export class BattleSfxService {
+    private readonly assets = inject(AssetService);
+    private readonly sceneService = inject(SceneService);
+
+    private readonly missing = new Set<string>();
+    private readonly loading = new Map<string, Promise<boolean>>();
+
+    private static readonly VOLUME = 0.12;
+    private static readonly FALLBACK = 'DUN_Attack';
+
+    /** Play the SFX for a move by display name (e.g. "Aqua Tail"). */
+    playMove(moveName: string): void {
+        void this.playKey(this.moveKey(moveName), BattleSfxService.FALLBACK);
+    }
+
+    playMiss(): void {
+        void this.playKey('DUN_Miss');
+    }
+
+    /** effectiveness > 1 super, < 1 not-very, 0 immune, 1/undefined neutral. */
+    playHit(effectiveness?: number): void {
+        let key = 'DUN_Hit_Neutral';
+        if (effectiveness === 0) key = 'DUN_Hit_Immune';
+        else if (effectiveness !== undefined && effectiveness > 1) key = 'DUN_Hit_Super_Effective';
+        else if (effectiveness !== undefined && effectiveness < 1) key = 'DUN_Hit_NVE';
+        void this.playKey(key, 'DUN_Hit_Neutral');
+    }
+
+    /** Play any raw `sound/battle` key (e.g. "EVT_Roar", "DUN_Transform"). */
+    async play(key: string, opts?: { volume?: number }): Promise<void> {
+        await this.playKey(key, undefined, opts?.volume);
+    }
+
+    private moveKey(moveName: string): string {
+        const slug = moveName
+            .replace(/[^A-Za-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+        return `DUN_${slug}`;
+    }
+
+    private async playKey(key: string, fallback?: string, volume?: number): Promise<void> {
+        const scene = this.sceneService.getCurrentScene();
+        if (!scene || !scene.sys?.isActive()) return;
+
+        const resolved = this.missing.has(key) && fallback ? fallback : key;
+        const ok = await this.ensureLoaded(scene, resolved);
+        if (!ok) {
+            if (fallback && resolved !== fallback) {
+                void this.playKey(fallback, undefined, volume);
+            }
+            return;
+        }
+        // The scene may have changed while the file loaded
+        const live = this.sceneService.getCurrentScene();
+        if (live?.cache.audio.exists(resolved)) {
+            live.sound.play(resolved, { volume: volume ?? BattleSfxService.VOLUME });
+        }
+    }
+
+    private ensureLoaded(scene: Phaser.Scene, key: string): Promise<boolean> {
+        if (this.missing.has(key)) return Promise.resolve(false);
+        if (scene.cache.audio.exists(key)) return Promise.resolve(true);
+
+        const inFlight = this.loading.get(key);
+        if (inFlight) return inFlight;
+
+        const promise = new Promise<boolean>(resolve => {
+            scene.load.audio(key, this.assets.getAssetUrl(`sound/battle/${key}.ogg`));
+            const done = () => {
+                this.loading.delete(key);
+                const exists = scene.cache.audio.exists(key);
+                if (!exists) this.missing.add(key);
+                resolve(exists);
+            };
+            scene.load.once(Phaser.Loader.Events.COMPLETE, done);
+            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, done);
+            scene.load.start();
+        });
+        this.loading.set(key, promise);
+        return promise;
+    }
+}

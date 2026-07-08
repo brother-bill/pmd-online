@@ -1,0 +1,169 @@
+import { Injectable, inject } from '@angular/core';
+import { AssetService } from '../asset.service';
+
+/**
+ * Streaming background-music player for the R2 CDN soundtrack
+ * (`sound/<game>/<track>.mp3`, see docs/asset-cdn.md).
+ *
+ * Deliberately NOT Phaser-based: Phaser sounds are scene-scoped and
+ * `BaseScene.cleanupScene()` calls `sound.stopAll()` on every scene
+ * transition, which would kill dungeon BGM on each hub↔dungeon switch.
+ * A single HTMLAudioElement owned by this root service survives scene
+ * and floor transitions, streams instead of preloading multi-MB mp3s,
+ * and loops natively.
+ *
+ * Autoplay: browsers block play() before the first user gesture. When
+ * that happens the requested track is parked and retried on the next
+ * pointer/keydown, so "start BGM on scene create" is always safe to call.
+ */
+@Injectable({ providedIn: 'root' })
+export class MusicService {
+    private readonly assets = inject(AssetService);
+
+    private audio: HTMLAudioElement | null = null;
+    private fadeTimer: ReturnType<typeof setInterval> | null = null;
+    private currentTrack: string | null = null;
+    /** Track blocked by the autoplay policy, replayed on first gesture. */
+    private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
+    private gestureHooked = false;
+    private volume = 0.25;
+
+    /** Currently playing (or autoplay-pending) track path, e.g. `explorers_of_sky/1-19-boss-battle`. */
+    current(): string | null {
+        return this.currentTrack;
+    }
+
+    setVolume(volume: number): void {
+        this.volume = Math.min(1, Math.max(0, volume));
+        if (this.audio && !this.fadeTimer) this.audio.volume = this.volume;
+    }
+
+    /**
+     * Play a track, replacing whatever is playing. `track` is the manifest
+     * path without extension (`<game>/<file-slug>`) or with `.mp3`.
+     * Re-playing the already-playing track is a no-op.
+     */
+    play(track: string, opts: PlayOptions = {}): void {
+        if (this.currentTrack === track && this.audio && !this.audio.paused) return;
+        this.currentTrack = track;
+        this.stopFade();
+
+        const previous = this.audio;
+        const fadeOutMs = opts.crossfadeMs ?? 0;
+        if (previous) {
+            if (fadeOutMs > 0) this.fadeOutAndStop(previous, fadeOutMs);
+            else this.silence(previous);
+        }
+
+        const el = new Audio(this.trackUrl(track));
+        el.loop = opts.loop ?? true;
+        el.volume = opts.fadeInMs ? 0 : this.volume;
+        el.crossOrigin = 'anonymous';
+        this.audio = el;
+
+        void el.play().then(
+            () => {
+                this.pendingGestureTrack = null;
+                if (opts.fadeInMs) this.fadeTo(el, this.volume, opts.fadeInMs);
+            },
+            () => {
+                // Autoplay policy — retry on the first user gesture
+                this.pendingGestureTrack = { track, opts };
+                this.hookGestureRetry();
+            },
+        );
+    }
+
+    /** Fade the current track out and stop. Resolves when silent. */
+    stop(fadeOutMs = 0): Promise<void> {
+        this.currentTrack = null;
+        this.pendingGestureTrack = null;
+        const el = this.audio;
+        this.audio = null;
+        if (!el) return Promise.resolve();
+        if (fadeOutMs <= 0) {
+            this.silence(el);
+            return Promise.resolve();
+        }
+        return this.fadeOutAndStop(el, fadeOutMs);
+    }
+
+    /** Convenience: fade out the current track, then start the next one. */
+    async crossfadeTo(track: string, fadeMs = 600): Promise<void> {
+        if (this.currentTrack === track) return;
+        await this.stop(fadeMs);
+        this.play(track, { fadeInMs: fadeMs });
+    }
+
+    private trackUrl(track: string): string {
+        const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
+        return this.assets.getAssetUrl(`sound/${file}`);
+    }
+
+    private silence(el: HTMLAudioElement): void {
+        el.pause();
+        el.src = '';
+    }
+
+    private fadeOutAndStop(el: HTMLAudioElement, ms: number): Promise<void> {
+        return new Promise(resolve => {
+            const startVolume = el.volume;
+            const steps = Math.max(1, Math.round(ms / 50));
+            let step = 0;
+            const timer = setInterval(() => {
+                step++;
+                el.volume = Math.max(0, startVolume * (1 - step / steps));
+                if (step >= steps) {
+                    clearInterval(timer);
+                    this.silence(el);
+                    resolve();
+                }
+            }, 50);
+        });
+    }
+
+    /** Fade the ACTIVE element toward a target volume (fade-in / duck). */
+    private fadeTo(el: HTMLAudioElement, target: number, ms: number): void {
+        this.stopFade();
+        const startVolume = el.volume;
+        const steps = Math.max(1, Math.round(ms / 50));
+        let step = 0;
+        this.fadeTimer = setInterval(() => {
+            step++;
+            el.volume = startVolume + (target - startVolume) * Math.min(1, step / steps);
+            if (step >= steps) this.stopFade();
+        }, 50);
+    }
+
+    private stopFade(): void {
+        if (this.fadeTimer) {
+            clearInterval(this.fadeTimer);
+            this.fadeTimer = null;
+        }
+    }
+
+    private hookGestureRetry(): void {
+        if (this.gestureHooked) return;
+        this.gestureHooked = true;
+        const retry = () => {
+            this.gestureHooked = false;
+            const pending = this.pendingGestureTrack;
+            this.pendingGestureTrack = null;
+            // Only replay if nothing newer superseded the parked track
+            if (pending && this.currentTrack === pending.track) {
+                this.currentTrack = null; // force play() through the no-op guard
+                this.play(pending.track, pending.opts);
+            }
+        };
+        window.addEventListener('pointerdown', retry, { once: true });
+        window.addEventListener('keydown', retry, { once: true });
+    }
+}
+
+export interface PlayOptions {
+    /** Default true — dungeon/hub BGM loops. */
+    loop?: boolean;
+    fadeInMs?: number;
+    /** Fade-out applied to the PREVIOUS track when replacing it. */
+    crossfadeMs?: number;
+}

@@ -176,7 +176,7 @@ export class EnemyAI {
         // Allies with nothing to fight stay with the leader (PMD follow)
         if (entity.isAlly) {
             const leader = context.getEntitiesById?.('player');
-            if (leader && this.chebyshevDist(entity.position, leader.position) > 1) {
+            if (leader && !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)) {
                 return this.pursueTarget(entity, leader.position, context, isWalkable);
             }
             return { type: 'wait' };
@@ -184,6 +184,23 @@ export class EnemyAI {
 
         // No target — wander (corridor-aware)
         return this.wander(entity, context, isWalkable);
+    }
+
+    /**
+     * Adjacency that respects the corner-cutting rule: a diagonal neighbor
+     * only counts when the step between the tiles is actually traversable
+     * (both shared cardinals walkable). Without this, a follower that ends
+     * up diagonally across a corridor corner "waits" while visually a full
+     * tile behind, leaving a gap until the leader moves again.
+     */
+    private static isEffectivelyAdjacent(
+        a: GridPosition,
+        b: GridPosition,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): boolean {
+        if (this.chebyshevDist(a, b) > 1) return false;
+        if (a.x === b.x || a.y === b.y) return true;
+        return isWalkable({ x: a.x, y: b.y }) && isWalkable({ x: b.x, y: a.y });
     }
 
     // ─── Room/Corridor Detection ───

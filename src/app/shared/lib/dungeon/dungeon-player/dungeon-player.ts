@@ -905,6 +905,42 @@ export class DungeonPlayer {
         return this.animationDriver?.getAttackHitDelayMs?.() ?? 0;
     }
 
+    /** Cutscene: face a direction without moving (idle pose). */
+    public face(direction: Direction8): void {
+        this.currentDirection = direction;
+        if (this.animationDriver) {
+            this.animationDriver.setIdle(direction);
+        }
+    }
+
+    /**
+     * Cutscene: tween-walk straight to a grid tile, bypassing the turn
+     * system entirely (no action callbacks fire). Caller is responsible
+     * for keeping `turnLocked` set and picking a clear path.
+     */
+    public async cinematicWalkTo(targetX: number, targetY: number, speedPxPerSec = 96): Promise<void> {
+        const worldX = (targetX + 0.5) * this.TILE_SIZE;
+        const worldY = (targetY + 0.5) * this.TILE_SIZE;
+        const dx = Math.sign(targetX - this.currentGridPosition.x);
+        const dy = Math.sign(targetY - this.currentGridPosition.y);
+        if (dx !== 0 || dy !== 0) this.updateDirection(dx, dy);
+        this.startWalkAnimation();
+
+        const dist = Math.hypot(worldX - this.sprite.x, worldY - this.sprite.y);
+        await new Promise<void>(resolve => {
+            this.scene.tweens.add({
+                targets: [this.sprite, this.shadow],
+                x: worldX,
+                y: worldY,
+                duration: Math.max(1, (dist / speedPxPerSec) * 1000),
+                ease: 'Linear',
+                onComplete: () => resolve(),
+            });
+        });
+        this.currentGridPosition = { x: targetX, y: targetY };
+        this.setIdleFrame();
+    }
+
     public async playSpeedUpAnim(): Promise<void> {
         const dir = this.currentDirection as Direction8;
         if (!this.animationDriver?.hasAnimation?.('Double', dir)) return;

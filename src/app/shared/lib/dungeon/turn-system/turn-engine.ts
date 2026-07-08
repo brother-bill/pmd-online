@@ -64,6 +64,14 @@ const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
     'up-left': { x: -1, y: -1 },
 };
 
+function offsetToDirection(dx: number, dy: number): Direction8 {
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
+    if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
+    return sx < 0 ? 'left' : 'right';
+}
+
 export class TurnEngine implements TurnEngineContext {
     private running = false;
     private enemies: DungeonEntity[] = [];
@@ -141,6 +149,13 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
     onWorldPhaseEnd?: () => Promise<void> | void;
+
+    /**
+     * Fires once when the last enemy of an annihilation-victory floor falls,
+     * BEFORE the clear is committed — boss outro cutscenes hook in here. The
+     * engine is already stopped while the hook runs.
+     */
+    onAnnihilationVictory?: () => Promise<void> | void;
 
     /** MP non-hosts skip local reinforcements — the host announces them (doc 10 §2). */
     suppressReinforcements = false;
@@ -264,9 +279,10 @@ export class TurnEngine implements TurnEngineContext {
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
-                // 1. Update grid position immediately (before animation)
+                // 1. Update grid position immediately (before animation);
+                //    stepping onto an ally trades places with them
                 const oldPos = { ...this.playerAdapter.position };
-                this.entityGrid.moveEntity(this.playerAdapter, oldPos, playerAction.targetPosition);
+                await this.commitPlayerMove(oldPos, playerAction.targetPosition);
 
                 // 2. Mark explored tiles at target position (avoid stale getter)
                 this.markTilesAroundPlayer(playerAction.targetPosition);
@@ -339,7 +355,7 @@ export class TurnEngine implements TurnEngineContext {
                             playerAction,
                             this,
                         );
-                        this.emitParticleForCombat(results);
+                        this.emitParticleForCombat(results, moveName);
                         await this.playDamageFlashes(results);
                         await this.handleDefeatedEntities(results, this.playerAdapter);
                     }
@@ -442,7 +458,7 @@ export class TurnEngine implements TurnEngineContext {
                 } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
                     this.ppTracker.deductPP(enemy.id, moveName);
                     const results = CombatResolver.resolve(enemy, action, this);
-                    this.emitParticleForCombat(results);
+                    this.emitParticleForCombat(results, moveName);
                     await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
                     this.checkWeatherMove(moveName);
@@ -475,6 +491,28 @@ export class TurnEngine implements TurnEngineContext {
 
             await this.yieldFrame();
         }
+    }
+
+    /**
+     * Commit the player's move in the grid. Stepping onto an ally trades
+     * places (PMD swap): the ally walks into the tile the leader vacated.
+     * Returns the ally's walk animation (already-resolved when no swap).
+     */
+    private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
+        const occupant = this.entityGrid.getAt(target);
+        if (occupant && occupant.isAlly && !occupant.isPlayer) {
+            this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            return occupant.executeAction(
+                {
+                    type: 'move',
+                    direction: offsetToDirection(oldPos.x - target.x, oldPos.y - target.y),
+                    targetPosition: oldPos,
+                },
+                this,
+            );
+        }
+        this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
+        return Promise.resolve();
     }
 
     /**
@@ -668,7 +706,7 @@ export class TurnEngine implements TurnEngineContext {
 
                 if (action.type === 'move' && action.targetPosition) {
                     const oldPos = { ...this.playerAdapter.position };
-                    this.entityGrid.moveEntity(this.playerAdapter, oldPos, action.targetPosition);
+                    movementPromises.push(this.commitPlayerMove(oldPos, action.targetPosition));
                     this.markTilesAroundPlayer(action.targetPosition);
 
                     const tileResult = this.tileHandler.checkTile(
@@ -868,7 +906,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             const results = CombatResolver.resolve(entity, action, this);
-            this.emitParticleForCombat(results);
+            this.emitParticleForCombat(results, action.moveName ?? entity.moves[0] ?? 'Tackle');
             await this.playDamageFlashes(results);
             await this.handleDefeatedEntities(results, entity);
             await animDone;
@@ -929,6 +967,26 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
 
+        // Party allies + escorts live only in the entity grid, not in
+        // this.enemies — without this loop the HUD never sees ally vitals
+        const snapshotted = new Set(snapshots.map(s => s.id));
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (snapshotted.has(ally.id) || ally.stats.hp <= 0) continue;
+            snapshots.push({
+                id: ally.id,
+                speciesName: ally.speciesName,
+                pokemonId: ally.pokemonId,
+                position: { ...ally.position },
+                direction: ally.direction,
+                stats: { ...ally.stats },
+                moves: [...ally.moves],
+                moveSlots: this.ppTracker.getMoveSlotsForEntity(ally.id),
+                isPlayer: false,
+                isAlly: true,
+                statuses: (ally.statuses ?? []).map(s => ({ ...s })),
+            });
+        }
+
         return snapshots;
     }
 
@@ -986,9 +1044,17 @@ export class TurnEngine implements TurnEngineContext {
         entity.destroy();
 
         if (this.annihilationVictory && this.running && this.enemies.length === 0) {
-            this.addMessage('Victory! The dungeon has been conquered!');
-            this.store.setEndReason('clear');
+            // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
+            const commitClear = () => {
+                this.addMessage('Victory! The dungeon has been conquered!');
+                this.store.setEndReason('clear');
+            };
+            if (this.onAnnihilationVictory) {
+                void Promise.resolve(this.onAnnihilationVictory()).then(commitClear);
+            } else {
+                commitClear();
+            }
         }
     }
 
@@ -1224,8 +1290,10 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    private emitParticleForCombat(results: CombatResult[]): void {
+    private emitParticleForCombat(results: CombatResult[], moveName?: string): void {
         const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
+
+        this.emitBattleSfx(results, moveName);
 
         for (const result of results) {
             if (!result.particleKey) continue;
@@ -1285,6 +1353,23 @@ export class TurnEngine implements TurnEngineContext {
                     break;
                 }
             }
+        }
+    }
+
+    /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */
+    private emitBattleSfx(results: CombatResult[], moveName?: string): void {
+        if (moveName) {
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName });
+        }
+        // One outcome cue per action: a landed damaging hit beats a whiff
+        const landed = results.find(r => r.hit && r.damage > 0);
+        if (landed) {
+            let effectiveness = 1;
+            if (landed.messages.some(m => m.includes('super effective'))) effectiveness = 1.4;
+            else if (landed.messages.some(m => m.includes('not very effective'))) effectiveness = 0.7;
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness });
+        } else if (results.some(r => !r.hit && r.targetPosition)) {
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'miss' });
         }
     }
 

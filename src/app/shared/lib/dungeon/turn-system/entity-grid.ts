@@ -28,6 +28,20 @@ export class EntityGrid {
         this.grid.set(posKey(to), entity);
     }
 
+    /**
+     * Trade two entities' tiles (PMD leader/ally swap). A moveEntity pair
+     * can't express this: each key gets overwritten by one entity and then
+     * deleted for the other, corrupting the grid.
+     */
+    swapEntities(a: DungeonEntity, b: DungeonEntity): void {
+        const posA = { x: a.position.x, y: a.position.y };
+        const posB = { x: b.position.x, y: b.position.y };
+        a.position = posB;
+        b.position = posA;
+        this.grid.set(posKey(posB), a);
+        this.grid.set(posKey(posA), b);
+    }
+
     getAllEnemies(): DungeonEntity[] {
         const enemies: DungeonEntity[] = [];
         for (const entity of this.entities.values()) {

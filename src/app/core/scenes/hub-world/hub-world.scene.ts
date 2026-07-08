@@ -19,10 +19,14 @@ import { PartyDialogComponent } from '../../../shared/components/dialog/party-di
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { MusicService } from '../../services/music/music.service';
+import { HUB_BGM } from '../../../shared/config/music-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
@@ -58,6 +62,7 @@ export class HubWorldScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly rescue = inject(RescueService);
+    private readonly musicService = inject(MusicService);
 
     /** Pokémon Square stations (doc 08) — positions are map-tunable. */
     private readonly stations: HubStation[] = [
@@ -73,6 +78,22 @@ export class HubWorldScene extends BaseScene {
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
     private dialogBusy = false;
+    /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
+    private hubGhosts = new Map<
+        string,
+        {
+            sprite: Phaser.GameObjects.Sprite;
+            shadow: Phaser.GameObjects.Sprite;
+            label: Phaser.GameObjects.Text;
+            driver: PMDAnimationDriver;
+            targetX: number;
+            targetY: number;
+            walking: boolean;
+            direction: Direction8;
+        }
+    >();
+    private hubGhostsLoading = new Set<string>();
+    private lastHubPresenceSync = 0;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -104,6 +125,10 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
+        // Hub theme loops for the whole square visit (crossfades from
+        // whatever the dungeon was playing)
+        this.musicService.play(HUB_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
 
         // A party member started a shared-seed run (doc 10 §2) — follow them
@@ -170,8 +195,146 @@ export class HubWorldScene extends BaseScene {
         this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
         this.events.on('update', () => this.updateStationPrompt());
 
+        // Party presence: broadcast our square position, mirror teammates
+        this.events.on('update', () => this.syncHubPresence());
+
         // A frozen run (mid-run refresh or posted SOS) resolves on hub entry
         void this.resolveFrozenRun();
+    }
+
+    /**
+     * Hub presence (doc 10 §2): broadcast our pixel position and mirror
+     * party members as walking ghosts. Ghost sprites lerp toward the last
+     * reported position every frame; the broadcast itself is throttled.
+     */
+    private syncHubPresence(): void {
+        if (!this.session.isActive()) {
+            if (this.hubGhosts.size > 0) this.destroyHubGhosts();
+            return;
+        }
+
+        for (const ghost of this.hubGhosts.values()) {
+            const dx = ghost.targetX - ghost.sprite.x;
+            const dy = ghost.targetY - ghost.sprite.y;
+            if (Math.hypot(dx, dy) > 1) {
+                ghost.sprite.x += dx * 0.15;
+                ghost.sprite.y += dy * 0.15;
+                ghost.shadow.setPosition(ghost.sprite.x, ghost.sprite.y);
+                ghost.label.setPosition(ghost.sprite.x, ghost.sprite.y - 26);
+                const dir = this.hubDirectionFrom(dx, dy);
+                if (!ghost.walking || dir !== ghost.direction) {
+                    ghost.driver.playWalk(dir);
+                    ghost.walking = true;
+                    ghost.direction = dir;
+                }
+            } else if (ghost.walking) {
+                ghost.driver.setIdle(ghost.direction);
+                ghost.walking = false;
+            }
+        }
+
+        const now = Date.now();
+        if (now - this.lastHubPresenceSync < 200) return;
+        this.lastHubPresenceSync = now;
+
+        const sprite = this.player?.sprite;
+        if (sprite) {
+            this.session.updateLocalStatus({
+                location: 'hub',
+                x: Math.round(sprite.x),
+                y: Math.round(sprite.y),
+            });
+        }
+        this.reconcileHubGhosts();
+    }
+
+    private reconcileHubGhosts(): void {
+        const inHub = this.session.peersInHub();
+        const present = new Set(inHub.map(p => p.peerId));
+
+        for (const [peerId, ghost] of this.hubGhosts) {
+            if (!present.has(peerId)) {
+                ghost.sprite.destroy();
+                ghost.shadow.destroy();
+                ghost.label.destroy();
+                this.hubGhosts.delete(peerId);
+            }
+        }
+
+        for (const peer of inHub) {
+            const existing = this.hubGhosts.get(peer.peerId);
+            if (existing) {
+                existing.targetX = peer.x;
+                existing.targetY = peer.y;
+                continue;
+            }
+            if (this.hubGhostsLoading.has(peer.peerId)) continue;
+            this.hubGhostsLoading.add(peer.peerId);
+            void this.spawnHubGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
+        }
+    }
+
+    private async spawnHubGhost(
+        peerId: string,
+        species: string,
+        name: string,
+        x: number,
+        y: number,
+    ): Promise<void> {
+        try {
+            const spriteInfo = getPMDSpriteInfo(species);
+            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species);
+            if (!manager || this.hubGhosts.has(peerId)) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            // Slightly translucent so teammates read as remote, not local
+            sprites.sprite.setAlpha(0.85).setDepth(40);
+            sprites.shadow.setAlpha(0.4);
+            const label = this.add
+                .text(x, y - 26, name, {
+                    fontSize: '10px',
+                    color: '#80d8ff',
+                    backgroundColor: '#000000aa',
+                    padding: { x: 4, y: 2 },
+                    resolution: 4,
+                })
+                .setOrigin(0.5, 1)
+                .setDepth(60);
+            this.hubGhosts.set(peerId, {
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                label,
+                driver,
+                targetX: x,
+                targetY: y,
+                walking: false,
+                direction: 'down',
+            });
+        } catch {
+            /* ghost sprite is flavor — presence still shows in the sidebar */
+        } finally {
+            this.hubGhostsLoading.delete(peerId);
+        }
+    }
+
+    private hubDirectionFrom(dx: number, dy: number): Direction8 {
+        const sx = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
+        const sy = Math.abs(dy) > 4 ? Math.sign(dy) : 0;
+        if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
+        if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
+        return sx < 0 ? 'left' : sx > 0 ? 'right' : 'down';
+    }
+
+    private destroyHubGhosts(): void {
+        for (const ghost of this.hubGhosts.values()) {
+            ghost.sprite.destroy();
+            ghost.shadow.destroy();
+            ghost.label.destroy();
+        }
+        this.hubGhosts.clear();
+        this.hubGhostsLoading.clear();
     }
 
     /** PMD-styled yes/no; resolves the player's pick. */
@@ -578,6 +741,7 @@ export class HubWorldScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.session.onRunStart = undefined;
+        this.destroyHubGhosts();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
     }
