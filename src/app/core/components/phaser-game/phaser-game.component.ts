@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { OnInit } from '@angular/core';
-import { ChangeDetectionStrategy, Component, inject, isDevMode } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, isDevMode } from '@angular/core';
 import { BootScene } from '../../scenes';
 import { PreloaderScene } from '../../scenes';
 import { CommonModule } from '@angular/common';
@@ -14,6 +14,7 @@ import { MainMenuScene } from '../../scenes';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../services/asset.service';
+import { AudioSettingsService } from '../../services/audio-settings/audio-settings.service';
 
 @Component({
     selector: 'app-phaser-game',
@@ -29,6 +30,7 @@ export class PhaserGameComponent implements OnInit {
     private readonly translationService = inject(TranslationService);
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
+    private readonly audioSettings = inject(AudioSettingsService);
 
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     private config: Phaser.Types.Core.GameConfig = {
@@ -66,6 +68,13 @@ export class PhaserGameComponent implements OnInit {
     uiOverlayReady$: Observable<boolean>;
 
     constructor() {
+        // Every in-game one-shot routes through Phaser's global sound
+        // manager — the user's master × sfx gain scales them all here
+        effect(() => {
+            const gain = this.audioSettings.sfxGain();
+            if (this.game) this.game.sound.volume = gain;
+        });
+
         this.uiOverlayAssetLoaderService.loadFont();
         this.uiOverlayAssetLoaderService.loadBorderImage(
             this.assetService.getAssetUrl('ui/menu-border/MenuBorder-0.png'),
@@ -93,6 +102,9 @@ export class PhaserGameComponent implements OnInit {
         );
         this.config.scene = new BootScene(preloader, this.assetService);
         this.game = new Phaser.Game({ ...this.config });
+        // The effect above only re-fires on slider changes — apply the
+        // persisted gain to the freshly created game once here
+        this.game.sound.volume = this.audioSettings.sfxGain();
         // setTimeout(() => {
         //     this.game?.destroy(true);
         // }, 30000);

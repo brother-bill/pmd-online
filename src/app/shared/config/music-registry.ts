@@ -51,8 +51,8 @@ export function bgmForDungeon(def: DungeonDef): string {
     return DUNGEON_BGM_OVERRIDES[def.id] ?? THEME_BGM[def.themeTags[0]] ?? THEME_BGM.cave;
 }
 
-/** Tiny Woods boss cutscene score (doc 03 §1 scripted interaction). */
-export const BIDOOF_CUTSCENE_BGM = {
+/** Boss cutscene score, shared by every guardian (doc 03 §1). */
+export const BOSS_CUTSCENE_BGM = {
     /** Ominous empty boss room + post-battle confrontation. */
     depths: 'explorers_of_sky/1-6-in-the-depths-of-the-pit',
     /** Bidoof snaps — battle spool-up and the fight itself. */

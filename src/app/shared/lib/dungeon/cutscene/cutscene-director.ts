@@ -8,10 +8,20 @@ import Phaser from 'phaser';
  * stripe wipe draws in world space across `camera.worldView` (screen-space
  * objects would be rescaled by the canvas-follow zoom).
  */
+export interface CutsceneDirectorSfx {
+    /** Fired once per white flash (e.g. EVT_Battle_Flash). */
+    onFlash?: () => void;
+    /** Fired when a "!" emote pops (e.g. EVT_Emote_Exclaim_Surprised). */
+    onExclaim?: () => void;
+}
+
 export class CutsceneDirector {
     private stripes: Phaser.GameObjects.Rectangle[] = [];
 
-    constructor(private readonly scene: Phaser.Scene) {}
+    constructor(
+        private readonly scene: Phaser.Scene,
+        private readonly sfx: CutsceneDirectorSfx = {},
+    ) {}
 
     wait(ms: number): Promise<void> {
         return new Promise(resolve => this.scene.time.delayedCall(ms, resolve));
@@ -20,6 +30,7 @@ export class CutsceneDirector {
     /** One or more white screen flashes (PMD "something happened" beat). */
     async flashWhite(times = 1, durationMs = 180, gapMs = 160): Promise<void> {
         for (let i = 0; i < times; i++) {
+            this.sfx.onFlash?.();
             this.scene.cameras.main.flash(durationMs, 255, 255, 255, true);
             await this.wait(durationMs + (i < times - 1 ? gapMs : 0));
         }
@@ -93,6 +104,7 @@ export class CutsceneDirector {
         target: { x: number; y: number; displayHeight?: number },
         holdMs = 550,
     ): Promise<void> {
+        this.sfx.onExclaim?.();
         const y = target.y - (target.displayHeight ?? 24) * 0.9;
         const mark = this.scene.add
             .text(target.x, y, '!', {

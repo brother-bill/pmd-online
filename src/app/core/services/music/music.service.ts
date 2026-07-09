@@ -1,5 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject } from '@angular/core';
 import { AssetService } from '../asset.service';
+import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 
 /**
  * Streaming background-music player for the R2 CDN soundtrack
@@ -19,6 +20,7 @@ import { AssetService } from '../asset.service';
 @Injectable({ providedIn: 'root' })
 export class MusicService {
     private readonly assets = inject(AssetService);
+    private readonly settings = inject(AudioSettingsService);
 
     private audio: HTMLAudioElement | null = null;
     private fadeTimer: ReturnType<typeof setInterval> | null = null;
@@ -26,16 +28,25 @@ export class MusicService {
     /** Track blocked by the autoplay policy, replayed on first gesture. */
     private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
     private gestureHooked = false;
-    private volume = 0.25;
+
+    /** Baseline BGM level before the user's master/music gains apply. */
+    private static readonly BASE_VOLUME = 0.35;
+
+    constructor() {
+        // Live-apply volume changes from the Audio settings sliders
+        effect(() => {
+            const volume = this.volume;
+            if (this.audio && !this.fadeTimer) this.audio.volume = volume;
+        });
+    }
+
+    private get volume(): number {
+        return MusicService.BASE_VOLUME * this.settings.musicGain();
+    }
 
     /** Currently playing (or autoplay-pending) track path, e.g. `explorers_of_sky/1-19-boss-battle`. */
     current(): string | null {
         return this.currentTrack;
-    }
-
-    setVolume(volume: number): void {
-        this.volume = Math.min(1, Math.max(0, volume));
-        if (this.audio && !this.fadeTimer) this.audio.volume = this.volume;
     }
 
     /**

@@ -181,7 +181,54 @@ export class EnemyEntity implements DungeonEntity {
         return this.animationDriver.getAttackHitDelayMs?.() ?? 0;
     }
 
+    /**
+     * Cutscene: tween-walk straight to a grid tile, bypassing AI/turn
+     * logic. Caller resyncs the entity grid afterwards (position index).
+     */
+    async cinematicWalkTo(target: GridPosition, speedPxPerSec = 96): Promise<void> {
+        if (!this.sprite?.scene) return;
+        const worldX = (target.x + 0.5) * TILE_SIZE;
+        const worldY = (target.y + 0.5) * TILE_SIZE;
+        const dx = Math.sign(target.x - this.position.x);
+        const dy = Math.sign(target.y - this.position.y);
+        if (dx !== 0 || dy !== 0) {
+            this.direction =
+                dy < 0
+                    ? dx < 0
+                        ? 'up-left'
+                        : dx > 0
+                          ? 'up-right'
+                          : 'up'
+                    : dy > 0
+                      ? dx < 0
+                          ? 'down-left'
+                          : dx > 0
+                            ? 'down-right'
+                            : 'down'
+                      : dx < 0
+                        ? 'left'
+                        : 'right';
+        }
+        this.animationDriver.playWalk(this.direction);
+        const dist = Math.hypot(worldX - this.sprite.x, worldY - this.sprite.y);
+        await new Promise<void>(resolve => {
+            this.scene.tweens.add({
+                targets: [this.sprite, this.shadow],
+                x: worldX,
+                y: worldY,
+                duration: Math.max(1, (dist / speedPxPerSec) * 1000),
+                ease: 'Linear',
+                onComplete: () => resolve(),
+            });
+        });
+        this.position = { ...target };
+        this.animationDriver.setIdle(this.direction);
+    }
+
     returnToIdle(): void {
+        // The entity can be destroyed mid-phase (faint cascade rebuild) —
+        // a destroyed sprite has no anims component
+        if (!this.sprite?.anims) return;
         // If a walk animation is playing, wait for it to finish its cycle
         // before transitioning to idle — prevents mid-frame snapping.
         if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim?.key.includes('_Walk_')) {
