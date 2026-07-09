@@ -54,8 +54,8 @@ import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { BOSS_BATTLE_BGM, bgmForDungeon } from '../../../shared/config/music-registry';
-import { playBidoofIntro, playBidoofOutro } from './tiny-woods-cutscene';
-import type { BidoofCutsceneContext, CutsceneActor } from './tiny-woods-cutscene';
+import { playBossIntro, playBossOutro } from './boss-cutscene';
+import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { environment } from '../../../../environments/environment';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
@@ -149,6 +149,14 @@ export class DungeonScene extends BaseScene {
     private bossArena?: BossArena;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
+    /**
+     * Intro (cutscene or classic) already shown for this boss-floor visit.
+     * Mid-fight rebuilds (leader-faint cascade → switchPokemon) must NOT
+     * replay it or respawn fresh bosses.
+     */
+    private bossIntroDone = false;
+    /** Live boss HP/positions captured across a mid-fight floor rebuild. */
+    private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
     /** Accepted missions targeting the active dungeon (doc 05). */
     private activeMissions: { doc: PmdMissionDoc; mission: Mission }[] = [];
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
@@ -549,9 +557,10 @@ export class DungeonScene extends BaseScene {
         if (runDef && !bossFloor) {
             this.musicService.play(bgmForDungeon(runDef), { crossfadeMs: 500 });
         }
-        // Full cinematic boss interaction (Tiny Woods; single-player only —
-        // the cutscene isn't floor-sync'd, MP parties get the classic intro)
-        const cinematicBoss = bossFloor && runDef?.id === 'tiny-woods' && !this.session.isActive();
+        // Full cinematic boss interaction (every dungeon guardian, same
+        // script with its own portrait/sprite). Single-player only — the
+        // cutscene isn't floor-sync'd, MP parties get the classic intro.
+        const cinematicBoss = bossFloor && !!runDef && !this.session.isActive();
 
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
@@ -621,14 +630,19 @@ export class DungeonScene extends BaseScene {
         if (bossFloor) {
             this.turnEngine.setAnnihilationVictory(true);
             if (cinematicBoss) {
+                this.turnEngine.onAnnihilationVictory = () => this.runBossOutroCinematic();
+            }
+            if (cinematicBoss && !this.bossIntroDone) {
                 // The swarm spawns at the END of the intro cutscene instead
                 this.enemies = [];
-                this.turnEngine.onAnnihilationVictory = () => this.runBossOutroCinematic();
             } else {
-                this.enemies = await this.spawnBosses();
+                // Fresh spawn, or a mid-fight rebuild (leader-faint cascade)
+                // restoring the surviving bosses' HP and positions
+                this.enemies = await this.spawnBosses(this.bossCarry ?? undefined);
                 // No reinforcements on a boss floor — spawner context not set
                 this.armBossScript(enemyPool, spawnOptions);
             }
+            this.bossCarry = null;
         } else {
             this.enemies = await EnemySpawner.spawnEnemies(
                 this,
@@ -803,14 +817,16 @@ export class DungeonScene extends BaseScene {
             this.fallenHinted.clear();
         }
 
-        // Boss floors open with the scripted interaction (doc 03 §1)
-        if (bossFloor) {
+        // Boss floors open with the scripted interaction (doc 03 §1) —
+        // exactly once per visit: mid-fight rebuilds skip straight to combat
+        if (bossFloor && !this.bossIntroDone) {
             if (cinematicBoss) {
                 await this.runBossIntroCinematic(enemyPool, spawnOptions);
             } else {
                 this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
                 await this.showBossIntro();
             }
+            this.bossIntroDone = true;
         }
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
@@ -1410,6 +1426,15 @@ export class DungeonScene extends BaseScene {
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
         if (midRun) this.captureCarryOver();
+
+        // Mid-boss-fight swap (leader faint cascade): carry the surviving
+        // bosses' HP/positions so the rebuild doesn't reset the fight
+        if (midRun && this.run.onBossFloor() && this.turnEngine) {
+            this.bossCarry = this.turnEngine
+                .getAllEnemies()
+                .filter(e => e.id.startsWith('boss-'))
+                .map(e => ({ id: e.id, position: { ...e.position }, hp: e.stats.hp }));
+        }
 
         // Clean up turn system before switching pokemon
         this.cleanupTurnSystem();
@@ -2086,6 +2111,8 @@ export class DungeonScene extends BaseScene {
 
         this.captureCarryOver();
         this.run.enterBossFloor();
+        this.bossIntroDone = false;
+        this.bossCarry = null;
         this.cleanupTurnSystem();
 
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
@@ -2123,8 +2150,14 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(spawn.x, spawn.y, false);
     }
 
-    /** Spawn the boss (or swarm) at the arena's north positions. */
-    private async spawnBosses(): Promise<EnemyEntity[]> {
+    /**
+     * Spawn the boss (or swarm) at the arena's north positions. A `carry`
+     * from a mid-fight rebuild restores surviving bosses (HP + position)
+     * and skips the already-defeated ones.
+     */
+    private async spawnBosses(
+        carry?: { id: string; position: GridPosition; hp: number }[],
+    ): Promise<EnemyEntity[]> {
         const def = this.run.dungeon();
         const arena = this.bossArena;
         if (!def || !arena || !this.entityGrid) return [];
@@ -2138,6 +2171,10 @@ export class DungeonScene extends BaseScene {
 
         const bosses: EnemyEntity[] = [];
         for (let i = 0; i < arena.bossSpawns.length; i++) {
+            // Rebuild path: a boss missing from the carry was already defeated
+            const carried = carry?.find(c => c.id === `boss-${i}`);
+            if (carry && !carried) continue;
+
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
@@ -2147,14 +2184,14 @@ export class DungeonScene extends BaseScene {
 
             const stats = createEntityStats(def.boss.species, level);
             stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
-            stats.hp = stats.maxHp;
+            stats.hp = carried ? Math.min(stats.maxHp, Math.max(1, carried.hp)) : stats.maxHp;
 
             const driver = new PMDAnimationDriver(this, manager);
             const boss = new EnemyEntity(
                 `boss-${i}`,
                 def.boss.species,
                 sprite.spriteId,
-                { ...arena.bossSpawns[i] },
+                carried ? { ...carried.position } : { ...arena.bossSpawns[i] },
                 this,
                 driver,
                 stats,
@@ -2250,16 +2287,20 @@ export class DungeonScene extends BaseScene {
         await firstValueFrom(ref.closed);
     }
 
-    // ─── Tiny Woods cinematic boss interaction (doc 03 §1, full variant) ───
+    // ─── Cinematic boss interaction (doc 03 §1, full variant) ───
 
-    /** Shared context handed to the tiny-woods cutscene script. */
-    private buildBidoofCutsceneCtx(): BidoofCutsceneContext | null {
+    /** Shared context handed to the boss cutscene script. */
+    private buildBossCutsceneCtx(): BossCutsceneContext | null {
+        const def = this.run.dungeon();
         const arena = this.bossArena;
         const player = this.player;
-        if (!arena || !player || arena.bossSpawns.length === 0) return null;
+        if (!def || !arena || !player || arena.bossSpawns.length === 0) return null;
 
-        const director = new CutsceneDirector(this);
-        const bidoofTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
+        const director = new CutsceneDirector(this, {
+            onFlash: () => void this.battleSfx.play('EVT_Battle_Flash'),
+            onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
+        });
+        const bossTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
         const walkInTarget = {
             x: arena.playerSpawn.x,
             y: Math.floor((arena.playerSpawn.y + arena.bossSpawns[0].y) / 2),
@@ -2270,6 +2311,7 @@ export class DungeonScene extends BaseScene {
             sfx: this.battleSfx,
             player,
             playerDexNo: this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1),
+            boss: { species: def.boss.species, dexNo: def.boss.dexNo },
             say: async lines => {
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                     StoryTextDialogComponent,
@@ -2277,12 +2319,30 @@ export class DungeonScene extends BaseScene {
                 );
                 await firstValueFrom(ref.closed);
             },
-            spawnLoneBidoof: pos => this.spawnCutsceneActor('Bidoof', pos),
+            spawnLoneBoss: pos => this.spawnCutsceneActor(def.boss.species, pos),
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             awardMoney: amount => void this.saveService.earnMoney(amount),
+            walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
-            bidoofTile,
+            bossTile,
         };
+    }
+
+    /** Cutscene: party allies fall in beside/behind the walk-in target. */
+    private async walkAlliesToFlank(center: GridPosition): Promise<void> {
+        const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
+        const flanks: GridPosition[] = [
+            { x: center.x - 1, y: center.y + 1 },
+            { x: center.x + 1, y: center.y + 1 },
+        ];
+        await Promise.all(
+            allies.slice(0, flanks.length).map(async (ally, i) => {
+                if (typeof ally.cinematicWalkTo !== 'function') return;
+                const from = { ...ally.position };
+                await ally.cinematicWalkTo(flanks[i], 72);
+                this.entityGrid?.moveEntity(ally, from, { ...ally.position });
+            }),
+        );
     }
 
     /**
@@ -2293,7 +2353,7 @@ export class DungeonScene extends BaseScene {
         enemyPool: PokemonConfig[],
         spawnOptions?: SpawnOptions,
     ): Promise<void> {
-        const ctx = this.buildBidoofCutsceneCtx();
+        const ctx = this.buildBossCutsceneCtx();
         if (!ctx || !this.turnEngine) {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
             this.enemies = await this.spawnBosses();
@@ -2304,7 +2364,7 @@ export class DungeonScene extends BaseScene {
 
         const gridFrom = { ...ctx.player.currentGridPosition };
         try {
-            await playBidoofIntro(ctx);
+            await playBossIntro(ctx);
         } finally {
             this.resyncPlayerGrid(gridFrom);
         }
@@ -2318,11 +2378,11 @@ export class DungeonScene extends BaseScene {
 
     /** Post-victory cutscene, run inside the engine's annihilation hook. */
     private async runBossOutroCinematic(): Promise<void> {
-        const ctx = this.buildBidoofCutsceneCtx();
+        const ctx = this.buildBossCutsceneCtx();
         if (!ctx) return;
         const gridFrom = { ...ctx.player.currentGridPosition };
         try {
-            await playBidoofOutro(ctx);
+            await playBossOutro(ctx);
         } catch (error) {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
@@ -2417,6 +2477,8 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.bossIntroDone = false;
+        this.bossCarry = null;
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();

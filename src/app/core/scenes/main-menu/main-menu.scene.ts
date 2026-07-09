@@ -11,6 +11,7 @@ import { AssetService } from '../../services/asset.service';
 import { SaveService } from '../../services/save/save.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -65,7 +66,8 @@ export class MainMenuScene extends BaseScene {
                         label: 'Audio',
                         description: 'Change volume, music, and sound effects.',
                         action: () => {
-                            console.info('Audio settings selected');
+                            this.playSfx('menuClick');
+                            this.dialogService.open(AudioSettingsDialogComponent);
                         },
                     },
                     {

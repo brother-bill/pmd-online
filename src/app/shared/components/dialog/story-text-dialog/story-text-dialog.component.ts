@@ -1,12 +1,14 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     HostListener,
     computed,
     inject,
     signal,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
@@ -76,7 +78,9 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                     }
                 }
             </p>
-            <span class="advance-hint" aria-hidden="true">▼</span>
+            @if (typingDone()) {
+                <span class="advance-hint" aria-hidden="true">▼</span>
+            }
         </div>
     `,
     styles: [
@@ -162,9 +166,15 @@ export class StoryTextDialogComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     private readonly portraits = inject(PortraitLoaderService);
+    private readonly soundFx = inject(LibSoundFxService);
 
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
+
+    /** Characters revealed so far by the typewriter (per line). */
+    private readonly typed = signal(0);
+    private typeTimer?: ReturnType<typeof setInterval>;
+    private static readonly CHAR_MS = 25;
 
     private readonly currentLine = computed<StoryLine>(() => {
         const raw = this.data.lines[this.index()] ?? '';
@@ -174,7 +184,7 @@ export class StoryTextDialogComponent {
     protected readonly speakerName = computed(() => this.currentLine().speaker?.name ?? null);
 
     /** `[item]...[/item]` segments rendered in the special-item color. */
-    protected readonly parts = computed(() => {
+    private readonly fullParts = computed(() => {
         const text = this.currentLine().text;
         const parts: { text: string; item: boolean }[] = [];
         const re = /\[item\](.*?)\[\/item\]/g;
@@ -188,8 +198,26 @@ export class StoryTextDialogComponent {
         return parts.length ? parts : [{ text, item: false }];
     });
 
+    private readonly totalChars = computed(() =>
+        this.fullParts().reduce((n, p) => n + p.text.length, 0),
+    );
+
+    protected readonly typingDone = computed(() => this.typed() >= this.totalChars());
+
+    /** The typewriter's currently visible slice of each segment. */
+    protected readonly parts = computed(() => {
+        let budget = this.typed();
+        return this.fullParts().map(p => {
+            const take = Math.max(0, Math.min(p.text.length, budget));
+            budget -= take;
+            return { text: p.text.slice(0, take), item: p.item };
+        });
+    });
+
     constructor() {
+        inject(DestroyRef).onDestroy(() => this.stopTyping());
         void this.loadPortrait();
+        this.startTyping();
     }
 
     @HostListener('document:keydown.enter')
@@ -199,6 +227,12 @@ export class StoryTextDialogComponent {
     }
 
     protected advance(): void {
+        // First interaction skips the typewriter; the next one advances
+        if (this.typed() < this.totalChars()) {
+            this.stopTyping();
+            this.typed.set(this.totalChars());
+            return;
+        }
         const next = this.index() + 1;
         if (next >= this.data.lines.length) {
             this.dialogRef.close();
@@ -206,6 +240,35 @@ export class StoryTextDialogComponent {
         }
         this.index.set(next);
         void this.loadPortrait();
+        this.startTyping();
+    }
+
+    /** PMD text crawl with the speak blip, mirroring the dungeon message log. */
+    private startTyping(): void {
+        this.stopTyping();
+        this.typed.set(0);
+        const flat = this.fullParts()
+            .map(p => p.text)
+            .join('');
+        this.typeTimer = setInterval(() => {
+            const at = this.typed();
+            if (at >= flat.length) {
+                this.stopTyping();
+                return;
+            }
+            const char = flat[at];
+            this.typed.set(at + 1);
+            if (char !== ' ' && char !== '.' && char !== ',' && char !== '!' && char !== '?') {
+                this.soundFx.play('textSpeak', { volume: 0.05 });
+            }
+        }, StoryTextDialogComponent.CHAR_MS);
+    }
+
+    private stopTyping(): void {
+        if (this.typeTimer) {
+            clearInterval(this.typeTimer);
+            this.typeTimer = undefined;
+        }
     }
 
     private async loadPortrait(): Promise<void> {
