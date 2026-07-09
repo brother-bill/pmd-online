@@ -258,7 +258,9 @@ export class StoryTextDialogComponent {
             }
             const char = flat[at];
             this.typed.set(at + 1);
-            if (char !== ' ' && char !== '.' && char !== ',' && char !== '!' && char !== '?') {
+            // Unlike the message log, '.' still blips — dramatic ellipsis
+            // lines ("......") must stay audible
+            if (char !== ' ' && char !== ',' && char !== '!' && char !== '?') {
                 this.soundFx.play('textSpeak', { volume: 0.05 });
             }
         }, StoryTextDialogComponent.CHAR_MS);

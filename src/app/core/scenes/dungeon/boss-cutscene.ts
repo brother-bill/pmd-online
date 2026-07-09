@@ -73,12 +73,12 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
     await director.wait(420);
     player.face('up');
 
-    // Whiteout… and the guardian is there
-    await director.fadeToWhite(700);
-    const lone = await ctx.spawnLoneBoss(ctx.bossTile);
-    await director.wait(2000);
+    // Whiteout… and the guardian is there (transition stinger leads the fade)
     void sfx.play('EVT_CH01_Transition');
-    await director.fadeFromWhite(700);
+    await director.fadeToWhite(500);
+    const lone = await ctx.spawnLoneBoss(ctx.bossTile);
+    await director.wait(1000);
+    await director.fadeFromWhite(500);
     await director.exclaim(player.sprite);
 
     await ctx.say([

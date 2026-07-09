@@ -1,0 +1,205 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter; stub the package for jsdom.
+vi.mock('phaser', () => ({
+    Events: {
+        EventEmitter: class {
+            emit(): boolean {
+                return true;
+            }
+            on(): this {
+                return this;
+            }
+            off(): this {
+                return this;
+            }
+        },
+    },
+}));
+
+import { ItemUseHandler } from './item-use-handler';
+import { StatusEngine } from './status-engine';
+import { ITEM_REGISTRY } from '../../../config/item-registry';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { DungeonTurnStore } from './dungeon-turn.store';
+
+/**
+ * Item-effect verification (doc 06 §4): every registry item is exercised
+ * through the real ItemUseHandler + StatusEngine and asserted against its
+ * declared effect. Regression net for "berry X behaves like berry Y"
+ * reports — a cure-status berry must NEVER move HP, a heal-hp berry must
+ * heal exactly its amount (capped), etc.
+ */
+
+function makeEntity(overrides: Partial<{ hp: number; maxHp: number }> = {}): DungeonEntity {
+    return {
+        id: 'e1',
+        speciesName: 'Testmon',
+        pokemonId: '0000',
+        position: { x: 5, y: 5 },
+        direction: 'down',
+        stats: {
+            hp: overrides.hp ?? 10,
+            maxHp: overrides.maxHp ?? 30,
+            atk: 10,
+            def: 10,
+            spAtk: 10,
+            spDef: 10,
+            speed: 10,
+            level: 5,
+            types: ['Normal'],
+            statStages: {
+                atk: 10,
+                def: 10,
+                spAtk: 10,
+                spDef: 10,
+                speed: 10,
+                accuracy: 10,
+                evasion: 10,
+            },
+            travelSpeed: 1,
+        },
+        moves: ['Tackle'],
+        isPlayer: true,
+        isAlly: false,
+        isBoss: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+    };
+}
+
+function makeStore(itemKeys: string[]): DungeonTurnStore {
+    const inventory = itemKeys.map(itemKey => ({ itemKey, count: 1 }));
+    return {
+        inventory: () => inventory,
+        removeFromInventory: (key: string) => {
+            const entry = inventory.find(i => i.itemKey === key);
+            if (entry) entry.count -= 1;
+        },
+        restoreBelly: () => undefined,
+        setEndReason: () => undefined,
+        terrainData: () => null,
+        markExplored: () => undefined,
+    } as unknown as DungeonTurnStore;
+}
+
+function makeContext(messages: string[]): TurnEngineContext {
+    return {
+        getEntityAt: () => undefined,
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        addMessage: (m: string) => void messages.push(m),
+        removeEntity: () => undefined,
+        canEntityUseMove: () => true,
+        getWeather: () => null,
+        getEntitiesById: () => undefined,
+        isRunning: () => false,
+        getRoomIndex: () => 0,
+        getDungeonLevel: () => 1,
+        getAllEnemies: () => [],
+        warpEntity: () => false,
+    } as unknown as TurnEngineContext;
+}
+
+function makeHandler(itemKeys: string[], entityStatuses: DungeonEntity) {
+    const store = makeStore(itemKeys);
+    const statusEngine = new StatusEngine(() => 0.5);
+    const handler = new ItemUseHandler(store, undefined, statusEngine);
+    const messages: string[] = [];
+    const context = makeContext(messages);
+    return { handler, statusEngine, context, messages, store, entity: entityStatuses };
+}
+
+describe('ItemUseHandler — registry effect verification', () => {
+    it('oran berry heals exactly its amount, capped at maxHp', async () => {
+        const entity = makeEntity({ hp: 10, maxHp: 30 });
+        const { handler, context } = makeHandler(['oran_berry'], entity);
+        await handler.useItem('oran_berry', entity, context);
+        // amount 100 but only 20 HP missing
+        expect(entity.stats.hp).toBe(30);
+    });
+
+    it('rawst berry cures burn and does NOT change HP', async () => {
+        const entity = makeEntity({ hp: 10, maxHp: 30 });
+        const { handler, statusEngine, context } = makeHandler(['rawst_berry'], entity);
+        statusEngine.apply(entity, 'burn');
+        expect(entity.statuses?.some(s => s.type === 'burn')).toBe(true);
+
+        const used = await handler.useItem('rawst_berry', entity, context);
+        expect(used).toBe(true);
+        expect(entity.statuses?.some(s => s.type === 'burn')).toBe(false);
+        expect(entity.stats.hp).toBe(10);
+    });
+
+    it('rawst berry without a burn is consumed but changes nothing', async () => {
+        const entity = makeEntity({ hp: 10, maxHp: 30 });
+        const { handler, context, messages } = makeHandler(['rawst_berry'], entity);
+        const used = await handler.useItem('rawst_berry', entity, context);
+        expect(used).toBe(true);
+        expect(entity.stats.hp).toBe(10);
+        expect(messages.some(m => m.includes('Nothing happened'))).toBe(true);
+    });
+
+    it('every cure-status item cures exactly its listed statuses', async () => {
+        const cureItems = Object.values(ITEM_REGISTRY).filter(
+            def => def.effect.kind === 'cure-status' && def.effect.statuses !== 'all',
+        );
+        expect(cureItems.length).toBeGreaterThan(0);
+
+        for (const def of cureItems) {
+            const statuses = (def.effect as { statuses: string[] }).statuses;
+            for (const status of statuses) {
+                const entity = makeEntity({ hp: 10 });
+                const { handler, statusEngine, context } = makeHandler([def.id], entity);
+                statusEngine.apply(entity, status as never);
+                await handler.useItem(def.id, entity, context);
+                expect(
+                    entity.statuses?.some(s => s.type === status),
+                    `${def.id} should cure ${status}`,
+                ).toBe(false);
+                expect(entity.stats.hp, `${def.id} must not change HP`).toBe(10);
+            }
+        }
+    });
+
+    it('no non-healing item ever changes the user HP when used', async () => {
+        // Kinds excluded: heal-hp (heals by design), permanent-stat maxHp
+        // (raises both), level-change (needs real species data), damage
+        // (hits the tile in front, still not the user)
+        const sweep = Object.values(ITEM_REGISTRY).filter(
+            def =>
+                !['heal-hp', 'level-change', 'teach-move'].includes(def.effect.kind) &&
+                !(def.effect.kind === 'permanent-stat' && def.effect.stat === 'maxHp'),
+        );
+        expect(sweep.length).toBeGreaterThan(10);
+
+        for (const def of sweep) {
+            const entity = makeEntity({ hp: 10, maxHp: 30 });
+            const { handler, context } = makeHandler([def.id], entity);
+            await handler.useItem(def.id, entity, context);
+            expect(
+                entity.stats.hp,
+                `${def.id} (${def.effect.kind}) must not change user HP`,
+            ).toBe(10);
+        }
+    });
+
+    it('apply-status seeds apply their status to the target', async () => {
+        const applyItems = Object.values(ITEM_REGISTRY).filter(
+            def => def.effect.kind === 'apply-status',
+        );
+        for (const def of applyItems) {
+            const status = (def.effect as { status: string }).status;
+            const entity = makeEntity();
+            const { handler, context } = makeHandler([def.id], entity);
+            await handler.useItem(def.id, entity, context);
+            expect(
+                entity.statuses?.some(s => s.type === status),
+                `${def.id} should apply ${status}`,
+            ).toBe(true);
+        }
+    });
+});

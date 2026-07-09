@@ -378,6 +378,15 @@ export class TurnEngine implements TurnEngineContext {
 
             // Ally phase
             this.store.setPhase('ally');
+            // Fallen allies leave the field first — covers death paths that
+            // bypass handleDefeatedEntities (status ticks, traps)
+            for (const ally of this.entityGrid.getAllAllies()) {
+                if (ally.stats.hp <= 0) {
+                    this.addMessage(`${ally.speciesName} fainted!`);
+                    if (ally.playFaint) await ally.playFaint();
+                    this.removeEntity(ally);
+                }
+            }
             const allies = this.entityGrid.getAllAllies();
             for (const ally of allies) {
                 if (!this.running) break;
@@ -890,6 +899,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private async processEntity(entity: DungeonEntity): Promise<void> {
+        // Never act while fainted (removal may still be pending this phase)
+        if (entity.stats.hp <= 0) return;
         if (!this.statusEngine.canAct(entity, m => this.addMessage(m))) {
             this.store.syncEntities(this.snapshotEntities());
             return;
@@ -1159,7 +1170,12 @@ export class TurnEngine implements TurnEngineContext {
 
     getEntitiesById(id: string): DungeonEntity | undefined {
         if (id === this.playerAdapter.id) return this.playerAdapter;
-        return this.enemies.find(e => e.id === id);
+        return (
+            this.enemies.find(e => e.id === id) ??
+            // Allies too — else a KO'd partner is never found by
+            // handleDefeatedEntities and haunts the floor as a ghost
+            this.entityGrid.getAllAllies().find(a => a.id === id)
+        );
     }
 
     private markTilesAroundPlayer(pos?: GridPosition): void {
