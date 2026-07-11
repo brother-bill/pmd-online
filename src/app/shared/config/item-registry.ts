@@ -163,10 +163,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     ].map(item => [item.id, item]),
 );
 
-/** Floor loot pool (dungeon pickups roll from this). */
+/**
+ * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
+ * item appears `max(1, shopWeight)` times, so staples (Apple, Oran Berry)
+ * roll far more often than rare orbs. A uniform pick over 30+ items made
+ * apples a ~3% event — whole runs went by without a food drop.
+ */
 export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.floorLoot)
-    .map(item => item.id);
+    .flatMap(item => Array<string>(Math.max(1, item.shopWeight)).fill(item.id));
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
