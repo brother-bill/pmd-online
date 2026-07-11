@@ -70,9 +70,12 @@ test.describe('expedition board (multi-run parking)', () => {
         await waitForDungeonLive(page);
         await restToHub(page);
 
-        // The board opens on hub entry with the parked run — keep it parked
+        // The board opens on hub entry with the parked run — keep it parked.
+        // 60s, not 15s: currentScene() flips at scene START, but the board
+        // only opens after the hub's CDN preload + create() finish — on a
+        // slow-CDN CI runner that gap alone has blown a 15s expect.
         const board = page.locator('app-expedition-board-dialog');
-        await expect(board).toBeVisible({ timeout: 15_000 });
+        await expect(board).toBeVisible({ timeout: 60_000 });
         await expect(board.getByText(/tiny woods/i)).toBeVisible();
         await board.getByRole('button', { name: /^later/i }).click();
 
@@ -91,8 +94,9 @@ test.describe('expedition board (multi-run parking)', () => {
         );
         await restToHub(page);
 
-        // Both expeditions wait on the board now
-        await expect(board).toBeVisible({ timeout: 15_000 });
+        // Both expeditions wait on the board now (60s: same CDN-bound hub
+        // re-entry as above)
+        await expect(board).toBeVisible({ timeout: 60_000 });
         await expect(board.getByText(/tiny woods/i)).toBeVisible();
         await expect(board.getByText(/pit of \d+ trials/i)).toBeVisible();
 
