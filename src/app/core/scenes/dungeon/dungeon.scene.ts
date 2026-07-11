@@ -30,6 +30,7 @@ import {
     EnemySpawner,
     TurnEngine,
     DungeonTurnStore,
+    DungeonPathfinder,
     EnemyEntity,
     createEntityStats,
     getDefaultMoveset,
@@ -68,6 +69,7 @@ import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
@@ -116,6 +118,7 @@ export class DungeonScene extends BaseScene {
     private readonly testApi = inject(TestApiService);
     private readonly musicService = inject(MusicService);
     private readonly battleSfx = inject(BattleSfxService);
+    private readonly portraitLoader = inject(PortraitLoaderService);
     /** Room my leader occupied on the last presence tick (lock join/leave). */
     private lastRoomIndex = 0xff;
     private lastReportedPos = { x: -1, y: -1 };
@@ -661,6 +664,34 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
+
+        // Z-targeting: enemies the player can currently see — hostiles in the
+        // same room, or (in a corridor) within enemy-AI corridor sight range
+        // with a clear line of sight
+        this.player.getVisibleEnemies = () => {
+            const playerPos = this.player!.currentGridPosition;
+            const playerRoom = this.roomIndexAt(playerPos);
+            const isWalkable = (pos: GridPosition) => {
+                const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
+                return !!tile && tile.type !== 0;
+            };
+            return this.enemies
+                .filter(e => e.stats.hp > 0 && !e.isAlly)
+                .filter(e => {
+                    if (playerRoom !== 0xff) {
+                        return this.roomIndexAt(e.position) === playerRoom;
+                    }
+                    const cheb = Math.max(
+                        Math.abs(e.position.x - playerPos.x),
+                        Math.abs(e.position.y - playerPos.y),
+                    );
+                    return (
+                        cheb <= 2 &&
+                        DungeonPathfinder.hasLineOfSight(playerPos, e.position, isWalkable)
+                    );
+                })
+                .map(e => ({ x: e.position.x, y: e.position.y }));
+        };
 
         this.turnEngine.onWildRecruit = async recruit => {
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
@@ -2328,6 +2359,33 @@ export class DungeonScene extends BaseScene {
         };
     }
 
+    /**
+     * Preload every dialogue portrait (all emotions) for the given speakers
+     * through Phaser's LoaderPlugin — the loader manages queueing, dedup via
+     * the TextureManager, and CDN parallelism. A final pass hands the (now
+     * HTTP-cached) files to the portrait service, which builds the decoded
+     * object URLs the Angular <img> dialog consumes.
+     */
+    private async preloadCutscenePortraits(dexNos: number[]): Promise<void> {
+        try {
+            const files = await this.portraitLoader.listPortraitFiles(dexNos);
+            const pending = files.filter(f => !this.textures.exists(`portrait/${f.rel}`));
+            if (pending.length > 0) {
+                await new Promise<void>(resolve => {
+                    for (const f of pending) {
+                        this.load.image(`portrait/${f.rel}`, f.url);
+                    }
+                    this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+                    this.load.start();
+                });
+            }
+            // <img> handoff: decoded blob URLs, served from the warm cache
+            await this.portraitLoader.preloadPortraitsFor(dexNos);
+        } catch (error) {
+            this.logger.warn('Cutscene portrait preload failed', error);
+        }
+    }
+
     /** Cutscene: party allies fall in beside/behind the walk-in target. */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
@@ -2362,6 +2420,10 @@ export class DungeonScene extends BaseScene {
             return;
         }
 
+        // Warm both speakers' portraits (all emotions) so dialogue portrait
+        // swaps never flash while an image loads/decodes mid-cutscene
+        await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
+
         const gridFrom = { ...ctx.player.currentGridPosition };
         try {
             await playBossIntro(ctx);
@@ -2380,6 +2442,7 @@ export class DungeonScene extends BaseScene {
     private async runBossOutroCinematic(): Promise<void> {
         const ctx = this.buildBossCutsceneCtx();
         if (!ctx) return;
+        await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
         const gridFrom = { ...ctx.player.currentGridPosition };
         try {
             await playBossOutro(ctx);
