@@ -296,6 +296,25 @@ export class StoryTextDialogComponent {
         } catch {
             if (this.index() === shownIndex) this.portraitUrl.set(null);
         }
+
+        // Prefetch the next line's portrait while this one is on screen so
+        // speaker swaps never wait on the network mid-dialogue
+        void this.prefetchPortraitAt(shownIndex + 1);
+    }
+
+    private async prefetchPortraitAt(index: number): Promise<void> {
+        const raw = this.data.lines[index];
+        const speaker = typeof raw === 'string' ? undefined : raw?.speaker;
+        if (!speaker) return;
+        const id = String(speaker.dexNo).padStart(4, '0');
+        try {
+            const { variant } = await this.portraits.getTraitsForVariant(id);
+            if (!variant) return;
+            const trait = this.resolveTrait(speaker.emotion, variant.traits);
+            await this.portraits.preloadTraits(id, variant, [trait]);
+        } catch {
+            // Best-effort prefetch only
+        }
     }
 
     private resolveTrait(requested: string | undefined, traits: string[]): string {

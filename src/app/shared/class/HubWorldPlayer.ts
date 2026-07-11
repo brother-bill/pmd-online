@@ -19,6 +19,7 @@ export class HubWorldPlayer {
     private isRunning = false;
     private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
     private runKey?: Phaser.Input.Keyboard.Key;
+    private prevGamepadA = false;
     private isInitialized = false;
 
     constructor(private scene: Scene, startX: number, startY: number, private pokemonId = '0001') {
@@ -92,9 +93,10 @@ export class HubWorldPlayer {
         if (!this.isInitialized || !this.sprite?.body) return;
 
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        const gamepad = this.scene.input.gamepad?.getPad(0);
 
-        // Check for running
-        this.isRunning = this.runKey?.isDown ?? false;
+        // Check for running (keyboard SHIFT or gamepad B)
+        this.isRunning = (this.runKey?.isDown ?? false) || (gamepad?.buttons[1]?.pressed ?? false);
         const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
 
         // Calculate velocity based on input
@@ -106,6 +108,28 @@ export class HubWorldPlayer {
 
         if (this.cursors?.up.isDown) this.velocity.y = -1;
         else if (this.cursors?.down.isDown) this.velocity.y = 1;
+
+        // Gamepad: left stick (analog) with d-pad fallback; A = attack
+        if (gamepad) {
+            if (this.velocity.x === 0 && this.velocity.y === 0) {
+                const lx = gamepad.leftStick.x;
+                const ly = gamepad.leftStick.y;
+                const deadzone = 0.3;
+                if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
+                    this.velocity.x = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
+                    this.velocity.y = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
+                } else {
+                    if (gamepad.left) this.velocity.x = -1;
+                    else if (gamepad.right) this.velocity.x = 1;
+                    if (gamepad.up) this.velocity.y = -1;
+                    else if (gamepad.down) this.velocity.y = 1;
+                }
+            }
+
+            const aPressed = gamepad.buttons[0]?.pressed ?? false;
+            if (aPressed && !this.prevGamepadA) this.playAttack();
+            this.prevGamepadA = aPressed;
+        }
 
         // Normalize diagonal movement
         if (this.velocity.x !== 0 && this.velocity.y !== 0) {

@@ -60,14 +60,26 @@ export class DungeonPlayer {
     public isBKeyHeld = false;
     private pendingIdleAfterWalk = false;
 
+    /** Run modifier: keyboard B or gamepad B. */
+    public get isRunHeld(): boolean {
+        return this.isBKeyHeld || this.gamepadRunHeld;
+    }
+
     // Rotation lock (Z key / gamepad Y)
     private rotationLocked = false;
     private rotationHighlight?: Phaser.GameObjects.Graphics;
     private rotationGrid?: Phaser.GameObjects.Graphics;
     private zKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadY = false;
+    private prevGamepadA = false;
+    private gamepadRunHeld = false;
     private lastDiagonalTime = 0;
     private readonly DIAGONAL_GRACE_MS = 120;
+
+    // Enemy targeting (Z / gamepad Y): set by the scene, returns the grid
+    // positions of enemies the player can currently see
+    public getVisibleEnemies?: () => { x: number; y: number }[];
+    private targetCycleIndex = 0;
 
     // Walk-to-idle: let walk cycle finish before switching to idle
     private pendingWalkToIdle = false;
@@ -175,19 +187,30 @@ export class DungeonPlayer {
                 tap(({ time, delta }) => {
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
-                    // Gamepad Y button toggle for rotation lock
+                    // Gamepad buttons: Y = rotation lock (+ target cycle),
+                    // B = run modifier, A = attack (mirrors Z / B / SPACE)
                     const gamepad = this.scene.input.gamepad?.getPad(0);
+                    let gamepadAttack = false;
                     if (gamepad) {
                         const yPressed = gamepad.buttons[3]?.pressed ?? false;
                         if (yPressed && !this.prevGamepadY) {
                             this.rotationLocked = true;
                             this.drawRotationGrid();
                             this.drawRotationHighlight();
+                            this.cycleFaceEnemy();
                         } else if (!yPressed && this.prevGamepadY) {
                             this.rotationLocked = false;
                             this.clearRotationOverlay();
                         }
                         this.prevGamepadY = yPressed;
+
+                        this.gamepadRunHeld = gamepad.buttons[1]?.pressed ?? false;
+
+                        const aPressed = gamepad.buttons[0]?.pressed ?? false;
+                        gamepadAttack = aPressed && !this.prevGamepadA;
+                        this.prevGamepadA = aPressed;
+                    } else {
+                        this.gamepadRunHeld = false;
                     }
 
                     if (this.isAttacking) {
@@ -228,8 +251,8 @@ export class DungeonPlayer {
                     // turn engine hasn't granted input (else the animation
                     // plays without an action ever being committed)
                     if (
-                        this.spaceKey &&
-                        Phaser.Input.Keyboard.JustDown(this.spaceKey) &&
+                        ((this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey)) ||
+                            gamepadAttack) &&
                         !this.isAttacking &&
                         !this.rotationLocked &&
                         !this.turnLocked
@@ -267,7 +290,7 @@ export class DungeonPlayer {
         // to adjust movement speed
         const baseSpeed = this.BASE_SPEED;
         const fastSpeed = this.BASE_SPEED * this.FAST_SPEED_MULTIPLIER;
-        const currentSpeed = this.isBKeyHeld ? fastSpeed : baseSpeed;
+        const currentSpeed = this.isRunHeld ? fastSpeed : baseSpeed;
 
         const moveDistance = currentSpeed * dt;
 
@@ -320,6 +343,28 @@ export class DungeonPlayer {
 
     private readInput() {
         if (this.turnLocked) return { dx: 0, dy: 0 };
+        const kb = this.readKeyboardDirection();
+        if (kb.dx !== 0 || kb.dy !== 0) return kb;
+        return this.readGamepadDirection();
+    }
+
+    /** Check raw cursor/gamepad state regardless of turnLocked — used to keep walk animation smooth */
+    private isDirectionHeld(): boolean {
+        const kb = this.readKeyboardDirection();
+        if (kb.dx !== 0 || kb.dy !== 0) return true;
+        const pad = this.readGamepadDirection();
+        return pad.dx !== 0 || pad.dy !== 0;
+    }
+
+    /** Read raw cursor + gamepad direction, ignoring turnLocked — for rotation mode */
+    private readRawDirection(): { dx: number; dy: number } {
+        // Gamepad overrides keyboard if actively held
+        const pad = this.readGamepadDirection();
+        if (pad.dx !== 0 || pad.dy !== 0) return pad;
+        return this.readKeyboardDirection();
+    }
+
+    private readKeyboardDirection(): { dx: number; dy: number } {
         let dx = 0;
         let dy = 0;
         if (this.cursors?.left.isDown) dx = -1;
@@ -329,40 +374,26 @@ export class DungeonPlayer {
         return { dx, dy };
     }
 
-    /** Check raw cursor state regardless of turnLocked — used to keep walk animation smooth */
-    private isDirectionHeld(): boolean {
-        if (!this.cursors) return false;
-        return (
-            this.cursors.left.isDown ||
-            this.cursors.right.isDown ||
-            this.cursors.up.isDown ||
-            this.cursors.down.isDown
-        );
-    }
-
-    /** Read raw cursor + gamepad direction, ignoring turnLocked — for rotation mode */
-    private readRawDirection(): { dx: number; dy: number } {
+    /** Left stick (with deadzone), falling back to the d-pad. */
+    private readGamepadDirection(): { dx: number; dy: number } {
         let dx = 0;
         let dy = 0;
-
-        // Keyboard
-        if (this.cursors?.left.isDown) dx = -1;
-        if (this.cursors?.right.isDown) dx = 1;
-        if (this.cursors?.up.isDown) dy = -1;
-        if (this.cursors?.down.isDown) dy = 1;
-
-        // Gamepad left stick (overrides keyboard if present)
         const gamepad = this.scene.input.gamepad?.getPad(0);
-        if (gamepad) {
-            const lx = gamepad.leftStick.x;
-            const ly = gamepad.leftStick.y;
-            const deadzone = 0.3;
-            if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
-                dx = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
-                dy = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
-            }
+        if (!gamepad) return { dx, dy };
+
+        const lx = gamepad.leftStick.x;
+        const ly = gamepad.leftStick.y;
+        const deadzone = 0.3;
+        if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
+            dx = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
+            dy = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
+            return { dx, dy };
         }
 
+        if (gamepad.left) dx = -1;
+        if (gamepad.right) dx = 1;
+        if (gamepad.up) dy = -1;
+        if (gamepad.down) dy = 1;
         return { dx, dy };
     }
 
@@ -432,11 +463,51 @@ export class DungeonPlayer {
         this.rotationGrid?.clear();
     }
 
+    /**
+     * Z / gamepad-Y targeting: snap facing to the nearest visible enemy;
+     * each press cycles to the next one (nearest first).
+     */
+    private cycleFaceEnemy(): void {
+        if (this.turnLocked || this.isMoving || this.isAttacking) return;
+        const enemies = this.getVisibleEnemies?.() ?? [];
+        if (enemies.length === 0) return;
+
+        const px = this.currentGridPosition.x;
+        const py = this.currentGridPosition.y;
+        const sorted = [...enemies].sort((a, b) => {
+            const da = Math.abs(a.x - px) + Math.abs(a.y - py);
+            const db = Math.abs(b.x - px) + Math.abs(b.y - py);
+            return da - db || a.y - b.y || a.x - b.x;
+        });
+        const target = sorted[this.targetCycleIndex % sorted.length];
+        this.targetCycleIndex++;
+
+        // Snap to the octant closest to the actual angle toward the target
+        const octantDirs = [
+            'right',
+            'down-right',
+            'down',
+            'down-left',
+            'left',
+            'up-left',
+            'up',
+            'up-right',
+        ] as const;
+        const angle = Math.atan2(target.y - py, target.x - px);
+        const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+        this.currentDirection = octantDirs[octant];
+
+        if (this.animationDriver) {
+            this.animationDriver.setIdle(this.currentDirection as Direction8);
+        }
+        this.drawRotationHighlight();
+    }
+
     private startWalkAnimation() {
         this.pendingIdleAfterWalk = false;
         this.cancelPendingWalkToIdle();
         if (this.animationDriver) {
-            this.animationDriver.playWalk(this.currentDirection as Direction8, this.isBKeyHeld);
+            this.animationDriver.playWalk(this.currentDirection as Direction8, this.isRunHeld);
             return;
         }
         const walkKey = `Walk-${this.currentDirection}`;
@@ -676,6 +747,8 @@ export class DungeonPlayer {
         };
         this.isMoving = true;
         this.hasArrivedAtTile = false;
+        // Moving invalidates the target cycle — next Z faces the nearest enemy again
+        this.targetCycleIndex = 0;
 
         // Fire immediately on input — before animation completes
         this.onTurnActionDecided?.({
@@ -707,12 +780,14 @@ export class DungeonPlayer {
             this.isBKeyHeld = false;
         });
 
-        // Z key for rotation lock
+        // Z key for rotation lock + enemy target cycling
         this.zKey = this.scene.input.keyboard?.addKey('Z');
-        this.zKey?.on('down', () => {
+        this.zKey?.on('down', (_key: unknown, event?: KeyboardEvent) => {
+            if (event?.repeat) return;
             this.rotationLocked = true;
             this.drawRotationGrid();
             this.drawRotationHighlight();
+            this.cycleFaceEnemy();
         });
         this.zKey?.on('up', () => {
             this.rotationLocked = false;

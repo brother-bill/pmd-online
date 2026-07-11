@@ -168,6 +168,17 @@ export class PortraitLoaderService {
                 const blob = await response.blob();
                 cacheEntry.blob = blob;
                 cacheEntry.objectUrl = URL.createObjectURL(blob);
+
+                // Decode the bitmap now — otherwise the first <img> paint
+                // still pays a decode gap (the "white flash" on src swap)
+                try {
+                    const img = new Image();
+                    img.src = cacheEntry.objectUrl;
+                    await img.decode();
+                } catch {
+                    // Decode failure is non-fatal; the blob URL still works
+                }
+
                 cacheEntry.loadState = 'loaded';
             } catch (error) {
                 console.error(`Failed to load portrait image: ${rel}`, error);
@@ -217,6 +228,52 @@ export class PortraitLoaderService {
         });
 
         await Promise.all(loadPromises);
+    }
+
+    /**
+     * Enumerate every portrait file (all emotions, default variant) for a
+     * set of Pokemon — lets a Phaser scene queue them through its own
+     * LoaderPlugin. Missing manifests are skipped; this never throws.
+     */
+    async listPortraitFiles(dexNos: number[]): Promise<{ rel: string; url: string }[]> {
+        const out: { rel: string; url: string }[] = [];
+        await Promise.all(
+            [...new Set(dexNos)].map(async dexNo => {
+                try {
+                    const id = String(dexNo).padStart(4, '0');
+                    const { variant } = await this.getTraitsForVariant(id);
+                    if (!variant) return;
+                    for (const trait of variant.traits ?? []) {
+                        const rel = this.rel(id, variant, trait);
+                        out.push({ rel, url: this.assets.getAssetUrl(rel) });
+                    }
+                } catch {
+                    // Missing manifest/portraits — dialog falls back gracefully
+                }
+            }),
+        );
+        return out;
+    }
+
+    /**
+     * Warm every portrait emotion for a set of Pokemon — call before a
+     * cutscene so speaker/emotion swaps never hit the network mid-dialogue.
+     * When the files were already fetched by a Phaser loader, this only
+     * re-reads the browser HTTP cache to build decoded <img>-ready URLs.
+     * Individual failures are swallowed; this never throws.
+     */
+    async preloadPortraitsFor(dexNos: number[]): Promise<void> {
+        await Promise.all(
+            [...new Set(dexNos)].map(async dexNo => {
+                try {
+                    const id = String(dexNo).padStart(4, '0');
+                    const { variant } = await this.getTraitsForVariant(id);
+                    if (variant) await this.ensureVariantImages(id, variant);
+                } catch {
+                    // Missing manifest/portraits — dialog falls back gracefully
+                }
+            }),
+        );
     }
 
     /**

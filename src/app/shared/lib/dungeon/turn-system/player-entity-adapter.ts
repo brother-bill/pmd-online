@@ -49,7 +49,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     get isRunMode(): boolean {
-        return this.player.isBKeyHeld;
+        return this.player.isRunHeld;
     }
 
     get direction(): Direction8 {
