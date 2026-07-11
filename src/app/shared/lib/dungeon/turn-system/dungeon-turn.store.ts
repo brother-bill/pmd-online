@@ -138,6 +138,10 @@ export const DungeonTurnStore = signalStore(
         advanceFloor() {
             patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
         },
+        /** Debug floor-skip: land on an exact floor (G hotkey boss jump). */
+        jumpToFloor(floorNumber: number) {
+            patchState(store, { floorNumber });
+        },
         /** Jump a fresh run onto a quicksaved floor (doc 05 §4 resume). */
         resumeRunState(
             floorNumber: number,

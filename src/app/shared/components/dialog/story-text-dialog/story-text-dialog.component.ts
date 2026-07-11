@@ -53,14 +53,18 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
+        <!--
+            Keyboard advance lives ONLY on the document HostListener below.
+            Template keydown bindings here would double-fire with it (the
+            box is focused), force-completing every line the moment it
+            starts typing — keyboard users never saw the crawl.
+        -->
         <div
             class="story-box"
             role="dialog"
             aria-live="polite"
             tabindex="0"
-            (click)="advance()"
-            (keydown.enter)="advance()"
-            (keydown.space)="advance()">
+            (click)="advance()">
             @if (portraitUrl(); as url) {
                 <div class="portrait-frame" aria-hidden="true">
                     <img class="portrait" [src]="url" [alt]="''" />
@@ -220,9 +224,11 @@ export class StoryTextDialogComponent {
         this.startTyping();
     }
 
-    @HostListener('document:keydown.enter')
-    @HostListener('document:keydown.space')
-    onKey(): void {
+    @HostListener('document:keydown.enter', ['$event'])
+    @HostListener('document:keydown.space', ['$event'])
+    onKey(event: Event): void {
+        // Space must not scroll the page behind the dialog
+        event.preventDefault();
         this.advance();
     }
 

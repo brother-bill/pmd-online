@@ -89,8 +89,18 @@ export class HubWorldPlayer {
             .on('down', () => this.playAttack());
     }
 
+    /** Cutscenes freeze player control; the sprite stays visible. */
+    public inputLocked = false;
+
     private update() {
         if (!this.isInitialized || !this.sprite?.body) return;
+
+        if (this.inputLocked) {
+            (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+            this.shadow.setPosition(this.sprite.x, this.sprite.y);
+            this.setIdle();
+            return;
+        }
 
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
         const gamepad = this.scene.input.gamepad?.getPad(0);
@@ -150,6 +160,12 @@ export class HubWorldPlayer {
         } else {
             this.setIdle();
         }
+    }
+
+    /** Cutscene staging: face a direction while input is locked. */
+    public face(direction: Direction8): void {
+        this.currentDirection = direction;
+        this.animationDriver?.setIdle(direction);
     }
 
     private updateDirection() {

@@ -99,18 +99,53 @@ export class CutsceneDirector {
         this.stripes = [];
     }
 
+    /** Camera shake (impacts, roars, tremors). Resolves when it settles. */
+    shake(durationMs = 300, intensity = 0.01): Promise<void> {
+        return new Promise(resolve => {
+            this.scene.cameras.main.shake(durationMs, intensity);
+            this.scene.time.delayedCall(durationMs, resolve);
+        });
+    }
+
+    /**
+     * Pan the camera to a world point (suspends any follow). Restore with
+     * `camera.startFollow(...)` when the scene hands control back.
+     */
+    panTo(point: { x: number; y: number }, durationMs = 800): Promise<void> {
+        return new Promise(resolve => {
+            const camera = this.scene.cameras.main;
+            camera.stopFollow();
+            camera.pan(point.x, point.y, durationMs, 'Sine.easeInOut', false, (_cam, t) => {
+                if (t >= 1) resolve();
+            });
+        });
+    }
+
     /** Pop a "!" exclamation over a sprite's head. Resolves when it fades. */
-    async exclaim(
+    exclaim(
         target: { x: number; y: number; displayHeight?: number },
         holdMs = 550,
     ): Promise<void> {
-        this.sfx.onExclaim?.();
+        return this.emote(target, '!', holdMs);
+    }
+
+    /**
+     * Pop an emotion glyph over a sprite's head ('!', '?', '…', '♪', '💢').
+     * Resolves when it fades.
+     */
+    async emote(
+        target: { x: number; y: number; displayHeight?: number },
+        glyph: string,
+        holdMs = 550,
+        color = '#fff23c',
+    ): Promise<void> {
+        if (glyph === '!') this.sfx.onExclaim?.();
         const y = target.y - (target.displayHeight ?? 24) * 0.9;
         const mark = this.scene.add
-            .text(target.x, y, '!', {
+            .text(target.x, y, glyph, {
                 fontFamily: '"Pokemon-MD", sans-serif',
                 fontSize: '18px',
-                color: '#fff23c',
+                color,
                 stroke: '#20242c',
                 strokeThickness: 4,
             })

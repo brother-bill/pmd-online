@@ -24,6 +24,7 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
                 <div class="peer-detail">
                     {{ peer.species }} ·
                     {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
+                    @if (peer.inCutscene) { · 🎬 in a scene }
                 </div>
                 <div class="hp-bar" role="img" [attr.aria-label]="peer.hp + ' of ' + peer.maxHp + ' HP'">
                     <div

@@ -27,6 +27,20 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import {
+    playTeamAlakazamIntro,
+    TEAM_ALAKAZAM_DEX_NOS,
+} from './team-alakazam-cutscene';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type {
+    StoryLine,
+    StoryTextData,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
@@ -62,6 +76,8 @@ export class HubWorldScene extends BaseScene {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly rescue = inject(RescueService);
+    private readonly portraits = inject(PortraitLoaderService);
+    private readonly battleSfx = inject(BattleSfxService);
     private readonly musicService = inject(MusicService);
 
     /** Pokémon Square stations (doc 08) — positions are map-tunable. */
@@ -200,6 +216,81 @@ export class HubWorldScene extends BaseScene {
 
         // A frozen run (mid-run refresh or posted SOS) resolves on hub entry
         void this.resolveFrozenRun();
+
+        // One-shot story beats (doc 13) fire once their gates open
+        void this.maybePlayStoryCutscenes();
+    }
+
+    // ─── Story cutscenes (doc 13) ───
+
+    /**
+     * Named stage waypoints, resolved from the LIVE map at play time — the
+     * stations array is re-anchored from the Tiled object layer on create,
+     * so scripts survive hub redesigns (the answer to "what if a new shop
+     * opens where the actors used to walk").
+     */
+    private storyWaypoint(name: 'gate' | 'spawn', dx = 0, dy = 0): StagePoint {
+        if (name === 'spawn') return { x: 300 + dx, y: 300 + dy };
+        const station = this.stations.find(s => s.key === name);
+        return { x: (station?.x ?? 300) + dx, y: (station?.y ?? 150) + dy };
+    }
+
+    /** PMD story dialogue (portraits + emotions); blocks until advanced. */
+    private async sayStory(lines: (string | StoryLine)[]): Promise<void> {
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: { lines },
+                disableClose: true,
+                backdropClass: 'cdk-overlay-transparent-backdrop',
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    private async maybePlayStoryCutscenes(): Promise<void> {
+        try {
+            await this.progress.whenLoaded();
+            if (!this.progress.isCleared('tiny-woods')) return;
+            if (await this.save.getStoryFlag('team-alakazam-intro')) return;
+            await this.playTeamAlakazamScene();
+            await this.save.setStoryFlag('team-alakazam-intro');
+        } catch (error) {
+            console.error('[Story] cutscene failed', error);
+        }
+    }
+
+    /** True while a scripted scene owns input (gates stations/dungeon select). */
+    private cutsceneActive = false;
+
+    private async playTeamAlakazamScene(): Promise<void> {
+        const director = new CutsceneDirector(this);
+        const stage = new CutsceneStage(this, this.pokemonLoader);
+        this.cutsceneActive = true;
+        this.player.inputLocked = true;
+        this.session.updateLocalStatus({ inCutscene: 1 });
+        try {
+            // Warm all portraits so emotion swaps never flash mid-dialogue
+            await this.portraits.preloadPortraitsFor(TEAM_ALAKAZAM_DEX_NOS);
+            await playTeamAlakazamIntro({
+                stage,
+                director,
+                say: lines => this.sayStory(lines),
+                waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                playerSprite: this.player.sprite,
+                playSfx: key => void this.battleSfx.play(key),
+                restoreCamera: () =>
+                    this.camera.startFollow(this.player.sprite, true, 0.1, 0.1),
+            });
+        } finally {
+            stage.destroyAll();
+            this.cutsceneActive = false;
+            this.player.inputLocked = false;
+            this.session.updateLocalStatus({ inCutscene: 0 });
+            if (this.player?.sprite) {
+                this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
+            }
+        }
     }
 
     /**
@@ -266,6 +357,10 @@ export class HubWorldScene extends BaseScene {
             if (existing) {
                 existing.targetX = peer.x;
                 existing.targetY = peer.y;
+                // Cutscene marker (doc 13): teammates see why this player is idle
+                existing.label.setText(
+                    peer.inCutscene ? `${peer.name} 🎬 in a scene…` : peer.name,
+                );
                 continue;
             }
             if (this.hubGhostsLoading.has(peer.peerId)) continue;
@@ -553,7 +648,8 @@ export class HubWorldScene extends BaseScene {
     }
 
     private interactWithNearestStation(): void {
-        if (!this.nearestStation || this.dialogBusy) return;
+        // cutsceneActive: Space/Enter advance dialogue, not stations
+        if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -749,7 +845,7 @@ export class HubWorldScene extends BaseScene {
     private selectOpen = false;
 
     private async openDungeonSelect(): Promise<void> {
-        if (this.selectOpen) return;
+        if (this.selectOpen || this.cutsceneActive) return;
         this.selectOpen = true;
         await this.progress.whenLoaded();
         const ref = this.dialogService.open<DungeonSelectDialogComponent>(

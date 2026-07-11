@@ -25,6 +25,8 @@ export interface PeerPresence {
     maxHp: number;
     x: number;
     y: number;
+    /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
+    inCutscene?: number;
     lastSeen: number;
 }
 
@@ -39,6 +41,7 @@ interface PresencePayload {
     maxHp: number;
     x: number;
     y: number;
+    inCutscene: number;
 }
 
 interface RunStartPayload {
@@ -81,6 +84,7 @@ export class PartySessionService {
         maxHp: 0,
         x: 0,
         y: 0,
+        inCutscene: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -228,7 +232,9 @@ export class PartySessionService {
 
     /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
     updateLocalStatus(
-        patch: Partial<Pick<PresencePayload, 'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y'>>,
+        patch: Partial<
+            Pick<PresencePayload, 'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'inCutscene'>
+        >,
     ): void {
         const next: PresencePayload = { ...this.localStatus };
         for (const [key, value] of Object.entries(patch)) {

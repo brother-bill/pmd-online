@@ -16,13 +16,39 @@ import type {
     GenerationStep,
 } from '../../../types/dungeon-generation';
 
+/**
+ * Floor footprint by dungeon level (doc 02): early dungeons use the small
+ * grid (4×2-3 cells) with fewer rooms so first runs aren't a hike; the map
+ * grows with DL. LAYOUT_SMALL/MEDIUM also clamp the usable floor size
+ * inside the generator, so this shrinks the whole walkable area — not just
+ * the room count.
+ */
+export function floorGenerationProps(dl: number): Partial<FloorProperties> {
+    if (dl <= 5) {
+        return {
+            layout: FloorLayout.LAYOUT_SMALL,
+            room_density: 4,
+            floor_connectivity: 10,
+            num_extra_hallways: 4,
+        };
+    }
+    if (dl <= 14) {
+        return {
+            layout: FloorLayout.LAYOUT_MEDIUM,
+            room_density: 5,
+            num_extra_hallways: 6,
+        };
+    }
+    return {}; // full-size LAYOUT_LARGE defaults
+}
+
 export class DungeonGenerator {
     static generateDungeonSync(config: DungeonGenerationConfig): DungeonGenerationResult {
         const steps: GenerationStep[] = [];
         let result: DungeonGenerationResult | null = null;
 
-        // todo map to ui inputs
-        config.floorProperties = {
+        const overrides = config.floorProperties ?? {};
+        const floorProps: FloorProperties = {
             layout: FloorLayout.LAYOUT_LARGE,
             room_density: 6,
             item_density: 5,
@@ -46,6 +72,8 @@ export class DungeonGenerator {
             fixed_room_id: 1,
             secondary_terrain_density: 50,
             hidden_stairs_spawn_chance: 100,
+            // Caller overrides (e.g. small early-dungeon layouts) win
+            ...overrides,
         };
         config.dungeonData = {
             id: 1,
@@ -71,7 +99,7 @@ export class DungeonGenerator {
         }
 
         GenerateDungeon(
-            config.floorProperties || new FloorProperties(),
+            floorProps,
             config.dungeonData || new Dungeon(),
             config.generationConstants || new GenerationConstants(),
             advancedSettings,
