@@ -275,7 +275,7 @@ export class TeamManagementDialogComponent {
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
         const ok = await this.save.moveToParty(member.id);
-        this.notice.set(ok ? `${member.species} joined the party.` : 'The party is full (leader + 2).');
+        this.notice.set(ok ? `${member.species} joined the party.` : 'The party is full (leader + 1).');
         await this.refresh();
     }
 

@@ -114,7 +114,7 @@ export class PersonalityQuizScene extends BaseScene {
         await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
 
         this.currentQuestionIndex++;
-        this.sound.play('menuClick', { volume: 0.1 });
+        this.sound.play('menuClick', { volume: 0.33 });
 
         if (this.currentQuestionIndex < this.selectedQuestionIds.length) {
             this.updateMenuOptions();

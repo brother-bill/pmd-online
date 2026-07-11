@@ -97,6 +97,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     },
 
     // --- Projectile attacks (front-10 or similar) ---
+    // Bubble's dex target is allAdjacentFoes, which infers to an around-1
+    // 'special' burst at the caster; in PMD it's a ranged projectile.
+    bubble: { range: 'front-10', animationType: 'projectile', particleKey: 'Bubbles_Blue' },
     watergun: { range: 'front-10', animationType: 'projectile', particleKey: 'Bubbles_Blue' },
     hydropump: { range: 'front-10', animationType: 'projectile', particleKey: 'Water_Spout_Up' },
     flamethrower: { range: 'front-10', animationType: 'projectile', particleKey: 'Flamethrower' },

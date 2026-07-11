@@ -267,7 +267,7 @@ export class StoryTextDialogComponent {
             // Unlike the message log, '.' still blips — dramatic ellipsis
             // lines ("......") must stay audible
             if (char !== ' ' && char !== ',' && char !== '!' && char !== '?') {
-                this.soundFx.play('textSpeak', { volume: 0.05 });
+                this.soundFx.play('textSpeak', { volume: 0.17 });
             }
         }, StoryTextDialogComponent.CHAR_MS);
     }

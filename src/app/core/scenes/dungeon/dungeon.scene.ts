@@ -37,6 +37,7 @@ import {
     DungeonPathfinder,
     EnemyEntity,
     createEntityStats,
+    getBossMoveset,
     getDefaultMoveset,
 } from '../../../shared/lib/dungeon/turn-system';
 import type {
@@ -2429,10 +2430,22 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
+        // The wall scales with the crowd it faces: allies fielded plus
+        // multiplayer peers on this floor at spawn (later joiners don't
+        // retroactively fatten a boss mid-fight).
+        const extraMembers =
+            this.entityGrid.getAllAllies().length +
+            this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length;
         // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls
-        const hpMultiplier = isSwarm ? 1 : BALANCE.bossHpMultiplier;
+        const hpMultiplier = isSwarm
+            ? 1
+            : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * extraMembers;
         const sprite = getPMDSpriteInfo(def.boss.species);
-        const moves = await getDefaultMoveset(def.boss.species, level);
+        // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
+        // would end a fresh starter; lone guardians fight with their real moves.
+        const moves = isSwarm
+            ? await getDefaultMoveset(def.boss.species, level)
+            : await getBossMoveset(def.boss.species, level);
 
         const bosses: EnemyEntity[] = [];
         for (let i = 0; i < arena.bossSpawns.length; i++) {

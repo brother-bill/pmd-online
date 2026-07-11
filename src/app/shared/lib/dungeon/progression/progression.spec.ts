@@ -5,9 +5,21 @@ import { createEntityStats } from '../turn-system/entity-stats-factory';
 
 describe('xp-engine', () => {
     it('yields BST- and level-scaled XP', () => {
-        // BST 300 → baseExp 150; level 10 → floor(1500/7) = 214
-        expect(xpYield(300, 10)).toBe(214);
-        expect(xpYield(300, 1)).toBe(21);
+        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/18) = 33
+        expect(xpYield(300, 10)).toBe(33);
+        expect(xpYield(300, 1)).toBe(3);
+    });
+
+    it('scales by receiver level (Gen 5/7 scaled experience)', () => {
+        // Equal levels → factor 1, same as the two-arg form
+        expect(xpYield(300, 10, 10)).toBe(xpYield(300, 10));
+        // Overleveled receiver gets less, underleveled gets more
+        expect(xpYield(300, 10, 20)).toBeLessThan(xpYield(300, 10));
+        expect(xpYield(300, 10, 5)).toBeGreaterThan(xpYield(300, 10));
+        // Monotonic damping: more overleveled → strictly less (until the floor)
+        expect(xpYield(300, 3, 13)).toBeLessThan(xpYield(300, 3, 8));
+        // Never zero, even massively overleveled
+        expect(xpYield(200, 1, 100)).toBe(1);
     });
 
     it('gives the killer full XP and others half', () => {

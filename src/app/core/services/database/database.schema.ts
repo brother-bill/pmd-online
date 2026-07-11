@@ -40,7 +40,7 @@ export const pmdProfileSchema = {
     required: ['id', 'teamName', 'money', 'rankPoints', 'storyFlags', 'updatedAt'],
 };
 
-/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1-2 = party, -1 = storage. */
+/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
     version: 2,
     primaryKey: 'id',

@@ -316,7 +316,7 @@ export class DungeonMessageLogComponent {
         try {
             const scene = this.sceneService.getCurrentScene();
             if (scene?.sound?.isPlaying !== undefined) {
-                scene.sound.play('textSpeak', { volume: 0.05 });
+                scene.sound.play('textSpeak', { volume: 0.17 });
             }
         } catch {
             // Sound not loaded yet — ignore

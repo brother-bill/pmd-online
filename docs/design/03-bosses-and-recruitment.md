@@ -68,9 +68,11 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 ## §4 Party model
 
 - **Roster** (unbounded list of recruited Pokémon) lives in RxDB (doc 09).
-- **Active party: leader + up to 2 recruits = 3 max in dungeon**, per the
-  spec "they can bring two pokemon with them". Party is edited **only in the
-  hub** (doc 08).
+- **Active party: leader + 1 partner = 2 max in dungeon** (revised
+  2026-07-11 from leader + 2: multiplayer stacks each player's party into
+  one run, and three-mon teams trivialized bosses even solo). Party is
+  edited **only in the hub** (doc 08). Legacy saves with a member in the
+  old slot 2 are demoted to storage on the next party read.
 - **Faint cascade:** if the leader faints and a party member remains, control
   passes to the next member (it "appears"/becomes leader). When the last
   member faints → **team collapse**: run ends, PMD penalty (lose money +
@@ -81,8 +83,14 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 ## §5 XP, leveling, moves
 
 - XP on kill, shared: killer 100%, other party members 50% (PMD-style).
-  XP yield approximates base exp as BST ÷ 2 scaled by level ratio — the
-  Showdown dex carries no base-exp data (see `xp-engine.ts`).
+  XP yield approximates base exp as BST² ÷ 1500 (quadratic tracks the
+  mainline base-exp table; flat BST ÷ 2 overshot early-route mons 2×) —
+  the Showdown dex carries no base-exp data (see `xp-engine.ts`).
+- Per-recipient Gen 5/7 scaled-experience factor
+  `((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5`: overleveled
+  members get a trickle, underleveled recruits catch up fast. Divisor 18
+  is tuned for PMD kill volume so full-clearing every dungeon once holds
+  the leader at DL+3..DL+5 (doc 02 §3's ±3 target, boss is DL+5).
 - Growth: one medium-fast (level³) curve for every species — per-species
   mainline curves need data the dex doesn't ship; revisit if it ever does.
 - **Level-up move learning:** prompt when a learnset move unlocks (keep 4,
@@ -99,5 +107,5 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
 - [ ] Bidoof ×4 opener; `bossScript` hook for gimmick bosses
 - [ ] Boss revisit recruitment with rank/item modifiers; uniqueness enforced
 - [ ] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
-- [ ] Party of 3 with faint cascade and collapse flow
+- [ ] Party of 2 with faint cascade and collapse flow
 - [ ] XP/level/move-learn engines with unit tests

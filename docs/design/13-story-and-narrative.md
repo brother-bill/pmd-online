@@ -158,6 +158,30 @@ never treat "The Answered Wish" as the only story it has. Canon is layered:
      posting is a content drop, not a code change. This is the in-fiction
      justification too: the guild's board is where stories arrive.
 
+   **Retroactive drops (content behind the player's front line).** Updates
+   will add beats anchored at dungeons a player already cleared. Rules:
+   - **The spine is append-only.** We never retro-insert spine beats into
+     acts a player has finished — their Act 2 *happened*. Retro content is
+     arc/E/Q/A tier only. (Rewriting an existing scene's lines is an edit,
+     not a new beat; it never re-triggers.)
+   - **Retro beats bind to revisits, not to first-clears.** Dungeons stay
+     replayable forever (boss recruit-on-revisit already depends on this),
+     so a beat anchored at dungeon 5 triggers on the player's next *visit*
+     to dungeon 5 — identical logic whether they're approaching it for the
+     first time or coming back from dungeon 60. One trigger model, no
+     "missed content" state possible.
+   - **The board is the pointer; the map is the beacon.** Every retro drop
+     ships a board posting that names the place ("Strange doings at Western
+     Cave again — the lamps flicker twice now. — a Lampkeeper"), and the
+     dungeon-select map marks dungeons holding an unseen anchored event
+     with a small **story beacon** icon (a lit lamp — on-theme: someone is
+     keeping that place lit for you). Players should never need patch notes
+     to find a story.
+   - This falls out of the module contract (doc 14 §8) for free: an arc
+     manifest declares its anchors, so the game can compute beacons from
+     "anchored events whose beat isn't in the player's story record" —
+     no per-drop UI code.
+
 **The loss device (budgeted).** Named characters can be *temporarily* lost —
 Silenced, not killed — and returned when their name comes home (§9). This is
 the strongest card in the deck and it is played **sparingly**: Alakazam is
@@ -557,6 +581,37 @@ All humor calibrates against the shipped guardian cutscene
 - The hero speaker is currently rendered as "You" with the leader's
   portrait; the Partner needs a real `isPartner` roster marker and name
   interpolation in the dialog pipeline (gap tracked in doc 14 §2).
+
+**The story cast vs. the active party (decided, 2026-07-11).** Players can
+recruit, re-order the party, bench the Partner, and promote any roster
+member to leader — and none of that may bend the story. The rules:
+
+1. **The story cast is recorded, not inferred.** The profile permanently
+   records which roster entry is the **hero** (the quiz starter — the body
+   the human woke up in) and which is the **Partner** (the post-quiz pick).
+   Roster ids survive evolution, so the record does too. Scenes ask
+   `StoryStateService.cast()` — never "who is the current leader."
+2. **Story scenes star the story cast.** Spine and arc cutscenes stage the
+   hero and Partner as actors (CutsceneStage spawns cutscene-only sprites —
+   the Team Alakazam scene already proves the pattern), with portraits and
+   `{{player}}`/`{{partner}}` names resolved from the cast record. If the
+   player walked in leading a recruit, the scene still belongs to the hero;
+   the live leader stands as a witness. The camera goes home for story.
+3. **The Partner is always present in story scenes — even when benched.**
+   Benching the Partner never skips, swaps, or degrades a beat; they simply
+   show up ("You think I'd miss this? I count our days, remember.") This is
+   the clinging arc (§2) load-bearing a mechanic: of *course* they came.
+4. **Keepers address the team; the Wish speaks to the Answer.** Boss
+   cutscenes talk to whoever stands in the arena — template and mood
+   dialog stays second-person and party-agnostic, so the live leader is
+   fine on camera. But spine-critical lines inside boss scenes (Mewtwo's
+   hook, the vows, Calyrex) address the hero by name, and the Partner
+   actor steps into those beats regardless of party composition.
+5. **One garnish, not a system:** when a story scene opens and the live
+   leader isn't the hero, the Partner may get one species-agnostic aside —
+   "You look different today. Still you, though. I'd know you anywhere." —
+   keyed once (`story.common.castswap`), fired at most once per act.
+   Recognition-as-memory is the theme; the mechanic gets to say it.
 
 ## §14 Localization rules (non-negotiable for new content)
 

@@ -1,6 +1,7 @@
 import type { StatID } from '@pkmn/data';
 
 import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES, pmdGenerations as gens } from '../../pokemon-data';
+import { BALANCE } from '../../../config/balance.config';
 import type { EntityStats } from './entity-types';
 
 /**
@@ -95,5 +96,41 @@ export async function getDefaultMoveset(
         return levelMoves.slice(-4).map(m => m.name);
     } catch {
         return ['Tackle'];
+    }
+}
+
+/**
+ * Boss moveset: the species' strongest level-up moves regardless of learn
+ * level, capped at BALANCE.bossMoveBpCap. A guardian fights with its real
+ * kit — the level-appropriate learnset left a Lv-9 Articuno flailing with
+ * 40-BP filler. Pads from the level moveset when fewer than 4 qualify.
+ */
+export async function getBossMoveset(
+    speciesName: string,
+    level: number,
+    genNum = 9,
+): Promise<string[]> {
+    const gen = gens.get(genNum);
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return getDefaultMoveset(speciesName, level, genNum);
+
+        const damaging: { name: string; bp: number }[] = [];
+        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
+            if (!sources.some(s => /^\d+L\d+$/.test(s))) continue;
+            const move = gen.moves.get(moveId);
+            if (!move?.basePower || move.basePower > BALANCE.bossMoveBpCap) continue;
+            damaging.push({ name: move.name, bp: move.basePower });
+        }
+        damaging.sort((a, b) => b.bp - a.bp);
+        const picks = damaging.slice(0, 4).map(m => m.name);
+
+        for (const move of await getDefaultMoveset(speciesName, level, genNum)) {
+            if (picks.length >= 4) break;
+            if (!picks.includes(move)) picks.push(move);
+        }
+        return picks.length > 0 ? picks : ['Tackle'];
+    } catch {
+        return getDefaultMoveset(speciesName, level, genNum);
     }
 }

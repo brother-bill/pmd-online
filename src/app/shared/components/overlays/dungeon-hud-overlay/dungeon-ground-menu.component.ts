@@ -602,13 +602,13 @@ export class DungeonGroundMenuComponent {
             if (!scene?.sound) return;
             switch (type) {
                 case 'menuSelect':
-                    scene.sound.play('menuSelect', { volume: 0.1 });
+                    scene.sound.play('menuSelect', { volume: 0.33 });
                     break;
                 case 'menuConfirm':
-                    scene.sound.play('menuConfirm', { volume: 0.1 });
+                    scene.sound.play('menuConfirm', { volume: 0.33 });
                     break;
                 case 'menuCancel':
-                    scene.sound.play('menuCancel', { volume: 0.1 });
+                    scene.sound.play('menuCancel', { volume: 0.33 });
                     break;
             }
         } catch {

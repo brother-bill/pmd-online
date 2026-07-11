@@ -314,7 +314,11 @@ export class EnemyAI {
             // Player-side allies are exempt — the cap tunes enemies only.
             if (
                 !entity.isAlly &&
-                !isMoveBpAllowedForEnemy(move.basePower || 0, context.getDungeonLevel?.() ?? 1)
+                !isMoveBpAllowedForEnemy(
+                    move.basePower || 0,
+                    context.getDungeonLevel?.() ?? 1,
+                    entity.isBoss,
+                )
             ) {
                 continue;
             }
@@ -370,7 +374,10 @@ export class EnemyAI {
                 if (move.range !== 'self') statusMoves.push(moveName);
                 continue;
             }
-            if (!entity.isAlly && !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel)) {
+            if (
+                !entity.isAlly &&
+                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+            ) {
                 continue;
             }
 

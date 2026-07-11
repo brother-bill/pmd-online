@@ -27,8 +27,24 @@ export const BALANCE = {
     ],
     /** Boss multipliers (design doc 03) */
     bossHpMultiplier: 3.0,
-    /** Bosses hit harder than mobs but are still scaled below raw calc. */
-    bossDamageScalar: 0.85,
+    /**
+     * Added to bossHpMultiplier per team member beyond the leader (allies
+     * present + multiplayer peers on the boss floor at spawn) — more bodies
+     * means more damage per boss turn, so the wall grows with the crowd.
+     */
+    bossHpPerExtraMember: 1.5,
+    /**
+     * Bosses take the raw calc (no mob scalar, no ranged penalty): a boss
+     * turn has to threaten real HP or the fight is a formality. Tune this,
+     * not the mob knobs, when boss damage feels off.
+     */
+    bossDamageScalar: 1.0,
+    /**
+     * Bosses read from their own BP cap (never below the mob tier cap):
+     * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
+     * guardian using its 40-BP filler forever is why Articuno tickled.
+     */
+    bossMoveBpCap: 80,
     /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
@@ -66,7 +82,7 @@ export interface EnemyDamageTuningContext {
 export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContext): number {
     if (raw <= 0) return raw;
     let damage = raw * (ctx.isBoss ? BALANCE.bossDamageScalar : BALANCE.enemyDamageScalar);
-    if (!isMeleeRange(ctx.range)) {
+    if (!ctx.isBoss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
     }
     return Math.max(1, Math.floor(damage));
@@ -81,6 +97,13 @@ export function getEnemyBpCap(dungeonLevel: number): number {
 }
 
 /** Whether an enemy may select a move of this base power at this dungeon level. */
-export function isMoveBpAllowedForEnemy(basePower: number, dungeonLevel: number): boolean {
-    return basePower <= getEnemyBpCap(dungeonLevel);
+export function isMoveBpAllowedForEnemy(
+    basePower: number,
+    dungeonLevel: number,
+    isBoss = false,
+): boolean {
+    const cap = isBoss
+        ? Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dungeonLevel))
+        : getEnemyBpCap(dungeonLevel);
+    return basePower <= cap;
 }

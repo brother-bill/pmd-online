@@ -1614,11 +1614,11 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
-        const total = xpYield(bst, defeated.stats.level);
-
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
             if (member.stats.hp <= 0) continue;
+            // Scaled per recipient: each member's own level damps/boosts the yield.
+            const total = xpYield(bst, defeated.stats.level, member.stats.level);
             const gained = shareXp(total, member.id === killer.id);
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;

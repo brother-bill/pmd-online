@@ -71,6 +71,6 @@ export class MenuControllerService {
         const current = this.selectedIndexSubject.value;
         const next = (current + direction + currentMenu.length) % currentMenu.length;
         this.selectedIndexSubject.next(next);
-        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.1 });
+        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.33 });
     }
 }
