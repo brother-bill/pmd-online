@@ -21,10 +21,10 @@ describe('dungeon registry', () => {
         expect(new Set(DUNGEON_REGISTRY.map(d => d.id)).size).toBe(104);
     });
 
-    it('opens with the Bidoof ×4 fight and ends on Pecharunt', () => {
+    it('opens with the Bidoof ×3 fight and ends on Pecharunt', () => {
         const first = getDungeonByIndex(1)!;
         expect(first.id).toBe('tiny-woods');
-        expect(first.boss).toEqual({ species: 'Bidoof', dexNo: 399, count: 4 });
+        expect(first.boss).toEqual({ species: 'Bidoof', dexNo: 399, count: 3 });
 
         const last = getDungeonByIndex(104)!;
         expect(last.boss.species).toBe('Pecharunt');
@@ -79,7 +79,7 @@ describe('dungeon registry', () => {
         expect(getDungeonById('miracle-sea')?.boss.script).toBe('add-waves');
         expect(getDungeonById('sky-peak-7th-pass')?.boss.script).toBe('flee-and-chase');
         // Swarms use count, not script
-        expect(getDungeonById('tiny-woods')?.boss.count).toBe(4);
+        expect(getDungeonById('tiny-woods')?.boss.count).toBe(3);
         expect(getDungeonById('tiny-woods')?.boss.script).toBeUndefined();
     });
 
