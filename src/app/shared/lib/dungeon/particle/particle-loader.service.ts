@@ -1,6 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
+import { DungeonConfig } from '../../../config/dungeon.config';
+
+/**
+ * Pokémon sprites render at depth 10, shadows at 9 (PMDAnimationDriver).
+ * Effects anchored on a tile (hits, bursts, status) draw over the entity;
+ * projectiles spawn under the caster and flip to over once clear of its
+ * tile, so they leave from behind the caster and land on top of the target.
+ */
+const EFFECT_DEPTH_UNDER = 9.5;
+const EFFECT_DEPTH_OVER = 10.5;
 
 export interface ParticleSheet {
     key: string; // "Absorb.None"
@@ -169,7 +179,10 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 0.5)
+            .setDepth(EFFECT_DEPTH_OVER);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));
@@ -196,7 +209,10 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 0.5)
+            .setDepth(EFFECT_DEPTH_OVER);
 
         let done = false;
         let resolve!: () => void;
@@ -239,7 +255,10 @@ export class ParticleLoaderService {
     ): Promise<ParticleInstance> {
         await this.ensureLoaded(scene, key);
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(worldX, worldY, key).setOrigin(0.5, 0.5);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 0.5)
+            .setDepth(EFFECT_DEPTH_OVER);
 
         let timer: Phaser.Time.TimerEvent | null = null;
         let resolve!: () => void;
@@ -294,7 +313,10 @@ export class ParticleLoaderService {
         await this.ensureLoaded(scene, key);
         const dir = opts?.dir ?? 'down';
         const anim = this.animKey(key, dir);
-        const sprite = scene.add.sprite(fromX, fromY, key).setOrigin(0.5, 0.5);
+        const sprite = scene.add
+            .sprite(fromX, fromY, key)
+            .setOrigin(0.5, 0.5)
+            .setDepth(EFFECT_DEPTH_UNDER);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));
@@ -308,12 +330,21 @@ export class ParticleLoaderService {
             opts?.durationMs ??
             (opts?.speed && opts.speed > 0 ? (dist / opts.speed) * 1000 : (dist / 120) * 1000);
 
+        const halfTile = DungeonConfig.TILE.TILE_SIZE / 2;
         const tween = scene.tweens.add({
             targets: sprite,
             x: toX,
             y: toY,
             duration: Math.max(0, Math.round(duration)),
             ease: opts?.ease ?? 'Linear',
+            onUpdate: () => {
+                if (
+                    sprite.depth !== EFFECT_DEPTH_OVER &&
+                    Math.hypot(sprite.x - fromX, sprite.y - fromY) > halfTile
+                ) {
+                    sprite.setDepth(EFFECT_DEPTH_OVER);
+                }
+            },
             onComplete: () => {
                 sprite.anims.stop();
                 sprite.destroy();

@@ -147,6 +147,6 @@ export class AudioSettingsDialogComponent {
 
     /** Audible preview at the new level (music previews itself live). */
     private blip(): void {
-        this.soundFx.play('menuSelect', { volume: 0.1 });
+        this.soundFx.play('menuSelect', { volume: 0.33 });
     }
 }

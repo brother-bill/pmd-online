@@ -3,14 +3,30 @@
  *
  * Showdown dex data carries neither base-experience yields nor growth
  * rates, so both are approximated deterministically:
- * - base exp ≈ BST / 2 (tracks the mainline table closely for most mons)
+ * - base exp ≈ BST² / 1500 (quadratic tracks the mainline table across the
+ *   whole range: Bidoof 42 vs real 50, Charizard 190 vs 240, Mewtwo 308 vs
+ *   306 — a flat BST/2 overshoots early-route mons 2×, which snowballed
+ *   early-game levels)
  * - growth curve = medium-fast (level³), the mainline median
  */
 
-/** XP awarded for defeating an enemy of the given BST and level. */
-export function xpYield(bst: number, enemyLevel: number): number {
-    const baseExp = Math.round(bst / 2);
-    return Math.max(1, Math.floor((baseExp * enemyLevel) / 7));
+/**
+ * XP awarded for defeating an enemy of the given BST and level.
+ *
+ * Applies the mainline Gen 5/7 "scaled experience" factor,
+ * ((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5, per recipient:
+ * equal-level kills are unaffected (factor = 1), overleveled recipients get
+ * a trickle, underleveled recruits catch up fast.
+ *
+ * The /18 divisor is tuned for PMD kill volume (~20–40 kills per 5-floor
+ * full clear vs a handful per mainline route): simulated full clears of all
+ * 104 dungeons hold the leader at DL+3..DL+5 — even with the DL+5 boss —
+ * per doc 02 §3's ±3-of-recommendedLevel target.
+ */
+export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
+    const baseExp = Math.round((bst * bst) / 1500);
+    const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
+    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / 18));
 }
 
 /** PMD share rule: the killer earns full XP, other party members half. */

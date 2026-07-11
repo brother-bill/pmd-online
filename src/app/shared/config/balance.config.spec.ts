@@ -48,6 +48,12 @@ describe('balance.config', () => {
                 Math.floor(100 * BALANCE.bossDamageScalar),
             );
         });
+
+        it('exempts bosses from the ranged penalty', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-10', isBoss: true })).toBe(
+                Math.floor(100 * BALANCE.bossDamageScalar),
+            );
+        });
     });
 
     describe('getEnemyBpCap', () => {
@@ -75,6 +81,12 @@ describe('balance.config', () => {
 
         it('allows anything at endgame dungeon levels', () => {
             expect(isMoveBpAllowedForEnemy(250, 100)).toBe(true);
+        });
+
+        it('gives bosses their own cap, never below the mob tier', () => {
+            expect(isMoveBpAllowedForEnemy(80, 5, true)).toBe(true); // mob cap 40
+            expect(isMoveBpAllowedForEnemy(90, 5, true)).toBe(false); // above boss cap
+            expect(isMoveBpAllowedForEnemy(250, 100, true)).toBe(true); // tier Infinity wins
         });
     });
 });

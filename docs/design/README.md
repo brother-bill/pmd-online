@@ -38,6 +38,7 @@ account persistence, and same-dungeon multiplayer.
 | [12-evolution.md](12-evolution.md) | Evolution design |
 | [13-story-and-narrative.md](13-story-and-narrative.md) | *The Answered Wish*: world premise, acts + beat maps, arcs, choices, voice, localization rules |
 | [14-story-production.md](14-story-production.md) | Story production: implemented-systems inventory, gaps/build order, dialog i18n pipeline, art + audio pipelines |
+| [15-act-1-playout.md](15-act-1-playout.md) | Act 1 scene-by-scene playout (triggers, staging, music, state) — doubles as the Sprint A implementation spec |
 
 ## Current state (verified 2026-07-04)
 

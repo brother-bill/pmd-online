@@ -35,7 +35,9 @@ export const BALANCE = {
   ],
   // Boss multipliers (see doc 03)
   bossHpMultiplier: 3.0,
-  bossDamageScalar: 0.85,           // bosses hit harder than mobs but still scaled
+  bossHpPerExtraMember: 1.5,        // added per ally/peer beyond the leader at spawn
+  bossDamageScalar: 1.0,            // bosses take the raw calc — no mob scalar, no ranged penalty
+  bossMoveBpCap: 80,                // bosses read their own BP cap (never below the mob tier)
   // Player-side safety valves
   minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
 } as const;

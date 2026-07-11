@@ -41,6 +41,7 @@ built. Verified against code on this date — the inventory below is what is
 | **Dream sequence format** | Black bg + portraits + music. Trivial: StoryTextDialog over a full-screen fade — mostly a convention, barely a feature |
 | **Festival/crowd scene** | CutsceneStage can already spawn many actors; needs a lantern prop + crowd choreography helper |
 | **Vow recording UI** | One-shot "the game writes it down" animation (doc 13 open q3) |
+| **Story beacon on dungeon-select** | Doc 13 §4 retro drops: a lit-lamp badge on dungeons holding an anchored event the player's story record hasn't seen. Computed from arc-manifest anchors vs. `StoryStateService` — no per-drop UI code |
 | **World-map recolor** | Graypatches shrinking on the dungeon-select map as Keepers are freed. Later; cosmetic |
 | **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 |
 
@@ -53,8 +54,16 @@ built. Verified against code on this date — the inventory below is what is
 2. **Choice support in StoryTextDialog** (§4) + the structured
    `StoryStateService` record it writes to (§8 — build the store with the
    first consumer).
-3. **Partner plumbing**: `isPartner` roster marker; `{{player}}`/`{{partner}}`
-   params resolved centrally in the say-pipeline.
+3. **Story cast record + partner plumbing** (doc 13 §13 decision): profile
+   fields `heroRosterId` + `partnerRosterId`, stamped once — `completeQuiz()`
+   stamps the hero, the partner pick stamps the Partner (today both are
+   anonymous `addToRoster()` calls; after one evolution the game can't tell
+   who the main cast is). Roster ids survive `applyEvolution`, so the record
+   is evolution-safe by construction. `StoryStateService.cast()` resolves
+   live `{ species, dexNo, name }` for both; the say-pipeline injects
+   `{{player}}`/`{{partner}}` from it centrally. Scenes never ask "who is
+   the leader" — story scenes stage the cast, boss templates stay
+   party-agnostic, and the Partner attends story beats even when benched.
 
 **P1 — unlocks the cadence** (doc 13 §5 needs these to fill dungeons):
 4. **Mood templates**: `mood` enum in dungeon-registry + line-table module +
@@ -251,6 +260,13 @@ sprint, each independently shippable (doc 13 §16):
    modules (i18n JSON for prose, config modules for line tables, notices,
    quests). That split already gives data-driven variation where it pays.
    Revisit only if mood-template variation outgrows config.
+5. **Story cast anchoring.** Leader switching and party edits never bend
+   the story: the hero and Partner are recorded on the profile at creation
+   (`heroRosterId`/`partnerRosterId`), story scenes stage that cast as
+   cutscene actors regardless of the active party, the Partner attends
+   story beats even when benched, and boss/mood dialog stays party-agnostic
+   so the live leader is always valid on camera. Full rules in doc 13 §13;
+   scene-level application in [doc 15](15-act-1-playout.md).
 
 ## §8 Longevity: stories as modules
 
@@ -269,7 +285,9 @@ game.** Every P0/P1 system choice biases toward that future:
 - **A story module is a contract**, and first-party content is its first
   consumer (dogfooding is the whole strategy):
   1. an **arc manifest** (id, flag namespace, prerequisites, board entry
-     point — doc 13 §4's rules made machine-readable),
+     point, and **anchors** — which dungeon/floor/hub-station each beat
+     binds to, so retro-drop beacons (doc 13 §4) and revisit triggers are
+     computed, never hand-wired),
   2. **data**: quests, notices, line tables (config modules),
   3. **an i18n namespace** (`story.<arcId>.*` language packs),
   4. **scenes**: TS scripts written against the stable scene context

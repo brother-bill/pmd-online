@@ -124,7 +124,7 @@ export class MainMenuScene extends BaseScene {
     /** Play a UI sound only when its load actually succeeded. */
     private playSfx(key: string): void {
         if (this.cache.audio.exists(key)) {
-            this.sound.play(key, { volume: 0.1 });
+            this.sound.play(key, { volume: 0.33 });
         }
     }
 

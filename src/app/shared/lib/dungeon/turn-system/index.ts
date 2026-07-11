@@ -34,7 +34,7 @@ export { CombatResolver } from './combat-resolver';
 export type { CombatResult } from './combat-resolver';
 export { DungeonPathfinder } from './dungeon-pathfinder';
 export { RangeResolver } from './range-resolver';
-export { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
+export { createEntityStats, getDefaultMoveset, getBossMoveset } from './entity-stats-factory';
 export { TileInteractionHandler, TrapType, TRAP_POOL } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
 export { ItemUseHandler } from './item-use-handler';

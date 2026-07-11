@@ -22,7 +22,9 @@ export class BattleSfxService {
     private readonly missing = new Set<string>();
     private readonly loading = new Map<string, Promise<boolean>>();
 
-    private static readonly VOLUME = 0.12;
+    // Mix level relative to other SFX; Phaser's global sound volume
+    // (audio-settings sfxGain = master × sfx) multiplies on top.
+    private static readonly VOLUME = 0.4;
     private static readonly FALLBACK = 'DUN_Attack';
 
     /** Play the SFX for a move by display name (e.g. "Aqua Tail"). */

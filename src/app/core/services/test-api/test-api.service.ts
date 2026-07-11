@@ -38,7 +38,10 @@ const HUB_STATION_DIALOGS: Record<
  * Dev-only e2e hook (design doc 11 §1): `window.__pmdTestApi` exposes game
  * state so Playwright asserts real state instead of pixel-guessing, plus a
  * few setup shortcuts (e.g. completing the quiz without 16 clicks).
- * Never installed in production builds.
+ * Installed in dev builds always; in production only with the ?debug URL
+ * param (same opt-in as the floor-skip hotkeys). Saves are client-
+ * authoritative, so this exposes nothing a console user couldn't already
+ * edit in IndexedDB by hand.
  */
 @Injectable({ providedIn: 'root' })
 export class TestApiService {
@@ -59,7 +62,10 @@ export class TestApiService {
     }
 
     install(): void {
-        if (!isDevMode()) return;
+        // ?debug opts prod builds in — same explicit gate as the dungeon
+        // scene's floor-skip hotkeys (dev builds always install).
+        const debugParam = new URLSearchParams(window.location.search).has('debug');
+        if (!isDevMode() && !debugParam) return;
 
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
             // ─── read: live dungeon state ───

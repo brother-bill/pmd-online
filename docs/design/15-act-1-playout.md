@@ -1,0 +1,328 @@
+# 15 — Act 1 Playout: "Wake Up" (dungeons 1–10)
+
+_Status: first pass, 2026-07-11. This is the act-by-act playout pass agreed in
+doc 13 — Act 1 first, because this doc doubles as the **Sprint A implementation
+spec** (doc 14 §7). For every scene: trigger and gates, who is on stage, the
+beat-by-beat director/stage calls, music in/out, i18n namespace, and the exact
+state reads/writes. Docs 13/14 stay the "what/why"; this doc is the "exactly
+how."_
+
+## §0 Conventions used below
+
+- **Cast** always means `StoryStateService.cast()` — `{ hero, partner }`
+  resolved from the profile's `heroRosterId`/`partnerRosterId` (doc 13 §13,
+  doc 14 §2 P0.3). Scenes never read the current leader for story purposes.
+- **State**: each scene lists `reads:` (gates) and `writes:`. Writes go
+  through `StoryStateService` as structured beats (`spine.act1.<scene>`),
+  mirrored to a flat `storyFlags` boolean of the same kebab name for legacy
+  gates (`act1-awakening`). Choices write `{ arcId, choiceId: optionKey }`.
+- **Keys**: every line is `story.act1.<scene>.<beat>.<n>` (doc 13 §14). Line
+  counts below are budgets, not scripts — prose gets written into `en.json`
+  at implementation time, in the Bidoof register (doc 13 §12).
+- **Music**: `game/track` picks are from the verified R2 manifest (doc 14 §6).
+  Registry slugs get confirmed when each track is added to `STORY_BGM` in
+  `music-registry.ts`.
+- **Primitives** are the shipped ones only: `director.wait / flashWhite /
+  fadeToWhite / fadeFromWhite / stripeWipe / shake / panTo / exclaim / emote`,
+  `stage.spawn / walkTo / walkPath / face / faceToward / setAlpha`, `say()`,
+  waypoints. Anything a beat needs beyond these is flagged as a **dep**.
+- **Cast-swap garnish** (doc 13 §13 rule 5): each E/S scene's entry hook
+  checks `liveLeaderId !== cast.hero.rosterId`; if true and the once-per-act
+  latch (`act1-castswap-said`) is unset, prepend `story.common.castswap.1`
+  spoken by the Partner. Implemented once in the scene-entry helper, listed
+  in no individual scene below.
+
+### Act 1 scene index
+
+| # | Scene id | Where | Tier | Status |
+|---|---|---|---|---|
+| A1-1 | `awakening` | first hub entry after quiz + partner pick | S | new |
+| A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ built → migrate + choice |
+| A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ built → migrate |
+| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | new |
+| A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | new (P1 deps) |
+| A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | new |
+| A1-7 | `mewtwo` | dungeon 5 boss floor | H | template until P1 |
+| A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | new (P1 dep) |
+| A1-9 | `lugia` | dungeon 10 boss floor | S | new — act finale |
+
+Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming
+beasts 7–9) run unchanged on the quest runtime; their only Sprint A work is
+opportunistic key migration when touched. They are the connective tissue the
+cadence rule counts between the scenes above.
+
+---
+
+## A1-1 `awakening` — the cold open (S, new)
+
+The game's first story scene and the pipeline's proof piece: it exercises
+keys, cast, a tone choice, the dream format, and hub staging in one scene.
+
+- **Trigger**: first hub entry with quiz + partner pick complete.
+  reads: `!spine.act1.awakening`. writes: `spine.act1.awakening`,
+  `choice.spine.awakening-first-words` (tone).
+- **Cast**: hero (staged actor — the player has not "become" them yet this
+  once), Partner. No one else; the town must feel asleep.
+- **Format**: dream cold open (Tier 1.5) → live hub set, night palette tint.
+
+Beat-by-beat:
+
+1. **The wish (dream format).** Black screen. No music — the game opens in
+   silence on purpose (the Silence gets the first word). Two unattributed
+   dialog lines, no portrait: a child's voice, mid-sentence, cut off —
+   `story.act1.awakening.wish.1–2` ("Please. Somebody—"). `director.wait(900)`.
+   A single faint bell-shaped SFX **does not play** — the bell is silent for
+   100 dungeons; the absence is authored here as a comment in the script.
+2. **Waking.** `fadeFromWhite(1200)` onto the hub's well waypoint, night
+   tint. Music in: `explorers_of_sky / On the Beach at Dusk` (fade 2s).
+   Hero actor lies at the well (spawn with `setAlpha(0)`, fade in via tween;
+   **dep: a `lieDown`/frame-hold nicety is optional — first frame can simply
+   be the sleep sprite variant if available, else facing-down idle**).
+3. **Found.** Partner actor spawns at the square edge, `walkTo(well)`,
+   `exclaim()`, then kneels beside (faceToward + wait). `say()`:
+   `found.1–5` — the classic "are you okay? …you were *talking*. Humans
+   don't wash up out of wells" energy, register: worried, then deadpan.
+4. **Tone choice #1** (teaches the choice UI on a zero-stakes line):
+   prompt `found.6` ("…what do you remember?"), options
+   `first-words.name` / `first-words.where` / `first-words.nothing`.
+   The Partner's next line varies (`reply.name/where/nothing`), then
+   converges to `reply.join.1–2`.
+5. **Walk to town.** Partner `walkTo` a few tiles, turns, `emote('♪')`,
+   `say(walk.1–3)` — the "I'll show you everything" beat, the fall-in-love
+   job of Act 1 starting immediately. Camera `panTo` town center as they
+   walk (un-awaited walks, talk-over — Team Alakazam pattern).
+6. Fade to morning palette over 1.5s (same set, tint lerp), control returns
+   to the player as the hero (leader unchanged mechanically — the scene
+   never touched the roster). Music crossfades to the hub theme.
+
+Line budget: ~16 keys + 3 choice variants. Deps: **P0.1 keyed say, P0.2
+choices, P0.3 cast** — nothing else. This scene is deliberately achievable
+with zero P1 systems.
+
+## A1-2 `bidoof-gauntlet` — dungeon 1 boss (S, built → migrate)
+
+The shipped guardian cinematic already plays this beat and calibrates the
+comedy register. Sprint A work is surgical:
+
+- **Key migration**: move its strings to `story.act1.bidoof.*` (it is the
+  first consumer of the keyed `say()` pipeline in a *dungeon* scene).
+- **Ripple choice `bidoof-savings`** (doc 13 §8): in the outro, after
+  "Here, have my life savings!", insert the choice — `take` / `refuse`.
+  - `take`: existing `awardMoney()` path runs; outro line `outro.take.1`
+    ("Well alrighty then...").
+  - `refuse`: no money; Bidoof `emote('…')`, `outro.refuse.1–2` ("Then I
+    shall INVEST it. You will not regret this, business associate.").
+  - writes: `choice.spine.bidoof-savings = take|refuse`. Payoffs start at
+    dungeon 3+ board notices (doc 13 §8 table) — none authored in Sprint A
+    beyond the flag existing.
+- **No staging changes.** The scene is the house style; touch nothing else.
+
+reads: (existing boss-floor trigger). writes: existing flags +
+`spine.act1.bidoof`, the ripple above.
+
+## A1-3 `alakazam-intro` — the celebrity team (E, built → migrate)
+
+Shipped (`team-alakazam-cutscene.ts`, flag `team-alakazam-intro`). Sprint A:
+
+- Key migration to `story.act1.alakazam.*` (second consumer, proves hub +
+  multi-speaker + emotion params through the pipeline).
+- Music was silent-over-hub; add entry sting only — the scene is 40 seconds
+  and the transition flashes carry it. Candidate if it feels dry:
+  `explorers_of_sky / Team Charm's Theme` under the walk, duck on the last
+  two lines. Decide in playtest; the script change is one line either way.
+- Add mirror write `spine.act1.alakazam-sighting` (arc `alakazam` beat 1).
+
+## A1-4 `guild-induction` — the lamp oath (E, new)
+
+The Lampkeepers' Guild stops being a name and becomes the game's employer.
+Establishes: the guild predates rescue work (they keep named things lit),
+the board, and the oath whose words return in Act 8.
+
+- **Trigger**: hub guild-station interact once `spine.act1.alakazam-sighting`
+  is set (the town just watched a gold-rank team walk through — joining is
+  the obvious next thought). reads: `!spine.act1.guild-induction`.
+  writes: `spine.act1.guild-induction`.
+- **Cast**: hero + Partner (staged), the **Guildmaster** — placeholder
+  species **Ampharos** (the Light Pokémon; a lighthouse keeping lamps —
+  placeholder name "the Lampkeeper", i18n-keyed like all placeholders),
+  one desk clerk (Sentret, comic beat only).
+- **Music**: `explorers_of_sky / Wigglytuff's Guild` (the guild-interior
+  register players expect), out on crossfade to hub theme.
+
+Beats: walk-up → interior set (Tier 1 assembled map or a framed corner of
+the hub map for Sprint A — decide by what the hub Tiled map already has);
+Sentret buries the team in forms (bureaucratic sincerity, 3 lines); the
+Guildmaster enters, one `flashWhite` too dramatic for the room (comedy);
+the oath — `say()` in call-and-echo form, the player's echo rendered as
+dialog without choice ("Repeat after me" is not a decision): *"While one
+lamp is lit, nothing lit is lost."* (`oath.1–6`); Guildmaster hands the
+badge `[item]` markup line; board tutorial pointer (one line, the board UI
+teaches itself). Line budget ~14 keys.
+
+Dep note: needs only P0. The interior set is the one open art task in
+Sprint A (Tier 1, cheap; fallback = play it in front of the guild façade).
+
+## A1-5 `first-graypatch` — dungeon 3, floor 3 (E, new; P1 deps)
+
+The Silence's first on-screen appearance. Doc 13 §12 rule 7 governs: **no
+jokes, and almost no words.**
+
+- **Trigger**: fixed-room injection on d3 f3 (P1.6 — the registry hook
+  `dungeon+floor → event id`; this scene is why that system exists).
+  reads: `!spine.act1.first-graypatch`. writes: `spine.act1.first-graypatch`.
+- **The room**: normal generation, one injected room whose tiles carry the
+  graypatch treatment (P1.6 twin: desaturation tint + `music.stop()` on
+  room entry + footstep SFX suppressed inside).
+- **Beats**: entering the room — music **stops** (not fades; the cut is the
+  point). No dialog fires. The Partner (if following as ally) gets one
+  `emote('…')`. The player crosses; on *exit*, music resumes from silence
+  after a deliberate 2-second hole, and exactly one line fires:
+  Partner, `story.act1.graypatch.1` — "…I didn't say anything just now.
+  Neither did you. Did you notice that?" No follow-up. No explanation.
+- Board tie-in next visit to hub: nothing. The wrongness channel starts at
+  A1-8; this beat is allowed to sit unexplained.
+
+Line budget: 1 key. Cost is entirely systems (P1.6); this is the scene that
+proves injection + treatment, which Act 2+ uses constantly.
+
+## A1-6 `vignette-bell` — the evening hill (E, new)
+
+Partner vignette #1 (doc 13 §10): the bell, shown not explained. The quiet
+scene between loud ones; the format template for all ~12 vignettes.
+
+- **Trigger**: hub entry after dungeon 4 clear, evening auto-plays once
+  (vignettes interrupt nothing — fire on hub entry, not mid-anything).
+  reads: dungeon 4 cleared, `!spine.act1.vignette-bell`.
+  writes: `spine.act1.vignette-bell`.
+- **Set**: the hill waypoint over town, evening palette tint (Tier 1 —
+  same hub map, tinted, camera framed up-slope so town reads as backdrop).
+- **Music**: `explorers_of_sky / At the End of the Day`.
+- **Beats**: hero + Partner actors seated (facing town, backs mostly to
+  camera — the PMD vignette shot). Partner takes out the bell (**prop
+  spawn: one 16px bell sprite, the single new art asset this act**),
+  turns it over. `say(bell.1–4)`: "It doesn't ring. It's supposed to. …I
+  just like checking." Tone choice #2 (`ask` / `wait` / `sit-closer`) —
+  Partner's reply varies one line, then `bell.close.1–2`: they put it away
+  and say the day count for the first time ("Day nineteen, by the way.
+  I keep count. …No reason."). Fade out on the two silhouettes.
+- The bell prop and the day-count line are both Chekhov inventory — zero
+  explanation now, per doc 13 §15 (tears earned two acts early).
+
+Line budget: ~9 keys + 3 variants. Deps: P0 only, plus the bell sprite.
+
+## A1-7 `mewtwo` — dungeon 5 boss (H)
+
+Testing mood + the hook line. Until P1.4 (mood templates) lands, Mewtwo
+ships on the generic guardian cinematic — canon-safe, upgraded in Sprint B.
+
+- **H-tier spec** (for when the template exists): Testing skeleton; extended
+  line table `story.act1.mewtwo.*` (~8 lines); the one custom beat is
+  **camera, not staging** — on the final pre-fight line the camera holds a
+  beat too long in silence (`wait(1200)` with music ducked) after:
+  *"You are not the first to be called. Ask yourself who called you."*
+- writes: `spine.act1.mewtwo` on victory (Uxie reads this flag at 23–25:
+  "So the proud one told you that much.").
+
+## A1-8 `wrongness-canceled-escort` — the board learns to lie (A)
+
+First wrongness posting (doc 13 §7), needs P1.5 (notice kind). A client
+posts an escort-home request for a road past dungeon 6; the next board
+refresh replaces it with the cancellation: *"Never mind. The road isn't
+anywhere anymore. Sorry for the trouble. — D."* Then it vanishes entirely
+at the following reset, unfulfilled.
+
+- reads: dungeon 6 unlocked. writes: `spine.act1.wrongness-1` (set when the
+  cancellation has been displayed — the payoff needs the player to have
+  had the *chance* to see it, not proof they read it).
+- Partner garnish (optional interact after reading, one key): asks the
+  Partner about it — "…Some jobs cancel. It's normal. (It's normal.)"
+- Keys: `story.act1.wrongness1.post`, `.cancel`, `.partner`. 3 total.
+
+## A1-9 `lugia` — Surrounded Sea, the act finale (S, new)
+
+The scene the whole act aims at: the first Keeper met *grieving*, and the
+moment the player learns what the 103-boss gauntlet is *for*. Everything
+before this taught routine (jobs, board, funny bosses); Lugia breaks it.
+
+- **Trigger**: dungeon 10 boss floor entry. reads: (boss-floor trigger).
+  writes: `spine.act1.lugia`, `spine.act1.complete`, mirror
+  `act1-complete`.
+- **Cast**: hero (live leader on camera is fine — Keeper rules, doc 13
+  §13 rule 4), Partner actor (attends even if benched — first enforcement
+  of rule 3), Lugia.
+- **Music plan** (the scene IS its music cues):
+  - Boss-floor entry: **silence.** The sea graypatch is heard first —
+    `music.stop()` replaces the usual boss-approach track. Wave SFX only.
+  - The song: `explorers_of_sky / Farther Away…` — quiet, as **Lugia's
+    Refrain**, playing as if diegetic (this is the only Act 1 use of the
+    track; it becomes grief's leitmotif for the rest of the game).
+  - Fight: standard legendary fight track (`Defy the Legends`).
+  - Aftermath: `explorers_of_sky / Heartwarming`, swelling as color returns.
+
+Beat-by-beat:
+
+1. **The gray sea.** Arena reveal: the water tiles carry graypatch
+   desaturation (reuses A1-5's treatment on the boss arena's water — if
+   P1.6 slips past Sprint A, fallback is a whole-arena camera tint).
+   No boss visible. `panTo` across the empty water. Wave SFX. `wait(1500)`.
+2. **The song.** Lugia is found *singing* — spawn far, back to the player,
+   `emote('♪')` pulsing with `Farther Away…` under it. The Partner:
+   `approach.1` ("…it's singing to the water. Why would — oh. Oh no.
+   It's singing *to* it. Like you sing to something asleep.").
+3. **The turn.** Lugia notices (`exclaim`, faceToward, `shake(200)` +
+   `EVT_Roar`). Dialog `challenge.1–4` — grief mistaken for intrusion:
+   *"You walk loudly for something so small. This water is TRYING TO
+   REMEMBER ITSELF. And you interrupt."* Testing→Raging blend; the mood
+   template doesn't exist yet and doesn't need to — this is bespoke.
+4. **Fight** via `stripeWipe` (standard).
+5. **Waking.** Victory returns to staging: Lugia lowered, `wait`, then
+   quiet lines `aftermath.1–5`: the fight *woke* it from the grief-loop
+   (doc 13 §11 Grieving mood, prototyped here) — it explains, in Keeper
+   diction, the one load-bearing exposition of the act: it holds the sea's
+   Refrain; the sea was starting to forget it is the sea; singing holds
+   the line, but singing *alone* fails. *"You fought me and I remembered
+   I could lose. Fear is a kind of memory too. …Keep waking us, small
+   answer. All hundred of us, if you must."* (Names the gauntlet without
+   naming the Silence — that word is Rayquaza's at 20.)
+6. **The heal.** `flashWhite(1)` and the water's desaturation lerps out
+   over 3s while `Heartwarming` comes up — the first graypatch the player
+   ever *heals*, deliberately rhymed against A1-5, which they could only
+   walk through. Partner: `aftermath.6` ("The water sounds different.
+   …Louder. No — *there*."). Standard outro (chest/rewards) follows.
+
+Line budget: ~14 keys. New systems: none beyond Sprint A's P0 + the
+arena-tint fallback. The scene is expensive in *writing*, cheap in tech —
+by design, since it anchors the act.
+
+---
+
+## §2 Sprint A checklist (what this playout demands, in build order)
+
+| # | Work item | Consumed by | Doc 14 ref |
+|---|---|---|---|
+| 1 | Keyed `say()` pipeline + params + species-variant fallback | every scene | §2 P0.1 |
+| 2 | `StoryStateService`: structured beats/choices + `cast()` + flat-flag mirror; ship with dev reset helpers on `__pmdTestApi` — `resetStory()` (wipe beats/choices/flags, keep roster/bag/progress) and `resetStory('act1')` / `resetStory('rascal')` (one act or arc) — story testing at act scale needs more than per-flag `setStoryFlag(flag, false)` | every scene + testing | §2 P0.2–3, §8 |
+| 3 | Profile `heroRosterId`/`partnerRosterId` stamping (quiz + partner pick) + one-time backfill for existing saves (oldest roster entry = hero, first partner-registry species = Partner; ambiguous → prompt once) | `cast()` | §2 P0.3 |
+| 4 | Choice UI in StoryTextDialog (tone tier is enough for A1; ripple tier identical mechanically) | A1-1, A1-2, A1-6 | §4 |
+| 5 | Scene-entry helper (cast-swap garnish latch, vignette hub-entry hook) | A1-1/3/4/6 | new, small |
+| 6 | `awakening` scene (dream format = fade + portrait dialog, no new system) | A1-1 | §1 |
+| 7 | Guardian + Alakazam key migration; `bidoof-savings` choice | A1-2, A1-3 | §3 |
+| 8 | `guild-induction` scene + interior framing; Ampharos/Sentret casting | A1-4 | — |
+| 9 | `vignette-bell` scene + bell sprite (1 asset) + evening tint | A1-6 | §5 Tier 1 |
+| 10 | `lugia` scene (arena tint fallback if P1.6 absent) | A1-9 | — |
+| — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log | | §2 P1 |
+
+Sprint A ships a complete, playable Act 1 even if every deferred row slips:
+A1-5 and A1-8 are the only scenes gated on P1, and the act's cadence
+survives their temporary absence (the Q arcs and A1-1/2/3/4/6/9 alone beat
+the "no 3-dungeon dry stretch" rule).
+
+## §3 What the next playout sessions owe (Act 2+)
+
+Act 2's playout (next session) inherits: the vignette format (A1-6), the
+graypatch grammar (A1-5/A1-9), Keeper-grief staging (A1-9 → Ho-Oh is its
+direct mirror), and must add: the festival scene helper spec, Team Rascal's
+staging language (comedy blocking — chase choreography), and the first vow
+UI (Azelf, 25 — the flourish lands in P1.8). Write it after Sprint A's
+pipeline proves these formats at runtime, so Act 2's spec is written against
+tested primitives, not hoped-for ones.

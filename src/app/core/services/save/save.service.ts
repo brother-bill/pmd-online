@@ -10,7 +10,7 @@ import type {
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
-import { nextPartySlot } from './party-slots';
+import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 
 const PROFILE_ID = 'main';
 
@@ -93,9 +93,17 @@ export class SaveService {
         return docs.map(d => d.toJSON() as PmdRosterEntry);
     }
 
-    /** Leader + up to 2 party members, ordered by slot. */
+    /**
+     * Leader + partner, ordered by slot. Saves from before the cap dropped
+     * to leader + 1 can hold members in out-of-range slots — those are
+     * demoted to storage here (idempotent, fires once per legacy save).
+     */
     async getParty(): Promise<PmdRosterEntry[]> {
         const roster = await this.getRoster();
+        for (const member of roster.filter(r => r.partySlot > MAX_PARTY_SLOT)) {
+            await this.updateRosterEntry(member.id, { partySlot: -1 });
+            member.partySlot = -1;
+        }
         return roster.filter(r => r.partySlot >= 0).sort((a, b) => a.partySlot - b.partySlot);
     }
 
@@ -174,14 +182,14 @@ export class SaveService {
         }
     }
 
-    /** Move a storage member into party slot 1/2; false when the party is full. */
+    /** Move a storage member into the partner slot; false when the party is full. */
     async moveToParty(id: string): Promise<boolean> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
         if (!target) return false;
         if (target.partySlot >= 0) return true;
         const occupied = roster.map(r => r.partySlot);
-        for (let slot = 1; slot <= 2; slot++) {
+        for (let slot = 1; slot <= MAX_PARTY_SLOT; slot++) {
             if (!occupied.includes(slot)) {
                 await this.updateRosterEntry(id, { partySlot: slot });
                 return true;
