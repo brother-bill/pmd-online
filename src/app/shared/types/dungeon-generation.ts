@@ -12,7 +12,8 @@ import type {
 export interface DungeonGenerationConfig {
     /** Deterministic floor seed (doc 10): same seed → identical layout. */
     seed?: number;
-    floorProperties?: FloorProperties;
+    /** Per-dungeon overrides merged over the generator's defaults. */
+    floorProperties?: Partial<FloorProperties>;
     advancedSettings?: AdvancedGenerationSettings;
     generationConstants?: GenerationConstants;
     dungeonData?: Dungeon;

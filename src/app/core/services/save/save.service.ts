@@ -55,6 +55,17 @@ export class SaveService {
         return updated;
     }
 
+    /** One-shot story/cutscene gates (doc 13) — persisted on the profile. */
+    async getStoryFlag(flag: string): Promise<boolean> {
+        const profile = await this.getProfile();
+        return profile.storyFlags[flag] === true;
+    }
+
+    async setStoryFlag(flag: string, value = true): Promise<void> {
+        const profile = await this.getProfile();
+        await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
     /**
      * Quiz completion (doc 09 §4): stamps quizCompletedAt once (retakes never
      * reset it) and adds the quiz's pick to the roster — the first-ever

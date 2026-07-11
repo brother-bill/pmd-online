@@ -1,6 +1,9 @@
 import type { GameObjects } from 'phaser';
 import { AppEvents, EventBus } from '../../../shared/events';
-import { DungeonGenerator } from '../../../shared/lib/dungeon/dungeon-generator/dungeon-generator';
+import {
+    DungeonGenerator,
+    floorGenerationProps,
+} from '../../../shared/lib/dungeon/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../../../shared/lib/dungeon/dungeon-debugger';
 import { DungeonConfig } from '../../../shared/config/dungeon.config';
 import { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/dungeon-player';
@@ -57,7 +60,6 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { BOSS_BATTLE_BGM, bgmForDungeon } from '../../../shared/config/music-registry';
 import { playBossIntro, playBossOutro } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
-import { environment } from '../../../../environments/environment';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -1088,11 +1090,11 @@ export class DungeonScene extends BaseScene {
 
         this.input.keyboard?.on('keydown-P', () => this.openPokemonSelector());
 
-        // Dev floor-skip hotkeys (testing boss cutscenes without the grind):
-        // N = next floor, G = jump straight to the boss floor. Enabled in
-        // dev builds, or anywhere via the ?debug URL param.
-        const debugHotkeys =
-            !environment.production || new URLSearchParams(window.location.search).has('debug');
+        // Debug floor-skip hotkeys (testing boss cutscenes without the
+        // grind): N = next floor, G = jump straight to the boss floor.
+        // ONLY with the ?debug URL param — dev builds must play like prod
+        // unless debugging is explicitly requested.
+        const debugHotkeys = new URLSearchParams(window.location.search).has('debug');
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-N', () => {
                 if (this.run.isActive() && !this.run.onBossFloor()) {
@@ -1101,6 +1103,11 @@ export class DungeonScene extends BaseScene {
             });
             this.input.keyboard?.on('keydown-G', () => {
                 if (this.run.isActive() && !this.run.onBossFloor()) {
+                    // Land like the legit path: stairs on the LAST regular
+                    // floor — enterBossFloor's advanceFloor() then puts the
+                    // arena at floors+1, same as playing through
+                    const def = this.run.dungeon();
+                    if (def) this.dungeonTurnStore.jumpToFloor(def.floors);
                     void this.enterBossFloor();
                 }
             });
@@ -1543,10 +1550,12 @@ export class DungeonScene extends BaseScene {
             resetGameplayRng();
         }
 
-        // (Re)generate dungeon data
+        // (Re)generate dungeon data — registry runs scale the floor footprint
+        // to the dungeon level (small early maps); free-roam keeps full size
         this.dungeonGenerationResult = DungeonGenerator.generateDungeonSync({
             storeAllSteps: false,
             seed: floorSeed,
+            ...(seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
@@ -2436,9 +2445,11 @@ export class DungeonScene extends BaseScene {
         await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
 
         const gridFrom = { ...ctx.player.currentGridPosition };
+        this.session.updateLocalStatus({ inCutscene: 1 });
         try {
             await playBossIntro(ctx);
         } finally {
+            this.session.updateLocalStatus({ inCutscene: 0 });
             this.resyncPlayerGrid(gridFrom);
         }
 
@@ -2455,11 +2466,13 @@ export class DungeonScene extends BaseScene {
         if (!ctx) return;
         await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
         const gridFrom = { ...ctx.player.currentGridPosition };
+        this.session.updateLocalStatus({ inCutscene: 1 });
         try {
             await playBossOutro(ctx);
         } catch (error) {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
+            this.session.updateLocalStatus({ inCutscene: 0 });
             this.resyncPlayerGrid(gridFrom);
         }
     }

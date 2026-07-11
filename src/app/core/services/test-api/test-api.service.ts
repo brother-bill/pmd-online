@@ -101,6 +101,13 @@ export class TestApiService {
                 this.run.startRun(def, seed);
                 return true;
             },
+            /** Record a dungeon clear without playing it (story-gate e2e). */
+            markCleared: async (dungeonId: string) => {
+                const def = getDungeonById(dungeonId);
+                if (!def) return false;
+                await this.progress.markCleared(def.index, def.id);
+                return true;
+            },
             /**
              * Open a hub station dialog (doc 08) without the walk-up: the
              * exact components HubWorldScene.openStation opens, so hub e2e
