@@ -3,13 +3,13 @@ import {
     Dungeon,
     DungeonObjectiveType,
     FloorLayout,
-    FloorProperties,
     GenerateDungeon,
     GenerationConstants,
     GenerationStepLevel,
     HiddenStairsType,
     MissionDestinationInfo,
 } from '../../dungeon-mystery';
+import type { FloorProperties } from '../../dungeon-mystery';
 import type {
     DungeonGenerationConfig,
     DungeonGenerationResult,
