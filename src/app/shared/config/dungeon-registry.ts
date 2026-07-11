@@ -49,7 +49,7 @@ export type BossScript = 'flee-and-chase' | 'add-waves';
 export interface BossDef {
     species: string;
     dexNo: number;
-    /** Number of copies for swarm fights (Bidoof ×4, Meltan ×4). */
+    /** Number of copies for swarm fights (Bidoof ×3, Meltan ×4). */
     count?: number;
     script?: BossScript;
 }
@@ -172,7 +172,7 @@ function def(
 
 /** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
 export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
-    def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 4),
+    def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 3),
     def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest']),
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
     def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain']),

@@ -9,7 +9,10 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
     template: `
         <div class="status-panel">
             <div class="floor-label">B{{ store.floorNumber() }}F</div>
-            <div class="species-name">{{ player()?.speciesName }}</div>
+            <div class="species-name">
+                {{ player()?.speciesName }}
+                <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
+            </div>
             <div class="hp-bar">
                 <div
                     class="bar-fill hp"
@@ -25,8 +28,11 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
             </div>
             @for (ally of store.allyEntities(); track ally.id) {
-            <div class="ally-row">
-                <span class="ally-name">{{ ally.speciesName }}</span>
+            <div class="ally-block">
+                <div class="species-name ally-name">
+                    {{ ally.speciesName }}
+                    <span class="level-tag">Lv {{ ally.stats.level }}</span>
+                </div>
                 <div
                     class="hp-bar ally-hp"
                     role="img"
@@ -129,31 +135,31 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
             }
 
-            .ally-row {
-                display: flex;
-                align-items: center;
-                gap: 6px;
+            .level-tag {
+                opacity: 0.75;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                margin-left: 4px;
+            }
+
+            .ally-block {
+                margin-top: 6px;
+            }
+
+            .ally-block .ally-name {
                 margin-bottom: 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            .ally-name {
-                flex: 0 0 auto;
-                max-width: 45%;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+            .ally-block .level-tag {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                opacity: 0.9;
             }
 
-            .ally-row .hp-bar {
-                flex: 1 1 auto;
-                margin-bottom: 0;
-                height: calc(10px * var(--ui-font-scale, 1));
+            .ally-block .hp-bar {
+                height: calc(11px * var(--ui-font-scale, 1));
             }
 
-            .ally-row .bar-text {
-                line-height: calc(10px * var(--ui-font-scale, 1));
+            .ally-block .bar-text {
+                line-height: calc(11px * var(--ui-font-scale, 1));
             }
 
             .weather-label {
