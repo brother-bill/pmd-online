@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
-import type { ShopStockEntry } from '../../../config/shop.config';
+import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { ITEM_REGISTRY } from '../../../config/item-registry';
 
 interface BagRow {
     itemId: string;
@@ -14,17 +15,24 @@ interface BagRow {
     sellPrice: number;
 }
 
+export interface KecleonShopDialogData {
+    /** Which brother's counter: green sells items (default), purple sells TMs. */
+    kind?: ShopKind;
+}
+
 /**
  * Kecleon Shop (doc 08 §3): seeded daily rotation — same stock for every
  * player — with buy/sell at registry prices against the profile's money.
+ * The counter is split like the original game: green Kecleon trades in
+ * items, his purple brother in TMs (each side buys back only its wares).
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="panel" role="dialog" aria-label="Kecleon Shop">
-            <h2 class="title">Kecleon Shop</h2>
+        <div class="panel" role="dialog" [attr.aria-label]="title">
+            <h2 class="title">{{ title }}</h2>
             <p class="money" role="status">💰 {{ money() }} Poké</p>
             <div class="tabs" role="tablist">
                 <button
@@ -81,7 +89,7 @@ interface BagRow {
                     </button>
                 </li>
                 } @empty {
-                <li class="row">Your bag is empty.</li>
+                <li class="row">{{ kind === 'tms' ? 'You have no TMs to sell.' : 'Your bag is empty.' }}</li>
                 }
             </ul>
             }
@@ -96,7 +104,8 @@ interface BagRow {
         `
             .panel {
                 width: 420px;
-                max-height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
+                /* Fixed (not max-) height: buy/sell tabs hold one frame size */
+                height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);
@@ -144,6 +153,8 @@ interface BagRow {
                 margin: 0;
                 padding: 0;
                 overflow-y: auto;
+                flex: 1 1 auto;
+                min-height: 0;
             }
 
             .row {
@@ -203,6 +214,10 @@ export class KecleonShopDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
+
+    protected readonly kind: ShopKind = this.data?.kind ?? 'items';
+    protected readonly title = this.kind === 'tms' ? 'Kecleon TM Shop' : 'Kecleon Shop';
 
     protected readonly tab = signal<'buy' | 'sell'>('buy');
     protected readonly money = signal(0);
@@ -214,7 +229,9 @@ export class KecleonShopDialogComponent {
         // Stock quality/size scales with team rank tier (doc 08 §3)
         void this.save.getProfile().then(profile => {
             const tier = rankForRp(profile.rankPoints).tier;
-            this.stock.set(dailyShopStock(new Date().toISOString().slice(0, 10), tier));
+            this.stock.set(
+                dailyShopStock(new Date().toISOString().slice(0, 10), tier, this.kind),
+            );
         });
         void this.refresh();
     }
@@ -253,12 +270,18 @@ export class KecleonShopDialogComponent {
         this.money.set(profile.money);
         const bag = await this.save.getBag();
         this.bag.set(
-            bag.map(entry => ({
-                itemId: entry.itemId,
-                name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
-                qty: entry.qty,
-                sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
-            })),
+            bag
+                // Each brother buys back only his own wares
+                .filter(
+                    entry =>
+                        (ITEM_REGISTRY[entry.itemId]?.category === 'tm') === (this.kind === 'tms'),
+                )
+                .map(entry => ({
+                    itemId: entry.itemId,
+                    name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
+                    qty: entry.qty,
+                    sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                })),
         );
     }
 }

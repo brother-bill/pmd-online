@@ -70,3 +70,15 @@ h5,
 h6 {
     overflow-wrap: break-word;
 }
+
+// Native form controls: Pokemon-MD reports a very short line box, so a
+// control sized by `line-height: normal` collapses — Chrome then clips the
+// number input's spin buttons and crowds text descenders. A real line box
+// plus a native-chrome-sized floor fixes every dialog at once (checkboxes/
+// radios/ranges draw fixed widgets, so they keep their intrinsic size).
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+select,
+textarea {
+    line-height: 1.4;
+    min-height: calc(1.4em + 10px);
+}

@@ -20,6 +20,8 @@ export interface PmdProfile {
     quizCompletedAt?: string | null;
     quizNature?: string | null;
     money: number;
+    /** Persian Bank balance (absent = 0) — safe from the collapse penalty. */
+    bankMoney?: number;
     rankPoints: number;
     storyFlags: Record<string, boolean>;
     settings?: Record<string, string | number | boolean>;
@@ -39,6 +41,8 @@ export interface PmdRosterEntry {
     /** 0 = leader, 1-2 = active party, -1 = storage. */
     partySlot: number;
     isBossRecruit: boolean;
+    /** Pit prize legendaries wear their shiny coat (doc: pit-config). */
+    shiny?: boolean;
     recruitedAt: string;
 }
 
@@ -79,7 +83,22 @@ export interface PmdRunPartyMember {
     pp: number[];
 }
 
-/** Mid-run quicksave (doc 05 §4): floor-granular, single 'active' doc. */
+/** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */
+export interface PmdPitPartyMember {
+    rosterId: string;
+    species: string;
+    dexNo: number;
+    level: number;
+    xp: number;
+    moves: string[];
+    heldItem?: string | null;
+}
+
+/**
+ * Mid-run quicksave (doc 05 §4): floor-granular, one parked run per
+ * activity (id = dungeonId / 'the-pit') so several expeditions can wait
+ * on the hub board at once.
+ */
 export interface PmdRunState {
     id: string;
     dungeonId: string;
@@ -91,6 +110,9 @@ export interface PmdRunState {
     turnCount?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
+    /** 'pit' runs resume from pitParty copies, not the roster. */
+    mode?: 'story' | 'pit';
+    pitParty?: PmdPitPartyMember[];
     updatedAt: string;
 }
 
@@ -161,13 +183,14 @@ export class DatabaseService {
                 },
                 pmdProfile: {
                     schema: pmdProfileSchema,
-                    // v1 added optional settings
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v1 added optional settings; v2 added optional bankMoney (absent = 0)
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 added optional pp (absent = fully rested)
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v1 added optional pp (absent = fully rested);
+                    // v2 added optional shiny (absent = normal coat)
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
@@ -180,8 +203,9 @@ export class DatabaseService {
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,
-                    // v1 added optional party vitals + turnCount
-                    migrationStrategies: { 1: (d: unknown) => d },
+                    // v1 added optional party vitals + turnCount;
+                    // v2 added optional mode + pitParty (multi-run parking)
+                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
                 },
             });
 
@@ -251,30 +275,57 @@ export class DatabaseService {
         return updated;
     }
 
-    // ─── Run-state quicksave (doc 05 §4) ───
+    // ─── Run-state quicksaves (doc 05 §4): one parked run per activity ───
 
-    /** The active run's floor-granular snapshot, or null when no run is frozen. */
-    async getRunState(): Promise<PmdRunState | null> {
+    /** Every parked run, newest first — the hub expedition board's rows. */
+    async listRunStates(): Promise<PmdRunState[]> {
         await this.ready;
-        const doc = await this.database!.pmdRunState.findOne('active').exec();
-        return doc ? (doc.toJSON() as PmdRunState) : null;
+        const docs = await this.database!.pmdRunState.find().exec();
+        return docs
+            .map(d => d.toJSON() as PmdRunState)
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }
 
-    /** Snapshot the run at a floor boundary (or freeze it awaiting rescue). */
+    /**
+     * A parked run by activity (dungeonId / 'the-pit'); with no argument,
+     * the most recent one (legacy single-run callers + e2e).
+     */
+    async getRunState(dungeonId?: string): Promise<PmdRunState | null> {
+        const states = await this.listRunStates();
+        if (dungeonId === undefined) return states[0] ?? null;
+        return states.find(s => s.dungeonId === dungeonId) ?? null;
+    }
+
+    /** Snapshot a run at a floor boundary (or freeze it awaiting rescue). */
     async saveRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         await this.ready;
+        // One parked run per activity: drop docs for the same dungeon under
+        // OTHER primary keys (the pre-multi-run singleton used id 'active')
+        const stale = await this.database!.pmdRunState.find().exec();
+        for (const doc of stale) {
+            if (doc.dungeonId === state.dungeonId && doc.id !== state.dungeonId) {
+                await doc.remove();
+            }
+        }
         await this.database!.pmdRunState.upsert({
             ...state,
-            id: 'active',
+            id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });
     }
 
-    /** Drop the quicksave (run finished, abandoned, or resumed). */
-    async clearRunState(): Promise<void> {
+    /**
+     * Drop a parked run (finished, abandoned, or resumed); with no
+     * argument, drop them all.
+     */
+    async clearRunState(dungeonId?: string): Promise<void> {
         await this.ready;
-        const doc = await this.database!.pmdRunState.findOne('active').exec();
-        await doc?.remove();
+        const docs = await this.database!.pmdRunState.find().exec();
+        for (const doc of docs) {
+            if (dungeonId === undefined || doc.dungeonId === dungeonId) {
+                await doc.remove();
+            }
+        }
     }
 
     // Utility method for development

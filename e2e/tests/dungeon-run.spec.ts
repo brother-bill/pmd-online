@@ -82,18 +82,13 @@ test.describe('dungeon run through the real scenes', () => {
         expect(run.onBossFloor).toBe(false);
         expect(typeof run.runSeed).toBe('number');
 
-        // The floor-boundary quicksave (doc 05 §4) went to IndexedDB
-        await page.waitForFunction(
-            () => {
-                const api = (window as any).__pmdTestApi;
-                return api
-                    .getRunState()
-                    .then(
-                        (s: { dungeonId: string } | null) => s?.dungeonId === 'tiny-woods',
-                    );
-            },
-            { timeout: 15_000 },
-        );
+        // The floor-boundary quicksave (doc 05 §4) went to IndexedDB.
+        // (Poll with toPass — an async waitForFunction predicate returns a
+        // truthy Promise immediately instead of waiting.)
+        await expect(async () => {
+            const s = await page.evaluate(() => (window as any).__pmdTestApi.getRunState());
+            expect(s?.dungeonId).toBe('tiny-woods');
+        }).toPass({ timeout: 15_000 });
         const quicksave = await page.evaluate(() => (window as any).__pmdTestApi.getRunState());
         expect(quicksave.floorNumber).toBe(1);
         expect(quicksave.runSeed).toBe(run.runSeed);

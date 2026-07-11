@@ -153,9 +153,10 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Fires once when the last enemy of an annihilation-victory floor falls,
      * BEFORE the clear is committed — boss outro cutscenes hook in here. The
-     * engine is already stopped while the hook runs.
+     * engine is already stopped while the hook runs. Return 'continue' to
+     * suppress the clear (endless modes descend past beaten arenas).
      */
-    onAnnihilationVictory?: () => Promise<void> | void;
+    onAnnihilationVictory?: () => Promise<void | 'continue'> | void | 'continue';
 
     /** MP non-hosts skip local reinforcements — the host announces them (doc 10 §2). */
     suppressReinforcements = false;
@@ -276,6 +277,14 @@ export class TurnEngine implements TurnEngineContext {
                 await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
+            } else if (
+                playerAction.type === 'giveItem' &&
+                playerAction.itemKey &&
+                playerAction.targetId
+            ) {
+                this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
+                this.store.syncEntities(this.snapshotEntities());
+                // Equipping consumes the turn
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
@@ -500,6 +509,57 @@ export class TurnEngine implements TurnEngineContext {
 
             await this.yieldFrame();
         }
+    }
+
+    /**
+     * Equip a bag item as a party member's held item (doc 06 §3.5). Any
+     * item they already held swaps back into the bag — net slot change is
+     * zero, so the bag cap can't reject it.
+     */
+    private giveHeldItem(itemKey: string, targetId: string): void {
+        const target =
+            targetId === this.playerAdapter.id
+                ? this.playerAdapter
+                : this.entityGrid.getAllAllies().find(a => a.id === targetId);
+        const def = getItemDef(itemKey);
+        if (!target || !def) return;
+        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0)) return;
+
+        const returned = target.heldItem ?? null;
+        this.store.removeFromInventory(itemKey, 1);
+        if (returned) {
+            this.applyHeldStatBonuses(target, returned, -1);
+            this.store.addToInventory(returned, 1);
+        }
+        target.heldItem = itemKey;
+        this.applyHeldStatBonuses(target, itemKey, 1);
+        if (target.isPlayer) {
+            // The leader's held item feeds the wild-recruit rolls (doc 03)
+            this.recruitMods = {
+                ...this.recruitMods,
+                friendBowBonus: def.held?.recruitBonus ?? 0,
+            };
+        }
+        this.addMessage(
+            returned
+                ? `${target.speciesName} traded the ${getItemDef(returned)?.name ?? returned} for the ${def.name}!`
+                : `Gave the ${def.name} to ${target.speciesName}.`,
+        );
+        // The scene persists the change to the roster doc
+        EventBus.emit(AppEvents.ITEM_GIVEN, {
+            targetId,
+            itemKey,
+            returnedItemKey: returned,
+        });
+    }
+
+    private applyHeldStatBonuses(entity: DungeonEntity, itemKey: string, sign: 1 | -1): void {
+        const held = getItemDef(itemKey)?.held;
+        if (!held) return;
+        entity.stats.atk += sign * (held.atk ?? 0);
+        entity.stats.def += sign * (held.def ?? 0);
+        entity.stats.spAtk += sign * (held.spAtk ?? 0);
+        entity.stats.spDef += sign * (held.spDef ?? 0);
     }
 
     /**
@@ -958,6 +1018,7 @@ export class TurnEngine implements TurnEngineContext {
             isPlayer: true,
             isAlly: false,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
+            heldItem: this.playerAdapter.heldItem ?? null,
         });
 
         // Enemies
@@ -995,6 +1056,7 @@ export class TurnEngine implements TurnEngineContext {
                 isPlayer: false,
                 isAlly: true,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
+                heldItem: ally.heldItem ?? null,
             });
         }
 
@@ -1062,7 +1124,9 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.setEndReason('clear');
             };
             if (this.onAnnihilationVictory) {
-                void Promise.resolve(this.onAnnihilationVictory()).then(commitClear);
+                void Promise.resolve(this.onAnnihilationVictory()).then(result => {
+                    if (result !== 'continue') commitClear();
+                });
             } else {
                 commitClear();
             }

@@ -12,6 +12,8 @@ import { SaveService } from '../../services/save/save.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { MusicService } from '../../services/music/music.service';
+import { MENU_BGM } from '../../../shared/config/music-registry';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -20,6 +22,7 @@ export class MainMenuScene extends BaseScene {
     private readonly assetService = inject(AssetService);
     private readonly saveService = inject(SaveService);
     private readonly dialogService = inject(DialogService);
+    private readonly music = inject(MusicService);
 
     constructor() {
         super(Scenes.MainMenu);
@@ -34,10 +37,6 @@ export class MainMenuScene extends BaseScene {
             this.assetService.getAssetUrl(`feature/main-menu/${num}.png`),
         );
 
-        this.load.audio(
-            'menuTheme',
-            this.assetService.getAssetUrl('feature/main-menu/002-TopMenuTheme.mp3'),
-        );
     }
 
     override onCreate() {
@@ -108,11 +107,11 @@ export class MainMenuScene extends BaseScene {
         const scaleY = this.cameras.main.height / bg.height;
         bg.setScale(Math.max(scaleX, scaleY));
 
-        // A failed audio load (offline CDN, headless CI) must not throw out
-        // of create — the menu works fine without music
-        if (this.cache.audio.exists('menuTheme')) {
-            this.sound.play('menuTheme', { loop: true, volume: 0.05 });
-        }
+        // The theme goes through MusicService so it follows the master/music
+        // sliders like every other BGM (it used to bypass the mixer at a
+        // hardcoded whisper); autoplay-blocked playback parks until the
+        // first user gesture inside the service
+        this.music.play(MENU_BGM, { fadeInMs: 400 });
     }
 
     // shutdown is not guaranteed. onDestroy isnt either

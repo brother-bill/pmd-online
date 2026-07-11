@@ -22,6 +22,7 @@ import type { DungeonGenerationResult } from '../../../shared/types/dungeon-gene
 import { AssetService } from '../../services/asset.service';
 import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
@@ -54,6 +55,7 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
 import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -66,6 +68,8 @@ import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -148,6 +152,8 @@ export class DungeonScene extends BaseScene {
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
+    /** Pit-resume copy snapshot, captured pre-consume (see onPreload). */
+    private pitResumeParty: RunResume['pitParty'] | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
     /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
@@ -196,9 +202,19 @@ export class DungeonScene extends BaseScene {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
 
+        // Pit resume: capture the copies' snapshot BEFORE anything consumes
+        // the resume payload (initTurnSystem does, ahead of ally spawns)
+        this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+
         // The saved leader decides which sprite/species the player runs as
         try {
             this.leaderEntry = await this.saveService.getLeader();
+            if (this.leaderEntry && this.run.isPit()) {
+                // Pit runs play on a level-5 COPY (plain object, not the
+                // frozen RxDB doc) — real progression is never touched;
+                // persistLeader/quicksave are gated off in pit mode below
+                this.leaderEntry = await this.pitCopyOf(this.leaderEntry);
+            }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
             }
@@ -532,6 +548,10 @@ export class DungeonScene extends BaseScene {
     ): Promise<void> {
         if (!this.player) return;
 
+        // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
+        // the player must not walk or attack underneath it.
+        this.player.isUiCaptured = () => this.dungeonTurnStore.groundMenuOpen();
+
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             // A new run must not inherit carry state from the previous one
@@ -552,10 +572,21 @@ export class DungeonScene extends BaseScene {
                     `Resumed the expedition on B${resume.floor}F.`,
                 );
             } else {
-                // Carry the persisted bag into the run (doc 08 §3/§4)
+                // Carry the persisted bag into the run (doc 08 §3/§4). The
+                // items MOVE with the team: with multiple parked runs, a
+                // home copy would duplicate on every exit-merge — so what
+                // was carried leaves the home bag until the run ends.
                 try {
+                    const carried: { itemId: string; qty: number }[] = [];
                     for (const entry of await this.saveService.getBag()) {
-                        this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+                        if (this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty)) {
+                            carried.push(entry);
+                        }
+                    }
+                    if (this.run.isActive()) {
+                        for (const entry of carried) {
+                            await this.saveService.removeFromBag(entry.itemId, entry.qty);
+                        }
                     }
                 } catch {
                     /* no bag yet */
@@ -644,7 +675,10 @@ export class DungeonScene extends BaseScene {
 
         if (bossFloor) {
             this.turnEngine.setAnnihilationVictory(true);
-            if (cinematicBoss) {
+            if (this.run.isPit()) {
+                // Pit arenas award the shiny and descend — never a clear
+                this.turnEngine.onAnnihilationVictory = () => this.handlePitBossVictory();
+            } else if (cinematicBoss) {
                 this.turnEngine.onAnnihilationVictory = () => this.runBossOutroCinematic();
             }
             if (cinematicBoss && !this.bossIntroDone) {
@@ -705,7 +739,29 @@ export class DungeonScene extends BaseScene {
                 .map(e => ({ x: e.position.x, y: e.position.y }));
         };
 
-        this.turnEngine.onWildRecruit = async recruit => {
+        // Pit: recruitment off — a recruit would write the REAL roster from
+        // inside a mode that must never touch pokemon progression
+        this.turnEngine.onWildRecruit = this.run.isPit() ? undefined : async recruit => {
+            // The player decides (PMD rule) — declining leaves the wild
+            // pokemon where it fell and costs nothing
+            const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
+                ConfirmDialogComponent,
+                {
+                    data: {
+                        title: `${recruit.species} wants to join!`,
+                        body: `${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
+                        confirmLabel: 'Welcome aboard',
+                        cancelLabel: 'Turn them away',
+                    },
+                    disableClose: true,
+                    ...STORY_DIALOG_BACKDROP,
+                },
+            );
+            const accepted = ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+            if (!accepted) {
+                this.dungeonTurnStore.addMessage(`You turned ${recruit.species} away...`);
+                return null;
+            }
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
                 moves: recruit.moves,
             });
@@ -748,17 +804,22 @@ export class DungeonScene extends BaseScene {
             /* fresh profile */
         }
 
-        // Mission objectives on this floor (doc 05 §1)
+        // Mission objectives on this floor (doc 05 §1) — the pit has none
+        // (missions reference registry dungeons); weather still rolls
         if (runActive && !bossFloor) {
-            if (freshEntry) {
-                await this.loadActiveMissions();
+            if (!this.run.isPit()) {
+                if (freshEntry) {
+                    await this.loadActiveMissions();
+                }
+                await this.spawnMissionObjectives();
             }
-            await this.spawnMissionObjectives();
             this.rollFloorWeather();
         }
 
-        // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue lifecycle
-        if (runActive) {
+        // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
+        // lifecycle. No pit quicksave: level-5 copies can't resume from
+        // roster state, so a refresh forfeits the run (by design)
+        if (runActive && !this.run.isPit()) {
             void this.quicksaveRun();
         }
 
@@ -952,6 +1013,17 @@ export class DungeonScene extends BaseScene {
         to: { x: number; y: number };
         pierce: boolean;
     }): void {
+        // PMD throw flourish: the thrower whirls through the four facings
+        // and lands back on the original one as the item leaves the hand
+        if (this.player && this.playerAdapter) {
+            const facing = this.playerAdapter.direction ?? 'down';
+            const whirl: Direction8[] = ['left', 'up', 'right', 'down'];
+            whirl.forEach((dir, i) =>
+                this.time.delayedCall(i * 45, () => this.player?.face(dir)),
+            );
+            this.time.delayedCall(whirl.length * 45, () => this.player?.face(facing));
+        }
+
         const texture = ITEM_CONFIGS[data.itemKey]?.texture;
         if (!texture || !this.textures.exists(texture)) return;
         const tile = DungeonConfig.TILE.TILE_SIZE;
@@ -1139,6 +1211,26 @@ export class DungeonScene extends BaseScene {
             this.itemManager?.removeItem(data.x, data.y);
         });
 
+        // Held-item equips persist to the roster docs (doc 06 §3.5), so
+        // they survive floor rebuilds and the trip home
+        EventBus.on(AppEvents.ITEM_GIVEN, data => {
+            if (data.targetId === 'player') {
+                if (this.leaderEntry) {
+                    // RxDB docs are frozen — clone, never mutate in place
+                    this.leaderEntry = { ...this.leaderEntry, heldItem: data.itemKey };
+                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                        heldItem: data.itemKey,
+                    });
+                }
+                return;
+            }
+            if (this.allyRoster.has(data.targetId)) {
+                void this.saveService.updateRosterEntry(data.targetId, {
+                    heldItem: data.itemKey,
+                });
+            }
+        });
+
         // Full-bag swap dropped a stack — re-render the floor's items
         EventBus.on(AppEvents.ITEM_DROPPED, () => {
             this.itemManager?.clear();
@@ -1166,6 +1258,20 @@ export class DungeonScene extends BaseScene {
             await this.performFloorAdvance();
         });
 
+        // Rest (doc 05 §4 extension): park the run on the expedition board
+        // and head home. Loot stays IN the parked run (like an SOS freeze);
+        // the next floor build on resume restores everything.
+        EventBus.on(AppEvents.SUSPEND_RUN, async () => {
+            if (!this.run.isActive()) return;
+            void this.persistLeader();
+            await this.quicksaveRun();
+            void this.syncService.pushSnapshot();
+            this.run.endRun();
+            this.cleanupTurnSystem();
+            this.dungeonTurnStore.endDungeon();
+            this.changeScene();
+        });
+
         EventBus.on(AppEvents.RETURN_TO_HUB, async () => {
             void this.persistLeader();
             const def = this.run.dungeon();
@@ -1191,8 +1297,9 @@ export class DungeonScene extends BaseScene {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
-                // Signed-in players may post an SOS and freeze the run instead
-                runFrozen = def ? await this.maybePostRescue(def) : false;
+                // Signed-in players may post an SOS and freeze the run instead.
+                // No pit rescues: rescuers can't reconstruct level-5 copies.
+                runFrozen = def && !this.run.isPit() ? await this.maybePostRescue(def) : false;
                 if (!runFrozen) {
                     void this.applyCollapsePenalty();
                     // Collapse loses a fraction of carried items (doc 03 §4)
@@ -1225,8 +1332,16 @@ export class DungeonScene extends BaseScene {
             if (runFrozen) {
                 // Awaiting rescue: loot stays in the frozen run, not the bag
             } else {
-                void this.saveService.setBag(inventory);
-                void this.db.clearRunState();
+                // MERGE (not replace): the home bag may hold items bought or
+                // banked while this team was out — and other parked runs
+                // carry their own items separately
+                for (const entry of inventory) {
+                    await this.saveService.addToBag(entry.itemId, entry.qty, {
+                        enforceCap: false,
+                    });
+                }
+                // Only THIS activity's parked run — others stay on the board
+                void this.db.clearRunState(this.run.isPit() ? PIT_ID : def?.id);
             }
             // Checkpoint sync (doc 09 §2) — validated no-op until login lands
             void this.syncService.pushSnapshot();
@@ -1626,7 +1741,19 @@ export class DungeonScene extends BaseScene {
     private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         this.allyRoster.clear();
-        const party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
+        let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
+        if (this.run.isPit()) {
+            // Everyone descends as a level-5 copy (pit-config); the real
+            // entries are never written mid-pit (persistLeader gated).
+            // A resumed pit run only brings back copies in its snapshot —
+            // allies who fainted before the Rest stay out.
+            if (this.pitResumeParty) {
+                party = party.filter(m =>
+                    this.pitResumeParty!.some(p => p.rosterId === m.id),
+                );
+            }
+            party = await Promise.all(party.map(m => this.pitCopyOf(m)));
+        }
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
             // survived the previous floor return — fainted allies sit out the
@@ -1802,8 +1929,10 @@ export class DungeonScene extends BaseScene {
     private async quicksaveRun(): Promise<void> {
         const def = this.run.dungeon();
         if (!def) return;
+        const isPit = this.run.isPit();
         await this.db.saveRunState({
-            dungeonId: def.id,
+            // Pit saves park under the PIT id, not the current segment skin
+            dungeonId: isPit ? PIT_ID : def.id,
             runSeed: this.run.runSeed(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
@@ -1814,7 +1943,42 @@ export class DungeonScene extends BaseScene {
             turnCount: this.dungeonTurnStore.turnNumber(),
             status: 'active',
             rescueJobId: null,
+            ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
         });
+    }
+
+    /**
+     * The pit party's full in-run identity (levels/moves/xp of the level-5
+     * COPIES) — a pit resume rebuilds the copies from this, never from the
+     * real roster.
+     */
+    private snapshotPitParty(): PmdPitPartyMember[] {
+        const members: PmdPitPartyMember[] = [];
+        if (this.leaderEntry && this.playerAdapter) {
+            members.push({
+                rosterId: this.leaderEntry.id,
+                species: this.leaderEntry.species,
+                dexNo: this.leaderEntry.dexNo,
+                level: this.playerAdapter.stats.level,
+                xp: this.playerAdapter.stats.xp ?? 0,
+                moves: [...this.playerAdapter.moves],
+                heldItem: this.playerAdapter.heldItem ?? null,
+            });
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            const entry = this.allyRoster.get(ally.id);
+            if (!entry) continue;
+            members.push({
+                rosterId: entry.id,
+                species: entry.species,
+                dexNo: entry.dexNo,
+                level: ally.stats.level,
+                xp: ally.stats.xp ?? 0,
+                moves: [...ally.moves],
+                heldItem: ally.heldItem ?? null,
+            });
+        }
+        return members;
     }
 
     /**
@@ -2094,7 +2258,38 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Auto-save checkpoint (doc 09 §1): party level/xp/moves/pp back to the roster. */
+    /**
+     * Level-5 pit copy of a roster entry (pit-config). Fresh moveset for
+     * level 5, no XP, full PP; held item rides along (items are real in
+     * the pit). The copy shares the roster id so faint-cascade bookkeeping
+     * works, but nothing ever writes it back.
+     */
+    private async pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+        // A parked pit run resumes its copies where they left off (level,
+        // moves, xp from the quicksave snapshot), not back at level 5
+        const parked = this.pitResumeParty?.find(m => m.rosterId === entry.id);
+        if (parked) {
+            return {
+                ...entry,
+                level: parked.level,
+                xp: parked.xp,
+                pp: undefined,
+                moves: [...parked.moves],
+                heldItem: parked.heldItem ?? null,
+            };
+        }
+        return {
+            ...entry,
+            level: PIT_ENTRY_LEVEL,
+            xp: 0,
+            pp: undefined,
+            moves: await getDefaultMoveset(entry.species, PIT_ENTRY_LEVEL),
+        };
+    }
+
     private async persistLeader(): Promise<void> {
+        // Pit runs never write progression back (level-5 copies, pit-config)
+        if (this.run.isPit()) return;
         if (this.leaderEntry && this.playerAdapter) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
@@ -2128,8 +2323,22 @@ export class DungeonScene extends BaseScene {
 
         this.player?.destroy();
 
+        // Pit: the next floor may cross into a new 5-floor segment — the
+        // run re-skins (tileset + spawn table) via pitAdvanceTo
+        const nextFloor = this.dungeonTurnStore.floorNumber() + 1;
+        if (this.run.isPit()) {
+            this.run.pitAdvanceTo(nextFloor);
+            const segmentMap = this.run.dungeon()?.tileset;
+            if (segmentMap && segmentMap !== this.currentMapName) {
+                this.currentMapName = segmentMap;
+                this.dungeonTurnStore.addMessage(
+                    `The pit shifts... it feels like ${this.run.dungeon()?.displayName} here.`,
+                );
+            }
+        }
+
         // Rebuild dungeon with same tileset (seeded by the NEXT floor number)
-        await this.buildDungeon(this.currentMapName, this.dungeonTurnStore.floorNumber() + 1);
+        await this.buildDungeon(this.currentMapName, nextFloor);
 
         // Advance floor in store
         this.dungeonTurnStore.advanceFloor();
@@ -2157,6 +2366,11 @@ export class DungeonScene extends BaseScene {
 
     /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
     private async enterBossFloor(): Promise<void> {
+        // Pit: the arena floor belongs to its segment — re-skin BEFORE the
+        // boss latch (pitAdvanceTo clears it)
+        if (this.run.isPit()) {
+            this.run.pitAdvanceTo(this.dungeonTurnStore.floorNumber() + 1);
+        }
         const def = this.run.dungeon();
         if (!def) return;
 
@@ -2232,6 +2446,10 @@ export class DungeonScene extends BaseScene {
                 def.boss.species,
             );
             if (!manager) continue;
+            if (this.run.isPit()) {
+                // Pit trials guard SHINY legendaries — the mode's prize
+                await this.trySwitchShinyVariant(manager);
+            }
 
             const stats = createEntityStats(def.boss.species, level);
             stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
@@ -2254,6 +2472,49 @@ export class DungeonScene extends BaseScene {
             bosses.push(boss);
         }
         return bosses;
+    }
+
+    /** Swap a sprite manager to its shiny variant when the pack has one. */
+    private async trySwitchShinyVariant(manager: {
+        getAvailableVariants(): { id: string; isShiny: boolean }[];
+        switchVariant(variantId: string): Promise<void>;
+    }): Promise<void> {
+        try {
+            const shiny = manager.getAvailableVariants().find(v => v.isShiny);
+            if (shiny) await manager.switchVariant(shiny.id);
+        } catch {
+            /* no shiny pack — the normal coat still fights */
+        }
+    }
+
+    /**
+     * Pit arena beaten (pit-config): mint the shiny prize into storage and
+     * DESCEND — returning 'continue' suppresses the engine's clear. The
+     * engine already stop()ped (dungeonActive false), so revive the store
+     * before rebuilding the next floor.
+     */
+    private async handlePitBossVictory(): Promise<'continue'> {
+        const def = this.run.dungeon();
+        const trial = Math.floor(this.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
+        if (def) {
+            const species = def.boss.species;
+            const level = this.run.bossLevel();
+            await this.saveService.addToRoster(species, level, {
+                moves: await getDefaultMoveset(species, level),
+                isBossRecruit: true,
+                shiny: true,
+                toStorage: true,
+            });
+            this.dungeonTurnStore.addMessage(
+                `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
+            );
+        }
+        const director = new CutsceneDirector(this);
+        await director.flashWhite(2);
+        this.dungeonTurnStore.resumeDungeon();
+        this.bossArena = undefined;
+        await this.advanceFloor();
+        return 'continue';
     }
 
     /**
@@ -2577,10 +2838,12 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
         EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED);
         EventBus.removeAllListeners(AppEvents.ITEM_PICKED_UP);
+        EventBus.removeAllListeners(AppEvents.ITEM_GIVEN);
         EventBus.removeAllListeners(AppEvents.PLAY_BATTLE_SFX);
         EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
         EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
         EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);
+        EventBus.removeAllListeners(AppEvents.SUSPEND_RUN);
         EventBus.removeAllListeners(AppEvents.LEADER_CHANGED);
         EventBus.removeAllListeners(AppEvents.ENTITY_DEFEATED);
         EventBus.removeAllListeners(AppEvents.MISSION_CLIENT_REACHED);

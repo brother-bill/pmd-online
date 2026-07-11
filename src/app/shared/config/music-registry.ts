@@ -13,6 +13,15 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 
+/**
+ * Screen themes outside the `sound/` library: `feature/` paths resolve
+ * against the CDN root (MusicService.trackUrl). Playing these through
+ * MusicService keeps them on the master/music volume sliders — the menu
+ * theme used to bypass the mixer at a hardcoded whisper.
+ */
+export const MENU_BGM = 'feature/main-menu/002-TopMenuTheme';
+export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
+
 /** Default fight music on a boss floor without a scripted cutscene. */
 export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
 

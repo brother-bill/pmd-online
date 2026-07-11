@@ -50,6 +50,8 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
                 </button>
                 }
             </div>
+            <!-- Fixed-height panel: switching tabs must not resize the frame -->
+            <div class="tab-panel">
             @if (tab() === 'daily') {
             <ul class="missions">
                 @for (mission of missions(); track mission.id) {
@@ -166,6 +168,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
                 }
             </ul>
             } }
+            </div>
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
@@ -213,12 +216,17 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
                 background: rgba(255, 255, 255, 0.25);
             }
 
+            /* Constant frame across tabs (short lists leave empty space
+               instead of shrinking the dialog); long lists scroll inside */
+            .tab-panel {
+                height: calc(50vh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow-y: auto;
+            }
+
             .missions {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
-                max-height: calc(50vh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .mission {

@@ -32,6 +32,8 @@ export class DungeonPlayer {
     public onTurnActionDecided?: (action: EntityAction) => void;
     /** Set by the adapter so the player can resolve move-specific animations on basic attack. */
     public defaultMoveName?: string;
+    /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
+    public isUiCaptured?: () => boolean;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -189,9 +191,17 @@ export class DungeonPlayer {
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
                     // B = run modifier, A = attack (mirrors Z / B / SPACE)
+                    const uiCaptured = this.isUiCaptured?.() ?? false;
                     const gamepad = this.scene.input.gamepad?.getPad(0);
                     let gamepadAttack = false;
-                    if (gamepad) {
+                    if (gamepad && uiCaptured) {
+                        // Menu owns the pad: keep edge-detection state current so
+                        // the button that closes the menu can't fire an attack or
+                        // rotation on the frame input returns to gameplay.
+                        this.prevGamepadA = gamepad.buttons[0]?.pressed ?? false;
+                        this.prevGamepadY = gamepad.buttons[3]?.pressed ?? false;
+                        this.gamepadRunHeld = false;
+                    } else if (gamepad) {
                         const yPressed = gamepad.buttons[3]?.pressed ?? false;
                         if (yPressed && !this.prevGamepadY) {
                             this.rotationLocked = true;
@@ -217,6 +227,11 @@ export class DungeonPlayer {
                         this.updateAttackAnimation();
                     } else if (this.isMoving) {
                         this.updateMovement(delta);
+                    } else if (uiCaptured) {
+                        // Ground menu open: arrows/d-pad navigate the menu, not
+                        // the character. In-flight move/attack above still finish,
+                        // then the walk cycle settles to idle.
+                        if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
                     } else if (this.rotationLocked && !this.turnLocked) {
                         // Rotation lock mode: change direction without moving
                         const { dx, dy } = this.readRawDirection();
@@ -253,6 +268,7 @@ export class DungeonPlayer {
                     if (
                         ((this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey)) ||
                             gamepadAttack) &&
+                        !uiCaptured &&
                         !this.isAttacking &&
                         !this.rotationLocked &&
                         !this.turnLocked

@@ -35,6 +35,9 @@ account persistence, and same-dungeon multiplayer.
 | [09-persistence-and-api.md](09-persistence-and-api.md) | RxDB schema, api-time `pmd` module entities/endpoints, snapshot sync protocol, quiz/starter persistence |
 | [10-multiplayer.md](10-multiplayer.md) | Trystero rooms, deterministic shared-seed dungeons, per-room turn lock, presence, desync handling |
 | [11-testing.md](11-testing.md) | Unit test targets (formulas, engines), deterministic golden tests, Playwright e2e suites, multiplayer sim tests |
+| [12-evolution.md](12-evolution.md) | Evolution design |
+| [13-story-and-narrative.md](13-story-and-narrative.md) | *The Answered Wish*: world premise, acts + beat maps, arcs, choices, voice, localization rules |
+| [14-story-production.md](14-story-production.md) | Story production: implemented-systems inventory, gaps/build order, dialog i18n pipeline, art + audio pipelines |
 
 ## Current state (verified 2026-07-04)
 

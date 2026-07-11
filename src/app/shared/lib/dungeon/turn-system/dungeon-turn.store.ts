@@ -42,6 +42,8 @@ export interface DungeonTurnState {
     damageTraceEnabled: boolean;
     /** Distinct-item bag slots allowed (team rank, doc 04). */
     bagCap: number;
+    /** True while the ground menu owns input — gameplay polling must pause. */
+    groundMenuOpen: boolean;
 }
 
 const initialState: DungeonTurnState = {
@@ -62,6 +64,7 @@ const initialState: DungeonTurnState = {
     damageTraces: [],
     damageTraceEnabled: false,
     bagCap: 16,
+    groundMenuOpen: false,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -91,6 +94,10 @@ export const DungeonTurnStore = signalStore(
                 dungeonActive: true,
                 turnNumber: 0,
                 phase: 'player' as TurnPhase,
+                // Root singleton: without this reset, a SECOND run in one
+                // session briefly shows the previous run's entities (stale
+                // HUD, and "player is live" reads true before the engine is)
+                entities: [],
                 messages: [],
                 belly: 100,
                 floorNumber: 1,
@@ -153,6 +160,9 @@ export const DungeonTurnStore = signalStore(
         },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
+        },
+        setGroundMenuOpen(open: boolean) {
+            patchState(store, { groundMenuOpen: open });
         },
         /** False when a NEW item would exceed the bag's slot cap (doc 06 §3.1). */
         addToInventory(itemKey: string, count = 1): boolean {

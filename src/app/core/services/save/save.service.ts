@@ -107,11 +107,11 @@ export class SaveService {
     async addToRoster(
         species: string,
         level: number,
-        opts: { moves?: string[]; isBossRecruit?: boolean } = {},
+        opts: { moves?: string[]; isBossRecruit?: boolean; shiny?: boolean; toStorage?: boolean } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
-        const slot = nextPartySlot(roster.map(r => r.partySlot));
+        const slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
         const entry: PmdRosterEntry = {
             id: `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
@@ -122,6 +122,7 @@ export class SaveService {
             heldItem: null,
             partySlot: slot,
             isBossRecruit: opts.isBossRecruit ?? false,
+            ...(opts.shiny ? { shiny: true } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -436,6 +437,33 @@ export class SaveService {
         const profile = await this.getProfile();
         if (profile.money < amount) return false;
         await this.updateProfile({ money: profile.money - amount });
+        return true;
+    }
+
+    // ─── Persian Bank (doc 08) — banked Poké survives a team collapse ───
+
+    /** Move carried Poké into the bank. False (and no change) when short. */
+    async depositMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        if (clean <= 0 || profile.money < clean) return false;
+        await this.updateProfile({
+            money: profile.money - clean,
+            bankMoney: (profile.bankMoney ?? 0) + clean,
+        });
+        return true;
+    }
+
+    /** Move banked Poké back into the bag. False (and no change) when short. */
+    async withdrawMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        const banked = profile.bankMoney ?? 0;
+        if (clean <= 0 || banked < clean) return false;
+        await this.updateProfile({
+            money: profile.money + clean,
+            bankMoney: banked - clean,
+        });
         return true;
     }
 }

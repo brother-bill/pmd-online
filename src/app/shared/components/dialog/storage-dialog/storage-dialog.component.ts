@@ -43,7 +43,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 @for (member of roster(); track member.id) {
                 <li class="row">
                     <span class="name">
-                        {{ member.species }} <small>Lv {{ member.level }}</small>
+                        @if (member.shiny) {✨ } {{ member.species }} <small>Lv {{ member.level }}</small>
                         @if (member.isBossRecruit) {
                         <span class="badge" title="Legendary recruit">★</span>
                         }
@@ -56,11 +56,10 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 }
             </ul>
             } @else {
-            <p class="usage">Vault: {{ used() }}/{{ cap() }} items stored</p>
             <h3 class="section">Your bag</h3>
-            <ul class="rows">
+            <ul class="rows bag">
                 @for (row of bag(); track row.itemId) {
-                <li class="row">
+                <li class="row inline">
                     <span class="name">{{ row.name }}</span>
                     <span class="detail">×{{ row.qty }}</span>
                     <button
@@ -75,10 +74,10 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 <li class="row">Your bag is empty.</li>
                 }
             </ul>
-            <h3 class="section">In storage</h3>
-            <ul class="rows">
+            <h3 class="section">In storage <span class="usage">{{ used() }}/{{ cap() }}</span></h3>
+            <ul class="rows vault">
                 @for (row of storage(); track row.itemId) {
-                <li class="row">
+                <li class="row inline">
                     <span class="name">{{ row.name }}</span>
                     <span class="detail">×{{ row.qty }}</span>
                     <button
@@ -103,7 +102,8 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
         `
             .panel {
                 width: 440px;
-                max-height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
+                /* Fixed (not max-) height: pokemon/items tabs hold one frame size */
+                height: calc(80vh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);
@@ -145,10 +145,20 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 margin: 0;
                 padding: 0;
                 overflow-y: auto;
+                min-height: 0;
+            }
+
+            /* Bag stays a compact strip (~4 rows); the vault gets the rest of the panel. */
+            .rows.bag {
+                flex: 0 1 auto;
+                max-height: 128px;
+            }
+
+            .rows.vault {
+                flex: 1 1 auto;
             }
 
             .usage {
-                margin: 0 0 6px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #80d8ff;
             }
@@ -189,6 +199,13 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            /* Item rows fit on one line: name · ×qty · action button. */
+            .row.inline {
+                grid-template-columns: 1fr auto auto;
+                grid-template-areas: 'name detail slot';
+                align-items: center;
             }
 
             .name {

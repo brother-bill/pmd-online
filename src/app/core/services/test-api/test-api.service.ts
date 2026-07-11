@@ -19,16 +19,19 @@ import { KecleonShopDialogComponent } from '../../../shared/components/dialog/ke
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 
-/** Hub stations e2e can open directly (same components the hub scene opens). */
+/** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'storage' | 'team' | 'board',
-    Parameters<DialogService['open']>[0]
+    'shop' | 'tmshop' | 'storage' | 'team' | 'board' | 'bank',
+    { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
-    shop: KecleonShopDialogComponent,
-    storage: StorageDialogComponent,
-    team: TeamManagementDialogComponent,
-    board: BulletinBoardDialogComponent,
+    shop: { component: KecleonShopDialogComponent },
+    tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
+    storage: { component: StorageDialogComponent },
+    team: { component: TeamManagementDialogComponent },
+    board: { component: BulletinBoardDialogComponent },
+    bank: { component: PersianBankDialogComponent },
 };
 
 /**
@@ -74,10 +77,24 @@ export class TestApiService {
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
                 runSeed: this.run.isActive() ? this.run.runSeed() : null,
+                isPit: this.run.isPit(),
             }),
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
+            /**
+             * Exact world position of the local player in the active scene
+             * (hub or dungeon) — for picking StagePoint/waypoint coords:
+             * walk to the spot, then `__pmdTestApi.playerPos()`.
+             */
+            playerPos: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { sprite?: { x: number; y: number } };
+                };
+                const sprite = scene?.player?.sprite;
+                return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
+            },
 
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
@@ -101,6 +118,18 @@ export class TestApiService {
                 this.run.startRun(def, seed);
                 return true;
             },
+            /** Endless mode (pit-config): arm a pit run before entering. */
+            startPitRun: (seed?: number) => this.run.startPitRun(seed),
+            /** EventBus listener count for an event name (wiring debug). */
+            eventListenerCount: async (event: string) => {
+                const { EventBus } = await import('../../../shared/events/event-bus');
+                return EventBus.listenerCount(event);
+            },
+            /** Patch a roster entry (e2e arrangement, e.g. pre-leveling). */
+            updateRosterEntry: (
+                id: string,
+                patch: Parameters<SaveService['updateRosterEntry']>[1],
+            ) => this.save.updateRosterEntry(id, patch),
             /** Record a dungeon clear without playing it (story-gate e2e). */
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);
@@ -109,14 +138,24 @@ export class TestApiService {
                 return true;
             },
             /**
+             * One-shot story gates (doc 13). Reset one to replay its scene:
+             *   await __pmdTestApi.setStoryFlag('team-alakazam-intro', false)
+             * then re-enter the hub. No arg lists the flags set so far.
+             */
+            getStoryFlags: async () => (await this.save.getProfile()).storyFlags,
+            setStoryFlag: (flag: string, value = true) => this.save.setStoryFlag(flag, value),
+            /**
              * Open a hub station dialog (doc 08) without the walk-up: the
              * exact components HubWorldScene.openStation opens, so hub e2e
              * can exercise shop/storage/team/board flows DOM-only.
              */
             openHubStation: (station: keyof typeof HUB_STATION_DIALOGS) => {
-                const component = HUB_STATION_DIALOGS[station];
-                if (!component) return false;
-                this.dialogs.open(component);
+                const entry = HUB_STATION_DIALOGS[station];
+                if (!entry) return false;
+                this.dialogs.open(
+                    entry.component,
+                    entry.data === undefined ? undefined : { data: entry.data },
+                );
                 return true;
             },
             /**
@@ -151,7 +190,8 @@ export class TestApiService {
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
 
             // ─── run-state quicksave (doc 05 §4) ───
-            getRunState: () => this.db.getRunState(),
+            getRunState: (dungeonId?: string) => this.db.getRunState(dungeonId),
+            listRunStates: () => this.db.listRunStates(),
             saveRunState: (state: Omit<PmdRunState, 'id' | 'updatedAt'>) =>
                 this.db.saveRunState(state),
             clearRunState: () => this.db.clearRunState(),

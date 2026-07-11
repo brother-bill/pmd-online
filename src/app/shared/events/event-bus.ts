@@ -4,7 +4,15 @@ import type { EventMap, TypedEventEmitter } from './event-types';
 // Typed wrapper around Phaser.Events.EventEmitter
 class AppTypedEventEmitter extends Events.EventEmitter implements TypedEventEmitter<EventMap> {
     override emit<K extends keyof EventMap>(event: K, args: EventMap[K]): boolean {
-        return super.emit(event, args);
+        // Listeners run synchronously inside the EMITTER's call stack — a
+        // throwing listener would otherwise unwind into (and kill) the turn
+        // engine's loop, freezing all input. Contain it here.
+        try {
+            return super.emit(event, args);
+        } catch (error) {
+            console.error(`[EventBus] listener for "${String(event)}" threw`, error);
+            return false;
+        }
     }
 
     override on<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): this {

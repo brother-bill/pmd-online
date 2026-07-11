@@ -13,11 +13,13 @@ export const AppEvents = {
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
     ITEM_THROWN: 'item-thrown',
+    ITEM_GIVEN: 'item-given',
     ITEM_DROPPED: 'item-dropped',
     TRAP_TRIGGERED: 'trap-triggered',
     FLOOR_ADVANCED: 'floor-advanced',
     BELLY_EMPTY: 'belly-empty',
     RETURN_TO_HUB: 'return-to-hub',
+    SUSPEND_RUN: 'suspend-run',
     LEADER_CHANGED: 'leader-changed',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
 } as const;
@@ -71,12 +73,20 @@ export interface EventMap {
         to: { x: number; y: number };
         pierce: boolean;
     };
+    /** A held item was equipped in-dungeon (doc 06 §3.5); scene persists it. */
+    [AppEvents.ITEM_GIVEN]: {
+        targetId: string;
+        itemKey: string;
+        returnedItemKey: string | null;
+    };
     /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
     [AppEvents.ITEM_DROPPED]: { x: number; y: number; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     [AppEvents.BELLY_EMPTY]: Record<string, never>;
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
+    /** Rest: park the run (quicksave) and return home; resume from the board. */
+    [AppEvents.SUSPEND_RUN]: Record<string, never>;
 }
 
 export interface TypedEventEmitter<T> {
