@@ -86,6 +86,16 @@ import { firstValueFrom } from 'rxjs';
 /** Wait-for-party window after stepping stairs in a party run (doc 10 §3). */
 const STAIRS_VOTE_MS = 30_000;
 
+/**
+ * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
+ * The default dark backdrop fades out+in on every batch swap, briefly
+ * un-dimming the canvas — a silent full-screen white flash on bright floors.
+ * A transparent backdrop still captures clicks but has nothing to flicker.
+ */
+const STORY_DIALOG_BACKDROP = {
+    backdropClass: 'cdk-overlay-transparent-backdrop',
+} as const;
+
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
@@ -1723,6 +1733,7 @@ export class DungeonScene extends BaseScene {
                         `${def.boss.species} was added to the roster!`,
                     ],
                 },
+                ...STORY_DIALOG_BACKDROP,
             },
         );
         await firstValueFrom(ref.closed);
@@ -2313,7 +2324,7 @@ export class DungeonScene extends BaseScene {
 
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
-            { data: { lines }, disableClose: true },
+            { data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP },
         );
         await firstValueFrom(ref.closed);
     }
@@ -2346,7 +2357,7 @@ export class DungeonScene extends BaseScene {
             say: async lines => {
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                     StoryTextDialogComponent,
-                    { data: { lines }, disableClose: true },
+                    { data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP },
                 );
                 await firstValueFrom(ref.closed);
             },
