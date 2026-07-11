@@ -1,5 +1,6 @@
 import type { Tile } from '../dungeon-mystery';
 import { FLOOR_LOOT_POOL } from '../../config/item-registry';
+import { gameplayRng } from './rng';
 
 export interface TileState {
     hasItem?: {
@@ -82,9 +83,11 @@ export class DungeonStateManager {
             }
         }
     }
-    // Floor loot rolls from the registry pool (doc 06 §2)
+    // Floor loot rolls from the weighted registry pool (doc 06 §2).
+    // gameplayRng, not Math.random: seeded MP runs must place identical
+    // items on every peer's copy of the floor (doc 10 §2)
     private getRandomItemKey(): string {
-        return FLOOR_LOOT_POOL[Math.floor(Math.random() * FLOOR_LOOT_POOL.length)];
+        return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
     }
 
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
