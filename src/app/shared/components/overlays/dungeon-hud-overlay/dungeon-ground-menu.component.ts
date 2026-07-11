@@ -3,17 +3,39 @@ import {
     Component,
     computed,
     DestroyRef,
+    effect,
     HostListener,
     inject,
     signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import type { InventoryItem } from '../../../lib/dungeon/turn-system';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { AppEvents, EventBus } from '../../../events';
 
-type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw';
+type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target';
+
+/**
+ * Gamepad actions for the ground menu, registered on LibGamepadService.
+ * Names are dungeon-specific so they never collide with the
+ * `libGameMenu*` actions the main-menu overlay registers. Keyboard stays
+ * on the HostListener below (Tab/arrows/Enter/Backspace), so these map
+ * gamepad buttons only.
+ */
+const PAD_ACTIONS = {
+    TOGGLE: 'dungeonGroundMenuToggle',
+    UP: 'dungeonGroundMenuUp',
+    DOWN: 'dungeonGroundMenuDown',
+    CONFIRM: 'dungeonGroundMenuConfirm',
+    BACK: 'dungeonGroundMenuBack',
+} as const;
 
 @Component({
     selector: 'app-dungeon-ground-menu',
@@ -55,6 +77,22 @@ type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw';
                 (click)="doWait()">
                 Wait
             </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 4"
+                (mouseenter)="selectIndex(4)"
+                (click)="openAudioSettings()">
+                Options
+            </button>
+            @if (canRest()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 5"
+                (mouseenter)="selectIndex(5)"
+                (click)="doRest()">
+                Rest (save & leave)
+            </button>
+            }
             } @case ('moves') {
             <div class="menu-title">Moves</div>
             @for (slot of moveSlots(); track slot.name; let i = $index) {
@@ -90,6 +128,40 @@ type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw';
                 (click)="throwItem(item.itemKey)">
                 <span class="item-name">{{ getItemName(item.itemKey) }}</span>
                 <span class="item-count">x{{ item.count }}</span>
+            </button>
+            } } @case ('item-action') {
+            <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 0"
+                (mouseenter)="selectIndex(0)"
+                (click)="useSelectedItem()">
+                Use
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 1"
+                (mouseenter)="selectIndex(1)"
+                (click)="openGiveTargets()">
+                Give
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 2"
+                (mouseenter)="selectIndex(2)"
+                (click)="throwItem(pendingItemKey())">
+                Throw
+            </button>
+            } @case ('give-target') {
+            <div class="menu-title">Give to…</div>
+            @for (member of giveTargets(); track member.id; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="giveToTarget(member.id)">
+                <span class="item-name">{{ member.name }}</span>
+                <span class="item-count">{{ member.holding }}</span>
             </button>
             } } }
         </div>
@@ -190,10 +262,18 @@ export class DungeonGroundMenuComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly sceneService = inject(SceneService);
+    private readonly dialogService = inject(DialogService);
+    private readonly runService = inject(DungeonRunService);
+
+    /** Rest needs a real run to park — free-roam debug has nothing to save. */
+    protected readonly canRest = computed(() => this.runService.isActive());
     private readonly destroyRef = inject(DestroyRef);
+    private readonly gamepad = inject(LibGamepadService);
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
+    /** The bag item whose Use/Give/Throw submenu is open. */
+    protected readonly pendingItemKey = signal('');
 
     protected readonly moveSlots = computed(() => {
         return this.store.playerEntity()?.moveSlots ?? [];
@@ -203,25 +283,100 @@ export class DungeonGroundMenuComponent {
         return this.store.inventory();
     });
 
+    /** Give targets: the leader + living allies, with what they hold now. */
+    protected readonly giveTargets = computed(() => {
+        const player = this.store.playerEntity();
+        const members = [
+            ...(player ? [{ id: player.id, name: `${player.speciesName} (you)`, held: player.heldItem }] : []),
+            ...this.store
+                .allyEntities()
+                .map(a => ({ id: a.id, name: a.speciesName, held: a.heldItem })),
+        ];
+        return members.map(m => ({
+            id: m.id,
+            name: m.name,
+            holding: m.held ? `holds ${ITEM_CONFIGS[m.held]?.name ?? m.held}` : 'holds nothing',
+        }));
+    });
+
     constructor() {
+        // Mirror the menu state into the turn store so the Phaser player
+        // (which can't inject anything) pauses gameplay pad/key polling
+        // while the menu owns input.
+        effect(() => this.store.setGroundMenuOpen(this.menuState() !== 'closed'));
+
+        this.registerPadActions();
+
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(event => {
+                if (event.type !== 'down') return;
+                if (event.action === PAD_ACTIONS.TOGGLE) {
+                    this.toggleMenu();
+                    return;
+                }
+                if (this.menuState() === 'closed') return;
+                switch (event.action) {
+                    case PAD_ACTIONS.UP:
+                        this.navigateUp();
+                        break;
+                    case PAD_ACTIONS.DOWN:
+                        this.navigateDown();
+                        break;
+                    case PAD_ACTIONS.CONFIRM:
+                        this.confirmSelection();
+                        break;
+                    case PAD_ACTIONS.BACK:
+                        this.goBack();
+                        break;
+                }
+            });
+
         this.destroyRef.onDestroy(() => {
             this.menuState.set('closed');
+            this.store.setGroundMenuOpen(false);
+            for (const action of Object.values(PAD_ACTIONS)) {
+                this.gamepad.unregisterAction(action);
+            }
         });
+    }
+
+    private registerPadActions(): void {
+        this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
+            gamepad: { buttons: [LibGamepadButton.START] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.UP, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
+            gamepad: { buttons: [LibGamepadButton.A] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.BACK, {
+            gamepad: { buttons: [LibGamepadButton.B] },
+        });
+    }
+
+    private toggleMenu(): void {
+        if (this.menuState() === 'closed') {
+            if (this.store.isPlayerTurn()) {
+                this.menuState.set('main');
+                this.selectedIndex.set(0);
+                this.playSound('menuSelect');
+            }
+        } else {
+            this.closeMenu();
+        }
     }
 
     @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
         if (event.key === 'Tab') {
             event.preventDefault();
-            if (this.menuState() === 'closed') {
-                if (this.store.isPlayerTurn()) {
-                    this.menuState.set('main');
-                    this.selectedIndex.set(0);
-                    this.playSound('menuSelect');
-                }
-            } else {
-                this.closeMenu();
-            }
+            this.toggleMenu();
             return;
         }
 
@@ -275,13 +430,48 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
+    /** Audio sliders, reachable mid-run (doc 08: settings shouldn't need a trip home). */
+    protected openAudioSettings(): void {
+        this.closeMenu();
+        this.dialogService.open(AudioSettingsDialogComponent);
+    }
+
+    /** Park the run on the expedition board and head home (doc 05 §4). */
+    protected doRest(): void {
+        this.closeMenu();
+        EventBus.emit(AppEvents.SUSPEND_RUN, {});
+    }
+
     protected selectMove(moveName: string): void {
         this.actionService.submitAction({ type: 'attack', moveName });
         this.closeMenu();
     }
 
+    /** Picking a bag item opens its Use / Give / Throw submenu. */
     protected selectItem(itemKey: string): void {
-        this.actionService.submitAction({ type: 'useItem', itemKey });
+        this.pendingItemKey.set(itemKey);
+        this.menuState.set('item-action');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
+    protected useSelectedItem(): void {
+        this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
+        this.closeMenu();
+    }
+
+    protected openGiveTargets(): void {
+        this.menuState.set('give-target');
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
+    protected giveToTarget(targetId: string): void {
+        this.actionService.submitAction({
+            type: 'giveItem',
+            itemKey: this.pendingItemKey(),
+            targetId,
+        });
         this.closeMenu();
     }
 
@@ -330,6 +520,8 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 1) this.openItems();
                 else if (idx === 2) this.openThrow();
                 else if (idx === 3) this.doWait();
+                else if (idx === 4) this.openAudioSettings();
+                else if (idx === 5 && this.canRest()) this.doRest();
                 break;
             case 'moves': {
                 const slots = this.moveSlots();
@@ -352,12 +544,32 @@ export class DungeonGroundMenuComponent {
                 }
                 break;
             }
+            case 'item-action':
+                if (idx === 0) this.useSelectedItem();
+                else if (idx === 1) this.openGiveTargets();
+                else if (idx === 2) this.throwItem(this.pendingItemKey());
+                break;
+            case 'give-target': {
+                const targets = this.giveTargets();
+                if (targets[idx]) {
+                    this.giveToTarget(targets[idx].id);
+                }
+                break;
+            }
         }
     }
 
     private goBack(): void {
         const state = this.menuState();
-        if (state === 'moves' || state === 'items' || state === 'throw') {
+        if (state === 'give-target') {
+            this.menuState.set('item-action');
+            this.selectedIndex.set(0);
+            this.playSound('menuCancel');
+        } else if (state === 'item-action') {
+            this.menuState.set('items');
+            this.selectedIndex.set(0);
+            this.playSound('menuCancel');
+        } else if (state === 'moves' || state === 'items' || state === 'throw') {
             this.menuState.set('main');
             this.selectedIndex.set(0);
             this.playSound('menuCancel');
@@ -369,12 +581,16 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return 4;
+                return this.canRest() ? 6 : 5;
             case 'moves':
                 return this.moveSlots().length;
             case 'items':
             case 'throw':
                 return this.inventoryItems().length;
+            case 'item-action':
+                return 3;
+            case 'give-target':
+                return this.giveTargets().length;
             default:
                 return 0;
         }

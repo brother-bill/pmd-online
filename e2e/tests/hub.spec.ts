@@ -89,6 +89,54 @@ test.describe('hub stations (doc 08)', () => {
         );
     });
 
+    test('Kecleon TM shop: the purple brother stocks only TMs', async ({ page }) => {
+        await waitForTestApi(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
+        const shop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });
+        await expect(shop).toBeVisible();
+
+        // Every stocked row is a TM (the seeded rotation carries 4–6)
+        const rows = shop.getByRole('button', { name: /^buy tm .+ for \d+/i });
+        await expect(rows.first()).toBeVisible();
+        expect(await rows.count()).toBe(
+            await shop.getByRole('button', { name: /^buy .+ for \d+/i }).count(),
+        );
+
+        await rows.first().click();
+        await expect(shop.getByText(/^Bought TM .+!/)).toBeVisible();
+        const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
+        expect(bag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
+    });
+
+    test('Persian bank: deposits survive, withdrawals return to the bag', async ({ page }) => {
+        await waitForTestApi(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(1000));
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('bank'));
+        const bank = page.getByRole('dialog', { name: 'Persian Bank' });
+        await expect(bank).toBeVisible();
+
+        // Deposit the default 100
+        await bank.getByRole('button', { name: 'Deposit', exact: true }).click();
+        await expect(bank.getByText(/100 Poké tucked away safely/)).toBeVisible();
+        let profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+        expect(profile.money).toBe(900);
+        expect(profile.bankMoney).toBe(100);
+
+        // Withdraw everything back
+        await bank.getByRole('button', { name: 'Withdraw All' }).click();
+        await expect(bank.getByText(/Here's your 100 Poké back/)).toBeVisible();
+        profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+        expect(profile.money).toBe(1000);
+        expect(profile.bankMoney).toBe(0);
+
+        // An empty vault disables withdrawal outright
+        await expect(bank.getByRole('button', { name: 'Withdraw', exact: true })).toBeDisabled();
+        await expect(bank.getByRole('button', { name: 'Withdraw All' })).toBeDisabled();
+    });
+
     test('team management: a quiz retake recruit can take the lead', async ({ page }) => {
         await waitForTestApi(page);
 

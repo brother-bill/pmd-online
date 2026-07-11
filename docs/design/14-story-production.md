@@ -1,0 +1,290 @@
+# 14 — Story Production: Systems, Pipelines, Feasibility
+
+_Status: first pass, 2026-07-11. Companion to [doc 13](13-story-and-narrative.md):
+doc 13 says what the story is; this doc says what it costs and what has to be
+built. Verified against code on this date — the inventory below is what is
+**implemented**, not planned._
+
+## §1 System inventory (verified in code)
+
+### Shipped and proven
+
+| System | Where | What it gives story |
+|---|---|---|
+| **CutsceneDirector** | `shared/lib/dungeon/cutscene/cutscene-director.ts` | Awaitable primitives: `wait`, `flashWhite`, `fadeToWhite/FromWhite`, `stripeWipe`, `shake`, `panTo`, `exclaim`/`emote` (`! ? … ♪ 💢` glyphs), SFX hooks. Scripts read as sequential beats; parallelism via un-awaited calls |
+| **CutsceneStage** | `shared/lib/dungeon/cutscene/cutscene-stage.ts` | Spawn cutscene-only Pokémon (no turn entity), awaitable `walkTo`/`walkPath`/`face`/`faceToward`/`setAlpha`, waypoints resolved from live map data |
+| **Story dialog** | `shared/components/dialog/story-text-dialog/` | Portraits with PMD emotions (SpriteCollab CDN, alias fallback table), typewriter (25ms/char + `textSpeak` blips), skip/advance, speaker nameplate, `[item]…[/item]` gold markup, next-line portrait prefetch |
+| **Guardian boss cinematic** | `core/scenes/dungeon/boss-cutscene.ts` + `dungeon.scene.ts` | Generic intro/outro for all 104 guardians (walk-in, flashes, whiteout reveal, dialog, stripe-wipe into fight; outro with chest gag). The template that Layer-1 moods will specialize |
+| **Hub story cutscene** | `core/scenes/hub-world/team-alakazam-cutscene.ts` | Proof of the E-tier format: NPC team spawns at waypoints, walks, talks, vanishes. Flag-gated in `maybePlayStoryCutscenes()` |
+| **Story flags** | `SaveService.get/setStoryFlag`, RxDB `pmdProfile.storyFlags` | Arbitrary boolean gates, persisted client-side (server snapshot sync planned, doc 09). ~40 flags already defined by quests |
+| **Story quests** | `shared/config/story-quests.ts` + bulletin-board dialog | 26 coded quests with prereqs (dungeon/rank/quest), intro/outro dialog, mission payloads on the daily runtime, flag writes on claim |
+| **Bulletin board** | `shared/components/dialog/bulletin-board-dialog/` | Tabbed daily/story/rescue board; seeded shared dailies via `@singularity/pmd-contracts` |
+| **Hub stations** | `hub-world.scene.ts` | Walk-up + interact stations anchored from Tiled object layer; NPC sprites; input/cutscene locking; multiplayer ghosts see "🎬 in a scene…" |
+| **MusicService** | `core/services/music/music.service.ts` | HTMLAudio streaming (survives scene transitions), crossfade/fade, CDN-resolved `<game>/<slug>` keys, registry in `music-registry.ts` (incl. `BOSS_CUTSCENE_BGM {depths, fight, heartwarming}`) |
+| **BattleSfx + fanfares** | `core/services/battle-sfx/` | `DUN_*`/`EVT_*` one-shots (~759 files), fanfare loads, 404 negative-cache |
+| **i18n plumbing** | `provideTranslation` + `TranslationService` (`@singularity/ngx-utils`), `public/i18n/{en,es,ja}.json` | `.instant(key, params)` works inside Phaser scenes (personality quiz proves it); app bootstrap blocks until default language loads, so `.instant()` in `create()` is safe |
+| **Partner pick** | `shared/config/partner-registry.ts` + partner-select dialog | Species-agnostic candidate pool (~30), one-time post-quiz pick |
+
+### Gaps (build order in §2)
+
+| Gap | Why story needs it |
+|---|---|
+| **Dialog choices** | §8 of doc 13 (tone/ripples/vows). StoryTextDialog advances linearly; no option UI. Closest widget to borrow: `MenuControllerService` + ngx-ui `<lib-game-menu>` (already drives quiz answers) |
+| **i18n-keyed dialog** | All narrative text is hardcoded TS strings today (guardian scene, Team Alakazam, all quest intros). Doc 13 §14 makes keys mandatory for new content |
+| **Partner marker + name interpolation** | No `isPartner` on roster entries; hero renders as "You"; no `{{partner}}` templating anywhere |
+| **Keeper mood templates** | Doc 13 §11 Layer 1: registry `mood` enum + per-species line tables + per-mood staging variants of the guardian cinematic |
+| **Board notices/wrongness** | Doc 13 §7: text-only, flag-gated postings (no mission payload). New posting kind in the board model |
+| **Mid-floor scripted rooms** | Graypatch discoveries, inscriptions, Rascal run-ins on a fixed floor. Needs: a registry hook (dungeon+floor → event id) and a fixed-room injection into generation |
+| **Graypatch treatment** | Palette desaturation + music duck + footstep silence. Phaser camera post-pipeline (or tile-tint fallback) + `MusicService.stop/duck` — no new art |
+| **Story-quest dialog upgrade** | Quest intro/outro are plain string arrays; should accept `StoryLine[]` (portraits/emotions) and i18n keys |
+| **Letter/mailbox UI** | Rascal-run mailbox (Act 3+), dead letters, thank-you notes. Pure UI panel + i18n text |
+| **Dream sequence format** | Black bg + portraits + music. Trivial: StoryTextDialog over a full-screen fade — mostly a convention, barely a feature |
+| **Festival/crowd scene** | CutsceneStage can already spawn many actors; needs a lantern prop + crowd choreography helper |
+| **Vow recording UI** | One-shot "the game writes it down" animation (doc 13 open q3) |
+| **World-map recolor** | Graypatches shrinking on the dungeon-select map as Keepers are freed. Later; cosmetic |
+| **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 |
+
+## §2 Build order (P0 → P2)
+
+**P0 — blocks all new writing** (do before authoring Act 1 content):
+1. **i18n dialog pipeline** (§3): key-based `say()`, interpolation params,
+   species-variant fallback. Every line written before this exists is a line
+   migrated later.
+2. **Choice support in StoryTextDialog** (§4) + the structured
+   `StoryStateService` record it writes to (§8 — build the store with the
+   first consumer).
+3. **Partner plumbing**: `isPartner` roster marker; `{{player}}`/`{{partner}}`
+   params resolved centrally in the say-pipeline.
+
+**P1 — unlocks the cadence** (doc 13 §5 needs these to fill dungeons):
+4. **Mood templates**: `mood` enum in dungeon-registry + line-table module +
+   per-mood variations of the guardian cinematic (music, camera, structure).
+5. **Board notices**: `kind: 'notice'` postings, flag/act-gated, defined in a
+   config module like story-quests.
+6. **Mid-floor scripted rooms** + **graypatch treatment** (they ship together:
+   the first graypatch IS a mid-floor room). **Decided: fixed-room injection
+   during generation** — the PMD-faithful shape — not a pre-floor
+   interstitial. The generator already supports guaranteed placements
+   (`MissionDestinationInfo`); this extends that hook.
+7. **Story-quest `StoryLine[]` upgrade** (portraits in quest dialog).
+8. **Vow flourish + Team Log journal** (decided yes, doc 13 §8) — needed by
+   the first vow (dungeon 25, Sprint B), so it's P1, not polish. Ripple
+   discoveries surface there too.
+
+**P2 — scene formats** (each unlocks specific beats):
+9. Letter/mailbox UI (Rascal defection payoff).
+10. Festival scene helper (two fixed story uses + seasonal).
+11. Dream-sequence convention doc.
+12. World-map recolor; restored-town epilogue map (the one new map the story
+    strictly requires).
+
+## §3 Dialog i18n pipeline (spec)
+
+- **Files**: `public/i18n/{en,es,ja}.json`, namespace `story.*`. Keys:
+  `story.<arc-or-scene>.<beat>.<n>`; speaker emotion stays in code (it's
+  direction, not prose).
+- **Authoring**: cutscene scripts declare `{ key, speaker, emotion }`; the
+  shared say-pipeline resolves `trans.instant(key, params)` with standard
+  params injected once (`player`, `partner`, plus scene-locals). Scenes can
+  fetch a whole beat sub-tree in one `.instant('story.act1.lugia')` call —
+  the personality quiz already uses this sub-tree pattern.
+- **Species cute-variants** (doc 13 §13): resolve `<key>.species_<slug>`
+  first, fall back to `<key>`. One helper, opt-in per line.
+- **Plurals**: `_one`/`_other` sibling keys chosen in TS (repo convention;
+  no ICU dependency).
+- **Speaker nameplates** (decided): `species.<slug>` keys wired through every
+  tool/asset that renders a species name, with **English values in all
+  languages at launch**. Translated name tables land later as pure data
+  drops — no code changes. The key discipline is the deliverable; the
+  translations are deferred content.
+- **Migration**: opportunistic. Touch a scene → move its strings. The
+  guardian cinematic and Team Alakazam are the first two candidates since
+  they'll be edited for mood templates anyway.
+- **Validation**: a CI check that every `story.*` key referenced in TS exists
+  in `en.json` (and warns on es/ja gaps) — same spirit as
+  `validate-dungeon-registry`.
+
+## §4 Choice system (spec)
+
+- **Data**: `Choice { id, options: [{ key, textKey }], tier: 'tone'|'ripple'|'vow' }`,
+  appearing inline in a `say()` line list. On pick, the structured story
+  record (§8) stores `{ arcId, choiceId: optionKey }` via
+  `StoryStateService`. No branching runtime — later scenes/lines/postings
+  read the recorded choice.
+- **UI**: option list rendered inside StoryTextDialog after the prompt line
+  finishes typing; borrow interaction from ngx-ui `<lib-game-menu>`
+  (keyboard/gamepad support comes free — the quiz already drives it).
+  WCAG: focus-trapped list, arrow/enter, visible focus ring — same bar as
+  the rest of the UI.
+- **Vows** additionally trigger the recording flourish and land in the
+  **Team Log** journal ("What you said at the lake…" — a diary line, not a
+  menu); discovered ripples append there when they fire. Both P1 (§2 item 8):
+  legibility to players is part of the choice design, not polish.
+
+## §5 Backgrounds & scene art
+
+Reality check: there is **no painted-cutscene system**, and that's mostly
+fine — the shipped grammar (live map + camera effects + staged actors) is
+the PMD house style. Tiers, cheapest first:
+
+1. **Tier 0 — the live scene is the set** (shipped): hub/dungeon + director
+   effects. Default for everything.
+2. **Tier 1 — assembled sets** (cheap, consistent): build small Tiled maps
+   from the **141 existing dungeon tilesets** + hub tiles for fixed story
+   locations: the evening hill, the well at night, the restored town
+   (epilogue), festival square variant. Evening/night = palette tint, not
+   new art. This should cover most vignettes.
+3. **Tier 1.5 — the dream format**: black screen + portraits + music. The
+   cheapest scene we can make and the most atmospheric; use for the
+   crossing-night visions before Calyrex shows the real thing.
+4. **Tier 2 — painted full-screen stills** (~8–12 total, rationed for the
+   biggest beats): beach awakening, the sky of wells (Arceus), the night of
+   the crossing (Calyrex), the farewell, the reunion hill, 2–3 act cards.
+   Precedent exists: main-menu already ships 6 full-screen stills
+   (`feature/main-menu/{1..6}.png`).
+
+**Tier-2 production pipeline (honest version):** AI generation gets us to
+draft, not to done.
+- Generate at high res with a pixel-art-tuned service/model (Retro Diffusion
+  is purpose-built; SDXL pixel-art LoRAs or GPT-image also workable), prompt
+  for GBA-era PMD palette and composition.
+- **Post-process to spec**: downscale to target res, quantize/palette-lock to
+  a shared story palette (a small script — we can write it), then a human
+  cleanup pass in Aseprite (AI pixel output always needs hand-truing on
+  edges/faces). Portraits are NEVER AI — SpriteCollab covers all speakers.
+- **Animation layers**: export each still as 2–4 layers (sky / far / near /
+  fx) for slow parallax + Phaser tweens; layer the **existing 665 particle
+  effects** (fireflies, snow, lantern glow, sparkles) on top; palette/tint
+  lerps for time-of-day. A still + parallax + particles reads as "animated"
+  for a fraction of animation cost.
+- Budget stance: if Tier 2 slips, every beat has a Tier 0/1 fallback by
+  construction — the story never blocks on paintings.
+
+## §6 Music & SFX
+
+Inventory (verified against the R2 CDN manifest, `sound/manifest.json`):
+
+- **297 music tracks + 24 fanfares** across `blue_rescue_team` (60+16),
+  `explorers_of_sky` (148+8), `rescue_team_dx` (89+0). Local
+  `local-assets/sound/` mirrors the library (~1937 files incl. extra
+  fanfare/SE sets); runtime streams from the CDN.
+- **SFX**: ~759 `DUN_*`/`EVT_*` one-shots already power cutscenes
+  (`EVT_CH01_Transition`, `EVT_Roar`, `DUN_Transform`…).
+
+Verdict: **we already own the emotional vocabulary this story needs.**
+Candidate mapping for the load-bearing beats (final picks at scene-writing
+time; add a `STORY_BGM` map to `music-registry.ts` mirroring
+`BOSS_CUTSCENE_BGM`):
+
+| Story use | Candidate tracks (EoS unless noted) |
+|---|---|
+| Graypatch | **Silence** (the absence is the cue) — exit with "Air of Unease" |
+| Partner vignettes / hill | "On the Beach at Dusk", "At the End of the Day", "Goodnight" |
+| Grief/Keeper mourning (Lugia, Ho-Oh, Kyurem) | "Sympathy", "Farther Away…", "Living Spirit" |
+| Reveals (Uxie, Calyrex) | "I Saw Something Again…", "It Can't Be…", "Memories Returned" |
+| Dread/buyer/wrongness | "Growing Anxiety", "Rising Fear", "The Power of Darkness" |
+| Team Rascal comedy | "Team Skull" |
+| Festival | "Ludicolo Dance", "Spinda's Café", BRT "Pokémon Square" |
+| Cosmog/parenthood | "Beyond the Dream", "Star Cave", "In the Morning Sun" |
+| Necrozma / Eternatus / late dread | "In the Hands of Fate", "Planet's Paralysis" |
+| Finale approach | BRT "**Silent Chasm**" (the track literally exists for dungeon 104) |
+| Unbinding / farewell | "Don't Ever Forget…", "A Wish for Peace", "Time Restored" |
+| Credits / reunion | "Ending Theme", "Epilogue Theme", "Life Goes On!" |
+
+Gaps/tasks:
+- Audit fanfare coverage for story stingers (vow recorded, name returned,
+  bell ring) — the bell ring may be the one **new** SFX worth sourcing;
+  everything else exists.
+- The manifest lists `rescue_team_dx` with 0 fanfares while local extra sets
+  exist — reconcile local `fanfare/` sets against R2 and upload what's
+  missing (aws `r2-prod` profile).
+- Rule from doc 13 §12: the Silence gets no music; scenes must be authored
+  with explicit `music.stop()` beats, not just track swaps.
+
+## §7 Content sequencing
+
+Writing lands in the same order players meet it, one act-band per content
+sprint, each independently shippable (doc 13 §16):
+
+1. **Sprint A (with P0 systems)**: Act 1 rewrite onto keys — guardian + Team
+   Alakazam migration, guild induction E, first graypatch room, vignette #1,
+   Mewtwo H. This sprint proves the whole pipeline end-to-end.
+2. **Sprint B (with P1)**: mood templates + line tables for all Act 1–2
+   Keepers; board notices; Act 2 beats (festival #1, Rascal intro,
+   Rayquaza/Jirachi S, lake trio arc + first vow).
+3. **Sprint C+**: one act-band each, S scenes batched by arc (they share
+   staging/music). Side arcs (`rascal`, `nib`, `alakazam`) ride along with
+   the act that hosts their next beat.
+4. Template Keepers are canon, not placeholders — any act can ship on
+   templates and upgrade to H/S later without retcon.
+
+## Decisions (2026-07-11 story session)
+
+1. **Mid-floor scripted rooms: injection.** A fixed room injected during
+   generation on the designated floor — the closer we stay to the PMD
+   formula, the better. Builds on the generator's existing guaranteed-
+   placement support (§2 item 6).
+2. **Multiplayer story state: shared, host-anchored.** Scenes gate on the
+   **host's** story state (host state is what advances a room). Multiplayer
+   is *rewarded*, not just tolerated:
+   - All room members present for a beat receive shared credit — quest/
+     mission progress and arc flags land on everyone, so playing together
+     never wastes a run.
+   - Spine beats a guest hasn't reached in their own game are marked
+     **witnessed**: their own playthrough still plays the scene (witnessing
+     a friend's Act-7 reveal must not spoil-skip your own Act-2 game), but
+     witnessed scenes replay fast-forwardable and carry a small RP bonus.
+     Fiction: you heard the story from a friend first — which is the theme.
+   - **Level sync (mentor play): temporary level cap** (decided). An
+     over-leveled player joining a lower-band room is constructed at the
+     room's cap level for the run (restored on leave), **keeping their real
+     moveset and held items**. Feasibility verified: the damage layer
+     (`pmd-damage.ts`) passes `level` straight into `@smogon/calc`, which
+     never validates learnsets — so capped stats with retained moves "just
+     work," and damage scales down naturally with the capped level. A
+     level-40 move in a level-15 body is the mentor fantasy, PMD-style.
+     Remaining doc-10 detail: reward scaling for the synced-down veteran.
+3. **Species display names:** keyed, English values at launch in all
+   languages (§3); translated tables are later data drops.
+4. **No scene-script DSL.** Staging stays TS scripts (typed, debuggable,
+   testable — the shipped scripts prove the style); *content* stays in data
+   modules (i18n JSON for prose, config modules for line tables, notices,
+   quests). That split already gives data-driven variation where it pays.
+   Revisit only if mood-template variation outgrows config.
+
+## §8 Longevity: stories as modules
+
+Decision that supersedes the "witnessed flags vs. parallel map" question:
+neither ad-hoc answer is good enough, because the real requirement is
+**longevity — one day other people will author their own stories in this
+game.** Every P0/P1 system choice biases toward that future:
+
+- **Structured story state, not loose booleans.** Story persistence becomes
+  a typed, arc-scoped record on the profile — per arc: beats completed,
+  choices made (`{ choiceId: optionKey }`), scenes witnessed — behind a
+  `StoryStateService` API (`getChoice(arcId, choiceId)`,
+  `markWitnessed(arcId, sceneId)`, …). The existing flat `storyFlags` stays
+  for backward compat and simple gates; new story systems read/write the
+  structured record. Migration is additive, not a rewrite.
+- **A story module is a contract**, and first-party content is its first
+  consumer (dogfooding is the whole strategy):
+  1. an **arc manifest** (id, flag namespace, prerequisites, board entry
+     point — doc 13 §4's rules made machine-readable),
+  2. **data**: quests, notices, line tables (config modules),
+  3. **an i18n namespace** (`story.<arcId>.*` language packs),
+  4. **scenes**: TS scripts written against the stable scene context
+     (`CutsceneDirector` + `CutsceneStage` + keyed `say()` + choices +
+     `StoryStateService`) — never against scene internals.
+- **Not building a mod loader now.** The deliverable is discipline: if the
+  Spine, `rascal`, and `nib` all ship through the same contract without
+  private backdoors, third-party arcs become a packaging problem later, not
+  an architecture problem.
+- Doc 13 §4's structural rules (spine independent of side arcs, namespaced
+  flags, board-drop entry) are the design-side half of this same decision.
+
+## Open questions
+
+1. Reward scaling for level-synced veterans (doc 10).
+2. Story-module manifest shape — finalize when the second first-party arc
+   (`rascal`) is built against it; one consumer proves nothing, two force
+   honesty.

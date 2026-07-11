@@ -69,7 +69,13 @@ export interface ItemDef {
     sellPrice: number;
     effect: ItemEffect;
     /** Present when the item can be thrown at a target. */
-    throwable?: { pierce?: boolean; damage?: number; applyEffectOnHit?: boolean };
+    throwable?: {
+        pierce?: boolean;
+        damage?: number;
+        applyEffectOnHit?: boolean;
+        /** Flight distance in tiles (default 10). Lobbed rocks fly shorter. */
+        range?: number;
+    };
     /** 0 = never in Kecleon stock. */
     shopWeight: number;
     /** Appears in dungeon floor loot pools. */
@@ -145,9 +151,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Box_Yellow.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
 
         // ─── throwables ───
-        def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Orb_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10 }, shopWeight: 8, floorLoot: true, stackable: true }),
-        def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Seed_Brown.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true }, shopWeight: 5, floorLoot: true, stackable: true }),
-        def({ id: 'silver_spike', name: 'Silver Spike', category: 'throwable', texture: 'Seed_White.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'damage', amount: 20 }, throwable: { damage: 20, pierce: true }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Orb_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5 }, shopWeight: 8, floorLoot: true, stackable: true }),
+        def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Seed_Brown.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true, range: 8 }, shopWeight: 5, floorLoot: true, stackable: true }),
+        def({ id: 'silver_spike', name: 'Silver Spike', category: 'throwable', texture: 'Seed_White.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'damage', amount: 20 }, throwable: { damage: 20, pierce: true, range: 10 }, shopWeight: 3, floorLoot: true, stackable: true }),
 
         // ─── TMs (single-use, learnset-checked) ───
         def({ id: 'tm_dig', name: 'TM Dig', category: 'tm', texture: 'Box_Blue.None', buyPrice: 1000, sellPrice: 300, effect: { kind: 'teach-move', move: 'Dig' }, shopWeight: 1 }),

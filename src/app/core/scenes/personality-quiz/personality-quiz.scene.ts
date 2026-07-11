@@ -8,14 +8,20 @@ import { DatabaseService } from '../../services/database/database.service';
 import { SaveService } from '../../services/save/save.service';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { QUIZ_CONFIG } from './game-config';
-import { AssetService } from '../../services/asset.service';
+import { MusicService } from '../../services/music/music.service';
+import { QUIZ_BGM } from '../../../shared/config/music-registry';
+import { firstValueFrom } from 'rxjs';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { PartnerSelectDialogComponent } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
+import type { PartnerSelectData } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly trans = inject(TranslationService);
     private readonly databaseService = inject(DatabaseService);
     private readonly saveService = inject(SaveService);
-    private readonly assetService = inject(AssetService);
+    private readonly music = inject(MusicService);
+    private readonly dialogService = inject(DialogService);
 
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
@@ -138,20 +144,40 @@ export class PersonalityQuizScene extends BaseScene {
 
         // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
         // retakes add a starter without resetting quizCompletedAt
+        const firstQuiz = !(await this.saveService.isQuizCompleted());
         await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+
+        // First quiz only (doc 13 §2): pick the Partner — the second half of
+        // the starter pair. Tent retakes skip this; the bond is already made.
+        if (firstQuiz) {
+            await this.choosePartner(matchedPokemon[0]);
+        }
 
         await this.changeScene();
     }
 
-    override onPreload() {
-        this.load.audio(
-            'quizTheme',
-            this.assetService.getAssetUrl('feature/personality-quiz/quiz-music.ogg'),
+    /** One-time partner pick; the choice joins the party at level 5. */
+    private async choosePartner(starterSpecies: string): Promise<void> {
+        const ref = this.dialogService.open<PartnerSelectDialogComponent, PartnerSelectData>(
+            PartnerSelectDialogComponent,
+            {
+                data: { excludeSpecies: starterSpecies },
+                disableClose: true,
+            },
         );
+        // DialogService types closed as the component; it emits close(species)
+        const partner = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+        if (partner) {
+            await this.saveService.addToRoster(partner, 5);
+        }
     }
 
+    override onPreload() {}
+
     override onCreate() {
-        this.sound.play('quizTheme', { loop: true, volume: 0.05 });
+        // MusicService, not Phaser sound: the quiz theme follows the master
+        // sliders and crossfades from the menu theme
+        this.music.play(QUIZ_BGM, { fadeInMs: 400, crossfadeMs: 300 });
     }
 
     override onShutdown(): void {

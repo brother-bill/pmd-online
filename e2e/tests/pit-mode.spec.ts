@@ -1,0 +1,136 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/**
+ * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
+ * tiny-woods is cleared. Everyone descends as a LEVEL-5 COPY — the run
+ * levels normally inside, but real roster progression must be completely
+ * untouched afterward (the mode's core guarantee). Segments re-skin to
+ * the next registry dungeon every 5 floors.
+ */
+
+async function waitForTestApi(page: Page): Promise<void> {
+    await page.goto('/');
+    await page.waitForSelector('app-root');
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
+}
+
+async function assetsReachable(page: Page): Promise<boolean> {
+    return page.evaluate(async () => {
+        try {
+            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
+            const res = await fetch(url, { method: 'HEAD' });
+            return res.ok;
+        } catch {
+            return false;
+        }
+    });
+}
+
+test.describe('the pit (endless mode)', () => {
+    test('level-5 copies descend, segments cycle, real progression untouched', async ({
+        page,
+    }) => {
+        test.setTimeout(180_000); // two tilesets + sprites load across segments
+        await waitForTestApi(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        // Arrange: a LEVELED leader (the pit must not see or touch this),
+        // and tiny-woods cleared so the gate lists the pit
+        await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
+        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
+        const before = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            const leader = (await api.getRoster()).find(
+                (r: { partySlot: number }) => r.partySlot === 0,
+            );
+            await api.updateRosterEntry(leader.id, {
+                level: 23,
+                xp: 23 ** 3,
+                moves: ['Flamethrower', 'Slash', 'Dragon Rage', 'Fire Spin'],
+            });
+            return (await api.getRoster()).find(
+                (r: { partySlot: number }) => r.partySlot === 0,
+            );
+        });
+        expect(before.level).toBe(23);
+
+        // Enter through the real gate: hub → Enter → pit row (no confirm)
+        await page.getByRole('menuitem', { name: /^play/i }).click();
+        const pitRow = page.getByRole('button', { name: /pit of \d+ trials/i });
+        await expect(async () => {
+            await page.keyboard.press('Enter');
+            await expect(pitRow).toBeVisible({ timeout: 1000 });
+        }).toPass({ timeout: 30_000 });
+        await pitRow.click();
+
+        // Floor 1: pit run live, wearing the FIRST registry dungeon, and
+        // the player is a level-5 copy — not the level-23 original
+        await page.waitForFunction(
+            () => {
+                const api = (window as any).__pmdTestApi;
+                return (
+                    api.runState().isPit &&
+                    api.dungeonState().dungeonActive &&
+                    api.dungeonState().player !== null
+                );
+            },
+            { timeout: 60_000 },
+        );
+        const entry = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return {
+                dungeonId: api.runState().dungeonId,
+                level: api.dungeonState().player.stats.level,
+                species: api.dungeonState().player.speciesName,
+            };
+        });
+        expect(entry.dungeonId).toBe('tiny-woods'); // segment 1 skin
+        expect(entry.level).toBe(5);
+        expect(entry.species).toBe('Charmander');
+
+        // Descend past the segment boundary: floors 2..6
+        for (let i = 0; i < 5; i++) {
+            const target = i + 2;
+            await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
+            await page.waitForFunction(
+                (floor: number) => {
+                    const api = (window as any).__pmdTestApi;
+                    return (
+                        api.dungeonState().floorNumber === floor &&
+                        api.dungeonState().dungeonActive
+                    );
+                },
+                target,
+                { timeout: 60_000 },
+            );
+        }
+
+        // Floor 6 wears the SECOND registry dungeon
+        const segment2 = await page.evaluate(() => (window as any).__pmdTestApi.runState());
+        expect(segment2.isPit).toBe(true);
+        expect(segment2.dungeonId).toBe('frosty-forest');
+
+        // Abandon via reload: the pit has NO quicksave, so the run is gone —
+        // and the real roster must be byte-identical to what went in
+        await waitForTestApi(page);
+        const after = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return {
+                leader: (await api.getRoster()).find(
+                    (r: { partySlot: number }) => r.partySlot === 0,
+                ),
+                quicksave: await api.getRunState(),
+            };
+        });
+        expect(after.quicksave).toBeNull(); // no pit resume
+        expect(after.leader.level).toBe(23);
+        expect(after.leader.xp).toBe(23 ** 3);
+        expect(after.leader.moves).toEqual([
+            'Flamethrower',
+            'Slash',
+            'Dragon Rage',
+            'Fire Spin',
+        ]);
+    });
+});

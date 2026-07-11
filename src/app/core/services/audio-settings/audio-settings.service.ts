@@ -2,7 +2,17 @@ import { Injectable, computed, signal } from '@angular/core';
 
 const STORAGE_KEY = 'pmd:audio-settings';
 
+/**
+ * v2 (2026-07): default master dropped 100% → 30%. The old default was set
+ * while the menu theme bypassed the mixer at a whisper; with every track on
+ * the mixer, 100% master is uncomfortably loud. Stored v1 settings get
+ * master re-baselined once (music/sfx choices are kept).
+ */
+const SETTINGS_VERSION = 2;
+const DEFAULT_MASTER = 0.3;
+
 interface StoredSettings {
+    v?: number;
     master: number;
     music: number;
     sfx: number;
@@ -17,7 +27,7 @@ interface StoredSettings {
  */
 @Injectable({ providedIn: 'root' })
 export class AudioSettingsService {
-    private readonly _master = signal(1);
+    private readonly _master = signal(DEFAULT_MASTER);
     private readonly _music = signal(0.7);
     private readonly _sfx = signal(1);
 
@@ -35,9 +45,16 @@ export class AudioSettingsService {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
                 const stored = JSON.parse(raw) as Partial<StoredSettings>;
-                if (typeof stored.master === 'number') this._master.set(clamp(stored.master));
                 if (typeof stored.music === 'number') this._music.set(clamp(stored.music));
                 if (typeof stored.sfx === 'number') this._sfx.set(clamp(stored.sfx));
+                if ((stored.v ?? 1) >= SETTINGS_VERSION) {
+                    if (typeof stored.master === 'number') {
+                        this._master.set(clamp(stored.master));
+                    }
+                } else {
+                    // v1 → v2: re-baseline master to the new 30% default
+                    this.persist();
+                }
             }
         } catch {
             /* corrupted storage — keep defaults */
@@ -64,6 +81,7 @@ export class AudioSettingsService {
             localStorage.setItem(
                 STORAGE_KEY,
                 JSON.stringify({
+                    v: SETTINGS_VERSION,
                     master: this._master(),
                     music: this._music(),
                     sfx: this._sfx(),

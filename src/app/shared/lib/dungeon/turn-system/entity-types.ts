@@ -30,7 +30,14 @@ export interface EntityStatus {
 
 export type TurnPhase = 'player' | 'ally' | 'enemy' | 'world' | 'idle';
 
-export type EntityActionType = 'move' | 'attack' | 'useItem' | 'throwItem' | 'wait' | 'useMove';
+export type EntityActionType =
+    | 'move'
+    | 'attack'
+    | 'useItem'
+    | 'throwItem'
+    | 'giveItem'
+    | 'wait'
+    | 'useMove';
 
 export interface EntityAction {
     type: EntityActionType;
@@ -38,6 +45,8 @@ export interface EntityAction {
     targetPosition?: GridPosition;
     moveName?: string;
     itemKey?: string;
+    /** giveItem: entity id of the receiving party member ('player' or ally id). */
+    targetId?: string;
 }
 
 export interface EntityStats {
@@ -158,6 +167,7 @@ export interface DungeonEntitySnapshot {
     isPlayer: boolean;
     isAlly: boolean;
     statuses?: EntityStatus[];
+    heldItem?: string | null;
 }
 
 export interface TurnMessage {

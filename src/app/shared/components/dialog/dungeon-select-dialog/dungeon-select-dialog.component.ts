@@ -6,6 +6,7 @@ import {
     dungeonLevel,
     rankBand,
 } from '../../../config/dungeon-registry';
+import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -36,6 +37,17 @@ interface DungeonRow {
         <div class="select-panel" role="dialog" aria-label="Choose a dungeon">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
+            @if (pitUnlocked()) {
+            <button type="button" class="dungeon-row pit-row" (click)="enterPit()">
+                <span class="index">∞</span>
+                <span class="name">
+                    {{ pitName }}
+                    <small class="boss">Endless · everyone starts at Lv 5 · shiny trials every
+                        {{ pitBossInterval }}F</small>
+                </span>
+                <span class="meta"><span class="band">Special</span></span>
+            </button>
+            }
             <ul class="dungeon-list">
                 @for (row of rows(); track row.def.id) {
                 <li>
@@ -288,6 +300,19 @@ export class DungeonSelectDialogComponent {
     /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
     protected bossLabel(row: DungeonRow): string {
         return row.cleared ? `Boss: ${row.def.boss.species}` : 'Boss: ???';
+    }
+
+    protected readonly pitName = PIT_NAME;
+    protected readonly pitBossInterval = PIT_BOSS_INTERVAL;
+    /** The pit opens once the first dungeon proves the loop. */
+    protected readonly pitUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
+
+    /**
+     * Endless mode (pit-config): closes with an id-only sentinel — the hub
+     * routes PIT_ID to startPitRun instead of a registry run.
+     */
+    protected enterPit(): void {
+        this.dialogRef.close({ id: PIT_ID } as unknown as DungeonDef);
     }
 
     protected choose(row: DungeonRow): void {

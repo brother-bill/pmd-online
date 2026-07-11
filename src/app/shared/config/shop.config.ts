@@ -32,6 +32,16 @@ export interface ShopStockEntry {
 const MIN_STOCK = 6;
 const MAX_STOCK = 10;
 
+/** The TM counter (purple Kecleon) carries fewer, pricier entries. */
+const TM_MIN_STOCK = 4;
+const TM_MAX_STOCK = 6;
+
+/**
+ * The shop brothers split the counter like the original game: green
+ * Kecleon sells consumables/held items, purple Kecleon sells TMs.
+ */
+export type ShopKind = 'items' | 'tms';
+
 function hashString(s: string): number {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) {
@@ -59,14 +69,24 @@ function mulberry32(seed: number): () => number {
  *
  * @param dateUtc - e.g. '2026-07-04' (new Date().toISOString().slice(0, 10))
  */
-export function dailyShopStock(dateUtc: string, rankTier = 0): ShopStockEntry[] {
-    const rng = mulberry32(hashString(`${dateUtc}shop`));
+export function dailyShopStock(
+    dateUtc: string,
+    rankTier = 0,
+    kind: ShopKind = 'items',
+): ShopStockEntry[] {
+    // Distinct seed per counter so the brothers rotate independently
+    const rng = mulberry32(hashString(`${dateUtc}shop${kind === 'tms' ? '-tm' : ''}`));
+    const [minStock, maxStock] =
+        kind === 'tms' ? [TM_MIN_STOCK, TM_MAX_STOCK] : [MIN_STOCK, MAX_STOCK];
     const size = Math.min(
-        MAX_STOCK,
-        MIN_STOCK + Math.floor(rng() * (MAX_STOCK - MIN_STOCK + 1)) + Math.floor(rankTier / 3),
+        maxStock,
+        minStock + Math.floor(rng() * (maxStock - minStock + 1)) + Math.floor(rankTier / 3),
     );
 
-    const candidates = Object.entries(SHOP_PRICING).filter(([, p]) => p.shopWeight > 0);
+    const candidates = Object.entries(SHOP_PRICING).filter(
+        ([key, p]) =>
+            p.shopWeight > 0 && (ITEM_REGISTRY[key]?.category === 'tm') === (kind === 'tms'),
+    );
     const stock: ShopStockEntry[] = [];
     const picked = new Set<string>();
 

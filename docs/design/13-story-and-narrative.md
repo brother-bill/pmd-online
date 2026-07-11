@@ -1,9 +1,12 @@
 # 13 — Story & Narrative: *The Answered Wish*
 
-_Status: brainstorm / pre-production. Nothing here is scoped for implementation yet.
-This doc exists to lock the emotional architecture before we write a single cutscene,
-so that the 104-dungeon structure, the rescue system, and the hub all end up
-**meaning** something instead of being systems with flavor text sprinkled on top._
+_Status: second pass, 2026-07-11. Pass 1 locked the emotional architecture.
+This pass locks **pacing** (no more 60-dungeon droughts between reveals),
+**modularity** (the main story is a culmination of arcs, not a monolith),
+and the **authoring rules** every new line of dialog must follow
+(localization, species-agnostic Partner, the comedy register). Production
+feasibility — what systems exist vs. what we must build — lives in
+[doc 14](14-story-production.md); this doc stays about the story._
 
 **Thesis (one sentence):** A lonely child wished for a friend, a human answered,
 and the whole game is about the difference between love that *binds* and love
@@ -60,7 +63,7 @@ not just a trope:
    - Children read: "they were lonely too, and they found a friend."
    - Adults read the other layer, and it lands like a stone.
 
-The player is **not** a chosen one. This matters for multiplayer canon (§7):
+The player is **not** a chosen one. This matters for multiplayer canon (§9):
 they are *an* answer, one of many. What makes them the protagonist is not
 selection — it's the specific wish they answered.
 
@@ -85,7 +88,7 @@ The player is what came back up out of the well.
 The Partner's arc is the game's arc: from *clinging* (terrified of one more
 disappearance, keeps count of the team's days together, over-prepares, panics
 when the player is out of sight in a monster house) → to *the anti-Pecharunt
-choice* in the finale (§6): loving someone enough to unbind them. The bell
+choice* in the finale (§9): loving someone enough to unbind them. The bell
 rings for the first time at the exact moment they let go.
 
 ## §3 The antagonist: Pecharunt, the Binding Chain
@@ -116,148 +119,299 @@ recognizes every possessive relationship they've ever seen.
 And the ending refuses a kill: you don't destroy Pecharunt, you **unbind** it —
 which is the one thing it never believed anyone would do for *it*.
 
-## §4 Act structure across the 104 dungeons
+## §4 Canon shape: one spine, many stories
 
-The rank bands (doc 02 §3) become acts. Rule of thumb: **~16 bespoke story
-bosses** get hand-authored cutscenes; the other ~88 use the Keeper-mood
-template system (§8) so scope stays sane. Story quests (doc 05 §3, ~25 at
-launch) carry the connective tissue between bespoke bosses.
+**Rule: the main story is a culmination, not a monolith.** The game must
+never treat "The Answered Wish" as the only story it has. Canon is layered:
 
-### Act 1 — "Wake Up" (Normal, dungeons 1–10)
-- Beach awakening, quiz-as-prologue, Partner rescue-intro, Bidoof ×4 comedy
-  opener (keep it — tonal contrast is why the sad parts work).
-- Join the **Lampkeepers' Guild** (rescue guild whose founding duty predates
-  rescue work: keeping named things lit). Hub tour, first missions.
-- Seeds: a client mentions a road that "isn't anywhere anymore"; the Partner
-  goes quiet at the word. First sight of a **graypatch** — a small Silent zone
-  — on floor 3 of a dungeon: no music, desaturated palette, footsteps make no
-  sound. (Cheap to build: audio duck + palette shader; huge dread payoff.)
-- Bespoke bosses: **1 Bidoof** (comedy), **5 Mewtwo** (first Keeper who
-  *talks*: "You are not the first to be called. Ask yourself who called you." —
-  drops the mystery hook), **10 Lugia** (first Keeper found *grieving*, sings
-  a Refrain over a graypatched sea; the patch heals on victory — teaches the
-  player what the gauntlet is *for*).
+1. **The Spine** — the eight acts (§6). Player + Partner + Silence +
+   Pecharunt. This is the only layer that ends.
+2. **Named arcs** — self-contained storylines that run alongside the spine,
+   each with its own flag namespace, cast, and payoff. Several are already
+   coded as quest chains in `story-quests.ts`. Launch arcs:
+
+   | Arc id | Cast / subject | Span | Status |
+   |---|---|---|---|
+   | `whismur` | The Whismur siblings — a family that refuses to lose anyone | 1–2 | ✅ coded |
+   | `beasts` | Growlithe & grandpa Arcanine chase the roaming-beast legends | 7–9 | ✅ coded |
+   | `cipher` | The Ruin Scholars decode the Regi dot-script — a **pre-Silence archive** (§6 Act 2) | 13–15 → 29 → 87–88 | ✅ coded (13–15); payoffs to write |
+   | `rascal` | Team Rascal: memento thieves → defectors → the mailbox | 16–40, cameos after | to write |
+   | `nib` | Nib's stolen name | 37 → 91 → epilogue | to write |
+   | `alakazam` | Team Alakazam: the celebrity team three steps ahead — until they aren't | 1 → 44 → 76/78 → 90 → epilogue | ✅ coded (intro); rest to write |
+   | `cosmog` | The star-child escort — the parenthood arc | 21 seed, 60–63 | ✅ coded (seed) |
+   | `hometown` | The Partner's town, in fragments | vignettes, Acts 1–8 | to write |
+   | `lampkeepers` | Guild elders' pasts; why the guild keeps lamps | hub, any act | to write |
+   | `festival` | The Lantern Festival, recurring | after 15, before 104, seasonal | to write |
+
+3. **Future arcs** — post-launch storylines added in updates (bonus-pool
+   dungeons are their natural home: a *Zero Isle* expedition arc, a *Purity
+   Forest* pilgrimage, seasonal festival tales). **Structural rules that keep
+   this extensible:**
+   - The Spine must complete with **zero** side arcs finished. Side arcs may
+     read spine flags; the Spine never *requires* an arc flag. (Spine scenes
+     may add one-line garnish when an arc flag happens to be set — reward,
+     not dependency.)
+   - Every arc gets its own `storyFlags` prefix (`rascal_*`, `nib_*`,
+     `cipher_*`…) so arcs can be added, extended, or shipped mid-season
+     without touching each other.
+   - New arcs enter the game **through the bulletin board** (§7) — a new
+     posting is a content drop, not a code change. This is the in-fiction
+     justification too: the guild's board is where stories arrive.
+
+**The loss device (budgeted).** Named characters can be *temporarily* lost —
+Silenced, not killed — and returned when their name comes home (§9). This is
+the strongest card in the deck and it is played **sparingly**: Alakazam is
+the flagship use (Silenced at 90, returns in the epilogue), and at most one
+other named character per future arc may use it. The device only works if
+the player believes losses can be permanent — Nib's *name* stays lost for
+five acts precisely to teach that fear. Overuse turns the game's central
+dread into a revolving door.
+
+## §5 The beat cadence: no more droughts
+
+Pass-1 problem, named honestly: three bespoke bosses in the first ten
+dungeons, then almost nothing hand-authored between the lake trio (23–25)
+and Calyrex (91). Fix: spread the budget on a **cadence rule**, using a
+tier vocabulary (production costs per tier in doc 14):
+
+| Tier | Name | What it is | Cost |
+|---|---|---|---|
+| **S** | Bespoke boss scene | Unique staged intro/outro script (Lugia, Arceus, Pecharunt…) | high |
+| **H** | Hybrid boss | Template mood skeleton (§11) + extended per-species lines + **one** custom beat (a prop, a camera move, a single gut-punch line) | low |
+| **E** | Staged event | Hub cutscene, mid-floor scripted room, festival — Team Alakazam-class | medium |
+| **Q** | Story-quest beat | Board-accepted quest with intro/outro dialog (existing runtime) | very low |
+| **A** | Ambient | Board notices, well lines, NPC line swaps, template Keeper 3-liners | ~free |
+
+**The cadence rule:**
+
+- **Every dungeon** is touched by at least one A (a board posting that names
+  it, a Keeper mood line, an NPC who mentions it).
+- **No stretch of 3 dungeons** without an E or Q beat — something with a
+  scene or a script, not just flavor.
+- **No stretch of ~6 dungeons** without an S or H boss — a boss that talks
+  like a person, not a template.
+- **Every act ends on an S.**
+
+Applied to Act 1 specifically: Bidoof (1) stays bespoke — it's cheap, it's
+built, and it calibrates the comedy (§12). **Mewtwo (5) drops from S to H**:
+it keeps its one load-bearing line ("You are not the first to be called. Ask
+yourself who called you.") inside a Testing-mood template instead of a full
+custom scene. Lugia (10) stays the act-finale S. The early game's density
+now comes from cheap E/Q beats between every couple of dungeons, not from
+three expensive scenes in a row.
+
+Budget after redistribution: **~26 S scenes** (several share staging as
+arcs), **~20 H bosses**, the rest of the 103 Keepers on mood templates.
+More hand-authored bosses than pass 1 (~16), but the *marginal* ones are
+H-tier, which is a line table, not a production.
+
+## §6 Act structure with beat maps
+
+The rank bands (doc 02 §3) are acts. Each act below has its emotional job,
+then a beat map. (Q beats marked ✅ are already coded in `story-quests.ts`.)
+
+### Act 1 — "Wake Up" (Normal, 1–10)
+*Job: fall in love with the world before we threaten it.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 1 Tiny Woods | Beach awakening, quiz-as-prologue, Partner intro; **Bidoof ×4** comedy opener | S ✅ built |
+| after 1 | **Team Alakazam** appears in the square: "Tiny Woods did not go quiet on its own." | E ✅ built |
+| 2 | **Lampkeepers' Guild induction** — hub tour, the lamp oath, first mission. Guild's founding duty predates rescue work: keeping named things lit | E |
+| 1–2 | Whismur siblings arc | Q ✅ |
+| 3, floor 3 | **First graypatch** — a scripted room: music ducks out, palette desaturates, footsteps make no sound. The Partner goes quiet. No explanation offered | E |
+| 3–4 | Magnemite outlaw + Torchic escort (the board becomes routine — deliberately, so we can break the routine later) | Q ✅ |
+| after 4 | **Partner vignette #1** (evening hill): the bell, shown not explained | E |
+| 5 Western Cave | **Mewtwo** — Testing mood + the hook: "You are not the first to be called. Ask yourself who called you." | H |
+| 6 | Board **wrongness #1**: a client asks for an escort home, then cancels — "the road isn't anywhere anymore." Partner reacts | A |
+| 7–9 | Roaming beasts arc (Growlithe/Arcanine) — warm, funny, establishes that legends walk | Q ✅ |
+| 10 Surrounded Sea | **Lugia** — first Keeper found *grieving*: sings a Refrain over a graypatched sea; the patch heals on victory. Teaches what the gauntlet is *for* | **S** |
 
 ### Act 2 — "The Toll" (Bronze, 11–25)
-- **Team Rascal** (our Team Skull-analog): three loser thieves (suggest
-  Sableye/Croagunk/Zangoose or similar spawn-table species, not legendaries)
-  stealing *mementos* — photos, bells, ribbons — because their boss pays for
-  "things people would miss." Comedy antagonists with a wire to the endgame:
-  someone is *buying memories*.
-- Partner backstory drops in hub vignettes (the bell shown, not explained).
-- **Lake trio arc (23 Uxie, 24 Mesprit, 25 Azelf — bespoke ×3):** memory,
-  emotion, willpower — the game's themes wearing bodies. Uxie reveals the
-  toll (§2). Mesprit makes the Partner say the wish out loud for the first
-  time — the player learns *they are the answer to it* at the same moment the
-  audience does. Azelf asks the player the question the finale will repeat:
-  **"Knowing the price now — would you have still come?"** (No answer allowed
-  yet; the game cuts away. The finale is the answer.)
+*Job: the amnesia becomes a mystery; someone is buying memories.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 11 Mt. Faraway | **Ho-Oh** — grieving mirror of Lugia; the tower fire the beasts arc mentioned was *its* grief | H |
+| 12 Purity Forest | **Celebi** — foreboding time-visitor: "I have seen you say goodbye. I will not say where." (Pays off at the farewell, 90+ dungeons later) | H |
+| 13–15 Aegis Caves | **Regi cipher arc** (Ruin Scholars): the dot-script is a **pre-Silence archive** — the Regis are memory-vault golems, built by someone who saw the Silence coming. "SEALED WHEN THREE STAND APART…" | Q ✅ + A |
+| after 15 | **Lantern Festival #1**: town writes names of forgotten things on lanterns. The Partner's lantern is blank — "I can't fit a whole town" | E |
+| 16–17 Pitfall Valley / Northern Range | **Team Rascal intro**: three loser thieves (Sableye/Croagunk/Zangoose-ish) steal Latias's memento; Latios chase. Comedy with a wire to the endgame: their boss pays for "things people would miss" | E + H |
+| 18–19 Stormy Sea / Magma Cavern | **Kyogre / Groudon** — Raging pair; the sea and the land grieving loudly | H |
+| 20 Sky Tower | **Rayquaza** — the sky referee; first Keeper to *name* the Silence to the player, and to say the word "toll" | **S** |
+| 21 Wish Cave | **Jirachi** — the other wish-Pokémon. Knows what wells are. "Every wish is a door. I only open the small ones. Something opened a large one recently — and something *walked through*." Player doesn't know it's them | **S** (+ pilgrim Q ✅) |
+| 22 Meteor Cave | **Deoxys** — fell from somewhere that isn't there anymore (first Ultra-Beast-theme foreshadow) | H |
+| 14, 21 | Partner vignettes #2–3: the day-counting habit; the well at night | E |
+| 23–25 lakes | **Lake trio arc**: Uxie reveals the toll. Mesprit makes the Partner say the wish aloud — the player learns *they are the answer* as the audience does. **Azelf asks the first Vow (§8): "Knowing the price now — would you have still come?"** The game records the answer and cuts away | **S ×3** |
 
 ### Act 3 — "Not Chosen. Called." (Silver, 26–40)
-- Creation-trio band. **26 Dialga / 27 Palkia / 30 Giratina** bespoke: time
-  stutters, space folds, and Giratina's World Abyss holds a *reverse
-  graypatch* — a graveyard of Silenced things that are not gone, just
-  unreachable. The Partner finds a door from their hometown there. Cannot
-  bring it back. Second-saddest scene in the game.
-- **36 Arceus (bespoke, the mid-game thesis scene):** Arceus does NOT explain
-  the plot or restore memories. It shows the player something worse and
-  better: **a sky full of wells** — every light a wish that was answered, an
-  answerer who crossed. "You are not my chosen. You are somebody's answer.
-  I find that better." Player identity crisis: *am I even a person, or just
-  a wish wearing a body?* The Partner's reply is the act-end line: **"You're
-  real because I know you. That's how anything is real."** (This is also the
-  multiplayer canon beat — every other player on the server is another light.)
-- Team Rascal escalation: their little one, **Nib**, botches a heist in a
-  graypatch and comes out **without their name** — nobody, including Nib, can
-  say it; text renders it as "▯▯▯". Played for one beat of comedy ("hey! HEY
-  YOU!") and then pure horror. The gang defects to the guild on the spot;
-  their buyer never told them *this* is what memories cost.
+*Job: identity crisis; the gang breaks our heart on schedule.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 26–27 Temporal Tower / Spacial Rift | **Dialga / Palkia** — time stutters, space folds; each gets one custom gimmick beat inside the template | H |
+| 28 | Board Q: a forge town on the edge of a graypatch needs Heatran's ember delivered | Q |
+| 29 Concealed Ruins | **Regigigas** — cipher payoff: "…WAKE WHEN THREE STAND TOGETHER." The archive's guardian wakes; the Scholars read the archive's *purpose*: someone built backups of the world's memory. It is almost full | H + Q |
+| 30 World Abyss | **Giratina** — the *reverse graypatch*: a graveyard of Silenced things, not gone, just unreachable. The Partner finds a **door from their hometown**. Cannot bring it back. Second-saddest scene in the game | **S** |
+| 31 The Nightmare | **Cresselia** + the sleeper who won't wake | H + Q ✅ |
+| 32 Miracle Sea | **Phione** gimmick comedy (bossScript) — breather | E |
+| 33 | Manaphy escort Q — the sea raising a child (quiet Cosmog foreshadow) | Q |
+| 34 Dark Crater | **Darkrai** — the nightmare arc payoff, and the game's moral gray: Darkrai has been *deliberately* making places feared, because a feared place is avoided, and an avoided place is remembered ("Fear is the cheapest memory. I keep places alive the only way I know."). Quarantine by nightmare. The guild is furious; the guild is also not entirely right | **S** |
+| 35 Sky Peak Summit | Shaymin — Gratitude flower A-beat; vignette slot | A |
+| 36 Hidden Land | **Arceus** — does NOT explain the plot. Shows the **sky full of wells** — every light an answered wish, an answerer who crossed. "You are not my chosen. You are somebody's answer. I find that better." **Second Vow (§8):** "Then what are you — the wish, or the one who answered it?" The Partner's reply is the act-end line: **"You're real because I know you. That's how anything is real."** | **S** |
+| 37 | **Nib's name**: Team Rascal's little one botches a heist in a graypatch and comes out without their name — text renders "▯▯▯". One beat of comedy ("hey! HEY YOU!"), then pure horror. The gang defects on the spot; their buyer never told them *this* is what memories cost | E |
+| 38–40 swords trio | Justice-trio Testing moods judge the defectors; **Rascal defection ceremony** at the guild (they take the lamp oath — badly, and mean it) | H + E |
 
 ### Act 4 — "The Dimming" (Gold, 41–55)
-- The Silence stops being ambient and starts being weather. Graypatches on
-  town's edge. The daily-board fiction sharpens: rescue jobs *are* the war.
-- **50 Xerneas / 51 Yveltal bespoke pair:** life and death present themselves
-  as the wrong dichotomy — Yveltal, surprisingly gentle, gets the line adults
-  will quote: **"Death is not my opposite of life, little answer. Forgetting
-  is. The dead who are remembered are merely elsewhere."** (This single line
-  is the game's grief theology, and it's why a parent playing next to their
-  kid will need a minute.)
-- **54 Hoopa bespoke (comic relief with teeth):** a hoarder who *collects*
-  rather than binds — funhouse mirror of Pecharunt one act early.
+*Job: the Silence stops being ambient and starts being weather.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 41–42, 45 | Storm-genie arc (Maractus, the 96-year-old farmer) | Q ✅ |
+| 43–44 Wyvern Hill / Far Amp Plains | **Reshiram / Zekrom** — truth vs. ideals: "Which is the world, little answer — what it *is*, or what we keep *saying* it is?" (+ Deino ember Q ✅) | H |
+| ~44 | Board **wrongness**: Team Alakazam's weekly charter renewal posting reads **OVERDUE**. Nobody at the guild wants to say it out loud | A |
+| 46 Vast Ice Mountain | **Kyurem** — the hollow Keeper: what a Keeper looks like *after* its Refrain is taken. It still guards its empty place, out of something that used to be a reason. The first blizzard-wide graypatch | **S** |
+| 47–49 | Keldeo template; **Meloetta (H)** — a song the world is forgetting, sung once, learned by the player's team (the one beat where the *music itself* is the content); Genesect template + board A: someone is asking the guild's suppliers about "bulk mementos" | H + A |
+| 50–51 Treeshroud / Dark Wasteland | **Xerneas / Yveltal** — the wrong dichotomy. Yveltal, surprisingly gentle, gets the grief theology: **"Death is not my opposite of life, little answer. Forgetting is. The dead who are remembered are merely elsewhere."** | **S ×2** |
+| 52 Southern Cavern | **Zygarde** — the auditor: "The ledger of the world no longer balances. Things are leaving without being subtracted." | H |
+| 54 Deep Sealed Ruin | **Hoopa** — comic relief with teeth: a hoarder who *collects* rather than binds; funhouse mirror of Pecharunt one act early | **S** |
+| 53, 55 | Diancie / Volcanion templates + vignette #4 (after 51: the grief talk — the Partner asks the player if they remember their own parents. They don't. "Then I'll remember for you that you're sad about it.") | A + E |
 
 ### Act 5 — "Something Small" (Diamond, 56–70)
-- **The Cosmog line (60 → 61 → 62/63), already in doc 05 — promote it to the
-  act's spine.** The team finds a newborn star-child in Sky Peak 7th Pass: a
-  **brand-new memory being born** — proof the world can still make light, not
-  just lose it. Multi-dungeon escort arc (fragile-ally missions), hub scenes
-  of it sleeping in the Partner's bag next to the bell. It evolves at Spacial
-  Cliffs, and at Solar Cave / Moonlit Courtyard the payoff: the thing you
-  spent an act protecting **turns and protects you** — Solgaleo/Lunala arrives
-  at the boss cutscene as your sun/moon. Parenthood arc, done PMD-style.
-- Ultra Beast sub-theme (64–77 span): UBs are **refugees from worlds that
-  finished going Silent** — not invaders, survivors. Nobody fights them for
-  being monsters; they fight because terror is what outliving your world does.
-  (Quietly the darkest lore in the game; stated once, softly, by Nihilego's
-  dungeon inscription, for the adults who read walls.)
+*Job: proof the world can still make light — the parenthood act.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 56–59 Tapu mazes | Island guardians as *community* Keepers — each holds a village's memory, not a force of nature's; offering Q ✅ + one H (Tapu Koko) + **village festival E** | Q + H + E |
+| 60 Sky Peak 7th Pass | **Cosmog found** — a brand-new memory being *born*. The team finds it; it sleeps in the Partner's bag, next to the bell | **S** (+ seed Q ✅) |
+| 61 Spacial Cliffs | Escort/evolution beat — Cosmoem; fragile-ally missions; hub scenes of the whole town babysitting | Q + E |
+| 62/63 Solar Cave / Moonlit Courtyard | **Solgaleo/Lunala arrives at the boss cutscene as your sun/moon** — the thing you spent an act protecting turns and protects you | **S** (+ vigil Q ✅) |
+| 64 Poison Maze | **Nihilego inscription** (mid-floor A, stated once, softly): UBs are **refugees from worlds that finished going Silent** — not invaders; survivors. Terror is what outliving your world does | A |
+| ~65 | **Refugee camp E** in the hub outskirts: the guild takes UBs in. The town votes with its lamps | E |
+| 66–69 | UB templates + inscriptions per dungeon; **Nib Q2** (a trace of the name in a graypatch ledger); **Rascal mailbox E** (they run it now; comedy + one letter that shouldn't exist) | A + Q + E |
+| 70 Murky Cave | **Guzzlord** — the starving survivor: eats everything so nothing else is *lost*. The act's dark mirror of parenthood: hunger as grief | H |
 
 ### Act 6 — "The Light-Eater" (Super, 71–85)
-- **71 Necrozma (bespoke, the big subversion):** every sign for two acts says
-  the Dimming's cause is "the light-eater under Dark Hill." The guild goes to
-  kill it. Truth: Necrozma has been **eating the Silence itself** — swallowing
-  graypatches, starving on the one thing it can't digest, going mad from it.
-  It's not the arsonist; it's a firebreak that's been burning alive. Freeing
-  it (fight → then *feed it a Refrain*, first boss resolved by giving instead
-  of winning) restores regional light and hands the game its true-villain
-  pivot: something has been *concentrating* the Silence. It has a direction.
-  It has a **heart**.
-- **79/80 Meltan ×4 → Melmetal:** keep the gag (callback to Bidoof ×4). Comedy
-  placement is deliberate — one breath before Act 7.
+*Job: the big subversion; the villain gets a direction and a heart.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 71 Dark Hill | **Necrozma** — every sign for two acts says the light-eater causes the Dimming. Truth: it has been **eating the Silence itself**, starving, going mad. Not the arsonist — a firebreak burning alive. First boss resolved by **giving** (feed it a Refrain), not winning. Reveal: something has been *concentrating* the Silence. It has a direction. It has a **heart** | **S** |
+| 72 Buried Relic Vault | **Magearna** — remembers her maker; her maker's name renders "▯▯▯". She has been winding herself every morning for someone she can no longer name. Ties the Nib arc to the ancient past — this has happened before | H |
+| 74–75 Chasm Cave | **Poipole → Naganadel** — the UB child the guild adopts; it evolves protecting *them* (echo of Cosmog, minor key) | H |
+| 76 / 78 | **Team Alakazam rescue arc**: Charizard found holding a graypatch line alone ("The boss said walk away. First order I ever refused."); Tyranitar found *standing guard over a dungeon that no longer has a name*. Neither will leave without Alakazam. Classic PMD "rescue the rescuers" | E ×2 |
+| 79–80 Mt. Steel / Quarry | **Meltan ×4 → Melmetal** — the Bidoof-callback gag, deliberately one breath before the act turns | S-lite (reuses Bidoof staging) |
+| 81–82 Howling Forests | **Zacian / Zamazenta** — the heroes the stories forgot: rusted statues in the town square nobody can name. They test whether *deeds* survive when *names* don't | H |
+| 83 Barren Valley | **Eternatus** — the Silence once had a body here: a previous *harvest* that nearly finished a whole region, stopped by two heroes (81–82, now forgotten — that's why they rusted). The scar in the sky still doesn't have stars. Darkest pre-Act-8 beat | **S** |
+| 84–85 Mt. Travail / Mt. Horn | **Kubfu/Urshifu dojo arc** — training comedy (the master's scroll of secrets is a grocery list; he knows; "a student who reads what he is not given deserves what he finds"); breather before Act 7 | Q + E |
 
 ### Act 7 — "The Night of the Wish" (Ultra, 86–95)
-- Galar band. **91 Calyrex (bespoke, the reveal):** the king who sees all
-  memory — and who *is himself half-forgotten* (canon: a forgotten king).
-  Calyrex shows the player the night of the crossing, unabridged (§2, twist
-  3). The player finally knows what they gave, and that they'd been alone on
-  the other side too. The Partner hears all of it.
-  That night in the hub, the Partner tries to give the player the bell —
-  *"so you have one thing that's yours."* The player's (scripted) refusal:
-  **"Hold it for me. Then I have a reason to come back."** — plants the
-  finale's mechanic (§6).
-- **Nib's name** is traced to the buyer's hoard — coordinates: the Silent
-  Chasm. The endgame has a street address now.
+*Job: the player learns what they gave; the endgame gets a street address.*
+
+| Where | Beat | Tier |
+|---|---|---|
+| 86 Mystery Jungle Depths | Zarude template + A: raised by a forest that is fading; won't say which part of it raised him | A |
+| 87–88 Sealed Ruins | **Regieleki / Regidrago** — cipher epilogue: the newest vault golems, built *in a hurry*. The archive builders knew they were losing. Final line of the dot-script is unfinished mid-sentence | H + Q |
+| 89–90 Snow Path / Dusk Forest | **Glastrier / Spectrier** — the steeds' rivalry (comedy) curdles into dread: they are fighting over *who gets to remember the king*, because the king is half-gone | H |
+| 90 | **Alakazam lost** — found inside a graypatch, eyes shut, holding an entire dungeon in shape by pure memory (canon IQ 5000: the Silence's most wanted mind). The team arrives in time for exactly one conversation: Alakazam hands over their life's work — a **map of where the forgotten things go**, coordinates: the Silent Chasm — and is Silenced *mid-sentence*, before anyone can act. Their nameplate renders ▯▯▯ on the final line; the UI itself grieves. Charizard and Tyranitar do not speak on the walk home. The player's first unambiguous failure — and the proof the endgame stakes are real (returns in the epilogue, §9; loss device rules in §4) | E |
+| 91 Apple Woods | **Calyrex** — the king who sees all memory and *is himself half-forgotten* shows the player the night of the crossing, unabridged (§2, twist 3). The Partner hears all of it. That night: the Partner tries to give the player the bell — "so you have one thing that's yours." The scripted refusal: **"Hold it for me. Then I have a reason to come back."** | **S** + E |
+| 92 Tiny Meadow | **Enamorus** — love-that-binds vs. love-that-frees, said plainly by the therapy-goddess of the Hisui myths; the thesis stated one act before it's tested | H |
+| 93–95 | **Treasures of Ruin** (Wo-Chien H + templates): Keepers born from *human* regrets — the world's memory of what answerers left behind. The player fights their own species' shadow. (The `absol-ledger` ripple lives here: Absol's quest at 93 poses the choice; if you read the last page, the remaining Treasures greet you by name) | H + A |
+| ~94 | **Nib Q3**: the name is traced to the buyer's hoard. The buyer has never once been seen. Only the chain-marks where the couriers knelt | Q |
 
 ### Act 8 — "The Silent Chasm" (Master, 96–104)
-- Treasures of Ruin (93–96): four Keepers born from *human* regrets (canon) —
-  the world's memory of what answerers left behind. The player fights their
-  own species' shadow, thematically.
-- **99–101 Loyal Three ambush arc** (already planned): each fight ends not in
-  victory poses but in **chains snapping** — Okidogi/Munkidori/Fezandipiti get
-  three lines each as themselves before the toxin re-drags them down: enough
-  to learn they were *friends once*, and who bound them. Tragic minibosses;
-  the player is now furious at someone they've never met, which is exactly
-  where we want them. **102 Ogerpon (bespoke):** the betrayed loner who was
-  saved by being *befriended, not bound* — the thesis proven positive one
-  dungeon before it's tested at scale.
-- **103 Terapagos:** the sleeping protector at the bottom of the crystal
-  cave; doesn't fight so much as *test* (bossScript gimmick), then crowns the
-  player with the ability to enter the Chasm without being unmade.
-- **104 Pecharunt — the Silent Chasm.** See §6.
+*Job: the answer to Azelf's question.*
 
-## §5 The mid-story engine: what players *do* between bespoke beats
+| Where | Beat | Tier |
+|---|---|---|
+| 96 Golden Chamber | **Chi-Yu** — greed as the memory of value: hoards gold because gold is the one thing everyone agrees to remember. Comedy with a knife in it | H |
+| 97–98 crystal caverns | **Koraidon / Miraidon** — witnesses of past and future: "In every future I have seen, someone is telling this story. Do not disappoint the telling." | H |
+| 99–101 the Paths | **Loyal Three ambush arc** — each fight ends in **chains snapping**: three lines each as themselves before the toxin re-drags them down. Enough to learn they were *friends once*, and who bound them. The player is now furious at someone they've never met | **S ×3** |
+| 102 Uproar Forest | **Ogerpon** — the betrayed loner saved by being *befriended, not bound* — the thesis proven positive one dungeon before it's tested at scale | **S** |
+| 103 Crystal Cave Depths | **Terapagos** — the sleeping protector *tests* rather than fights (bossScript), then crowns the player to enter the Chasm without being unmade | **S** |
+| before 104 | **Lantern Festival #2** — the Partner's lantern is full this time. The whole town walks the team to the gate | E |
+| 104 Silent Chasm | **Pecharunt** — the unbinding (§9). **Third Vow (§8)** inside the farewell | **S** |
 
-- **~88 template Keepers (§8)** each restore a named thing on victory — one
-  line in the clear cutscene ("Somewhere, a river remembers its name."), a
-  visible graypatch shrinking on the world map. Every boss clear physically
-  recolors a bit of the map. Progression you can *see*.
-- **Story quests (doc 05)** carry: Team Rascal (Acts 2–3), Nib's name (3–8),
-  Cosmog (5), guild elders' pasts (anywhere), Partner hometown fragments
-  (2, 3, 7).
-- **The daily board's fiction:** every mission is somebody refusing to let
-  something be forgotten. Escort = walking someone home while home still
-  exists. Find-item = someone's memento is still out there. This costs zero
-  code — it's flavor-text discipline.
+## §7 The bulletin board as narrator
 
-## §6 The ending (and why the multiplayer system is secretly the epilogue)
+The board is not a side system — it is **how the world talks to the player
+between scenes**, and the cheapest story surface we have (the runtime exists;
+doc 05). Board content comes in kinds:
+
+- **Jobs** (existing): dailies + story quests. The fiction rule stands —
+  every mission is somebody refusing to let something be forgotten. Escort =
+  walking someone home while home still exists. Find-item = someone's
+  memento is still out there. Costs zero code; it's flavor-text discipline.
+- **Notices** (new, no mission attached): guild memos, thank-you letters
+  from past clients, festival announcements, Team Alakazam's charter
+  renewals. Flag-gated, act-scoped, rotating. This is how the world keeps
+  moving in the player's peripheral vision.
+- **Wrongness postings** (new; the dread channel — used sparingly, ~1 per
+  act): a request whose sender's name renders ▯▯▯ the day after you read it;
+  a job for a place that no longer exists (the posting quietly vanishes at
+  the next board reset, unfulfilled); a letter delivered 40 years late
+  (already coded: `canyon-post`); Team Alakazam's renewal stamped OVERDUE.
+  Nobody comments on these unless the player asks the Partner.
+- **The buyer's classifieds** (new, Acts 2–7): Team Rascal's buyer posts
+  coded want-ads for "things people would miss." After the Rascal defection,
+  the gang teaches the player to *read* them — optional foreshadowing for
+  players who pay attention, invisible to those who don't.
+- **Story drops** (post-launch): a new arc enters the game as a new posting
+  (§4). The board is the modding surface of the narrative.
+
+Between bespoke beats, the board is what makes dungeons 6, 28, 47, 53, 86
+feel *inhabited* without a single staged scene.
+
+## §8 Dialog choices: tone, ripples, vows
+
+Players get choices. Three tiers, all writing `storyFlags`
+(`choice_<id> = <option>`), none branching the plot's spine:
+
+- **Tone choices** (anywhere, cheap): how you say it — earnest / dry /
+  worried. The Partner's *next line* varies; nothing else. Agency of voice.
+- **Ripples** (twelve, locked below — adjust in scoping): the choice is
+  remembered and surfaces later as a changed line, a different board
+  posting, an NPC who holds it against you or thanks you. Ripples teach the
+  player that the game remembers, which is the whole theme wearing
+  mechanics. The set is tuned across registers: deep, emotional, comedic,
+  sarcastic, fearful.
+
+  | Id | Act (choice → payoff) | The choice | The ripple | Register |
+  |---|---|---|---|---|
+  | `bidoof-savings` | 1 → 3+ | Take the beaten Bidoof's life savings, or refuse | Refused: Bidoof "invests" it and becomes the guild's proudest tiny donor; at Festival #2 the whole Bidoof gang carries a lantern reading "THE NICE ONE". Taken: Bidoof forever introduces you as "my business partner" | comedy → warm |
+  | `rascal-report` | 2 → 3 | Report Team Rascal to the guild after the Latias heist, or let them run | Reported: Magnemite has a *file*; their defection oath includes community service, BZZT. Let go: they defect owing you one, and Nib trusts the player first | sarcastic |
+  | `blank-lantern` | 2 → 8 | At Festival #1, what do you tell the Partner their blank lantern should hold — one name, the song, or "some things don't fit on lanterns" | The full lantern at Festival #2 leads with your answer; in the restored town, at dusk, under the Chimecho tower, the Partner says your Act-2 words back to you | deep |
+  | `nib-nickname` | 3 → 8 | The gang can't call Nib "▯▯▯". Pick the stand-in name (warm / practical / silly) | The whole town uses it for five acts. In the epilogue, when the true name rings, Nib: "You can still call me [nickname]. It was the first thing anyone *gave* me instead of took" | devastating-warm |
+  | `darkrai-verdict` | 3 → 6 | Condemn Darkrai's quarantine-by-nightmare, or concede it kept places alive | The guild's Necrozma debate quotes your stance back at you — and Darkrai sends a nightmare-gram: either "You understand now" or "You were right. I am glad I was not" | fearful/moral |
+  | `alakazam-charter` | 4 → 7/credits | Quietly pay Team Alakazam's OVERDUE charter renewal, or leave it | Charizard at 76: "Someone kept our charter current. Boss said it'd be you, before it happened." Mid-credits, Alakazam's return line changes: "…at least the paperwork survived" | comedy → emotional |
+  | `yveltal-question` | 4 → 7 | Yveltal asks it back: "Whom do *you* no longer remember, little answer?" — deny, admit it hurts, or say nothing | Calyrex's crossing vision holds one extra shot shaped by your answer; the Partner's first line after the vision differs | deep |
+  | `cosmog-name` | 5 → 5 | The town names the baby (keyed options — or let the Partner choose) | At Solar Cave / Moonlit Courtyard, the sun/moon announces itself with it: "You called me [name] when I was small. **I kept it.**" | emotional |
+  | `refugee-welcome` | 5 → 5/8 | Speak first at the guild vote on taking the UBs in — welcome or caution | Guzzlord's fight opens differently; Poipole's adoption references it; at Festival #2 a UB stands with the town, holding a lantern wrong, beautifully | moral/warm |
+  | `meltan-deja-vu` | 6 → 6 | Meltan ×4 runs the Bidoof script beat-for-beat. Play along, or deadpan "not this again" | Melmetal's outro varies — and Bidoof (see `bidoof-savings`) hears about the copycats and is *offended* | pure comedy |
+  | `absol-ledger` | 7 → 7 | ✅ coded (`ruin-treasures-warning`): "Do not read the last page" | If you read it, the remaining Treasures of Ruin (94–96) greet you **by name**. Absol, at Festival #2, gives you one long look | fearful |
+  | `loyal-mercy` | 8 → 8 | After each Loyal Three chain-snap, tell them "it wasn't your fault" — or stay silent | In the finale's Phase 2, each kindness makes that one's re-bound wave break **one turn sooner**. Kindness, mechanically, weakens chains | emotional (+the one mechanical ripple) |
+- **Vows** (exactly 3, load-bearing):
+  1. **Azelf's question** (25): "Knowing the price now — would you have
+     still come?" Recorded, unanswered-in-fiction, echoed **verbatim** by
+     Pecharunt in the finale — who cannot comprehend either answer.
+  2. **Arceus's question** (36): "What are you — the wish, or the one who
+     answered it?" Colors the Partner's act-end reply and one line of
+     Calyrex's vision.
+  3. **The farewell words** (104): what the player says as they fade. Echoed
+     in the post-credits reunion — the first thing said on the hill.
+
+**Legibility is part of the design (decided).** Vows get a distinct one-shot
+UI flourish — the game visibly *writing the answer down* — and both vows and
+discovered ripples surface in a **Team Log** (journal panel): "What you said
+at the lake…", "Wo-Chien remembered the ledger." Kids should never have to
+infer that the game remembers; they should *see* it remember. Anything that
+makes the system apparent to players is in-budget.
+
+Rule of scope honesty: vows change *lines and callbacks*, never *routes*.
+The foreboding comes from the game visibly writing your answer down, not
+from branch cost.
+
+## §9 The ending (and why the multiplayer system is secretly the epilogue)
 
 **The final encounter is an unbinding, not a kill.** Phase 1 is the fight
 (Pecharunt + re-bound Loyal Three waves). Phase 2 the mochi chains come for
@@ -267,7 +421,10 @@ can be remembered without owning anyone. I remember a whole town. I'll
 remember you too. But you have to open your hands." The hoard cracks open.
 
 **The cost.** Every stolen name flies home — Nib's name (the guild says it
-aloud in the epilogue, all together, and it *rings*), the Partner's town
+aloud in the epilogue, all together, and it *rings*), **Alakazam** (mid-
+credits: Charizard and Tyranitar are still keeping the team's charter
+current out of stubbornness when someone walks through the guild gate and
+asks, dryly, why the map on the wall is out of date), the Partner's town
 (restored to the map as a place you can visit: one new hub-adjacent scene,
 the single most expensive tear in the budget and worth it, with the Chimecho
 tower playing at dusk) — and **the player's toll comes home too.** The rule
@@ -289,9 +446,10 @@ saved, every name they returned, every rescued stranger, all telling the same
 story by different firesides. The rule was: you stay while something holds
 you here. One child's wish brought the player over. **A world's worth of
 remembering brings them back.** Reunion on the hill above town, no dialogue,
-bell audible before the sprite appears. Children get their friend back.
-Adults get the thesis stated one final time by the mechanics themselves:
-*being loved by many, freely, holds stronger than being bound by one.*
+bell audible before the sprite appears — then the farewell-vow echo (§8).
+Children get their friend back. Adults get the thesis stated one final time
+by the mechanics themselves: *being loved by many, freely, holds stronger
+than being bound by one.*
 
 **Multiplayer as canon (free thematic gravy):** every player on the server is
 another answerer — Arceus's sky of wells. **Rescue letters are wishes**; the
@@ -302,10 +460,11 @@ canonically the oldest tradition of the guild. The tagline writes itself:
 keep playing dailies/rescues: the Silence is beaten, not extinct — the lamps
 stay lit because someone keeps them.
 
-## §7 Hub-world story events (fixing "nothing happens outside dungeons")
+## §10 Hub-world story events (fixing "nothing happens outside dungeons")
 
-Cheap, high-yield, all reusing existing systems (dialog service, portraits,
-Tiled triggers):
+Cheap, high-yield, reusing shipped systems (CutsceneStage staging, story
+dialog with portraits, station triggers — all proven by the Team Alakazam
+scene):
 
 | Event | Trigger | What it is |
 |---|---|---|
@@ -313,14 +472,18 @@ Tiled triggers):
 | **Partner vignettes** | After key dungeons | 8–12 two-minute evening scenes on the hill: the bell, the day-counting habit, the town, the Azelf question. Where the crying actually happens — quiet scenes between loud ones |
 | **Team Rascal loitering** | Acts 2+ | Recurring comic scenes by the shop; post-defection they run the mailbox |
 | **Nib's silence** | Act 3+ | Ambient reminder: townsfolk mid-conversation hitting "▯▯▯"; resolves in epilogue chorus |
-| **Lantern Festival** | 2–3 fixed story points (+ post-game seasonal) | Town writes names of forgotten things on lanterns; Partner's lantern is blank Act 2 ("I can't fit a whole town"), full Act 8 |
+| **Lantern Festival** | After 15, before 104 (+ post-game seasonal) | Town writes names of forgotten things on lanterns; Partner's lantern blank → full |
+| **Team Alakazam sightings** | Act seams | The celebrity team passing through, always three steps ahead — until Act 4, when their absence *is* the event |
+| **UB refugee camp** | Act 5+ | The town's edge grows tents; townsfolk take turns bringing food to creatures they can't pronounce |
 | **Kangaskhan storage lore** | Occasional deposit/withdraw lines | "I keep things safe until they're remembered." She is the theme, staffed |
 | **Xatu quiz tent** | Quiz redo NPC (doc 08) | "I don't tell you who you are. I ask." Re-quiz canonized as self-reinvention |
 | **Cosmog naps** | Act 5 | It sleeps in the storage nook; townsfolk take turns watching it |
 
-## §8 Cutscene grammar (fixing "every boss cutscene is the same format")
+## §11 Cutscene grammar (fixing "every boss cutscene is the same format")
 
-Two-layer system so 104 bosses ≠ 104 bespoke scripts:
+Two-layer system so 104 bosses ≠ 104 bespoke scripts. (The shared guardian
+intro/outro, the staging toolkit, and the portrait dialog are **already
+implemented** — see doc 14 §1.)
 
 **Layer 1 — six Keeper moods** (template + per-species line table, ~3 lines each):
 1. **Raging** — attacks on sight, one line mid-fight, apology after
@@ -334,19 +497,93 @@ Mood assignment lives as one enum field in the dungeon registry. Each mood has
 a distinct camera/music/structure, so even template bosses stop feeling
 copy-pasted; species flavor comes from the 3-line table.
 
-**Layer 2 — ~16 bespoke story bosses:** 1 Bidoof, 5 Mewtwo, 10 Lugia, 23–25
-lake trio, 26/27/30 creation trio, 36 Arceus, 50/51 Xerneas/Yveltal, 54 Hoopa,
-62/63 Sol/Lunala, 71 Necrozma, 91 Calyrex, 99–102 Loyal Three + Ogerpon,
-103 Terapagos, 104 Pecharunt. (Slightly over 16 — trim in scoping.)
+**Layer 1.5 — hybrid bosses (H, §5):** a mood template plus an extended line
+table and exactly **one** custom beat (one prop spawn, one camera move, one
+scripted flourish). This is the tier that makes "more bespoke-feeling bosses"
+affordable — ~20 of them, at line-table cost.
 
-**Non-boss cutscene formats** to add variety: hub vignette (portrait dialogue
-over town, evening palette), mid-floor discovery (scripted room on a fixed
-floor: inscriptions, graypatches, Rascal run-ins), dream sequence (black
-screen + portraits + music, cheapest scene we can make and the most
+**Layer 2 — ~26 bespoke story bosses (S):** per the beat maps in §6. Several
+are staged as arcs sharing sets and music (lake trio, Loyal Three), so the
+count overstates the cost.
+
+**Non-boss formats** (variety between fights): hub vignette (portrait
+dialogue over town, evening palette), mid-floor discovery (scripted room on a
+fixed floor: inscriptions, graypatches, Rascal run-ins), dream sequence
+(black screen + portraits + music — cheapest scene we can make and the most
 atmospheric), letter (mailbox UI, pure text + portrait), festival scene
-(crowd + lanterns, 2–3 uses).
+(crowd + lanterns), board wrongness (§7 — a scene that happens entirely
+inside a UI panel).
 
-## §9 Why this works for both audiences
+## §12 Voice: the Bidoof register (comedy style guide)
+
+All humor calibrates against the shipped guardian cutscene
+(`boss-cutscene.ts`) — that scene *is* the house style. Its rules:
+
+1. **Absurd menace, played completely straight.** A Bidoof says "PREPARE TO
+   DIE" with full boss staging — stripe wipe, roar SFX, white flashes. The
+   joke is that the *production* takes it seriously. Never wink.
+2. **Whiplash without apology.** "PREPARE TO DIE" → beaten → "Alright let's
+   be friends! Can I join your team?!" → "Here, have my life savings." No
+   transition beats. The cut IS the joke.
+3. **The dry witness.** The hero's register is understatement: "Well
+   alrighty then..." Someone in every comic scene reacts like a tired adult;
+   usually the player, sometimes Tyranitar ("Quiet. Listen.").
+4. **Bureaucratic sincerity.** Institutions are earnest to the point of
+   comedy: Magnemite's "BZZT. Justice ratio improving. BZZT.", Pelipper's
+   postal regulation 7-C, the guild's lamp-oath paperwork. The world is
+   held together by creatures doing small jobs with enormous seriousness —
+   which is also the theme, so the comedy load-bears.
+5. **Ellipses are a punchline.** The triple "…" beat (guardian processing,
+   Alakazam trailing off) is our laugh track. Reuse shamelessly.
+6. **Comedy is placed, not sprinkled.** One breath before every gut-punch
+   (Meltan ×4 before Act 7; Phione before Darkrai). Tonal contrast is why
+   the sad parts work — the Bidoof opener is what makes Lugia's grief land.
+7. **Never joke during a vow, a farewell, or a graypatch.** The Silence gets
+   no jokes. That's how the player learns to fear the quiet.
+
+## §13 The Partner & species handling
+
+- **Scripts are species-agnostic by default.** The Partner is a quiz-driven
+  pick from ~30 candidates (`partner-registry.ts`), so all Partner dialog
+  uses interpolation (`{{partner}}`, `{{player}}`) and dynamic portraits
+  (dexNo). No spine beat may require a fixed species. **The bell is the
+  fixed icon precisely because the species isn't.**
+- **Cute-moment overrides are allowed, bounded, and optional.** Where a
+  specific candidate species offers a gift of a line (a Torchic refusing to
+  ford a puddle; a Gible biting the festival lantern), authors may add a
+  per-species variant of that one line, keyed as an i18n sibling
+  (`<key>.species_<slug>` falling back to `<key>`). Budget: garnish, never
+  structure — the scene must play identically without the override.
+- The hero speaker is currently rendered as "You" with the leader's
+  portrait; the Partner needs a real `isPartner` roster marker and name
+  interpolation in the dialog pipeline (gap tracked in doc 14 §2).
+
+## §14 Localization rules (non-negotiable for new content)
+
+The i18n plumbing is live in pmd-online today (`TranslationService` from
+`@singularity/ngx-utils`, `public/i18n/{en,es,ja}.json`, `.instant()` proven
+inside Phaser scenes by the personality quiz). Rules for story content:
+
+1. **Every new dialog line is authored as a translation key**, never an
+   inline string. Namespace: `story.<arc-or-scene>.<beat>.<n>` (e.g.
+   `story.act1.lugia.intro.3`, `story.rascal.defection.7`). Cutscene scripts
+   pass keys; the `say()` pipeline resolves them (doc 14 §3).
+2. **Interpolation over concatenation**: `{{player}}`, `{{partner}}`,
+   `{{species}}` params — never string-built sentences, which don't survive
+   word-order changes across languages.
+3. **Existing hardcoded dialog** (guardian scene, Team Alakazam, quest
+   intros/outros) migrates opportunistically — whenever a scene is touched,
+   its strings move to keys. No big-bang migration required.
+4. **The "▯▯▯" name-loss device is a glyph, not a word** — it survives i18n
+   by construction. Same for the bell (an object) and the lamp iconography.
+   Prefer devices like these over wordplay; puns don't cross oceans.
+5. **Speaker names go through keys** (`species.<slug>`), never raw `@pkmn`
+   strings — but the key *values* are English in every language at launch.
+   The wiring is the requirement; translated name tables land later as data.
+6. Plurals follow the repo convention (`_one`/`_other` sibling keys, chosen
+   in TS) — no ICU dependency.
+
+## §15 Why this works for both audiences
 
 - **Children get:** a friend, a funny gang, a baby star to protect, monsters
   that turn nice, a sad goodbye that turns into a happy hello.
@@ -358,31 +595,40 @@ atmospheric), letter (mailbox UI, pure text + portrait), festival scene
   least two acts early (bell → Act 1; toll → Act 2; letting-go → Pecharunt's
   entire existence). Nothing sad happens that the theme didn't promise.
 
-## §10 Viability / scope honesty
+## §16 Scope honesty
 
 - Fits every locked decision: dex-order bosses (Keepers), Silent Chasm finale
-  (registry #104 already), Loyal Three Path arc + Cosmog escort + rival gang
-  (doc 05 already asks for these), rescue jobs (now canon), storyFlags
-  persistence (doc 05 §3), hub stations (doc 08).
-- Costed roughly: 6 mood templates + line tables ≈ one content sprint;
-  ~16 bespoke boss scenes + ~12 hub vignettes + 3 festival/dream scenes ≈ the
-  real writing budget; one new epilogue scene (the restored town) is the only
-  new *map* the story strictly requires. Graypatch = palette/audio treatment,
-  not new art.
+  (registry #104), Loyal Three Path arc + Cosmog escort + rival gang (doc 05),
+  rescue jobs (now canon), storyFlags persistence, hub stations (doc 08).
+- The cadence (§5) is a budget, not a wish: ~26 S scenes (arc-batched),
+  ~20 H line-tables, 6 mood templates, ~12 vignettes, board content. Costs,
+  system gaps, asset pipelines (backgrounds, music, SFX), and sprint
+  sequencing live in **[doc 14 — Story Production](14-story-production.md)**.
 - Everything degrades gracefully: ship Acts 1–3 written, templates carrying
   4–8, and backfill bespoke scenes — the structure doesn't break if content
   lands incrementally, because template Keepers are canon, not placeholders.
+  Side arcs are independently shippable by construction (§4).
 
-## Open questions (for the next story session)
+## Decisions from the 2026-07-11 story session
 
-1. Partner species handling — quiz pair means partner species varies; scripts
-   must be species-agnostic (portrait + name interpolation). Confirm no beat
-   needs a fixed species. (The bell is the fixed icon *because* the partner
-   species isn't fixed.)
-2. Does the player get dialogue choices at the three big question beats
-   (Azelf, Arceus, farewell)? Recommend: yes, cosmetic (all roads same plot,
-   different partner replies) — agency of tone, not branch cost.
-3. Name check: guild ("Lampkeepers"), gang ("Team Rascal"), "Nib," "the
-   Silence," "graypatch," "Refrain" — all placeholders open to better names.
-4. Localization: "▯▯▯" name-loss gag must survive i18n (it should — it's a
-   glyph, not a word).
+1. **Names**: placeholders stay for now ("Lampkeepers", "Team Rascal", "Nib",
+   "the Silence", "graypatch", "Refrain"). They're i18n keys, so renames are
+   one-file edits whenever better names arrive.
+2. **Alakazam perishes — temporarily.** Silenced at 90, returned in the
+   epilogue. Temporary loss of named characters is now a budgeted device
+   (§4): the strongest emotional card, played sparingly.
+3. **Vows get UI.** Recording flourish + Team Log journal (§8). Legibility
+   to players always wins; ripples surface there too.
+4. **Species names**: keyed (`species.<slug>`) with **English values at
+   launch across all languages** — the keys wired correctly through every
+   tool/asset now, translated name tables added later as pure data drops
+   (doc 14 §3).
+
+## The next pass (agreed): act playout
+
+Ripples are locked (§8 table — adjust in scoping if a beat fights its act).
+The next story session is the **act-by-act playout**: for each act, scene by
+scene — who is on stage, what the camera does, which director/stage
+primitives each beat uses, entry/exit music, and the exact flag reads/writes.
+Start with Act 1 (it doubles as the Sprint A implementation spec, doc 14 §7).
+Implementation begins after that pass.

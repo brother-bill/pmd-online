@@ -31,7 +31,7 @@ export const BALANCE = {
     bossDamageScalar: 0.85,
     /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
     minPlayerHpAfterFullHit: 0,
-    /** Team collapse penalty (doc 03 §4): fraction of money lost. */
+    /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,
     /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
     collapseItemLossPct: 0.5,

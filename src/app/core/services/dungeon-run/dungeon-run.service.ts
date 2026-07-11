@@ -9,6 +9,12 @@ import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-table
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom } from '../../../shared/lib/dungeon/rng';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
+import {
+    isPitBossFloor,
+    pitDungeonLevel,
+    pitEnemyLevel,
+    pitSegmentDef,
+} from '../../../shared/config/pit-config';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -24,6 +30,16 @@ export interface RunResume {
     /** Party vitals at the quicksave (doc 09 §1 runState). */
     party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
     turnCount?: number;
+    /** Pit resumes rebuild the level-5 copies from this, not the roster. */
+    pitParty?: {
+        rosterId: string;
+        species: string;
+        dexNo: number;
+        level: number;
+        xp: number;
+        moves: string[];
+        heldItem?: string | null;
+    }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,16 +48,45 @@ export class DungeonRunService {
     private readonly _onBossFloor = signal(false);
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
     private readonly _runSeed = signal<number>(0);
+    /** Endless-mode state (pit-config): 0 = not a pit run. */
+    private readonly _pitFloor = signal(0);
     private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
+    readonly isPit = computed(() => this._pitFloor() > 0);
 
     startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
+        this._pitFloor.set(0);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+    }
+
+    /** Enter the Pit (endless mode): floor 1 wears the first registry dungeon. */
+    startPitRun(runSeed?: number): void {
+        this._dungeon.set(pitSegmentDef(1));
+        this._onBossFloor.set(false);
+        this._pitFloor.set(1);
+        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+    }
+
+    /**
+     * Pit floor bookkeeping — the scene calls this for every floor it
+     * builds (including the boss arenas). Re-skins the run with the
+     * segment's dungeon and clears any boss-floor latch so play continues
+     * past beaten arenas.
+     */
+    pitAdvanceTo(floor: number): void {
+        if (!this.isPit()) return;
+        this._pitFloor.set(Math.max(1, floor));
+        this._dungeon.set(pitSegmentDef(floor));
+        this._onBossFloor.set(false);
+    }
+
+    pitFloor(): number {
+        return this._pitFloor();
     }
 
     runSeed(): number {
@@ -56,6 +101,7 @@ export class DungeonRunService {
     endRun(): void {
         this._dungeon.set(null);
         this._onBossFloor.set(false);
+        this._pitFloor.set(0);
         this._resume = null;
     }
 
@@ -76,22 +122,34 @@ export class DungeonRunService {
         return resume;
     }
 
-    /** Dungeon level (DL) for the active run. */
+    /**
+     * Non-consuming peek at a pit resume's party snapshot — the scene needs
+     * it during preload (leader copy) BEFORE consumeResume runs.
+     */
+    peekPitParty(): RunResume['pitParty'] | null {
+        return this._resume?.pitParty ?? null;
+    }
+
+    /** Dungeon level (DL) for the active run; the pit's scales with depth. */
     dl(): number {
+        if (this.isPit()) return pitDungeonLevel(this._pitFloor());
         const def = this._dungeon();
         return def ? dungeonLevel(def.index) : 1;
     }
 
     enemyLevelFor(floorNumber: number): number {
+        if (this.isPit()) return pitEnemyLevel(floorNumber);
         return enemyLevelForFloor(this.dl(), floorNumber);
     }
 
     bossLevel(): number {
+        if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
         return bossLevel(this.dl());
     }
 
     /** Whether stepping on this floor's stairs leads to the boss arena. */
     stairsLeadToBoss(currentFloor: number): boolean {
+        if (this.isPit()) return isPitBossFloor(currentFloor + 1);
         const def = this._dungeon();
         return !!def && currentFloor >= def.floors;
     }

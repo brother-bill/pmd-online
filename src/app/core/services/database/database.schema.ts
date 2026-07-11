@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -18,6 +18,10 @@ export const pmdProfileSchema = {
             type: ['string', 'null'],
         },
         money: {
+            type: 'number',
+        },
+        /** Persian Bank balance — exempt from the collapse money penalty (doc 03 §4). */
+        bankMoney: {
             type: 'number',
         },
         rankPoints: {
@@ -38,7 +42,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1-2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -77,6 +81,10 @@ export const pmdRosterSchema = {
             type: 'number',
         },
         isBossRecruit: {
+            type: 'boolean',
+        },
+        /** Pit prize legendaries (pit-config) — shiny sprite variant. */
+        shiny: {
             type: 'boolean',
         },
         recruitedAt: {
@@ -189,12 +197,13 @@ export const pmdProgressSchema = {
 };
 
 /**
- * Mid-run quicksave (doc 05 §4 + doc 09): a single doc snapshotted at every
- * floor advance. Powers refresh-resume and the awaiting-rescue lifecycle
- * (continue-from-floor after another player completes the rescue).
+ * Mid-run quicksaves (doc 05 §4 + doc 09): ONE PARKED RUN PER ACTIVITY
+ * (id = dungeonId / 'the-pit'), snapshotted at every floor advance and on
+ * an explicit Rest. Powers refresh-resume, the hub expedition board, and
+ * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -234,6 +243,16 @@ export const pmdRunStateSchema = {
         },
         rescueJobId: {
             type: ['number', 'null'],
+        },
+        /** 'pit' runs resume level-5 copies from pitParty, not the roster. */
+        mode: {
+            type: 'string',
+        },
+        pitParty: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
         },
         updatedAt: {
             type: 'string',

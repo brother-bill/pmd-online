@@ -108,7 +108,9 @@ export class MusicService {
 
     private trackUrl(track: string): string {
         const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
-        return this.assets.getAssetUrl(`sound/${file}`);
+        // Screen themes (MENU_BGM/QUIZ_BGM) live under feature/, not the
+        // sound/ library — resolve them against the CDN root
+        return this.assets.getAssetUrl(file.startsWith('feature/') ? file : `sound/${file}`);
     }
 
     private silence(el: HTMLAudioElement): void {

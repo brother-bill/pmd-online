@@ -36,7 +36,7 @@ import { getItemDef } from '../../../config/item-registry';
                         {{ slotLabel(member.partySlot) }}
                     </span>
                     <span class="name">
-                        {{ member.species }} <small>Lv {{ member.level }}</small>
+                        @if (member.shiny) {✨ } {{ member.species }} <small>Lv {{ member.level }}</small>
                         @if (member.heldItem; as held) {
                         <small class="held">holds {{ itemName(held) }}</small>
                         }

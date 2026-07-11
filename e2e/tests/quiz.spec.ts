@@ -71,11 +71,38 @@ test.describe('personality quiz through the real scenes', () => {
             timeout: 15_000,
         });
 
-        // The quiz result is the starter and leads the roster (doc 09 §4)
+        // First quiz continues into the one-time partner pick (doc 13 §2):
+        // the starter can't be its own partner, and the choice is mandatory
+        const partnerDialog = page.locator('app-partner-select-dialog');
+        await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+        const starter = (
+            await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
+        ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
+        await expect(
+            partnerDialog.locator('.card-name', { hasText: starter }),
+        ).toHaveCount(0);
+        await partnerDialog.locator('.card').first().click();
+        await partnerDialog.getByRole('button', { name: /team up/i }).click();
+
+        // The roster write is async — poll until the partner lands.
+        // (NOT waitForFunction with an async predicate: the pending Promise
+        // is itself truthy, so it would return before the write finishes.)
+        await expect(async () => {
+            const count = await page.evaluate(
+                async () => (await (window as any).__pmdTestApi.getRoster()).length,
+            );
+            expect(count).toBe(2);
+        }).toPass({ timeout: 15_000 });
+
+        // Starter leads the roster; the partner fills the next party slot
+        // (RxDB find order isn't guaranteed — match by slot, not index)
         const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
-        expect(roster).toHaveLength(1);
-        expect(roster[0].partySlot).toBe(0); // starter is the leader
-        expect(roster[0].species.length).toBeGreaterThan(0);
+        expect(roster).toHaveLength(2);
+        const leader = roster.find((r: { partySlot: number }) => r.partySlot === 0);
+        const partner = roster.find((r: { partySlot: number }) => r.partySlot > 0);
+        expect(leader.species).toBe(starter);
+        expect(partner).toBeDefined(); // partner is in the party
+        expect(partner.species).not.toBe(leader.species);
         const profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
         expect(profile.quizNature.length).toBeGreaterThan(0);
 

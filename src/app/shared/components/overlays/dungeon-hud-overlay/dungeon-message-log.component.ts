@@ -19,6 +19,8 @@ interface DisplayMessage {
     animating: boolean;
     fadeTimeout?: ReturnType<typeof setTimeout>;
     fading: boolean;
+    /** Guards finishMessage against double-firing (interval + skip key). */
+    done?: boolean;
 }
 
 let nextMsgId = 0;
@@ -127,6 +129,8 @@ export class DungeonMessageLogComponent {
     private messageQueue: DisplayMessage[] = [];
     private isProcessing = false;
     private currentInterval?: ReturnType<typeof setInterval>;
+    /** The line the typewriter is currently crawling (for flush/skip). */
+    private currentMessage?: DisplayMessage;
     private lastProcessedCount = 0;
     private skipHandler?: (e: KeyboardEvent) => void;
 
@@ -162,26 +166,23 @@ export class DungeonMessageLogComponent {
     }
 
     /**
-     * Instantly finish the current message and clear the queue.
-     * Used when a burst of messages arrives to prevent pile-up.
+     * Instantly display the queued backlog and finish the in-flight line.
+     * Used when a burst of messages arrives to prevent pile-up. Processing
+     * state stays owned by finishMessage/processNext — flush must NOT
+     * touch isProcessing itself or a second processing chain can fork.
      */
     private flushQueue(): void {
-        // Finish current animation immediately
-        if (this.currentInterval) {
-            clearInterval(this.currentInterval);
-            this.currentInterval = undefined;
-        }
-
-        // Show all queued messages instantly (just the last few)
         const remaining = this.messageQueue.splice(0);
         for (const msg of remaining) {
+            msg.done = true;
             msg.displayText = msg.fullText;
             msg.animating = false;
             this.addToVisible(msg);
+            this.scheduleFade(msg);
         }
-
-        this.isProcessing = false;
-        this.removeSkipHandler();
+        if (this.currentMessage) {
+            this.finishMessage(this.currentMessage);
+        }
     }
 
     private enqueueMessage(text: string): void {
@@ -207,6 +208,7 @@ export class DungeonMessageLogComponent {
 
         this.isProcessing = true;
         const msg = this.messageQueue.shift()!;
+        this.currentMessage = msg;
 
         // Add to visible
         this.addToVisible(msg);
@@ -232,17 +234,33 @@ export class DungeonMessageLogComponent {
     }
 
     private finishMessage(msg: DisplayMessage): void {
+        // The typewriter interval AND the any-key skip handler both call
+        // this; firing twice forked processNext into parallel chains whose
+        // intervals clobbered each other — the log froze on one line while
+        // everything after it queued forever (classic repro: held B during
+        // a petrify-orb message burst, since key REPEATS hit the skip
+        // handler dozens of times)
+        if (msg.done) return;
+        msg.done = true;
+
         if (this.currentInterval) {
             clearInterval(this.currentInterval);
             this.currentInterval = undefined;
         }
 
+        if (this.currentMessage === msg) this.currentMessage = undefined;
         msg.displayText = msg.fullText;
         msg.animating = false;
         this.updateVisible();
         this.removeSkipHandler();
+        this.scheduleFade(msg);
 
-        // Fade out after delay
+        // Process next message after short gap
+        setTimeout(() => this.processNext(), 50);
+    }
+
+    /** Fade a completed line out after it has had time to be read. */
+    private scheduleFade(msg: DisplayMessage): void {
         msg.fadeTimeout = setTimeout(() => {
             msg.fading = true;
             this.updateVisible();
@@ -251,9 +269,6 @@ export class DungeonMessageLogComponent {
                 this.removeFromVisible(msg.id);
             }, 500);
         }, 4000);
-
-        // Process next message after short gap
-        setTimeout(() => this.processNext(), 50);
     }
 
     private installSkipHandler(msg: DisplayMessage): void {
@@ -261,6 +276,8 @@ export class DungeonMessageLogComponent {
         this.skipHandler = (e: KeyboardEvent) => {
             // Don't skip on T key (used for preview toggle)
             if (e.key === 't' || e.key === 'T') return;
+            // Held keys (B-run, arrows) auto-repeat — only a fresh press skips
+            if (e.repeat) return;
             // Skip: instantly show full text
             if (this.currentInterval) {
                 clearInterval(this.currentInterval);

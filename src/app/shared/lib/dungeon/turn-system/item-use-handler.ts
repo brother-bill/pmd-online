@@ -86,9 +86,12 @@ export class ItemUseHandler {
 
         const itemName = def.name;
         const pierce = def.throwable?.pierce ?? false;
+        // Flight distance is per-item (doc 06 §3.6): spikes carry far,
+        // lobbed rocks drop short
+        const range = def.throwable?.range ?? THROW_RANGE;
         const targets: DungeonEntity[] = [];
         let landing = { ...entity.position };
-        for (let i = 1; i <= THROW_RANGE; i++) {
+        for (let i = 1; i <= range; i++) {
             const pos = {
                 x: entity.position.x + offset.x * i,
                 y: entity.position.y + offset.y * i,

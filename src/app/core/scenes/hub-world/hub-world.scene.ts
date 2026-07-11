@@ -17,8 +17,17 @@ import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
+import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
+import type {
+    ExpeditionBoardData,
+    ExpeditionBoardResult,
+    ExpeditionRow,
+} from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM } from '../../../shared/config/music-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -27,6 +36,7 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -50,7 +60,17 @@ import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.ser
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { Mission } from '@singularity/pmd-contracts';
 
-type StationKey = 'gate' | 'shop' | 'storage' | 'team' | 'board' | 'quiz' | 'party' | 'spring';
+type StationKey =
+    | 'gate'
+    | 'shop'
+    | 'tmshop'
+    | 'storage'
+    | 'team'
+    | 'board'
+    | 'quiz'
+    | 'party'
+    | 'spring'
+    | 'bank';
 
 interface HubStation {
     key: StationKey;
@@ -60,6 +80,10 @@ interface HubStation {
     /** Padded dex id of the NPC sprite manning the station (omit for signs). */
     npcId?: string;
     npcName?: string;
+    /** Non-default sprite variant (purple Kecleon is 0352's '0001'). */
+    npcVariant?: string;
+    /** Extra label lift so side-by-side stations (the Kecleon brothers) stack instead of overlap. */
+    labelOffsetY?: number;
 }
 
 /** Walk-up interaction radius in pixels. */
@@ -80,15 +104,17 @@ export class HubWorldScene extends BaseScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly musicService = inject(MusicService);
 
-    /** Pokémon Square stations (doc 08) — positions are map-tunable. */
+    /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
-        { key: 'gate', label: 'Dungeon Gate', x: 300, y: 150 },
-        { key: 'shop', label: 'Kecleon Shop', x: 170, y: 280, npcId: '0352', npcName: 'Kecleon' },
-        { key: 'storage', label: 'Kangaskhan Storage', x: 430, y: 280, npcId: '0115', npcName: 'Kangaskhan' },
-        { key: 'team', label: 'Team', x: 170, y: 400, npcId: '0113', npcName: 'Chansey' },
+        { key: 'gate', label: 'Dungeon Gate', x: 881, y: 318 },
+        { key: 'shop', label: 'Kecleon Shop', x: 283, y: 237, npcId: '0352', npcName: 'Kecleon' },
+        { key: 'tmshop', label: 'Kecleon TMs', x: 300, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
+        { key: 'storage', label: 'Kangaskhan Storage', x: 324, y: 484, npcId: '0115', npcName: 'Kangaskhan' },
+        { key: 'team', label: 'Team', x: 773, y: 260, npcId: '0113', npcName: 'Chansey' },
+        { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
         { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
-        { key: 'quiz', label: 'Quiz Tent', x: 300, y: 460, npcId: '0202', npcName: 'Wobbuffet' },
-        { key: 'party', label: 'Play Together', x: 540, y: 340, npcId: '0446', npcName: 'Munchlax' },
+        { key: 'quiz', label: 'Quiz Tent', x: 652, y: 474, npcId: '0202', npcName: 'Wobbuffet' },
+        { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
         { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
@@ -114,6 +140,9 @@ export class HubWorldScene extends BaseScene {
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
     private player!: HubWorldPlayer;
+    /** Map pixel size — station labels clamp inside it so edge stations stay readable. */
+    private mapWidthPx = 0;
+    private mapHeightPx = 0;
 
     constructor() {
         super(Scenes.HubWorld);
@@ -149,8 +178,15 @@ export class HubWorldScene extends BaseScene {
 
         // A party member started a shared-seed run (doc 10 §2) — follow them
         this.session.onRunStart = payload => {
+            if (this.run.isActive()) return;
+            if (payload.dungeonId === PIT_ID) {
+                // A teammate opened the pit — follow with the shared seed
+                this.run.startPitRun(payload.runSeed);
+                void this.changeScene();
+                return;
+            }
             const def = getDungeonById(payload.dungeonId);
-            if (!def || this.run.isActive()) return;
+            if (!def) return;
             this.run.startRun(def, payload.runSeed);
             void this.changeScene();
         };
@@ -161,6 +197,8 @@ export class HubWorldScene extends BaseScene {
 
         // Create tilemap
         const map = this.make.tilemap({ key: 'map' });
+        this.mapWidthPx = map.widthInPixels;
+        this.mapHeightPx = map.heightInPixels;
         const tileset = map.addTilesetImage('pokemon-square-base', 'tiles');
         if (!tileset) {
             console.error('Tileset not found');
@@ -209,16 +247,44 @@ export class HubWorldScene extends BaseScene {
         await this.createStations();
         this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
         this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
+        // ESC → audio settings, so volume is reachable without the main menu.
+        // The open-flag guard matters: ESC also closes the CDK dialog, and
+        // without it the same keypress would instantly reopen a fresh one.
+        let audioDialogOpen = false;
+        this.input.keyboard?.on('keydown-ESC', () => {
+            if (this.dialogBusy || this.cutsceneActive || audioDialogOpen) return;
+            audioDialogOpen = true;
+            const ref = this.dialogService.open(AudioSettingsDialogComponent);
+            // Reset next tick: the closing ESC keydown must not see the
+            // flag already cleared (CDK and Phaser share the same event)
+            ref.closed.subscribe(() => setTimeout(() => (audioDialogOpen = false)));
+        });
         this.events.on('update', () => this.updateStationPrompt());
 
         // Party presence: broadcast our square position, mirror teammates
         this.events.on('update', () => this.syncHubPresence());
 
-        // A frozen run (mid-run refresh or posted SOS) resolves on hub entry
-        void this.resolveFrozenRun();
+        // Hub-entry sequence — these each own the screen, so they must run
+        // one after another, never concurrently (a frozen-run Resume dialog
+        // once opened on top of a playing cutscene)
+        void this.runHubEntryFlow();
+    }
 
-        // One-shot story beats (doc 13) fire once their gates open
-        void this.maybePlayStoryCutscenes();
+    /**
+     * Ordered hub-entry interactions: frozen-run resolution first (it can
+     * leave the hub entirely), then one-shot story beats — and only if we
+     * are actually staying in the square.
+     */
+    private async runHubEntryFlow(): Promise<void> {
+        try {
+            await this.resolveFrozenRun();
+        } catch (error) {
+            console.error('[Hub] frozen-run resolution failed', error);
+        }
+        // Resuming an expedition (or following a party run) leaves the hub —
+        // story beats wait for the next visit
+        if (this.run.isActive() || !this.scene.isActive()) return;
+        await this.maybePlayStoryCutscenes();
     }
 
     // ─── Story cutscenes (doc 13) ───
@@ -387,14 +453,12 @@ export class HubWorldScene extends BaseScene {
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85).setDepth(40);
             sprites.shadow.setAlpha(0.4);
-            const label = this.add
-                .text(x, y - 26, name, {
-                    fontSize: '10px',
-                    color: '#80d8ff',
-                    backgroundColor: '#000000aa',
-                    padding: { x: 4, y: 2 },
-                    resolution: 4,
-                })
+            const label = addCrispText(this, x, y - 26, name, {
+                fontSize: '10px',
+                color: '#80d8ff',
+                backgroundColor: '#000000aa',
+                padding: { x: 4, y: 2 },
+            })
                 .setOrigin(0.5, 1)
                 .setDepth(60);
             this.hubGhosts.set(peerId, {
@@ -447,83 +511,122 @@ export class HubWorldScene extends BaseScene {
      * didn't end cleanly — a mid-run refresh ('active') or an SOS awaiting
      * rescue. Offer resume / continue-from-floor / settle the collapse.
      */
+    /**
+     * Hub expedition board (doc 05 §4 extension): EVERY parked run — story
+     * dungeons and the pit — is listed for resume/abandon, so players can
+     * switch modes and come back. "Later" keeps them all parked. The board
+     * reopens after an abandon until the player resumes or dismisses.
+     */
     private async resolveFrozenRun(): Promise<void> {
         if (this.run.isActive()) return;
-        const state = await this.db.getRunState();
-        if (!state) return;
-        const def = getDungeonById(state.dungeonId);
-        if (!def) {
-            await this.db.clearRunState();
-            return;
-        }
-
-        if (state.status === 'active') {
-            const resume = await this.confirm({
-                title: 'Resume expedition?',
-                body: `Your team is still on B${state.floorNumber}F of ${def.displayName}. Pick up where you left off?`,
-                confirmLabel: 'Resume',
-                cancelLabel: 'Head home',
-            });
-            if (resume) {
-                this.launchFrozenRun(def, state);
-            } else {
-                // Voluntary retreat: loot returns to the bag, no penalty
-                await this.save.setBag(
-                    state.inventory.map(i => ({ itemId: i.itemKey, qty: i.count })),
-                );
-                await this.db.clearRunState();
+        for (;;) {
+            const states = await this.db.listRunStates();
+            const rows: ExpeditionRow[] = [];
+            for (const state of states) {
+                if (state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId)) {
+                    await this.db.clearRunState(state.dungeonId);
+                    continue;
+                }
+                if (state.status === 'awaiting-rescue') {
+                    const rescueStatus = await this.resolveRescueStatus(state);
+                    if (rescueStatus === 'expired') continue; // penalty applied
+                    rows.push({ state, rescueStatus });
+                } else {
+                    rows.push({ state });
+                }
             }
-            return;
-        }
+            if (rows.length === 0) return;
 
-        // Awaiting rescue: the server decides how this ends (doc 05 §4)
+            const ref = this.dialogService.open<
+                ExpeditionBoardDialogComponent,
+                ExpeditionBoardData
+            >(ExpeditionBoardDialogComponent, { data: { rows }, disableClose: true });
+            const result = (await firstValueFrom(
+                ref.closed,
+            )) as unknown as ExpeditionBoardResult;
+            if (!result) return; // Later — everything stays parked
+
+            if (result.action === 'resume') {
+                if (result.state.dungeonId === PIT_ID) {
+                    this.launchFrozenPit(result.state);
+                } else {
+                    const def = getDungeonById(result.state.dungeonId);
+                    if (def) this.launchFrozenRun(def, result.state);
+                }
+                return;
+            }
+            // Abandon: voluntary retreat — the run's loot merges back into
+            // the home bag (other parked runs keep their own carried items)
+            await this.mergeLootIntoBag(result.state.inventory);
+            await this.db.clearRunState(result.state.dungeonId);
+        }
+    }
+
+    /** The run's carried items rejoin the home bag (merge, never replace). */
+    private async mergeLootIntoBag(
+        inventory: { itemKey: string; count: number }[],
+        keepFraction = 1,
+    ): Promise<void> {
+        for (const item of inventory) {
+            const qty = Math.floor(item.count * keepFraction);
+            if (qty > 0) {
+                await this.save.addToBag(item.itemKey, qty, { enforceCap: false });
+            }
+        }
+    }
+
+    /**
+     * Rescue lifecycle for one awaiting-rescue row (doc 05 §4): 'waiting'
+     * keeps the row frozen, 'rescued' arms Continue, 'expired' applies the
+     * collapse penalty and clears the run here.
+     */
+    private async resolveRescueStatus(
+        state: PmdRunState,
+    ): Promise<'waiting' | 'rescued' | 'expired'> {
         const jobs = await this.rescue.listMine();
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
-            return; // still waiting — the run stays frozen
+            return 'waiting';
         }
         if (job?.status === 'rescued') {
-            const cont = await this.confirm({
-                title: 'You were rescued!',
-                body: `A rescue team saved you on B${state.floorNumber}F of ${def.displayName}! Continue the run from where you fell, or head home with your loot?`,
-                confirmLabel: 'Continue the run',
-                cancelLabel: 'Exit with loot',
-            });
-            if (cont) {
-                this.launchFrozenRun(def, state);
-            } else {
-                await this.save.setBag(
-                    state.inventory.map(i => ({ itemId: i.itemKey, qty: i.count })),
-                );
-                await this.db.clearRunState();
-            }
-            return;
+            return 'rescued';
         }
-
-        // Expired (or job unreachable/deleted): the collapse lands now (§4 rule 5)
         if (!job && state.rescueJobId != null) {
-            return; // offline — keep the run frozen until we can ask the server
+            return 'waiting'; // offline — ask the server again next visit
         }
+        // Expired (or deleted): the collapse lands now (§4 rule 5)
         const profile = await this.save.getProfile();
         const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
         if (moneyLost > 0) {
             await this.save.updateProfile({ money: profile.money - moneyLost });
         }
-        await this.save.setBag(
-            state.inventory
-                .map(i => ({
-                    itemId: i.itemKey,
-                    qty: Math.floor(i.count * (1 - BALANCE.collapseItemLossPct)),
-                }))
-                .filter(e => e.qty > 0),
-        );
-        await this.db.clearRunState();
+        await this.mergeLootIntoBag(state.inventory, 1 - BALANCE.collapseItemLossPct);
+        await this.db.clearRunState(state.dungeonId);
         await this.confirm({
             title: 'No rescue came…',
             body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',
             confirmLabel: 'OK',
             cancelLabel: 'Close',
         });
+        return 'expired';
+    }
+
+    /** Resume a parked pit run: the level-5 copies pick up where they rested. */
+    private launchFrozenPit(state: PmdRunState): void {
+        this.run.startPitRun(state.runSeed);
+        this.run.pitAdvanceTo(state.floorNumber);
+        this.run.setResume({
+            floor: state.floorNumber,
+            belly: state.belly,
+            inventory: state.inventory,
+            party: state.party,
+            turnCount: state.turnCount,
+            pitParty: state.pitParty,
+        });
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+        }
+        void this.changeScene();
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -562,31 +665,28 @@ export class HubWorldScene extends BaseScene {
 
     private async createStations(): Promise<void> {
         for (const station of this.stations) {
-            // resolution renders the text canvas at 4× density so labels
-            // stay crisp under the 2.5× camera zoom
-            this.add
-                .text(station.x, station.y - 30, station.label, {
-                    fontSize: '10px',
-                    color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
-                    backgroundColor: '#00000088',
-                    padding: { x: 4, y: 2 },
-                    resolution: 4,
-                })
+            const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
+            const label = addCrispText(this, station.x, labelY, station.label, {
+                fontSize: '10px',
+                color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
+                backgroundColor: '#00000088',
+                padding: { x: 4, y: 2 },
+            })
                 .setOrigin(0.5, 1)
                 .setDepth(50);
+            this.keepLabelOnMap(label);
 
             if (station.key === 'gate') {
                 // Make the adventure entry point unmissable (doc 08 §1)
-                this.add
-                    .text(station.x, station.y - 16, 'Start your adventure!', {
-                        fontSize: '8px',
-                        color: '#ffffff',
-                        backgroundColor: '#00000066',
-                        padding: { x: 3, y: 1 },
-                        resolution: 4,
-                    })
+                const sub = addCrispText(this, station.x, station.y - 16, 'Start your adventure!', {
+                    fontSize: '8px',
+                    color: '#ffffff',
+                    backgroundColor: '#00000066',
+                    padding: { x: 3, y: 1 },
+                })
                     .setOrigin(0.5, 1)
                     .setDepth(50);
+                this.keepLabelOnMap(sub);
             }
 
             if (station.npcId) {
@@ -597,11 +697,16 @@ export class HubWorldScene extends BaseScene {
                         station.npcName ?? station.label,
                     );
                     if (manager) {
+                        // The manager is cached per species, so a variant switch is
+                        // global — but an already-playing idle loop keeps its own
+                        // animation key. Switch, start the purple idle, switch back.
+                        if (station.npcVariant) await manager.switchVariant(station.npcVariant);
                         const driver = new PMDAnimationDriver(this, manager);
                         const sprites = driver.initSprites(station.x, station.y);
                         driver.ensureAnimations();
                         driver.setIdle('down');
                         sprites.sprite.setDepth(40);
+                        if (station.npcVariant) await manager.switchVariant('0000');
                     }
                 } catch {
                     /* NPC sprite is flavor — the station still works */
@@ -609,17 +714,31 @@ export class HubWorldScene extends BaseScene {
             }
         }
 
-        this.interactPrompt = this.add
-            .text(0, 0, '', {
-                fontSize: '11px',
-                color: '#ffd54f',
-                backgroundColor: '#000000aa',
-                padding: { x: 5, y: 3 },
-                resolution: 4,
-            })
+        this.interactPrompt = addCrispText(this, 0, 0, '', {
+            fontSize: '11px',
+            color: '#ffd54f',
+            backgroundColor: '#000000aa',
+            padding: { x: 5, y: 3 },
+        })
             .setOrigin(0.5, 1)
             .setDepth(60)
             .setVisible(false);
+    }
+
+    /**
+     * Nudge a world-space label fully inside the map so edge stations
+     * (the gate sits at x=881 of 944) don't run off the camera bounds.
+     */
+    private keepLabelOnMap(label: Phaser.GameObjects.Text, margin = 4): void {
+        if (!this.mapWidthPx) return;
+        const halfW = label.displayWidth / 2;
+        label.x = Phaser.Math.Clamp(label.x, halfW + margin, this.mapWidthPx - halfW - margin);
+        // Origin (0.5, 1): y is the label's bottom edge
+        label.y = Phaser.Math.Clamp(
+            label.y,
+            label.displayHeight + margin,
+            this.mapHeightPx - margin,
+        );
     }
 
     private updateStationPrompt(): void {
@@ -642,6 +761,7 @@ export class HubWorldScene extends BaseScene {
                 .setText(`[E] ${nearest.label}`)
                 .setPosition(sprite.x, sprite.y - 24)
                 .setVisible(true);
+            this.keepLabelOnMap(this.interactPrompt);
         } else {
             this.interactPrompt.setVisible(false);
         }
@@ -660,6 +780,12 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'shop':
                 this.openSimpleDialog(KecleonShopDialogComponent);
+                return;
+            case 'tmshop':
+                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'tms' });
+                return;
+            case 'bank':
+                this.openSimpleDialog(PersianBankDialogComponent);
                 return;
             case 'storage':
                 this.openSimpleDialog(StorageDialogComponent);
@@ -682,9 +808,12 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
-    private openSimpleDialog(component: Parameters<DialogService['open']>[0]): void {
+    private openSimpleDialog(
+        component: Parameters<DialogService['open']>[0],
+        data?: unknown,
+    ): void {
         this.dialogBusy = true;
-        const ref = this.dialogService.open(component);
+        const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
         ref.closed.subscribe(() => (this.dialogBusy = false));
     }
 
@@ -809,13 +938,25 @@ export class HubWorldScene extends BaseScene {
 
         if (this.player?.sprite) {
             this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            // Tight PMD-style framing on the leader (2.5× the 16px tiles)
-            this.camera.setZoom(2.5);
+            // Tight PMD-style framing on the leader (3.25× the 16px tiles)
+            this.camera.setZoom(3.25);
             this.camera.roundPixels = true;
         }
     }
 
     private setupDevControls() {
+        // Coordinate picker for placing cutscene actors/waypoints: click
+        // anywhere to log that spot's world coords (StagePoint units) plus
+        // the player's exact position — copy the numbers straight into
+        // storyWaypoint offsets or StagePoints.
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            const p = this.player?.sprite;
+            console.info(
+                `[Hub dev] click { x: ${Math.round(pointer.worldX)}, y: ${Math.round(pointer.worldY)} }` +
+                    (p ? ` | player { x: ${Math.round(p.x)}, y: ${Math.round(p.y)} }` : ''),
+            );
+        });
+
         // Zoom tuning only — brackets, NOT Q/E (E interacts) and no arrow-key
         // camera scroll (arrows move the player; scrolling fought the follow)
         const zoomInKey = this.input.keyboard?.addKey(
@@ -854,10 +995,21 @@ export class HubWorldScene extends BaseScene {
         ref.closed.subscribe(result => {
             this.selectOpen = false;
             const def = result as DungeonDef | undefined;
-            if (def) {
+            if (def?.id === PIT_ID) {
+                void this.launchPit();
+            } else if (def) {
                 void this.launchRun(def);
             }
         });
+    }
+
+    /** Endless mode (pit-config): everyone descends as a level-5 copy. */
+    private async launchPit(): Promise<void> {
+        this.run.startPitRun();
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+        }
+        void this.changeScene();
     }
 
     private async launchRun(def: DungeonDef): Promise<void> {
