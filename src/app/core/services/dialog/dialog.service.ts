@@ -120,6 +120,15 @@ export class DialogService {
         return ref;
     }
 
+    /**
+     * Close every open dialog — scene handoffs (e.g. following a party
+     * member into a dungeon) must not leave a stray dialog gating input
+     * over the new scene.
+     */
+    closeAll(): void {
+        this.dialog.closeAll();
+    }
+
     /** The top dialog's container element (focus-walk scope). */
     private topPane(): HTMLElement | null {
         const top = this.openRefs[this.openRefs.length - 1];

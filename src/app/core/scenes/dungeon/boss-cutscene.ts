@@ -4,12 +4,18 @@ import type { MusicService } from '../../services/music/music.service';
 import type { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 
 /** A cutscene-only NPC sprite (no turn-system entity behind it). */
 export interface CutsceneActor {
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
+    /** Animation driver, when the actor needs to walk/face during staging. */
+    driver?: {
+        playWalk(direction: Direction8): void;
+        setIdle(direction: Direction8): void;
+    };
     destroy(): void;
 }
 

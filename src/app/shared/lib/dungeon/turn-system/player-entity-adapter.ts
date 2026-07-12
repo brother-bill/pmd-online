@@ -52,8 +52,13 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.isRunHeld;
     }
 
+    /** Warp: grid + sprite + camera together (see DungeonPlayer.warpTo). */
+    warpTo(pos: GridPosition): void {
+        this.player.warpTo(pos.x, pos.y);
+    }
+
     get direction(): Direction8 {
-        return (this.player as any).currentDirection as Direction8;
+        return this.player.direction;
     }
 
     set direction(_d: Direction8) {

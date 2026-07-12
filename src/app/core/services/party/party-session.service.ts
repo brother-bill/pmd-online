@@ -25,6 +25,8 @@ export interface PeerPresence {
     maxHp: number;
     x: number;
     y: number;
+    /** 8-way facing (Direction8) so ghosts mirror the real rotation. */
+    dir?: string;
     /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
     inCutscene?: number;
     lastSeen: number;
@@ -41,6 +43,8 @@ interface PresencePayload {
     maxHp: number;
     x: number;
     y: number;
+    /** 8-way facing (Direction8) so ghosts mirror the real player's rotation. */
+    dir: string;
     inCutscene: number;
 }
 
@@ -57,7 +61,9 @@ interface StairsVotePayload {
 }
 
 const APP_ID = 'pmd-online';
-const MAX_PEERS = 3; // 2-4 players per session including self (doc 10 §2)
+// Up to 8 players per session including self. Trystero is a full WebRTC
+// mesh, so connection count grows quadratically — 8 is the practical top.
+const MAX_PEERS = 7;
 const PRESENCE_INTERVAL_MS = 3000;
 
 /**
@@ -84,6 +90,7 @@ export class PartySessionService {
         maxHp: 0,
         x: 0,
         y: 0,
+        dir: 'down',
         inCutscene: 0,
     };
 
@@ -233,7 +240,10 @@ export class PartySessionService {
     /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
     updateLocalStatus(
         patch: Partial<
-            Pick<PresencePayload, 'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'inCutscene'>
+            Pick<
+                PresencePayload,
+                'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'dir' | 'inCutscene'
+            >
         >,
     ): void {
         const next: PresencePayload = { ...this.localStatus };

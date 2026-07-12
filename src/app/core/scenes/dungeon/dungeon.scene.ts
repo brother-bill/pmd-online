@@ -163,10 +163,21 @@ export class DungeonScene extends BaseScene {
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
         string,
-        { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite; species: string }
+        {
+            sprite: Phaser.GameObjects.Sprite;
+            shadow: Phaser.GameObjects.Sprite;
+            species: string;
+            driver: PMDAnimationDriver;
+            direction: Direction8;
+            walking: boolean;
+        }
     >();
     private ghostsLoading = new Set<string>();
     private lastPresenceSync = 0;
+    /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
+    private bossStandIns: CutsceneActor[] = [];
+    /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
+    private bossIntroActive = false;
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
@@ -396,6 +407,7 @@ export class DungeonScene extends BaseScene {
                 maxHp: adapter.stats.maxHp,
                 x: adapter.position.x,
                 y: adapter.position.y,
+                dir: adapter.direction,
             });
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -527,14 +539,75 @@ export class DungeonScene extends BaseScene {
         for (const peer of onFloor) {
             const existing = this.ghostSprites.get(peer.peerId);
             if (existing) {
-                existing.sprite.setPosition((peer.x + 0.5) * TILE, (peer.y + 0.5) * TILE);
-                existing.shadow.setPosition((peer.x + 0.5) * TILE, (peer.y + 0.5) * TILE);
+                // During boss intros the party is staged as cutscene
+                // stand-ins — hide the live ghost so nobody appears twice
+                const hidden = this.bossIntroActive || peer.inCutscene === 1;
+                existing.sprite.setVisible(!hidden);
+                existing.shadow.setVisible(!hidden);
+                this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8);
                 continue;
             }
             if (this.ghostsLoading.has(peer.peerId)) continue;
             this.ghostsLoading.add(peer.peerId);
             void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y);
         }
+    }
+
+    /**
+     * Glide + walk-animate a teammate ghost toward its reported tile, and
+     * mirror the reported facing when standing — hard-snapping an idle-down
+     * sprite every 200ms read as teleporting statues.
+     */
+    private updateGhost(
+        ghost: NonNullable<ReturnType<DungeonScene['ghostSprites']['get']>>,
+        tileX: number,
+        tileY: number,
+        reportedDir: Direction8 | undefined,
+    ): void {
+        const TILE = DungeonConfig.TILE.TILE_SIZE;
+        const targetX = (tileX + 0.5) * TILE;
+        const targetY = (tileY + 0.5) * TILE;
+        const dx = targetX - ghost.sprite.x;
+        const dy = targetY - ghost.sprite.y;
+        const idleDir = reportedDir ?? ghost.direction;
+
+        if (Math.hypot(dx, dy) > 1) {
+            const moveDir = this.directionFromDelta(dx, dy) ?? idleDir;
+            if (!ghost.walking || moveDir !== ghost.direction) {
+                ghost.driver.playWalk(moveDir);
+                ghost.walking = true;
+                ghost.direction = moveDir;
+            }
+            // One tween at a time per ghost — reconcile ticks every 200ms
+            this.tweens.killTweensOf(ghost.sprite);
+            this.tweens.killTweensOf(ghost.shadow);
+            this.tweens.add({
+                targets: [ghost.sprite, ghost.shadow],
+                x: targetX,
+                y: targetY,
+                duration: 160,
+                ease: 'Linear',
+                onComplete: () => {
+                    if (ghost.walking) {
+                        ghost.walking = false;
+                        ghost.direction = idleDir;
+                        ghost.driver.setIdle(idleDir);
+                    }
+                },
+            });
+        } else if (!ghost.walking && idleDir !== ghost.direction) {
+            ghost.direction = idleDir;
+            ghost.driver.setIdle(idleDir);
+        }
+    }
+
+    /** 8-way direction from a pixel delta (ghost movement inference). */
+    private directionFromDelta(dx: number, dy: number): Direction8 | undefined {
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return undefined;
+        const horizontal = Math.abs(dx) > 0.5 ? (dx > 0 ? 'right' : 'left') : '';
+        const vertical = Math.abs(dy) > 0.5 ? (dy > 0 ? 'down' : 'up') : '';
+        if (horizontal && vertical) return `${vertical}-${horizontal}` as Direction8;
+        return (horizontal || vertical) as Direction8;
     }
 
     private async spawnGhost(peerId: string, species: string, x: number, y: number): Promise<void> {
@@ -554,6 +627,9 @@ export class DungeonScene extends BaseScene {
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 species,
+                driver,
+                direction: 'down',
+                walking: false,
             });
         } finally {
             this.ghostsLoading.delete(peerId);
@@ -634,9 +710,11 @@ export class DungeonScene extends BaseScene {
             this.musicService.play(bgmForDungeon(runDef), { crossfadeMs: 500 });
         }
         // Full cinematic boss interaction (every dungeon guardian, same
-        // script with its own portrait/sprite). Single-player only — the
-        // cutscene isn't floor-sync'd, MP parties get the classic intro.
-        const cinematicBoss = bossFloor && !!runDef && !this.session.isActive();
+        // script with its own portrait/sprite). In a party each client
+        // plays its own copy near-simultaneously (the stairs vote lands
+        // everyone within seconds); teammates appear as staged stand-ins
+        // while their live ghosts hide behind the inCutscene flag.
+        const cinematicBoss = bossFloor && !!runDef;
 
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
@@ -2566,12 +2644,13 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
-        // The wall scales with the crowd it faces: allies fielded plus
-        // multiplayer peers on this floor at spawn (later joiners don't
-        // retroactively fatten a boss mid-fight).
+        // The wall scales with the crowd it faces: allies fielded plus ALL
+        // party peers — deliberately not peersOnFloor, which is racy at
+        // staggered arrivals and would give each client a different boss
+        // max-HP (a desync in a kill-mirrored fight).
         const extraMembers =
             this.entityGrid.getAllAllies().length +
-            this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length;
+            (this.session.isActive() ? this.session.peers().length : 0);
         // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls
         const hpMultiplier = isSwarm
             ? 1
@@ -2818,21 +2897,63 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Cutscene: party allies fall in beside/behind the walk-in target. */
+    /**
+     * Cutscene: the WHOLE party falls in behind the walk-in target — the
+     * local player's allies as live entities, and each party peer as a
+     * display-only stand-in (their leader species) that walks in from the
+     * spawn tile. Slots fan out in rows of four, sized for 8-player parties.
+     */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
-        const flanks: GridPosition[] = [
-            { x: center.x - 1, y: center.y + 1 },
-            { x: center.x + 1, y: center.y + 1 },
-        ];
-        await Promise.all(
-            allies.slice(0, flanks.length).map(async (ally, i) => {
-                if (typeof ally.cinematicWalkTo !== 'function') return;
-                const from = { ...ally.position };
-                await ally.cinematicWalkTo(flanks[i], 72);
-                this.entityGrid?.moveEntity(ally, from, { ...ally.position });
-            }),
-        );
+        const peers = this.session.isActive()
+            ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
+            : [];
+        const flanks = this.flankPositions(center, allies.length + peers.length);
+
+        const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
+            if (typeof ally.cinematicWalkTo !== 'function') return;
+            const from = { ...ally.position };
+            await ally.cinematicWalkTo(flanks[i], 72);
+            this.entityGrid?.moveEntity(ally, from, { ...ally.position });
+        });
+
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const spawn = this.bossArena?.playerSpawn;
+        const standInWalks = peers.map(async (peer, index) => {
+            const slot = flanks[allies.length + index];
+            if (!slot || !spawn) return;
+            const actor = await this.spawnCutsceneActor(peer.species, spawn);
+            if (!actor) return;
+            this.bossStandIns.push(actor);
+            const targetX = (slot.x + 0.5) * tile;
+            const targetY = (slot.y + 0.5) * tile;
+            const dist = Math.hypot(targetX - actor.sprite.x, targetY - actor.sprite.y);
+            actor.driver?.playWalk('up');
+            await new Promise<void>(resolve => {
+                this.tweens.add({
+                    targets: [actor.sprite, actor.shadow],
+                    x: targetX,
+                    y: targetY,
+                    duration: Math.max(1, (dist / 72) * 1000),
+                    ease: 'Linear',
+                    onComplete: () => {
+                        actor.driver?.setIdle('up');
+                        resolve();
+                    },
+                });
+            });
+        });
+
+        await Promise.all([...allyWalks, ...standInWalks]);
+    }
+
+    /** Flank slots fanning out behind the center, four per row. */
+    private flankPositions(center: GridPosition, count: number): GridPosition[] {
+        const offsets = [-1, 1, -2, 2];
+        return Array.from({ length: count }, (_, i) => ({
+            x: center.x + offsets[i % offsets.length],
+            y: center.y + 1 + Math.floor(i / offsets.length),
+        }));
     }
 
     /**
@@ -2858,10 +2979,14 @@ export class DungeonScene extends BaseScene {
 
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
+        this.bossIntroActive = true;
         try {
             await playBossIntro(ctx);
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
+            this.bossIntroActive = false;
+            for (const standIn of this.bossStandIns) standIn.destroy();
+            this.bossStandIns = [];
             this.resyncPlayerGrid(gridFrom);
         }
 
@@ -2915,6 +3040,7 @@ export class DungeonScene extends BaseScene {
         return {
             sprite,
             shadow,
+            driver,
             destroy: () => {
                 sprite.destroy();
                 shadow.destroy();

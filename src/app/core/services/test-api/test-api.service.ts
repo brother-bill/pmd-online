@@ -20,10 +20,11 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'storage' | 'team' | 'board' | 'bank',
+    'shop' | 'tmshop' | 'storage' | 'team' | 'board' | 'bank' | 'party',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -32,6 +33,7 @@ const HUB_STATION_DIALOGS: Record<
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
+    party: { component: PartyDialogComponent },
 };
 
 /**
@@ -254,6 +256,18 @@ export class TestApiService {
 
             /** Dialog-layer input gate state — e2e asserts Phaser suppression. */
             hasOpenDialogs: () => this.dialogs.hasOpenDialogs(),
+
+            /**
+             * Warp the live player through the real engine path (same code
+             * the warp trap / warp seed uses) — e2e asserts grid+sprite sync.
+             */
+            warpPlayer: () => {
+                const engine = this.turnEngine;
+                const playerId = this.store.playerEntity()?.id;
+                if (!engine || !playerId) return false;
+                const player = engine.getEntitiesById(playerId);
+                return player ? engine.warpEntity(player) : false;
+            },
 
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),

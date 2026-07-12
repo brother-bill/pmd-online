@@ -27,7 +27,7 @@ import type {
 } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM } from '../../../shared/config/music-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -415,6 +415,7 @@ export class HubWorldScene extends BaseScene {
                 location: 'hub',
                 x: Math.round(sprite.x),
                 y: Math.round(sprite.y),
+                dir: this.player.direction,
             });
         }
         this.reconcileHubGhosts();
@@ -438,6 +439,12 @@ export class HubWorldScene extends BaseScene {
             if (existing) {
                 existing.targetX = peer.x;
                 existing.targetY = peer.y;
+                // Standing still: mirror the REAL reported facing (the lerp
+                // loop only infers direction while the ghost is moving)
+                if (!existing.walking && peer.dir && peer.dir !== existing.direction) {
+                    existing.direction = peer.dir as Direction8;
+                    existing.driver.setIdle(existing.direction);
+                }
                 // Cutscene marker (doc 13): teammates see why this player is idle
                 existing.label.setText(
                     peer.inCutscene ? `${peer.name} 🎬 in a scene…` : peer.name,
@@ -1031,28 +1038,64 @@ export class HubWorldScene extends BaseScene {
         });
     }
 
-    /** Follow a teammate's shared-seed run — same launch rules as solo. */
+    /**
+     * Follow a teammate's shared-seed run — same launch rules as solo, but
+     * every sit-out is VISIBLE (a silently stranded teammate reads as a
+     * broken party) and any open dialog is closed before the handoff (a
+     * stray dialog would gate input over the dungeon).
+     */
     private async followPartyRun(payload: {
         dungeonId: string;
         runSeed: number;
     }): Promise<void> {
+        const dungeonName =
+            payload.dungeonId === PIT_ID
+                ? PIT_NAME
+                : (getDungeonById(payload.dungeonId)?.displayName ?? payload.dungeonId);
+
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
-        if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) return;
+        if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
+            this.dialogService.closeAll();
+            await this.sayStory([
+                `Your teammate set out for ${dungeonName} — but your team is still awaiting rescue.`,
+                'You stay behind until they are safe (the pit is always open).',
+            ]);
+            return;
+        }
+
         // A parked run in the teammate's dungeon (pit included) would be
-        // clobbered by the shared-seed run's first quicksave — sit out.
+        // clobbered by the shared-seed run's first quicksave. Let the
+        // player choose: send its loot home and follow, or stay behind.
         const parked = (await this.db.listRunStates()).find(
             s => s.dungeonId === payload.dungeonId,
         );
-        if (parked) return;
-        if (payload.dungeonId === PIT_ID) {
-            this.run.startPitRun(payload.runSeed);
-            void this.changeScene();
+        if (parked) {
+            this.dialogService.closeAll();
+            const follow = await this.confirm({
+                title: `Follow into ${dungeonName}?`,
+                body:
+                    `You have a parked expedition there (B${parked.floorNumber}F). ` +
+                    'Following sends its carried items home to your bag first.',
+                confirmLabel: 'Send items home & follow',
+                cancelLabel: 'Stay behind',
+            });
+            if (!follow) return;
+            await this.mergeLootIntoBag(parked.inventory);
+            await this.db.clearRunState(parked.dungeonId);
+        }
+
+        const def = payload.dungeonId === PIT_ID ? null : getDungeonById(payload.dungeonId);
+        if (payload.dungeonId !== PIT_ID && !def) {
+            console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return;
         }
-        const def = getDungeonById(payload.dungeonId);
-        if (!def) return;
-        this.run.startRun(def, payload.runSeed);
+        this.dialogService.closeAll();
+        if (payload.dungeonId === PIT_ID) {
+            this.run.startPitRun(payload.runSeed);
+        } else {
+            this.run.startRun(def!, payload.runSeed);
+        }
         void this.changeScene();
     }
 

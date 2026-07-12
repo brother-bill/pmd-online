@@ -96,6 +96,11 @@ export class HubWorldPlayer {
             });
     }
 
+    /** Facing for presence broadcasts — ghosts mirror the real rotation. */
+    public get direction(): Direction8 {
+        return this.currentDirection;
+    }
+
     /** Cutscenes freeze player control; the sprite stays visible. */
     public inputLocked = false;
 
