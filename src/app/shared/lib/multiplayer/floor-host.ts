@@ -103,6 +103,27 @@ export class FloorHost {
                 return [this.emit({ kind: 'peerLeftRotation', roomIndex: intent.roomIndex, peerId: from })];
             }
 
+            case 'throwItem': {
+                // Same turn discipline as attacks in a locked room (doc 10 §3)
+                const peer = state.peers[from];
+                const lock = peer ? lockForRoom(state, peer.roomIndex) : undefined;
+                if (lock && lock.order.length > 0 && currentActor(lock) !== from) {
+                    return [];
+                }
+                const events = [
+                    this.emit({
+                        kind: 'peerThrew',
+                        peerId: from,
+                        direction: intent.direction,
+                        itemKey: intent.itemKey,
+                    }),
+                ];
+                if (lock && currentActor(lock) === from) {
+                    events.push(this.advanceTurn(state, lock.roomIndex, from), ...this.tickDespawns());
+                }
+                return events;
+            }
+
             case 'defeatEnemy':
                 // First kill wins (doc 10 §2): the reporter already resolved
                 // the KO in its local sim; the host just orders it so every
@@ -151,6 +172,22 @@ export class FloorHost {
         at: { x: number; y: number },
     ): FloorEvent {
         return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at });
+    }
+
+    /** The host's enemy phase resolved one enemy action — replay everywhere. */
+    enemyActed(
+        enemyId: string,
+        action: 'move' | 'attack',
+        direction: string,
+        to?: { x: number; y: number },
+        moveName?: string,
+    ): FloorEvent {
+        return this.emit({ kind: 'enemyActed', enemyId, action, direction, to, moveName });
+    }
+
+    /** Authoritative enemy HP after host-applied damage (any peer's hit). */
+    setEnemyHp(enemyId: string, hp: number): FloorEvent {
+        return this.emit({ kind: 'enemyHpSet', enemyId, hp });
     }
 
     /**

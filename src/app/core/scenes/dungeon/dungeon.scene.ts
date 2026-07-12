@@ -36,6 +36,7 @@ import {
     DungeonTurnStore,
     DungeonPathfinder,
     EnemyEntity,
+    RemotePeerEntity,
     createEntityStats,
     getBossMoveset,
     getDefaultMoveset,
@@ -68,8 +69,13 @@ import {
     BOSS_CUTSCENE_BGM,
     bgmForDungeon,
 } from '../../../shared/config/music-registry';
-import { playBossIntro, playBossOutro } from './boss-cutscene';
+import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
+import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
+import type { LugiaCutsceneContext } from './lugia-cutscene';
+import { StoryStateService } from '../../services/story/story-state.service';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -88,13 +94,17 @@ import {
 } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
+import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type {
+    StoryTextData,
+    StoryTextResult,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
@@ -153,12 +163,20 @@ export class DungeonScene extends BaseScene {
     private readonly musicService = inject(MusicService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
+    private readonly storyState = inject(StoryStateService);
+    private readonly trans = inject(TranslationService);
     /** Room my leader occupied on the last presence tick (lock join/leave). */
     private lastRoomIndex = 0xff;
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
     private fallenHinted = new Set<string>();
+    /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
+    private peerMirrors = new Map<string, RemotePeerEntity>();
+    /** Host: last enemy HP broadcast per id — onRoundCompleted diffs against it. */
+    private lastEnemyHpSync = new Map<string, number>();
+    /** Puppet: consecutive drift ticks per enemy before the resync snap. */
+    private enemyDriftStrikes = new Map<string, number>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -374,7 +392,12 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
-    private mirrorActionToParty(action: { type: string; direction?: string; moveName?: string }): void {
+    private mirrorActionToParty(action: {
+        type: string;
+        direction?: string;
+        moveName?: string;
+        itemKey?: string;
+    }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
         const locked = this.floorSync.lockedRoom() !== null;
         if (action.type === 'attack') {
@@ -385,6 +408,10 @@ export class DungeonScene extends BaseScene {
                     moveName: action.moveName ?? 'Tackle',
                 });
             }
+        } else if (action.type === 'throwItem' && action.itemKey) {
+            // Peers replay the flight from our tile (visual; damage lands
+            // via the regular enemy-damage report)
+            this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey);
         } else if (action.type === 'wait' && locked) {
             this.floorSync.submitIntent({ kind: 'wait' });
         }
@@ -408,6 +435,7 @@ export class DungeonScene extends BaseScene {
                 x: adapter.position.x,
                 y: adapter.position.y,
                 dir: adapter.direction,
+                level: adapter.stats.level,
             });
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -415,10 +443,60 @@ export class DungeonScene extends BaseScene {
             }
         }
         this.reconcileGhosts();
+        this.reconcileReplicatedEnemies();
+    }
+
+    /**
+     * Puppet drift back-stop (doc 10 §4): events missed around the floor-join
+     * window (or a skipped application) leave an enemy a step out of place
+     * forever — the reducer state is authoritative, so any mismatch that
+     * survives two consecutive ticks (~400ms, i.e. not an in-flight glide)
+     * snaps the local copy to it.
+     */
+    private reconcileReplicatedEnemies(): void {
+        if (this.floorSync.isHosting() || !this.turnEngine || !this.entityGrid) return;
+        const states = this.floorSync.enemyStates();
+        for (const [id, live] of Object.entries(states)) {
+            const enemy = this.enemies.find(e => e.id === id);
+            if (!enemy || enemy.stats.hp <= 0) {
+                this.enemyDriftStrikes.delete(id);
+                continue;
+            }
+            const posKnown = live.pos.x >= 0;
+            const posMatches =
+                !posKnown ||
+                (enemy.position.x === live.pos.x && enemy.position.y === live.pos.y);
+            const dirMatches = !live.dir || enemy.direction === live.dir;
+            if (posMatches && dirMatches) {
+                this.enemyDriftStrikes.delete(id);
+                if (live.hp >= 0 && enemy.stats.hp !== live.hp) {
+                    enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
+                }
+                continue;
+            }
+            const strikes = (this.enemyDriftStrikes.get(id) ?? 0) + 1;
+            if (strikes < 2) {
+                this.enemyDriftStrikes.set(id, strikes);
+                continue;
+            }
+            this.enemyDriftStrikes.delete(id);
+            if (posMatches) {
+                // Facing-only drift: snap the pose in place
+                enemy.warpTo({ ...enemy.position }, live.dir as Direction8);
+            } else {
+                const occupant = this.entityGrid.getAt(live.pos);
+                if (occupant && occupant.id !== id) continue; // retry next tick
+                this.entityGrid.moveEntity(enemy, { ...enemy.position }, { ...live.pos });
+                enemy.warpTo({ ...live.pos }, live.dir as Direction8);
+            }
+            if (live.hp >= 0) enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
+        }
     }
 
     /** Position/room reporting + host lock detection, once per tick. */
     private syncFloorProtocol(pos: GridPosition): void {
+        // Heal the two-hosts join race before anything relies on isHosting()
+        this.floorSync.reevaluateHost();
         // Shared-state position (host echoes it as an ordered event)
         if (pos.x !== this.lastReportedPos.x || pos.y !== this.lastReportedPos.y) {
             this.lastReportedPos = { ...pos };
@@ -550,6 +628,48 @@ export class DungeonScene extends BaseScene {
             this.ghostsLoading.add(peer.peerId);
             void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y);
         }
+
+        this.reconcilePeerMirrors(onFloor, present);
+    }
+
+    /**
+     * Teammate grid mirrors (doc 10 §2): sprite-less entities at each peer's
+     * tile so enemy AI can target them and pathing treats them as solid.
+     * Downed peers (hp<=0) drop off the grid — enemies ignore them and the
+     * reviver can step onto their tile.
+     */
+    private reconcilePeerMirrors(
+        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number }[],
+        present: Set<string>,
+    ): void {
+        if (!this.entityGrid) return;
+        for (const [peerId, mirror] of this.peerMirrors) {
+            const peer = onFloor.find(p => p.peerId === peerId);
+            if (!present.has(peerId) || (peer && peer.hp <= 0)) {
+                this.entityGrid.remove(mirror);
+                this.peerMirrors.delete(peerId);
+            }
+        }
+        for (const peer of onFloor) {
+            if (peer.hp <= 0) continue;
+            const to = { x: peer.x, y: peer.y };
+            let mirror = this.peerMirrors.get(peer.peerId);
+            if (!mirror) {
+                // Never displace whoever holds the tile — retry next tick
+                if (this.entityGrid.getAt(to)) continue;
+                mirror = new RemotePeerEntity(peer.peerId, peer.species, peer.level ?? 5, to);
+                this.entityGrid.add(mirror);
+                this.peerMirrors.set(peer.peerId, mirror);
+            } else if (mirror.position.x !== to.x || mirror.position.y !== to.y) {
+                const occupant = this.entityGrid.getAt(to);
+                if (!occupant || occupant === mirror) {
+                    this.entityGrid.moveEntity(mirror, { ...mirror.position }, to);
+                }
+            }
+            mirror.stats.hp = peer.hp;
+            mirror.stats.maxHp = Math.max(1, peer.maxHp);
+            if (peer.dir) mirror.direction = peer.dir as Direction8;
+        }
     }
 
     /**
@@ -642,6 +762,10 @@ export class DungeonScene extends BaseScene {
         }
         this.ghostSprites.clear();
         this.ghostsLoading.clear();
+        for (const mirror of this.peerMirrors.values()) {
+            this.entityGrid?.remove(mirror);
+        }
+        this.peerMirrors.clear();
     }
 
     private async initTurnSystem(
@@ -1013,6 +1137,48 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
             this.floorSync.onEnemyReinforced = spawn =>
                 void this.spawnReplicatedReinforcement(spawn);
+            // Host-authoritative enemy replication (doc 10 §2 upgrade): only
+            // the host runs enemy AI; everyone else replays its ordered
+            // actions, so positions/facing/moves match on every screen.
+            // Callbacks (not booleans) so a mid-floor host migration flips
+            // the roles live.
+            this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
+            this.turnEngine.onEnemyActed = (enemy, action) => {
+                if (!this.floorSync.isHosting()) return;
+                if (action.type === 'move' && action.targetPosition) {
+                    this.floorSync.hostAnnounceEnemyAction(
+                        enemy.id,
+                        'move',
+                        action.direction ?? enemy.direction,
+                        { ...action.targetPosition },
+                    );
+                } else if (action.type === 'attack') {
+                    this.floorSync.hostAnnounceEnemyAction(
+                        enemy.id,
+                        'attack',
+                        action.direction ?? enemy.direction,
+                        undefined,
+                        action.moveName,
+                    );
+                }
+            };
+            this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
+            this.floorSync.onEnemyActed = act => void this.applyReplicatedEnemyAction(act);
+            this.floorSync.onEnemyHpSet = (enemyId, hp) => {
+                this.lastEnemyHpSync.set(enemyId, hp);
+                this.turnEngine?.setReplicatedEnemyHp(enemyId, hp);
+            };
+            this.floorSync.onEnemyDamageIntent = (enemyId, damage) => {
+                if (!this.floorSync.isHosting() || !this.turnEngine) return;
+                const enemy = this.enemies.find(e => e.id === enemyId);
+                if (!enemy || enemy.stats.hp <= 0) return;
+                enemy.stats.hp = Math.max(0, enemy.stats.hp - damage);
+                this.lastEnemyHpSync.set(enemyId, enemy.stats.hp);
+                this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp);
+            };
+            this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
+            this.lastEnemyHpSync.clear();
+            this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) => {
                 const floor = this.dungeonTurnStore.floorNumber();
@@ -1127,15 +1293,51 @@ export class DungeonScene extends BaseScene {
      * Throw visual (doc 06 §3.6): the item sprite arcs (or darts, for
      * piercing spikes) from the thrower to the landing tile.
      */
-    private playThrowTween(data: {
-        itemKey: string;
-        from: { x: number; y: number };
-        to: { x: number; y: number };
-        pierce: boolean;
-    }): void {
+    /**
+     * Floating damage number (doc 07 UX): "-X" pops above the hit entity's
+     * head, drifts upward and fades out over ~1s — the chat log keeps the
+     * exact record, this is the at-a-glance read.
+     */
+    private showDamageNumber(entityId: string, damage: number): void {
+        if (damage <= 0 || !this.turnEngine) return;
+        const entity = this.turnEngine.getEntitiesById(entityId);
+        if (!entity) return;
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const x = (entity.position.x + 0.5) * tile + Phaser.Math.Between(-3, 3);
+        const y = entity.position.y * tile - 2;
+        // Red when our side is hurt, white for enemies taking hits
+        const friendly = entity.isPlayer || entity.isAlly;
+        const label = addCrispText(this, x, y, `-${damage}`, {
+            fontSize: '7px',
+            color: friendly ? '#ff6b6b' : '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 2,
+        })
+            .setOrigin(0.5, 1)
+            .setDepth(10_001);
+        this.tweens.add({
+            targets: label,
+            y: y - 14,
+            alpha: { from: 1, to: 0 },
+            duration: 1000,
+            ease: 'Cubic.Out',
+            onComplete: () => label.destroy(),
+        });
+    }
+
+    private playThrowTween(
+        data: {
+            itemKey: string;
+            from: { x: number; y: number };
+            to: { x: number; y: number };
+            pierce: boolean;
+        },
+        opts: { whirl?: boolean } = {},
+    ): void {
         // PMD throw flourish: the thrower whirls through the four facings
         // and lands back on the original one as the item leaves the hand
-        if (this.player && this.playerAdapter) {
+        // (local throws only — replicated peer throws skip it)
+        if (opts.whirl !== false && this.player && this.playerAdapter) {
             const facing = this.playerAdapter.direction ?? 'down';
             const whirl: Direction8[] = ['left', 'up', 'right', 'down'];
             whirl.forEach((dir, i) =>
@@ -1526,6 +1728,22 @@ export class DungeonScene extends BaseScene {
         });
 
         // Mission objective events (doc 05 §1)
+        // MP non-host damage sync (doc 10 §2): on a puppet client every local
+        // enemy-damage event is player-originated (attacks, throws — enemy
+        // AI, status and weather ticks are host-side), so report it all for
+        // the host to apply to the authoritative copy.
+        EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
+            this.showDamageNumber(data.entityId, data.damage);
+            if (
+                this.session.isActive() &&
+                !this.floorSync.isHosting() &&
+                data.damage > 0 &&
+                (data.entityId.startsWith('enemy-') || data.entityId.startsWith('boss-'))
+            ) {
+                this.floorSync.reportEnemyDamage(data.entityId, data.damage);
+            }
+        });
+
         EventBus.on(AppEvents.ENTITY_DEFEATED, data => {
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
@@ -1916,6 +2134,11 @@ export class DungeonScene extends BaseScene {
     private async spawnPartyAllies(freshEntry: boolean): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         this.allyRoster.clear();
+        // Party runs are leader-only (doc 10 §1): each player brings just
+        // their leader; personal partners/recruits stay home. Also the
+        // precondition for host-authoritative enemy sync — local-only ally
+        // entities would diverge every client's simulation.
+        if (this.session.isActive() && this.session.peers().length > 0) return;
         let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
         if (this.run.isPit()) {
             // Everyone descends as a level-5 copy (pit-config); the real
@@ -2059,6 +2282,85 @@ export class DungeonScene extends BaseScene {
         engine.removeEntity(enemy);
         this.enemies = engine.getAllEnemies() as EnemyEntity[];
         this.dungeonTurnStore.addMessage(`A teammate defeated ${enemy.speciesName}!`);
+    }
+
+    /**
+     * A teammate threw an item — replay the flight from their tile with the
+     * same wall/arc rules (visual only: the thrower's client owns the damage
+     * and reports it through the enemy-damage intent).
+     */
+    private renderPeerThrow(t: { peerId: string; direction: string; itemKey: string }): void {
+        const engine = this.turnEngine;
+        const peer = this.session
+            .peersOnFloor(this.dungeonTurnStore.floorNumber())
+            .find(p => p.peerId === t.peerId);
+        if (!engine || !peer) return;
+        const offsets: Record<string, { x: number; y: number }> = {
+            up: { x: 0, y: -1 },
+            'up-right': { x: 1, y: -1 },
+            right: { x: 1, y: 0 },
+            'down-right': { x: 1, y: 1 },
+            down: { x: 0, y: 1 },
+            'down-left': { x: -1, y: 1 },
+            left: { x: -1, y: 0 },
+            'up-left': { x: -1, y: -1 },
+        };
+        const offset = offsets[t.direction] ?? offsets['down'];
+        const def = getItemDef(t.itemKey);
+        const pierce = def?.throwable?.pierce ?? false;
+        const arc = def?.throwable?.arc ?? false;
+        const range = def?.throwable?.range ?? 10;
+        const from = { x: peer.x, y: peer.y };
+        let landing = { ...from };
+        for (let i = 1; i <= range; i++) {
+            const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
+            if (!engine.isWalkable(pos)) {
+                if (!arc) break;
+                continue;
+            }
+            landing = pos;
+            const target = engine.getEntityAt(pos);
+            if (target && target.id !== `peer-${t.peerId}` && !pierce) break;
+        }
+        this.playThrowTween(
+            { itemKey: t.itemKey, from, to: landing, pierce },
+            { whirl: false },
+        );
+        // Face the thrower's ghost the way they threw
+        const ghost = this.ghostSprites.get(t.peerId);
+        if (ghost && !ghost.walking) {
+            ghost.direction = t.direction as Direction8;
+            ghost.driver.setIdle(ghost.direction);
+        }
+    }
+
+    /** Puppet client: replay one host-ordered enemy action (doc 10 §2). */
+    private async applyReplicatedEnemyAction(act: {
+        enemyId: string;
+        action: 'move' | 'attack';
+        direction: string;
+        to?: { x: number; y: number };
+        moveName?: string;
+    }): Promise<void> {
+        const engine = this.turnEngine;
+        if (!engine || this.floorSync.isHosting()) return;
+        const dir = (act.direction || 'down') as Direction8;
+        if (act.action === 'move' && act.to) {
+            await engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
+        } else if (act.action === 'attack') {
+            await engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName);
+        }
+    }
+
+    /** Host: broadcast authoritative HP for every enemy that changed this round. */
+    private broadcastEnemyHpDiffs(): void {
+        if (!this.session.isActive() || !this.floorSync.isHosting()) return;
+        for (const enemy of this.enemies) {
+            if (this.lastEnemyHpSync.get(enemy.id) !== enemy.stats.hp) {
+                this.lastEnemyHpSync.set(enemy.id, enemy.stats.hp);
+                this.floorSync.hostSetEnemyHp(enemy.id, enemy.stats.hp);
+            }
+        }
     }
 
     /** The host spawned a reinforcement — replicate the exact enemy (doc 10 §2). */
@@ -2831,7 +3133,7 @@ export class DungeonScene extends BaseScene {
     // ─── Cinematic boss interaction (doc 03 §1, full variant) ───
 
     /** Shared context handed to the boss cutscene script. */
-    private buildBossCutsceneCtx(): BossCutsceneContext | null {
+    private async buildBossCutsceneCtx(): Promise<BossCutsceneContext | null> {
         const def = this.run.dungeon();
         const arena = this.bossArena;
         const player = this.player;
@@ -2853,12 +3155,17 @@ export class DungeonScene extends BaseScene {
             player,
             playerDexNo: this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1),
             boss: { species: def.boss.species, dexNo: def.boss.dexNo },
+            dungeonId: def.id,
+            script: await this.buildDungeonStoryScript(),
             say: async lines => {
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                     StoryTextDialogComponent,
                     { data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP },
                 );
-                await firstValueFrom(ref.closed);
+                const picks = (await firstValueFrom(ref.closed)) as unknown as
+                    | StoryTextResult
+                    | undefined;
+                return picks ?? {};
             },
             spawnLoneBoss: pos => this.spawnCutsceneActor(def.boss.species, pos),
             placeGoldenChest: pos => this.placeGoldenChest(pos),
@@ -2866,6 +3173,71 @@ export class DungeonScene extends BaseScene {
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,
+        };
+    }
+
+    /**
+     * Keyed say-pipeline for dungeon cutscenes. Boss templates only need
+     * the hero speaker, so a save without a recorded Partner degrades to
+     * the leader standing in for both cast slots (doc 13 §13 rule 4:
+     * template dialog is party-agnostic anyway).
+     */
+    private async buildDungeonStoryScript(): Promise<StoryScript> {
+        const cast = await this.storyState.cast();
+        if (cast) return new StoryScript(this.trans, cast);
+        const dexNo = this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1);
+        const stand = {
+            rosterId: this.leaderEntry?.id ?? 'leader',
+            species: this.leaderEntry?.species ?? 'Pokémon',
+            dexNo,
+            name: this.leaderEntry?.species ?? 'You',
+        };
+        return new StoryScript(this.trans, { hero: stand, partner: stand });
+    }
+
+    // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───
+
+    private graypatchOverlay?: Phaser.GameObjects.Rectangle;
+
+    /** Whole-arena desaturation stand-in: a gray wash the heal lerps away. */
+    private setGraypatch(on: boolean): void {
+        if (!on) {
+            this.graypatchOverlay?.destroy();
+            this.graypatchOverlay = undefined;
+            return;
+        }
+        if (this.graypatchOverlay) return;
+        const camera = this.cameras.main;
+        this.graypatchOverlay = this.add
+            .rectangle(camera.width / 2, camera.height / 2, camera.width * 2, camera.height * 2, 0x9aa0a8)
+            .setScrollFactor(0)
+            .setDepth(8990)
+            .setAlpha(0.4);
+    }
+
+    private healGraypatch(ms: number): Promise<void> {
+        const overlay = this.graypatchOverlay;
+        if (!overlay) return Promise.resolve();
+        return new Promise(resolve => {
+            this.tweens.add({
+                targets: overlay,
+                alpha: 0,
+                duration: ms,
+                onComplete: () => {
+                    this.setGraypatch(false);
+                    resolve();
+                },
+            });
+        });
+    }
+
+    /** Lugia's bespoke finale needs the scene + graypatch on top of the ctx. */
+    private lugiaCtx(ctx: BossCutsceneContext): LugiaCutsceneContext {
+        return {
+            ...ctx,
+            scene: this,
+            setGraypatch: on => this.setGraypatch(on),
+            healGraypatch: ms => this.healGraypatch(ms),
         };
     }
 
@@ -2963,7 +3335,7 @@ export class DungeonScene extends BaseScene {
         enemyPool: PokemonConfig[],
         spawnOptions?: SpawnOptions,
     ): Promise<void> {
-        const ctx = this.buildBossCutsceneCtx();
+        const ctx = await this.buildBossCutsceneCtx();
         if (!ctx || !this.turnEngine) {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
             this.enemies = await this.spawnBosses();
@@ -2974,13 +3346,23 @@ export class DungeonScene extends BaseScene {
 
         // Warm both speakers' portraits (all emotions) so dialogue portrait
         // swaps never flash while an image loads/decodes mid-cutscene
-        await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
+        await this.preloadCutscenePortraits([
+            ctx.playerDexNo,
+            ctx.boss.dexNo,
+            ctx.script.cast.partner.dexNo,
+        ]);
 
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.bossIntroActive = true;
         try {
-            await playBossIntro(ctx);
+            // A1-9 (doc 15): Surrounded Sea plays the bespoke grieving-Keeper
+            // finale; every other guardian runs the shared template
+            if (ctx.dungeonId === 'surrounded-sea') {
+                await playLugiaIntro(this.lugiaCtx(ctx));
+            } else {
+                await playBossIntro(ctx);
+            }
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.bossIntroActive = false;
@@ -2998,18 +3380,48 @@ export class DungeonScene extends BaseScene {
 
     /** Post-victory cutscene, run inside the engine's annihilation hook. */
     private async runBossOutroCinematic(): Promise<void> {
-        const ctx = this.buildBossCutsceneCtx();
+        const ctx = await this.buildBossCutsceneCtx();
         if (!ctx) return;
-        await this.preloadCutscenePortraits([ctx.playerDexNo, ctx.boss.dexNo]);
+        await this.preloadCutscenePortraits([
+            ctx.playerDexNo,
+            ctx.boss.dexNo,
+            ctx.script.cast.partner.dexNo,
+        ]);
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
-            await playBossOutro(ctx);
+            if (ctx.dungeonId === 'surrounded-sea') {
+                await playLugiaOutro(this.lugiaCtx(ctx));
+            } else {
+                const picks = await playBossOutro(ctx);
+                const savings = picks[BIDOOF_SAVINGS_CHOICE_ID];
+                if (savings) {
+                    await this.storyState.setChoice(BIDOOF_SAVINGS_CHOICE_ID, savings);
+                }
+            }
+            await this.recordBossStoryBeats(ctx.dungeonId);
         } catch (error) {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.resyncPlayerGrid(gridFrom);
+        }
+    }
+
+    /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
+    private async recordBossStoryBeats(dungeonId: string): Promise<void> {
+        switch (dungeonId) {
+            case 'tiny-woods':
+                await this.storyState.markBeat('act1.bidoof');
+                return;
+            case 'western-cave':
+                // Uxie reads this at 23–25: "So the proud one told you that much."
+                await this.storyState.markBeat('act1.mewtwo');
+                return;
+            case 'surrounded-sea':
+                await this.storyState.markBeat('act1.lugia');
+                await this.storyState.markBeat('act1.complete');
+                return;
         }
     }
 
@@ -3103,6 +3515,7 @@ export class DungeonScene extends BaseScene {
     protected override onShutdown(): void {
         this.bossIntroDone = false;
         this.bossCarry = null;
+        this.setGraypatch(false);
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();

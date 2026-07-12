@@ -88,6 +88,22 @@ export class EnemyEntity implements DungeonEntity {
         }
     }
 
+    /**
+     * Instant teleport — MP drift resync (doc 10 §4) and warp replication:
+     * grid position and sprite must land together (warpTo pattern).
+     */
+    warpTo(pos: GridPosition, direction?: Direction8): void {
+        this.position = { x: pos.x, y: pos.y };
+        if (direction) this.direction = direction;
+        const worldX = (pos.x + 0.5) * TILE_SIZE;
+        const worldY = (pos.y + 0.5) * TILE_SIZE;
+        this.scene.tweens.killTweensOf(this.sprite);
+        this.scene.tweens.killTweensOf(this.shadow);
+        this.sprite.setPosition(worldX, worldY);
+        this.shadow.setPosition(worldX, worldY);
+        this.animationDriver.setIdle(this.direction);
+    }
+
     private async executeMove(action: EntityAction, engine: TurnEngineContext): Promise<void> {
         if (!action.targetPosition || !action.direction) return;
 

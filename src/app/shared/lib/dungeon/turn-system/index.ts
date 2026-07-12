@@ -17,6 +17,7 @@ export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from
 export { EntityGrid } from './entity-grid';
 export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';
+export { RemotePeerEntity } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
 export { EnemySpawner } from './enemy-spawner';
 export type { SpawnOptions } from './enemy-spawner';

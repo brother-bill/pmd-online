@@ -64,6 +64,20 @@ export class FloorSyncService {
         level: number;
         at: GridPos;
     }) => void;
+    /** Host-ordered enemy turn (doc 10 §2 upgrade) — non-hosts replay it. */
+    onEnemyActed?: (act: {
+        enemyId: string;
+        action: 'move' | 'attack';
+        direction: string;
+        to?: GridPos;
+        moveName?: string;
+    }) => void;
+    /** Authoritative enemy HP from the host — non-hosts clamp their copy. */
+    onEnemyHpSet?: (enemyId: string, hp: number) => void;
+    /** Host only: a peer's hit landed — apply to the authoritative enemy copy. */
+    onEnemyDamageIntent?: (enemyId: string, damage: number, fromPeerId: string) => void;
+    /** A teammate threw an item — replay the flight from their tile (visual). */
+    onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
 
     hasLockInRoom(roomIndex: number): boolean {
         return !!this.state && !!lockForRoom(this.state, roomIndex);
@@ -76,6 +90,11 @@ export class FloorSyncService {
 
     isHosting(): boolean {
         return this.host !== null;
+    }
+
+    /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
+    enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
+        return this.state?.enemies ?? {};
     }
 
     /** Begin syncing a floor (call on every floor build in a party run). */
@@ -160,6 +179,16 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'defeatEnemy', enemyId });
     }
 
+    /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
+    reportEnemyDamage(enemyId: string, damage: number): void {
+        this.submitIntent({ kind: 'damageEnemy', enemyId, damage });
+    }
+
+    /** We threw an item — peers replay the flight from our tile. */
+    reportThrow(direction: string, itemKey: string): void {
+        this.submitIntent({ kind: 'throwItem', direction, itemKey });
+    }
+
     // ─── host duties ───
 
     /** The host's local sim detected a combat lock (enemy aggro in a room). */
@@ -185,6 +214,24 @@ export class FloorSyncService {
         this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at)]);
     }
 
+    /** The host's enemy phase resolved one action — replicate it everywhere. */
+    hostAnnounceEnemyAction(
+        enemyId: string,
+        action: 'move' | 'attack',
+        direction: string,
+        to?: GridPos,
+        moveName?: string,
+    ): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.enemyActed(enemyId, action, direction, to, moveName)]);
+    }
+
+    /** Authoritative enemy HP after the host applied damage. */
+    hostSetEnemyHp(enemyId: string, hp: number): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.setEnemyHp(enemyId, hp)]);
+    }
+
     // ─── internals ───
 
     private electFloorHost(floor: number): string {
@@ -197,6 +244,13 @@ export class FloorSyncService {
 
     private handleIntent(from: string, intent: FloorIntent): void {
         if (!this.host || !this.state) return;
+        // Peer damage needs the host's live engine copy (HP isn't in the
+        // pure shared state) — the scene applies it, then broadcasts the
+        // authoritative HP via hostSetEnemyHp
+        if (intent.kind === 'damageEnemy') {
+            this.onEnemyDamageIntent?.(intent.enemyId, intent.damage, from);
+            return;
+        }
         // Make sure the peer exists in shared state before validating moves
         if (intent.kind === 'move' && !this.state.peers[from]) {
             this.state = upsertPeer(this.state, from, intent.to);
@@ -267,6 +321,27 @@ export class FloorSyncService {
                 at: event.body.at,
             });
         }
+        // Host-authoritative enemy replication: the host already executed
+        // these in its own engine — only puppet clients replay them
+        if (event.body.kind === 'enemyActed' && !this.host) {
+            this.onEnemyActed?.({
+                enemyId: event.body.enemyId,
+                action: event.body.action,
+                direction: event.body.direction,
+                to: event.body.to,
+                moveName: event.body.moveName,
+            });
+        }
+        if (event.body.kind === 'enemyHpSet' && !this.host) {
+            this.onEnemyHpSet?.(event.body.enemyId, event.body.hp);
+        }
+        if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
+            this.onPeerThrew?.({
+                peerId: event.body.peerId,
+                direction: event.body.direction,
+                itemKey: event.body.itemKey,
+            });
+        }
 
         if (
             event.body.kind === 'peerLeftFloor' &&
@@ -280,6 +355,27 @@ export class FloorSyncService {
 
         if (this.host && event.body.kind === 'combatTurnAdvanced') {
             this.armTurnTimer(event.body.roomIndex);
+        }
+    }
+
+    /**
+     * Join-race repair (doc 10 §4): two peers can briefly both elect
+     * themselves host — each entered the floor before the other's presence
+     * carried the new floor number. The scene calls this every presence
+     * tick; the peer that is no longer the rightful host demotes itself and
+     * resyncs from the winner's authoritative stream.
+     */
+    reevaluateHost(): void {
+        if (!this.state) return;
+        const rightful = this.electFloorHost(this.state.floor);
+        if (this.host && rightful !== this.session.selfId) {
+            this.host = null;
+            this.state = { ...this.state, hostId: rightful };
+            this.session.requestSnapshot(this.state.floor);
+        } else if (!this.host && rightful === this.session.selfId) {
+            // The interloper demoted (or everyone else left) without a
+            // hostChanged event — claim the floor from the last seq
+            this.migrateHostIfNeeded();
         }
     }
 

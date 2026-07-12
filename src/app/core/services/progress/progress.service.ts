@@ -41,4 +41,11 @@ export class ProgressService {
         this._highestUnlockedIndex.set(updated.highestUnlockedIndex);
         this._clearedIds.set(new Set(updated.clearedIds));
     }
+
+    /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
+    async reset(): Promise<void> {
+        const fresh = await this.db.resetProgress();
+        this._highestUnlockedIndex.set(fresh.highestUnlockedIndex);
+        this._clearedIds.set(new Set(fresh.clearedIds));
+    }
 }

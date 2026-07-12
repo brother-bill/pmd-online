@@ -29,6 +29,8 @@ export interface PeerPresence {
     dir?: string;
     /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
     inCutscene?: number;
+    /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
+    level?: number;
     lastSeen: number;
 }
 
@@ -46,6 +48,8 @@ interface PresencePayload {
     /** 8-way facing (Direction8) so ghosts mirror the real player's rotation. */
     dir: string;
     inCutscene: number;
+    /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
+    level: number;
 }
 
 interface RunStartPayload {
@@ -92,6 +96,7 @@ export class PartySessionService {
         y: 0,
         dir: 'down',
         inCutscene: 0,
+        level: 1,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -119,6 +124,8 @@ export class PartySessionService {
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /** A party member flourished a move in the hub — animate their ghost. */
+    onEmote?: (moveName: string, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -126,6 +133,7 @@ export class PartySessionService {
     private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
+    private sendEmoteAction?: (payload: { move: string }) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -175,6 +183,13 @@ export class PartySessionService {
         stairsReady.onMessage = (payload, context) =>
             this.onStairsReady?.(payload, context.peerId);
 
+        // Hub move flourish (doc 08): cosmetic, fire-and-forget
+        const emote = this.room.makeAction<{ [key: string]: string; move: string }>('emote');
+        this.sendEmoteAction = payload => void emote.send(payload);
+        emote.onMessage = (payload, context) => {
+            this.onEmote?.(payload.move, context.peerId);
+        };
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -216,6 +231,7 @@ export class PartySessionService {
         this.sendStairsReadyAction = undefined;
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
+        this.sendEmoteAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -242,7 +258,7 @@ export class PartySessionService {
         patch: Partial<
             Pick<
                 PresencePayload,
-                'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'dir' | 'inCutscene'
+                'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'dir' | 'inCutscene' | 'level'
             >
         >,
     ): void {
@@ -262,6 +278,11 @@ export class PartySessionService {
     /** Peer → everyone: I reached the stairs too — count me ready. */
     signalStairsReady(floor: number): void {
         this.sendStairsReadyAction?.({ floor });
+    }
+
+    /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
+    sendEmote(moveName: string): void {
+        this.sendEmoteAction?.({ move: moveName });
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */

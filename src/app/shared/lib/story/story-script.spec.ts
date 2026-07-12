@@ -1,0 +1,82 @@
+import { StoryScript } from './story-script';
+import type { StoryScriptCast, StoryTranslator } from './story-script';
+
+/** ngx-translate semantics: missing keys resolve to the key itself. */
+function translator(table: Record<string, string>): StoryTranslator {
+    return {
+        instant(key: string, params?: object) {
+            const raw = table[key];
+            if (raw === undefined) return key;
+            return raw.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+                String((params as Record<string, unknown>)?.[name] ?? `{{${name}}}`),
+            );
+        },
+    };
+}
+
+const cast: StoryScriptCast = {
+    hero: { rosterId: 'h1', species: 'Charmander', dexNo: 4, name: 'Charmander' },
+    partner: { rosterId: 'p1', species: 'Pikachu', dexNo: 25, name: 'Pikachu' },
+};
+
+describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
+    it('resolves keys with {{player}}/{{partner}} injected', () => {
+        const script = new StoryScript(
+            translator({ 'story.x.1': 'Hi {{player}}, I am {{partner}}!' }),
+            cast,
+        );
+        expect(script.partner('story.x.1').text).toBe('Hi Charmander, I am Pikachu!');
+    });
+
+    it('renders a missing key AS the key so authors see the gap', () => {
+        const script = new StoryScript(translator({}), cast);
+        expect(script.hero('story.missing.9').text).toBe('story.missing.9');
+    });
+
+    it('partner lines prefer the species cute-variant sibling (doc 13 §13)', () => {
+        const script = new StoryScript(
+            translator({
+                'story.x.1': 'base line',
+                'story.x.1.species_pikachu': 'pika-specific line',
+            }),
+            cast,
+        );
+        expect(script.partner('story.x.1').text).toBe('pika-specific line');
+        // …and falls back to the base key for other species
+        const other = new StoryScript(
+            translator({ 'story.x.1': 'base line' }),
+            cast,
+        );
+        expect(other.partner('story.x.1').text).toBe('base line');
+    });
+
+    it('speakers carry portrait dexNo, name, and emotion (direction stays in code)', () => {
+        const script = new StoryScript(translator({ 'story.x.1': 'grr' }), cast);
+        const boss = script.as({ species: 'Lugia', dexNo: 249, name: 'Lugia' });
+        expect(boss('story.x.1', 'Angry').speaker).toEqual({
+            dexNo: 249,
+            name: 'Lugia',
+            emotion: 'Angry',
+        });
+    });
+
+    it('choices pull option labels from the -opt sibling subtree (doc 14 §4)', () => {
+        const script = new StoryScript(
+            translator({
+                'story.x.q': 'What do you remember?',
+                'story.x.q-opt.name': 'My name.',
+                'story.x.q-opt.nothing': 'Nothing.',
+            }),
+            cast,
+        );
+        const line = script.choice('tone-1', 'story.x.q', ['name', 'nothing'], cast.partner);
+        expect(line.text).toBe('What do you remember?');
+        expect(line.choice).toEqual({
+            id: 'tone-1',
+            options: [
+                { key: 'name', label: 'My name.' },
+                { key: 'nothing', label: 'Nothing.' },
+            ],
+        });
+    });
+});

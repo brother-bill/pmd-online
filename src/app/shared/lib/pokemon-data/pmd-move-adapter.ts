@@ -194,5 +194,19 @@ function createTackleFallback(moveName: string): PMDMove {
     };
 }
 
+/**
+ * Human-readable move info (doc 08 Info panels): PMD-adapted numbers plus
+ * the mainline short description for the effect.
+ */
+export function describeMove(moveName: string, genNum = 9): string {
+    const m = getPMDMove(moveName, genNum);
+    const stats =
+        m.category === 'Status'
+            ? `${m.type} · Status`
+            : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
+    const shortDesc = gens.get(genNum).moves.get(moveName)?.shortDesc;
+    return [`${stats} · range: ${m.range}`, shortDesc].filter(Boolean).join(' — ');
+}
+
 /** Re-export the Generations instance for use elsewhere */
 export { gens as pmdGenerations };

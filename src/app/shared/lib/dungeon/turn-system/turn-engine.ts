@@ -118,6 +118,21 @@ export class TurnEngine implements TurnEngineContext {
     externalTurnGate?: () => boolean;
     /** Fires after the player's action resolves — MP mirrors it as an intent. */
     onPlayerActionCommitted?: (action: EntityAction) => void;
+    /**
+     * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
+     * local enemy phase (AI, movement, attacks, status ticks) is skipped and
+     * host-ordered enemyActed/enemyHpSet events are replayed instead. A
+     * callback, not a boolean, so host migration flips behavior live.
+     */
+    puppetEnemyPhase?: () => boolean;
+    /** MP host: one enemy action resolved locally — replicate it to the party. */
+    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction) => void;
+    /** Fires at the end of every full round — the MP host diffs enemy HP here. */
+    onRoundCompleted?: () => void;
+
+    private isPuppet(): boolean {
+        return this.puppetEnemyPhase?.() === true;
+    }
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
     onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
 
@@ -398,9 +413,11 @@ export class TurnEngine implements TurnEngineContext {
             // Ally phase
             this.store.setPhase('ally');
             // Fallen allies leave the field first — covers death paths that
-            // bypass handleDefeatedEntities (status ticks, traps)
+            // bypass handleDefeatedEntities (status ticks, traps).
+            // Remote-peer mirrors are exempt: their owner client resolves
+            // faints; a 0-HP mirror is a downed teammate awaiting revive.
             for (const ally of this.entityGrid.getAllAllies()) {
-                if (ally.stats.hp <= 0) {
+                if (ally.stats.hp <= 0 && !ally.isRemotePeer) {
                     this.addMessage(`${ally.speciesName} fainted!`);
                     if (ally.playFaint) await ally.playFaint();
                     this.removeEntity(ally);
@@ -409,6 +426,7 @@ export class TurnEngine implements TurnEngineContext {
             const allies = this.entityGrid.getAllAllies();
             for (const ally of allies) {
                 if (!this.running) break;
+                if (ally.isRemotePeer) continue; // mirrors don't take turns
                 await this.processEntity(ally);
             }
 
@@ -430,6 +448,13 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
 
+            if (this.isPuppet()) {
+                // MP non-host: enemies are replayed from host events — only
+                // the player's own pending move animation runs here
+                if (playerAction.type === 'move') {
+                    await this.playerAdapter.executeAction(playerAction, this);
+                }
+            } else {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
             const turnNum = this.store.turnNumber();
             const activeEnemies = enemies.filter(e => {
@@ -451,6 +476,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (action.type === 'move' && action.targetPosition) {
                     this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                     this.applyTerrainHazard(enemy, action.targetPosition);
+                    this.onEnemyActed?.(enemy, action);
                 }
             }
 
@@ -473,6 +499,7 @@ export class TurnEngine implements TurnEngineContext {
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
 
+                this.onEnemyActed?.(enemy, action);
                 // Start attack animation, resolve combat at hitFrame
                 const animDone = enemy.executeAction(action, this);
                 const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
@@ -501,6 +528,7 @@ export class TurnEngine implements TurnEngineContext {
                     if (!cascaded) break;
                 }
             }
+            }
 
             // Ensure all living enemies return to idle at end of enemy phase
             for (const enemy of enemies) {
@@ -516,6 +544,7 @@ export class TurnEngine implements TurnEngineContext {
             // World phase
             this.store.setPhase('world');
             await this.processWorldPhase();
+            this.onRoundCompleted?.();
             this.store.advanceTurn();
 
             await this.yieldFrame();
@@ -665,16 +694,20 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        for (const enemy of [...this.enemies]) {
-            if (enemy.stats.hp <= 0) continue;
-            const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m));
-            if (enemyTick.damage > 0) {
-                enemy.stats.hp -= enemyTick.damage;
-                if (enemy.stats.hp <= 0) {
-                    enemy.stats.hp = 0;
-                    this.addMessage(`${enemy.speciesName} fainted!`);
-                    if (enemy.playFaint) await enemy.playFaint();
-                    this.removeEntity(enemy);
+        // Puppets don't tick enemy statuses — enemy HP is host-authoritative
+        // (enemyHpSet) and a local DoT tick would drift it between clamps
+        if (!this.isPuppet()) {
+            for (const enemy of [...this.enemies]) {
+                if (enemy.stats.hp <= 0) continue;
+                const enemyTick = this.statusEngine.tick(enemy, m => this.addMessage(m));
+                if (enemyTick.damage > 0) {
+                    enemy.stats.hp -= enemyTick.damage;
+                    if (enemy.stats.hp <= 0) {
+                        enemy.stats.hp = 0;
+                        this.addMessage(`${enemy.speciesName} fainted!`);
+                        if (enemy.playFaint) await enemy.playFaint();
+                        this.removeEntity(enemy);
+                    }
                 }
             }
         }
@@ -705,14 +738,17 @@ export class TurnEngine implements TurnEngineContext {
                 });
             }
 
-            for (const enemy of this.enemies) {
-                if (!isImmune(enemy) && enemy.stats.hp > 0) {
-                    enemy.stats.hp -= 1;
-                    if (enemy.stats.hp <= 0) {
-                        enemy.stats.hp = 0;
-                        this.addMessage(`${enemy.speciesName} fainted from the ${weatherTick}!`);
-                        if (enemy.playFaint) await enemy.playFaint();
-                        this.removeEntity(enemy);
+            // Puppets: enemy weather chip is host-authoritative (enemyHpSet)
+            if (!this.isPuppet()) {
+                for (const enemy of this.enemies) {
+                    if (!isImmune(enemy) && enemy.stats.hp > 0) {
+                        enemy.stats.hp -= 1;
+                        if (enemy.stats.hp <= 0) {
+                            enemy.stats.hp = 0;
+                            this.addMessage(`${enemy.speciesName} fainted from the ${weatherTick}!`);
+                            if (enemy.playFaint) await enemy.playFaint();
+                            this.removeEntity(enemy);
+                        }
                     }
                 }
             }
@@ -722,9 +758,11 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        // Reinforcement spawning
+        // Reinforcement spawning (isPuppet: covers a mid-floor host demotion,
+        // which the boot-time suppressReinforcements boolean can't see)
         if (
             !this.suppressReinforcements &&
+            !this.isPuppet() &&
             this.store.turnNumber() > 0 &&
             this.store.turnNumber() % REINFORCEMENT_INTERVAL === 0 &&
             this.enemies.length < MAX_ENEMIES &&
@@ -811,9 +849,9 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
 
-            // Enemy speed sub-round (movement only)
+            // Enemy speed sub-round (movement only; puppets replay host events)
             this.store.setPhase('enemy');
-            if (fastEnemies.length > 0) {
+            if (fastEnemies.length > 0 && !this.isPuppet()) {
                 const claimed = new Set<string>();
                 for (const enemy of this.enemies) {
                     claimed.add(`${enemy.position.x},${enemy.position.y}`);
@@ -831,6 +869,7 @@ export class TurnEngine implements TurnEngineContext {
                         const oldPos = { ...enemy.position };
                         this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        this.onEnemyActed?.(enemy, action);
                         movementPromises.push(enemy.executeAction(action, this));
                     } else {
                         claimed.add(ownKey);
@@ -1068,10 +1107,12 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Party allies + escorts live only in the entity grid, not in
-        // this.enemies — without this loop the HUD never sees ally vitals
+        // this.enemies — without this loop the HUD never sees ally vitals.
+        // Remote-peer mirrors stay out: teammates already render as ghosts
+        // and live in the presence sidebar, not the ally HUD.
         const snapshotted = new Set(snapshots.map(s => s.id));
         for (const ally of this.entityGrid.getAllAllies()) {
-            if (snapshotted.has(ally.id) || ally.stats.hp <= 0) continue;
+            if (snapshotted.has(ally.id) || ally.stats.hp <= 0 || ally.isRemotePeer) continue;
             snapshots.push({
                 id: ally.id,
                 speciesName: ally.speciesName,
@@ -1236,8 +1277,68 @@ export class TurnEngine implements TurnEngineContext {
             entity.position = pos;
         }
         this.entityGrid.moveEntity(entity, oldPos, pos);
+        // Warped enemies leave the enemy phase's replication path — announce
+        // the displacement so puppet clients don't keep a stale position
+        if (!entity.isPlayer && !entity.isAlly && !this.isPuppet()) {
+            this.onEnemyActed?.(entity, {
+                type: 'move',
+                direction: entity.direction,
+                targetPosition: pos,
+            });
+        }
         this.store.syncEntities(this.snapshotEntities());
         return true;
+    }
+
+    /** MP puppet client (doc 10 §2): replay a host-ordered enemy step. */
+    async applyReplicatedEnemyMove(
+        enemyId: string,
+        to: GridPosition,
+        direction: Direction8,
+    ): Promise<void> {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        const oldPos = { ...enemy.position };
+        this.entityGrid.moveEntity(enemy, oldPos, to);
+        await enemy.executeAction({ type: 'move', direction, targetPosition: to }, this);
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * MP puppet client (doc 10 §2): replay a host-ordered enemy attack.
+     * Damage resolves against the LOCAL grid, so the hit only lands real
+     * damage on the client whose own player is in the line of fire —
+     * teammates' mirrors shrug it off (their owner client resolves theirs).
+     */
+    async applyReplicatedEnemyAttack(
+        enemyId: string,
+        direction: Direction8,
+        moveName?: string,
+    ): Promise<void> {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        const action: EntityAction = { type: 'attack', direction, moveName };
+        const animDone = enemy.executeAction(action, this);
+        const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) await this.delayMs(hitDelay);
+        const results = CombatResolver.resolve(enemy, action, this);
+        this.emitParticleForCombat(results, moveName ?? enemy.moves[0] ?? 'Tackle');
+        await this.playDamageFlashes(results);
+        await this.handleDefeatedEntities(results, enemy);
+        await animDone;
+        enemy.returnToIdle?.();
+        if (this.playerAdapter.stats.hp <= 0) {
+            await this.handlePlayerDown();
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** MP: clamp a local enemy copy to the host's authoritative HP. */
+    setReplicatedEnemyHp(enemyId: string, hp: number): void {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        enemy.stats.hp = Math.max(0, Math.min(enemy.stats.maxHp, hp));
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint. */
@@ -1570,6 +1671,9 @@ export class TurnEngine implements TurnEngineContext {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
+            // Remote-peer mirrors never die locally — the owning client is
+            // authoritative for its own faint (doc 10 §5)
+            if (defeated.isRemotePeer) continue;
 
             if (killer && (killer.isPlayer || killer.isAlly)) {
                 await this.awardExperience(killer, defeated);
@@ -1685,6 +1789,7 @@ export class TurnEngine implements TurnEngineContext {
         const party: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
         for (const member of party) {
             if (member.stats.hp <= 0) continue;
+            if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
             const total = xpYield(bst, defeated.stats.level, member.stats.level);
             const gained = shareXp(total, member.id === killer.id);

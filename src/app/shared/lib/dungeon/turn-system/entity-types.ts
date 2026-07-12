@@ -83,6 +83,13 @@ export interface DungeonEntity {
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
+    /**
+     * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
+     * Targetable by enemy AI, but its real damage/faints resolve on the
+     * owning client — the engine must never award it XP, process its turn,
+     * or remove it on local hp<=0.
+     */
+    isRemotePeer?: boolean;
     /** Active status conditions; lazily initialized by the StatusEngine. */
     statuses?: EntityStatus[];
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */

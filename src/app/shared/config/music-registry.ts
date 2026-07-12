@@ -26,7 +26,7 @@ export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
 export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
 
 /** Every theme tag maps to a looping dungeon track from the EoS gamerip. */
-const THEME_BGM: Record<ThemeTag, string> = {
+export const THEME_BGM: Record<ThemeTag, string> = {
     forest: 'explorers_of_sky/1-29-apple-woods',
     meadow: 'explorers_of_sky/1-36-amp-plains',
     jungle: 'explorers_of_sky/1-120-southern-jungle',
@@ -49,7 +49,7 @@ const THEME_BGM: Record<ThemeTag, string> = {
 };
 
 /** Hand-picked canon tracks, keyed by dungeon id. Wins over themeTags. */
-const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
+export const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
     'tiny-woods': 'blue_rescue_team/1-7-tiny-woods',
     'frosty-forest': 'blue_rescue_team/1-39-frosty-forest',
     'mt-blaze': 'blue_rescue_team/1-34-mt-blaze',
@@ -59,6 +59,28 @@ const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
 export function bgmForDungeon(def: DungeonDef): string {
     return DUNGEON_BGM_OVERRIDES[def.id] ?? THEME_BGM[def.themeTags[0]] ?? THEME_BGM.cave;
 }
+
+/**
+ * Story-scene score (doc 14 §6, doc 15). Slugs verified against the R2
+ * manifest. Rule from doc 13 §12: the Silence gets NO music — graypatch
+ * beats author explicit `music.stop()` calls, never a track swap.
+ */
+export const STORY_BGM = {
+    /** A1-1 waking at the well (night). */
+    duskBeach: 'explorers_of_sky/1-4-on-the-beach-at-dusk',
+    /** A1-6 partner vignettes / the evening hill. */
+    endOfDay: 'explorers_of_sky/1-45-at-the-end-of-the-day',
+    /** A1-4 guild interior. */
+    guild: 'explorers_of_sky/1-8-wigglytuff-s-guild',
+    /** A1-3 celebrity walk sting. */
+    teamCharm: 'explorers_of_sky/1-125-team-charm-s-theme',
+    /** A1-9 Lugia's Refrain — grief's leitmotif from here on. */
+    fartherAway: 'explorers_of_sky/1-72-farther-away',
+    /** A1-9 legendary fight. */
+    defyLegends: 'explorers_of_sky/1-91-defy-the-legends-versus-legendary',
+    /** A1-9 aftermath — the first graypatch the player ever heals. */
+    heartwarming: 'explorers_of_sky/1-15-heartwarming',
+} as const;
 
 /** Boss cutscene score, shared by every guardian (doc 03 §1). */
 export const BOSS_CUTSCENE_BGM = {

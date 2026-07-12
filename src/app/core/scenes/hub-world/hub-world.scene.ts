@@ -26,10 +26,11 @@ import type {
     ExpeditionRow,
 } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { PartySessionService } from '../../services/party/party-session.service';
+import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { MusicService } from '../../services/music/music.service';
-import { HUB_BGM } from '../../../shared/config/music-registry';
+import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
@@ -46,10 +47,17 @@ import {
     playTeamAlakazamIntro,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
+import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
+import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
+import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import { StoryStateService } from '../../services/story/story-state.service';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type {
     StoryLine,
     StoryTextData,
+    StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
@@ -70,7 +78,8 @@ type StationKey =
     | 'quiz'
     | 'party'
     | 'spring'
-    | 'bank';
+    | 'bank'
+    | 'guild';
 
 interface HubStation {
     key: StationKey;
@@ -97,12 +106,15 @@ export class HubWorldScene extends BaseScene {
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly session = inject(PartySessionService);
+    private readonly hubMenu = inject(HubMenuService);
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly rescue = inject(RescueService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly musicService = inject(MusicService);
+    private readonly storyState = inject(StoryStateService);
+    private readonly trans = inject(TranslationService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -116,6 +128,10 @@ export class HubWorldScene extends BaseScene {
         { key: 'quiz', label: 'Quiz Tent', x: 652, y: 474, npcId: '0202', npcName: 'Wobbuffet' },
         { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
         { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
+        // Lampkeepers' Guild (doc 15 A1-4) — Ampharos, the Light Pokémon.
+        // Coords are a first pass near the board; move via the Tiled
+        // "Stations" object layer (point named 'guild') when the map gets one.
+        { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -128,12 +144,12 @@ export class HubWorldScene extends BaseScene {
             shadow: Phaser.GameObjects.Sprite;
             label: Phaser.GameObjects.Text;
             driver: PMDAnimationDriver;
-            targetX: number;
-            targetY: number;
+            /** Timestamped position+facing reports — rendered INTERP_DELAY in the past. */
+            snaps: { t: number; x: number; y: number; dir?: Direction8 }[];
+            /** lastSeen of the newest snapshot, to dedupe presence reports. */
+            lastSeen: number;
             walking: boolean;
             direction: Direction8;
-            /** Facing the peer actually reported — authoritative over lerp inference. */
-            reportedDir?: Direction8;
         }
     >();
     private hubGhostsLoading = new Set<string>();
@@ -247,9 +263,21 @@ export class HubWorldScene extends BaseScene {
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
 
-        // Any open dialog owns input: the walker stops (Phaser reads key
-        // STATE, so only a shared gate can stop it — doc 10 input worlds)
-        this.player.isUiCaptured = () => this.dialogService.hasOpenDialogs();
+        // Any open dialog OR the Tab menu owns input: the walker stops
+        // (Phaser reads key STATE, so only a shared gate can stop it —
+        // doc 10 input worlds)
+        this.player.isUiCaptured = () =>
+            this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+
+        // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
+        // move picks flourish here and replicate to the party as an emote
+        this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
+        this.hubMenu.onUseMove = moveName => {
+            this.player?.playMoveAnim();
+            if (this.session.isActive()) this.session.sendEmote(moveName);
+        };
+        // A teammate flourished a move — their ghost plays the attack anim
+        this.session.onEmote = (_moveName, fromPeerId) => this.playGhostEmote(fromPeerId);
 
         // Everything is staged — reveal the square with a fade from black
         this.cameras.main.setAlpha(1);
@@ -266,7 +294,8 @@ export class HubWorldScene extends BaseScene {
                 this.dialogBusy ||
                 this.cutsceneActive ||
                 audioDialogOpen ||
-                this.dialogService.hasOpenDialogs()
+                this.dialogService.hasOpenDialogs() ||
+                this.hubMenu.open() // ESC is closing the Tab menu right now
             ) {
                 return;
             }
@@ -318,8 +347,20 @@ export class HubWorldScene extends BaseScene {
         return { x: (station?.x ?? 300) + dx, y: (station?.y ?? 150) + dy };
     }
 
-    /** PMD story dialogue (portraits + emotions); blocks until advanced. */
-    private async sayStory(lines: (string | StoryLine)[]): Promise<void> {
+    /**
+     * The evening hill over town (doc 15 A1-6). First-pass coords near the
+     * spring's rise; a Tiled "Stations" point named 'hill' overrides them.
+     */
+    private hillPoint: StagePoint = { x: 140, y: 150 };
+
+    /** Live position of a manned station's NPC (cutscene reaction targets). */
+    private stationNpcAt(key: string): StagePoint | null {
+        const station = this.stations.find(s => s.key === key && s.npcId);
+        return station ? { x: station.x, y: station.y } : null;
+    }
+
+    /** PMD story dialogue (portraits + emotions); resolves the choices made. */
+    private async sayStory(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -328,16 +369,118 @@ export class HubWorldScene extends BaseScene {
                 backdropClass: 'cdk-overlay-transparent-backdrop',
             },
         );
-        await firstValueFrom(ref.closed);
+        const picks = (await firstValueFrom(ref.closed)) as unknown as
+            | StoryTextResult
+            | undefined;
+        return picks ?? {};
     }
 
+    /**
+     * One-shot hub story beats (doc 15 Act 1), highest-priority first and
+     * ONE per hub entry — the square breathes between scenes, and vignettes
+     * never stack onto plot beats.
+     */
     private async maybePlayStoryCutscenes(): Promise<void> {
         try {
             await this.progress.whenLoaded();
-            if (!this.progress.isCleared('tiny-woods')) return;
-            if (await this.save.getStoryFlag('team-alakazam-intro')) return;
-            await this.playTeamAlakazamScene();
-            await this.save.setStoryFlag('team-alakazam-intro');
+            // Full cast (hero + Partner). Null pre-quiz or on partner-less
+            // legacy saves — partner-driven scenes wait for it.
+            const castScript = await this.buildStoryScript();
+
+            // A1-1 awakening: first hub entry with quiz + partner pick done
+            if (castScript && !(await this.storyState.hasBeat('act1.awakening'))) {
+                const script = castScript;
+                const picks = await this.runStoryScene(
+                    script,
+                    [script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () =>
+                        playAwakeningScene({
+                            scene: this,
+                            stage: this.sceneStage!,
+                            director: this.sceneDirector!,
+                            script,
+                            say: lines => this.sayStory(lines),
+                            waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                            setPlayerVisible: v => this.setPlayerVisible(v),
+                            playerSprite: this.player.sprite,
+                            stopMusic: () => void this.musicService.stop(400),
+                            playDuskTheme: () =>
+                                this.musicService.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
+                            crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1500),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                );
+                const tone = picks?.[AWAKENING_CHOICE_ID];
+                if (tone) await this.storyState.setChoice(AWAKENING_CHOICE_ID, tone);
+                await this.storyState.markBeat('act1.awakening');
+                return;
+            }
+
+            // A1-3 Team Alakazam: after Tiny Woods falls. No Partner lines
+            // in the scene, so partner-less legacy saves still get it — the
+            // leader stands in for the cast slots the template never reads.
+            const alakazamScript = castScript ?? (await this.buildLeaderStandInScript());
+            if (
+                alakazamScript &&
+                this.progress.isCleared('tiny-woods') &&
+                !(await this.save.getStoryFlag('team-alakazam-intro'))
+            ) {
+                const script = alakazamScript;
+                await this.runStoryScene(script, TEAM_ALAKAZAM_DEX_NOS, () =>
+                    playTeamAlakazamIntro({
+                        stage: this.sceneStage!,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: s => this.storyState.speciesName(s),
+                        say: lines => this.sayStory(lines),
+                        waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                        npcAt: key => this.stationNpcAt(key),
+                        playerSprite: this.player.sprite,
+                        playSfx: key => void this.battleSfx.play(key),
+                        playSting: () =>
+                            this.musicService.play(STORY_BGM.teamCharm, {
+                                fadeInMs: 600,
+                                crossfadeMs: 400,
+                            }),
+                        endSting: () => this.musicService.crossfadeTo(HUB_BGM, 900),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                );
+                await this.save.setStoryFlag('team-alakazam-intro');
+                await this.storyState.markBeat('act1.alakazam-sighting');
+                return;
+            }
+
+            // A1-6 vignette #1: hub entry after dungeon 4, plays once
+            if (
+                castScript &&
+                this.progress.isCleared('mt-blaze') &&
+                !(await this.storyState.hasBeat('act1.vignette-bell'))
+            ) {
+                const script = castScript;
+                const picks = await this.runStoryScene(
+                    script,
+                    [script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () =>
+                        playVignetteBell({
+                            scene: this,
+                            stage: this.sceneStage!,
+                            director: this.sceneDirector!,
+                            script,
+                            say: lines => this.sayStory(lines),
+                            hillWaypoint: () => ({ ...this.hillPoint }),
+                            setPlayerVisible: v => this.setPlayerVisible(v),
+                            playEveningTheme: () =>
+                                this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
+                            crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                );
+                const tone = picks?.[BELL_CHOICE_ID];
+                if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
+                await this.storyState.markBeat('act1.vignette-bell');
+                return;
+            }
         } catch (error) {
             console.error('[Story] cutscene failed', error);
         }
@@ -345,41 +488,98 @@ export class HubWorldScene extends BaseScene {
 
     /** True while a scripted scene owns input (gates stations/dungeon select). */
     private cutsceneActive = false;
+    private sceneDirector?: CutsceneDirector;
+    private sceneStage?: CutsceneStage;
 
-    private async playTeamAlakazamScene(): Promise<void> {
-        const director = new CutsceneDirector(this);
-        const stage = new CutsceneStage(this, this.pokemonLoader);
+    /** The keyed say-pipeline bound to the recorded cast; null pre-cast. */
+    private async buildStoryScript(): Promise<StoryScript | null> {
+        const cast = await this.storyState.cast();
+        if (!cast) return null;
+        return new StoryScript(this.trans, cast);
+    }
+
+    /**
+     * Degraded pipeline for scenes with no Partner lines: the leader fills
+     * both cast slots. Null pre-quiz (empty roster).
+     */
+    private async buildLeaderStandInScript(): Promise<StoryScript | null> {
+        const leader = await this.save.getLeader();
+        if (!leader) return null;
+        const stand = {
+            rosterId: leader.id,
+            species: leader.species,
+            dexNo: leader.dexNo,
+            name: this.storyState.speciesName(leader.species),
+        };
+        return new StoryScript(this.trans, { hero: stand, partner: stand });
+    }
+
+    /**
+     * Scene-entry helper (doc 15 §0): input/camera/status boilerplate,
+     * portrait pre-warm, and the once-per-act cast-swap garnish — when the
+     * live leader isn't the story hero, the Partner gets one aside before
+     * the scene ("Still you, though. I'd know you anywhere.").
+     */
+    private async runStoryScene<T>(
+        script: StoryScript,
+        portraitDexNos: number[],
+        scene: () => Promise<T>,
+    ): Promise<T | undefined> {
+        this.sceneDirector = new CutsceneDirector(this);
+        this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
         this.cutsceneActive = true;
         this.player.inputLocked = true;
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
             // Warm all portraits so emotion swaps never flash mid-dialogue
-            await this.portraits.preloadPortraitsFor(TEAM_ALAKAZAM_DEX_NOS);
-            await playTeamAlakazamIntro({
-                stage,
-                director,
-                say: lines => this.sayStory(lines),
-                waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
-                playerSprite: this.player.sprite,
-                playSfx: key => void this.battleSfx.play(key),
-                restoreCamera: () =>
-                    this.camera.startFollow(this.player.sprite, true, 0.1, 0.1),
-            });
+            await this.portraits.preloadPortraitsFor(portraitDexNos);
+
+            const leader = await this.save.getLeader();
+            if (
+                leader &&
+                leader.id !== script.cast.hero.rosterId &&
+                !(await this.save.getStoryFlag('act1-castswap-said'))
+            ) {
+                await this.sayStory([script.partner('story.common.castswap.1', 'Happy')]);
+                await this.save.setStoryFlag('act1-castswap-said');
+            }
+
+            return await scene();
         } finally {
-            stage.destroyAll();
+            this.sceneStage.destroyAll();
+            this.sceneDirector = undefined;
+            this.sceneStage = undefined;
             this.cutsceneActive = false;
             this.player.inputLocked = false;
+            this.setPlayerVisible(true);
             this.session.updateLocalStatus({ inCutscene: 0 });
-            if (this.player?.sprite) {
-                this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            }
+            this.restoreCameraFollow();
         }
     }
 
+    private restoreCameraFollow(): void {
+        if (this.player?.sprite) {
+            this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
+        }
+    }
+
+    /** Story scenes stage the cast as actors; the live player hides meanwhile. */
+    private setPlayerVisible(visible: boolean): void {
+        this.player?.sprite?.setVisible(visible);
+        this.player?.shadow?.setVisible(visible);
+    }
+
+    /** Render ghosts this far in the past — buys jitter room over the ~100ms send tick. */
+    private static readonly GHOST_INTERP_DELAY_MS = 250;
+    /** A jump larger than this between reports is a warp — snap, don't glide. */
+    private static readonly GHOST_TELEPORT_DIST = 160;
+
     /**
      * Hub presence (doc 10 §2): broadcast our pixel position and mirror
-     * party members as walking ghosts. Ghost sprites lerp toward the last
-     * reported position every frame; the broadcast itself is throttled.
+     * party members as walking ghosts. Ghosts render the peer's timestamped
+     * snapshot stream a fixed delay in the past (netcode-style entity
+     * interpolation), so remote motion is as steady as local motion instead
+     * of the rubber-band lerp-to-latest it used to be.
      */
     private syncHubPresence(): void {
         if (!this.session.isActive()) {
@@ -387,33 +587,52 @@ export class HubWorldScene extends BaseScene {
             return;
         }
 
+        this.reconcileHubGhosts();
+
+        const renderT = Date.now() - HubWorldScene.GHOST_INTERP_DELAY_MS;
         for (const ghost of this.hubGhosts.values()) {
-            const dx = ghost.targetX - ghost.sprite.x;
-            const dy = ghost.targetY - ghost.sprite.y;
-            if (Math.hypot(dx, dy) > 1) {
-                ghost.sprite.x += dx * 0.15;
-                ghost.sprite.y += dy * 0.15;
-                ghost.shadow.setPosition(ghost.sprite.x, ghost.sprite.y);
-                ghost.label.setPosition(ghost.sprite.x, ghost.sprite.y - 26);
-                // The peer's reported facing wins; lerp inference is only a
-                // fallback for old peers that don't broadcast dir
-                const dir =
-                    ghost.reportedDir ??
-                    this.hubDirectionFrom(dx, dy, ghost.direction);
-                if (!ghost.walking || dir !== ghost.direction) {
-                    ghost.driver.playWalk(dir);
+            const snaps = ghost.snaps;
+            if (snaps.length === 0) continue;
+            // Drop history well behind the render time (keep one anchor)
+            while (snaps.length > 2 && snaps[1].t <= renderT) snaps.shift();
+
+            const s0 = snaps[0];
+            const s1 = snaps.length > 1 ? snaps[1] : undefined;
+            let x = s0.x;
+            let y = s0.y;
+            let moving = false;
+            if (s1 && renderT > s0.t) {
+                const f = Math.min(1, (renderT - s0.t) / Math.max(1, s1.t - s0.t));
+                x = s0.x + (s1.x - s0.x) * f;
+                y = s0.y + (s1.y - s0.y) * f;
+                moving = f < 1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 0.5;
+            }
+            ghost.sprite.setPosition(x, y);
+            ghost.shadow.setPosition(x, y);
+            ghost.label.setPosition(x, y - 26);
+
+            // Face what the segment we're rendering reported; fall back to
+            // inferring from the segment delta for peers without dir
+            const segDir =
+                (s1 ?? s0).dir ??
+                (s1
+                    ? this.hubDirectionFrom(s1.x - s0.x, s1.y - s0.y, ghost.direction)
+                    : ghost.direction);
+            if (moving) {
+                if (!ghost.walking || segDir !== ghost.direction) {
+                    ghost.driver.playWalk(segDir);
                     ghost.walking = true;
-                    ghost.direction = dir;
+                    ghost.direction = segDir;
                 }
-            } else if (ghost.walking) {
-                ghost.direction = ghost.reportedDir ?? ghost.direction;
-                ghost.driver.setIdle(ghost.direction);
+            } else if (ghost.walking || segDir !== ghost.direction) {
+                ghost.direction = segDir;
+                ghost.driver.setIdle(segDir);
                 ghost.walking = false;
             }
         }
 
         const now = Date.now();
-        if (now - this.lastHubPresenceSync < 200) return;
+        if (now - this.lastHubPresenceSync < 100) return;
         this.lastHubPresenceSync = now;
 
         const sprite = this.player?.sprite;
@@ -425,7 +644,6 @@ export class HubWorldScene extends BaseScene {
                 dir: this.player.direction,
             });
         }
-        this.reconcileHubGhosts();
     }
 
     private reconcileHubGhosts(): void {
@@ -444,16 +662,26 @@ export class HubWorldScene extends BaseScene {
         for (const peer of inHub) {
             const existing = this.hubGhosts.get(peer.peerId);
             if (existing) {
-                existing.targetX = peer.x;
-                existing.targetY = peer.y;
-                // Mirror the REAL reported facing immediately — walking picks
-                // it up next frame, standing still snaps the idle pose now
-                if (peer.dir) {
-                    existing.reportedDir = peer.dir as Direction8;
-                    if (!existing.walking && peer.dir !== existing.direction) {
-                        existing.direction = peer.dir as Direction8;
-                        existing.driver.setIdle(existing.direction);
+                // One snapshot per presence report (lastSeen = receive time)
+                if (peer.lastSeen !== existing.lastSeen) {
+                    existing.lastSeen = peer.lastSeen;
+                    const prev = existing.snaps[existing.snaps.length - 1];
+                    const snap = {
+                        t: peer.lastSeen,
+                        x: peer.x,
+                        y: peer.y,
+                        dir: peer.dir as Direction8 | undefined,
+                    };
+                    if (
+                        prev &&
+                        Math.hypot(snap.x - prev.x, snap.y - prev.y) >
+                            HubWorldScene.GHOST_TELEPORT_DIST
+                    ) {
+                        // Warp (station exit, scene staging): jump, don't glide
+                        existing.snaps.length = 0;
                     }
+                    existing.snaps.push(snap);
+                    if (existing.snaps.length > 20) existing.snaps.shift();
                 }
                 // Cutscene marker (doc 13): teammates see why this player is idle
                 existing.label.setText(
@@ -506,11 +734,10 @@ export class HubWorldScene extends BaseScene {
                 shadow: sprites.shadow,
                 label,
                 driver,
-                targetX: x,
-                targetY: y,
+                snaps: [{ t: Date.now(), x, y, dir }],
+                lastSeen: 0,
                 walking: false,
                 direction: dir,
-                reportedDir: dir,
             });
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
@@ -526,6 +753,18 @@ export class HubWorldScene extends BaseScene {
         if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
         if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
         return sx < 0 ? 'left' : sx > 0 ? 'right' : fallback;
+    }
+
+    /** A teammate flourished a move (doc 08) — their ghost swings, then idles. */
+    private playGhostEmote(peerId: string): void {
+        const ghost = this.hubGhosts.get(peerId);
+        if (!ghost || ghost.walking) return;
+        ghost.driver.playAttack(ghost.direction);
+        this.time.delayedCall(700, () => {
+            if (!ghost.walking && this.hubGhosts.has(peerId)) {
+                ghost.driver.setIdle(ghost.direction);
+            }
+        });
     }
 
     private destroyHubGhosts(): void {
@@ -720,8 +959,14 @@ export class HubWorldScene extends BaseScene {
         const layer = map.getObjectLayer('Stations');
         if (!layer) return;
         for (const obj of layer.objects) {
+            if (typeof obj.x !== 'number' || typeof obj.y !== 'number') continue;
+            // Story-set anchors ride the same layer ('hill' = A1-6's evening rise)
+            if (obj.name === 'hill') {
+                this.hillPoint = { x: Math.round(obj.x), y: Math.round(obj.y) };
+                continue;
+            }
             const station = this.stations.find(s => s.key === obj.name);
-            if (station && typeof obj.x === 'number' && typeof obj.y === 'number') {
+            if (station) {
                 station.x = Math.round(obj.x);
                 station.y = Math.round(obj.y);
             }
@@ -835,7 +1080,7 @@ export class HubWorldScene extends BaseScene {
     private interactWithNearestStation(): void {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
-        if (this.dialogService.hasOpenDialogs()) return;
+        if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -871,6 +1116,54 @@ export class HubWorldScene extends BaseScene {
             case 'spring':
                 this.openSimpleDialog(LuminousSpringDialogComponent);
                 return;
+            case 'guild':
+                await this.openGuildStation();
+                return;
+        }
+    }
+
+    /**
+     * Lampkeepers' Guild (doc 15 A1-4): the induction plays once the town
+     * has seen a real team walk through (A1-3); before that the desk is
+     * closed, after it the Guildmaster has a standing line.
+     */
+    private async openGuildStation(): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script) return;
+            const master = script.as({
+                species: 'Ampharos',
+                dexNo: 181,
+                name: this.storyState.speciesName('Ampharos'),
+            });
+            if (!(await this.storyState.hasBeat('act1.alakazam-sighting'))) {
+                await this.sayStory([master('story.act1.guild.closed.1')]);
+                return;
+            }
+            if (await this.storyState.hasBeat('act1.guild-induction')) {
+                await this.sayStory([master('story.act1.guild.done.1')]);
+                return;
+            }
+            await this.runStoryScene(script, [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                playGuildInduction({
+                    scene: this,
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    setPlayerVisible: v => this.setPlayerVisible(v),
+                    playerSprite: this.player.sprite,
+                    playSfx: key => void this.battleSfx.play(key),
+                    playGuildTheme: () =>
+                        this.musicService.play(STORY_BGM.guild, { fadeInMs: 800, crossfadeMs: 500 }),
+                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            );
+            await this.storyState.markBeat('act1.guild-induction');
+        } catch (error) {
+            console.error('[Story] guild induction failed', error);
         }
     }
 
@@ -1056,6 +1349,9 @@ export class HubWorldScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.session.onRunStart = undefined;
+        this.session.onEmote = undefined;
+        this.hubMenu.canOpen = undefined;
+        this.hubMenu.onUseMove = undefined;
         this.destroyHubGhosts();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
@@ -1064,7 +1360,14 @@ export class HubWorldScene extends BaseScene {
     private selectOpen = false;
 
     private async openDungeonSelect(): Promise<void> {
-        if (this.selectOpen || this.cutsceneActive || this.dialogService.hasOpenDialogs()) return;
+        if (
+            this.selectOpen ||
+            this.cutsceneActive ||
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open()
+        ) {
+            return;
+        }
         this.selectOpen = true;
         await this.progress.whenLoaded();
         const ref = this.dialogService.open<DungeonSelectDialogComponent>(

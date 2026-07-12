@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 2,
+    version: 3,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -29,6 +29,17 @@ export const pmdProfileSchema = {
         },
         storyFlags: {
             type: 'object',
+        },
+        /** Structured story record (doc 14 §8): beats, choices, witnessed scenes. */
+        story: {
+            type: 'object',
+        },
+        /** Story cast anchors (doc 13 §13): roster ids survive evolution. */
+        heroRosterId: {
+            type: ['string', 'null'],
+        },
+        partnerRosterId: {
+            type: ['string', 'null'],
         },
         settings: {
             type: 'object',
