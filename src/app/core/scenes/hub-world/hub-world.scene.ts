@@ -187,16 +187,7 @@ export class HubWorldScene extends BaseScene {
         // A party member started a shared-seed run (doc 10 §2) — follow them
         this.session.onRunStart = payload => {
             if (this.run.isActive()) return;
-            if (payload.dungeonId === PIT_ID) {
-                // A teammate opened the pit — follow with the shared seed
-                this.run.startPitRun(payload.runSeed);
-                void this.changeScene();
-                return;
-            }
-            const def = getDungeonById(payload.dungeonId);
-            if (!def) return;
-            this.run.startRun(def, payload.runSeed);
-            void this.changeScene();
+            void this.followPartyRun(payload);
         };
 
         // Add background image
@@ -254,6 +245,10 @@ export class HubWorldScene extends BaseScene {
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
 
+        // Any open dialog owns input: the walker stops (Phaser reads key
+        // STATE, so only a shared gate can stop it — doc 10 input worlds)
+        this.player.isUiCaptured = () => this.dialogService.hasOpenDialogs();
+
         // Everything is staged — reveal the square with a fade from black
         this.cameras.main.setAlpha(1);
         this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -265,7 +260,14 @@ export class HubWorldScene extends BaseScene {
         // without it the same keypress would instantly reopen a fresh one.
         let audioDialogOpen = false;
         this.input.keyboard?.on('keydown-ESC', () => {
-            if (this.dialogBusy || this.cutsceneActive || audioDialogOpen) return;
+            if (
+                this.dialogBusy ||
+                this.cutsceneActive ||
+                audioDialogOpen ||
+                this.dialogService.hasOpenDialogs()
+            ) {
+                return;
+            }
             audioDialogOpen = true;
             const ref = this.dialogService.open(AudioSettingsDialogComponent);
             // Reset next tick: the closing ESC keydown must not see the
@@ -783,6 +785,7 @@ export class HubWorldScene extends BaseScene {
     private interactWithNearestStation(): void {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
+        if (this.dialogService.hasOpenDialogs()) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -1011,7 +1014,7 @@ export class HubWorldScene extends BaseScene {
     private selectOpen = false;
 
     private async openDungeonSelect(): Promise<void> {
-        if (this.selectOpen || this.cutsceneActive) return;
+        if (this.selectOpen || this.cutsceneActive || this.dialogService.hasOpenDialogs()) return;
         this.selectOpen = true;
         await this.progress.whenLoaded();
         const ref = this.dialogService.open<DungeonSelectDialogComponent>(
@@ -1028,8 +1031,50 @@ export class HubWorldScene extends BaseScene {
         });
     }
 
+    /** Follow a teammate's shared-seed run — same launch rules as solo. */
+    private async followPartyRun(payload: {
+        dungeonId: string;
+        runSeed: number;
+    }): Promise<void> {
+        // Our team is down awaiting rescue: story follows are blocked, and
+        // the pit follow is fine (copies never touch the collapsed team).
+        if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) return;
+        // A parked run in the teammate's dungeon (pit included) would be
+        // clobbered by the shared-seed run's first quicksave — sit out.
+        const parked = (await this.db.listRunStates()).find(
+            s => s.dungeonId === payload.dungeonId,
+        );
+        if (parked) return;
+        if (payload.dungeonId === PIT_ID) {
+            this.run.startPitRun(payload.runSeed);
+            void this.changeScene();
+            return;
+        }
+        const def = getDungeonById(payload.dungeonId);
+        if (!def) return;
+        this.run.startRun(def, payload.runSeed);
+        void this.changeScene();
+    }
+
+    /**
+     * The SOS run keeping new story expeditions blocked (doc 05 §4): the
+     * team is down in that dungeon until rescued or the job expires. The
+     * pit is exempt — level-5 copies never touch the collapsed team.
+     */
+    private async pendingSosState(): Promise<PmdRunState | null> {
+        const states = await this.db.listRunStates();
+        return states.find(s => s.status === 'awaiting-rescue') ?? null;
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
+        // A parked pit run would be clobbered by a fresh run's first
+        // quicksave (same doc id) — resume it instead of losing its loot.
+        const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
+        if (parked) {
+            this.launchFrozenPit(parked);
+            return;
+        }
         this.run.startPitRun();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
@@ -1038,6 +1083,26 @@ export class HubWorldScene extends BaseScene {
     }
 
     private async launchRun(def: DungeonDef): Promise<void> {
+        const sos = await this.pendingSosState();
+        if (sos) {
+            const downIn =
+                getDungeonById(sos.dungeonId)?.displayName ?? sos.dungeonId;
+            await this.sayStory([
+                `Your team is still down in ${downIn}, waiting for a rescue!`,
+                'No new expeditions until they are safe — but the Pit of 104 Trials is always open.',
+            ]);
+            return;
+        }
+        // A parked expedition here would be clobbered by a fresh run's
+        // first quicksave (same doc id) — resume it instead.
+        const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);
+        if (parked) {
+            await this.sayStory([
+                `You already have an expedition waiting in ${def.displayName} — returning to it.`,
+            ]);
+            this.launchFrozenRun(def, parked);
+            return;
+        }
         // A claimed player-rescue replays the fallen team's exact seed
         // (doc 05 §4) so the rescuer walks the identical floors
         const rescueSeed = await this.claimedRescueSeed(def.id);

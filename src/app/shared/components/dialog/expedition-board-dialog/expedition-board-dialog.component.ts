@@ -53,7 +53,7 @@ export type ExpeditionBoardResult =
                             [disabled]="row.rescueStatus === 'waiting'"
                             [attr.aria-label]="'Resume ' + displayName(row.state)"
                             (click)="pick('resume', row.state)">
-                            {{ row.rescueStatus === 'rescued' ? 'Continue' : 'Resume' }}
+                            {{ row.rescueStatus === 'rescued' ? 'Accept & return' : 'Resume' }}
                         </button>
                         <button
                             type="button"

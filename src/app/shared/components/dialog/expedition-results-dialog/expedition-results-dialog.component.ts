@@ -1,0 +1,176 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import type { Mission } from '@singularity/pmd-contracts';
+import { getItemDef } from '../../../config/item-registry';
+
+/** One-line credit for a mission completed during the run. */
+export function missionResultLabel(mission: Mission): string {
+    switch (mission.type) {
+        case 'rescue':
+            return `Rescued ${mission.target} for ${mission.client}`;
+        case 'defeat-outlaw':
+            return `Defeated the outlaw ${mission.target}`;
+        case 'find-item':
+            return `Found ${mission.client}'s ${mission.target}`;
+        case 'deliver-item':
+            return `Delivered a ${mission.target} to ${mission.client}`;
+        case 'escort':
+            return `Escorted ${mission.client} safely`;
+        default:
+            return 'Mission complete';
+    }
+}
+
+export interface ExpeditionResultsData {
+    dungeonName: string;
+    outcome: 'clear' | 'collapse' | 'sos';
+    firstClear: boolean;
+    moneyEarned: number;
+    rpEarned: number;
+    clearItem?: { itemId: string; qty: number };
+    moneyLost: number;
+    /** Carried loot merged into the home bag on this exit. */
+    lootBanked: { itemId: string; qty: number }[];
+    /** Total item count lost to the collapse penalty. */
+    lootLostQty: number;
+    /** Player-rescue completions get their own credit line. */
+    rescuesCompleted: number;
+    /** Labels of missions completed this run (rewards wait at the board). */
+    missionsCompleted: string[];
+}
+
+/**
+ * End-of-run credits, shown in the DUNGEON scene before the hub transition
+ * so it never races the hub-entry dialog queue (expedition board, story
+ * cutscenes). Pure recap — every reward listed here was already granted.
+ */
+@Component({
+    selector: 'app-expedition-results-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div class="panel" role="dialog" aria-label="Expedition results">
+            <h2 class="title">{{ heading }}</h2>
+            <p class="subtitle">{{ subheading }}</p>
+            <ul class="lines">
+                @if (data.moneyEarned > 0) {
+                <li>💰 Earned {{ data.moneyEarned }} Poké</li>
+                }
+                @if (data.rpEarned > 0) {
+                <li>⭐ Earned {{ data.rpEarned }} Rescue Points</li>
+                }
+                @if (data.clearItem; as item) {
+                <li>🎁 First-clear reward: {{ itemName(item.itemId) }} ×{{ item.qty }}</li>
+                }
+                @if (data.moneyLost > 0) {
+                <li class="loss">💸 Lost {{ data.moneyLost }} carried Poké</li>
+                }
+                @if (data.lootLostQty > 0) {
+                <li class="loss">📦 Lost {{ data.lootLostQty }} carried item(s)</li>
+                }
+                @if (data.lootBanked.length > 0) {
+                <li>
+                    🎒 Brought home:
+                    @for (entry of data.lootBanked; track entry.itemId; let last = $last) {
+                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    }
+                </li>
+                }
+                @if (data.outcome === 'sos') {
+                <li>🆘 Your team awaits rescue — items stay with them until then.</li>
+                }
+                @for (line of data.missionsCompleted; track line) {
+                <li>📜 {{ line }} — reward waiting at the bulletin board</li>
+                }
+                @if (data.rescuesCompleted > 0) {
+                <li>💖 Rescued {{ data.rescuesCompleted }} fallen team(s)!</li>
+                }
+            </ul>
+            <button type="button" class="action" (click)="dialogRef.close()">
+                Return to town
+            </button>
+        </div>
+    `,
+    styles: [
+        `
+            .panel {
+                width: 420px;
+                background: rgba(16, 24, 48, 0.97);
+                border: 3px solid #f8f8f8;
+                border-radius: 8px;
+                padding: 14px;
+                font-family: 'Pokemon-MD', sans-serif;
+                color: white;
+            }
+
+            .title {
+                margin: 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .subtitle {
+                margin: 2px 0 10px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .lines {
+                list-style: none;
+                margin: 0 0 12px;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .loss {
+                color: #ff8a80;
+            }
+
+            .action {
+                background: rgba(255, 255, 255, 0.12);
+                border: 1px solid #ffd54f;
+                border-radius: 4px;
+                color: #ffd54f;
+                font: inherit;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                padding: 4px 12px;
+                cursor: pointer;
+                align-self: flex-end;
+                display: block;
+                margin-left: auto;
+            }
+        `,
+    ],
+})
+export class ExpeditionResultsDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly data = inject<ExpeditionResultsData>(DIALOG_DATA);
+
+    protected get heading(): string {
+        switch (this.data.outcome) {
+            case 'clear':
+                return this.data.firstClear ? 'Dungeon cleared! ✨' : 'Dungeon cleared!';
+            case 'sos':
+                return 'SOS sent!';
+            default:
+                return 'Your team was defeated…';
+        }
+    }
+
+    protected get subheading(): string {
+        switch (this.data.outcome) {
+            case 'clear':
+                return `${this.data.dungeonName} — expedition results`;
+            case 'sos':
+                return `${this.data.dungeonName} — waiting for another team's rescue`;
+            default:
+                return `${this.data.dungeonName} — the team was carried back to town`;
+        }
+    }
+
+    protected itemName(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
+}

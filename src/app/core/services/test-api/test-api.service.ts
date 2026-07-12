@@ -252,6 +252,9 @@ export class TestApiService {
                 return true;
             },
 
+            /** Dialog-layer input gate state — e2e asserts Phaser suppression. */
+            hasOpenDialogs: () => this.dialogs.hasOpenDialogs(),
+
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
 
