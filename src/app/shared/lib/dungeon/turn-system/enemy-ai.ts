@@ -440,7 +440,7 @@ export class EnemyAI {
         isWalkable: (pos: GridPosition) => boolean,
     ): EntityAction {
         // First try direct diagonal-first approach (PMD preference)
-        const directStep = this.diagonalFirstStep(entity.position, target, context, isWalkable);
+        const directStep = this.diagonalFirstStep(entity, target, context, isWalkable);
         if (directStep) {
             const dx = directStep.x - entity.position.x;
             const dy = directStep.y - entity.position.y;
@@ -482,11 +482,12 @@ export class EnemyAI {
      * Only returns a step if it moves closer to the target.
      */
     private static diagonalFirstStep(
-        from: GridPosition,
+        entity: DungeonEntity,
         target: GridPosition,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): GridPosition | null {
+        const from = entity.position;
         const dx = Math.sign(target.x - from.x);
         const dy = Math.sign(target.y - from.y);
 
@@ -516,7 +517,9 @@ export class EnemyAI {
         const currentDist = this.chebyshevDist(from, target);
 
         for (const pos of candidates) {
-            if (!context.canMoveTo({ id: 'check', position: from } as DungeonEntity, pos)) continue;
+            // The real entity, not a probe stub: canMoveTo reads stats for
+            // terrain rules (a stats-less stub crashed the whole turn loop)
+            if (!context.canMoveTo(entity, pos)) continue;
             // Only accept if it moves closer
             if (this.chebyshevDist(pos, target) < currentDist) {
                 return pos;
