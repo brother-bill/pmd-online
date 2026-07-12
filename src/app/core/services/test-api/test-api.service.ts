@@ -254,6 +254,40 @@ export class TestApiService {
                 return true;
             },
 
+            /**
+             * Remote hub ghosts (doc 10 §2 presence mirrors) — facing/lag
+             * e2e asserts sample this while another client moves.
+             */
+            hubGhosts: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    hubGhosts?: Map<
+                        string,
+                        {
+                            sprite: {
+                                x: number;
+                                y: number;
+                                anims?: { currentAnim?: { key: string } | null };
+                            };
+                            targetX: number;
+                            targetY: number;
+                            walking: boolean;
+                            direction: string;
+                        }
+                    >;
+                };
+                if (!scene?.hubGhosts) return [];
+                return [...scene.hubGhosts.entries()].map(([peerId, g]) => ({
+                    peerId,
+                    x: g.sprite.x,
+                    y: g.sprite.y,
+                    targetX: g.targetX,
+                    targetY: g.targetY,
+                    walking: g.walking,
+                    direction: g.direction,
+                    anim: g.sprite.anims?.currentAnim?.key ?? null,
+                }));
+            },
+
             /** Dialog-layer input gate state — e2e asserts Phaser suppression. */
             hasOpenDialogs: () => this.dialogs.hasOpenDialogs(),
 

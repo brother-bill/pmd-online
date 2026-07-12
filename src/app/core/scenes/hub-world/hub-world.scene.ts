@@ -132,6 +132,8 @@ export class HubWorldScene extends BaseScene {
             targetY: number;
             walking: boolean;
             direction: Direction8;
+            /** Facing the peer actually reported — authoritative over lerp inference. */
+            reportedDir?: Direction8;
         }
     >();
     private hubGhostsLoading = new Set<string>();
@@ -393,13 +395,18 @@ export class HubWorldScene extends BaseScene {
                 ghost.sprite.y += dy * 0.15;
                 ghost.shadow.setPosition(ghost.sprite.x, ghost.sprite.y);
                 ghost.label.setPosition(ghost.sprite.x, ghost.sprite.y - 26);
-                const dir = this.hubDirectionFrom(dx, dy);
+                // The peer's reported facing wins; lerp inference is only a
+                // fallback for old peers that don't broadcast dir
+                const dir =
+                    ghost.reportedDir ??
+                    this.hubDirectionFrom(dx, dy, ghost.direction);
                 if (!ghost.walking || dir !== ghost.direction) {
                     ghost.driver.playWalk(dir);
                     ghost.walking = true;
                     ghost.direction = dir;
                 }
             } else if (ghost.walking) {
+                ghost.direction = ghost.reportedDir ?? ghost.direction;
                 ghost.driver.setIdle(ghost.direction);
                 ghost.walking = false;
             }
@@ -439,11 +446,14 @@ export class HubWorldScene extends BaseScene {
             if (existing) {
                 existing.targetX = peer.x;
                 existing.targetY = peer.y;
-                // Standing still: mirror the REAL reported facing (the lerp
-                // loop only infers direction while the ghost is moving)
-                if (!existing.walking && peer.dir && peer.dir !== existing.direction) {
-                    existing.direction = peer.dir as Direction8;
-                    existing.driver.setIdle(existing.direction);
+                // Mirror the REAL reported facing immediately — walking picks
+                // it up next frame, standing still snaps the idle pose now
+                if (peer.dir) {
+                    existing.reportedDir = peer.dir as Direction8;
+                    if (!existing.walking && peer.dir !== existing.direction) {
+                        existing.direction = peer.dir as Direction8;
+                        existing.driver.setIdle(existing.direction);
+                    }
                 }
                 // Cutscene marker (doc 13): teammates see why this player is idle
                 existing.label.setText(
@@ -453,7 +463,14 @@ export class HubWorldScene extends BaseScene {
             }
             if (this.hubGhostsLoading.has(peer.peerId)) continue;
             this.hubGhostsLoading.add(peer.peerId);
-            void this.spawnHubGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
+            void this.spawnHubGhost(
+                peer.peerId,
+                peer.species,
+                peer.name,
+                peer.x,
+                peer.y,
+                (peer.dir as Direction8) || 'down',
+            );
         }
     }
 
@@ -463,6 +480,7 @@ export class HubWorldScene extends BaseScene {
         name: string,
         x: number,
         y: number,
+        dir: Direction8,
     ): Promise<void> {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
@@ -471,7 +489,7 @@ export class HubWorldScene extends BaseScene {
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(x, y);
             driver.ensureAnimations();
-            driver.setIdle('down');
+            driver.setIdle(dir);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85).setDepth(40);
             sprites.shadow.setAlpha(0.4);
@@ -491,7 +509,8 @@ export class HubWorldScene extends BaseScene {
                 targetX: x,
                 targetY: y,
                 walking: false,
-                direction: 'down',
+                direction: dir,
+                reportedDir: dir,
             });
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
@@ -500,12 +519,13 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
-    private hubDirectionFrom(dx: number, dy: number): Direction8 {
+    /** Inside the deadzone the current facing holds — never default to 'down'. */
+    private hubDirectionFrom(dx: number, dy: number, fallback: Direction8): Direction8 {
         const sx = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
         const sy = Math.abs(dy) > 4 ? Math.sign(dy) : 0;
         if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
         if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
-        return sx < 0 ? 'left' : sx > 0 ? 'right' : 'down';
+        return sx < 0 ? 'left' : sx > 0 ? 'right' : fallback;
     }
 
     private destroyHubGhosts(): void {
@@ -577,11 +597,40 @@ export class HubWorldScene extends BaseScene {
                 }
                 return;
             }
+            if (result.state.status === 'awaiting-rescue') {
+                // Give up on the SOS: same cost as a natural expiry, so
+                // abandoning can't be used to dodge the collapse penalty
+                const giveUp = await this.confirm({
+                    title: 'Give up on the rescue?',
+                    body: 'Your SOS will be withdrawn and the collapse penalty applies.',
+                    confirmLabel: 'Give up',
+                    cancelLabel: 'Keep waiting',
+                });
+                if (!giveUp) continue;
+                if (result.state.rescueJobId != null) {
+                    // Best-effort: pull the job off other boards; offline is
+                    // fine, it dies by natural expiry
+                    void this.rescue.cancel(result.state.rescueJobId);
+                }
+                await this.settleCollapse(result.state);
+                continue;
+            }
             // Abandon: voluntary retreat — the run's loot merges back into
             // the home bag (other parked runs keep their own carried items)
             await this.mergeLootIntoBag(result.state.inventory);
             await this.db.clearRunState(result.state.dungeonId);
         }
+    }
+
+    /** The collapse lands (doc 05 §4 rule 5): money cut, partial loot, run cleared. */
+    private async settleCollapse(state: PmdRunState): Promise<void> {
+        const profile = await this.save.getProfile();
+        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
+        if (moneyLost > 0) {
+            await this.save.updateProfile({ money: profile.money - moneyLost });
+        }
+        await this.mergeLootIntoBag(state.inventory, 1 - BALANCE.collapseItemLossPct);
+        await this.db.clearRunState(state.dungeonId);
     }
 
     /** The run's carried items rejoin the home bag (merge, never replace). */
@@ -617,13 +666,7 @@ export class HubWorldScene extends BaseScene {
             return 'waiting'; // offline — ask the server again next visit
         }
         // Expired (or deleted): the collapse lands now (§4 rule 5)
-        const profile = await this.save.getProfile();
-        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
-        if (moneyLost > 0) {
-            await this.save.updateProfile({ money: profile.money - moneyLost });
-        }
-        await this.mergeLootIntoBag(state.inventory, 1 - BALANCE.collapseItemLossPct);
-        await this.db.clearRunState(state.dungeonId);
+        await this.settleCollapse(state);
         await this.confirm({
             title: 'No rescue came…',
             body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',
