@@ -2402,11 +2402,19 @@ export class DungeonScene extends BaseScene {
     /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
     private fadeToBlack(ms: number): Promise<void> {
         return new Promise(resolve => {
-            this.cameras.main.once(
-                Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-                () => resolve(),
-            );
-            this.cameras.main.fadeOut(ms, 0, 0, 0);
+            const cam = this.cameras.main;
+            // fadeOut() does NOT force-restart: if the previous floor's
+            // fadeIn is still running (back-to-back stair hits), the call
+            // is swallowed and the completion event never fires — reset
+            // first, and back the event with a timer so a missed event can
+            // never wedge the floor advance.
+            cam.fadeEffect.reset();
+            const fallback = setTimeout(() => resolve(), ms + 250);
+            cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+                clearTimeout(fallback);
+                resolve();
+            });
+            cam.fadeOut(ms, 0, 0, 0);
         });
     }
 
