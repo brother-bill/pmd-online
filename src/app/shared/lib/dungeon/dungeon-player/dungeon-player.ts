@@ -25,6 +25,11 @@ export class DungeonPlayer {
     private isAttacking = false;
     private currentDirection = 'down';
 
+    /** Facing for presence broadcasts — ghosts mirror the real rotation. */
+    public get direction(): Direction8 {
+        return this.currentDirection as Direction8;
+    }
+
     // Turn system integration
     public turnLocked = false;
     public onTurnActionComplete?: (action: EntityAction) => void;
@@ -342,6 +347,22 @@ export class DungeonPlayer {
             this.shadow.x = this.sprite.x;
             this.shadow.y = this.sprite.y;
         }
+    }
+
+    /**
+     * Instant teleport (warp trap / warp seed / orb): grid, sprite, shadow
+     * and camera all snap together — mutating only the grid position leaves
+     * the sprite behind and silently desyncs every later move.
+     */
+    public warpTo(x: number, y: number): void {
+        this.currentGridPosition = { x, y };
+        this.targetGridPosition = null;
+        this.isMoving = false;
+        const worldX = (x + 0.5) * this.TILE_SIZE;
+        const worldY = (y + 0.5) * this.TILE_SIZE;
+        this.sprite.setPosition(worldX, worldY);
+        this.shadow.setPosition(worldX, worldY);
+        this.scene.cameras.main.centerOn(worldX, worldY);
     }
 
     private setupSprites(_startX?: number, _startY?: number) {

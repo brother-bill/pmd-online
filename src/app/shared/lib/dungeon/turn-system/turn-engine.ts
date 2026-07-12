@@ -330,8 +330,12 @@ export class TurnEngine implements TurnEngineContext {
                         const warpPos = this.findRandomWalkableTile(this.playerAdapter);
                         if (warpPos) {
                             const oldWarpPos = { ...this.playerAdapter.position };
-                            this.playerAdapter.position = warpPos;
+                            // warpTo, not position=: the sprite/camera must
+                            // snap with the grid or the board silently desyncs
+                            this.playerAdapter.warpTo(warpPos);
                             this.entityGrid.moveEntity(this.playerAdapter, oldWarpPos, warpPos);
+                            this.markTilesAroundPlayer(warpPos);
+                            this.store.syncEntities(this.snapshotEntities());
                         }
                     }
 
@@ -1224,7 +1228,13 @@ export class TurnEngine implements TurnEngineContext {
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         const oldPos = { ...entity.position };
-        entity.position = pos;
+        if (entity === this.playerAdapter) {
+            // The player's sprite/camera must snap with the grid position
+            this.playerAdapter.warpTo(pos);
+            this.markTilesAroundPlayer(pos);
+        } else {
+            entity.position = pos;
+        }
         this.entityGrid.moveEntity(entity, oldPos, pos);
         this.store.syncEntities(this.snapshotEntities());
         return true;
