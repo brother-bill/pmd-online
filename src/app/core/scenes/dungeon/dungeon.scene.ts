@@ -522,7 +522,6 @@ export class DungeonScene extends BaseScene {
     }
 
     private reconcileGhosts(): void {
-        const TILE = DungeonConfig.TILE.TILE_SIZE;
         const floor = this.dungeonTurnStore.floorNumber();
         const onFloor = this.session.peersOnFloor(floor);
         const present = new Set(onFloor.map(p => p.peerId));

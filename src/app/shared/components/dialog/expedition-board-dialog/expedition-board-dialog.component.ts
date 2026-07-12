@@ -58,10 +58,12 @@ export type ExpeditionBoardResult =
                         <button
                             type="button"
                             class="action"
-                            [disabled]="row.rescueStatus === 'waiting'"
-                            [attr.aria-label]="'Abandon ' + displayName(row.state)"
+                            [attr.aria-label]="
+                                (row.rescueStatus === 'waiting' ? 'Give up on ' : 'Abandon ') +
+                                displayName(row.state)
+                            "
                             (click)="pick('abandon', row.state)">
-                            Abandon
+                            {{ row.rescueStatus === 'waiting' ? 'Give up' : 'Abandon' }}
                         </button>
                     </span>
                 </li>

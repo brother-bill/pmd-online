@@ -126,4 +126,13 @@ export class RescueService {
     async complete(jobId: number): Promise<RescueJob | null> {
         return this.request<RescueJob>(`/pmd/rescues/${jobId}/complete`, 'POST');
     }
+
+    /**
+     * Give up on my own SOS — expires the job so it leaves other boards.
+     * Best-effort: null (offline/old server) is fine, the collapse settles
+     * locally either way and the job dies by natural expiry.
+     */
+    async cancel(jobId: number): Promise<RescueJob | null> {
+        return this.request<RescueJob>(`/pmd/rescues/${jobId}/cancel`, 'POST');
+    }
 }
