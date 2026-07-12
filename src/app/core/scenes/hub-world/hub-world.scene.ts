@@ -107,8 +107,8 @@ export class HubWorldScene extends BaseScene {
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
         { key: 'gate', label: 'Dungeon Gate', x: 881, y: 318 },
-        { key: 'shop', label: 'Kecleon Shop', x: 289, y: 237, npcId: '0352', npcName: 'Kecleon' },
-        { key: 'tmshop', label: 'Kecleon TMs', x: 306, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
+        { key: 'shop', label: 'Kecleon Shop', x: 286, y: 237, npcId: '0352', npcName: 'Kecleon' },
+        { key: 'tmshop', label: 'Kecleon TMs', x: 303, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
         { key: 'storage', label: 'Kangaskhan Storage', x: 324, y: 484, npcId: '0115', npcName: 'Kangaskhan' },
         { key: 'team', label: 'Team', x: 773, y: 260, npcId: '0113', npcName: 'Chansey' },
         { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },

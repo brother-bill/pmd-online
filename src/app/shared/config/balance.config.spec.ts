@@ -84,8 +84,9 @@ describe('balance.config', () => {
         });
 
         it('gives bosses their own cap, never below the mob tier', () => {
-            expect(isMoveBpAllowedForEnemy(80, 5, true)).toBe(true); // mob cap 40
-            expect(isMoveBpAllowedForEnemy(90, 5, true)).toBe(false); // above boss cap
+            expect(isMoveBpAllowedForEnemy(60, 5, true)).toBe(true); // mob cap 40
+            expect(isMoveBpAllowedForEnemy(70, 5, true)).toBe(false); // above boss cap
+            expect(isMoveBpAllowedForEnemy(80, 30, true)).toBe(true); // mob tier 80 wins
             expect(isMoveBpAllowedForEnemy(250, 100, true)).toBe(true); // tier Infinity wins
         });
     });

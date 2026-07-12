@@ -34,17 +34,19 @@ export const BALANCE = {
      */
     bossHpPerExtraMember: 1.5,
     /**
-     * Bosses take the raw calc (no mob scalar, no ranged penalty): a boss
-     * turn has to threaten real HP or the fight is a formality. Tune this,
-     * not the mob knobs, when boss damage feels off.
+     * Boss damage sits above the mob scalar (0.65) and skips the ranged
+     * penalty, but NOT at raw calc: 1.0 with a real kit two-shot on-curve
+     * players (level-10 Zapdos vs level-9 starters). Tune this, not the
+     * mob knobs, when boss damage feels off.
      */
-    bossDamageScalar: 1.0,
+    bossDamageScalar: 0.7,
     /**
      * Bosses read from their own BP cap (never below the mob tier cap):
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
+     * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
      */
-    bossMoveBpCap: 80,
+    bossMoveBpCap: 60,
     /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */

@@ -106,14 +106,17 @@ export async function getDefaultMoveset(
 
 /**
  * Boss moveset: the species' strongest level-up moves regardless of learn
- * level, capped at BALANCE.bossMoveBpCap. A guardian fights with its real
- * kit — the level-appropriate learnset left a Lv-9 Articuno flailing with
- * 40-BP filler. Pads from the level moveset when fewer than 4 qualify.
+ * level, capped at `bpCap` (defaults to BALANCE.bossMoveBpCap; pass the
+ * dungeon-tier cap so late-game guardians keep their big moves). A
+ * guardian fights with its real kit — the level-appropriate learnset left
+ * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
+ * when fewer than 4 qualify.
  */
 export async function getBossMoveset(
     speciesName: string,
     level: number,
     genNum = 9,
+    bpCap: number = BALANCE.bossMoveBpCap,
 ): Promise<string[]> {
     const gen = gens.get(genNum);
     try {
@@ -124,7 +127,7 @@ export async function getBossMoveset(
         for (const [moveId, sources] of Object.entries(learnset.learnset)) {
             if (!sources.some(s => /^\d+L\d+$/.test(s))) continue;
             const move = gen.moves.get(moveId);
-            if (!move?.basePower || move.basePower > BALANCE.bossMoveBpCap) continue;
+            if (!move?.basePower || move.basePower > bpCap) continue;
             damaging.push({ name: move.name, bp: move.basePower });
         }
         damaging.sort((a, b) => b.bp - a.bp);
