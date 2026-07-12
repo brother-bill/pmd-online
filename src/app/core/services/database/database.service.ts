@@ -14,6 +14,20 @@ interface QuizAnswer {
     timestamp: string;
 }
 
+/**
+ * Structured story record (doc 14 §8): typed, arc-scoped persistence behind
+ * StoryStateService. The flat `storyFlags` stays for legacy/simple gates;
+ * new story systems read/write this record.
+ */
+export interface PmdStoryRecord {
+    /** Completed beats: 'spine.act1.awakening' → true. */
+    beats: Record<string, boolean>;
+    /** Recorded choices (doc 13 §8): 'spine.bidoof-savings' → optionKey. */
+    choices: Record<string, string>;
+    /** Scenes seen in a friend's game first (doc 14 decision 2). */
+    witnessed: Record<string, boolean>;
+}
+
 export interface PmdProfile {
     id: string;
     teamName: string;
@@ -24,6 +38,12 @@ export interface PmdProfile {
     bankMoney?: number;
     rankPoints: number;
     storyFlags: Record<string, boolean>;
+    /** Structured story state (absent = nothing seen). */
+    story?: PmdStoryRecord;
+    /** The quiz starter — the body the human woke up in (doc 13 §13). */
+    heroRosterId?: string | null;
+    /** The one-time post-quiz partner pick (doc 13 §13). */
+    partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
     updatedAt: string;
 }
@@ -183,8 +203,14 @@ export class DatabaseService {
                 },
                 pmdProfile: {
                     schema: pmdProfileSchema,
-                    // v1 added optional settings; v2 added optional bankMoney (absent = 0)
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+                    // v1 added optional settings; v2 added optional bankMoney (absent = 0);
+                    // v3 added optional story/heroRosterId/partnerRosterId (backfilled
+                    // lazily by StoryStateService.cast())
+                    migrationStrategies: {
+                        1: (d: unknown) => d,
+                        2: (d: unknown) => d,
+                        3: (d: unknown) => d,
+                    },
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
@@ -273,6 +299,20 @@ export class DatabaseService {
         };
         await this.database!.pmdProgress.upsert(updated);
         return updated;
+    }
+
+    /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
+    async resetProgress(): Promise<PmdProgress> {
+        const fresh: PmdProgress = {
+            id: 'main',
+            highestUnlockedIndex: 1,
+            clearedIds: [],
+            firstClearedAt: {},
+            updatedAt: new Date().toISOString(),
+        };
+        await this.ready;
+        await this.database!.pmdProgress.upsert(fresh);
+        return fresh;
     }
 
     // ─── Run-state quicksaves (doc 05 §4): one parked run per activity ───

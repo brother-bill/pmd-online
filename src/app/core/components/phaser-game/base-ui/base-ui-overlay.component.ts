@@ -8,6 +8,8 @@ import { CommonModule } from '@angular/common';
 import { MainMenuOverlayComponent } from '../../../../shared/components/overlays/main-menu-overlay/main-menu-overlay.component';
 import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
+import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
+import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 
 @Component({
     selector: 'app-ui-overlay',
@@ -19,6 +21,8 @@ import { DungeonHudOverlayComponent } from '../../../../shared/components/overla
         MainMenuOverlayComponent,
         PersonalityQuizOverlayComponent,
         DungeonHudOverlayComponent,
+        HubMenuComponent,
+        DebugMenuComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

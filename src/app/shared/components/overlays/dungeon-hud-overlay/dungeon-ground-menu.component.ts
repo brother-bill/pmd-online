@@ -18,6 +18,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { describeItem } from '../../../config/item-registry';
+import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 
 type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target';
@@ -164,6 +166,9 @@ const PAD_ACTIONS = {
                 <span class="item-count">{{ member.holding }}</span>
             </button>
             } } }
+            @if (infoText()) {
+            <div class="menu-info">{{ infoText() }}</div>
+            }
         </div>
         }
     `,
@@ -255,6 +260,16 @@ const PAD_ACTIONS = {
                 opacity: 0.7;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
+
+            .menu-info {
+                max-width: 340px;
+                margin-top: 4px;
+                padding: 6px 16px 2px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: #80d8ff;
+            }
         `,
     ],
 })
@@ -281,6 +296,28 @@ export class DungeonGroundMenuComponent {
 
     protected readonly inventoryItems = computed((): InventoryItem[] => {
         return this.store.inventory();
+    });
+
+    /**
+     * Live info line for whatever the cursor rests on (doc 08): move effect
+     * text in the moves list, item effect text in the item/throw lists and
+     * the per-item action submenu.
+     */
+    protected readonly infoText = computed(() => {
+        const state = this.menuState();
+        const idx = this.selectedIndex();
+        if (state === 'moves') {
+            const slot = this.moveSlots()[idx];
+            return slot ? describeMove(slot.name) : '';
+        }
+        if (state === 'items' || state === 'throw') {
+            const item = this.inventoryItems()[idx];
+            return item ? describeItem(item.itemKey) : '';
+        }
+        if (state === 'item-action' || state === 'give-target') {
+            return describeItem(this.pendingItemKey());
+        }
+        return '';
     });
 
     /** Give targets: the leader + living allies, with what they hold now. */

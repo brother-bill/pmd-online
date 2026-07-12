@@ -25,6 +25,10 @@ export type FloorIntent =
     | { kind: 'leaveRoom'; roomIndex: number }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     | { kind: 'defeatEnemy'; enemyId: string }
+    /** My hit landed on an enemy — the host applies it to the authoritative copy. */
+    | { kind: 'damageEnemy'; enemyId: string; damage: number }
+    /** I threw an item — peers replay the flight from my tile (visual). */
+    | { kind: 'throwItem'; direction: string; itemKey: string }
     | { kind: 'wait' };
 
 export interface IntentEnvelope {
@@ -48,6 +52,23 @@ export type FloorEventBody =
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
     | { kind: 'enemyReinforced'; enemyId: string; species: string; level: number; at: GridPos }
+    /**
+     * Host-authoritative enemy turn (doc 10 §2 upgrade): the host's sim is
+     * the only one running enemy AI; every enemy move/attack is replayed on
+     * non-host clients so positions, facing, and moves used stay identical.
+     */
+    | {
+          kind: 'enemyActed';
+          enemyId: string;
+          action: 'move' | 'attack';
+          direction: string;
+          to?: GridPos;
+          moveName?: string;
+      }
+    /** Authoritative enemy HP (host-applied damage from any peer). */
+    | { kind: 'enemyHpSet'; enemyId: string; hp: number }
+    /** A peer threw an item — replay the flight from their tile (visual). */
+    | { kind: 'peerThrew'; peerId: string; direction: string; itemKey: string }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };

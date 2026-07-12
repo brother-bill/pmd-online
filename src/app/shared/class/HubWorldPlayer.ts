@@ -211,6 +211,11 @@ export class HubWorldPlayer {
         this.animationDriver.playAttack(this.currentDirection);
     }
 
+    /** Hub menu flourish (doc 08): show off a move — animation only, no combat. */
+    public playMoveAnim(): void {
+        this.playAttack();
+    }
+
     private onAnimationComplete(animation: Phaser.Animations.Animation) {
         // Return to idle after attack or other one-shot animations
         if (!animation.key.includes('Walk')) {

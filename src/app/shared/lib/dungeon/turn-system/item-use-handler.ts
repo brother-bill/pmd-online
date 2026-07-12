@@ -86,6 +86,7 @@ export class ItemUseHandler {
 
         const itemName = def.name;
         const pierce = def.throwable?.pierce ?? false;
+        const arc = def.throwable?.arc ?? false;
         // Flight distance is per-item (doc 06 §3.6): spikes carry far,
         // lobbed rocks drop short
         const range = def.throwable?.range ?? THROW_RANGE;
@@ -96,7 +97,12 @@ export class ItemUseHandler {
                 x: entity.position.x + offset.x * i,
                 y: entity.position.y + offset.y * i,
             };
-            if (!context.isWalkable(pos)) break;
+            if (!context.isWalkable(pos)) {
+                // Straight throws smack into the first wall; lobbed items
+                // (arc) sail over it — they just can't land there
+                if (!arc) break;
+                continue;
+            }
             landing = pos;
             const target = context.getEntityAt(pos);
             if (target && target.id !== entity.id) {

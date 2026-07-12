@@ -1,0 +1,131 @@
+import type {
+    StoryChoice,
+    StoryLine,
+} from '../../components/dialog/story-text-dialog/story-text-dialog.component';
+
+/** What the script needs to know about anyone who speaks. */
+export interface StorySpeakerInfo {
+    species: string;
+    dexNo: number;
+    /** Display name (species.<slug> i18n resolution already applied). */
+    name: string;
+    /** Roster anchor — set for cast members (doc 13 §13), absent for NPCs. */
+    rosterId?: string;
+}
+
+/** The resolved story cast (structural twin of StoryStateService's cast). */
+export interface StoryScriptCast {
+    hero: StorySpeakerInfo;
+    partner: StorySpeakerInfo;
+}
+
+/** The slice of TranslationService the script uses (keeps shared/ Angular-free). */
+export interface StoryTranslator {
+    instant(key: string, params?: object): unknown;
+}
+
+/**
+ * Keyed dialog pipeline (doc 14 §3): cutscene scripts pass i18n keys, this
+ * resolves them with the standard params injected once ({{player}},
+ * {{partner}} — doc 13 §14 rule 2). Partner lines try the species cute-
+ * variant sibling first (`<key>.species_<slug>`, doc 13 §13) and fall back
+ * to the base key. A missing key renders AS the key — authors see the gap
+ * instead of a silent blank.
+ */
+export class StoryScript {
+    private readonly params: Record<string, string>;
+
+    constructor(
+        private readonly trans: StoryTranslator,
+        readonly cast: StoryScriptCast,
+        extraParams: Record<string, string> = {},
+    ) {
+        this.params = {
+            player: cast.hero.name,
+            partner: cast.partner.name,
+            ...extraParams,
+        };
+    }
+
+    /** Resolve one key to prose (string result only; objects mean a bad key). */
+    t(key: string, extra?: Record<string, string>): string {
+        const value = this.trans.instant(key, { ...this.params, ...extra });
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** An unattributed line (no portrait) — dream voices, narration. */
+    narrator(key: string): StoryLine {
+        return { text: this.t(key) };
+    }
+
+    /** The hero speaks (portrait + name from the live cast). */
+    hero(key: string, emotion = 'Normal', extra?: Record<string, string>): StoryLine {
+        return this.speak(this.cast.hero, key, emotion, extra);
+    }
+
+    /** The Partner speaks — with the species cute-variant fallback. */
+    partner(key: string, emotion = 'Normal'): StoryLine {
+        const slug = this.slug(this.cast.partner.species);
+        const variantKey = `${key}.species_${slug}`;
+        const variant = this.trans.instant(variantKey, this.params);
+        const text =
+            typeof variant === 'string' && variant !== variantKey
+                ? variant
+                : this.t(key);
+        return {
+            text,
+            speaker: {
+                dexNo: this.cast.partner.dexNo,
+                name: this.cast.partner.name,
+                emotion,
+            },
+        };
+    }
+
+    /** Line builder for a fixed speaker (bosses, NPC teams, the Guildmaster). */
+    as(
+        who: StorySpeakerInfo,
+    ): (key: string, emotion?: string, extra?: Record<string, string>) => StoryLine {
+        return (key, emotion = 'Normal', extra) => this.speak(who, key, emotion, extra);
+    }
+
+    /**
+     * A choice attached to its prompt line (doc 14 §4). Option labels live
+     * in the `<promptKey>-opt.<optionKey>` sibling subtree (a JSON key can't
+     * hold both the prompt string and children). The dialog returns
+     * { [id]: optionKey } for every choice made.
+     */
+    choice(
+        id: string,
+        promptKey: string,
+        optionKeys: string[],
+        speaker?: StorySpeakerInfo,
+        emotion = 'Normal',
+    ): StoryLine {
+        const line = speaker ? this.speak(speaker, promptKey, emotion) : this.narrator(promptKey);
+        const choice: StoryChoice = {
+            id,
+            options: optionKeys.map(optionKey => ({
+                key: optionKey,
+                label: this.t(`${promptKey}-opt.${optionKey}`),
+            })),
+        };
+        return { ...line, choice };
+    }
+
+    private speak(
+        who: StorySpeakerInfo,
+        key: string,
+        emotion: string,
+        extra?: Record<string, string>,
+    ): StoryLine {
+        return {
+            text: this.t(key, extra),
+            speaker: { dexNo: who.dexNo, name: who.name, emotion },
+        };
+    }
+
+    private slug(species: string): string {
+        return species.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    }
+}

@@ -34,17 +34,19 @@ how."_
 
 ### Act 1 scene index
 
+_Status column updated 2026-07-12 (Sprint A implementation pass)._
+
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
-| A1-1 | `awakening` | first hub entry after quiz + partner pick | S | new |
-| A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ built → migrate + choice |
-| A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ built → migrate |
-| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | new |
+| A1-1 | `awakening` | first hub entry after quiz + partner pick | S | ✅ built (`awakening-cutscene.ts`) |
+| A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice |
+| A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
+| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | new (P1 deps) |
-| A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | new |
-| A1-7 | `mewtwo` | dungeon 5 boss floor | H | template until P1 |
+| A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
+| A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ hook lines + silent camera hold on the shared template (full mood template = Sprint B) |
 | A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | new (P1 dep) |
-| A1-9 | `lugia` | dungeon 10 boss floor | S | new — act finale |
+| A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch) |
 
 Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming
 beasts 7–9) run unchanged on the quest runtime; their only Sprint A work is
@@ -298,18 +300,20 @@ by design, since it anchors the act.
 
 ## §2 Sprint A checklist (what this playout demands, in build order)
 
+_All ten rows shipped 2026-07-12. Implementation notes inline._
+
 | # | Work item | Consumed by | Doc 14 ref |
 |---|---|---|---|
-| 1 | Keyed `say()` pipeline + params + species-variant fallback | every scene | §2 P0.1 |
-| 2 | `StoryStateService`: structured beats/choices + `cast()` + flat-flag mirror; ship with dev reset helpers on `__pmdTestApi` — `resetStory()` (wipe beats/choices/flags, keep roster/bag/progress) and `resetStory('act1')` / `resetStory('rascal')` (one act or arc) — story testing at act scale needs more than per-flag `setStoryFlag(flag, false)` | every scene + testing | §2 P0.2–3, §8 |
-| 3 | Profile `heroRosterId`/`partnerRosterId` stamping (quiz + partner pick) + one-time backfill for existing saves (oldest roster entry = hero, first partner-registry species = Partner; ambiguous → prompt once) | `cast()` | §2 P0.3 |
-| 4 | Choice UI in StoryTextDialog (tone tier is enough for A1; ripple tier identical mechanically) | A1-1, A1-2, A1-6 | §4 |
-| 5 | Scene-entry helper (cast-swap garnish latch, vignette hub-entry hook) | A1-1/3/4/6 | new, small |
-| 6 | `awakening` scene (dream format = fade + portrait dialog, no new system) | A1-1 | §1 |
-| 7 | Guardian + Alakazam key migration; `bidoof-savings` choice | A1-2, A1-3 | §3 |
-| 8 | `guild-induction` scene + interior framing; Ampharos/Sentret casting | A1-4 | — |
-| 9 | `vignette-bell` scene + bell sprite (1 asset) + evening tint | A1-6 | §5 Tier 1 |
-| 10 | `lugia` scene (arena tint fallback if P1.6 absent) | A1-9 | — |
+| 1 | ✅ Keyed `say()` pipeline + params + species-variant fallback — `shared/lib/story/story-script.ts` (`StoryScript`); choice option labels live in a `<promptKey>-opt.*` sibling subtree (a JSON key can't be both prose and a parent). CI-style check: `pnpm validate:story-keys` (also chained into `validate:content`) | every scene | §2 P0.1 |
+| 2 | ✅ `StoryStateService` (`core/services/story/`): structured beats/choices on profile `story` (schema v3) + `cast()` + flat-flag mirror; `resetStory()`/`resetStory('act1')` on `__pmdTestApi`, plus `resetProgress()`/`resetLevels()`. Also a **F3 debug menu** (dev/?debug, `overlays/debug-menu/`) with buttons for the same resets | every scene + testing | §2 P0.2–3, §8 |
+| 3 | ✅ Profile `heroRosterId`/`partnerRosterId` stamping (`completeQuiz` / new `recruitPartner`) + lazy backfill in `cast()` (oldest roster entry = hero, oldest partner-registry species = Partner; solo roster → cast null and partner scenes wait — no prompt) | `cast()` | §2 P0.3 |
+| 4 | ✅ Choice UI in StoryTextDialog (inline options after the prompt types out; arrows/enter + click; dialog close result = `{ [choiceId]: optionKey }`) | A1-1, A1-2, A1-6 | §4 |
+| 5 | ✅ Scene-entry helper `runStoryScene()` in hub-world.scene (input/camera/presence boilerplate, portrait pre-warm, once-per-act cast-swap garnish `story.common.castswap.1`) | A1-1/3/4/6 | new, small |
+| 6 | ✅ `awakening` scene | A1-1 | §1 |
+| 7 | ✅ Guardian template keyed as `story.guardian.*` (shared by all 104 — deliberately NOT an act namespace); Alakazam under `story.act1.alakazam.*`; `bidoof-savings` choice + refuse branch | A1-2, A1-3 | §3 |
+| 8 | ✅ `guild-induction` scene; interior = labelled primitive placeholder set (see A1-4 note) | A1-4 | — |
+| 9 | ✅ `vignette-bell` scene + evening tint; bell prop is a glyph placeholder until the 16px sprite exists | A1-6 | §5 Tier 1 |
+| 10 | ✅ `lugia` scene (whole-arena tint fallback; graypatch held across intro → fight → outro, healed over 3s in the aftermath) | A1-9 | — |
 | — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log | | §2 P1 |
 
 Sprint A ships a complete, playable Act 1 even if every deferred row slips:

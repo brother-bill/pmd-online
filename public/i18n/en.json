@@ -879,5 +879,205 @@
                 }
             }
         }
+    },
+    "story": {
+        "common": {
+            "castswap": {
+                "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            }
+        },
+        "act1": {
+            "awakening": {
+                "wish": {
+                    "1": "Please. Somebody—",
+                    "2": "—anybody. Please wake u—"
+                },
+                "found": {
+                    "1": "…Hey. Hey!! Are you okay?!",
+                    "2": "You were lying by the well, talking in your sleep. LOUDLY. Full sentences.",
+                    "3": "Which would be normal-ish, except you kept saying you're a HUMAN. Pokémon don't usually say that.",
+                    "4": "…You're not hurt, are you? Nothing feels… missing?",
+                    "5": "Okay. Deep breath. Let's start small.",
+                    "6": "…What's the last thing you remember?",
+                    "6-opt": {
+                        "name": "My name. Just my name.",
+                        "where": "Falling. From somewhere far away.",
+                        "nothing": "…Nothing. It's all gray."
+                    }
+                },
+                "reply": {
+                    "name": "That's a good start! Names are the one thing you should really keep.",
+                    "where": "Falling?! …I checked the sky. There wasn't anything up there. I'd remember.",
+                    "nothing": "Then we start from zero! Zero's easy. I know EVERYTHING about zero.",
+                    "join": {
+                        "1": "Listen — whatever you are, you woke up HERE. That makes you town business. And I'm town business too, so.",
+                        "2": "I'm {{partner}}! I live here. As of right now, so do you."
+                    }
+                },
+                "walk": {
+                    "1": "Come on — I'll show you everything! The square, the board, the shop, the OTHER shop—",
+                    "2": "It's small. But everything in it is lit and fed and has a name. That's basically the whole job around here.",
+                    "3": "…You'll like it here. Come on!"
+                }
+            },
+            "alakazam": {
+                "react": {
+                    "1": "That's Team Alakazam! THE Team Alakazam — gold rank! They don't come this far out for ANYTHING."
+                },
+                "walk": {
+                    "1": "…So this is the town by Tiny Woods.",
+                    "2": "You hauled us across the region to look at a BEGINNER dungeon?",
+                    "3": "Quiet. Listen. …No birds."
+                },
+                "meet": {
+                    "1": "You there. You're the team that just cleared Tiny Woods.",
+                    "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
+                    "3": "It has its sounds back — for now. Keep your team close, and keep your ears open. Silence like that spreads.",
+                    "4": "Hold on — SPREADS?! You can't just say that and—",
+                    "5": "Time to go."
+                },
+                "after": {
+                    "1": "…They didn't even sign the guest book."
+                }
+            },
+            "guild": {
+                "closed": {
+                    "1": "Mm. New faces. The Guild opens its books once the town has seen what you can do. Go on — the forest gate is that way."
+                },
+                "done": {
+                    "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
+                },
+                "forms": {
+                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
+                    "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
+                    "3": "We just want jobs. Do we need ALL the forms for jobs?",
+                    "4": "Yes."
+                },
+                "master": {
+                    "1": "NEW LAMPS FOR THE GUILD!!",
+                    "2": "…Apologies. The entrance is the best part of this job. I am the Lampkeeper. I keep the lamps. The title is very literal.",
+                    "3": "Long before anyone rescued anyone, this guild kept the named things of the world LIT. A lamp for every name. We still light them. That is the job you are joining."
+                },
+                "oath": {
+                    "1": "Now. Repeat after me. 'While one lamp is lit—'",
+                    "2": "'While one lamp is lit—'",
+                    "3": "'—nothing lit is lost.'",
+                    "4": "'—nothing lit is lost.'",
+                    "5": "Good. You said it like you meant it. Most new teams giggle.",
+                    "6": "(I didn't giggle. I ALMOST giggled.)"
+                },
+                "badge": {
+                    "1": "Your charter: [item]a Lampkeeper's Badge[/item]. The board outside posts the work. Take jobs. Keep things lit. Come home."
+                },
+                "board": {
+                    "1": "The board! Jobs! US! Come on — I saw one about apples!"
+                }
+            },
+            "bell": {
+                "1": "…It doesn't ring.",
+                "2": "It's supposed to. It's a bell. That's the entire idea of a bell.",
+                "3": "It went quiet a while ago. I take it out some evenings and turn it over, like maybe the sound fell out and I can put it back.",
+                "4": "…I just like checking.",
+                "5": "…You can say something. Or not. Either's fine.",
+                "5-opt": {
+                    "ask": "Whose bell is it?",
+                    "wait": "(Wait quietly.)",
+                    "sit-closer": "(Sit closer.)"
+                },
+                "reply": {
+                    "ask": "…Someone small's. …Not tonight, okay? Some stories need the whole day and all my courage.",
+                    "wait": "…Thanks. You're good at quiet. Most Pokémon aren't.",
+                    "sit-closer": "…Yeah. Okay. This is better."
+                },
+                "close": {
+                    "1": "Anyway. It'll ring again someday. I've decided it will, and I'm VERY stubborn.",
+                    "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
+                }
+            },
+            "bidoof": {
+                "savings": "Take Bidoof's life savings?",
+                "savings-opt": {
+                    "take": "Take it. (1,000 Poké)",
+                    "refuse": "Refuse. Keep your savings, Bidoof."
+                },
+                "outro": {
+                    "take": {
+                        "1": "Well alrighty then..."
+                    },
+                    "refuse": {
+                        "1": "You REFUSE? Then I shall INVEST it!",
+                        "2": "You will not regret this, business associate. The returns will be LEGENDARY."
+                    }
+                }
+            },
+            "mewtwo": {
+                "hook": {
+                    "1": "…Called. Yes. That is the word for what you are, small one.",
+                    "2": "You are not the first to be called. Ask yourself who called you."
+                }
+            },
+            "lugia": {
+                "approach": {
+                    "1": "…It's singing to the water. Why would— oh. Oh no. It's singing TO it. Like you sing to something asleep."
+                },
+                "challenge": {
+                    "1": "You walk loudly for something so small.",
+                    "2": "This water is TRYING TO REMEMBER ITSELF.",
+                    "3": "And you interrupt.",
+                    "4": "If you will not be quiet — then be GONE."
+                },
+                "aftermath": {
+                    "1": "…The song stopped. No. I stopped. How long was I…",
+                    "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
+                    "3": "Singing holds the line. But singing alone… fails. I had begun to fail with it.",
+                    "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
+                    "5": "…Keep waking us, small answer. All hundred of us, if you must.",
+                    "6": "The water sounds different. …Louder. No — THERE."
+                },
+                "reward": {
+                    "1": "The sea returns something it kept... (1,000 Poké)"
+                }
+            }
+        },
+        "guardian": {
+            "intro": {
+                "1": "Who are you. Why are you here!",
+                "2": "I am {{species}}! The guardian of this place",
+                "3": "Greetings, sir. I have come here to explore this place",
+                "4": "I do not wish to harm you"
+            },
+            "snap": {
+                "1": "NO! I don't believe you! You have come here to destroy me!",
+                "2": "I think you got the wrong idea",
+                "3": "I don't want to fight you",
+                "4": "SILENCE! YOU DARE TRESPASS HERE!",
+                "5": "YOU WILL PAY FOR YOUR INSOLENCE",
+                "6": "GRRRR-OOOOOO...OOOOOOH!",
+                "7": "PREPARE TO DIE"
+            },
+            "outro": {
+                "1": "Will you finally listen to me!",
+                "2": "Alright let's be friends! Can I join your team?!",
+                "3": "What? You tried killing me just now...",
+                "4": "That's in the past buddy! Here, have my life savings"
+            },
+            "chest": {
+                "1": "The treasure box contained...",
+                "2": "{{species}}'s life savings!",
+                "3": "(1,000 Poké)",
+                "4": "Well alrighty then..."
+            }
+        }
+    },
+    "species": {
+        "alakazam": "Alakazam",
+        "charizard": "Charizard",
+        "tyranitar": "Tyranitar",
+        "chansey": "Chansey",
+        "ampharos": "Ampharos",
+        "sentret": "Sentret",
+        "bidoof": "Bidoof",
+        "mewtwo": "Mewtwo",
+        "lugia": "Lugia"
     }
 }

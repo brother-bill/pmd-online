@@ -27,6 +27,14 @@ export interface EnemyReinforcement {
     at: GridPos;
 }
 
+/** Live host-authoritative enemy state (position/facing/hp), by enemy id. */
+export interface EnemyLiveState {
+    pos: GridPos;
+    dir: string;
+    /** -1 until the host has broadcast an authoritative HP for this enemy. */
+    hp: number;
+}
+
 export interface FloorSimState {
     floor: number;
     /** Last applied event seq — gap detection triggers a resync request. */
@@ -39,6 +47,10 @@ export interface FloorSimState {
     /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
     defeatedEnemies: string[];
     reinforcements: EnemyReinforcement[];
+    /** Enemy live sync (host-ordered) — snapshots carry it so late joiners
+     *  and migrated hosts resume from replicated positions/HP. Missing on
+     *  older peers' snapshots reads as empty. */
+    enemies?: Record<string, EnemyLiveState>;
 }
 
 export function initialFloorState(floor: number, hostId: string): FloorSimState {
@@ -51,6 +63,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         locks: [],
         defeatedEnemies: [],
         reinforcements: [],
+        enemies: {},
     };
 }
 
@@ -175,9 +188,46 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
-        case 'enemyDefeated':
+        case 'enemyDefeated': {
             if (next.defeatedEnemies.includes(body.enemyId)) return next;
-            return { ...next, defeatedEnemies: [...next.defeatedEnemies, body.enemyId] };
+            const enemies = { ...(next.enemies ?? {}) };
+            delete enemies[body.enemyId];
+            return {
+                ...next,
+                defeatedEnemies: [...next.defeatedEnemies, body.enemyId],
+                enemies,
+            };
+        }
+
+        case 'enemyActed': {
+            const prev = (next.enemies ?? {})[body.enemyId];
+            return {
+                ...next,
+                enemies: {
+                    ...(next.enemies ?? {}),
+                    [body.enemyId]: {
+                        pos: body.action === 'move' && body.to ? { ...body.to } : prev?.pos ?? { x: -1, y: -1 },
+                        dir: body.direction,
+                        hp: prev?.hp ?? -1,
+                    },
+                },
+            };
+        }
+
+        case 'enemyHpSet': {
+            const prev = (next.enemies ?? {})[body.enemyId];
+            return {
+                ...next,
+                enemies: {
+                    ...(next.enemies ?? {}),
+                    [body.enemyId]: {
+                        pos: prev?.pos ?? { x: -1, y: -1 },
+                        dir: prev?.dir ?? 'down',
+                        hp: body.hp,
+                    },
+                },
+            };
+        }
 
         case 'enemyReinforced':
             if (next.reinforcements.some(r => r.enemyId === body.enemyId)) return next;
@@ -240,6 +290,14 @@ export function floorStateHash(state: FloorSimState): number {
         mix(r.level);
         mix(r.at.x);
         mix(r.at.y);
+    }
+    for (const id of Object.keys(state.enemies ?? {}).sort()) {
+        const enemy = state.enemies![id];
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+        mix(enemy.pos.x);
+        mix(enemy.pos.y);
+        mix(enemy.hp);
+        for (let i = 0; i < enemy.dir.length; i++) mix(enemy.dir.charCodeAt(i));
     }
     return h >>> 0;
 }

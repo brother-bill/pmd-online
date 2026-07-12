@@ -20,6 +20,24 @@ export interface StorySpeaker {
     name?: string;
 }
 
+/** One selectable option of an inline choice (doc 14 §4). */
+export interface StoryChoiceOption {
+    /** Recorded option key ('take', 'refuse', 'name', …). */
+    key: string;
+    /** Already-resolved display label. */
+    label: string;
+}
+
+/**
+ * An inline dialog choice (doc 13 §8). Rendered after the prompt line
+ * finishes typing; the pick lands in the dialog's close result as
+ * `{ [id]: optionKey }`. Never branches the plot — later lines read it.
+ */
+export interface StoryChoice {
+    id: string;
+    options: StoryChoiceOption[];
+}
+
 /**
  * One dialogue box. Plain strings still work (no portrait). Inline
  * `[item]...[/item]` renders in the special-item color.
@@ -27,12 +45,17 @@ export interface StorySpeaker {
 export interface StoryLine {
     text: string;
     speaker?: StorySpeaker;
+    /** Attach a choice: the line is the prompt, options render below it. */
+    choice?: StoryChoice;
 }
 
 export interface StoryTextData {
     /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
     lines: (string | StoryLine)[];
 }
+
+/** Close result: every choice made, keyed by choice id (empty when none). */
+export type StoryTextResult = Record<string, string>;
 
 /** Requested emotions that SpriteCollab portraits name differently. */
 const EMOTION_ALIASES: Record<string, string[]> = {
@@ -82,7 +105,24 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                     }
                 }
             </p>
-            @if (typingDone()) {
+            @if (choiceVisible()) {
+                <div class="choice-list" role="listbox" aria-label="Choose a reply">
+                    @for (opt of currentChoice()!.options; track opt.key; let i = $index) {
+                        <button
+                            type="button"
+                            class="choice-option"
+                            role="option"
+                            [attr.aria-selected]="focusedOption() === i"
+                            [class.focused]="focusedOption() === i"
+                            (click)="pickAt(i); $event.stopPropagation()">
+                            <span class="choice-cursor" aria-hidden="true">{{
+                                focusedOption() === i ? '▶' : ''
+                            }}</span>
+                            {{ opt.label }}
+                        </button>
+                    }
+                </div>
+            } @else if (typingDone()) {
                 <span class="advance-hint" aria-hidden="true">▼</span>
             }
         </div>
@@ -154,6 +194,44 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 animation: bob 0.8s ease-in-out infinite;
             }
 
+            .choice-list {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                margin-top: 10px;
+                border-top: 2px solid rgba(248, 248, 248, 0.35);
+                padding-top: 8px;
+            }
+
+            .choice-option {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                background: none;
+                border: none;
+                color: #d8d8d8;
+                font-family: inherit;
+                font-size: inherit;
+                text-align: left;
+                padding: 3px 6px;
+                cursor: pointer;
+                border-radius: 4px;
+            }
+
+            .choice-option.focused {
+                color: #ffd76a;
+            }
+
+            .choice-option:focus-visible {
+                outline: 2px solid #ffd76a;
+                outline-offset: 1px;
+            }
+
+            .choice-cursor {
+                width: 1em;
+                color: #ffd76a;
+            }
+
             @keyframes bob {
                 0%,
                 100% {
@@ -167,13 +245,17 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     ],
 })
 export class StoryTextDialogComponent {
-    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<StoryTextResult>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly soundFx = inject(LibSoundFxService);
 
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
+
+    /** Choices made so far — becomes the dialog's close result. */
+    private readonly picks: StoryTextResult = {};
+    protected readonly focusedOption = signal(0);
 
     /** Characters revealed so far by the typewriter (per line). */
     private readonly typed = signal(0);
@@ -186,6 +268,13 @@ export class StoryTextDialogComponent {
     });
 
     protected readonly speakerName = computed(() => this.currentLine().speaker?.name ?? null);
+
+    protected readonly currentChoice = computed(() => this.currentLine().choice ?? null);
+
+    /** Options render only once the prompt line finishes typing (doc 14 §4). */
+    protected readonly choiceVisible = computed(
+        () => this.currentChoice() !== null && this.typingDone(),
+    );
 
     /** `[item]...[/item]` segments rendered in the special-item color. */
     private readonly fullParts = computed(() => {
@@ -229,7 +318,22 @@ export class StoryTextDialogComponent {
     onKey(event: Event): void {
         // Space must not scroll the page behind the dialog
         event.preventDefault();
+        if (this.choiceVisible()) {
+            this.pickAt(this.focusedOption());
+            return;
+        }
         this.advance();
+    }
+
+    @HostListener('document:keydown.arrowup', ['$event'])
+    @HostListener('document:keydown.arrowdown', ['$event'])
+    onArrow(event: Event): void {
+        if (!this.choiceVisible()) return;
+        event.preventDefault();
+        const count = this.currentChoice()!.options.length;
+        const delta = (event as KeyboardEvent).key === 'ArrowUp' ? -1 : 1;
+        this.focusedOption.set((this.focusedOption() + delta + count) % count);
+        this.soundFx.play('textSpeak', { volume: 0.17 });
     }
 
     protected advance(): void {
@@ -239,12 +343,30 @@ export class StoryTextDialogComponent {
             this.typed.set(this.totalChars());
             return;
         }
+        // An open choice owns advancement — the box click must not skip it
+        if (this.choiceVisible()) return;
+        this.advanceLine();
+    }
+
+    /** Record the pick, then move on — one pick per prompt line. */
+    protected pickAt(optionIndex: number): void {
+        const choice = this.currentChoice();
+        if (!choice || !this.typingDone()) return;
+        const option = choice.options[optionIndex];
+        if (!option || this.picks[choice.id] !== undefined) return;
+        this.picks[choice.id] = option.key;
+        this.soundFx.play('textSpeak', { volume: 0.25 });
+        this.advanceLine();
+    }
+
+    private advanceLine(): void {
         const next = this.index() + 1;
         if (next >= this.data.lines.length) {
-            this.dialogRef.close();
+            this.dialogRef.close(this.picks);
             return;
         }
         this.index.set(next);
+        this.focusedOption.set(0);
         void this.loadPortrait();
         this.startTyping();
     }

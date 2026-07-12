@@ -8,6 +8,7 @@ import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
+import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
@@ -50,6 +51,7 @@ export class TestApiService {
     private readonly store = inject(DungeonTurnStore);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
+    private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
     private readonly assets = inject(AssetService);
@@ -116,6 +118,10 @@ export class TestApiService {
             // ─── setup shortcuts (deterministic e2e arrangement) ───
             completeQuiz: (nature: string, starter: string) =>
                 this.save.completeQuiz(nature, starter),
+            /** The one-time partner pick (doc 13 §13) without the dialog. */
+            recruitPartner: (species: string) => this.save.recruitPartner(species),
+            /** Mark a structured story beat done (e.g. 'act1.awakening'). */
+            markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             earnMoney: (amount: number) => this.save.earnMoney(amount),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
@@ -152,6 +158,22 @@ export class TestApiService {
              */
             getStoryFlags: async () => (await this.save.getProfile()).storyFlags,
             setStoryFlag: (flag: string, value = true) => this.save.setStoryFlag(flag, value),
+            /** Structured story record (doc 14 §8): beats + choices + witnessed. */
+            getStoryRecord: async () => (await this.save.getProfile()).story ?? null,
+            /**
+             * Act-scale story reset (doc 15 §2 item 2): wipe beats/choices/
+             * flags, keep roster/bag/progress. Scope to one act or arc with
+             * e.g. resetStory('act1'); no arg wipes everything story.
+             */
+            resetStory: (scope?: string) => this.storyState.resetStory(scope),
+            /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
+            resetProgress: () => this.progress.reset(),
+            /** All roster members back to the starting level. */
+            resetLevels: async (level = 5) => {
+                for (const entry of await this.save.getRoster()) {
+                    await this.save.updateRosterEntry(entry.id, { level, xp: 0 });
+                }
+            },
             /**
              * Open a hub station dialog (doc 08) without the walk-up: the
              * exact components HubWorldScene.openStation opens, so hub e2e
@@ -268,25 +290,40 @@ export class TestApiService {
                                 y: number;
                                 anims?: { currentAnim?: { key: string } | null };
                             };
-                            targetX: number;
-                            targetY: number;
+                            snaps: { t: number; x: number; y: number }[];
                             walking: boolean;
                             direction: string;
                         }
                     >;
                 };
                 if (!scene?.hubGhosts) return [];
-                return [...scene.hubGhosts.entries()].map(([peerId, g]) => ({
-                    peerId,
-                    x: g.sprite.x,
-                    y: g.sprite.y,
-                    targetX: g.targetX,
-                    targetY: g.targetY,
-                    walking: g.walking,
-                    direction: g.direction,
-                    anim: g.sprite.anims?.currentAnim?.key ?? null,
-                }));
+                return [...scene.hubGhosts.entries()].map(([peerId, g]) => {
+                    const latest = g.snaps[g.snaps.length - 1];
+                    return {
+                        peerId,
+                        x: g.sprite.x,
+                        y: g.sprite.y,
+                        targetX: latest?.x ?? g.sprite.x,
+                        targetY: latest?.y ?? g.sprite.y,
+                        walking: g.walking,
+                        direction: g.direction,
+                        anim: g.sprite.anims?.currentAnim?.key ?? null,
+                    };
+                });
             },
+
+            /** Live enemy roster (id/pos/facing/hp) — MP replication asserts. */
+            dungeonEnemies: () =>
+                (this.turnEngine?.getAllEnemies() ?? []).map(e => ({
+                    id: e.id,
+                    x: e.position.x,
+                    y: e.position.y,
+                    dir: e.direction,
+                    hp: e.stats.hp,
+                    species: e.speciesName,
+                })),
+            /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
+            dungeonAllies: () => this.store.allyEntities().map(a => a.id),
 
             /** Dialog-layer input gate state — e2e asserts Phaser suppression. */
             hasOpenDialogs: () => this.dialogs.hasOpenDialogs(),

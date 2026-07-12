@@ -2,9 +2,13 @@ import type { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/d
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { MusicService } from '../../services/music/music.service';
 import type { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type {
+    StoryLine,
+    StoryTextResult,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 
 /** A cutscene-only NPC sprite (no turn-system entity behind it). */
@@ -29,8 +33,12 @@ export interface BossCutsceneContext {
     playerDexNo: number;
     /** The guardian of this dungeon (registry BossDef). */
     boss: { species: string; dexNo: number };
-    /** Show dialogue boxes and block until the last line is advanced. */
-    say(lines: (string | StoryLine)[]): Promise<void>;
+    /** Registry id of the dungeon — story beats key off it (doc 15). */
+    dungeonId: string;
+    /** Keyed line pipeline (doc 14 §3); falls back to the leader-as-cast. */
+    script: StoryScript;
+    /** Show dialogue boxes; resolves the choices made (doc 14 §4). */
+    say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     /** Spawn the lone (non-combat) boss at a grid tile, facing down. */
     spawnLoneBoss(pos: GridPosition): Promise<CutsceneActor | null>;
     /** Place the golden treasure chest sprite at a grid tile. */
@@ -43,6 +51,9 @@ export interface BossCutsceneContext {
     bossTile: GridPosition;
 }
 
+/** The Act-1 ripple choice recorded in the Tiny Woods outro (doc 13 §8). */
+export const BIDOOF_SAVINGS_CHOICE_ID = 'bidoof-savings';
+
 const ELLIPSIS = '..............................';
 
 /**
@@ -50,14 +61,19 @@ const ELLIPSIS = '..............................';
  * guardian runs the same confrontation with its own portrait/sprite —
  * only the swarm size differs (registry `boss.count`; legendaries are 1).
  *
+ * Template lines are keyed under `story.guardian.*` — they belong to every
+ * guardian, so they do NOT live in an act namespace (doc 13 §13 rule 4:
+ * boss templates stay party-agnostic). Act-specific beats (Mewtwo's hook)
+ * branch on `dungeonId` inside the shared script.
+ *
  * Intro resolves while the screen is still WHITE with the fight music
  * running — the caller swaps the lone guardian for the real spawn(s) and
  * fades back in.
  */
 export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
-    const { director, music, sfx, player } = ctx;
-    const boss = speakerFor(ctx.boss);
-    const hero = speakerFor({ species: 'You', dexNo: ctx.playerDexNo });
+    const { director, music, sfx, player, script } = ctx;
+    const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
+    const bossName = { species: ctx.boss.species };
 
     player.turnLocked = true;
     music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
@@ -88,32 +104,43 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
     await director.exclaim(player.sprite);
 
     await ctx.say([
-        boss('Who are you. Why are you here!'),
-        boss(`I am ${ctx.boss.species}! The guardian of this place`),
-        hero('Greetings, sir. I have come here to explore this place'),
-        hero('I do not wish to harm you'),
-        boss(ELLIPSIS),
-        boss(ELLIPSIS),
-        boss(ELLIPSIS),
+        boss('story.guardian.intro.1'),
+        boss('story.guardian.intro.2', undefined, bossName),
+        script.hero('story.guardian.intro.3'),
+        script.hero('story.guardian.intro.4'),
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
     ]);
+
+    // A1-7 (doc 15): Mewtwo tests instead of raging — the hook line, then
+    // the camera holds ONE beat too long in silence before the snap.
+    if (ctx.dungeonId === 'western-cave') {
+        await ctx.say([
+            boss('story.act1.mewtwo.hook.1'),
+            boss('story.act1.mewtwo.hook.2'),
+        ]);
+        void music.stop(200);
+        await director.wait(1200);
+    }
 
     // The guardian snaps — battle music in
     music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
     await ctx.say([
-        boss("NO! I don't believe you! You have come here to destroy me!", 'Angry'),
-        hero('I think you got the wrong idea'),
-        hero("I don't want to fight you"),
+        boss('story.guardian.snap.1', 'Angry'),
+        script.hero('story.guardian.snap.2'),
+        script.hero('story.guardian.snap.3'),
     ]);
 
     await ctx.say([
-        boss('SILENCE! YOU DARE TRESPASS HERE!', 'Angry'),
-        boss('YOU WILL PAY FOR YOUR INSOLENCE', 'Angry'),
+        boss('story.guardian.snap.4', 'Angry'),
+        boss('story.guardian.snap.5', 'Angry'),
     ]);
     void sfx.play('EVT_Roar');
-    await ctx.say([boss('GRRRR-OOOOOO...OOOOOOH!', 'Angry')]);
+    await ctx.say([boss('story.guardian.snap.6', 'Angry')]);
 
     await director.flashWhite(1);
-    await ctx.say([boss('PREPARE TO DIE', 'Angry')]);
+    await ctx.say([boss('story.guardian.snap.7', 'Angry')]);
 
     // Boss transition: stripes cover the screen, then whiteout
     await director.stripeWipe(650);
@@ -128,11 +155,15 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
  * side of history, and hands over its life savings. Runs inside the
  * engine's onAnnihilationVictory hook (engine already stopped); the clear
  * commits after this resolves.
+ *
+ * In Tiny Woods (A1-2) the life-savings beat carries the act's first
+ * ripple choice — take it or refuse it (doc 13 §8 `bidoof-savings`).
+ * Returns the choices made so the scene can record them.
  */
-export async function playBossOutro(ctx: BossCutsceneContext): Promise<void> {
-    const { director, music, sfx, player } = ctx;
-    const boss = speakerFor(ctx.boss);
-    const hero = speakerFor({ species: 'You', dexNo: ctx.playerDexNo });
+export async function playBossOutro(ctx: BossCutsceneContext): Promise<StoryTextResult> {
+    const { director, music, sfx, player, script } = ctx;
+    const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
+    const bossName = { species: ctx.boss.species };
 
     player.turnLocked = true;
     await director.wait(600);
@@ -145,44 +176,71 @@ export async function playBossOutro(ctx: BossCutsceneContext): Promise<void> {
     await director.fadeFromWhite(700);
 
     await ctx.say([
-        hero('Will you finally listen to me!', 'Angry'),
-        boss(ELLIPSIS, 'Angry'),
-        boss(ELLIPSIS, 'Angry'),
-        boss(ELLIPSIS, 'Angry'),
+        script.hero('story.guardian.outro.1', 'Angry'),
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
+        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
     ]);
 
     music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 300, crossfadeMs: 300 });
-    await ctx.say([
-        boss("Alright let's be friends! Can I join your team?!", 'Happy'),
-        hero('What? You tried killing me just now...'),
-        boss("That's in the past buddy! Here, have my life savings", 'Cheerful'),
+    const preSavings = await ctx.say([
+        boss('story.guardian.outro.2', 'Happy'),
+        script.hero('story.guardian.outro.3'),
+        boss('story.guardian.outro.4', 'Cheerful'),
     ]);
 
-    // The guardian turns into a golden chest — sfx only, no flash: the
-    // heartwarming beat shouldn't strobe (and the swap reads fine bare)
-    void sfx.play('DUN_Transform');
-    lone?.destroy();
-    const chest = await ctx.placeGoldenChest(ctx.bossTile);
+    // A1-2 ripple (doc 13 §8): take the life savings, or refuse them.
+    // Every other guardian keeps the classic take-it flow.
+    let picks: StoryTextResult = preSavings;
+    let take = true;
+    if (ctx.dungeonId === 'tiny-woods') {
+        picks = await ctx.say([
+            script.choice(BIDOOF_SAVINGS_CHOICE_ID, 'story.act1.bidoof.savings', [
+                'take',
+                'refuse',
+            ]),
+        ]);
+        take = picks[BIDOOF_SAVINGS_CHOICE_ID] !== 'refuse';
+    }
 
-    // Walk up and claim it
-    await player.cinematicWalkTo(ctx.bossTile.x, ctx.bossTile.y + 1, 72);
-    await director.wait(300);
-    void sfx.play('DUN_Money');
-    chest?.destroy();
-    ctx.awardMoney(1000);
+    if (take) {
+        // The guardian turns into a golden chest — sfx only, no flash: the
+        // heartwarming beat shouldn't strobe (and the swap reads fine bare)
+        void sfx.play('DUN_Transform');
+        lone?.destroy();
+        const chest = await ctx.placeGoldenChest(ctx.bossTile);
 
-    await ctx.say([
-        'The treasure box contained...',
-        `[item]${ctx.boss.species}'s life savings![/item] (1,000 Poké)`,
-        hero('Well alrighty then...'),
-    ]);
+        // Walk up and claim it
+        await player.cinematicWalkTo(ctx.bossTile.x, ctx.bossTile.y + 1, 72);
+        await director.wait(300);
+        void sfx.play('DUN_Money');
+        chest?.destroy();
+        ctx.awardMoney(1000);
+
+        await ctx.say([
+            script.narrator('story.guardian.chest.1'),
+            {
+                text: `[item]${script.t('story.guardian.chest.2', bossName)}[/item] ${script.t('story.guardian.chest.3')}`,
+            },
+            script.hero(
+                ctx.dungeonId === 'tiny-woods'
+                    ? 'story.act1.bidoof.outro.take.1'
+                    : 'story.guardian.chest.4',
+            ),
+        ]);
+    } else {
+        // Refused: Bidoof INVESTS it. Payoffs start at dungeon 3+ boards
+        // (doc 13 §8) — nothing else is authored here, the flag is the work.
+        if (lone) await director.emote(lone.sprite, '…');
+        await ctx.say([
+            boss('story.act1.bidoof.outro.refuse.1', 'Happy'),
+            boss('story.act1.bidoof.outro.refuse.2', 'Cheerful'),
+        ]);
+        void sfx.play('EVT_CH01_Transition');
+        await director.flashWhite(1);
+        lone?.destroy();
+    }
 
     await music.stop(1200);
-}
-
-function speakerFor(who: { species: string; dexNo: number }) {
-    return (text: string, emotion = 'Normal'): StoryLine => ({
-        text,
-        speaker: { dexNo: who.dexNo, name: who.species, emotion },
-    });
+    return picks;
 }

@@ -23,7 +23,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export { getPMDMove, getAllPMDMoves, getPMDMoveOverride, pmdGenerations } from './pmd-move-adapter';
+export { getPMDMove, getAllPMDMoves, getPMDMoveOverride, describeMove, pmdGenerations } from './pmd-move-adapter';
 
 // Species adapter
 export {

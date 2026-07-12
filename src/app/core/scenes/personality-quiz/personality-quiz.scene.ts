@@ -168,7 +168,8 @@ export class PersonalityQuizScene extends BaseScene {
         // DialogService types closed as the component; it emits close(species)
         const partner = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
         if (partner) {
-            await this.saveService.addToRoster(partner, 5);
+            // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
+            await this.saveService.recruitPartner(partner);
         }
     }
 

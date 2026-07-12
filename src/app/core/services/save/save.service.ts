@@ -70,6 +70,10 @@ export class SaveService {
      * Quiz completion (doc 09 §4): stamps quizCompletedAt once (retakes never
      * reset it) and adds the quiz's pick to the roster — the first-ever
      * starter becomes the team leader.
+     *
+     * The FIRST quiz also stamps the story cast's hero (doc 13 §13): the
+     * roster id survives evolution, so the record does too. Retakes add
+     * starters but never re-anchor the story.
      */
     async completeQuiz(nature: string, starterSpecies: string): Promise<PmdRosterEntry> {
         const profile = await this.getProfile();
@@ -77,7 +81,24 @@ export class SaveService {
             quizCompletedAt: profile.quizCompletedAt ?? new Date().toISOString(),
             quizNature: nature,
         });
-        return this.addToRoster(starterSpecies, 5);
+        const entry = await this.addToRoster(starterSpecies, 5);
+        if (!profile.heroRosterId) {
+            await this.updateProfile({ heroRosterId: entry.id });
+        }
+        return entry;
+    }
+
+    /**
+     * The one-time post-quiz partner pick (doc 13 §13): joins the roster AND
+     * is recorded as the story Partner. Never re-stamped.
+     */
+    async recruitPartner(species: string): Promise<PmdRosterEntry> {
+        const entry = await this.addToRoster(species, 5);
+        const profile = await this.getProfile();
+        if (!profile.partnerRosterId) {
+            await this.updateProfile({ partnerRosterId: entry.id });
+        }
+        return entry;
     }
 
     async isQuizCompleted(): Promise<boolean> {
