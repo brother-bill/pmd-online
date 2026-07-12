@@ -25,6 +25,8 @@ export class MusicService {
     private audio: HTMLAudioElement | null = null;
     private fadeTimer: ReturnType<typeof setInterval> | null = null;
     private currentTrack: string | null = null;
+    /** Tracks warmed by preload(), adopted (and removed) by play(). */
+    private readonly preloaded = new Map<string, HTMLAudioElement>();
     /** Track blocked by the autoplay policy, replayed on first gesture. */
     private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
     private gestureHooked = false;
@@ -50,6 +52,24 @@ export class MusicService {
     }
 
     /**
+     * Warm tracks ahead of a scripted beat (boss cutscene stingers): the
+     * browser fetches/buffers each file into a detached element that
+     * play() adopts, so a first-time player's cue starts on time instead
+     * of seconds late while a multi-MB mp3 streams in. Safe to call
+     * repeatedly; already-warm or already-playing tracks are skipped.
+     */
+    preload(tracks: readonly string[]): void {
+        for (const track of tracks) {
+            if (this.preloaded.has(track) || this.currentTrack === track) continue;
+            const el = new Audio(this.trackUrl(track));
+            el.preload = 'auto';
+            el.crossOrigin = 'anonymous';
+            el.load();
+            this.preloaded.set(track, el);
+        }
+    }
+
+    /**
      * Play a track, replacing whatever is playing. `track` is the manifest
      * path without extension (`<game>/<file-slug>`) or with `.mp3`.
      * Re-playing the already-playing track is a no-op.
@@ -66,7 +86,13 @@ export class MusicService {
             else this.silence(previous);
         }
 
-        const el = new Audio(this.trackUrl(track));
+        // Adopt the preloaded element when one is warm — its buffer is the
+        // whole point. currentTime guard: a reused element may have been
+        // partially played by a previous adoption cycle.
+        const warmed = this.preloaded.get(track);
+        if (warmed) this.preloaded.delete(track);
+        const el = warmed ?? new Audio(this.trackUrl(track));
+        if (el.currentTime > 0) el.currentTime = 0;
         el.loop = opts.loop ?? true;
         el.volume = opts.fadeInMs ? 0 : this.volume;
         el.crossOrigin = 'anonymous';

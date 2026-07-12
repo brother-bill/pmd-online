@@ -63,7 +63,11 @@ import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
 import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { BOSS_BATTLE_BGM, bgmForDungeon } from '../../../shared/config/music-registry';
+import {
+    BOSS_BATTLE_BGM,
+    BOSS_CUTSCENE_BGM,
+    bgmForDungeon,
+} from '../../../shared/config/music-registry';
 import { playBossIntro, playBossOutro } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { ProgressService } from '../../services/progress/progress.service';
@@ -2427,6 +2431,16 @@ export class DungeonScene extends BaseScene {
         }
         const def = this.run.dungeon();
         if (!def) return;
+
+        // Warm every cutscene stinger now — the arena build + walk-in give
+        // the downloads a head start, so the guardian's "snap" cue lands on
+        // the beat for first-time (cache-cold) players.
+        this.musicService.preload([
+            BOSS_CUTSCENE_BGM.depths,
+            BOSS_CUTSCENE_BGM.fight,
+            BOSS_CUTSCENE_BGM.heartwarming,
+            BOSS_BATTLE_BGM,
+        ]);
 
         this.captureCarryOver();
         this.run.enterBossFloor();
