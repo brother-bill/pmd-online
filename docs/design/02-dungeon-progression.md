@@ -218,6 +218,24 @@ This is how "all the Pokémon" get used: ~1000 species distributed across 104
 themed dungeons by type/stage/BST, with every species appearing somewhere
 (script asserts full coverage and prints orphans to assign manually).
 
+## §5.5 Type-based terrain traversal (2026-07-11)
+
+PMD rules, implemented in `turn-system/terrain-traversal.ts` (pure,
+unit-tested) and enforced for the player, enemies, and allies alike:
+
+- **Water tiles** (secondary terrain): Water types, airborne (Flying type
+  or Levitate on any ability slot), and Ghost types cross; everyone else
+  is blocked.
+- **Lava tiles**: Fire types, airborne, Ghost — and landing on lava burns
+  any non-Fire crosser (StatusEngine `burn`).
+- **Walls**: Ghost types phase through (corner-blocking also waived).
+- Which liquid a dungeon's secondary tiles are is derived from themeTags:
+  `fire` → lava, everything else → water (`setSecondaryTerrain`).
+- Warps land on open tiles the warped entity can stand on; reinforcement
+  spawns stick to plain floor so grounded species never strand.
+- Deferred: all-terrain IQ skills (All-Terrain Hiker), extra belly drain
+  while wall-phasing, Sableye/Froslass wall exceptions.
+
 ## §6 Bonus pool (unused tilesets)
 
 ~37 tilesets remain (BeachCave, DrenchedBluff, MtBristle, LapisCave,

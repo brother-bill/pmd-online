@@ -39,11 +39,14 @@ import {
     createEntityStats,
     getBossMoveset,
     getDefaultMoveset,
+    canEnterTile,
+    traversalOf,
 } from '../../../shared/lib/dungeon/turn-system';
 import type {
     EntityStats,
     GridPosition,
     SpawnOptions,
+    SecondaryTerrainKind,
 } from '../../../shared/lib/dungeon/turn-system';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
@@ -271,6 +274,12 @@ export class DungeonScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
+        // Hold the floor invisible until entities are spawned — the tilemap
+        // renders synchronously in buildDungeon, several awaits before
+        // enemies/allies exist (visible pop-in otherwise). Camera alpha so
+        // not even the first frame leaks; revealed after initTurnSystem.
+        this.cameras.main.setAlpha(0);
+
         this.dungeonDebugger = new DungeonDebugger(this);
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -328,6 +337,10 @@ export class DungeonScene extends BaseScene {
 
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
+
+        // Floor fully staged (tiles, items, allies, enemies) — fade in
+        this.cameras.main.setAlpha(1);
+        this.cameras.main.fadeIn(300, 0, 0, 0);
 
         this.setupEventHandlers();
 
@@ -673,6 +686,19 @@ export class DungeonScene extends BaseScene {
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
+
+        // Type-based terrain (PMD rules): fire-themed dungeons run lava
+        // secondary tiles, everything else water. One policy drives the
+        // engine (enemies/allies) and the player's own move validation.
+        const secondaryKind: SecondaryTerrainKind = this.run
+            .dungeon()
+            ?.themeTags?.includes('fire')
+            ? 'lava'
+            : 'water';
+        this.turnEngine.setSecondaryTerrain(secondaryKind);
+        this.player.setTerrainPolicy(tileType =>
+            canEnterTile(tileType, traversalOf(this.playerAdapter!.stats), secondaryKind),
+        );
 
         if (bossFloor) {
             this.turnEngine.setAnnihilationVictory(true);
@@ -2314,6 +2340,11 @@ export class DungeonScene extends BaseScene {
 
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        // Fade to black BEFORE tearing down, and stay black through the
+        // rebuild — otherwise the new tilemap is visible while entities
+        // are still loading (pop-in). Revealed after initTurnSystem.
+        await this.fadeToBlack(150);
+
         void this.persistLeader();
         this.captureCarryOver();
         // Clean up turn system
@@ -2363,6 +2394,20 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
+
+        // New floor fully staged — fade back in
+        this.cameras.main.fadeIn(300, 0, 0, 0);
+    }
+
+    /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
+    private fadeToBlack(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            this.cameras.main.once(
+                Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+                () => resolve(),
+            );
+            this.cameras.main.fadeOut(ms, 0, 0, 0);
+        });
     }
 
     /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */

@@ -27,11 +27,14 @@ import {
     xpYield,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
+import { burnsOnTile, canEnterTile, traversalOf } from './terrain-traversal';
+import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
+import { BALANCE } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
@@ -77,6 +80,8 @@ export class TurnEngine implements TurnEngineContext {
     private enemies: DungeonEntity[] = [];
     /** Dungeon level (DL) — set from the dungeon registry entry (doc 02); drives AI BP caps. */
     private dungeonLevel = 1;
+    /** What this dungeon's secondary (type-1) tiles are: water or lava. */
+    private secondaryTerrain: SecondaryTerrainKind = 'water';
 
     private readonly ppTracker: PPTracker;
     private readonly tileHandler: TileInteractionHandler;
@@ -292,6 +297,7 @@ export class TurnEngine implements TurnEngineContext {
                 //    stepping onto an ally trades places with them
                 const oldPos = { ...this.playerAdapter.position };
                 await this.commitPlayerMove(oldPos, playerAction.targetPosition);
+                this.applyTerrainHazard(this.playerAdapter, playerAction.targetPosition);
 
                 // 2. Mark explored tiles at target position (avoid stale getter)
                 this.markTilesAroundPlayer(playerAction.targetPosition);
@@ -321,7 +327,7 @@ export class TurnEngine implements TurnEngineContext {
                     );
 
                     if (trapResult.warp) {
-                        const warpPos = this.findRandomWalkableTile();
+                        const warpPos = this.findRandomWalkableTile(this.playerAdapter);
                         if (warpPos) {
                             const oldWarpPos = { ...this.playerAdapter.position };
                             this.playerAdapter.position = warpPos;
@@ -440,6 +446,7 @@ export class TurnEngine implements TurnEngineContext {
             for (const { enemy, action, oldPos } of movers) {
                 if (action.type === 'move' && action.targetPosition) {
                     this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
+                    this.applyTerrainHazard(enemy, action.targetPosition);
                 }
             }
 
@@ -668,9 +675,13 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        // Weather tick
+        // Weather tick — chip damage only every Nth turn (balance.config):
+        // a turn is a single step, so per-step damage bled ~1 HP per tile.
         const weatherTick = this.store.tickWeather();
-        if (weatherTick === 'sandstorm' || weatherTick === 'hail') {
+        if (
+            (weatherTick === 'sandstorm' || weatherTick === 'hail') &&
+            this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
+        ) {
             // Deal 1 damage to entities not immune
             const isImmune = (entity: DungeonEntity) => {
                 const types = entity.stats.types;
@@ -941,7 +952,7 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(`${attacker.speciesName} is damaged by recoil!`);
     }
 
-    private findRandomWalkableTile(): GridPosition | null {
+    private findRandomWalkableTile(forEntity?: DungeonEntity): GridPosition | null {
         // Standard PMD dungeon dimensions
         const width = 56;
         const height = 32;
@@ -951,7 +962,13 @@ export class TurnEngine implements TurnEngineContext {
             const x = Math.floor(gameplayRng() * width);
             const y = Math.floor(gameplayRng() * height);
             const pos = { x, y };
-            if (this.isWalkable(pos) && !this.getEntityAt(pos)) {
+            const standable = forEntity
+                ? this.isWalkableFor(forEntity, pos) &&
+                  // Warping INTO a wall strands non-ghosts watching a ghost
+                  // arrive; keep warps on open tiles for everyone.
+                  this.isWalkable(pos)
+                : this.isWalkable(pos);
+            if (standable && !this.getEntityAt(pos)) {
                 return pos;
             }
         }
@@ -1077,9 +1094,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean {
-        // Check if tile is walkable
-        const tile = this.dataManager.getTileAt(pos.x, pos.y);
-        if (!tile || tile.type === 0) return false; // wall
+        if (!this.isWalkableFor(entity, pos)) return false;
 
         // Check if another entity occupies the tile
         const occupant = this.entityGrid.getAt(pos);
@@ -1103,6 +1118,31 @@ export class TurnEngine implements TurnEngineContext {
     isWalkable(pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         return !!tile && tile.type !== 0;
+    }
+
+    /**
+     * Type-based walkability (PMD terrain rules): water tiles need Water/
+     * airborne/Ghost, lava needs Fire/airborne/Ghost, walls need Ghost.
+     * Which liquid a dungeon's secondary tiles are is set by the scene
+     * (fire-themed → lava, everything else → water).
+     */
+    isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return false;
+        return canEnterTile(tile.type, traversalOf(entity.stats), this.secondaryTerrain);
+    }
+
+    setSecondaryTerrain(kind: SecondaryTerrainKind): void {
+        this.secondaryTerrain = kind;
+    }
+
+    /** Landing on lava burns non-Fire crossers (PMD rule). */
+    private applyTerrainHazard(entity: DungeonEntity, pos: GridPosition): void {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return;
+        if (burnsOnTile(tile.type, traversalOf(entity.stats), this.secondaryTerrain)) {
+            this.applyStatusToEntity(entity, 'burn');
+        }
     }
 
     getRoomIndex(pos: GridPosition): number {
@@ -1174,7 +1214,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     warpEntity(entity: DungeonEntity): boolean {
-        const pos = this.findRandomWalkableTile();
+        const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         const oldPos = { ...entity.position };
         entity.position = pos;
@@ -1350,6 +1390,7 @@ export class TurnEngine implements TurnEngineContext {
                 return this.canMoveTo(entity, pos);
             },
             isWalkable: pos => this.isWalkable(pos),
+            isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: msg => this.addMessage(msg),

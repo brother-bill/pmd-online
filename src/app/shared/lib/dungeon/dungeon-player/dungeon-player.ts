@@ -680,6 +680,12 @@ export class DungeonPlayer {
             return this.canStandOn(nx, ny);
         }
 
+        // Ghost-types phase through walls, so corner blocking can't apply —
+        // only the destination tile itself has to be enterable.
+        if (this.terrainPolicy?.(0)) {
+            return this.canStandOn(nx, ny);
+        }
+
         // Diagonal => typical corner blocking logic
         // We do *not* let you pass if either orth side is type 1 (wall).
         // We DO allow you to pass if the orth side is type 0 (lava),
@@ -704,37 +710,33 @@ export class DungeonPlayer {
     }
 
     /**
+     * Type-based terrain rules for the leader (terrain-traversal.ts): the
+     * scene wires this to canEnterTile with the leader's stats + the
+     * dungeon's water/lava kind. Called with the DmaType tile type
+     * (0 wall, 1 secondary, 2 floor). Absent → walls and secondary block.
+     */
+    private terrainPolicy?: (tileType: number) => boolean;
+
+    setTerrainPolicy(policy: (tileType: number) => boolean): void {
+        this.terrainPolicy = policy;
+    }
+
+    /**
      * canStandOn(x, y): can we stand on tile (x,y) orthogonally?
-     *  - type=1 => wall => false
-     *  - type=0 => lava => default false (unless overridden in a subclass or property)
-     *  - otherwise => true
+     * DmaType: 0 = wall, 1 = secondary (water/lava), 2 = floor.
      */
     private canStandOn(x: number, y: number): boolean {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return false;
 
-        // type=1 => wall => never pass
-        if (tile.type === 0) return false;
-
-        // type=0 => lava => check if this player can walk on lava
-        if (tile.type === 1) {
-            return this.canStandOnLava(x, y);
+        if (tile.type === 0 || tile.type === 1) {
+            if (!(this.terrainPolicy?.(tile.type) ?? false)) return false;
         }
 
         // Body blocking: check if another entity occupies this tile
         if (this.tileOccupiedCheck?.(x, y)) return false;
 
-        // Any other type => assume passable
         return true;
-    }
-
-    /**
-     * Decide if you can stand on tile=0 (lava).
-     * By default => false, but your game might let certain Pokémon override this.
-     */
-    protected canStandOnLava(_x: number, _y: number): boolean {
-        // For now, assume normal Pokémon cannot stand on lava orthogonally
-        return false;
     }
 
     /**

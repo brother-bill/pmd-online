@@ -1,0 +1,69 @@
+import { burnsOnTile, canEnterTile, traversalFor, traversalOf } from './terrain-traversal';
+import { createEntityStats } from './entity-stats-factory';
+
+describe('terrain-traversal', () => {
+    it('Water types cross water but not lava', () => {
+        const t = traversalFor(['Water']);
+        expect(canEnterTile(1, t, 'water')).toBe(true);
+        expect(canEnterTile(1, t, 'lava')).toBe(false);
+        expect(canEnterTile(0, t, 'water')).toBe(false);
+    });
+
+    it('Fire types cross lava without burning, not water', () => {
+        const t = traversalFor(['Fire']);
+        expect(canEnterTile(1, t, 'lava')).toBe(true);
+        expect(canEnterTile(1, t, 'water')).toBe(false);
+        expect(burnsOnTile(1, t, 'lava')).toBe(false);
+    });
+
+    it('airborne (Flying or Levitate) crosses both, burns on lava unless Fire', () => {
+        const flying = traversalFor(['Normal', 'Flying']);
+        expect(canEnterTile(1, flying, 'water')).toBe(true);
+        expect(canEnterTile(1, flying, 'lava')).toBe(true);
+        expect(burnsOnTile(1, flying, 'lava')).toBe(true);
+
+        const levitator = traversalFor(['Psychic'], ['Levitate']);
+        expect(canEnterTile(1, levitator, 'water')).toBe(true);
+        expect(burnsOnTile(1, levitator, 'lava')).toBe(true);
+
+        const fireFlyer = traversalFor(['Fire', 'Flying']);
+        expect(burnsOnTile(1, fireFlyer, 'lava')).toBe(false);
+    });
+
+    it('Ghost types phase through walls and cross liquids', () => {
+        const t = traversalFor(['Ghost']);
+        expect(canEnterTile(0, t, 'water')).toBe(true);
+        expect(canEnterTile(1, t, 'water')).toBe(true);
+        expect(canEnterTile(1, t, 'lava')).toBe(true);
+    });
+
+    it('grounded mons only walk plain floor', () => {
+        const t = traversalFor(['Normal']);
+        expect(canEnterTile(0, t, 'water')).toBe(false);
+        expect(canEnterTile(1, t, 'water')).toBe(false);
+        expect(canEnterTile(2, t, 'water')).toBe(true);
+        // burn only applies to lava secondary tiles
+        expect(burnsOnTile(2, t, 'lava')).toBe(false);
+        expect(burnsOnTile(1, t, 'water')).toBe(false);
+    });
+
+    it('traversalOf backfills stats missing the field (old snapshots)', () => {
+        const stats = { types: ['Water'] as string[], ability: undefined };
+        const t = traversalOf(stats);
+        expect(t.water).toBe(true);
+        expect(stats).toHaveProperty('traversal');
+        // memoized: same object on second call
+        expect(traversalOf(stats)).toBe(t);
+    });
+
+    it('createEntityStats derives traversal from real species data', () => {
+        expect(createEntityStats('Piplup', 5).traversal?.water).toBe(true);
+        expect(createEntityStats('Piplup', 5).traversal?.lava).toBe(false);
+        expect(createEntityStats('Charmander', 5).traversal?.lava).toBe(true);
+        expect(createEntityStats('Gastly', 5).traversal?.walls).toBe(true);
+        expect(createEntityStats('Pidgey', 5).traversal?.water).toBe(true); // flying
+        expect(createEntityStats('Bidoof', 5).traversal?.water).toBe(false);
+        // Levitate in a non-primary slot still counts
+        expect(createEntityStats('Gengar', 5).traversal?.walls).toBe(true);
+    });
+});

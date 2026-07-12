@@ -98,7 +98,10 @@ export class EnemyAI {
         context: TurnEngineContext,
         movementOnly = false,
     ): EntityAction {
-        const isWalkable = (pos: GridPosition) => context.isWalkable(pos);
+        // Per-entity terrain rules (water/lava/ghost-walls) when available —
+        // a Magikarp paths through pools, a Geodude paths around them.
+        const isWalkable = (pos: GridPosition) =>
+            context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
 

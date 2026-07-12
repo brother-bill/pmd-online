@@ -1,6 +1,7 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../pokemon-data';
+import type { TerrainTraversal } from './terrain-traversal';
 
 export interface GridPosition {
     x: number;
@@ -65,6 +66,9 @@ export interface EntityStats {
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
+    /** Terrain rules derived from types/ability (terrain-traversal.ts);
+     *  lazily backfilled for stats resumed from older snapshots. */
+    traversal?: TerrainTraversal;
 }
 
 export interface DungeonEntity {
@@ -103,6 +107,9 @@ export interface TurnEngineContext {
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;
+    /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
+     *  Fall back to isWalkable when absent. */
+    isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;

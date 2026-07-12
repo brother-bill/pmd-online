@@ -107,8 +107,8 @@ export class HubWorldScene extends BaseScene {
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
         { key: 'gate', label: 'Dungeon Gate', x: 881, y: 318 },
-        { key: 'shop', label: 'Kecleon Shop', x: 283, y: 237, npcId: '0352', npcName: 'Kecleon' },
-        { key: 'tmshop', label: 'Kecleon TMs', x: 300, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
+        { key: 'shop', label: 'Kecleon Shop', x: 289, y: 237, npcId: '0352', npcName: 'Kecleon' },
+        { key: 'tmshop', label: 'Kecleon TMs', x: 306, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
         { key: 'storage', label: 'Kangaskhan Storage', x: 324, y: 484, npcId: '0115', npcName: 'Kangaskhan' },
         { key: 'team', label: 'Team', x: 773, y: 260, npcId: '0113', npcName: 'Chansey' },
         { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
@@ -170,6 +170,14 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
+        // Hold the scene invisible until the square is fully staged: the
+        // map otherwise renders at zoom 1 ("tiny") until setupCamera runs,
+        // and NPCs pop in one by one after the leader. Camera alpha (not a
+        // fade effect) so not even the first frame leaks through; the
+        // reveal below fades in from black once createStations resolves.
+        this.cameras.main.setAlpha(0);
+        this.cameras.main.setZoom(4);
+
         // Hub theme loops for the whole square visit (crossfades from
         // whatever the dungeon was playing)
         this.musicService.play(HUB_BGM, { crossfadeMs: 600, fadeInMs: 600 });
@@ -245,6 +253,11 @@ export class HubWorldScene extends BaseScene {
 
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
+
+        // Everything is staged — reveal the square with a fade from black
+        this.cameras.main.setAlpha(1);
+        this.cameras.main.fadeIn(400, 0, 0, 0);
+
         this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
         this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
         // ESC → audio settings, so volume is reachable without the main menu.
@@ -936,10 +949,22 @@ export class HubWorldScene extends BaseScene {
         this.camera = this.cameras.main;
         this.camera.setBounds(0, 0, this.background.width, this.background.height);
 
+        // The lerp follow needs the sprite to move smoothly PER RENDER FRAME:
+        // with the default fixed 60Hz physics step, any refresh rate ≠ 60fps
+        // packs 0/1/2 steps into a rendered frame (uneven walk deltas) while
+        // the lerped camera glides through the average — the followed sprite
+        // visibly oscillates a few px back/forth whenever the camera moves.
+        // Variable step makes walk deltas uniform at any refresh rate; hub
+        // physics is just walking + static colliders, nothing needs the
+        // determinism of a fixed step.
+        this.physics.world.fixedStep = false;
+
         if (this.player?.sprite) {
             this.camera.startFollow(this.player.sprite, true, 0.1, 0.1);
-            // Tight PMD-style framing on the leader (3.25× the 16px tiles)
-            this.camera.setZoom(3.25);
+            // Tight PMD-style framing on the leader. Integer zoom: every
+            // texel maps to exactly 4 screen px, so sprites stay uniform
+            // and roundPixels never steps unevenly (fractional zooms did).
+            this.camera.setZoom(4);
             this.camera.roundPixels = true;
         }
     }
