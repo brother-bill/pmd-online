@@ -7,6 +7,7 @@ import {
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import type { MenuOption } from '../menu-option.model';
 
@@ -21,6 +22,8 @@ import type { MenuOption } from '../menu-option.model';
                 [options]="menuItems()"
                 [(activeIndex)]="activeIndex"
                 ariaLabel="Main menu"
+                [keyboardEnabled]="!dialogService.hasOpenDialogs()"
+                [gamepadEnabled]="!dialogService.hasOpenDialogs()"
                 (selected)="onSelected($event)"
                 (back)="onBack()" />
 
@@ -34,6 +37,8 @@ import type { MenuOption } from '../menu-option.model';
 })
 export class MenuOverlayComponent {
     protected readonly menuController = inject(MenuControllerService);
+    // A dialog on top (sign-in, audio) owns arrows/pad — mute the menu under it
+    protected readonly dialogService = inject(DialogService);
     private readonly assetLoader = inject(UiOverlayAssetLoaderService);
 
     private readonly menuOptions = toSignal(this.menuController.currentMenu$, {

@@ -312,6 +312,8 @@ export class DungeonGroundMenuComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
                 if (event.type !== 'down') return;
+                // Dialog on top: the pad drives the dialog, not this menu
+                if (this.dialogService.hasOpenDialogs()) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -374,6 +376,10 @@ export class DungeonGroundMenuComponent {
 
     @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
+        // An open dialog owns input — Tab must not toggle the ground menu
+        // underneath it (and the menu's own keys are irrelevant while
+        // covered by a dialog)
+        if (this.dialogService.hasOpenDialogs()) return;
         if (event.key === 'Tab') {
             event.preventDefault();
             this.toggleMenu();

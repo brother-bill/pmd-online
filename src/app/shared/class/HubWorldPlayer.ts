@@ -87,19 +87,29 @@ export class HubWorldPlayer {
         this.cursors = this.scene.input.keyboard?.createCursorKeys();
         this.runKey = this.scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
 
-        // Space for testing animations
+        // Space for testing animations (never while a dialog owns input)
         this.scene.input.keyboard
             ?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
-            .on('down', () => this.playAttack());
+            .on('down', () => {
+                if (this.inputLocked || this.isUiCaptured?.()) return;
+                this.playAttack();
+            });
     }
 
     /** Cutscenes freeze player control; the sprite stays visible. */
     public inputLocked = false;
 
+    /**
+     * DOM UI owns input (open dialog etc.) — Phaser reads key STATE, so a
+     * dialog's preventDefault can't stop it; this hook can. Wired by the
+     * scene to DialogService.hasOpenDialogs.
+     */
+    public isUiCaptured?: () => boolean;
+
     private update() {
         if (!this.isInitialized || !this.sprite?.body) return;
 
-        if (this.inputLocked) {
+        if (this.inputLocked || this.isUiCaptured?.()) {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
             this.shadow.setPosition(this.sprite.x, this.sprite.y);
             this.setIdle();

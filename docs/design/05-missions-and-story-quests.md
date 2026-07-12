@@ -94,6 +94,28 @@ Faithful to the originals' rescue system, but live:
    Rescued player can send a thank-you item (classic).
 5. Jobs expire after 48h → auto-fail to normal collapse penalty.
 
+Rules added 2026-07-11 (implemented):
+
+- **SOS blocks new story expeditions.** While a run sits awaiting-rescue,
+  the hub refuses to launch any new story dungeon (and party follows into
+  story dungeons are skipped). The **pit stays open** — level-5 copies
+  never touch the collapsed team. Resuming OTHER parked runs from the
+  expedition board is likewise fine.
+- **No self-rescue.** The server excludes your own posts from
+  `GET /pmd/rescues` and rejects self-claims on `POST claim`; the client
+  additionally cross-filters via `listMine`.
+- **Accept & return.** When the job flips to `rescued`, the expedition
+  board's row shows "Accept & return" — resuming the run at the collapse
+  floor with its carried inventory intact (loaded into the run store, NOT
+  the bag).
+- **Single-consumption inventory (anti-dupe).** A run's carried items live
+  in exactly ONE place at a time: the live run store while playing, the
+  runState doc while parked/awaiting rescue, the bag only after the single
+  merge on abandon/expiry/run-end. Launching a dungeon that already has a
+  parked doc RESUMES it instead of starting fresh (a fresh run's first
+  quicksave shares the doc id and would clobber the parked loot), for the
+  pit too, and party follows sit out when a parked doc exists.
+
 This is server-authoritative end to end (both parties may be offline at
 different times) — exactly the split chosen in the persistence decision.
 
@@ -106,6 +128,12 @@ different times) — exactly the split chosen in the persistence decision.
   `MissionDestinationInfo` into `DungeonGenerator`).
 - Bulletin board UI in the hub (doc 08) + "active missions" panel in the
   dungeon HUD.
+- **Expedition results dialog** (2026-07-11, implemented): end-of-run
+  credits — outcome, money/RP, first-clear item, loot banked/lost, mission
+  + rescue completions — shown in the DUNGEON scene before the hub
+  transition so it never races the hub-entry dialog queue. Pure recap;
+  every reward it lists was already granted (board rewards still claim at
+  the board).
 - api-time endpoints: doc 09 §4.
 
 ## Definition of done (M6 + M8 slice)

@@ -1,8 +1,10 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import type { DialogRef, DialogConfig } from '@angular/cdk/dialog';
 import { Dialog } from '@angular/cdk/dialog';
 import type { ComponentType } from '@angular/cdk/overlay';
 import type { BasePortalOutlet } from '@angular/cdk/portal';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 
 export interface PmdDialogOptions {
     /**
@@ -13,11 +15,85 @@ export interface PmdDialogOptions {
     scaled?: boolean;
 }
 
+/** Focusable controls the roving arrow-nav walks between. */
+const FOCUSABLE_SELECTOR =
+    'button:not([disabled]), [href], input:not([disabled]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Pad actions the dialog bridge registers (namespaced, doc 10 input worlds). */
+const PAD_ACTIONS = {
+    UP: 'pmdDialogUp',
+    DOWN: 'pmdDialogDown',
+    CONFIRM: 'pmdDialogConfirm',
+    CANCEL: 'pmdDialogCancel',
+} as const;
+
+/**
+ * App dialog layer over CDK Dialog. Beyond panel styling it owns two
+ * cross-cutting input behaviors every dialog gets for free:
+ *
+ * - `hasOpenDialogs` — the single "UI owns input" signal. Phaser-side
+ *   consumers (HubWorldPlayer, DungeonPlayer, scene hotkeys) gate on it so
+ *   the character doesn't keep walking behind an open dialog: Phaser reads
+ *   key STATE, so a dialog's preventDefault can never stop it — only a
+ *   shared flag can.
+ * - Roving arrow/gamepad navigation: ArrowUp/Down (and d-pad) move focus
+ *   between the top dialog's controls with wrap-around, A clicks, B
+ *   closes (unless disableClose). Elements that use arrows natively
+ *   (sliders, selects, text inputs) keep them.
+ */
 @Injectable({
     providedIn: 'root',
 })
 export class DialogService {
     private dialog = inject(Dialog);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly documentRef = inject(DOCUMENT);
+
+    /** Open refs, oldest → newest; the last entry is the top dialog. */
+    private readonly openRefs: DialogRef<unknown>[] = [];
+    private readonly openCount = signal(0);
+
+    /** True while ANY dialog is open — the gameplay-input suppression gate. */
+    readonly hasOpenDialogs = computed(() => this.openCount() > 0);
+
+    constructor() {
+        this.documentRef.addEventListener('keydown', this.onKeydown, true);
+        this.gamepad.registerAction(PAD_ACTIONS.UP, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
+            gamepad: { buttons: [LibGamepadButton.A] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.CANCEL, {
+            gamepad: { buttons: [LibGamepadButton.B] },
+        });
+        this.gamepad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down' || this.openRefs.length === 0) return;
+            switch (event.action) {
+                case PAD_ACTIONS.UP:
+                    this.moveFocus(-1);
+                    break;
+                case PAD_ACTIONS.DOWN:
+                    this.moveFocus(1);
+                    break;
+                case PAD_ACTIONS.CONFIRM: {
+                    const active = this.documentRef.activeElement as HTMLElement | null;
+                    if (active && this.topPane()?.contains(active)) active.click();
+                    else this.moveFocus(1);
+                    break;
+                }
+                case PAD_ACTIONS.CANCEL: {
+                    const top = this.openRefs[this.openRefs.length - 1];
+                    if (top && !top.config.disableClose) top.close();
+                    break;
+                }
+            }
+        });
+    }
 
     open<T, D = never>(
         component: ComponentType<T>,
@@ -33,6 +109,50 @@ export class DialogService {
                 ...(config?.panelClass ? [config.panelClass].flat() : []),
             ],
         };
-        return this.dialog.open(component, mergedConfig);
+        const ref = this.dialog.open(component, mergedConfig);
+        this.openRefs.push(ref as DialogRef<unknown>);
+        this.openCount.set(this.openRefs.length);
+        ref.closed.subscribe(() => {
+            const index = this.openRefs.indexOf(ref as DialogRef<unknown>);
+            if (index >= 0) this.openRefs.splice(index, 1);
+            this.openCount.set(this.openRefs.length);
+        });
+        return ref;
     }
+
+    /** The top dialog's container element (focus-walk scope). */
+    private topPane(): HTMLElement | null {
+        const top = this.openRefs[this.openRefs.length - 1];
+        const overlay = top?.overlayRef.overlayElement;
+        return overlay?.querySelector<HTMLElement>('cdk-dialog-container') ?? overlay ?? null;
+    }
+
+    /** Roving focus across the top dialog's controls, wrapping at the ends. */
+    private moveFocus(direction: 1 | -1): void {
+        const pane = this.topPane();
+        if (!pane) return;
+        const items = Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+            el => el.offsetParent !== null,
+        );
+        if (items.length === 0) return;
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        const index = active ? items.indexOf(active) : -1;
+        const next =
+            index < 0
+                ? items[direction === 1 ? 0 : items.length - 1]
+                : items[(index + direction + items.length) % items.length];
+        next.focus();
+    }
+
+    private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (this.openRefs.length === 0) return;
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        // Sliders/selects/inputs use arrows natively — leave them alone
+        const target = event.target as HTMLElement | null;
+        if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
+        if (target?.isContentEditable) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.moveFocus(event.key === 'ArrowDown' ? 1 : -1);
+    };
 }

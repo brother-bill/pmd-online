@@ -341,14 +341,25 @@ export class BulletinBoardDialogComponent {
         void this.loadRescues();
     }
 
-    /** Open jobs, filtered to dungeons I've unlocked (doc 05 §4 rule 2). */
+    /**
+     * Open jobs, filtered to dungeons I've unlocked (doc 05 §4 rule 2) and
+     * excluding my own SOS posts — someone ELSE has to rescue your team.
+     * The server also filters and rejects self-claims; this keeps them off
+     * the list even against an older API.
+     */
     private async loadRescues(): Promise<void> {
         if (!this.auth.isSignedIn()) return;
-        const [jobs, progress] = await Promise.all([
+        const [jobs, mine, progress] = await Promise.all([
             this.rescueService.listOpen(),
+            this.rescueService.listMine(),
             this.db.getProgress(),
         ]);
-        this.rescueJobs.set(jobs.filter(j => j.dungeonIndex <= progress.highestUnlockedIndex));
+        const myJobIds = new Set(mine.map(j => j.id));
+        this.rescueJobs.set(
+            jobs.filter(
+                j => !myJobIds.has(j.id) && j.dungeonIndex <= progress.highestUnlockedIndex,
+            ),
+        );
     }
 
     /** Claim locks the job server-side, then rides the mission runtime. */

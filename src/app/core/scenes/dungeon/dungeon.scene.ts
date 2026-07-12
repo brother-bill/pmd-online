@@ -76,7 +76,17 @@ import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import {
+    PIT_BOSS_INTERVAL,
+    PIT_ENTRY_LEVEL,
+    PIT_ID,
+    PIT_NAME,
+} from '../../../shared/config/pit-config';
+import {
+    ExpeditionResultsDialogComponent,
+    missionResultLabel,
+} from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
@@ -568,7 +578,9 @@ export class DungeonScene extends BaseScene {
 
         // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
         // the player must not walk or attack underneath it.
-        this.player.isUiCaptured = () => this.dungeonTurnStore.groundMenuOpen();
+        // Ground menu OR any open DOM dialog owns input (doc 10 input worlds)
+        this.player.isUiCaptured = () =>
+            this.dungeonTurnStore.groundMenuOpen() || this.dialogService.hasOpenDialogs();
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -1182,6 +1194,10 @@ export class DungeonScene extends BaseScene {
 
     private setupEventHandlers() {
         this.input.keyboard?.on('keydown-ESC', () => {
+            // Never stack on an already-open dialog (ESC both closes CDK
+            // dialogs and reaches Phaser — without the guard one press
+            // closed the old dialog AND opened a fresh generator)
+            if (this.dialogService.hasOpenDialogs()) return;
             this.dialogService.open(
                 DialogDungeonGeneratorComponent,
                 { data: { dungeon: this.dungeonGenerationResult } },
@@ -1191,7 +1207,10 @@ export class DungeonScene extends BaseScene {
             );
         });
 
-        this.input.keyboard?.on('keydown-P', () => this.openPokemonSelector());
+        this.input.keyboard?.on('keydown-P', () => {
+            if (this.dialogService.hasOpenDialogs()) return;
+            this.openPokemonSelector();
+        });
 
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
@@ -1200,11 +1219,13 @@ export class DungeonScene extends BaseScene {
         const debugHotkeys = new URLSearchParams(window.location.search).has('debug');
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-N', () => {
+                if (this.dialogService.hasOpenDialogs()) return;
                 if (this.run.isActive() && !this.run.onBossFloor()) {
                     void this.performFloorAdvance();
                 }
             });
             this.input.keyboard?.on('keydown-G', () => {
+                if (this.dialogService.hasOpenDialogs()) return;
                 if (this.run.isActive() && !this.run.onBossFloor()) {
                     // Land like the legit path: stairs on the LAST regular
                     // floor — enterBossFloor's advanceFloor() then puts the
@@ -1311,17 +1332,36 @@ export class DungeonScene extends BaseScene {
                 .inventory()
                 .map(i => ({ itemId: i.itemKey, qty: i.count }));
             let runFrozen = false;
+            // End-of-run credits, filled by the branches below and shown
+            // BEFORE the hub transition so it never races the hub's own
+            // dialog queue (expedition board, story cutscenes)
+            const results: ExpeditionResultsData = {
+                dungeonName: this.run.isPit() ? PIT_NAME : (def?.displayName ?? 'the dungeon'),
+                outcome: 'clear',
+                firstClear: false,
+                moneyEarned: 0,
+                rpEarned: 0,
+                moneyLost: 0,
+                lootBanked: [],
+                lootLostQty: 0,
+                rescuesCompleted: 0,
+                missionsCompleted: [],
+            };
             if (def && endReason === 'clear') {
                 // Revisit status must be read BEFORE the clear is recorded
                 const revisit = this.progress.isCleared(def.id);
                 void this.progress.markCleared(def.index, def.id);
                 // Victory rewards (doc 03 §1): money scales with dungeon level
-                void this.saveService.earnMoney(50 + this.run.dl() * 25);
+                results.moneyEarned = 50 + this.run.dl() * 25;
+                void this.saveService.earnMoney(results.moneyEarned);
                 if (!revisit) {
+                    results.firstClear = true;
                     // First clear grants a little RP (doc 04) — ceremony in the hub
-                    void this.saveService.awardRp(firstClearRp(this.run.dl()));
+                    results.rpEarned = firstClearRp(this.run.dl());
+                    void this.saveService.awardRp(results.rpEarned);
                     // …plus the first-clear item (doc 03 §1 victory rewards)
                     const clearReward = firstClearItem(this.run.dl());
+                    results.clearItem = clearReward;
                     void this.saveService.addToBag(clearReward.itemId, clearReward.qty);
                 }
                 if (revisit) {
@@ -1331,30 +1371,51 @@ export class DungeonScene extends BaseScene {
                 // Signed-in players may post an SOS and freeze the run instead.
                 // No pit rescues: rescuers can't reconstruct level-5 copies.
                 runFrozen = def && !this.run.isPit() ? await this.maybePostRescue(def) : false;
+                results.outcome = runFrozen ? 'sos' : 'collapse';
                 if (!runFrozen) {
-                    void this.applyCollapsePenalty();
+                    results.moneyLost = await this.applyCollapsePenalty();
                     // Collapse loses a fraction of carried items (doc 03 §4)
+                    const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
                     inventory = inventory
                         .map(entry => ({
                             ...entry,
                             qty: Math.floor(entry.qty * (1 - BALANCE.collapseItemLossPct)),
                         }))
                         .filter(entry => entry.qty > 0);
+                    results.lootLostQty =
+                        carriedQty - inventory.reduce((sum, e) => sum + e.qty, 0);
                 }
             }
-            // find-item missions complete on ANY exit except a collapse (doc 05 §1)
+            // find-item missions complete on ANY exit except a collapse (doc
+            // 05 §1) — awaited so the credits below see the final statuses
             if (endReason !== 'defeat') {
-                for (const { doc, mission } of this.activeMissions) {
-                    if (mission.type === 'find-item' && doc.status === 'accepted') {
-                        void (async () => {
+                await Promise.all(
+                    this.activeMissions
+                        .filter(
+                            ({ doc, mission }) =>
+                                mission.type === 'find-item' && doc.status === 'accepted',
+                        )
+                        .map(async ({ mission }) => {
                             const fresh = (await this.saveService.getMissions()).find(
                                 m => m.id === mission.id,
                             );
                             if (fresh?.progress['found']) {
                                 await this.saveService.setMissionStatus(mission.id, 'completed');
                             }
-                        })();
-                    }
+                        }),
+                );
+            }
+            // Mission credits: whatever this run's carried missions finished
+            const carriedIds = new Set(this.activeMissions.map(({ doc }) => doc.id));
+            const missionDocs = await this.saveService.getMissions();
+            for (const doc of missionDocs) {
+                if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
+                if (rescueJobIdFrom(doc.id) !== null) {
+                    results.rescuesCompleted++;
+                } else {
+                    results.missionsCompleted.push(
+                        missionResultLabel(doc.missionJson as unknown as Mission),
+                    );
                 }
             }
             this.activeMissions = [];
@@ -1371,6 +1432,7 @@ export class DungeonScene extends BaseScene {
                         enforceCap: false,
                     });
                 }
+                results.lootBanked = inventory;
                 // Only THIS activity's parked run — others stay on the board
                 void this.db.clearRunState(this.run.isPit() ? PIT_ID : def?.id);
             }
@@ -1378,6 +1440,11 @@ export class DungeonScene extends BaseScene {
             void this.syncService.pushSnapshot();
             this.run.endRun();
             this.cleanupTurnSystem();
+            const ref = this.dialogService.open<
+                ExpeditionResultsDialogComponent,
+                ExpeditionResultsData
+            >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
+            await firstValueFrom(ref.closed);
             this.changeScene();
         });
 
@@ -2072,13 +2139,15 @@ export class DungeonScene extends BaseScene {
         return true;
     }
 
-    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag. */
-    private async applyCollapsePenalty(): Promise<void> {
+    /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
+     *  Returns the money lost so the results dialog can credit it. */
+    private async applyCollapsePenalty(): Promise<number> {
         const profile = await this.saveService.getProfile();
         const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
         if (moneyLost > 0) {
             await this.saveService.updateProfile({ money: profile.money - moneyLost });
         }
+        return moneyLost;
     }
 
     /** Load accepted missions that target the active dungeon. */
