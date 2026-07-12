@@ -55,6 +55,12 @@ export const BALANCE = {
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */
     damagingWeatherTurns: 30,
+    /**
+     * Damaging weather hurts every Nth turn, not every step — a dungeon
+     * turn is one tile, so per-turn chip drains a whole HP bar per floor
+     * (belly-style cadence instead).
+     */
+    damagingWeatherTickEvery: 3,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

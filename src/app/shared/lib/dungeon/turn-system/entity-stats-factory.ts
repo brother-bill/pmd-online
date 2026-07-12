@@ -2,6 +2,7 @@ import type { StatID } from '@pkmn/data';
 
 import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES, pmdGenerations as gens } from '../../pokemon-data';
 import { BALANCE } from '../../../config/balance.config';
+import { traversalFor } from './terrain-traversal';
 import type { EntityStats } from './entity-types';
 
 /**
@@ -26,6 +27,7 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
             types: ['Normal'],
             statStages: { ...DEFAULT_PMD_STAT_STAGES },
             travelSpeed: 1,
+            traversal: traversalFor(['Normal']),
         };
     }
 
@@ -50,6 +52,9 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
         ability: species.abilities['0'],
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
         travelSpeed: 1,
+        // Any ability slot counts for Levitate: PMD terrain rules go by what
+        // the species can be, not the rolled ability slot.
+        traversal: traversalFor(species.types, Object.values(species.abilities)),
     };
 }
 

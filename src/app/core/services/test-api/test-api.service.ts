@@ -192,6 +192,66 @@ export class TestApiService {
                 });
             },
 
+            /**
+             * Subpixel camera + followed-sprite sample — render-jitter
+             * diagnostics (playerPos rounds; this must not).
+             */
+            cameraSample: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    cameras?: {
+                        main?: { scrollX: number; scrollY: number; zoom: number };
+                    };
+                    player?: { sprite?: { x: number; y: number } };
+                };
+                const cam = scene?.cameras?.main;
+                const sprite = scene?.player?.sprite;
+                if (!cam || !sprite) return null;
+                return {
+                    scrollX: cam.scrollX,
+                    scrollY: cam.scrollY,
+                    zoom: cam.zoom,
+                    x: sprite.x,
+                    y: sprite.y,
+                };
+            },
+
+            /** Live camera/physics tuning — render-jitter experiments. */
+            tuneCamera: (opts: {
+                zoom?: number;
+                lerp?: number;
+                roundPixels?: boolean;
+                fixedStep?: boolean;
+            }) => {
+                // Structural types: this file must not import Phaser (jsdom)
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    cameras?: {
+                        main?: {
+                            roundPixels: boolean;
+                            setZoom(zoom: number): unknown;
+                            startFollow(
+                                target: unknown,
+                                roundPx?: boolean,
+                                lerpX?: number,
+                                lerpY?: number,
+                            ): unknown;
+                        };
+                    };
+                    physics?: { world?: { fixedStep: boolean } };
+                    player?: { sprite?: unknown };
+                };
+                const cam = scene?.cameras?.main;
+                if (!cam) return false;
+                if (opts.zoom !== undefined) cam.setZoom(opts.zoom);
+                if (opts.roundPixels !== undefined) cam.roundPixels = opts.roundPixels;
+                if (opts.fixedStep !== undefined && scene?.physics?.world) {
+                    scene.physics.world.fixedStep = opts.fixedStep;
+                }
+                if (opts.lerp !== undefined && scene?.player?.sprite) {
+                    cam.startFollow(scene.player.sprite, cam.roundPixels, opts.lerp, opts.lerp);
+                }
+                return true;
+            },
+
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
 

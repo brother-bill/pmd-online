@@ -61,9 +61,9 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
     await player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72);
     await director.wait(250);
 
-    // Two white flashes — the music dies as they hit
+    // One white flash — the music dies as it hits
     void music.stop(600);
-    await director.flashWhite(2);
+    await director.flashWhite(1);
 
     // "!" — look left, then right
     await director.exclaim(player.sprite);
@@ -99,7 +99,6 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
         hero("I don't want to fight you"),
     ]);
 
-    await director.flashWhite(1);
     await ctx.say([
         boss('SILENCE! YOU DARE TRESPASS HERE!', 'Angry'),
         boss('YOU WILL PAY FOR YOUR INSOLENCE', 'Angry'),
@@ -107,7 +106,7 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
     void sfx.play('EVT_Roar');
     await ctx.say([boss('GRRRR-OOOOOO...OOOOOOH!', 'Angry')]);
 
-    await director.flashWhite(2);
+    await director.flashWhite(1);
     await ctx.say([boss('PREPARE TO DIE', 'Angry')]);
 
     // Boss transition: stripes cover the screen, then whiteout
@@ -153,9 +152,9 @@ export async function playBossOutro(ctx: BossCutsceneContext): Promise<void> {
         boss("That's in the past buddy! Here, have my life savings", 'Cheerful'),
     ]);
 
-    // The guardian turns into a golden chest
+    // The guardian turns into a golden chest — sfx only, no flash: the
+    // heartwarming beat shouldn't strobe (and the swap reads fine bare)
     void sfx.play('DUN_Transform');
-    await director.flashWhite(1);
     lone?.destroy();
     const chest = await ctx.placeGoldenChest(ctx.bossTile);
 

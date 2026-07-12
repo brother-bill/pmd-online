@@ -35,6 +35,8 @@ export type { CombatResult } from './combat-resolver';
 export { DungeonPathfinder } from './dungeon-pathfinder';
 export { RangeResolver } from './range-resolver';
 export { createEntityStats, getDefaultMoveset, getBossMoveset } from './entity-stats-factory';
+export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
+export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
 export { TileInteractionHandler, TrapType, TRAP_POOL } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
 export { ItemUseHandler } from './item-use-handler';

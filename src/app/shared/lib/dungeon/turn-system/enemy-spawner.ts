@@ -145,8 +145,9 @@ export class EnemySpawner {
             if (!listTiles[x][y]) continue;
 
             const tile = listTiles[x][y];
-            // Must be a walkable floor tile (terrain_type !== TERRAIN_WALL)
-            if (tile.terrain_flags.terrain_type === 0) continue;
+            // Plain floor only (raw TERRAIN_NORMAL=1): spawning a grounded
+            // species on secondary terrain (water/lava) would strand it.
+            if (tile.terrain_flags.terrain_type !== 1) continue;
 
             const pos = { x, y };
             // Must be far from the player

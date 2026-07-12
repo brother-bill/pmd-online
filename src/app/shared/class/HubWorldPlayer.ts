@@ -70,6 +70,10 @@ export class HubWorldPlayer {
 
         // Setup update loop
         this.scene.events.on('update', this.update, this);
+        // Shadow syncs in POST-update: Arcade writes the body's final
+        // position to the sprite after the update phase, so copying during
+        // 'update' leaves the shadow a frame behind (visible stutter).
+        this.scene.events.on('postupdate', this.syncShadow, this);
 
         // Mark as initialized
         this.isInitialized = true;
@@ -238,8 +242,15 @@ export class HubWorldPlayer {
         this.sprite.on('animationcomplete', this.onAnimationComplete, this);
     }
 
+    private syncShadow() {
+        if (this.sprite && this.shadow) {
+            this.shadow.setPosition(this.sprite.x, this.sprite.y);
+        }
+    }
+
     public destroy() {
         this.scene.events.off('update', this.update, this);
+        this.scene.events.off('postupdate', this.syncShadow, this);
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
         this.sprite.destroy();
         this.shadow.destroy();
