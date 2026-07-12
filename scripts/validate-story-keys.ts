@@ -10,9 +10,11 @@
  * Run: node --experimental-strip-types scripts/validate-story-keys.ts
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-const ROOT = join(import.meta.dirname, '..');
+// argv[1] = this script's path — avoids import.meta, which the app tsconfig
+// (module preserve/esnext mismatch in the IDE) flags with TS1343
+const ROOT = join(dirname(process.argv[1]), '..');
 const SRC = join(ROOT, 'src');
 const I18N = join(ROOT, 'public', 'i18n');
 

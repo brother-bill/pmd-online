@@ -63,6 +63,12 @@ export const BALANCE = {
      * (belly-style cadence instead).
      */
     damagingWeatherTickEvery: 3,
+    /**
+     * Natural regen (classic PMD): the team heals 1 HP every N turns while
+     * walking. Paused by an empty belly, damaging statuses (poison/burn),
+     * damaging weather the entity isn't immune to, and attack turns.
+     */
+    naturalRegenEveryTurns: 4,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

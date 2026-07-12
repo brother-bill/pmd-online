@@ -14,7 +14,7 @@ import type {
     TurnEngineContext,
     TurnPhase,
 } from './entity-types';
-import { StatusEngine } from './status-engine';
+import { StatusEngine, hasStatus } from './status-engine';
 import { gameplayRng } from '../rng';
 import { getPMDSpecies } from '../../pokemon-data';
 import {
@@ -543,6 +543,8 @@ export class TurnEngine implements TurnEngineContext {
 
             // World phase
             this.store.setPhase('world');
+            // Classic PMD: attacking pauses natural healing for that turn
+            this.playerAttackedThisTurn = playerAction.type === 'attack';
             await this.processWorldPhase();
             this.onRoundCompleted?.();
             this.store.advanceTurn();
@@ -758,6 +760,8 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
+        this.applyNaturalRegen();
+
         // Reinforcement spawning (isPuppet: covers a mid-floor host demotion,
         // which the boot-time suppressReinforcements boolean can't see)
         if (
@@ -884,6 +888,62 @@ export class TurnEngine implements TurnEngineContext {
 
             this.store.syncEntities(this.snapshotEntities());
         }
+    }
+
+    /** Set per round before the world phase; attack turns pause healing. */
+    private playerAttackedThisTurn = false;
+    /** Walk-to-heal progress per entity id (classic 1 HP / 4 turns). */
+    private readonly regenCounters = new Map<string, number>();
+
+    /**
+     * Natural walking regen (doc 01, classic PMD rates): the player and
+     * allies heal 1 HP every naturalRegenEveryTurns turns. The counter only
+     * advances on turns where healing is possible — an empty belly, a
+     * damaging status (poison/bad poison/burn), damaging weather the entity
+     * isn't immune to, or attacking all pause it. Local-only in MP by
+     * construction: each client heals its own player (stats are
+     * client-authoritative) and presence carries the HP to teammates'
+     * mirrors/HUD; remote-peer mirrors never tick here.
+     */
+    private applyNaturalRegen(): void {
+        const weather = this.getWeather();
+        const damagingWeather = weather === 'sandstorm' || weather === 'hail';
+        const weatherImmune = (entity: DungeonEntity) => {
+            const types = entity.stats.types;
+            return weather === 'sandstorm'
+                ? types.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel')
+                : types.some(t => t === 'Ice');
+        };
+
+        let healed = false;
+        const party: DungeonEntity[] = [
+            this.playerAdapter,
+            ...this.entityGrid.getAllAllies().filter(a => !a.isRemotePeer),
+        ];
+        for (const member of party) {
+            if (member.stats.hp <= 0 || member.stats.hp >= member.stats.maxHp) {
+                this.regenCounters.delete(member.id);
+                continue;
+            }
+            const paused =
+                this.store.belly() <= 0 ||
+                hasStatus(member, 'poison') ||
+                hasStatus(member, 'badPoison') ||
+                hasStatus(member, 'burn') ||
+                (damagingWeather && !weatherImmune(member)) ||
+                (member.isPlayer && this.playerAttackedThisTurn);
+            if (paused) continue;
+
+            const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
+            if (progress >= BALANCE.naturalRegenEveryTurns) {
+                this.regenCounters.delete(member.id);
+                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + 1);
+                healed = true;
+            } else {
+                this.regenCounters.set(member.id, progress);
+            }
+        }
+        if (healed) this.store.syncEntities(this.snapshotEntities());
     }
 
     private async applyBasicAttack(attacker: DungeonEntity, action: EntityAction): Promise<void> {
