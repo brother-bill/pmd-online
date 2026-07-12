@@ -80,7 +80,7 @@ import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/conf
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
@@ -2509,10 +2509,12 @@ export class DungeonScene extends BaseScene {
             : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * extraMembers;
         const sprite = getPMDSpriteInfo(def.boss.species);
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
-        // would end a fresh starter; lone guardians fight with their real moves.
+        // would end a fresh starter; lone guardians fight with their real
+        // moves, capped at the same tier the AI is allowed to select.
+        const bossBpCap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.run.dl()));
         const moves = isSwarm
             ? await getDefaultMoveset(def.boss.species, level)
-            : await getBossMoveset(def.boss.species, level);
+            : await getBossMoveset(def.boss.species, level, 9, bossBpCap);
 
         const bosses: EnemyEntity[] = [];
         for (let i = 0; i < arena.bossSpawns.length; i++) {
