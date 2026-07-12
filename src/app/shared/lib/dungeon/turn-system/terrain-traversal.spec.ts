@@ -47,6 +47,14 @@ describe('terrain-traversal', () => {
         expect(burnsOnTile(1, t, 'water')).toBe(false);
     });
 
+    it('traversalOf survives stats-less probe objects (grounded default)', () => {
+        // AI lookahead once passed {id:'check'} stubs into canMoveTo — a
+        // crash here killed the whole turn loop. Must degrade, not throw.
+        expect(traversalOf(undefined).water).toBe(false);
+        expect(traversalOf({} as never).walls).toBe(false);
+        expect(canEnterTile(2, traversalOf(undefined), 'water')).toBe(true);
+    });
+
     it('traversalOf backfills stats missing the field (old snapshots)', () => {
         const stats = { types: ['Water'] as string[], ability: undefined };
         const t = traversalOf(stats);

@@ -982,7 +982,14 @@ export class TurnEngine implements TurnEngineContext {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
-        const action = this.redirectIfConfused(entity, await entity.waitForAction(this));
+        let decided: EntityAction;
+        try {
+            decided = await entity.waitForAction(this);
+        } catch (error) {
+            console.error(`[TurnEngine] ${entity.speciesName} AI failed`, error);
+            return;
+        }
+        const action = this.redirectIfConfused(entity, decided);
         const oldPos = { ...entity.position };
 
         if (action.type === 'attack') {
@@ -1367,7 +1374,17 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.statusEngine.canAct(enemy, m => this.addMessage(m))) {
                 action = { type: 'wait' };
             } else {
-                action = this.redirectIfConfused(enemy, await enemy.waitForAction(claimedContext));
+                try {
+                    action = this.redirectIfConfused(
+                        enemy,
+                        await enemy.waitForAction(claimedContext),
+                    );
+                } catch (error) {
+                    // One broken decision must never wedge the whole run —
+                    // the entity sits the turn out instead.
+                    console.error(`[TurnEngine] ${enemy.speciesName} AI failed`, error);
+                    action = { type: 'wait' };
+                }
             }
             enemyActions.push({ enemy, action, oldPos: { ...enemy.position } });
 

@@ -43,12 +43,14 @@ export function traversalFor(
 }
 
 /** Derive (and memoize onto stats) traversal for an entity's live stats — resumed
- *  snapshots predating the field self-heal here. */
-export function traversalOf(stats: {
-    types: readonly string[];
+ *  snapshots predating the field self-heal here. Stats-less probe objects
+ *  (AI lookahead stubs) get the grounded default instead of crashing. */
+export function traversalOf(stats?: {
+    types?: readonly string[];
     ability?: string;
     traversal?: TerrainTraversal;
 }): TerrainTraversal {
+    if (!stats || !Array.isArray(stats.types)) return GROUNDED;
     if (!stats.traversal) {
         (stats as { traversal?: TerrainTraversal }).traversal = traversalFor(stats.types, [
             stats.ability,
