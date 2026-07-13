@@ -214,19 +214,30 @@ export class DungeonMessageLogComponent {
         this.addToVisible(msg);
         this.installSkipHandler(msg);
 
+        // Reveal from ELAPSED TIME, not one char per tick: on a busy main
+        // thread setInterval callbacks coalesce to one per frame, and a
+        // per-tick crawl slows to the frame rate — with serial message
+        // processing the whole log backs up behind it.
         let charIndex = 0;
+        const startedAt = performance.now();
         this.currentInterval = setInterval(() => {
             if (charIndex >= msg.fullText.length) {
                 this.finishMessage(msg);
                 return;
             }
 
-            const char = msg.fullText[charIndex];
-            charIndex++;
+            const owed = Math.min(
+                msg.fullText.length,
+                Math.floor((performance.now() - startedAt) / 25),
+            );
+            if (owed <= charIndex) return;
+            const char = msg.fullText[owed - 1];
+            charIndex = owed;
             msg.displayText = msg.fullText.substring(0, charIndex);
             this.updateVisible();
 
             // Play speak sound on non-space, non-punctuation characters
+            // (one blip per tick even when a late tick reveals several)
             if (char !== ' ' && char !== '.' && char !== ',' && char !== '!' && char !== '?') {
                 this.playSpeak();
             }

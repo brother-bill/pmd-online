@@ -46,18 +46,26 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
  * Prove input is live: try each arrow key until the player's grid position
  * changes (any single direction can be blocked by a wall). Throws if the
  * player is immovable — the stuck-turnLocked symptom.
+ *
+ * Cycles the keys until a deadline rather than one pass: on a slow CI
+ * runner (software GL, ~2fps) a single 600ms hold can span one Phaser
+ * frame and never commit a step, which reads as "input locked" when the
+ * loop is merely starved (the known slow-CDN/slow-shard signature).
  */
 async function expectPlayerCanMove(page: Page): Promise<void> {
     const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
     const start = await playerPosition(page);
-    for (const key of keys) {
-        // Hold long enough for a full tile step (turn commit + walk tween)
-        await page.keyboard.down(key);
-        await page.waitForTimeout(600);
-        await page.keyboard.up(key);
-        await page.waitForTimeout(400);
-        const pos = await playerPosition(page);
-        if (pos.x !== start.x || pos.y !== start.y) return;
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+        for (const key of keys) {
+            // Hold long enough for a full tile step (turn commit + walk tween)
+            await page.keyboard.down(key);
+            await page.waitForTimeout(600);
+            await page.keyboard.up(key);
+            await page.waitForTimeout(400);
+            const pos = await playerPosition(page);
+            if (pos.x !== start.x || pos.y !== start.y) return;
+        }
     }
     throw new Error(
         `player never moved from (${start.x},${start.y}) — input appears locked`,

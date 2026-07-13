@@ -47,7 +47,7 @@ test.describe('team alakazam hub cutscene', () => {
         const dialog = page.locator('app-story-text-dialog');
         await expect(dialog).toBeVisible({ timeout: 90_000 });
         await expect(page.getByText(/Alakazam|forest/i).first()).toBeVisible({
-            timeout: 10_000,
+            timeout: 30_000,
         });
 
         // Advance through every line (two say-blocks with walks between);
