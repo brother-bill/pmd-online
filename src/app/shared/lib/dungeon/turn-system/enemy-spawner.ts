@@ -8,6 +8,7 @@ import { EnemyEntity } from './enemy-entity';
 import type { GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { gameplayRng } from '../rng';
+import { BALANCE } from '../../../config/balance.config';
 
 const MAX_ENEMIES_PER_FLOOR = 4;
 
@@ -63,14 +64,17 @@ export class EnemySpawner {
         const spawnCount = Math.min(spawnLocations.length, MAX_ENEMIES_PER_FLOOR);
         const selectedLocations = spawnLocations.slice(0, spawnCount);
 
-        // Prepare spawn tasks with pre-selected species and levels
+        // Prepare spawn tasks with pre-selected species and levels. Shiny
+        // rolls happen HERE, in the synchronous seeded-stream section, so
+        // every party member's client rolls the same coats (doc 10 §2).
         const spawnTasks = selectedLocations
             .filter(pos => !entityGrid.getAt(pos))
             .map((pos, i) => {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
                 const level = rollLevel(options);
-                return { pos, species, level, index: i };
+                const shiny = gameplayRng() < BALANCE.shinySpawnChance;
+                return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
 
@@ -81,6 +85,7 @@ export class EnemySpawner {
                     scene,
                     task.species.id,
                     task.species.name,
+                    { shiny: task.shiny },
                 );
                 const moves = await getDefaultMoveset(task.species.name, task.level);
                 return { ...task, manager, moves };
@@ -91,7 +96,7 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, index, manager, moves } = result.value;
+            const { pos, species, level, shiny, index, manager, moves } = result.value;
             if (!manager) continue;
 
             const stats = createEntityStats(species.name, level);
@@ -107,10 +112,12 @@ export class EnemySpawner {
                 moves,
             );
 
+            enemy.isShiny = shiny;
+
             console.debug(
-                `[Spawn] ${species.name} Lv${level} at (${pos.x},${pos.y}) — moves: [${moves.join(
-                    ', ',
-                )}] HP=${stats.hp}`,
+                `[Spawn] ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
+                    pos.y
+                }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
             );
 
             entityGrid.add(enemy);
@@ -158,7 +165,12 @@ export class EnemySpawner {
             if (entityGrid.getAt(pos)) continue;
 
             try {
-                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name);
+                // Host-only path in MP (reinforcements are announced) — the
+                // shiny flag rides the enemyReinforced event to the party
+                const shiny = gameplayRng() < BALANCE.shinySpawnChance;
+                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
+                    shiny,
+                });
                 if (!manager) continue;
 
                 const level = rollLevel(options);
@@ -176,9 +188,10 @@ export class EnemySpawner {
                     stats,
                     moves,
                 );
+                enemy.isShiny = shiny;
 
                 console.debug(
-                    `[Spawn] Reinforcement: ${species.name} Lv${level} at (${pos.x},${
+                    `[Spawn] Reinforcement: ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
                         pos.y
                     }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
                 );

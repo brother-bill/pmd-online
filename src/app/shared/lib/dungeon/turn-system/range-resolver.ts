@@ -133,6 +133,12 @@ export class RangeResolver {
             }
         }
 
+        // 'party' includes the user (Agility buffs the caster too, doc canon:
+        // "all team members in the room")
+        if (move.target === 'party') {
+            targets.unshift(attacker);
+        }
+
         if (targets.length > 0) {
             console.debug(
                 `[Range]   → targets: [${targets
@@ -233,6 +239,12 @@ export class RangeResolver {
         return tiles;
     }
 
+    /**
+     * Reach of a room-wide move used in a hallway (canon: 2 tiles around
+     * the user — the "room" collapses to the corridor's little pocket).
+     */
+    private static readonly HALLWAY_ROOM_REACH = 2;
+
     private static getRoomTiles(
         origin: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
@@ -240,19 +252,24 @@ export class RangeResolver {
     ): GridPosition[] {
         const HALLWAY = 0xff;
         const originRoom = getRoomIndex?.(origin) ?? HALLWAY;
+        const inHallway = originRoom === HALLWAY && !!getRoomIndex;
 
         const tiles: GridPosition[] = [];
         const visited = new Set<string>();
-        const queue: GridPosition[] = [origin];
+        const queue: { pos: GridPosition; depth: number }[] = [{ pos: origin, depth: 0 }];
         visited.add(`${origin.x},${origin.y}`);
 
         while (queue.length > 0 && tiles.length < ROOM_FLOOD_CAP) {
-            const current = queue.shift()!;
+            const { pos: current, depth } = queue.shift()!;
 
             // Include all walkable tiles except origin
             if (current.x !== origin.x || current.y !== origin.y) {
                 tiles.push(current);
             }
+
+            // In a hallway the "room" is just the user's immediate pocket —
+            // canonical reach is 2 tiles, not the whole corridor
+            if (inHallway && depth >= RangeResolver.HALLWAY_ROOM_REACH) continue;
 
             for (const offset of ALL_OFFSETS) {
                 const next = { x: current.x + offset.x, y: current.y + offset.y };
@@ -265,12 +282,12 @@ export class RangeResolver {
                 if (getRoomIndex) {
                     const nextRoom = getRoomIndex(next);
                     // In a room: only include tiles with the same room index
-                    if (originRoom !== HALLWAY && nextRoom !== originRoom) continue;
-                    // In a hallway: only include adjacent hallway tiles (limited reach)
-                    if (originRoom === HALLWAY && nextRoom !== HALLWAY) continue;
+                    if (!inHallway && nextRoom !== originRoom) continue;
+                    // In a hallway: only include nearby hallway tiles
+                    if (inHallway && nextRoom !== HALLWAY) continue;
                 }
 
-                queue.push(next);
+                queue.push({ pos: next, depth: depth + 1 });
             }
         }
 
@@ -296,8 +313,10 @@ export class RangeResolver {
             return attackerIsHostile !== targetIsHostile;
         }
 
-        if (moveTarget === 'ally') {
-            // "ally" means same side
+        // ally / party / allies-only all match the same side here; the
+        // user's own inclusion (party) is handled by the caller since the
+        // tile loop never visits the attacker
+        if (moveTarget === 'ally' || moveTarget === 'party' || moveTarget === 'allies-only') {
             return attackerIsHostile === targetIsHostile;
         }
 

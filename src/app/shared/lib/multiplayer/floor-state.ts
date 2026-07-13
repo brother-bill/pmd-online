@@ -25,6 +25,7 @@ export interface EnemyReinforcement {
     species: string;
     level: number;
     at: GridPos;
+    shiny?: boolean;
 }
 
 /** Live host-authoritative enemy state (position/facing/hp), by enemy id. */
@@ -240,6 +241,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         species: body.species,
                         level: body.level,
                         at: { ...body.at },
+                        shiny: body.shiny === true,
                     },
                 ],
             };

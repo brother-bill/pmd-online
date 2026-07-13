@@ -105,6 +105,8 @@ export class TurnEngine implements TurnEngineContext {
         level: number;
         moves: string[];
         position: GridPosition;
+        /** The fallen wild wore the shiny coat — the recruit keeps it. */
+        shiny?: boolean;
     }) => Promise<'party' | 'storage' | null>;
 
     /** Rank/held-item recruit modifiers (docs 03/04) — set by the scene. */
@@ -1162,6 +1164,7 @@ export class TurnEngine implements TurnEngineContext {
                 moveSlots: this.ppTracker.getMoveSlotsForEntity(enemy.id),
                 isPlayer: false,
                 isAlly: enemy.isAlly,
+                isShiny: enemy.isShiny === true,
                 statuses: (enemy.statuses ?? []).map(s => ({ ...s })),
             });
         }
@@ -1184,6 +1187,7 @@ export class TurnEngine implements TurnEngineContext {
                 moveSlots: this.ppTracker.getMoveSlotsForEntity(ally.id),
                 isPlayer: false,
                 isAlly: true,
+                isShiny: ally.isShiny === true,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
             });
@@ -1746,6 +1750,7 @@ export class TurnEngine implements TurnEngineContext {
                 position: { ...defeated.position },
                 isBoss: !!defeated.isBoss,
                 isEnemy: !defeated.isPlayer && !defeated.isAlly,
+                shiny: defeated.isShiny === true,
             };
 
             if (defeated.playFaint) {
@@ -1766,6 +1771,7 @@ export class TurnEngine implements TurnEngineContext {
         level: number;
         moves: string[];
         position: GridPosition;
+        shiny?: boolean;
     }): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run
@@ -1782,7 +1788,11 @@ export class TurnEngine implements TurnEngineContext {
         );
         if (gameplayRng() >= chance) return;
 
-        this.addMessage(`Woah! ${candidate.species} wants to join your team!`);
+        this.addMessage(
+            candidate.shiny
+                ? `Woah! The SHINY ✨ ${candidate.species} wants to join your team!`
+                : `Woah! ${candidate.species} wants to join your team!`,
+        );
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage(`${candidate.species} joined the party!`);

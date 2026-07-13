@@ -2,6 +2,7 @@ import type { Move, TypeName } from '@pkmn/data';
 
 import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
+import { getCanonMoveRange } from './pmd-canon-ranges';
 import { pmdGenerations as gens } from './pmd-generations';
 
 /** The default fallback move when a move isn't found */
@@ -19,66 +20,96 @@ const TACKLE_DEFAULTS: Pick<
 };
 
 /**
- * Infer default PMD range from the mainline move's category and target.
+ * Classify a move the canon table doesn't know (new-gen moves; PMD stopped
+ * at gen 6-ish) into PMD range/target/corner data, using the mainline dex
+ * signals. Mirrors how the classic games mapped each family:
  *
- * Most Special moves are ranged projectiles in PMD (Ember, Water Gun, etc.),
- * so single-target Special moves default to front-10.
- * Physical moves default to melee (front-1).
- * Status moves default to front-2 (single-target) or room/self.
+ * - Status on self/team           → self / room-party
+ * - Status on the field/foes-wide → room or floor
+ * - Priority physical             → front-2 dash (Quick Attack family)
+ * - Contact physical              → front-1 melee
+ * - Non-contact physical (throws) → front-1 spit, cuts corners
+ * - allAdjacent(/Foes)            → around-1 burst
+ * - Damaging sound                → around-1 burst (Bug Buzz family)
+ * - Special, base power ≥ 70      → front-10 line (Flamethrower family)
+ * - Special, weaker               → front-1 spit, cuts corners (Ember family)
  */
-function inferRange(move: Move): PMDMoveRange {
+export function classifyMove(move: Move): {
+    range: PMDMoveRange;
+    target: PMDMoveTarget;
+    cutsCorners: boolean;
+} {
+    const flags = (move.flags ?? {}) as Record<string, number | boolean>;
+    const isSound = !!flags['sound'];
+    const isContact = !!flags['contact'];
+
     if (move.category === 'Status') {
-        if (move.target === 'self' || move.target === 'allySide' || move.target === 'allyTeam') {
-            return 'self';
+        if (move.target === 'self') {
+            return { range: 'self', target: 'self', cutsCorners: false };
         }
-        if (move.target === 'all' || move.target === 'allAdjacent' || move.target === 'foeSide') {
-            return 'room';
+        if (move.target === 'allySide' || move.target === 'allyTeam') {
+            // Team screens/buffs read as "team members in the room" in PMD
+            return { range: 'room', target: 'party', cutsCorners: true };
         }
-        // Single-target status: short range, not sniper range
-        return 'front-2';
+        if (move.target === 'adjacentAlly' || move.target === 'adjacentAllyOrSelf') {
+            return { range: 'front-1', target: 'ally', cutsCorners: false };
+        }
+        if (move.target === 'all') {
+            // Field effects (weather, terrain, rooms) affect the floor
+            return { range: 'floor', target: 'all', cutsCorners: true };
+        }
+        if (
+            move.target === 'foeSide' ||
+            move.target === 'allAdjacent' ||
+            move.target === 'allAdjacentFoes' ||
+            isSound
+        ) {
+            return { range: 'room', target: 'enemy', cutsCorners: true };
+        }
+        // Single-target status: a close-range attempt, PMD-style
+        return { range: 'front-1', target: 'enemy', cutsCorners: true };
+    }
+
+    // Damaging AoE shapes first
+    if (move.target === 'allAdjacent') {
+        return { range: 'around-1', target: 'all', cutsCorners: true };
+    }
+    if (move.target === 'allAdjacentFoes' || isSound) {
+        return { range: 'around-1', target: 'enemy', cutsCorners: true };
+    }
+    if (move.target === 'all') {
+        return { range: 'room', target: 'all', cutsCorners: true };
     }
 
     if (move.category === 'Physical') {
-        // Most physical moves are melee
-        if (move.target === 'allAdjacent' || move.target === 'allAdjacentFoes') {
-            return 'around-1';
+        if ((move.priority ?? 0) > 0) {
+            // Priority physical = the dash family (Quick Attack, Aqua Jet)
+            return { range: 'front-2', target: 'enemy', cutsCorners: false };
         }
-        return 'front-1';
+        if (isContact) {
+            return { range: 'front-1', target: 'enemy', cutsCorners: false };
+        }
+        // Non-contact physical: thrown rocks/bones — short lob, cuts corners
+        return { range: 'front-1', target: 'enemy', cutsCorners: true };
     }
 
-    // Special moves: AoE variants
-    if (move.target === 'allAdjacent' || move.target === 'allAdjacentFoes') {
-        return 'around-1';
+    // Special: strong beams travel, weak spits stay close (the classic split —
+    // Ember/Water Gun are front-tile, Flamethrower/Ice Beam are lines)
+    if ((move.basePower ?? 0) >= 70) {
+        return { range: 'front-10', target: 'enemy', cutsCorners: true };
     }
-    if (move.target === 'all') {
-        return 'room';
-    }
-    // Single-target Special moves are ranged projectiles in PMD
-    return 'front-10';
+    return { range: 'front-1', target: 'enemy', cutsCorners: true };
 }
 
 /**
- * Infer default PMD target from the mainline move's target.
- */
-function inferTarget(move: Move): PMDMoveTarget {
-    if (move.target === 'self' || move.target === 'allySide' || move.target === 'allyTeam') {
-        return 'self';
-    }
-    if (move.target === 'adjacentAlly' || move.target === 'adjacentAllyOrSelf') {
-        return 'ally';
-    }
-    if (move.target === 'all' || move.target === 'allAdjacent') {
-        return 'all';
-    }
-    return 'enemy';
-}
-
-/**
- * Infer animation type from move category and range.
+ * Infer animation type from move category and range. Special-category
+ * moves at close range are still shots/spits (Water Gun), not lunges.
  */
 function inferAnimationType(category: string, range: PMDMoveRange): PMDAnimationType {
     if (category === 'Status') return 'status';
-    if (range === 'front-1' || range === 'front-1-wide' || range === 'front-2') return 'melee';
+    if (range === 'front-1' || range === 'front-1-wide' || range === 'front-2') {
+        return category === 'Special' ? 'projectile' : 'melee';
+    }
     if (
         range === 'front-area' ||
         range === 'room' ||
@@ -99,15 +130,15 @@ function inferAnimationType(category: string, range: PMDMoveRange): PMDAnimation
  * @param genNum - Generation number (default: 9 for latest)
  */
 export function getPMDMove(moveName: string, genNum = 9): PMDMove {
-    const gen = gens.get(genNum);
-    const moveData = gen.moves.get(moveName);
-
-    if (!moveData) {
-        // Unknown move → Tackle fallback
-        return createTackleFallback(moveName);
+    // Some legacy moves are 'Unobtainable' (not 'Past') in the latest gen —
+    // e.g. Cut in gen 9 — which the existence filter drops. PMD keeps every
+    // real move, so walk back through generations until one knows it.
+    for (let g = genNum; g >= 3; g--) {
+        const moveData = gens.get(g).moves.get(moveName);
+        if (moveData) return adaptMove(moveData);
     }
-
-    return adaptMove(moveData);
+    // Unknown move → Tackle fallback
+    return createTackleFallback(moveName);
 }
 
 /**
@@ -143,12 +174,20 @@ function inferParticleKey(move: Move): string {
 
 /**
  * Convert a @pkmn/data Move into a PMDMove.
+ *
+ * Range/target/corner resolution order (doc 07):
+ *   1. PMD_MOVE_OVERRIDES — this game's explicit tuning
+ *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription)
+ *   3. classifyMove — dex-signal heuristics for moves PMD never shipped
  */
 function adaptMove(move: Move): PMDMove {
     const override = PMD_MOVE_OVERRIDES[move.id];
+    const canon = getCanonMoveRange(move.id);
+    const inferred = canon ?? classifyMove(move);
 
-    const range = override?.range ?? inferRange(move);
-    const target = override?.target ?? inferTarget(move);
+    const range = override?.range ?? inferred.range;
+    const target = override?.target ?? inferred.target;
+    const cutsCorners = override?.cutsCorners ?? inferred.cutsCorners;
     const animationType = override?.animationType ?? inferAnimationType(move.category, range);
 
     return {
@@ -164,7 +203,7 @@ function adaptMove(move: Move): PMDMove {
 
         range,
         target,
-        cutsCorners: override?.cutsCorners ?? false,
+        cutsCorners,
         isTypeless: override?.isTypeless ?? false,
 
         animationType,

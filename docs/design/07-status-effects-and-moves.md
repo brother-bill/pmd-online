@@ -66,6 +66,47 @@ Wire the data that `@pkmn/dex` already gives us (`move.secondaries`,
    is un-statused, 0 otherwise. (The old roadmap deferred "status move AI";
    this heuristic is the launch version.)
 
+## §3.5 Move ranges & targeting (implemented 2026-07-12)
+
+Every move resolves to a PMD range/target/corner triple, in this order:
+
+1. **`PMD_MOVE_OVERRIDES`** (`pmd-move-overrides.ts`) — this game's explicit
+   tuning. Mostly particle keys and balance numbers; range/target set here
+   only for *deliberate* deviations from canon, each with a comment (Solar
+   Beam is a line because we have no charge mechanic; Thunder Wave/Toxic/
+   Confuse Ray stay aimed projectiles).
+2. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
+   from the mainline games' range tables (Bulbapedia "List of moves by
+   range"). Era precedence: Explorers > Rescue Team > GtI > Super. This is
+   why Thunderbolt/Dark Pulse are around-1 bursts, Ember/Water Gun are
+   corner-cutting front spits, and Flamethrower/Ice Beam are 10-tile lines.
+   Unrepresentable mechanics are approximated and documented in the module
+   (charge moves → release shape; move-callers → self; walls → front-1).
+3. **`classifyMove()`** (`pmd-move-adapter.ts`) — dex-signal classifier for
+   moves PMD never shipped (gen 7+). Rules: contact physical → front-1;
+   priority physical → front-2 dash; non-contact physical → front-1 with
+   corner cutting; special ≥ 70 BP → front-10 line; weaker special →
+   front-1 corner-cutting spit; damaging sound/allAdjacentFoes → around-1;
+   self/team status → self / room-party; field status → floor. New-gen
+   moves therefore get sane PMD shapes with zero data entry; promote any
+   that feel wrong into the canon table or an override.
+
+Range vocabulary (`PMDMoveRange`): `front-1`, `front-1-wide`, `front-2`,
+`front-area`, `front-10`, `front-10-piercing`, `front-endlessly`,
+`around-1`, `around-2`, `room`, `floor`, `self`.
+
+Target vocabulary (`PMDMoveTarget`): `enemy`, `ally` (one teammate),
+`party` (whole side INCLUDING the user — Agility), `allies-only`
+(EXCLUDING the user — Helping Hand), `all` (everyone except the user —
+Earthquake), `self`. The resolver adds the user itself for `party`.
+
+Board rules implemented in `RangeResolver`:
+- **Corner cutting**: diagonal front attacks fail against a wall corner
+  unless the move cuts corners; projectiles (`front-10*`) always do.
+- **Lines** stop at the first target; `-piercing` continues through.
+- **Room moves in hallways** reach only a 2-tile pocket around the user
+  (canon), instead of flooding the corridor.
+
 ## §4 Surfacing to the player (explicit requirement)
 
 Every status application, tick, and expiry must be visible:

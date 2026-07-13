@@ -30,7 +30,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             @for (ally of store.allyEntities(); track ally.id) {
             <div class="ally-block">
                 <div class="species-name ally-name">
-                    {{ ally.speciesName }}
+                    @if (ally.isShiny) {<span title="Shiny">✨</span> }{{ ally.speciesName }}
                     <span class="level-tag">Lv {{ ally.stats.level }}</span>
                 </div>
                 <div

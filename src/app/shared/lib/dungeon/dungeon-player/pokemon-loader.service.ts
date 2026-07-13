@@ -45,23 +45,31 @@ export class PokemonLoaderService {
     }
 
     /**
-     * Load Pokemon on demand
+     * Load Pokemon on demand.
+     *
+     * `opts.shiny` returns a SEPARATE manager instance switched to the shiny
+     * variant (cache key `<id>:shiny`). Managers carry a mutable
+     * currentVariant that every sprite of that species resolves animations
+     * through, so a shiny and a normal of the same species must never share
+     * one — switching the shared instance repaints them all.
      */
     async loadPokemon(
         scene: Phaser.Scene,
         pokemonId: string,
         pokemonName: string,
+        opts?: { shiny?: boolean },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
+        const cacheKey = opts?.shiny ? `${paddedId}:shiny` : paddedId;
 
         // Check if already loaded
-        const existing = this.loadedPokemon.get(paddedId);
+        const existing = this.loadedPokemon.get(cacheKey);
         if (existing?.loadState === 'loaded' && existing.manager) {
             return existing.manager;
         }
 
         // Mark as loading
-        this.updateLoadState(paddedId, pokemonName, 'loading');
+        this.updateLoadState(cacheKey, pokemonName, 'loading');
 
         try {
             // Create manager
@@ -82,13 +90,19 @@ export class PokemonLoaderService {
             // Initialize manager
             await manager.initialize();
 
+            if (opts?.shiny) {
+                // No shiny pack → the normal coat still fights (pit rule)
+                const shiny = manager.getAvailableVariants().find(v => v.isShiny);
+                if (shiny) await manager.switchVariant(shiny.id);
+            }
+
             // Mark as loaded
-            this.updateLoadState(paddedId, pokemonName, 'loaded', manager);
+            this.updateLoadState(cacheKey, pokemonName, 'loaded', manager);
 
             return manager;
         } catch (error) {
-            console.error(`Failed to load Pokemon ${paddedId}:`, error);
-            this.updateLoadState(paddedId, pokemonName, 'error', undefined, String(error));
+            console.error(`Failed to load Pokemon ${cacheKey}:`, error);
+            this.updateLoadState(cacheKey, pokemonName, 'error', undefined, String(error));
             return undefined;
         }
     }
@@ -137,7 +151,8 @@ export class PokemonLoaderService {
         const keepSet = new Set(keepIds.map(id => id.padStart(4, '0')));
 
         for (const [id, pokemon] of this.loadedPokemon.entries()) {
-            if (!keepSet.has(id)) {
+            // ':shiny' cache entries survive with their base species
+            if (!keepSet.has(id.split(':')[0])) {
                 if (pokemon.manager) {
                     pokemon.manager.destroy();
                 }
