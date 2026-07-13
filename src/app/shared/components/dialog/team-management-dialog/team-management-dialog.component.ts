@@ -6,6 +6,8 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { rankProgress } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef } from '../../../config/item-registry';
+// Direct file import: the turn-system barrel pulls Phaser into jsdom suites
+import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 
 /**
  * Team management (doc 08 §5): choose the leader + up to 2 party members
@@ -41,6 +43,7 @@ import { getItemDef } from '../../../config/item-registry';
                         <small class="held">holds {{ itemName(held) }}</small>
                         }
                     </span>
+                    <span class="stats">{{ statLine(member) }}</span>
                     <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
                     @if (givingTo() === member.id) {
                     <span class="give-picker">
@@ -161,7 +164,7 @@ import { getItemDef } from '../../../config/item-registry';
             .member {
                 display: grid;
                 grid-template-columns: 3.5em 1fr auto;
-                grid-template-areas: 'slot name actions' 'slot moves actions' 'picker picker picker';
+                grid-template-areas: 'slot name actions' 'slot stats actions' 'slot moves actions' 'picker picker picker';
                 gap: 0 8px;
                 align-items: center;
                 background: rgba(255, 255, 255, 0.07);
@@ -184,6 +187,12 @@ import { getItemDef } from '../../../config/item-registry';
 
             .name {
                 grid-area: name;
+            }
+
+            .stats {
+                grid-area: stats;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: #9fe8a8;
             }
 
             .moves {
@@ -259,6 +268,21 @@ export class TeamManagementDialogComponent {
     constructor() {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
+    }
+
+    /**
+     * Battle stats for the roster card (doc 08 §5): derived from species +
+     * level exactly like dungeon entry does, plus held-item bonuses — the
+     * numbers this member actually fights with.
+     */
+    protected statLine(member: PmdRosterEntry): string {
+        const s = createEntityStats(member.species, member.level);
+        const held = getItemDef(member.heldItem ?? '')?.held;
+        const atk = s.atk + (held?.atk ?? 0);
+        const def = s.def + (held?.def ?? 0);
+        const spAtk = s.spAtk + (held?.spAtk ?? 0);
+        const spDef = s.spDef + (held?.spDef ?? 0);
+        return `HP ${s.maxHp} · ATK ${atk} · DEF ${def} · SP.A ${spAtk} · SP.D ${spDef} · SPE ${s.speed}`;
     }
 
     protected slotLabel(slot: number): string {

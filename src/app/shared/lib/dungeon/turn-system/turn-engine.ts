@@ -202,7 +202,7 @@ export class TurnEngine implements TurnEngineContext {
         this.ppTracker = new PPTracker();
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine);
-        this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine);
+        this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
     }
 
     setSpawnerContext(
@@ -401,10 +401,10 @@ export class TurnEngine implements TurnEngineContext {
                 }
 
                 // Wait for attack animation to finish if it hasn't already
-                await animDone;
+                await this.awaitAnimation(animDone);
             } else {
                 // Wait/other actions
-                await this.playerAdapter.executeAction(playerAction, this);
+                await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -454,7 +454,7 @@ export class TurnEngine implements TurnEngineContext {
                 // MP non-host: enemies are replayed from host events — only
                 // the player's own pending move animation runs here
                 if (playerAction.type === 'move') {
-                    await this.playerAdapter.executeAction(playerAction, this);
+                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
                 }
             } else {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
@@ -493,7 +493,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             if (movementPromises.length > 0) {
-                await Promise.all(movementPromises);
+                await this.awaitAnimation(Promise.all(movementPromises));
             }
 
             // Batch 2: Execute attackers sequentially (so damage/faint resolves in order)
@@ -522,7 +522,7 @@ export class TurnEngine implements TurnEngineContext {
                     this.checkWeatherMove(moveName);
                 }
 
-                await animDone;
+                await this.awaitAnimation(animDone);
 
                 // Check if player was defeated (faint cascade, doc 03 §4)
                 if (this.playerAdapter.stats.hp <= 0) {
@@ -885,7 +885,7 @@ export class TurnEngine implements TurnEngineContext {
 
             // Animate all speed round movements in parallel
             if (movementPromises.length > 0) {
-                await Promise.all(movementPromises);
+                await this.awaitAnimation(Promise.all(movementPromises));
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -1204,6 +1204,16 @@ export class TurnEngine implements TurnEngineContext {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
+    /**
+     * UI-animation awaits must never wedge the turn loop: a stalled tween
+     * or dropped completion callback costs a skipped animation, not the
+     * run (the warp-trap input freeze was exactly this class of hang).
+     */
+    private async awaitAnimation(p: Promise<unknown> | undefined, timeoutMs = 2000): Promise<void> {
+        if (!p) return;
+        await Promise.race([p, this.delayMs(timeoutMs)]);
+    }
+
     // TurnEngineContext implementation
     getEntityAt(pos: GridPosition): DungeonEntity | undefined {
         return this.entityGrid.getAt(pos);
@@ -1389,7 +1399,7 @@ export class TurnEngine implements TurnEngineContext {
         this.emitParticleForCombat(results, moveName ?? enemy.moves[0] ?? 'Tackle');
         await this.playDamageFlashes(results);
         await this.handleDefeatedEntities(results, enemy);
-        await animDone;
+        await this.awaitAnimation(animDone);
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();

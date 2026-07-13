@@ -2320,6 +2320,7 @@ export class DungeonScene extends BaseScene {
         const range = def?.throwable?.range ?? 10;
         const from = { x: peer.x, y: peer.y };
         let landing = { ...from };
+        let hitSomeone = false;
         for (let i = 1; i <= range; i++) {
             const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
             if (!engine.isWalkable(pos)) {
@@ -2328,12 +2329,29 @@ export class DungeonScene extends BaseScene {
             }
             landing = pos;
             const target = engine.getEntityAt(pos);
-            if (target && target.id !== `peer-${t.peerId}` && !pierce) break;
+            if (target && target.id !== `peer-${t.peerId}`) {
+                hitSomeone = true;
+                if (!pierce) break;
+            }
         }
         this.playThrowTween(
             { itemKey: t.itemKey, from, to: landing, pierce },
             { whirl: false },
         );
+        // A missed throw lands as a floor item on the thrower's client —
+        // mirror it here so the party sees (and can grab) the same drop.
+        // First-claim arbitration already covers the pickup race.
+        if (!hitSomeone) {
+            const existing = this.dungeonState.getTileStateAt(landing.x, landing.y)?.hasItem;
+            if (!existing || existing.pickedUp) {
+                this.dungeonState.setItemAt(landing.x, landing.y, t.itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, {
+                    x: landing.x,
+                    y: landing.y,
+                    itemKey: t.itemKey,
+                });
+            }
+        }
         // Face the thrower's ghost the way they threw
         const ghost = this.ghostSprites.get(t.peerId);
         if (ghost && !ghost.walking) {

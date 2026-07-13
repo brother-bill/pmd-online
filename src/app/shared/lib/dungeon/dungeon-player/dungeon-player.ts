@@ -228,7 +228,9 @@ export class DungeonPlayer {
                         this.gamepadRunHeld = false;
                     }
 
-                    if (this.isAttacking) {
+                    if (this.isWarping) {
+                        this.updateWarpFlight(delta);
+                    } else if (this.isAttacking) {
                         this.updateAttackAnimation();
                     } else if (this.isMoving) {
                         this.updateMovement(delta);
@@ -276,7 +278,8 @@ export class DungeonPlayer {
                         !uiCaptured &&
                         !this.isAttacking &&
                         !this.rotationLocked &&
-                        !this.turnLocked
+                        !this.turnLocked &&
+                        !this.isWarping
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();
@@ -349,20 +352,139 @@ export class DungeonPlayer {
         }
     }
 
+    /** Input freeze while the warp flight plays (classic PMD teleport). */
+    private isWarping = false;
+
     /**
-     * Instant teleport (warp trap / warp seed / orb): grid, sprite, shadow
-     * and camera all snap together — mutating only the grid position leaves
+     * Teleport (warp trap / warp seed / orb): grid, sprite, shadow and
+     * camera all move together — mutating only the grid position leaves
      * the sprite behind and silently desyncs every later move.
+     *
+     * A warp can land mid-glide (stepping ONTO a warp trap always does):
+     * the engine deferred the move-animation await to the enemy phase, and
+     * nulling targetGridPosition kills the arrival callback that resolves
+     * it — the pending action MUST be completed here or the turn loop
+     * deadlocks (the post-warp "can't move, can't open the menu" freeze).
      */
     public warpTo(x: number, y: number): void {
+        const pendingTurnAction = this.onTurnActionComplete;
         this.currentGridPosition = { x, y };
         this.targetGridPosition = null;
         this.isMoving = false;
+        this.hasArrivedAtTile = true;
+        pendingTurnAction?.({
+            type: 'move',
+            direction: this.currentDirection as Direction8,
+            targetPosition: { x, y },
+        });
+
         const worldX = (x + 0.5) * this.TILE_SIZE;
         const worldY = (y + 0.5) * this.TILE_SIZE;
-        this.sprite.setPosition(worldX, worldY);
-        this.shadow.setPosition(worldX, worldY);
-        this.scene.cameras.main.centerOn(worldX, worldY);
+        if (!this.sprite?.scene) {
+            return; // torn down mid-warp — grid state is already correct
+        }
+        this.playWarpFlight(worldX, worldY);
+    }
+
+    /**
+     * Classic PMD teleport visual: a ring bursts at take-off, the sprite
+     * flies up off screen, the camera snaps to the destination, and the
+     * sprite drops back down onto the landing tile. Input holds via
+     * isWarping until touchdown; grid state is already final, so enemies
+     * acting during the flight stay consistent.
+     */
+    /** Manual flight state — driven from update$ each frame. (A scene tween
+     *  proved unreliable here: it sat ACTIVE at totalElapsed 0 while the
+     *  scene ran at full fps, so the flight animates the way the walk glide
+     *  does — per-frame delta math in the update pipeline.) */
+    private warpFlight?: {
+        stage: 'up' | 'down';
+        elapsed: number;
+        fromY: number;
+        apexY: number;
+        landX: number;
+        landY: number;
+    };
+    private static readonly WARP_STAGE_MS = 320;
+
+    private playWarpFlight(worldX: number, worldY: number): void {
+        const cam = this.scene.cameras.main;
+        this.isWarping = true;
+        // The camera follows the sprite — unhook it or the flight drags the
+        // view off the map (classic PMD: the camera holds, the mon flies)
+        cam.stopFollow();
+        this.spawnWarpRing(this.sprite.x, this.sprite.y);
+        this.shadow.setVisible(false);
+        const flyHeight = (cam.worldView.height || 480) / 2 + this.TILE_SIZE * 3;
+        this.warpFlight = {
+            stage: 'up',
+            elapsed: 0,
+            fromY: this.sprite.y,
+            apexY: this.sprite.y - flyHeight,
+            landX: worldX,
+            landY: worldY,
+        };
+    }
+
+    /** Per-frame flight step (see warpFlight note). */
+    private updateWarpFlight(delta: number): void {
+        const flight = this.warpFlight;
+        if (!flight) {
+            this.isWarping = false;
+            return;
+        }
+        flight.elapsed += delta;
+        const t = Math.min(1, flight.elapsed / DungeonPlayer.WARP_STAGE_MS);
+        if (flight.stage === 'up') {
+            const eased = t * t * t; // cubic ease-in
+            this.sprite.y = flight.fromY + (flight.apexY - flight.fromY) * eased;
+            this.shadow.y = this.sprite.y;
+            if (t >= 1) {
+                const cam = this.scene.cameras.main;
+                cam.centerOn(flight.landX, flight.landY);
+                this.shadow.setPosition(flight.landX, flight.landY);
+                const flyHeight = flight.fromY - flight.apexY;
+                this.sprite.setPosition(flight.landX, flight.landY - flyHeight);
+                flight.stage = 'down';
+                flight.elapsed = 0;
+                flight.fromY = flight.landY - flyHeight;
+            }
+        } else {
+            const eased = 1 - Math.pow(1 - t, 3); // cubic ease-out
+            this.sprite.y = flight.fromY + (flight.landY - flight.fromY) * eased;
+            if (t >= 1) {
+                this.sprite.setPosition(flight.landX, flight.landY);
+                this.shadow.setVisible(true);
+                this.spawnWarpRing(flight.landX, flight.landY);
+                if (this.animationDriver) {
+                    this.animationDriver.setIdle(this.currentDirection as Direction8);
+                }
+                // Same follow params as the scene's setupCamera
+                this.scene.cameras.main.startFollow(this.sprite, true, 0.1, 0.1);
+                this.warpFlight = undefined;
+                this.isWarping = false;
+            }
+        }
+    }
+
+    /** Expanding teleport ring at take-off and landing (update-driven). */
+    private spawnWarpRing(x: number, y: number): void {
+        const ring = this.scene.add
+            .circle(x, y, 4)
+            .setStrokeStyle(2, 0x80d8ff, 1)
+            .setDepth(this.sprite.depth + 1);
+        let elapsed = 0;
+        const step = (_time: number, delta: number) => {
+            elapsed += delta;
+            const t = Math.min(1, elapsed / 350);
+            ring.setRadius(4 + (this.TILE_SIZE - 4) * t);
+            ring.setAlpha(1 - t);
+            if (t >= 1) {
+                this.scene.events.off('update', step);
+                ring.destroy();
+            }
+        };
+        this.scene.events.on('update', step);
     }
 
     private setupSprites(_startX?: number, _startY?: number) {
@@ -379,7 +501,7 @@ export class DungeonPlayer {
     }
 
     private readInput() {
-        if (this.turnLocked) return { dx: 0, dy: 0 };
+        if (this.turnLocked || this.isWarping) return { dx: 0, dy: 0 };
         const kb = this.readKeyboardDirection();
         if (kb.dx !== 0 || kb.dy !== 0) return kb;
         return this.readGamepadDirection();
