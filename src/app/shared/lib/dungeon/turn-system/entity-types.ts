@@ -83,6 +83,8 @@ export interface DungeonEntity {
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
+    /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
+    isShiny?: boolean;
     /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
@@ -180,6 +182,7 @@ export interface DungeonEntitySnapshot {
     moveSlots?: MoveSlotSnapshot[];
     isPlayer: boolean;
     isAlly: boolean;
+    isShiny?: boolean;
     statuses?: EntityStatus[];
     heldItem?: string | null;
 }

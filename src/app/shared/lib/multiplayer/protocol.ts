@@ -51,7 +51,14 @@ export type FloorEventBody =
     | { kind: 'combatEnded'; roomIndex: number }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
-    | { kind: 'enemyReinforced'; enemyId: string; species: string; level: number; at: GridPos }
+    | {
+          kind: 'enemyReinforced';
+          enemyId: string;
+          species: string;
+          level: number;
+          at: GridPos;
+          shiny?: boolean;
+      }
     /**
      * Host-authoritative enemy turn (doc 10 §2 upgrade): the host's sim is
      * the only one running enemy AI; every enemy move/attack is replayed on

@@ -18,8 +18,10 @@ export type PMDMoveRange =
 /** PMD targeting mode */
 export type PMDMoveTarget =
     | 'enemy' // targets foes
-    | 'ally' // targets allies
-    | 'all' // targets everyone in range
+    | 'ally' // targets allies (a single one — Heal Pulse, After You)
+    | 'party' // the user's whole side INCLUDING the user (Agility, Tailwind)
+    | 'allies-only' // the user's side EXCLUDING the user (Helping Hand)
+    | 'all' // targets everyone in range except the user (Earthquake, Haze)
     | 'self'; // self-target
 
 /** How this move is visually animated */

@@ -1,0 +1,116 @@
+import { CANON_MOVE_RANGES } from './pmd-canon-ranges';
+import { getPMDMove, classifyMove, pmdGenerations } from './pmd-move-adapter';
+
+/**
+ * The canon range table (wiki transcription) must stay aligned with the dex
+ * and the adapter's resolution order (override → canon → classifier).
+ */
+describe('canon PMD move ranges', () => {
+    it('every canon id resolves to a real dex move (any generation)', () => {
+        // Same walk-back getPMDMove uses: latest gen first, then older gens
+        // (Cut is 'Unobtainable' in gen 9 but real in gen 8)
+        const resolves = (id: string) => {
+            for (let g = 9; g >= 3; g--) {
+                if (pmdGenerations.get(g).moves.get(id)) return true;
+            }
+            return false;
+        };
+        const missing = Object.keys(CANON_MOVE_RANGES).filter(id => !resolves(id));
+        expect(missing, `unresolvable canon ids: ${missing.join(', ')}`).toEqual([]);
+    });
+
+    it('classic identities survive adaptation (canon beats the classifier)', () => {
+        // Thunderbolt is an adjacent burst in classic PMD, not a beam
+        expect(getPMDMove('Thunderbolt').range).toBe('around-1');
+        expect(getPMDMove('Dark Pulse').range).toBe('around-1');
+        // Ember is a corner-cutting front spit
+        const ember = getPMDMove('Ember');
+        expect(ember.range).toBe('front-1');
+        expect(ember.cutsCorners).toBe(true);
+        // Flamethrower is a 10-tile line
+        expect(getPMDMove('Flamethrower').range).toBe('front-10');
+        // Dashes reach 2 tiles and canonically do NOT cut corners
+        const quick = getPMDMove('Quick Attack');
+        expect(quick.range).toBe('front-2');
+        expect(quick.cutsCorners).toBe(false);
+        // Bonemerang pierces
+        expect(getPMDMove('Bonemerang').range).toBe('front-10-piercing');
+    });
+
+    it('team moves carry the party/allies-only distinction', () => {
+        const agility = getPMDMove('Agility');
+        expect(agility.range).toBe('room');
+        expect(agility.target).toBe('party'); // includes the user
+        const helpingHand = getPMDMove('Helping Hand');
+        expect(helpingHand.target).toBe('allies-only'); // excludes the user
+        // Earthquake hits everything except the user
+        const earthquake = getPMDMove('Earthquake');
+        expect(earthquake.range).toBe('room');
+        expect(earthquake.target).toBe('all');
+    });
+
+    it('explicit game overrides still beat canon (deliberate deviations)', () => {
+        // No charge mechanic: Solar Beam ships as a line
+        expect(getPMDMove('Solar Beam').range).toBe('front-10');
+    });
+
+    it('animation types follow the resolved range', () => {
+        // A special-category front-tile move is a shot, not a lunge
+        expect(getPMDMove('Ember').animationType).toBe('projectile');
+        expect(getPMDMove('Tackle').animationType).toBe('melee');
+        expect(getPMDMove('Blizzard').animationType).toBe('special');
+    });
+
+    describe('classifier for moves PMD never shipped', () => {
+        const gen = pmdGenerations.get(9);
+
+        it('contact physical → melee front-1', () => {
+            const move = gen.moves.get('ragingbull')!;
+            expect(classifyMove(move)).toEqual({
+                range: 'front-1',
+                target: 'enemy',
+                cutsCorners: false,
+            });
+        });
+
+        it('weak special → front spit with corner cutting', () => {
+            // Twin Beam: gen 9, special, 40 BP — Ember family
+            const move = gen.moves.get('twinbeam')!;
+            expect(classifyMove(move)).toEqual({
+                range: 'front-1',
+                target: 'enemy',
+                cutsCorners: true,
+            });
+        });
+
+        it('strong special → 10-tile line', () => {
+            // Armor Cannon: gen 9, special, 120 BP — Flamethrower family
+            const move = gen.moves.get('armorcannon')!;
+            expect(classifyMove(move)).toEqual({
+                range: 'front-10',
+                target: 'enemy',
+                cutsCorners: true,
+            });
+        });
+
+        it('damaging sound → around-1 burst (Bug Buzz family)', () => {
+            // Torch Song carries the sound flag, so it bursts instead of beaming
+            const move = gen.moves.get('torchsong')!;
+            expect(classifyMove(move).range).toBe('around-1');
+        });
+
+        it('priority physical → front-2 dash', () => {
+            // Jet Punch: gen 9, physical, priority +1 — Quick Attack family
+            const move = gen.moves.get('jetpunch')!;
+            expect(classifyMove(move).range).toBe('front-2');
+        });
+
+        it('field status → floor; team status → room party', () => {
+            expect(classifyMove(gen.moves.get('snowscape')!).range).toBe('floor');
+            // Aurora Veil: allySide screen
+            const veil = classifyMove(gen.moves.get('auroraveil')!);
+            expect(veil.range).toBe('room');
+            expect(veil.target).toBe('party');
+        });
+    });
+});

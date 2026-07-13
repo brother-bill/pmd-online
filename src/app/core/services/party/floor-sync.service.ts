@@ -63,6 +63,7 @@ export class FloorSyncService {
         species: string;
         level: number;
         at: GridPos;
+        shiny?: boolean;
     }) => void;
     /** Host-ordered enemy turn (doc 10 §2 upgrade) — non-hosts replay it. */
     onEnemyActed?: (act: {
@@ -209,9 +210,10 @@ export class FloorSyncService {
         species: string,
         level: number,
         at: GridPos,
+        shiny = false,
     ): void {
         if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at)]);
+        this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at, shiny)]);
     }
 
     /** The host's enemy phase resolved one action — replicate it everywhere. */
@@ -319,6 +321,7 @@ export class FloorSyncService {
                 species: event.body.species,
                 level: event.body.level,
                 at: event.body.at,
+                shiny: event.body.shiny === true,
             });
         }
         // Host-authoritative enemy replication: the host already executed

@@ -53,7 +53,7 @@ import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { floorSeedFrom, gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -945,6 +945,9 @@ export class DungeonScene extends BaseScene {
                 enemyPool,
                 spawnOptions,
             );
+            if (this.enemies.some(e => e.isShiny)) {
+                this.dungeonTurnStore.addMessage('✨ Something on this floor is sparkling…');
+            }
             this.turnEngine.setSpawnerContext(
                 this,
                 tiles,
@@ -992,8 +995,8 @@ export class DungeonScene extends BaseScene {
                 ConfirmDialogComponent,
                 {
                     data: {
-                        title: `${recruit.species} wants to join!`,
-                        body: `${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
+                        title: `${recruit.shiny ? '✨ Shiny ' : ''}${recruit.species} wants to join!`,
+                        body: `${recruit.shiny ? 'A SHINY ' : ''}${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
                         confirmLabel: 'Welcome aboard',
                         cancelLabel: 'Turn them away',
                     },
@@ -1008,6 +1011,7 @@ export class DungeonScene extends BaseScene {
             }
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
                 moves: recruit.moves,
+                shiny: recruit.shiny === true,
             });
             if (entry.partySlot > 0 && this.entityGrid) {
                 const spawned = await this.spawnAllyEntity(entry, recruit.position);
@@ -1133,6 +1137,7 @@ export class DungeonScene extends BaseScene {
                     enemy.speciesName,
                     enemy.stats.level,
                     { ...enemy.position },
+                    enemy.isShiny === true,
                 );
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
             this.floorSync.onEnemyReinforced = spawn =>
@@ -2174,7 +2179,9 @@ export class DungeonScene extends BaseScene {
     ): Promise<boolean> {
         if (!this.entityGrid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
-        const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species);
+        const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
+            shiny: entry.shiny === true,
+        });
         if (!manager) return false;
 
         const carry = this.allyCarry.get(entry.id);
@@ -2202,6 +2209,7 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         ally.isAlly = true;
+        ally.isShiny = entry.shiny === true;
         ally.heldItem = entry.heldItem ?? null;
         this.applyHeldBonuses(ally);
         this.entityGrid.add(ally);
@@ -2369,6 +2377,7 @@ export class DungeonScene extends BaseScene {
         species: string;
         level: number;
         at: { x: number; y: number };
+        shiny?: boolean;
     }): Promise<void> {
         const engine = this.turnEngine;
         if (!engine || !this.entityGrid) return;
@@ -2379,6 +2388,7 @@ export class DungeonScene extends BaseScene {
                 this,
                 sprite.spriteId,
                 spawn.species,
+                { shiny: spawn.shiny === true },
             );
             if (!manager) return;
             const stats = createEntityStats(spawn.species, spawn.level);
@@ -2394,6 +2404,7 @@ export class DungeonScene extends BaseScene {
                 stats,
                 moves,
             );
+            enemy.isShiny = spawn.shiny === true;
             engine.addEnemy(enemy);
             this.enemies = engine.getAllEnemies() as EnemyEntity[];
             this.dungeonTurnStore.addMessage('Something is stirring...');
@@ -2971,16 +2982,23 @@ export class DungeonScene extends BaseScene {
             const carried = carry?.find(c => c.id === `boss-${i}`);
             if (carry && !carried) continue;
 
+            // Pit trials guard SHINY legendaries (guaranteed prize); story
+            // bosses roll BALANCE.shinyBossChance from the run seed — a pure
+            // hash, not the shared rng stream, so every party member sees
+            // the same coat no matter when their boss floor builds.
+            const bossShiny =
+                this.run.isPit() ||
+                (this.run.isActive() &&
+                    (floorSeedFrom(this.run.runSeed(), this.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
+                        0x1000000 <
+                        BALANCE.shinyBossChance);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
                 def.boss.species,
+                { shiny: bossShiny },
             );
             if (!manager) continue;
-            if (this.run.isPit()) {
-                // Pit trials guard SHINY legendaries — the mode's prize
-                await this.trySwitchShinyVariant(manager);
-            }
 
             const stats = createEntityStats(def.boss.species, level);
             stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
@@ -2998,24 +3016,12 @@ export class DungeonScene extends BaseScene {
                 [...moves],
             );
             boss.isBoss = true;
+            boss.isShiny = bossShiny;
             boss.direction = 'down';
             this.entityGrid.add(boss);
             bosses.push(boss);
         }
         return bosses;
-    }
-
-    /** Swap a sprite manager to its shiny variant when the pack has one. */
-    private async trySwitchShinyVariant(manager: {
-        getAvailableVariants(): { id: string; isShiny: boolean }[];
-        switchVariant(variantId: string): Promise<void>;
-    }): Promise<void> {
-        try {
-            const shiny = manager.getAvailableVariants().find(v => v.isShiny);
-            if (shiny) await manager.switchVariant(shiny.id);
-        } catch {
-            /* no shiny pack — the normal coat still fights */
-        }
     }
 
     /**

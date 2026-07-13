@@ -258,7 +258,7 @@ describe('floor-host arbitration (doc 10 §2/§3)', () => {
         const simB = applyEvent(seedState(), event);
 
         expect(simA.reinforcements).toEqual([
-            { enemyId: 'enemy-r7', species: 'Zubat', level: 12, at: { x: 9, y: 4 } },
+            { enemyId: 'enemy-r7', species: 'Zubat', level: 12, at: { x: 9, y: 4 }, shiny: false },
         ]);
         expect(floorStateHash(simA)).toBe(floorStateHash(simB));
         expect(floorStateHash(simA)).not.toBe(before); // roster changes are hash-visible

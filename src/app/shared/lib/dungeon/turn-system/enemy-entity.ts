@@ -35,6 +35,7 @@ export class EnemyEntity implements DungeonEntity {
     heldItem?: string | null;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
+    isShiny = false;
 
     /** AI memory: last known player position */
     lastKnownPlayerPos?: GridPosition;

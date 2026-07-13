@@ -69,6 +69,14 @@ export const BALANCE = {
      * damaging weather the entity isn't immune to, and attack turns.
      */
     naturalRegenEveryTurns: 4,
+    /**
+     * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy;
+     * story-dungeon bosses roll per floor from the run seed (identical on
+     * every party member's screen). Pit prize bosses stay guaranteed shiny.
+     * A recruited shiny keeps its coat (roster `shiny`).
+     */
+    shinySpawnChance: 1 / 256,
+    shinyBossChance: 1 / 64,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

@@ -170,8 +170,9 @@ export class FloorHost {
         species: string,
         level: number,
         at: { x: number; y: number },
+        shiny = false,
     ): FloorEvent {
-        return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at });
+        return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at, shiny });
     }
 
     /** The host's enemy phase resolved one enemy action — replay everywhere. */
