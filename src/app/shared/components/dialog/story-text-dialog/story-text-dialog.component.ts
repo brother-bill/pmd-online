@@ -371,26 +371,36 @@ export class StoryTextDialogComponent {
         this.startTyping();
     }
 
-    /** PMD text crawl with the speak blip, mirroring the dungeon message log. */
+    /**
+     * PMD text crawl with the speak blip, mirroring the dungeon message log.
+     * Reveal count comes from ELAPSED TIME, not one-char-per-tick: on a
+     * busy main thread (heavy scene, slow CI runner) setInterval callbacks
+     * coalesce to one per frame, and a per-tick crawl slows to the frame
+     * rate — a late tick must reveal every character it owes.
+     */
     private startTyping(): void {
         this.stopTyping();
         this.typed.set(0);
         const flat = this.fullParts()
             .map(p => p.text)
             .join('');
+        const startedAt = performance.now();
         this.typeTimer = setInterval(() => {
+            const owed = Math.min(
+                flat.length,
+                Math.floor((performance.now() - startedAt) / StoryTextDialogComponent.CHAR_MS),
+            );
             const at = this.typed();
-            if (at >= flat.length) {
-                this.stopTyping();
-                return;
-            }
-            const char = flat[at];
-            this.typed.set(at + 1);
+            if (owed <= at) return;
+            this.typed.set(owed);
             // Unlike the message log, '.' still blips — dramatic ellipsis
-            // lines ("......") must stay audible
+            // lines ("......") must stay audible. One blip per tick even
+            // when a late tick reveals several characters.
+            const char = flat[owed - 1];
             if (char !== ' ' && char !== ',' && char !== '!' && char !== '?') {
                 this.soundFx.play('textSpeak', { volume: 0.17 });
             }
+            if (owed >= flat.length) this.stopTyping();
         }, StoryTextDialogComponent.CHAR_MS);
     }
 

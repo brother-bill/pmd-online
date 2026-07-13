@@ -165,7 +165,7 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
                                     class="mood"
                                     type="text"
                                     placeholder="mood…"
-                                    [ngModel]="moods()[t.path] ?? ''"
+                                    [ngModel]="moodOf(t.path)"
                                     (ngModelChange)="setMood(t.path, $event)" />
                             </td>
                         </tr>
@@ -373,6 +373,10 @@ export class DebugAssetMapComponent {
 
     protected markMissing(texture: string): void {
         this.missing.update(prev => new Set(prev).add(texture));
+    }
+
+    protected moodOf(path: string): string {
+        return this.moods()[path] ?? '';
     }
 
     protected setMood(path: string, mood: string): void {
