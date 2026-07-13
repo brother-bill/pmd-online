@@ -35,6 +35,11 @@ export class ItemUseHandler {
         private readonly store: DungeonTurnStore,
         private ppTracker?: PPTracker,
         private statusEngine?: StatusEngine,
+        /** Missed throws land as floor items (doc 06 §3.6). */
+        private dungeonState?: {
+            getTileStateAt(x: number, y: number): { hasItem?: { pickedUp: boolean } } | undefined;
+            setItemAt(x: number, y: number, itemKey: string, count?: number): void;
+        },
     ) {}
 
     setPPTracker(tracker: PPTracker): void {
@@ -120,7 +125,15 @@ export class ItemUseHandler {
             pierce,
         });
         if (targets.length === 0) {
-            context.addMessage('It sailed through the air and vanished.');
+            // Nothing in the flight path: the item lands on the last open
+            // tile — for a straight throw that's the tile hugging the wall
+            // it smacked into (doc 06 §3.6), not thin air.
+            const rest = this.dropThrownItem(itemKey, entity.position, offset, landing, context);
+            context.addMessage(
+                rest
+                    ? `The ${itemName} fell to the ground.`
+                    : 'It sailed through the air and vanished.',
+            );
             this.store.removeFromInventory(itemKey);
             return true;
         }
@@ -136,6 +149,34 @@ export class ItemUseHandler {
 
         this.store.removeFromInventory(itemKey);
         return true;
+    }
+
+    /**
+     * Land a missed throw on the floor: the landing tile, or — when that
+     * tile already holds an item — the first free tile walking back along
+     * the flight path. Returns false only when every path tile is taken
+     * (the item is lost, matching classic stacking rules).
+     */
+    private dropThrownItem(
+        itemKey: string,
+        from: GridPosition,
+        offset: GridPosition,
+        landing: GridPosition,
+        context: TurnEngineContext,
+    ): boolean {
+        if (!this.dungeonState) return false;
+        const steps = Math.max(Math.abs(landing.x - from.x), Math.abs(landing.y - from.y));
+        for (let i = steps; i >= 0; i--) {
+            const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
+            // Arc items overflew walls — the backtrack must skip them
+            if (i > 0 && !context.isWalkable(pos)) continue;
+            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+            if (existing && !existing.pickedUp) continue;
+            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
+            EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
+            return true;
+        }
+        return false;
     }
 
     // ─── effect executors (doc 06 §4) ───

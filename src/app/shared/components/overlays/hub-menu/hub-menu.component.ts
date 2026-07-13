@@ -108,7 +108,10 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
                 {{ move }}
             </button>
             } } }
-            @if (infoText()) {
+            @if (menuState() !== 'main') {
+            <!-- Fixed-height slot: hover swaps the text without resizing the
+                 menu (a growing info line shifted rows under the cursor and
+                 hover-looped between two entries) -->
             <div class="menu-info">{{ infoText() }}</div>
             }
         </div>
@@ -139,8 +142,8 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
                 border: 2px solid rgba(255, 255, 255, 0.3);
                 border-radius: 4px;
                 padding: 8px 0;
-                min-width: 280px;
-                max-width: 360px;
+                /* Fixed width: per-entry info text must never resize the menu */
+                width: 360px;
                 font-family: 'Pokemon-MD', sans-serif;
                 color: white;
                 image-rendering: pixelated;
@@ -211,6 +214,10 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 color: #80d8ff;
+                /* Reserve 4 lines: swapping descriptions must not change the
+                   menu height (see template comment) */
+                height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+                overflow: hidden;
             }
         `,
     ],

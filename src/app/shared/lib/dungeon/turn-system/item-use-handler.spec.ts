@@ -203,3 +203,82 @@ describe('ItemUseHandler — registry effect verification', () => {
         }
     });
 });
+
+describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', () => {
+    function makeDungeonState(itemsAt: Record<string, boolean> = {}) {
+        const placed: { x: number; y: number; itemKey: string }[] = [];
+        return {
+            placed,
+            getTileStateAt: (x: number, y: number) =>
+                itemsAt[`${x},${y}`] ? { hasItem: { pickedUp: false } } : undefined,
+            setItemAt: (x: number, y: number, itemKey: string) =>
+                void placed.push({ x, y, itemKey }),
+        };
+    }
+
+    function makeThrowHandler(
+        itemKeys: string[],
+        dungeonState: ReturnType<typeof makeDungeonState>,
+        opts: { wallAtX?: number } = {},
+    ) {
+        const store = makeStore(itemKeys);
+        const handler = new ItemUseHandler(store, undefined, undefined, dungeonState);
+        const messages: string[] = [];
+        const context = makeContext(messages);
+        // Corridor heading right with a wall at x = wallAtX (if set)
+        (context as { isWalkable: (p: { x: number; y: number }) => boolean }).isWalkable = p =>
+            opts.wallAtX === undefined || p.x < opts.wallAtX;
+        return { handler, context, messages };
+    }
+
+    it('a straight throw into a wall drops on the tile hugging the wall', async () => {
+        const state = makeDungeonState();
+        const { handler, context, messages } = makeThrowHandler(['iron_thorn'], state, {
+            wallAtX: 4,
+        });
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(state.placed).toEqual([{ x: 3, y: 1, itemKey: 'iron_thorn' }]);
+        expect(messages.join('\n')).toContain('fell to the ground');
+    });
+
+    it('an occupied landing tile backtracks along the flight path', async () => {
+        const state = makeDungeonState({ '3,1': true });
+        const { handler, context } = makeThrowHandler(['iron_thorn'], state, { wallAtX: 4 });
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(state.placed).toEqual([{ x: 2, y: 1, itemKey: 'iron_thorn' }]);
+    });
+
+    it('an arc item lands at max range, never on the wall it overflew', async () => {
+        // Gravelerock: arc, range 5. Wall at x=3 only (isWalkable false there).
+        const state = makeDungeonState();
+        const store = makeStore(['gravelerock']);
+        const handler = new ItemUseHandler(store, undefined, undefined, state);
+        const messages: string[] = [];
+        const context = makeContext(messages);
+        (context as { isWalkable: (p: { x: number; y: number }) => boolean }).isWalkable = p => p.x !== 3;
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('gravelerock', entity, context);
+        // range 5 from x=1 → last walkable tile x=6
+        expect(state.placed).toEqual([{ x: 6, y: 1, itemKey: 'gravelerock' }]);
+    });
+
+    it('without a dungeon state the old vanish behavior stands', async () => {
+        const store = makeStore(['iron_thorn']);
+        const handler = new ItemUseHandler(store);
+        const messages: string[] = [];
+        const context = makeContext(messages);
+        const entity = makeEntity();
+        entity.position = { x: 1, y: 1 };
+        entity.direction = 'right';
+        await handler.throwItem('iron_thorn', entity, context);
+        expect(messages.join('\n')).toContain('vanished');
+    });
+});

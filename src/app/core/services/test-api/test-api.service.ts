@@ -325,6 +325,62 @@ export class TestApiService {
             /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
             dungeonAllies: () => this.store.allyEntities().map(a => a.id),
 
+            /** Warp-flight internals — is the sprite tween alive and moving? */
+            warpDebug: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { sprite?: { x: number; y: number } };
+                    tweens?: {
+                        getTweensOf(t: unknown): { progress: number; isPlaying(): boolean }[];
+                    };
+                };
+                const sprite = scene?.player?.sprite;
+                if (!sprite || !scene?.tweens) return null;
+                const sys = (scene as unknown as { sys?: { isActive(): boolean; isPaused(): boolean } }).sys;
+                const game = (scene as unknown as { game?: { loop?: { actualFps: number } } }).game;
+                return {
+                    spriteY: sprite.y,
+                    sceneActive: sys?.isActive() ?? null,
+                    scenePaused: sys?.isPaused() ?? null,
+                    fps: Math.round(game?.loop?.actualFps ?? -1),
+                    tweens: scene.tweens
+                        .getTweensOf(sprite)
+                        .map(t => {
+                            const raw = t as unknown as {
+                                state: unknown;
+                                paused: boolean;
+                                totalElapsed: number;
+                                countdown?: number;
+                            };
+                            return {
+                                progress: t.progress,
+                                playing: t.isPlaying(),
+                                state: String(raw.state),
+                                paused: raw.paused,
+                                totalElapsed: Math.round(raw.totalElapsed),
+                            };
+                        }),
+                };
+            },
+
+            /** Turn/input gate internals — deadlock diagnostics. */
+            playerDebugFlags: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: {
+                        turnLocked?: boolean;
+                        isMoving?: boolean;
+                        isWarping?: boolean;
+                        isAttacking?: boolean;
+                    };
+                };
+                return {
+                    phase: this.store.phase(),
+                    turnLocked: scene?.player?.turnLocked ?? null,
+                    isMoving: scene?.player?.isMoving ?? null,
+                    isWarping: scene?.player?.isWarping ?? null,
+                    isAttacking: scene?.player?.isAttacking ?? null,
+                };
+            },
+
             /** Dialog-layer input gate state — e2e asserts Phaser suppression. */
             hasOpenDialogs: () => this.dialogs.hasOpenDialogs(),
 
