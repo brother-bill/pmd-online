@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
- * floor, and HP while a multiplayer session is active.
+ * floor, and HP while a multiplayer session is active — plus the round
+ * lockstep HUD (doc 10 §3): round number, whether we can still act, and
+ * each player's committed action this round.
  */
 @Component({
     selector: 'app-party-sidebar',
@@ -13,14 +15,20 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
     template: `
         @if (session.isActive() && session.peers().length > 0) {
         <aside class="sidebar" aria-label="Party members">
-            @if (floorSync.lockedRoom() !== null) {
+            @if (floorSync.isSyncing()) {
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()">
-                {{ floorSync.myTurn() ? 'Your turn!' : 'Waiting for ' + actorLabel() + '…' }}
+                <span class="round-no">Round {{ floorSync.round() + 1 }}</span>
+                {{ floorSync.myTurn() ? '— your move!' : '— waiting for ' + waitingLabel() + '…' }}
             </div>
             }
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer">
-                <div class="peer-name">{{ peer.badge }} {{ peer.name }}</div>
+                <div class="peer-name">
+                    {{ peer.badge }} {{ peer.name }}
+                    @if (roundChipFor(peer.peerId); as chip) {
+                    <span class="round-chip" [class.done]="chip.done">{{ chip.label }}</span>
+                    }
+                </div>
                 <div class="peer-detail">
                     {{ peer.species }} ·
                     {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
@@ -70,6 +78,21 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
                 color: #ffd54f;
             }
 
+            .round-no {
+                font-weight: bold;
+            }
+
+            .round-chip {
+                float: right;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                color: #ffd54f;
+                opacity: 0.9;
+            }
+
+            .round-chip.done {
+                color: #4caf50;
+            }
+
             .peer {
                 background: rgba(0, 0, 0, 0.75);
                 border: 2px solid rgba(255, 255, 255, 0.3);
@@ -109,9 +132,33 @@ export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
 
-    protected actorLabel(): string {
-        const actorId = this.floorSync.currentTurnActor();
-        const peer = this.session.peers().find(p => p.peerId === actorId);
-        return peer?.name ?? 'teammate';
+    private readonly roundByPeer = computed(() => {
+        const map = new Map<string, { spent: number; allowance: number; lastAction: string | null }>();
+        for (const p of this.floorSync.roundPeers()) map.set(p.peerId, p);
+        return map;
+    });
+
+    /** Names of players the round is still waiting on (self shown as "you"). */
+    protected waitingLabel(): string {
+        const names: string[] = [];
+        for (const p of this.floorSync.roundPeers()) {
+            if (p.spent >= p.allowance) continue;
+            if (p.peerId === this.session.selfId) continue;
+            const peer = this.session.peers().find(x => x.peerId === p.peerId);
+            names.push(peer?.name ?? 'teammate');
+        }
+        return names.length > 0 ? names.join(', ') : 'teammates';
+    }
+
+    /** Per-peer round status chip: committed action, or waiting dots. */
+    protected roundChipFor(
+        peerId: string,
+    ): { label: string; done: boolean } | null {
+        const status = this.roundByPeer().get(peerId);
+        if (!status) return null;
+        const done = status.spent >= status.allowance;
+        const progress = status.allowance > 1 ? ` ${status.spent}/${status.allowance}` : '';
+        if (!done) return { label: `…${progress}`, done: false };
+        return { label: `✓ ${status.lastAction ?? 'done'}${progress}`, done: true };
     }
 }

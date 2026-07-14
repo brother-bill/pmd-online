@@ -137,26 +137,30 @@ export class TurnEngine implements TurnEngineContext {
         return this.puppetEnemyPhase?.() === true;
     }
 
-    /** Peer turns awaiting a world tick while our engine was mid-round. */
+    /** Completed MP rounds awaiting a world tick while the engine was busy. */
     private pendingExternalTicks = 0;
 
     /**
-     * MP host (doc 10 §2 follower parity): a teammate's step/attack/wait
-     * ticks the world while our own player idles at the action prompt —
-     * the round runs with a synthetic 'wait', so enemies chase and fight
-     * whoever is actually moving, not just the host. If our engine is
-     * mid-round the tick queues (capped) and is consumed at the next
-     * action prompt — dropping it made N fast peer steps count as one
-     * world turn. No-op for puppets.
+     * MP round lockstep (doc 10 §3): true while a party session is active —
+     * player actions commit WITHOUT running enemy/world phases; the world
+     * ticks exactly once per completed round via requestExternalTick.
+     */
+    mpRoundMode?: () => boolean;
+
+    /**
+     * MP world tick: the round completed (roundAdvanced) — run one
+     * enemy + world phase pass. Injects a synthetic 'wait' when the player
+     * is idle at the action prompt; queues (capped) when the engine is
+     * mid-action so no completed round ever loses its tick.
      */
     requestExternalTick(): boolean {
-        if (!this.running || this.isPuppet()) return false;
+        if (!this.running) return false;
         if (this.playerAdapter.tickIdleWait()) {
-            mplog('tick', 'external world tick injected (player idle)');
+            mplog('tick', 'world tick injected (player idle)');
             return true;
         }
         this.pendingExternalTicks = Math.min(this.pendingExternalTicks + 1, 3);
-        mplog('tick', `engine mid-round — queued (pending=${this.pendingExternalTicks})`);
+        mplog('tick', `engine busy — world tick queued (pending=${this.pendingExternalTicks})`);
         return false;
     }
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
@@ -291,26 +295,21 @@ export class TurnEngine implements TurnEngineContext {
             // Player phase (normal round)
             this.store.setPhase('player');
 
-            // MP room lock: hold the player's turn until the rotation reaches us
-            if (this.externalTurnGate && !this.externalTurnGate()) {
-                // Rotation owns pacing in a locked room — stale free-roam
-                // peer ticks must not consume our combat turns as waits
-                this.pendingExternalTicks = 0;
+            let playerAction: EntityAction;
+            if (this.pendingExternalTicks > 0) {
+                // A completed MP round awaits its world tick — run it even
+                // while our own allowance is spent (that's the common case)
+                this.pendingExternalTicks--;
+                mplog('tick', `consuming queued world tick (left=${this.pendingExternalTicks})`);
+                playerAction = { type: 'wait', synthetic: true };
+            } else if (this.externalTurnGate && !this.externalTurnGate()) {
+                // MP round lockstep: allowance spent — wait for roundAdvanced
                 await this.delayMs(250);
                 continue;
-            }
-
-            let playerAction: EntityAction;
-            if (!this.statusEngine.canAct(this.playerAdapter, m => this.addMessage(m))) {
+            } else if (!this.statusEngine.canAct(this.playerAdapter, m => this.addMessage(m))) {
                 playerAction = { type: 'wait' };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
-            } else if (this.pendingExternalTicks > 0) {
-                // A teammate took turns while we were mid-round — pass time
-                // for each before waiting on our own input again
-                this.pendingExternalTicks--;
-                mplog('tick', `consuming queued world tick (left=${this.pendingExternalTicks})`);
-                playerAction = { type: 'wait' };
             } else {
                 playerAction = this.redirectIfConfused(
                     this.playerAdapter,
@@ -445,9 +444,21 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.store.syncEntities(this.snapshotEntities());
-            this.onPlayerActionCommitted?.(playerAction);
+            if (!playerAction.synthetic) this.onPlayerActionCommitted?.(playerAction);
 
             if (!this.running) break;
+
+            // MP round lockstep: a real player action only commits + mirrors;
+            // ally/enemy/world phases run once per round via the synthetic
+            // world tick (requestExternalTick on roundAdvanced)
+            if (this.mpRoundMode?.() && !playerAction.synthetic) {
+                if (playerAction.type === 'move') {
+                    // The step's walk animation still has to finish
+                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
+                }
+                await this.yieldFrame();
+                continue;
+            }
 
             // Ally phase
             this.store.setPhase('ally');

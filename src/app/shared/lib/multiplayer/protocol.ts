@@ -7,6 +7,15 @@
  * reducer (floor-state.ts), so identical event logs produce identical
  * states (the doc 11 sim-test invariant).
  *
+ * Turn model (2026-07-14, round lockstep): every player spends their
+ * action allowance (1, or 2 with doubled travel speed) each ROUND, in any
+ * order and in parallel. When everyone has spent — or the round timer
+ * expires and laggards are auto-waited — the host emits `roundAdvanced`
+ * and each client runs exactly one world tick (enemy + world phases).
+ * This replaced the locked-room rotation AND free-roam per-step world
+ * ticks: nobody acts twice while a teammate is owed a turn, and enemies
+ * act once per round no matter how many players stepped.
+ *
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
 
@@ -18,39 +27,36 @@ export interface GridPos {
 // ─── intents (non-host → host) ───
 
 export type FloorIntent =
-    /** roomIndex: sender-computed room at `to` (0xFF corridor) — keeps the
-     *  shared peer roomIndex live so locked-room rotation can gate actors. */
-    | { kind: 'move'; to: GridPos; roomIndex?: number }
-    | { kind: 'attack'; direction: string; moveName: string }
+    /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
+     *  sender's live actions-per-round allowance (travel speed, 1..2). */
+    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number }
+    | { kind: 'attack'; direction: string; moveName: string; spd?: number }
     | { kind: 'claimItem'; at: GridPos; itemKey: string }
-    | { kind: 'enterRoom'; roomIndex: number }
-    | { kind: 'leaveRoom'; roomIndex: number }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     | { kind: 'defeatEnemy'; enemyId: string }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
     /** I threw an item — peers replay the flight from my tile (visual). */
-    | { kind: 'throwItem'; direction: string; itemKey: string }
-    | { kind: 'wait' };
+    | { kind: 'throwItem'; direction: string; itemKey: string; spd?: number }
+    | { kind: 'wait'; spd?: number };
 
 export interface IntentEnvelope {
     from: string;
     intent: FloorIntent;
-    /** Client's local time — the host's turn timer references its own clock. */
+    /** Client's local time — the host's round timer references its own clock. */
     sentAt: number;
 }
 
 // ─── events (host → everyone, ordered) ───
 
 export type FloorEventBody =
-    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number }
-    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string }
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number }
+    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number }
+    /** A peer passed their action (explicit wait, or timer auto-wait). */
+    | { kind: 'peerWaited'; peerId: string; spd?: number }
+    /** Everyone spent their allowance — run ONE world tick, start round+1. */
+    | { kind: 'roundAdvanced'; round: number }
     | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
-    | { kind: 'combatStarted'; roomIndex: number; order: string[] }
-    | { kind: 'combatTurnAdvanced'; roomIndex: number; nextActor: string }
-    | { kind: 'peerJoinedRotation'; roomIndex: number; peerId: string }
-    | { kind: 'peerLeftRotation'; roomIndex: number; peerId: string }
-    | { kind: 'combatEnded'; roomIndex: number }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
     | {
@@ -88,9 +94,7 @@ export interface FloorEvent {
     body: FloorEventBody;
 }
 
-/** Soft turn timer in locked rooms (doc 10 §3): auto-wait on expiry. */
-export const TURN_TIMER_MS = 15_000;
-/** Missed turns before the host drops a peer from a rotation (doc 10 §4). */
-export const MAX_MISSED_TURNS = 2;
-/** Turns a dropped peer's entity persists for rejoin before despawn (doc 10 §4). */
-export const DROPPED_PEER_GRACE_TURNS = 10;
+/** Round timer (doc 10 §3): expiry auto-waits laggards and advances. */
+export const ROUND_TIMER_MS = 10_000;
+/** Consecutive timed-out rounds before the host drops a peer from the floor. */
+export const MAX_MISSED_TURNS = 3;

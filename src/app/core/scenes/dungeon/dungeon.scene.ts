@@ -169,8 +169,6 @@ export class DungeonScene extends BaseScene {
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
-    /** Room my leader occupied on the last presence tick (lock join/leave). */
-    private lastRoomIndex = 0xff;
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -197,6 +195,8 @@ export class DungeonScene extends BaseScene {
         }
     >();
     private ghostsLoading = new Set<string>();
+    /** '…' markers over players who spent their round allowance ('self' | peerId). */
+    private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
     private lastPresenceSync = 0;
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     private bossStandIns: CutsceneActor[] = [];
@@ -411,35 +411,42 @@ export class DungeonScene extends BaseScene {
         targetPosition?: { x: number; y: number };
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
+        // Live actions-per-round allowance (doc 10 §3): 2 with doubled
+        // travel speed (Agility), else 1
+        const spd = Math.max(1, Math.min(2, this.playerAdapter.stats.travelSpeed ?? 1));
         if (action.type === 'attack') {
-            // Unconditional (not just locked rooms): teammates replay the
-            // swing on our ghost, and the host ticks the world off it.
             // Menu-picked moves carry no direction — use the live facing
-            // (the same one the local CombatResolver aims with).
+            // (the same one the local CombatResolver aims with)
             this.floorSync.submitIntent({
                 kind: 'attack',
                 direction: action.direction ?? this.playerAdapter.direction,
                 moveName: action.moveName ?? 'Tackle',
+                spd,
             });
         } else if (action.type === 'throwItem' && action.itemKey) {
             // Peers replay the flight from our tile (visual; damage lands
             // via the regular enemy-damage report)
-            this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey);
+            this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey, spd);
         } else if (action.type === 'wait') {
-            this.floorSync.submitIntent({ kind: 'wait' });
+            this.floorSync.submitIntent({ kind: 'wait', spd });
+        } else if (action.type === 'useItem' || action.type === 'giveItem') {
+            // Items consume the turn — represent them as a wait on the wire
+            this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'move' && action.targetPosition) {
             // Per committed STEP — the presence tick (100ms, latest-pos only)
             // used to swallow held movement into one intent, so 3 fast steps
-            // ticked the host's world once and desynced turn accounting
+            // counted as one round action and desynced turn accounting
             const to = { x: action.targetPosition.x, y: action.targetPosition.y };
             this.lastReportedPos = { ...to };
-            this.floorSync.reportMove(to, this.roomIndexAt(to));
+            this.floorSync.reportMove(to, this.roomIndexAt(to), spd);
         }
     }
 
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
+        // Per-frame (not throttled): markers must track sprites smoothly
+        this.updateWaitMarkers();
         const now = Date.now();
         if (now - this.lastPresenceSync < 100) return;
         this.lastPresenceSync = now;
@@ -513,7 +520,7 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Position/room reporting + host lock detection, once per tick. */
+    /** Position/room reporting, once per presence tick. */
     private syncFloorProtocol(pos: GridPosition): void {
         // Heal the two-hosts join race before anything relies on isHosting()
         this.floorSync.reevaluateHost();
@@ -530,60 +537,14 @@ export class DungeonScene extends BaseScene {
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
 
-        // Locked-room join/leave on room transitions (doc 10 §1)
-        if (roomIndex !== this.lastRoomIndex) {
-            if (this.lastRoomIndex !== 0xff && this.floorSync.hasLockInRoom(this.lastRoomIndex)) {
-                this.floorSync.submitIntent({ kind: 'leaveRoom', roomIndex: this.lastRoomIndex });
-            }
-            this.lastRoomIndex = roomIndex;
-        }
-        // Standing in a locked room but not in its rotation → join it. This
-        // is a live check (not transition-edge) so it also covers the lock
-        // forming AROUND us — the transition fired before the lock existed,
-        // which used to leave the initiating players ungated forever.
+        // Round lockstep (doc 10 §3): a downed player can't act — auto-pass
+        // so the party's rounds don't stall on us while we await a revive
         if (
-            roomIndex !== 0xff &&
-            this.floorSync.hasLockInRoom(roomIndex) &&
-            !this.floorSync.amInRotation(roomIndex)
+            this.playerAdapter &&
+            this.playerAdapter.stats.hp <= 0 &&
+            this.floorSync.myTurn()
         ) {
-            this.floorSync.submitIntent({ kind: 'enterRoom', roomIndex });
-        }
-
-        // Host duty: detect lock start/end from the local (authoritative) sim
-        if (this.floorSync.isHosting()) {
-            this.detectCombatLocks(pos, roomIndex);
-        }
-    }
-
-    private detectCombatLocks(playerPos: GridPosition, playerRoom: number): void {
-        // Lock condition: a living enemy shares the player's room (doc 10 §1)
-        if (playerRoom !== 0xff && !this.floorSync.hasLockInRoom(playerRoom)) {
-            const hostile = this.enemies.some(
-                e => e.stats.hp > 0 && this.roomIndexAt(e.position) === playerRoom,
-            );
-            if (hostile) {
-                // Turn order: players actually IN this room (shared-state
-                // roomIndex), deterministic by peer id. Peers elsewhere on
-                // the floor stay free — they join the rotation on walk-in
-                // (enterRoom auto-join in syncFloorProtocol).
-                const players = [
-                    ...new Set([
-                        ...this.floorSync.peerIdsInRoom(playerRoom),
-                        this.session.selfId,
-                    ]),
-                ].sort();
-                this.floorSync.hostStartCombat(playerRoom, players);
-            }
-        }
-
-        // Release locks for rooms with no living enemies left
-        for (const roomIndex of this.floorSync.activeLocks()) {
-            const stillHostile = this.enemies.some(
-                e => e.stats.hp > 0 && this.roomIndexAt(e.position) === roomIndex,
-            );
-            if (!stillHostile) {
-                this.floorSync.hostEndCombat(roomIndex);
-            }
+            this.floorSync.submitIntent({ kind: 'wait' });
         }
     }
 
@@ -813,6 +774,83 @@ export class DungeonScene extends BaseScene {
             this.entityGrid?.remove(mirror);
         }
         this.peerMirrors.clear();
+        for (const marker of this.waitMarkers.values()) marker.destroy();
+        this.waitMarkers.clear();
+    }
+
+    /**
+     * Round lockstep (doc 10 §3): a floating '…' over anyone — self
+     * included — who has spent their round allowance and is waiting for
+     * the rest of the party. Runs per frame so markers track sprites.
+     */
+    private updateWaitMarkers(): void {
+        if (!this.floorSync.isSyncing()) {
+            if (this.waitMarkers.size > 0) {
+                for (const marker of this.waitMarkers.values()) marker.destroy();
+                this.waitMarkers.clear();
+            }
+            return;
+        }
+        const done = new Map(
+            this.floorSync.roundPeers().map(p => [p.peerId, p.spent >= p.allowance]),
+        );
+
+        this.syncWaitMarker(
+            'self',
+            this.player?.sprite,
+            done.get(this.session.selfId) === true && this.dungeonTurnStore.dungeonActive(),
+        );
+        for (const [peerId, ghost] of this.ghostSprites) {
+            this.syncWaitMarker(
+                peerId,
+                ghost.sprite,
+                done.get(peerId) === true && ghost.sprite.visible,
+            );
+        }
+        for (const key of [...this.waitMarkers.keys()]) {
+            if (key !== 'self' && !this.ghostSprites.has(key)) {
+                this.waitMarkers.get(key)?.destroy();
+                this.waitMarkers.delete(key);
+            }
+        }
+    }
+
+    private syncWaitMarker(
+        key: string,
+        sprite: Phaser.GameObjects.Sprite | undefined,
+        show: boolean,
+    ): void {
+        let marker = this.waitMarkers.get(key);
+        if (!show || !sprite) {
+            marker?.setVisible(false);
+            return;
+        }
+        if (!marker) {
+            marker = this.add
+                .text(sprite.x, sprite.y, '…', {
+                    fontFamily: '"Pokemon-MD", sans-serif',
+                    fontSize: '10px',
+                    color: '#e6f2ff',
+                    stroke: '#20242c',
+                    strokeThickness: 3,
+                })
+                .setOrigin(0.5, 1)
+                .setDepth(20)
+                .setAlpha(0.9);
+            // Gentle pulse so it reads as "waiting", not a stuck label
+            this.tweens.add({
+                targets: marker,
+                alpha: 0.45,
+                duration: 800,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut',
+            });
+            this.waitMarkers.set(key, marker);
+        }
+        marker
+            .setVisible(true)
+            .setPosition(sprite.x, sprite.y - sprite.displayHeight * 0.45);
     }
 
     private async initTurnSystem(
@@ -1230,15 +1268,11 @@ export class DungeonScene extends BaseScene {
             };
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
             this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
-            // Follower parity (doc 10 §2): a teammate's step/attack/wait
-            // ticks our world while our own leader idles, so enemies chase
-            // and fight the whole party, not just the host. Locked rooms
-            // keep their rotation-driven cadence instead.
-            this.floorSync.onPeerActivity = () => {
-                if (!this.floorSync.isHosting()) return;
-                if (this.floorSync.lockedRoom() !== null) return;
-                this.turnEngine?.requestExternalTick();
-            };
+            // Round lockstep (doc 10 §3): every client runs exactly ONE
+            // world tick per completed round — the host's tick simulates
+            // enemy AI and broadcasts it; puppets replay those events.
+            this.turnEngine.mpRoundMode = () => this.session.isActive();
+            this.floorSync.onRoundAdvanced = () => this.turnEngine?.requestExternalTick();
             this.lastEnemyHpSync.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -1263,7 +1297,6 @@ export class DungeonScene extends BaseScene {
                     this.markStairsReady(fromPeerId);
                 }
             };
-            this.lastRoomIndex = 0xff;
             this.lastReportedPos = { x: -1, y: -1 };
             this.revivesSent.clear();
             this.fallenHinted.clear();

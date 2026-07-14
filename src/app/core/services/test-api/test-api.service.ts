@@ -320,12 +320,23 @@ export class TestApiService {
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
 
-            /** Locked-room rotation view (doc 10 §3) — MP turn-order asserts. */
-            lockState: () => ({
-                lockedRoom: this.floorSync.lockedRoom(),
+            /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
+            roundState: () => ({
+                round: this.floorSync.round(),
                 myTurn: this.floorSync.myTurn(),
-                actor: this.floorSync.currentTurnActor(),
+                peers: this.floorSync.roundPeers(),
             }),
+
+            /** Visible '…' wait markers ('self' | peerId) — round HUD asserts. */
+            waitMarkers: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    waitMarkers?: Map<string, { visible: boolean }>;
+                };
+                if (!scene?.waitMarkers) return [];
+                return [...scene.waitMarkers.entries()]
+                    .filter(([, marker]) => marker.visible)
+                    .map(([key]) => key);
+            },
 
             /**
              * Use a move through the real menu action path (same

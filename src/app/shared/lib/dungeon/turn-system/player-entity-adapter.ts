@@ -156,8 +156,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // Listen for Phaser input decisions (fires immediately on key press)
             this.player.onTurnActionDecided = onDecided;
 
-            // MP host: a teammate's action can pass time while we idle —
-            // resolve this wait as a no-op 'wait' turn (no animation)
+            // MP world tick: the round completed while we idle — resolve
+            // this wait as a synthetic no-op turn (no animation, never
+            // mirrored as our own action)
             this.externalWaitResolve = () => {
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
@@ -167,16 +168,16 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.player.onTurnActionComplete = undefined;
                 this.animationCompletePromise = Promise.resolve();
                 this.animationCompleteResolve = undefined;
-                resolve({ type: 'wait' });
+                resolve({ type: 'wait', synthetic: true });
             };
         });
     }
 
     /**
-     * MP host (doc 10 §2 follower parity): a teammate took a turn — if our
-     * player is idle at the action prompt, consume this round as a 'wait'
-     * so the engine runs ally/enemy/world phases. Returns false when the
-     * player is mid-action (their own turn already drives the round).
+     * MP round lockstep (doc 10 §3): the round completed — if our player is
+     * idle at the action prompt, consume the prompt with a synthetic wait
+     * so the engine runs the ally/enemy/world phases. Returns false when
+     * the player is mid-action (the engine queues the tick instead).
      */
     tickIdleWait(): boolean {
         if (!this.externalWaitResolve) return false;
