@@ -248,6 +248,48 @@ describe('floor-host arbitration (doc 10 §2/§3)', () => {
         expect(second).toHaveLength(0);
     });
 
+    it('move intents carry roomIndex so the rotation can gate the initiating players', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+
+        // Both players step INTO room 4 before any lock exists — their
+        // shared roomIndex must track it (this was the 0xFF-forever bug that
+        // let the host free-fire through a "locked" room)
+        for (const event of host.validate(state, HOST, { kind: 'move', to: { x: 5, y: 6 }, roomIndex: 4 })) {
+            state = applyEvent(state, event);
+        }
+        for (const event of host.validate(state, PEER, { kind: 'move', to: { x: 6, y: 6 }, roomIndex: 4 })) {
+            state = applyEvent(state, event);
+        }
+        expect(state.peers[HOST].roomIndex).toBe(4);
+        expect(state.peers[PEER].roomIndex).toBe(4);
+
+        // The lock forms around them — from here rotation discipline holds
+        state = applyEvent(state, host.startCombat(4, [HOST, PEER]));
+        expect(currentActor(lockForRoom(state, 4)!)).toBe(HOST);
+
+        // Out-of-turn PEER move is rejected outright
+        expect(
+            host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 6 }, roomIndex: 4 }),
+        ).toEqual([]);
+
+        // HOST acts → rotation advances to PEER (and only then may PEER act)
+        for (const event of host.validate(state, HOST, { kind: 'move', to: { x: 5, y: 7 }, roomIndex: 4 })) {
+            state = applyEvent(state, event);
+        }
+        expect(currentActor(lockForRoom(state, 4)!)).toBe(PEER);
+        const peerMove = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 6 }, roomIndex: 4 });
+        expect(peerMove.length).toBeGreaterThan(0);
+        for (const event of peerMove) state = applyEvent(state, event);
+        expect(currentActor(lockForRoom(state, 4)!)).toBe(HOST);
+
+        // Walking out (roomIndex 0xff) releases the peer from the gate
+        for (const event of host.validate(state, HOST, { kind: 'move', to: { x: 5, y: 8 }, roomIndex: 0xff })) {
+            state = applyEvent(state, event);
+        }
+        expect(state.peers[HOST].roomIndex).toBe(0xff);
+    });
+
     it('host-announced reinforcements replicate identically and hash in', () => {
         const host = new FloorHost(2);
         const base = seedState();

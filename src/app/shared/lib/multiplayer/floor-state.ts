@@ -68,12 +68,23 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
     };
 }
 
-export function upsertPeer(state: FloorSimState, peerId: string, pos: GridPos): FloorSimState {
+export function upsertPeer(
+    state: FloorSimState,
+    peerId: string,
+    pos: GridPos,
+    roomIndex?: number,
+): FloorSimState {
     return {
         ...state,
         peers: {
             ...state.peers,
-            [peerId]: { peerId, pos, roomIndex: state.peers[peerId]?.roomIndex ?? 0xff },
+            [peerId]: {
+                peerId,
+                pos,
+                // Movers report their room (all clients share the same seeded
+                // geometry) — without it the rotation gate reads 0xFF forever
+                roomIndex: roomIndex ?? state.peers[peerId]?.roomIndex ?? 0xff,
+            },
         },
     };
 }
@@ -110,7 +121,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
     switch (body.kind) {
         case 'peerMoved':
-            return upsertPeer(next, body.peerId, body.to);
+            return upsertPeer(next, body.peerId, body.to, body.roomIndex);
 
         case 'peerActed':
             return next; // combat resolution is local-deterministic; position unchanged

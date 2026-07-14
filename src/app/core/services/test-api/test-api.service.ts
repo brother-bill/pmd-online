@@ -320,6 +320,13 @@ export class TestApiService {
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
 
+            /** Locked-room rotation view (doc 10 §3) — MP turn-order asserts. */
+            lockState: () => ({
+                lockedRoom: this.floorSync.lockedRoom(),
+                myTurn: this.floorSync.myTurn(),
+                actor: this.floorSync.currentTurnActor(),
+            }),
+
             /**
              * Use a move through the real menu action path (same
              * DungeonActionService entry the ground menu submits to) —

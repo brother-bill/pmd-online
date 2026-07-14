@@ -50,7 +50,14 @@ export class FloorHost {
                     p => p.peerId !== from && p.pos.x === intent.to.x && p.pos.y === intent.to.y,
                 );
                 if (occupied) return [];
-                const events = [this.emit({ kind: 'peerMoved', peerId: from, to: intent.to })];
+                const events = [
+                    this.emit({
+                        kind: 'peerMoved',
+                        peerId: from,
+                        to: intent.to,
+                        roomIndex: intent.roomIndex,
+                    }),
+                ];
                 if (lock && currentActor(lock) === from) {
                     events.push(this.advanceTurn(state, lock.roomIndex, from), ...this.tickDespawns());
                 }

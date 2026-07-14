@@ -12,6 +12,7 @@ import {
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorEvent, FloorIntent, GridPos } from '../../../shared/lib/multiplayer/protocol';
 import { TURN_TIMER_MS } from '../../../shared/lib/multiplayer/protocol';
+import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 
 /**
  * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
@@ -124,6 +125,7 @@ export class FloorSyncService {
         };
         this.session.onSnapshot = snapshot => {
             if (snapshot.floor === this.state?.floor) {
+                mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
                 this.refreshLockSignals();
             }
@@ -156,6 +158,7 @@ export class FloorSyncService {
     /** Route an intent: hosts validate locally, others send to the host. */
     submitIntent(intent: FloorIntent): void {
         if (!this.state) return;
+        mplog('intent-out', intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
             this.handleIntent(this.session.selfId, intent);
         } else {
@@ -174,8 +177,22 @@ export class FloorSyncService {
     }
 
     /** Track the local player's position in shared state (host echoes it). */
-    reportMove(to: GridPos): void {
-        this.submitIntent({ kind: 'move', to });
+    reportMove(to: GridPos, roomIndex?: number): void {
+        this.submitIntent({ kind: 'move', to, roomIndex });
+    }
+
+    /** Am I already in the rotation of the lock covering this room? */
+    amInRotation(roomIndex: number): boolean {
+        const lock = this.state ? lockForRoom(this.state, roomIndex) : undefined;
+        return !!lock && lock.order.includes(this.session.selfId);
+    }
+
+    /** Peer ids (self included) whose shared roomIndex matches — lock order. */
+    peerIdsInRoom(roomIndex: number): string[] {
+        if (!this.state) return [];
+        return Object.values(this.state.peers)
+            .filter(p => p.roomIndex === roomIndex)
+            .map(p => p.peerId);
     }
 
     /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
@@ -263,9 +280,14 @@ export class FloorSyncService {
         }
         // Make sure the peer exists in shared state before validating moves
         if (intent.kind === 'move' && !this.state.peers[from]) {
-            this.state = upsertPeer(this.state, from, intent.to);
+            this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
         const events = this.host.validate(this.state, from, intent);
+        mplog(
+            'host-validate',
+            `${intent.kind} from ${sid(from)} →`,
+            events.length > 0 ? events.map(e => e.body.kind).join(',') : 'REJECTED/no-op',
+        );
         // A teammate spent a turn — tick the world even when validation
         // produced no events (e.g. an out-of-lock 'wait')
         if (
@@ -301,8 +323,11 @@ export class FloorSyncService {
     private applyIncoming(event: FloorEvent): void {
         if (!this.state) return;
 
+        mplog('event', `#${event.seq}`, event.body.kind, event.body);
+
         // Sequence gap → we missed events; ask the host to resync us
         if (event.seq > this.state.seq + 1 && !this.host) {
+            mplog('resync', `seq gap ${this.state.seq} → ${event.seq}, requesting snapshot`);
             this.session.requestSnapshot(this.state.floor);
         }
 
@@ -398,6 +423,7 @@ export class FloorSyncService {
         if (!this.state) return;
         const rightful = this.electFloorHost(this.state.floor);
         if (this.host && rightful !== this.session.selfId) {
+            mplog('host', `demoting self — rightful host is ${sid(rightful)}`);
             this.host = null;
             this.state = { ...this.state, hostId: rightful };
             this.session.requestSnapshot(this.state.floor);
@@ -442,6 +468,7 @@ export class FloorSyncService {
         // Only comparable when we've applied everything up to the hash event
         if (this.state.seq < seq - 1) return;
         if (floorStateHash(this.state) !== remoteHash) {
+            mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
             this.lastRemoteHash = { seq, hash: remoteHash };
             this.session.requestSnapshot(this.state.floor);
         }
@@ -453,10 +480,21 @@ export class FloorSyncService {
         const lock = me ? lockForRoom(this.state, me.roomIndex) : undefined;
         if (lock && lock.order.length > 0) {
             const actor = currentActor(lock);
+            if (this._currentActor() !== actor || this._lockedRoom() !== lock.roomIndex) {
+                mplog(
+                    'turn',
+                    `room ${lock.roomIndex} actor=${sid(actor)}`,
+                    `myTurn=${actor === this.session.selfId}`,
+                    `order=[${lock.order.map(sid).join(',')}]`,
+                );
+            }
             this._lockedRoom.set(lock.roomIndex);
             this._currentActor.set(actor);
             this._myTurn.set(actor === this.session.selfId);
         } else {
+            if (this._lockedRoom() !== null) {
+                mplog('turn', `lock released (myRoom=${me?.roomIndex ?? 'n/a'}) — free movement`);
+            }
             this._lockedRoom.set(null);
             this._currentActor.set(null);
             this._myTurn.set(true);
