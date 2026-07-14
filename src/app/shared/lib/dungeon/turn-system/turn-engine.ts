@@ -404,7 +404,11 @@ export class TurnEngine implements TurnEngineContext {
                             playerAction,
                             this,
                         );
-                        this.emitParticleForCombat(results, moveName);
+                        this.emitParticleForCombat(
+                            results,
+                            moveName,
+                            playerAction.direction ?? this.playerAdapter.direction,
+                        );
                         await this.playDamageFlashes(results);
                         await this.handleDefeatedEntities(results, this.playerAdapter);
                     }
@@ -529,7 +533,11 @@ export class TurnEngine implements TurnEngineContext {
                 } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
                     this.ppTracker.deductPP(enemy.id, moveName);
                     const results = CombatResolver.resolve(enemy, action, this);
-                    this.emitParticleForCombat(results, moveName);
+                    this.emitParticleForCombat(
+                        results,
+                        moveName,
+                        action.direction ?? enemy.direction,
+                    );
                     await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
                     this.checkWeatherMove(moveName);
@@ -1119,7 +1127,11 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             const results = CombatResolver.resolve(entity, action, this);
-            this.emitParticleForCombat(results, action.moveName ?? entity.moves[0] ?? 'Tackle');
+            this.emitParticleForCombat(
+                results,
+                action.moveName ?? entity.moves[0] ?? 'Tackle',
+                action.direction ?? entity.direction,
+            );
             await this.playDamageFlashes(results);
             await this.handleDefeatedEntities(results, entity);
             await animDone;
@@ -1409,7 +1421,7 @@ export class TurnEngine implements TurnEngineContext {
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
         const results = CombatResolver.resolve(enemy, action, this);
-        this.emitParticleForCombat(results, moveName ?? enemy.moves[0] ?? 'Tackle');
+        this.emitParticleForCombat(results, moveName ?? enemy.moves[0] ?? 'Tackle', direction);
         await this.playDamageFlashes(results);
         await this.handleDefeatedEntities(results, enemy);
         await this.awaitAnimation(animDone);
@@ -1626,7 +1638,11 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    private emitParticleForCombat(results: CombatResult[], moveName?: string): void {
+    private emitParticleForCombat(
+        results: CombatResult[],
+        moveName?: string,
+        attackerDir?: Direction8,
+    ): void {
         const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
 
         this.emitBattleSfx(results, moveName);
@@ -1651,8 +1667,23 @@ export class TurnEngine implements TurnEngineContext {
                 }
 
                 case 'projectile': {
+                    if (!atkPos) break;
+                    if (!tgtPos) {
+                        // Whiff: the shot still flies out along the facing
+                        // and fizzles (it used to silently not render, so a
+                        // missed Ember looked like nothing happened)
+                        if (!attackerDir) break;
+                        EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                            key: result.particleKey,
+                            mode: 'to' as const,
+                            worldX: (atkPos.x + 0.5) * TILE_SIZE,
+                            worldY: (atkPos.y + 0.5) * TILE_SIZE,
+                            direction: attackerDir,
+                            distanceTiles: 3,
+                        });
+                        break;
+                    }
                     // Travel from attacker to target
-                    if (!atkPos || !tgtPos) break;
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'to' as const,

@@ -6,6 +6,7 @@ import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
 import type { EntityAction } from '../turn-system/entity-types';
+import { getPMDMove } from '../../pokemon-data';
 
 interface MovementInput {
     dx: number;
@@ -131,13 +132,22 @@ export class DungeonPlayer {
         const dir = this.currentDirection as Direction8;
 
         if (this.animationDriver) {
-            // Resolve to a playable animation, falling back to Attack
+            // Resolve to a playable animation. animName is usually a MOVE
+            // name (e.g. "Ember") with no sprite anim of its own — resolve
+            // it by animationType (Shoot/Charge/…) exactly like remote
+            // ghosts do, instead of collapsing everything to Attack.
             let resolved = animName;
             if (
                 this.animationDriver.hasAnimation &&
                 !this.animationDriver.hasAnimation(animName, dir)
             ) {
-                resolved = 'Attack';
+                resolved = this.animationDriver.resolveAttackAnim
+                    ? this.animationDriver.resolveAttackAnim(
+                          getPMDMove(animName).animationType,
+                          animName,
+                          dir,
+                      )
+                    : 'Attack';
             }
             this.currentActionName = resolved;
             if (resolved === 'Attack') {
