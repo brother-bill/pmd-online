@@ -4,8 +4,10 @@ import {
     floorStateHash,
     initialFloorState,
     isItemClaimed,
+    peersInDanger,
     roundComplete,
     roundLaggards,
+    seedEnemies,
     upsertPeer,
 } from './floor-state';
 import type { FloorSimState } from './floor-state';
@@ -81,8 +83,15 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(state.peers[PEER].spent).toBe(1);
         expect(roundComplete(state)).toBe(false);
 
-        // PEER's second action this round is rejected — allowance spent
-        expect(host.validate(state, PEER, { kind: 'move', to: { x: 8, y: 5 } })).toEqual([]);
+        // A spent peer can still be REPOSITIONED (trap/warp/knockback):
+        // the move is accepted for position honesty but spends nothing
+        // beyond the allowance and does not complete the round early
+        const reposition = host.validate(state, PEER, { kind: 'move', to: { x: 8, y: 5 } });
+        expect(reposition.map(e => e.body.kind)).toEqual(['peerMoved']);
+        for (const event of reposition) state = applyEvent(state, event);
+        expect(state.peers[PEER].pos).toEqual({ x: 8, y: 5 });
+        expect(state.peers[PEER].spent).toBe(1);
+        // Attacks from a spent peer stay hard-rejected
         expect(host.validate(state, PEER, { kind: 'attack', direction: 'up', moveName: 'Tackle' })).toEqual([]);
 
         // HOST completes the round → roundAdvanced resets everyone
@@ -110,19 +119,26 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(second.length).toBeGreaterThan(0);
         for (const event of second) state = applyEvent(state, event);
         expect(state.peers[PEER].spent).toBe(2);
-        // Third is rejected
-        expect(host.validate(state, PEER, { kind: 'move', to: { x: 9, y: 5 }, spd: 2 })).toEqual([]);
+        // A third move is a reposition — accepted, spend stays capped
+        const third = host.validate(state, PEER, { kind: 'move', to: { x: 9, y: 5 }, spd: 2 });
+        expect(third.map(e => e.body.kind)).toEqual(['peerMoved']);
+        for (const event of third) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(2);
+        // ...but a third attack is rejected
+        expect(
+            host.validate(state, PEER, { kind: 'attack', direction: 'up', moveName: 'Tackle', spd: 2 }),
+        ).toEqual([]);
         // HOST (allowance 1) closes the round
         const events = host.validate(state, HOST, { kind: 'wait' });
         expect(events.map(e => e.body.kind)).toContain('roundAdvanced');
     });
 
-    it('round timer: laggards are auto-waited; repeat offenders are dropped', () => {
+    it('round timer: laggards are auto-waited but NEVER dropped', () => {
         const host = new FloorHost(2);
         let state = seedState();
 
         const timeoutRound = () => {
-            // HOST acts, PEER stalls, the timer fires
+            // HOST acts, PEER stalls, the backstop timer fires
             for (const event of host.validate(state, HOST, { kind: 'wait' })) {
                 state = applyEvent(state, event);
             }
@@ -131,49 +147,92 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             }
         };
 
-        timeoutRound();
-        expect(state.round).toBe(1);
-        expect(state.peers[PEER]).toBeDefined();
-        timeoutRound();
-        expect(state.round).toBe(2);
-        expect(state.peers[PEER]).toBeDefined();
-        // Third consecutive miss → dropped from the floor
-        timeoutRound();
-        expect(state.peers[PEER]).toBeUndefined();
-        // ...and the round no longer waits on them
-        for (const event of host.validate(state, HOST, { kind: 'wait' })) {
-            state = applyEvent(state, event);
+        // However many rounds the peer stalls, they stay on the floor —
+        // presence (not the timer) decides floor membership
+        for (let i = 1; i <= 5; i++) {
+            timeoutRound();
+            expect(state.round).toBe(i);
+            expect(state.peers[PEER]).toBeDefined();
         }
-        expect(state.round).toBe(4);
     });
 
-    it('an intent from a laggard resets their missed-round count', () => {
+    it('round timer: cutscene watchers are exempt — the round waits for them', () => {
         const host = new FloorHost(2);
         let state = seedState();
 
-        for (let round = 0; round < 4; round++) {
-            for (const event of host.validate(state, HOST, { kind: 'wait' })) {
-                state = applyEvent(state, event);
-            }
-            if (round % 2 === 0) {
-                // PEER stalls this round — timer waits them
-                for (const event of host.timeoutRound(state)) {
-                    state = applyEvent(state, event);
-                }
-            } else {
-                // PEER acts — miss counter resets
-                for (const event of host.validate(state, PEER, { kind: 'wait' })) {
-                    state = applyEvent(state, event);
-                }
-            }
+        // HOST acts; PEER is watching the boss cinematic
+        for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+            state = applyEvent(state, event);
         }
-        expect(state.peers[PEER]).toBeDefined();
+        const events = host.timeoutRound(state, new Set([PEER]));
+        expect(events).toEqual([]); // nobody auto-waited, round stays open
+        expect(roundComplete(state)).toBe(false);
+
+        // The moment the cutscene ends, their action completes the round
+        for (const event of host.validate(state, PEER, { kind: 'wait' })) {
+            state = applyEvent(state, event);
+        }
+        expect(state.round).toBe(1);
     });
 
-    it('rejects moves onto occupied tiles', () => {
+    it('a presence departure can complete the round for everyone who acted', () => {
         const host = new FloorHost(2);
-        const state = seedState();
-        expect(host.validate(state, PEER, { kind: 'move', to: { x: 5, y: 5 } })).toEqual([]);
+        let state = seedState();
+        for (const event of host.validate(state, HOST, { kind: 'wait' })) {
+            state = applyEvent(state, event);
+        }
+        // PEER disconnects — the sweep emits peerLeftFloor + roundAdvanced
+        state = applyEvent(state, host.peerLeft(PEER));
+        expect(roundLaggards(state)).toEqual([]);
+        state = applyEvent(state, host.advanceRound(state.round + 1));
+        expect(state.round).toBe(1);
+        expect(state.peers[PEER]).toBeUndefined();
+    });
+
+    it('in-place position reports are free — only real steps spend the action', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+
+        // Floor-entry spawn announcement: PEER reports the tile it was
+        // seeded on — event flows (roomIndex refresh) but nothing is spent
+        const report = host.validate(state, PEER, { kind: 'move', to: { x: 6, y: 5 }, roomIndex: 3 });
+        expect(report.map(e => e.body.kind)).toEqual(['peerMoved']);
+        for (const event of report) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(0);
+        expect(state.peers[PEER].roomIndex).toBe(3);
+        expect(state.round).toBe(0);
+
+        // A real step spends
+        for (const event of host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 } })) {
+            state = applyEvent(state, event);
+        }
+        expect(state.peers[PEER].spent).toBe(1);
+
+        // Spent peers may still send in-place reports (warp re-report)
+        const late = host.validate(state, PEER, { kind: 'move', to: { x: 7, y: 5 }, roomIndex: 1 });
+        expect(late.map(e => e.body.kind)).toEqual(['peerMoved']);
+    });
+
+    it('same-tile race: the loser gets an explicit rollback event, state is untouched', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        // PEER tries to step onto HOST's tile (5,5)
+        const events = host.validate(state, PEER, { kind: 'move', to: { x: 5, y: 5 } });
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toEqual({
+            kind: 'moveRejected',
+            peerId: PEER,
+            at: { x: 6, y: 5 }, // the authoritative tile to roll back to
+            reason: 'occupied',
+        });
+        // The rejection consumes a seq but changes nothing — every sim
+        // that applies it stays hash-identical to one that started clean
+        const before = floorStateHash(state);
+        state = applyEvent(state, events[0]);
+        expect(floorStateHash(state)).toBe(before);
+        expect(state.peers[PEER].pos).toEqual({ x: 6, y: 5 });
+        expect(state.peers[PEER].spent).toBe(0);
+        expect(state.seq).toBe(events[0].seq); // no gap for later events
     });
 
     it('item first-claim: the second claimant is rejected and claims cost no action', () => {
@@ -274,6 +333,88 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         // Duplicate announcement (resent event) is idempotent
         const again = applyEvent(simA, { ...event, seq: event.seq + 1 });
         expect(again.reinforcements).toHaveLength(1);
+    });
+
+    it('seeded enemy spawns give every enemy an authoritative position', () => {
+        const seeded = seedEnemies(seedState(), [
+            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' },
+            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down' },
+        ]);
+        expect(seeded.enemies!['enemy-0']).toEqual({ pos: { x: 21, y: 7 }, dir: 'up', hp: -1 });
+        // Two clients seeding the same deterministic spawn agree byte-for-byte
+        const again = seedEnemies(seedState(), [
+            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' },
+            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down' },
+        ]);
+        expect(floorStateHash(seeded)).toBe(floorStateHash(again));
+        // A replicated position always beats a (re-)seed
+        const host = new FloorHost(2);
+        const moved = applyEvent(
+            seeded,
+            host.enemyActed('enemy-0', 'move', 'left', { x: 20, y: 7 }),
+        );
+        const reseeded = seedEnemies(moved, [{ enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' }]);
+        expect(reseeded.enemies!['enemy-0'].pos).toEqual({ x: 20, y: 7 });
+    });
+
+    it('an enemy attack re-anchors the attacker tile via `at`', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = applyEvent(
+            state,
+            host.enemyActed('enemy-3', 'attack', 'up', undefined, 'Tackle', { x: 21, y: 7 }, [
+                { targetPeerId: PEER, damage: 3, crit: false, eff: 1 },
+            ]),
+        );
+        expect(state.enemies!['enemy-3'].pos).toEqual({ x: 21, y: 7 });
+        expect(state.enemies!['enemy-3'].dir).toBe('up');
+    });
+
+    it('reinforcements enter the live-enemy map at their spawn tile', () => {
+        const host = new FloorHost(2);
+        const state = applyEvent(seedState(), host.reinforceEnemy('enemy-r1', 'Zubat', 3, { x: 4, y: 8 }));
+        expect(state.enemies!['enemy-r1'].pos).toEqual({ x: 4, y: 8 });
+    });
+
+    it('peersInDanger flags players within combat range from shared state only', () => {
+        let state = seedState(); // HOST at (5,5), PEER at (6,5)
+        state = seedEnemies(state, [{ enemyId: 'enemy-0', pos: { x: 9, y: 5 }, dir: 'left' }]);
+        // Enemy at distance 3 from PEER (in range), 4 from HOST (in range: ≤5)
+        expect(peersInDanger(state)).toEqual(new Set([HOST, PEER]));
+        // Far-away enemy endangers nobody
+        let far = seedEnemies(seedState(), [{ enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down' }]);
+        expect(peersInDanger(far)).toEqual(new Set());
+        // Unknown positions (never seeded/moved) don't count
+        far = { ...far, enemies: { 'enemy-2': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1 } } };
+        expect(peersInDanger(far)).toEqual(new Set());
+    });
+
+    it('player-inflicted enemy effects are ordered, free, and state-neutral', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        const events = host.validate(state, PEER, {
+            kind: 'enemyEffect',
+            enemyId: 'enemy-1',
+            boosts: { def: -2 },
+        });
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toEqual({
+            kind: 'enemyEffectSet',
+            enemyId: 'enemy-1',
+            byPeerId: PEER,
+            status: undefined,
+            boosts: { def: -2 },
+        });
+        // Costs no action and doesn't touch the hashed shared state
+        const before = floorStateHash(state);
+        state = applyEvent(state, events[0]);
+        expect(floorStateHash(state)).toBe(before);
+        expect(state.peers[PEER].spent).toBe(0);
+        // Effects on already-defeated enemies are dropped
+        state = applyEvent(state, host.validate(state, HOST, { kind: 'defeatEnemy', enemyId: 'enemy-1' })[0]);
+        expect(
+            host.validate(state, PEER, { kind: 'enemyEffect', enemyId: 'enemy-1', status: ['sleep'] }),
+        ).toEqual([]);
     });
 
     it('a throw spends the action and replays for peers', () => {

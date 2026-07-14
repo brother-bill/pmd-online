@@ -48,7 +48,10 @@ import type {
     GridPosition,
     SpawnOptions,
     SecondaryTerrainKind,
+    StatusType,
 } from '../../../shared/lib/dungeon/turn-system';
+import { STATUS_META } from '../../../shared/lib/dungeon/turn-system';
+import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -175,6 +178,12 @@ export class DungeonScene extends BaseScene {
     private fallenHinted = new Set<string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
+    /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
+    private mpSeededSpawn: { x: number; y: number } | null = null;
+    /** Consecutive ticks our sprite disagreed with the shared state. */
+    private selfDriftStrikes = 0;
+    /** Last locally committed step — self-drift checks wait out the echo. */
+    private lastMoveCommitAt = 0;
     /** Host: last enemy HP broadcast per id — onRoundCompleted diffs against it. */
     private lastEnemyHpSync = new Map<string, number>();
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
@@ -197,6 +206,8 @@ export class DungeonScene extends BaseScene {
     private ghostsLoading = new Set<string>();
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
+    /** Status glyphs floated over teammate ghosts (presence-fed). */
+    private ghostStatusMarkers = new Map<string, Phaser.GameObjects.Text>();
     private lastPresenceSync = 0;
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     private bossStandIns: CutsceneActor[] = [];
@@ -365,6 +376,7 @@ export class DungeonScene extends BaseScene {
             x: lastStep.dungeon_generation_info.player_spawn_x,
             y: lastStep.dungeon_generation_info.player_spawn_y,
         };
+        this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
         const driver = new PMDAnimationDriver(this, activeManager);
@@ -438,8 +450,70 @@ export class DungeonScene extends BaseScene {
             // counted as one round action and desynced turn accounting
             const to = { x: action.targetPosition.x, y: action.targetPosition.y };
             this.lastReportedPos = { ...to };
+            this.lastMoveCommitAt = Date.now();
             this.floorSync.reportMove(to, this.roomIndexAt(to), spd);
         }
+    }
+
+    /**
+     * Anti-drift rollback (doc 10 §4): warp the local player to the host's
+     * authoritative tile — grid + sprite + camera together (the warpTo
+     * pattern; mutating the position alone silently desyncs the sprite).
+     */
+    private rollbackPlayerTo(at: GridPosition, message?: string): void {
+        if (!this.playerAdapter || !this.entityGrid) return;
+        const from = { ...this.playerAdapter.position };
+        if (from.x === at.x && from.y === at.y) return;
+        this.playerAdapter.warpTo({ ...at });
+        this.entityGrid.moveEntity(this.playerAdapter, from, { ...at });
+        this.lastReportedPos = { ...at };
+        if (message) this.dungeonTurnStore.addMessage(message);
+    }
+
+    /**
+     * Self-position drift back-stop (doc 10 §4): the enemy/ghost reconcilers
+     * cover everyone EXCEPT our own player — a lost move intent (or a missed
+     * rejection) leaves our sprite somewhere the shared state never agreed
+     * to. When we've been quiet long enough that every echo must have landed
+     * and the shared state STILL disagrees for several consecutive ticks,
+     * snap to it.
+     */
+    private reconcileSelfPosition(): void {
+        if (!this.floorSync.isSyncing() || !this.playerAdapter) return;
+        if (this.player?.isMidStep) {
+            this.selfDriftStrikes = 0;
+            return;
+        }
+        if (Date.now() - this.lastMoveCommitAt < 1500) {
+            this.selfDriftStrikes = 0;
+            return;
+        }
+        const shared = this.floorSync.selfSharedPos();
+        if (
+            !shared ||
+            (shared.x === this.playerAdapter.position.x &&
+                shared.y === this.playerAdapter.position.y)
+        ) {
+            this.selfDriftStrikes = 0;
+            return;
+        }
+        this.selfDriftStrikes++;
+        // First heal (~500ms of stable disagreement): positions are
+        // self-reported, so a lost move packet is fixed by re-announcing
+        // where we really stand — no rubber-banding for the player
+        if (this.selfDriftStrikes === 5) {
+            const pos = this.playerAdapter.position;
+            this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
+            return;
+        }
+        // Last resort (~1.5s): the re-report didn't take either (contested
+        // tile, repeated rejection) — the shared state wins, snap to it
+        if (this.selfDriftStrikes < 15) return;
+        this.selfDriftStrikes = 0;
+        // Never snap onto a tile someone else holds locally — retry next tick
+        const occupant = this.entityGrid?.getAt(shared);
+        if (occupant && occupant !== this.playerAdapter) return;
+        this.rollbackPlayerTo(shared);
     }
 
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
@@ -447,6 +521,7 @@ export class DungeonScene extends BaseScene {
         if (!this.session.isActive()) return;
         // Per-frame (not throttled): markers must track sprites smoothly
         this.updateWaitMarkers();
+        this.updateGhostStatusMarkers();
         const now = Date.now();
         if (now - this.lastPresenceSync < 100) return;
         this.lastPresenceSync = now;
@@ -463,6 +538,14 @@ export class DungeonScene extends BaseScene {
                 dir: adapter.direction,
                 mv: this.player?.isMidStep ? 1 : 0,
                 level: adapter.stats.level,
+                // Owner-authoritative status/stage broadcast (doc 10 §2.1):
+                // teammates' screens show our burn, the host resolves enemy
+                // hits against our real stages
+                st: (adapter.statuses ?? []).map(s => s.type).join(','),
+                stg: Object.entries(adapter.stats.statStages)
+                    .filter(([, stage]) => stage !== 10)
+                    .map(([key, stage]) => `${key}:${stage}`)
+                    .join(','),
             });
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -471,6 +554,7 @@ export class DungeonScene extends BaseScene {
         }
         this.reconcileGhosts();
         this.reconcileReplicatedEnemies();
+        this.reconcileSelfPosition();
     }
 
     /**
@@ -613,7 +697,14 @@ export class DungeonScene extends BaseScene {
 
         for (const peer of onFloor) {
             const existing = this.ghostSprites.get(peer.peerId);
-            if (existing) {
+            if (existing && existing.species !== peer.species && this.knownSpecies(peer.species)) {
+                // Presence caught up with the peer's real species (a ghost
+                // spawned off an early 'Unknown' payload renders as the
+                // 0000/Substitute fallback forever) — rebuild the ghost
+                existing.sprite.destroy();
+                existing.shadow.destroy();
+                this.ghostSprites.delete(peer.peerId);
+            } else if (existing) {
                 // During boss intros the party is staged as cutscene
                 // stand-ins — hide the live ghost so nobody appears twice
                 const hidden = this.bossIntroActive || peer.inCutscene === 1;
@@ -623,11 +714,19 @@ export class DungeonScene extends BaseScene {
                 continue;
             }
             if (this.ghostsLoading.has(peer.peerId)) continue;
+            // Never spawn off a placeholder identity — wait for the peer's
+            // presence to carry their real species instead of substituting
+            if (!this.knownSpecies(peer.species)) continue;
             this.ghostsLoading.add(peer.peerId);
             void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y);
         }
 
         this.reconcilePeerMirrors(onFloor, present);
+    }
+
+    /** A presence species we can actually render (identity has loaded). */
+    private knownSpecies(species: string | undefined): boolean {
+        return !!species && species !== 'Unknown';
     }
 
     /**
@@ -637,7 +736,7 @@ export class DungeonScene extends BaseScene {
      * reviver can step onto their tile.
      */
     private reconcilePeerMirrors(
-        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number }[],
+        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number; st?: string; stg?: string }[],
         present: Set<string>,
     ): void {
         if (!this.entityGrid) return;
@@ -652,6 +751,17 @@ export class DungeonScene extends BaseScene {
             if (peer.hp <= 0) continue;
             const to = { x: peer.x, y: peer.y };
             let mirror = this.peerMirrors.get(peer.peerId);
+            if (
+                mirror &&
+                mirror.speciesName !== peer.species &&
+                this.knownSpecies(peer.species)
+            ) {
+                // Identity arrived after the mirror spawned — rebuild it so
+                // host-side combat resolves against the peer's real stats
+                this.entityGrid.remove(mirror);
+                this.peerMirrors.delete(peer.peerId);
+                mirror = undefined;
+            }
             if (!mirror) {
                 // Never displace whoever holds the tile — retry next tick
                 if (this.entityGrid.getAt(to)) continue;
@@ -667,6 +777,21 @@ export class DungeonScene extends BaseScene {
             mirror.stats.hp = peer.hp;
             mirror.stats.maxHp = Math.max(1, peer.maxHp);
             if (peer.dir) mirror.direction = peer.dir as Direction8;
+            // Owner-reported statuses/stages (doc 10 §2.1): the host's
+            // combat resolution reads the mirror, so a Screech'd teammate
+            // really does take more damage on every screen
+            mirror.statuses = (peer.st ?? '')
+                .split(',')
+                .filter(Boolean)
+                .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
+            for (const entry of (peer.stg ?? '').split(',').filter(Boolean)) {
+                const [key, value] = entry.split(':');
+                const stage = Number(value);
+                const stages = mirror.stats.statStages as unknown as Record<string, number>;
+                if (key in stages && Number.isFinite(stage)) {
+                    stages[key] = Math.max(0, Math.min(20, stage));
+                }
+            }
         }
     }
 
@@ -776,6 +901,8 @@ export class DungeonScene extends BaseScene {
         this.peerMirrors.clear();
         for (const marker of this.waitMarkers.values()) marker.destroy();
         this.waitMarkers.clear();
+        for (const marker of this.ghostStatusMarkers.values()) marker.destroy();
+        this.ghostStatusMarkers.clear();
     }
 
     /**
@@ -811,6 +938,51 @@ export class DungeonScene extends BaseScene {
             if (key !== 'self' && !this.ghostSprites.has(key)) {
                 this.waitMarkers.get(key)?.destroy();
                 this.waitMarkers.delete(key);
+            }
+        }
+    }
+
+    /**
+     * Teammate status glyphs (doc 10 §2.1): presence carries each player's
+     * active statuses, so a burned/sleeping teammate reads the same on
+     * every screen — floats the STATUS_META glyphs over their ghost.
+     */
+    private updateGhostStatusMarkers(): void {
+        for (const [peerId, ghost] of this.ghostSprites) {
+            const peer = this.session.peers().find(p => p.peerId === peerId);
+            const glyphs = (peer?.st ?? '')
+                .split(',')
+                .filter(Boolean)
+                .map(type => STATUS_META[type as StatusType]?.glyph ?? '')
+                .join('');
+            let marker = this.ghostStatusMarkers.get(peerId);
+            if (!glyphs || !ghost.sprite.visible) {
+                marker?.setVisible(false);
+                continue;
+            }
+            if (!marker) {
+                marker = this.add
+                    .text(ghost.sprite.x, ghost.sprite.y, glyphs, {
+                        fontFamily: '"Pokemon-MD", sans-serif',
+                        fontSize: '8px',
+                    })
+                    .setOrigin(0.5, 1)
+                    .setDepth(20)
+                    .setAlpha(0.9);
+                this.ghostStatusMarkers.set(peerId, marker);
+            }
+            if (marker.text !== glyphs) marker.setText(glyphs);
+            marker
+                .setVisible(true)
+                .setPosition(
+                    ghost.sprite.x,
+                    ghost.sprite.y - ghost.sprite.displayHeight * 0.45 - 9,
+                );
+        }
+        for (const key of [...this.ghostStatusMarkers.keys()]) {
+            if (!this.ghostSprites.has(key)) {
+                this.ghostStatusMarkers.get(key)?.destroy();
+                this.ghostStatusMarkers.delete(key);
             }
         }
     }
@@ -1204,9 +1376,33 @@ export class DungeonScene extends BaseScene {
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
         if (this.session.isActive()) {
             this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
+            // Round lockstep roster: every expected party member is seeded
+            // at their deterministic spawn tile BEFORE anyone can act, so a
+            // fast-loading client can't advance rounds solo while teammates
+            // are still in the scene transition (the join-race desync).
+            // Peers who never arrive are swept out by presence in seconds.
+            if (this.mpSeededSpawn) {
+                const assignments = this.mpSpawnAssignments(
+                    this.mpSeededSpawn.x,
+                    this.mpSeededSpawn.y,
+                );
+                this.floorSync.seedExpectedPeers(
+                    [...assignments.entries()].map(([peerId, pos]) => ({
+                        peerId,
+                        pos,
+                        roomIndex: this.roomIndexAt(pos),
+                    })),
+                );
+            }
+            this.seedFloorSyncEnemies();
             this.floorSync.onClaimRejected = (at, itemKey) => {
                 this.dungeonTurnStore.removeFromInventory(itemKey, 1);
                 this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
+            };
+            // Optimistic-move rollback (doc 10 §4): our step lost the
+            // same-tile race — snap back to the host's authoritative tile
+            this.floorSync.onMoveRejected = at => {
+                this.rollbackPlayerTo({ ...at }, 'A teammate got there first!');
             };
             this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
             this.turnEngine.onPlayerActionCommitted = action =>
@@ -1233,7 +1429,8 @@ export class DungeonScene extends BaseScene {
             // Callbacks (not booleans) so a mid-floor host migration flips
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
-            this.turnEngine.onEnemyActed = (enemy, action) => {
+            this.turnEngine.localPeerId = () => this.session.selfId;
+            this.turnEngine.onEnemyActed = (enemy, action, hits) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
                     this.floorSync.hostAnnounceEnemyAction(
@@ -1243,12 +1440,17 @@ export class DungeonScene extends BaseScene {
                         { ...action.targetPosition },
                     );
                 } else if (action.type === 'attack') {
+                    // Announced AFTER host-side resolution: the event carries
+                    // the authoritative outcome (targets/damage/effects) and
+                    // the attacker's tile, so puppets replay — never re-roll
                     this.floorSync.hostAnnounceEnemyAction(
                         enemy.id,
                         'attack',
                         action.direction ?? enemy.direction,
                         undefined,
                         action.moveName,
+                        { ...enemy.position },
+                        hits ?? [],
                     );
                 }
             };
@@ -1258,6 +1460,17 @@ export class DungeonScene extends BaseScene {
                 this.lastEnemyHpSync.set(enemyId, hp);
                 this.turnEngine?.setReplicatedEnemyHp(enemyId, hp);
             };
+            // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
+            // report ours, replay everyone else's — stat stages feed damage
+            // calc, so every copy of an enemy must carry the same debuffs
+            this.turnEngine.onEnemyEffectApplied = (enemyId, status, boosts) =>
+                this.floorSync.reportEnemyEffect(enemyId, status, boosts);
+            this.floorSync.onEnemyEffect = e =>
+                this.turnEngine?.applyReplicatedEnemyEffect(
+                    e.enemyId,
+                    e.status ?? [],
+                    e.boosts ?? {},
+                );
             this.floorSync.onEnemyDamageIntent = (enemyId, damage) => {
                 if (!this.floorSync.isHosting() || !this.turnEngine) return;
                 const enemy = this.enemies.find(e => e.id === enemyId);
@@ -1298,6 +1511,8 @@ export class DungeonScene extends BaseScene {
                 }
             };
             this.lastReportedPos = { x: -1, y: -1 };
+            this.selfDriftStrikes = 0;
+            this.lastMoveCommitAt = Date.now(); // floor build = quiet-window reset
             this.revivesSent.clear();
             this.fallenHinted.clear();
         }
@@ -2152,6 +2367,11 @@ export class DungeonScene extends BaseScene {
         } else {
             resetGameplayRng();
         }
+        // Trap identities derive from (salt, tile) so every client reveals
+        // identical traps; unseeded free-roam keeps them unpredictable
+        this.dungeonState.setTrapSalt(
+            floorSeed ?? Math.floor(Math.random() * 0x7fffffff),
+        );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
         // to the dungeon level (small early maps); free-roam keeps full size
@@ -2459,6 +2679,9 @@ export class DungeonScene extends BaseScene {
         direction: string;
         moveName?: string;
     }): void {
+        // Weather moves change the floor for EVERYONE — apply the flip even
+        // when the caster's ghost isn't visible on this screen
+        if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
         const ghost = this.ghostSprites.get(act.peerId);
         if (!ghost) return;
         const dir = (act.direction || ghost.direction) as Direction8;
@@ -2504,6 +2727,8 @@ export class DungeonScene extends BaseScene {
         direction: string;
         to?: { x: number; y: number };
         moveName?: string;
+        at?: { x: number; y: number };
+        hits?: ReplicatedHit[];
     }): Promise<void> {
         const engine = this.turnEngine;
         if (!engine || this.floorSync.isHosting()) return;
@@ -2511,8 +2736,27 @@ export class DungeonScene extends BaseScene {
         if (act.action === 'move' && act.to) {
             await engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
         } else if (act.action === 'attack') {
-            await engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName);
+            await engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
         }
+    }
+
+    /**
+     * MP (doc 10 §2): publish the deterministic enemy spawn into the shared
+     * reducer state so every enemy has an authoritative position from turn
+     * zero — snapshots and drift reconciliation can then repair join-race
+     * divergence even for enemies that never move.
+     */
+    private seedFloorSyncEnemies(): void {
+        if (!this.session.isActive()) return;
+        this.floorSync.seedFloorEnemies(
+            this.enemies
+                .filter(e => e.stats.hp > 0)
+                .map(e => ({
+                    enemyId: e.id,
+                    pos: { ...e.position },
+                    dir: e.direction,
+                })),
+        );
     }
 
     /** Host: broadcast authoritative HP for every enemy that changed this round. */
@@ -2889,13 +3133,21 @@ export class DungeonScene extends BaseScene {
      */
     private resolveMpSpawn(x: number, y: number): { x: number; y: number } {
         if (!this.session.isActive()) return { x, y };
+        return this.mpSpawnAssignments(x, y).get(this.session.selfId) ?? { x, y };
+    }
+
+    /**
+     * Deterministic spawn tile for EVERY party member: rank the party by
+     * sorted peer id; rank 0 takes the seeded tile, rank k takes the k-th
+     * tile of a fixed-order BFS ring around it. Identical on all clients,
+     * so it also seeds the round roster with expected peer positions.
+     */
+    private mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }> {
         const ids = this.session
             .peers()
             .map(p => p.peerId)
             .concat(this.session.selfId)
             .sort();
-        const rank = ids.indexOf(this.session.selfId);
-        if (rank <= 0) return { x, y };
 
         const data = this.dungeonRenderer.getDataManager();
         const walkable = (tx: number, ty: number) => {
@@ -2917,7 +3169,7 @@ export class DungeonScene extends BaseScene {
         const seen = new Set<string>([`${x},${y}`]);
         const queue = [{ x, y }];
         const discovered: { x: number; y: number }[] = [];
-        while (queue.length > 0 && discovered.length < rank) {
+        while (queue.length > 0 && discovered.length < ids.length - 1) {
             const cur = queue.shift()!;
             for (const n of NEIGHBORS) {
                 const next = { x: cur.x + n.x, y: cur.y + n.y };
@@ -2927,10 +3179,14 @@ export class DungeonScene extends BaseScene {
                 if (!walkable(next.x, next.y)) continue;
                 queue.push(next);
                 discovered.push(next);
-                if (discovered.length >= rank) break;
+                if (discovered.length >= ids.length - 1) break;
             }
         }
-        return discovered[rank - 1] ?? { x, y };
+        const assignments = new Map<string, { x: number; y: number }>();
+        ids.forEach((id, rank) => {
+            assignments.set(id, rank === 0 ? { x, y } : discovered[rank - 1] ?? { x, y });
+        });
+        return assignments;
     }
 
     /** Random walkable, unoccupied, feature-free tile away from the player. */
@@ -3291,6 +3547,10 @@ export class DungeonScene extends BaseScene {
                     engine.addMessage(`${boss.speciesName} teleported across the arena!`);
                 }
             } else if (this.bossArena && this.entityGrid && this.playerAdapter) {
+                // MP: waves are host-authoritative — puppets receive them via
+                // the enemyReinforced replication path (per-client RNG spawns
+                // here produced different species/tiles on each screen)
+                if (this.session.isActive() && !this.floorSync.isHosting()) continue;
                 let called = 0;
                 for (let i = 0; i < 2; i++) {
                     const wave = await EnemySpawner.spawnSingleEnemy(
@@ -3306,6 +3566,13 @@ export class DungeonScene extends BaseScene {
                     if (wave) {
                         engine.addEnemy(wave);
                         called++;
+                        this.floorSync.hostAnnounceReinforcement(
+                            wave.id,
+                            wave.speciesName,
+                            wave.stats.level,
+                            { ...wave.position },
+                            wave.isShiny === true,
+                        );
                     }
                 }
                 if (called > 0) {
@@ -3553,6 +3820,7 @@ export class DungeonScene extends BaseScene {
             // Missing pieces (shouldn't happen) — fall back to the classic intro
             this.enemies = await this.spawnBosses();
             this.turnEngine?.setEnemies(this.enemies);
+            this.seedFloorSyncEnemies();
             await this.showBossIntro();
             return;
         }
@@ -3587,6 +3855,7 @@ export class DungeonScene extends BaseScene {
         // Screen is white here: swap the lone guardian for the real swarm
         this.enemies = await this.spawnBosses();
         this.turnEngine.setEnemies(this.enemies);
+        this.seedFloorSyncEnemies();
         this.armBossScript(enemyPool, spawnOptions);
         await ctx.director.fadeFromWhite(700);
     }

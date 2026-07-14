@@ -29,6 +29,7 @@ import {
 import type { RecruitModifiers } from '../progression';
 import { burnsOnTile, canEnterTile, traversalOf } from './terrain-traversal';
 import { mplog } from '../../multiplayer/mp-debug';
+import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
@@ -128,10 +129,26 @@ export class TurnEngine implements TurnEngineContext {
      * callback, not a boolean, so host migration flips behavior live.
      */
     puppetEnemyPhase?: () => boolean;
-    /** MP host: one enemy action resolved locally — replicate it to the party. */
-    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction) => void;
+    /**
+     * MP host: one enemy action resolved locally — replicate it to the
+     * party. Attacks include the host-resolved hits (targets/damage/
+     * effects) so puppets apply identical numbers instead of re-rolling.
+     */
+    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
     onRoundCompleted?: () => void;
+    /** MP: the local session peer id — maps replicated hits to "my player". */
+    localPeerId?: () => string;
+    /**
+     * MP: our move put status/stat-stage effects on an ENEMY — report them
+     * so every other copy (the host's above all) applies the same effects.
+     * Stat stages feed damage calc; an unsynced Screech splits damage math.
+     */
+    onEnemyEffectApplied?: (
+        enemyId: string,
+        status: string[],
+        boosts: Record<string, number>,
+    ) => void;
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
@@ -423,6 +440,7 @@ export class TurnEngine implements TurnEngineContext {
                             playerAction,
                             this,
                         );
+                        this.reportEnemyEffects(results);
                         this.emitParticleForCombat(
                             results,
                             moveName,
@@ -549,7 +567,6 @@ export class TurnEngine implements TurnEngineContext {
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
 
-                this.onEnemyActed?.(enemy, action);
                 // Start attack animation, resolve combat at hitFrame
                 const animDone = enemy.executeAction(action, this);
                 const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
@@ -560,10 +577,15 @@ export class TurnEngine implements TurnEngineContext {
                 const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
 
                 if (!this.ppTracker.hasAnyUsableMove(enemy.id)) {
-                    this.applyStruggleDamage(enemy, action);
+                    const struggleResults = this.applyStruggleDamage(enemy, action);
+                    // Replicate AFTER resolution so the event carries the
+                    // authoritative outcome (doc 10 §2) — puppets apply
+                    // these numbers, they never re-roll locally
+                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
                 } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
                     this.ppTracker.deductPP(enemy.id, moveName);
                     const results = CombatResolver.resolve(enemy, action, this);
+                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
                     this.emitParticleForCombat(
                         results,
                         moveName,
@@ -572,6 +594,9 @@ export class TurnEngine implements TurnEngineContext {
                     await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
                     this.checkWeatherMove(moveName);
+                } else {
+                    // No usable PP variant — still tell puppets the enemy swung
+                    this.onEnemyActed?.(enemy, action, []);
                 }
 
                 await this.awaitAnimation(animDone);
@@ -1060,9 +1085,9 @@ export class TurnEngine implements TurnEngineContext {
     private applyStruggleDamage(
         attacker: DungeonEntity,
         action: { direction?: string; targetPosition?: GridPosition },
-    ): void {
+    ): CombatResult[] {
         // Struggle hits adjacent target in the facing direction
-        if (!action.direction) return;
+        if (!action.direction) return [];
 
         const dirOffsets: Record<string, GridPosition> = {
             up: { x: 0, y: -1 },
@@ -1076,11 +1101,11 @@ export class TurnEngine implements TurnEngineContext {
         };
 
         const offset = dirOffsets[action.direction];
-        if (!offset) return;
+        if (!offset) return [];
 
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
         const target = this.getEntityAt(targetPos);
-        if (!target || target.id === attacker.id) return;
+        if (!target || target.id === attacker.id) return [];
 
         // Struggle does fixed low damage
         target.stats.hp -= STRUGGLE_POWER;
@@ -1094,8 +1119,10 @@ export class TurnEngine implements TurnEngineContext {
             remainingHp: Math.max(0, target.stats.hp),
         });
 
+        let targetDefeated = false;
         if (target.stats.hp <= 0) {
             target.stats.hp = 0;
+            targetDefeated = true;
             this.addMessage(`${target.speciesName} fainted!`);
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
@@ -1107,6 +1134,18 @@ export class TurnEngine implements TurnEngineContext {
         // Struggle recoil
         attacker.stats.hp -= STRUGGLE_POWER;
         this.addMessage(`${attacker.speciesName} is damaged by recoil!`);
+
+        return [
+            {
+                hit: true,
+                damage: STRUGGLE_POWER,
+                messages: [],
+                targetDefeated,
+                targetId: target.id,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            },
+        ];
     }
 
     private findRandomWalkableTile(forEntity?: DungeonEntity): GridPosition | null {
@@ -1420,6 +1459,44 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
+    /**
+     * MP host (doc 10 §2): serialize resolved combat outcomes for the wire.
+     * Target identity crosses clients as a peer id (player-side) or enemy
+     * id — entity object ids for remote mirrors are `peer-<peerId>` local
+     * conventions, so we map through the entity flags instead.
+     */
+    private buildReplicatedHits(results: CombatResult[]): ReplicatedHit[] {
+        const hits: ReplicatedHit[] = [];
+        for (const result of results) {
+            if (!result.targetId) continue; // whiff into empty air
+            const target = this.getEntitiesById(result.targetId);
+            if (!target) continue;
+            const hit: ReplicatedHit = {
+                miss: !result.hit,
+                damage: result.damage,
+                crit: result.isCritical === true,
+                eff: result.typeEffectiveness,
+                status: result.statusApplied?.length ? result.statusApplied : undefined,
+                boosts:
+                    result.boostDeltas && Object.keys(result.boostDeltas).length > 0
+                        ? result.boostDeltas
+                        : undefined,
+                heal: result.healed && result.healed > 0 ? result.healed : undefined,
+            };
+            if (target.isRemotePeer) {
+                hit.targetPeerId = (target as { peerId?: string }).peerId;
+            } else if (target.isPlayer) {
+                hit.targetPeerId = this.localPeerId?.();
+            } else if (!target.isAlly) {
+                hit.targetEnemyId = target.id;
+            } else {
+                continue; // local-only allies don't exist in MP runs
+            }
+            if (hit.targetPeerId || hit.targetEnemyId) hits.push(hit);
+        }
+        return hits;
+    }
+
     /** MP puppet client (doc 10 §2): replay a host-ordered enemy step. */
     async applyReplicatedEnemyMove(
         enemyId: string,
@@ -1435,15 +1512,20 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * MP puppet client (doc 10 §2): replay a host-ordered enemy attack.
-     * Damage resolves against the LOCAL grid, so the hit only lands real
-     * damage on the client whose own player is in the line of fire —
-     * teammates' mirrors shrug it off (their owner client resolves theirs).
+     * MP puppet client (doc 10 §2): replay a host-ordered enemy attack by
+     * applying the HOST-resolved hits verbatim — no local targeting,
+     * accuracy, damage, or crit rolls. Real damage/status/boosts land only
+     * on the hit that names OUR peer id (our own player); teammate hits
+     * render cosmetically (presence re-syncs their HP), enemy-target hits
+     * nudge the local copy until the authoritative enemyHpSet arrives.
+     * Re-rolling combat locally here was the root cause of per-screen
+     * damage/target divergence (different crits, different targets).
      */
     async applyReplicatedEnemyAttack(
         enemyId: string,
         direction: Direction8,
         moveName?: string,
+        hits?: ReplicatedHit[],
     ): Promise<void> {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
@@ -1451,16 +1533,108 @@ export class TurnEngine implements TurnEngineContext {
         const animDone = enemy.executeAction(action, this);
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
-        const results = CombatResolver.resolve(enemy, action, this);
-        this.emitParticleForCombat(results, moveName ?? enemy.moves[0] ?? 'Tackle', direction);
+        const resolvedMove = moveName ?? enemy.moves[0] ?? 'Tackle';
+        const results =
+            hits !== undefined
+                ? this.applyReplicatedHits(enemy, resolvedMove, hits)
+                : // Legacy host without hit payloads (mid-rollout mixed
+                  // versions): fall back to the old local re-resolution
+                  CombatResolver.resolve(enemy, action, this);
+        this.emitParticleForCombat(results, resolvedMove, direction);
         await this.playDamageFlashes(results);
         await this.handleDefeatedEntities(results, enemy);
+        // Enemy weather moves flip the floor weather on puppets too (the
+        // host flipped its copy inside its own enemy phase)
+        this.checkWeatherMove(resolvedMove);
         await this.awaitAnimation(animDone);
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** Map wire hits to local entities and apply them (puppet side). */
+    private applyReplicatedHits(
+        enemy: DungeonEntity,
+        moveName: string,
+        hits: ReplicatedHit[],
+    ): CombatResult[] {
+        const selfPeerId = this.localPeerId?.();
+        const results: CombatResult[] = [];
+        for (const hit of hits) {
+            let target: DungeonEntity | undefined;
+            let real = false;
+            if (hit.targetPeerId && hit.targetPeerId === selfPeerId) {
+                target = this.playerAdapter;
+                real = true;
+            } else if (hit.targetPeerId) {
+                target = this.entityGrid
+                    .getAllAllies()
+                    .find(
+                        a =>
+                            a.isRemotePeer &&
+                            (a as { peerId?: string }).peerId === hit.targetPeerId,
+                    );
+            } else if (hit.targetEnemyId) {
+                target = this.enemies.find(e => e.id === hit.targetEnemyId);
+            }
+            results.push(
+                CombatResolver.applyReplicatedHit(enemy, target, moveName, hit, real, this),
+            );
+        }
+        if (results.length === 0) {
+            // Whiff: still render the swing/projectile fizzle
+            results.push(
+                CombatResolver.applyReplicatedHit(
+                    enemy,
+                    undefined,
+                    moveName,
+                    { damage: 0 },
+                    false,
+                    this,
+                ),
+            );
+        }
+        return results;
+    }
+
+    /** MP: our combat put effects on enemies — report per affected enemy. */
+    private reportEnemyEffects(results: CombatResult[]): void {
+        if (!this.onEnemyEffectApplied) return;
+        for (const result of results) {
+            if (!result.targetId || !result.hit) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target || target.isPlayer || target.isAlly) continue;
+            const status = result.statusApplied ?? [];
+            const boosts = result.boostDeltas ?? {};
+            if (status.length === 0 && Object.keys(boosts).length === 0) continue;
+            this.onEnemyEffectApplied(target.id, status, boosts);
+        }
+    }
+
+    /** MP: replay a peer-inflicted enemy status/stage effect on our copy. */
+    applyReplicatedEnemyEffect(
+        enemyId: string,
+        status: string[],
+        boosts: Record<string, number>,
+    ): void {
+        const enemy = this.enemies.find(e => e.id === enemyId);
+        if (!enemy || enemy.stats.hp <= 0) return;
+        for (const statusName of status) {
+            this.applyStatusToEntity(enemy, statusName as StatusType);
+        }
+        if (Object.keys(boosts).length > 0) {
+            const messages: string[] = [];
+            CombatResolver.applyStatStageDeltas(enemy, boosts, messages);
+            for (const msg of messages) this.addMessage(msg);
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** MP: replayed/mirrored moves still flip the floor weather locally. */
+    applyWeatherMove(moveName: string): void {
+        this.checkWeatherMove(moveName);
     }
 
     /** MP: clamp a local enemy copy to the host's authoritative HP. */

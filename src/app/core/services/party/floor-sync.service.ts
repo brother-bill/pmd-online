@@ -6,12 +6,24 @@ import {
     clampAllowance,
     floorStateHash,
     initialFloorState,
+    peersInDanger,
     roundLaggards,
+    seedEnemies,
     upsertPeer,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
-import type { FloorEvent, FloorIntent, GridPos } from '../../../shared/lib/multiplayer/protocol';
-import { ROUND_TIMER_MS } from '../../../shared/lib/multiplayer/protocol';
+import type {
+    FloorEvent,
+    FloorIntent,
+    GridPos,
+    ReplicatedHit,
+} from '../../../shared/lib/multiplayer/protocol';
+import {
+    FLOOR_SWEEP_INTERVAL_MS,
+    ROUND_TIMER_MS,
+    SWEEP_STRIKES_GONE,
+    SWEEP_STRIKES_HUB,
+} from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 
 /** Per-peer round status for the HUD (doc 10 §3). */
@@ -21,6 +33,12 @@ export interface RoundPeerStatus {
     allowance: number;
     /** Last committed action this round, human-readable ('moved', 'Ember', 'waited'). */
     lastAction: string | null;
+    /**
+     * An enemy is within combat range of this player — computed from the
+     * SHARED reducer state, so every client shows the same chips and the
+     * indicator doubles as a visual desync check.
+     */
+    inDanger: boolean;
 }
 
 /**
@@ -42,6 +60,18 @@ export class FloorSyncService {
     private host: FloorHost | null = null;
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
     private hashTimer: ReturnType<typeof setInterval> | null = null;
+    private sweepTimer: ReturnType<typeof setInterval> | null = null;
+    /** Presence-sweep strikes per peer (host only) — see sweepDepartedPeers. */
+    private readonly sweepStrikes = new Map<string, number>();
+    /**
+     * Optimistic in-flight action intents, as sent-at timestamps (non-host
+     * only — the host validates its own intents synchronously). The turn
+     * gate counts these so two fast steps can't both launch inside one
+     * echo round-trip and land as a double turn. Entries clear on the echo
+     * (own spend applied), on rejection, on roundAdvanced, and by age
+     * (lost packet safety).
+     */
+    private pendingSpends: number[] = [];
     /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
     private readonly pendingClaims = new Map<string, string>();
 
@@ -64,6 +94,11 @@ export class FloorSyncService {
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string) => void;
+    /**
+     * Scene callback: OUR optimistic move lost host arbitration — warp the
+     * local player back to the authoritative tile (doc 10 §4 anti-drift).
+     */
+    onMoveRejected?: (at: GridPos, reason: 'occupied' | 'allowance') => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
     /** A teammate's KO was ordered first — remove the enemy from our sim. */
@@ -83,9 +118,18 @@ export class FloorSyncService {
         direction: string;
         to?: GridPos;
         moveName?: string;
+        at?: GridPos;
+        hits?: ReplicatedHit[];
     }) => void;
     /** Authoritative enemy HP from the host — non-hosts clamp their copy. */
     onEnemyHpSet?: (enemyId: string, hp: number) => void;
+    /** A peer's move put status/stage effects on an enemy — apply to our copy. */
+    onEnemyEffect?: (e: {
+        enemyId: string;
+        byPeerId: string;
+        status?: string[];
+        boosts?: Record<string, number>;
+    }) => void;
     /** Host only: a peer's hit landed — apply to the authoritative enemy copy. */
     onEnemyDamageIntent?: (enemyId: string, damage: number, fromPeerId: string) => void;
     /** A teammate threw an item — replay the flight from their tile (visual). */
@@ -106,6 +150,12 @@ export class FloorSyncService {
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
     enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
         return this.state?.enemies ?? {};
+    }
+
+    /** Our own position in the SHARED state — the self-drift check reads it. */
+    selfSharedPos(): GridPos | null {
+        const pos = this.state?.peers[this.session.selfId]?.pos;
+        return pos ? { ...pos } : null;
     }
 
     /** Begin syncing a floor (call on every floor build in a party run). */
@@ -134,8 +184,40 @@ export class FloorSyncService {
 
         // Periodic desync fingerprint from the host (doc 10 §4)
         this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
+        // Presence-driven floor membership (2026-07-14): peers leave the
+        // round roster ONLY when presence proves they're gone
+        this.sweepTimer = setInterval(() => this.sweepDepartedPeers(), FLOOR_SWEEP_INTERVAL_MS);
         this.armRoundTimer();
         this._syncing.set(true);
+        this.refreshRoundSignals();
+    }
+
+    /**
+     * Round lockstep needs the full roster BEFORE anyone acts: seed every
+     * party peer expected on this floor so a client that lands first can't
+     * advance rounds solo while teammates are still loading (the join-race
+     * world ticks were a root desync source). Spawn tiles are deterministic
+     * (same seeded BFS on every client), so no coordination is needed.
+     * Peers who never show up (sat out in the hub / disconnected) are
+     * removed by the presence sweep within seconds.
+     */
+    seedExpectedPeers(peers: { peerId: string; pos: GridPos; roomIndex?: number }[]): void {
+        if (!this.state) return;
+        for (const peer of peers) {
+            if (this.state.peers[peer.peerId]) continue;
+            this.state = upsertPeer(this.state, peer.peerId, peer.pos, peer.roomIndex);
+        }
+        this.refreshRoundSignals();
+    }
+
+    /**
+     * Seed the shared live-enemy map from the deterministic floor spawn —
+     * gives snapshots and drift reconciliation an authoritative position
+     * for enemies that have never moved (doc 10 §2).
+     */
+    seedFloorEnemies(entries: { enemyId: string; pos: GridPos; dir: string }[]): void {
+        if (!this.state) return;
+        this.state = seedEnemies(this.state, entries);
         this.refreshRoundSignals();
     }
 
@@ -144,14 +226,18 @@ export class FloorSyncService {
         this.host = null;
         this.pendingClaims.clear();
         this.lastActions.clear();
+        this.sweepStrikes.clear();
+        this.pendingSpends = [];
         this._round.set(0);
         this._myTurn.set(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
         if (this.roundTimer) clearTimeout(this.roundTimer);
         if (this.hashTimer) clearInterval(this.hashTimer);
+        if (this.sweepTimer) clearInterval(this.sweepTimer);
         this.roundTimer = null;
         this.hashTimer = null;
+        this.sweepTimer = null;
         this.session.onFloorIntent = undefined;
         this.session.onFloorEvent = undefined;
         this.session.onSnapshotRequest = undefined;
@@ -167,11 +253,31 @@ export class FloorSyncService {
         if (this.host) {
             this.handleIntent(this.session.selfId, intent);
         } else {
+            if (this.isSpendingIntent(intent)) {
+                this.pendingSpends.push(Date.now());
+                this.refreshRoundSignals();
+            }
             this.session.sendFloorIntent({
                 from: this.session.selfId,
                 intent,
                 sentAt: Date.now(),
             });
+        }
+    }
+
+    /** Does this intent spend round allowance? (in-place reports don't). */
+    private isSpendingIntent(intent: FloorIntent): boolean {
+        switch (intent.kind) {
+            case 'attack':
+            case 'wait':
+            case 'throwItem':
+                return true;
+            case 'move': {
+                const me = this.state?.peers[this.session.selfId];
+                return !me || me.pos.x !== intent.to.x || me.pos.y !== intent.to.y;
+            }
+            default:
+                return false;
         }
     }
 
@@ -201,6 +307,17 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'damageEnemy', enemyId, damage });
     }
 
+    /** Our move inflicted status/stage effects on an enemy — order it for all. */
+    reportEnemyEffect(enemyId: string, status: string[], boosts: Record<string, number>): void {
+        if (status.length === 0 && Object.keys(boosts).length === 0) return;
+        this.submitIntent({
+            kind: 'enemyEffect',
+            enemyId,
+            status: status.length > 0 ? status : undefined,
+            boosts: Object.keys(boosts).length > 0 ? boosts : undefined,
+        });
+    }
+
     /** We threw an item — peers replay the flight from our tile. */
     reportThrow(direction: string, itemKey: string, spd?: number): void {
         this.submitIntent({ kind: 'throwItem', direction, itemKey, spd });
@@ -227,9 +344,13 @@ export class FloorSyncService {
         direction: string,
         to?: GridPos,
         moveName?: string,
+        at?: GridPos,
+        hits?: ReplicatedHit[],
     ): void {
         if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.enemyActed(enemyId, action, direction, to, moveName)]);
+        this.broadcastAndApply([
+            this.host.enemyActed(enemyId, action, direction, to, moveName, at, hits),
+        ]);
     }
 
     /** Authoritative enemy HP after the host applied damage. */
@@ -307,6 +428,12 @@ export class FloorSyncService {
         const before = this.state;
         this.state = applyEvent(this.state, event);
 
+        // Optimistic-gate bookkeeping: our echo landed → one intent is no
+        // longer in flight (moveRejected clears its slot further down)
+        const selfBefore = before.peers[this.session.selfId]?.spent ?? 0;
+        const selfAfter = this.state.peers[this.session.selfId]?.spent ?? 0;
+        if (selfAfter > selfBefore) this.pendingSpends.shift();
+
         // HUD flavor: remember the last committed action per peer this round
         if (event.body.kind === 'peerMoved') this.lastActions.set(event.body.peerId, 'moved');
         if (event.body.kind === 'peerActed') {
@@ -328,6 +455,13 @@ export class FloorSyncService {
 
         if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
             this.onRevived?.(event.body.byPeerId);
+        }
+
+        // Optimistic-move rollback (doc 10 §4): only the SENDER reacts
+        if (event.body.kind === 'moveRejected' && event.body.peerId === this.session.selfId) {
+            mplog('resync', `move rejected (${event.body.reason}) — rolling back to`, event.body.at);
+            this.pendingSpends.shift();
+            this.onMoveRejected?.(event.body.at, event.body.reason);
         }
 
         // Enemy lifecycle (doc 10 §2): the author already applied it locally
@@ -352,10 +486,23 @@ export class FloorSyncService {
                 direction: event.body.direction,
                 to: event.body.to,
                 moveName: event.body.moveName,
+                at: event.body.at,
+                hits: event.body.hits,
             });
         }
         if (event.body.kind === 'enemyHpSet' && !this.host) {
             this.onEnemyHpSet?.(event.body.enemyId, event.body.hp);
+        }
+        // Everyone EXCEPT the reporter applies (the reporter's own combat
+        // resolution already did — this includes the HOST when a puppet
+        // reported, unlike the host-authored enemyActed/enemyHpSet events)
+        if (event.body.kind === 'enemyEffectSet' && event.body.byPeerId !== this.session.selfId) {
+            this.onEnemyEffect?.({
+                enemyId: event.body.enemyId,
+                byPeerId: event.body.byPeerId,
+                status: event.body.status,
+                boosts: event.body.boosts,
+            });
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
             this.onPeerThrew?.({
@@ -375,6 +522,7 @@ export class FloorSyncService {
         if (event.body.kind === 'roundAdvanced') {
             mplog('turn', `round ${event.body.round} begins — world tick`);
             this.lastActions.clear();
+            this.pendingSpends = [];
             this.armRoundTimer();
             this.onRoundAdvanced?.(event.body.round);
         }
@@ -423,20 +571,72 @@ export class FloorSyncService {
         }
     }
 
-    /** Host only: laggards are auto-waited when the round timer expires. */
+    /**
+     * Host only: the AFK backstop. After a generous window, laggards are
+     * auto-waited (NEVER dropped — presence decides floor membership).
+     * Peers watching a cutscene are exempt: they'll act when it ends, and
+     * auto-waiting them let boss-cinematic watchers get skipped round
+     * after round while a teammate's rounds free-ran.
+     */
     private armRoundTimer(): void {
         if (this.roundTimer) clearTimeout(this.roundTimer);
         this.roundTimer = setTimeout(() => {
             if (!this.host || !this.state) return;
-            const timeout = this.host.timeoutRound(this.state);
+            const inCutscene = new Set(
+                this.session
+                    .peers()
+                    .filter(p => p.inCutscene === 1)
+                    .map(p => p.peerId),
+            );
+            const timeout = this.host.timeoutRound(this.state, inCutscene);
             if (timeout.length > 0) {
-                mplog('turn', `round timer expired — auto-waiting laggards`);
+                mplog('turn', `round timer expired — auto-waiting AFK laggards`);
                 this.broadcastAndApply(timeout);
             } else {
-                // Nothing owed (e.g. empty floor) — re-arm for the next check
+                // Nothing owed (empty floor / everyone exempt) — re-arm
                 this.armRoundTimer();
             }
         }, ROUND_TIMER_MS);
+    }
+
+    /**
+     * Presence-driven floor membership (2026-07-14): the host removes a
+     * peer from the round roster only when presence proves they're not in
+     * the fight — they disconnected (gone from the session) or report the
+     * hub. Slow/AFK-but-present peers are auto-waited by the round timer
+     * instead; the old timeout-drop kicked cinematic watchers and slow
+     * loaders, which is how one player could free-run rounds solo.
+     */
+    private sweepDepartedPeers(): void {
+        if (!this.host || !this.state) return;
+        const present = new Map(this.session.peers().map(p => [p.peerId, p]));
+        const events: FloorEvent[] = [];
+        for (const peerId of Object.keys(this.state.peers)) {
+            if (peerId === this.session.selfId) continue;
+            const presence = present.get(peerId);
+            const gone = !presence;
+            const inHub = presence !== undefined && presence.location === 'hub';
+            if (!gone && !inHub) {
+                this.sweepStrikes.delete(peerId);
+                continue;
+            }
+            const strikes = (this.sweepStrikes.get(peerId) ?? 0) + 1;
+            this.sweepStrikes.set(peerId, strikes);
+            const needed = gone ? SWEEP_STRIKES_GONE : SWEEP_STRIKES_HUB;
+            if (strikes >= needed) {
+                this.sweepStrikes.delete(peerId);
+                mplog('turn', `presence sweep: ${sid(peerId)} ${gone ? 'disconnected' : 'in hub'} — leaving floor`);
+                events.push(this.host.peerLeft(peerId));
+            }
+        }
+        if (events.length === 0) return;
+        // Departures can complete the round for everyone who already acted
+        let scratch = this.state;
+        for (const event of events) scratch = applyEvent(scratch, event);
+        if (Object.keys(scratch.peers).length > 0 && roundLaggards(scratch).length === 0) {
+            events.push(this.host.advanceRound(scratch.round + 1));
+        }
+        this.broadcastAndApply(events);
     }
 
     private broadcastOrCheckHash(): void {
@@ -458,8 +658,12 @@ export class FloorSyncService {
 
     private refreshRoundSignals(): void {
         if (!this.state) return;
+        // Drop in-flight intents old enough to be lost packets (safety —
+        // roundAdvanced also clears them) so the gate can't wedge shut
+        const now = Date.now();
+        this.pendingSpends = this.pendingSpends.filter(sentAt => now - sentAt < 5000);
         const me = this.state.peers[this.session.selfId];
-        const canAct = !me || me.spent < me.allowance;
+        const canAct = !me || me.spent + this.pendingSpends.length < me.allowance;
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',
@@ -470,12 +674,14 @@ export class FloorSyncService {
         }
         this._myTurn.set(canAct);
         this._round.set(this.state.round);
+        const danger = peersInDanger(this.state);
         this._roundPeers.set(
             Object.values(this.state.peers).map(p => ({
                 peerId: p.peerId,
                 spent: p.spent,
                 allowance: clampAllowance(undefined, p.allowance),
                 lastAction: this.lastActions.get(p.peerId) ?? null,
+                inDanger: danger.has(p.peerId),
             })),
         );
     }

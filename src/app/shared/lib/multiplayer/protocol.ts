@@ -9,12 +9,23 @@
  *
  * Turn model (2026-07-14, round lockstep): every player spends their
  * action allowance (1, or 2 with doubled travel speed) each ROUND, in any
- * order and in parallel. When everyone has spent — or the round timer
- * expires and laggards are auto-waited — the host emits `roundAdvanced`
- * and each client runs exactly one world tick (enemy + world phases).
- * This replaced the locked-room rotation AND free-roam per-step world
- * ticks: nobody acts twice while a teammate is owed a turn, and enemies
- * act once per round no matter how many players stepped.
+ * order and in parallel. When everyone has spent, the host emits
+ * `roundAdvanced` and each client runs exactly one world tick (enemy +
+ * world phases). This replaced the locked-room rotation AND free-roam
+ * per-step world ticks: nobody acts twice while a teammate is owed a
+ * turn, and enemies act once per round no matter how many players
+ * stepped. The round timer is a generous AFK backstop only — it
+ * auto-waits laggards but NEVER drops them; floor membership is
+ * presence-driven (a peer leaves the round roster only when their
+ * presence says hub, or they disconnected).
+ *
+ * Combat authority (2026-07-14): the HOST resolves every enemy attack —
+ * targets, accuracy, damage roll, crit, secondary effects — and
+ * broadcasts the outcome as `hits` on the `enemyActed` event. Non-host
+ * clients apply those numbers verbatim (each client applies REAL damage
+ * only to its own player; teammate hits render cosmetically and presence
+ * re-syncs their HP). Re-rolling combat per client was the root cause of
+ * split-brain HP/targets ("Ember hurt the enemy on one screen only").
  *
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
@@ -36,6 +47,15 @@ export type FloorIntent =
     | { kind: 'defeatEnemy'; enemyId: string }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
+    /** My move inflicted status/stat-stage effects on an enemy — the host
+     *  (and every other client) applies them to their copy. Stat stages
+     *  feed damage calc, so an unsynced Screech would split-brain damage. */
+    | {
+          kind: 'enemyEffect';
+          enemyId: string;
+          status?: string[];
+          boosts?: Record<string, number>;
+      }
     /** I threw an item — peers replay the flight from my tile (visual). */
     | { kind: 'throwItem'; direction: string; itemKey: string; spd?: number }
     | { kind: 'wait'; spd?: number };
@@ -71,6 +91,9 @@ export type FloorEventBody =
      * Host-authoritative enemy turn (doc 10 §2 upgrade): the host's sim is
      * the only one running enemy AI; every enemy move/attack is replayed on
      * non-host clients so positions, facing, and moves used stay identical.
+     * Attacks carry the attacker's authoritative tile (`at`) plus the fully
+     * resolved outcome (`hits`) — puppets apply these numbers, they never
+     * re-roll targeting/accuracy/damage locally.
      */
     | {
           kind: 'enemyActed';
@@ -79,11 +102,33 @@ export type FloorEventBody =
           direction: string;
           to?: GridPos;
           moveName?: string;
+          /** Attacker's tile when the action resolved (drift re-anchor). */
+          at?: GridPos;
+          /** Host-resolved outcome, one entry per target (attacks only). */
+          hits?: ReplicatedHit[];
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
     | { kind: 'enemyHpSet'; enemyId: string; hp: number }
+    /** Ordered player-inflicted enemy status/stage effects — every client
+     *  except the reporter applies them to its local enemy copy. */
+    | {
+          kind: 'enemyEffectSet';
+          enemyId: string;
+          byPeerId: string;
+          status?: string[];
+          boosts?: Record<string, number>;
+      }
     /** A peer threw an item — replay the flight from their tile (visual). */
     | { kind: 'peerThrew'; peerId: string; direction: string; itemKey: string }
+    /**
+     * A move intent lost host arbitration (tile already taken, or the
+     * sender was out of allowance). Shared state is untouched — the event
+     * exists so the SENDER can roll back its optimistic local step to `at`
+     * (the host's authoritative position for them). Everyone else ignores
+     * it. Without this, the loser of a same-tile race kept its optimistic
+     * position forever and drifted from every other screen.
+     */
+    | { kind: 'moveRejected'; peerId: string; at: GridPos; reason: 'occupied' | 'allowance' }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };
@@ -94,7 +139,40 @@ export interface FloorEvent {
     body: FloorEventBody;
 }
 
-/** Round timer (doc 10 §3): expiry auto-waits laggards and advances. */
-export const ROUND_TIMER_MS = 10_000;
-/** Consecutive timed-out rounds before the host drops a peer from the floor. */
-export const MAX_MISSED_TURNS = 3;
+/**
+ * One host-resolved hit of an enemy attack. Exactly one of targetPeerId /
+ * targetEnemyId is set. Numbers are final (post-tuning); status/boosts are
+ * the effects the host actually applied, so every client lands identically.
+ */
+export interface ReplicatedHit {
+    /** Player-side target — the peer who OWNS the hit entity. */
+    targetPeerId?: string;
+    /** Enemy-side target (confusion friendly-fire, etc.). */
+    targetEnemyId?: string;
+    /** Accuracy roll failed — render the miss, apply nothing. */
+    miss?: boolean;
+    damage: number;
+    crit?: boolean;
+    /** Type effectiveness multiplier (message/sfx flavor). */
+    eff?: number;
+    /** Host-applied status conditions (StatusType names). */
+    status?: string[];
+    /** Host-applied PMD stat-stage deltas (post-clamp), by stage key. */
+    boosts?: Record<string, number>;
+    /** HP restored on the target (Absorb-style or self-heal moves). */
+    heal?: number;
+}
+
+/**
+ * Round timer (doc 10 §3): a generous AFK backstop. Expiry auto-waits
+ * laggards (never drops them) so one absent player can't freeze the party
+ * forever — but within the window, enemies CANNOT act until every player
+ * on the floor has taken their turn.
+ */
+export const ROUND_TIMER_MS = 60_000;
+/** Presence-sweep cadence: host checks for departed/hub peers this often. */
+export const FLOOR_SWEEP_INTERVAL_MS = 3_000;
+/** Sweep strikes before a hub-located peer is removed from the round roster. */
+export const SWEEP_STRIKES_HUB = 4;
+/** Sweep strikes before a fully disconnected peer is removed (faster). */
+export const SWEEP_STRIKES_GONE = 2;

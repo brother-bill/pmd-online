@@ -33,6 +33,13 @@ export interface PeerPresence {
     inCutscene?: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
     level?: number;
+    /** Active status conditions, comma-joined StatusType names ('' = none).
+     *  Owner-authoritative (doc 10 §2.1 bucket 2): mirrors + ghost glyphs
+     *  read it so every screen shows a teammate's burn/sleep/poison. */
+    st?: string;
+    /** Non-neutral PMD stat stages, 'key:value' comma-joined ('' = none) —
+     *  the host resolves enemy hits against the mirror's REAL stages. */
+    stg?: string;
     lastSeen: number;
 }
 
@@ -54,6 +61,10 @@ interface PresencePayload {
     inCutscene: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
     level: number;
+    /** Active statuses (comma-joined StatusType names, '' = none). */
+    st: string;
+    /** Non-neutral stat stages ('key:value' comma-joined, '' = none). */
+    stg: string;
 }
 
 interface RunStartPayload {
@@ -102,6 +113,8 @@ export class PartySessionService {
         mv: 0,
         inCutscene: 0,
         level: 1,
+        st: '',
+        stg: '',
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -273,6 +286,8 @@ export class PartySessionService {
                 | 'mv'
                 | 'inCutscene'
                 | 'level'
+                | 'st'
+                | 'stg'
             >
         >,
     ): void {

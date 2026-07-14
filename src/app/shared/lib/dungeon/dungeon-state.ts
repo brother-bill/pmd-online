@@ -121,13 +121,28 @@ export class DungeonStateManager {
         return this.tileStates.get(`${x},${y}`);
     }
 
+    /** Per-floor salt for trap identities — set on every floor build. */
+    private trapSalt = 0;
+
+    setTrapSalt(salt: number): void {
+        this.trapSalt = salt >>> 0;
+    }
+
     revealTrap(x: number, y: number): string | null {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key);
         if (!state?.hasTrap) return null;
 
+        // Trap identity is a pure function of (floor salt, tile) — authority
+        // bucket 1 (doc 10 §2.1): every client reveals the SAME trap with no
+        // events needed, and re-revealing is stable. The old Math.random
+        // roll here meant two screens could name the same tile differently.
         const TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
-        const trapType = TRAP_TYPES[Math.floor(Math.random() * TRAP_TYPES.length)];
+        let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
+        h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
+        h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
+        h ^= h >>> 13;
+        const trapType = TRAP_TYPES[h % TRAP_TYPES.length];
         state.hasTrap.trapType = trapType;
         state.hasTrap.revealed = true;
         this.changes.add(key);

@@ -3,6 +3,7 @@ import type {
     DungeonEntity,
     EntityAction,
     EntityStats,
+    EntityStatus,
     GridPosition,
 } from './entity-types';
 import { createEntityStats } from './entity-stats-factory';
@@ -25,6 +26,8 @@ export class RemotePeerEntity implements DungeonEntity {
     direction: Direction8 = 'down';
     stats: EntityStats;
     moves: string[] = [];
+    /** Owner-reported statuses (presence `st`) — host combat reads these. */
+    statuses: EntityStatus[] = [];
 
     constructor(
         readonly peerId: string,
