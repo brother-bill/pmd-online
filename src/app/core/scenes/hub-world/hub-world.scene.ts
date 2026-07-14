@@ -36,7 +36,8 @@ import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
+import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
@@ -112,6 +113,7 @@ export class HubWorldScene extends BaseScene {
     private readonly rescue = inject(RescueService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly battleSfx = inject(BattleSfxService);
+    private readonly particleLoader = inject(ParticleLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
@@ -145,7 +147,7 @@ export class HubWorldScene extends BaseScene {
             label: Phaser.GameObjects.Text;
             driver: PMDAnimationDriver;
             /** Timestamped position+facing reports — rendered INTERP_DELAY in the past. */
-            snaps: { t: number; x: number; y: number; dir?: Direction8 }[];
+            snaps: { t: number; x: number; y: number; dir?: Direction8; mv?: number }[];
             /** lastSeen of the newest snapshot, to dedupe presence reports. */
             lastSeen: number;
             walking: boolean;
@@ -183,6 +185,9 @@ export class HubWorldScene extends BaseScene {
             `pokemon_${pokemonIdPadded}_manifest`,
             this.assetService.getAssetUrl(`sprites/${pokemonIdPadded}/manifest.json`),
         );
+
+        // Move-flourish particles (doc 08): same rig as the dungeon
+        this.particleLoader.preloadManifest(this);
     }
 
     override onInit() {}
@@ -272,12 +277,18 @@ export class HubWorldScene extends BaseScene {
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
         this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
+        this.particleLoader.initFromCache(this);
         this.hubMenu.onUseMove = moveName => {
-            this.player?.playMoveAnim();
+            const sprite = this.player?.sprite;
+            if (sprite) {
+                this.player.playMoveAnim(moveName);
+                this.playMoveVfx(moveName, sprite.x, sprite.y, this.player.direction);
+            }
             if (this.session.isActive()) this.session.sendEmote(moveName);
         };
-        // A teammate flourished a move — their ghost plays the attack anim
-        this.session.onEmote = (_moveName, fromPeerId) => this.playGhostEmote(fromPeerId);
+        // A teammate flourished a move — replay it on their ghost
+        this.session.onEmote = (moveName, fromPeerId) =>
+            this.playGhostEmote(fromPeerId, moveName);
 
         // Everything is staged — reveal the square with a fade from black
         this.cameras.main.setAlpha(1);
@@ -569,8 +580,10 @@ export class HubWorldScene extends BaseScene {
         this.player?.shadow?.setVisible(visible);
     }
 
-    /** Render ghosts this far in the past — buys jitter room over the ~100ms send tick. */
-    private static readonly GHOST_INTERP_DELAY_MS = 250;
+    /** Render ghosts this far in the past — buys jitter room over the ~50ms send tick. */
+    private static readonly GHOST_INTERP_DELAY_MS = 120;
+    /** Position broadcast tick — with the interp delay this is the felt latency floor. */
+    private static readonly PRESENCE_SEND_MS = 50;
     /** A jump larger than this between reports is a warp — snap, don't glide. */
     private static readonly GHOST_TELEPORT_DIST = 160;
 
@@ -607,6 +620,10 @@ export class HubWorldScene extends BaseScene {
                 y = s0.y + (s1.y - s0.y) * f;
                 moving = f < 1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 0.5;
             }
+            // Sender-reported walk state beats the positional guess: it can't
+            // flap idle/walk on buffer underruns or sub-pixel segments
+            const segMv = (s1 ?? s0).mv;
+            if (segMv !== undefined) moving = s0.mv === 1 || s1?.mv === 1;
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
             ghost.label.setPosition(x, y - 26);
@@ -632,7 +649,7 @@ export class HubWorldScene extends BaseScene {
         }
 
         const now = Date.now();
-        if (now - this.lastHubPresenceSync < 100) return;
+        if (now - this.lastHubPresenceSync < HubWorldScene.PRESENCE_SEND_MS) return;
         this.lastHubPresenceSync = now;
 
         const sprite = this.player?.sprite;
@@ -642,6 +659,7 @@ export class HubWorldScene extends BaseScene {
                 x: Math.round(sprite.x),
                 y: Math.round(sprite.y),
                 dir: this.player.direction,
+                mv: this.player.isMoving ? 1 : 0,
             });
         }
     }
@@ -671,6 +689,7 @@ export class HubWorldScene extends BaseScene {
                         x: peer.x,
                         y: peer.y,
                         dir: peer.dir as Direction8 | undefined,
+                        mv: peer.mv,
                     };
                     if (
                         prev &&
@@ -755,16 +774,81 @@ export class HubWorldScene extends BaseScene {
         return sx < 0 ? 'left' : sx > 0 ? 'right' : fallback;
     }
 
-    /** A teammate flourished a move (doc 08) — their ghost swings, then idles. */
-    private playGhostEmote(peerId: string): void {
+    /** A teammate flourished a move (doc 08) — their ghost plays it, then idles. */
+    private playGhostEmote(peerId: string, moveName: string): void {
         const ghost = this.hubGhosts.get(peerId);
-        if (!ghost || ghost.walking) return;
-        ghost.driver.playAttack(ghost.direction);
-        this.time.delayedCall(700, () => {
+        if (!ghost) return;
+        // Particles show even mid-walk; the body anim only replaces idle
+        this.playMoveVfx(moveName, ghost.sprite.x, ghost.sprite.y, ghost.direction);
+        if (ghost.walking) return;
+        const anim = ghost.driver.resolveAttackAnim(
+            getPMDMove(moveName).animationType,
+            moveName,
+            ghost.direction,
+        );
+        if (anim === 'Attack') ghost.driver.playAttack(ghost.direction);
+        else ghost.driver.playNamed(anim, ghost.direction);
+        this.time.delayedCall(900, () => {
             if (!ghost.walking && this.hubGhosts.has(peerId)) {
                 ghost.driver.setIdle(ghost.direction);
             }
         });
+    }
+
+    /**
+     * Combat-free move VFX (doc 08 flourish): the move's particle layers +
+     * use-SFX at a square position, shaped by animationType the same way the
+     * dungeon's emitParticleForCombat shapes real combat.
+     */
+    private playMoveVfx(moveName: string, x: number, y: number, dir: Direction8): void {
+        this.battleSfx.playMove(moveName);
+        const move = getPMDMove(moveName);
+        if (!move.particleKey) return;
+        const allKeys = this.particleLoader.resolveAllParticleKeys(move.particleKey);
+        const keys =
+            allKeys.length > 0
+                ? allKeys
+                : ([this.particleLoader.resolveParticleKey(move.particleKey)].filter(
+                      Boolean,
+                  ) as string[]);
+        if (keys.length === 0) return;
+
+        const TILE = 16;
+        const v = this.hubDirToVec(dir);
+        for (const key of keys) {
+            switch (move.animationType) {
+                case 'projectile':
+                    void this.particleLoader.playTo(
+                        this,
+                        key,
+                        x,
+                        y,
+                        x + v.x * 3 * TILE,
+                        y + v.y * 3 * TILE,
+                        { dir, speed: 220 },
+                    );
+                    break;
+                case 'melee':
+                    // One tile ahead — where the swing would land
+                    void this.particleLoader.playOnceAt(
+                        this,
+                        key,
+                        x + v.x * TILE,
+                        y + v.y * TILE,
+                        dir,
+                    );
+                    break;
+                default:
+                    void this.particleLoader.playOnceAt(this, key, x, y, dir);
+                    break;
+            }
+        }
+    }
+
+    private hubDirToVec(d: Direction8): { x: number; y: number } {
+        const vx = d.includes('left') ? -1 : d.includes('right') ? 1 : 0;
+        const vy = d.includes('up') ? -1 : d.includes('down') ? 1 : 0;
+        return { x: vx, y: vy };
     }
 
     private destroyHubGhosts(): void {

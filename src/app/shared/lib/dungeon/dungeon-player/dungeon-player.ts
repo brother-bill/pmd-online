@@ -30,6 +30,11 @@ export class DungeonPlayer {
         return this.currentDirection as Direction8;
     }
 
+    /** Mid-step right now? Presence broadcasts carry it so ghosts animate exactly. */
+    public get isMidStep(): boolean {
+        return this.isMoving;
+    }
+
     // Turn system integration
     public turnLocked = false;
     public onTurnActionComplete?: (action: EntityAction) => void;

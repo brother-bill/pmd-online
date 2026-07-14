@@ -79,6 +79,14 @@ export class FloorSyncService {
     onEnemyDamageIntent?: (enemyId: string, damage: number, fromPeerId: string) => void;
     /** A teammate threw an item — replay the flight from their tile (visual). */
     onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
+    /** A teammate attacked — replay the swing on their ghost (visual). */
+    onPeerActed?: (act: { peerId: string; direction: string; moveName?: string }) => void;
+    /**
+     * Host only: a peer submitted a turn-consuming intent (move/attack/
+     * wait/throw) — the scene ticks the shared world off it (doc 10 §2
+     * follower parity).
+     */
+    onPeerActivity?: (fromPeerId: string, kind: FloorIntent['kind']) => void;
 
     hasLockInRoom(roomIndex: number): boolean {
         return !!this.state && !!lockForRoom(this.state, roomIndex);
@@ -258,6 +266,17 @@ export class FloorSyncService {
             this.state = upsertPeer(this.state, from, intent.to);
         }
         const events = this.host.validate(this.state, from, intent);
+        // A teammate spent a turn — tick the world even when validation
+        // produced no events (e.g. an out-of-lock 'wait')
+        if (
+            from !== this.session.selfId &&
+            (intent.kind === 'move' ||
+                intent.kind === 'attack' ||
+                intent.kind === 'wait' ||
+                intent.kind === 'throwItem')
+        ) {
+            this.onPeerActivity?.(from, intent.kind);
+        }
         if (events.length > 0) {
             this.broadcastAndApply(events);
         } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
@@ -343,6 +362,13 @@ export class FloorSyncService {
                 peerId: event.body.peerId,
                 direction: event.body.direction,
                 itemKey: event.body.itemKey,
+            });
+        }
+        if (event.body.kind === 'peerActed' && event.body.peerId !== this.session.selfId) {
+            this.onPeerActed?.({
+                peerId: event.body.peerId,
+                direction: event.body.direction,
+                moveName: event.body.moveName,
             });
         }
 
