@@ -44,6 +44,55 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
 - Host migration on disconnect: next peerId takes over from the last synced
   event sequence number; new arrivals request a floor-state snapshot.
 
+### §2.1 Authority buckets — the checklist for EVERY new mechanic
+
+Every piece of game state a second player can observe MUST be assigned one
+of three buckets **at design time**. Each 2026-07 desync bug (split-brain
+enemy positions, per-screen damage rolls, phantom rounds, mismatched trap
+reveals) traces back to state that silently sat in the wrong bucket.
+
+| Bucket | Who writes | How it syncs | Examples |
+|---|---|---|---|
+| **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
+| **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
+| **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives |
+
+Decision rules (apply in order):
+
+1. **"Can two clients disagree about this, and does it matter?"** If yes →
+   bucket 3. If they can't disagree because only one client ever writes it
+   → bucket 2. If it's computable from the seed → bucket 1.
+2. **Never feed local RNG into anything another screen can observe.**
+   Either the roll derives from the seed (bucket 1, and only during
+   deterministic phases like floor build) or ONE client rolls it and
+   broadcasts the outcome (bucket 3). Client RNG streams diverge the
+   moment any client rolls something the others don't.
+3. **All damage/effect numbers must cross the wire as outcomes, not be
+   re-derived.** Enemy attacks: host resolves, `hits[]` carries damage/
+   crit/status/stages. Player attacks: attacker resolves, reports absolute
+   `damageEnemy` / `enemyEffect`. Nobody ever re-rolls someone else's
+   combat.
+4. **Anything that spends a turn must spend it on the wire.** Every
+   action intent (move/attack/wait/throwItem; item use mirrors as wait)
+   spends round allowance in the shared reducer — a mechanic that costs a
+   turn locally but not in the protocol desyncs round accounting. The one
+   exception: over-allowance MOVES are accepted as free repositions
+   (traps/warp orbs/knockback), because position honesty beats turn
+   accounting.
+5. **Bucket-1 state still needs to be REGISTERED in shared state** (e.g.
+   seeded enemies in `state.enemies`) so hash checks and snapshot resync
+   can repair a client that diverged anyway.
+6. **Every bucket needs a reconciler**, because bugs ship: enemies snap to
+   reducer state (200ms strikes), teammates re-clamp from presence, your
+   own player re-reports then rolls back (`moveRejected`, self-drift
+   check), and the 5s state hash pulls a full snapshot on any mismatch.
+
+Known accepted gaps (revisit when touched): mid-run wild recruits exist
+only on the recruiting client (their damage reports still sync; enemies
+never target them); orb effects that mutate ENEMY state from a non-host
+client are reverted by the drift reconciler (route through an intent when
+orbs matter in MP).
+
 ### Session lifecycle
 - Hub → "Play together" → create/join party (Trystero room id = short share
   code). Party enters the dungeon together; every floor event carries a `floor`

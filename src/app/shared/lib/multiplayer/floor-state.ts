@@ -90,24 +90,77 @@ export function upsertPeer(
     };
 }
 
+/**
+ * Seed the live-enemy map from the deterministic floor spawn (doc 10 §2).
+ * Every client computes the same spawn list from the shared run seed, so
+ * this is applied locally on floor build — NOT via an event. It gives
+ * snapshots/drift-reconciliation an authoritative position for enemies
+ * that have never moved (the "Bounsweet on two different tiles" bug came
+ * from exactly that gap: an enemy with no move events had no shared pos,
+ * so a join-race divergence could never be repaired).
+ */
+export function seedEnemies(
+    state: FloorSimState,
+    entries: { enemyId: string; pos: GridPos; dir: string }[],
+): FloorSimState {
+    const enemies = { ...(state.enemies ?? {}) };
+    for (const entry of entries) {
+        if (state.defeatedEnemies.includes(entry.enemyId)) continue;
+        const prev = enemies[entry.enemyId];
+        enemies[entry.enemyId] = {
+            // An already-replicated position (snapshot/event) wins the seed
+            pos: prev && prev.pos.x >= 0 ? prev.pos : { ...entry.pos },
+            dir: prev?.dir ?? entry.dir,
+            hp: prev?.hp ?? -1,
+        };
+    }
+    return { ...state, enemies };
+}
+
+/**
+ * Peers with an enemy inside combat range, from SHARED state only — every
+ * client computes the same answer, so the HUD chip doubles as a visual
+ * sync check (per user request 2026-07-14).
+ */
+export const DANGER_RANGE_TILES = 5;
+export function peersInDanger(state: FloorSimState): Set<string> {
+    const inDanger = new Set<string>();
+    const enemies = Object.values(state.enemies ?? {}).filter(
+        e => e.pos.x >= 0 && e.hp !== 0,
+    );
+    if (enemies.length === 0) return inDanger;
+    for (const peer of Object.values(state.peers)) {
+        const near = enemies.some(
+            e =>
+                Math.max(Math.abs(e.pos.x - peer.pos.x), Math.abs(e.pos.y - peer.pos.y)) <=
+                DANGER_RANGE_TILES,
+        );
+        if (near) inDanger.add(peer.peerId);
+    }
+    return inDanger;
+}
+
 /** Clamp a reported actions-per-round allowance to something sane. */
 export function clampAllowance(spd: number | undefined, fallback: number): number {
     if (spd === undefined || !Number.isFinite(spd)) return fallback;
     return Math.max(1, Math.min(2, Math.floor(spd)));
 }
 
-/** One action spent by a peer this round (move/attack/throw/wait). */
+/** One action spent by a peer this round (move/attack/throw/wait).
+ *  Capped at the allowance: an over-allowance move is an involuntary
+ *  reposition (trap/warp/knockback) — it syncs position, never turns. */
 function spendAction(state: FloorSimState, peerId: string, spd?: number): FloorSimState {
     const prev = state.peers[peerId];
     if (!prev) return state;
+    const allowance = clampAllowance(spd, prev.allowance);
     return {
         ...state,
         peers: {
             ...state.peers,
             [peerId]: {
                 ...prev,
-                spent: prev.spent + 1,
-                allowance: clampAllowance(spd, prev.allowance),
+                spent: Math.min(prev.spent + 1, allowance),
+                allowance,
             },
         },
     };
@@ -150,12 +203,19 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
     const body = event.body;
 
     switch (body.kind) {
-        case 'peerMoved':
-            return spendAction(
-                upsertPeer(next, body.peerId, body.to, body.roomIndex),
-                body.peerId,
-                body.spd,
-            );
+        case 'peerMoved': {
+            // In-place reports (spawn announcement, room-index refresh, a
+            // rejoining peer) are free — only an actual tile change spends
+            // the round action. Without this, the floor-entry position
+            // report burned everyone's first-round allowance and rounds
+            // advanced before anyone had really moved.
+            const prev = next.peers[body.peerId];
+            const changed =
+                prev !== undefined &&
+                (prev.pos.x !== body.to.x || prev.pos.y !== body.to.y);
+            const moved = upsertPeer(next, body.peerId, body.to, body.roomIndex);
+            return changed ? spendAction(moved, body.peerId, body.spd) : moved;
+        }
 
         case 'peerActed':
             // combat resolution is local-deterministic; position unchanged
@@ -197,15 +257,20 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
 
         case 'enemyActed': {
             const prev = (next.enemies ?? {})[body.enemyId];
+            // Moves anchor on `to`; attacks anchor on `at` (the attacker's
+            // authoritative tile) so even a never-moved enemy converges
+            const pos =
+                body.action === 'move' && body.to
+                    ? { ...body.to }
+                    : body.at
+                      ? { ...body.at }
+                      : prev?.pos ?? { x: -1, y: -1 };
             return {
                 ...next,
                 enemies: {
                     ...(next.enemies ?? {}),
                     [body.enemyId]: {
-                        pos:
-                            body.action === 'move' && body.to
-                                ? { ...body.to }
-                                : prev?.pos ?? { x: -1, y: -1 },
+                        pos,
                         dir: body.direction,
                         hp: prev?.hp ?? -1,
                     },
@@ -242,10 +307,31 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         shiny: body.shiny === true,
                     },
                 ],
+                // Reinforcements enter the live-enemy map immediately so
+                // danger/drift tracking covers them from their first turn
+                enemies: {
+                    ...(next.enemies ?? {}),
+                    [body.enemyId]: {
+                        pos: { ...body.at },
+                        dir: 'down',
+                        hp: -1,
+                    },
+                },
             };
 
         case 'hostChanged':
             return { ...next, hostId: body.hostId };
+
+        case 'enemyEffectSet':
+            // Statuses/stages live on engine entities, not in this reducer —
+            // the event is ordered here (seq) and applied by the scene hook
+            return next;
+
+        case 'moveRejected':
+            // Shared state never applied the move — nothing to undo here.
+            // The event consumes its seq; the SENDER's scene rolls back its
+            // optimistic sprite (floor-sync onMoveRejected).
+            return next;
 
         case 'stateHash':
             return next; // consumed by the desync detector, not the state

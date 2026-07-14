@@ -8,7 +8,7 @@ import {
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
-import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
 import { hasStatus, mapDexStatus } from './status-engine';
 import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
@@ -29,6 +29,14 @@ export interface CombatResult {
     animationType?: string;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
+    /** Multiplayer replication (doc 10 §2): what this resolution actually
+     *  applied, so the host can broadcast identical numbers to puppets. */
+    isCritical?: boolean;
+    typeEffectiveness?: number;
+    statusApplied?: string[];
+    /** PMD stat-stage deltas applied to the TARGET (post-clamp), by key. */
+    boostDeltas?: Record<string, number>;
+    healed?: number;
 }
 
 /**
@@ -117,6 +125,142 @@ export class CombatResolver {
     }
 
     /**
+     * MP puppet client (doc 10 §2): apply ONE host-resolved hit without any
+     * local rolls — targeting, accuracy, damage, crit, and effects all come
+     * from the wire. `real` is true only when the local client OWNS the
+     * target (its own player): that applies damage/status/boosts for real.
+     * Non-owned targets (teammate mirrors, enemy copies) get a cosmetic HP
+     * nudge — presence and enemyHpSet events re-clamp them authoritatively.
+     */
+    static applyReplicatedHit(
+        attacker: DungeonEntity,
+        target: DungeonEntity | undefined,
+        moveName: string,
+        hit: {
+            miss?: boolean;
+            damage: number;
+            crit?: boolean;
+            eff?: number;
+            status?: string[];
+            boosts?: Record<string, number>;
+            heal?: number;
+        },
+        real: boolean,
+        context: TurnEngineContext,
+    ): CombatResult {
+        let move: PMDMove | null = null;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            move = null;
+        }
+        const base: CombatResult = {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            targetId: target?.id,
+            particleKey: move?.particleKey,
+            animationType: move?.animationType,
+            attackerPosition: { ...attacker.position },
+            targetPosition: target ? { ...target.position } : undefined,
+        };
+        if (!target) return base;
+
+        const messages: string[] = [];
+        if (hit.miss) {
+            messages.push(`${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`);
+            for (const msg of messages) context.addMessage(msg);
+            return { ...base, messages };
+        }
+
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName}!`,
+        );
+
+        if ((hit.eff ?? 1) > 1) {
+            messages.push(`It's super effective against ${target.speciesName}!`);
+        } else if ((hit.eff ?? 1) < 1 && (hit.eff ?? 1) > 0) {
+            messages.push(`It's not very effective against ${target.speciesName}...`);
+        }
+        if (hit.crit) messages.push('A critical hit!');
+
+        let targetDefeated = false;
+        if (hit.damage > 0) {
+            target.stats.hp -= hit.damage;
+            messages.push(
+                `${target.speciesName} took ${hit.damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`,
+            );
+            if (real) {
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: target.id,
+                    damage: hit.damage,
+                    remainingHp: Math.max(0, target.stats.hp),
+                });
+                context.notifyEntityDamaged?.(target, move?.type);
+            }
+            if (target.stats.hp <= 0) {
+                if (real && context.tryReviverIntercept?.(target)) {
+                    targetDefeated = false;
+                } else if (real) {
+                    target.stats.hp = 0;
+                    targetDefeated = true;
+                    messages.push(`${target.speciesName} fainted!`);
+                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                        entityId: target.id,
+                        defeatedBy: attacker.id,
+                    });
+                } else {
+                    // Cosmetic copy: clamp and let the authoritative
+                    // enemyHpSet / enemyDefeated / presence stream decide
+                    target.stats.hp = 0;
+                }
+            }
+        }
+
+        if (real) {
+            for (const statusName of hit.status ?? []) {
+                context.applyStatusToEntity?.(target, statusName as StatusType);
+            }
+            if (hit.boosts) this.applyStatStageDeltas(target, hit.boosts, messages);
+            if (hit.heal && hit.heal > 0) {
+                target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + hit.heal);
+                messages.push(`${target.speciesName} recovered ${hit.heal} HP!`);
+            }
+        }
+
+        for (const msg of messages) context.addMessage(msg);
+        return {
+            ...base,
+            hit: true,
+            damage: hit.damage,
+            messages,
+            targetDefeated,
+            isCritical: hit.crit,
+            typeEffectiveness: hit.eff,
+        };
+    }
+
+    /** Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host). */
+    static applyStatStageDeltas(
+        target: DungeonEntity,
+        deltas: Record<string, number>,
+        messages: string[],
+    ): void {
+        for (const [key, delta] of Object.entries(deltas)) {
+            const stageKey = key as keyof DungeonEntity['stats']['statStages'];
+            const oldStage = target.stats.statStages[stageKey];
+            if (oldStage === undefined) continue;
+            target.stats.statStages[stageKey] = Math.max(0, Math.min(20, oldStage + delta));
+            messages.push(
+                delta > 0
+                    ? `${target.speciesName}'s ${key} rose!`
+                    : `${target.speciesName}'s ${key} fell!`,
+            );
+        }
+    }
+
+    /**
      * Resolve damage against a single target.
      */
     private static resolveSingleTarget(
@@ -144,6 +288,7 @@ export class CombatResolver {
                 damage: 0,
                 messages: [missMsg],
                 targetDefeated: false,
+                targetId: target.id,
                 particleKey: move?.particleKey,
                 animationType: move?.animationType,
                 attackerPosition: { ...attacker.position },
@@ -287,11 +432,15 @@ export class CombatResolver {
             context.addMessage(msg);
         }
 
+        let secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {
+            statusApplied: [],
+            boostDeltas: {},
+        };
         if (!targetDefeated) {
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, move?.type);
             // Secondary effects straight from dex data (Thunderbolt's 10% par, etc.)
-            this.applySecondaryEffects(attacker, target, moveName, context);
+            secondaries = this.applySecondaryEffects(attacker, target, moveName, context);
         }
 
         return {
@@ -304,6 +453,10 @@ export class CombatResolver {
             animationType: move?.animationType,
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
+            isCritical: damageResult.isCritical,
+            typeEffectiveness: damageResult.typeEffectiveness,
+            statusApplied: secondaries.statusApplied,
+            boostDeltas: secondaries.boostDeltas,
         };
     }
 
@@ -327,25 +480,28 @@ export class CombatResolver {
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
         let attempted = false;
+        const statusApplied: string[] = [];
+        let boostDeltas: Record<string, number> = {};
+        let healed = 0;
 
         if (moveData?.boosts) {
             attempted = true;
-            this.applyStatStages(target, moveData.boosts, messages);
+            boostDeltas = this.applyStatStages(target, moveData.boosts, messages);
         }
 
         if (moveData?.status) {
             attempted = true;
             const status = mapDexStatus(moveData.status);
-            if (status) {
-                context.applyStatusToEntity?.(target, status);
+            if (status && context.applyStatusToEntity?.(target, status)) {
+                statusApplied.push(status);
             }
         }
 
         if (moveData?.volatileStatus) {
             attempted = true;
             const status = mapDexStatus(String(moveData.volatileStatus));
-            if (status) {
-                context.applyStatusToEntity?.(target, status);
+            if (status && context.applyStatusToEntity?.(target, status)) {
+                statusApplied.push(status);
             }
         }
 
@@ -359,6 +515,7 @@ export class CombatResolver {
             );
             if (healAmount > 0) {
                 target.stats.hp += healAmount;
+                healed = healAmount;
                 messages.push(`${target.speciesName} recovered ${healAmount} HP!`);
             } else {
                 messages.push(`${target.speciesName}'s HP is already full!`);
@@ -383,23 +540,30 @@ export class CombatResolver {
             animationType: move.animationType,
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
+            statusApplied,
+            boostDeltas,
+            healed,
         };
     }
 
     /**
      * Roll dex secondary effects for a damaging hit (status procs, stat drops,
      * self boosts). Thunderbolt gets its 10% paralysis for free from dex data.
+     * Returns what actually landed on the TARGET so the host can replicate
+     * the identical outcome to puppet clients (attacker self-boosts stay
+     * host-local — puppets no longer resolve enemy combat).
      */
     private static applySecondaryEffects(
         attacker: DungeonEntity,
         target: DungeonEntity,
         moveName: string,
         context: TurnEngineContext,
-    ): void {
+    ): { statusApplied: string[]; boostDeltas: Record<string, number> } {
+        const applied = { statusApplied: [] as string[], boostDeltas: {} as Record<string, number> };
         const gen = pmdGenerations.get(9);
         const moveData = gen.moves.get(moveName);
         const secondaries = moveData?.secondaries ?? [];
-        if (secondaries.length === 0) return;
+        if (secondaries.length === 0) return applied;
 
         const messages: string[] = [];
         for (const secondary of secondaries) {
@@ -408,14 +572,21 @@ export class CombatResolver {
 
             if (secondary.status) {
                 const status = mapDexStatus(secondary.status);
-                if (status) context.applyStatusToEntity?.(target, status);
+                if (status && context.applyStatusToEntity?.(target, status)) {
+                    applied.statusApplied.push(status);
+                }
             }
             if (secondary.volatileStatus) {
                 const status = mapDexStatus(String(secondary.volatileStatus));
-                if (status) context.applyStatusToEntity?.(target, status);
+                if (status && context.applyStatusToEntity?.(target, status)) {
+                    applied.statusApplied.push(status);
+                }
             }
             if (secondary.boosts) {
-                this.applyStatStages(target, secondary.boosts, messages);
+                const deltas = this.applyStatStages(target, secondary.boosts, messages);
+                for (const [key, delta] of Object.entries(deltas)) {
+                    applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
+                }
             }
             if (secondary.self?.boosts) {
                 this.applyStatStages(attacker, secondary.self.boosts, messages);
@@ -425,17 +596,19 @@ export class CombatResolver {
         for (const msg of messages) {
             context.addMessage(msg);
         }
+        return applied;
     }
 
     /**
      * Apply mainline boost data onto the PMD 0–20 stat-stage scale
-     * (±2 PMD stages per mainline stage — doc 07 §3).
+     * (±2 PMD stages per mainline stage — doc 07 §3). Returns the
+     * post-clamp PMD deltas actually applied, keyed by stage key.
      */
     private static applyStatStages(
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
         messages: string[],
-    ): void {
+    ): Record<string, number> {
         const STAT_NAMES: Record<string, string> = {
             atk: 'Attack',
             def: 'Defense',
@@ -455,6 +628,7 @@ export class CombatResolver {
             evasion: 'evasion',
         };
 
+        const applied: Record<string, number> = {};
         for (const [stat, change] of Object.entries(boosts)) {
             const stageKey = STAGE_KEY_MAP[stat];
             if (!stageKey || !change) continue;
@@ -463,6 +637,7 @@ export class CombatResolver {
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
             target.stats.statStages[stageKey] = newStage;
+            if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
 
             const statName = STAT_NAMES[stat] ?? stat;
             if (newStage !== oldStage) {
@@ -479,6 +654,7 @@ export class CombatResolver {
                 );
             }
         }
+        return applied;
     }
 
     private static checkAccuracy(

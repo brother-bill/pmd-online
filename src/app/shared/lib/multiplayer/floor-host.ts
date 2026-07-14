@@ -1,5 +1,4 @@
-import type { FloorEvent, FloorEventBody, FloorIntent } from './protocol';
-import { MAX_MISSED_TURNS } from './protocol';
+import type { FloorEvent, FloorEventBody, FloorIntent, ReplicatedHit } from './protocol';
 import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
@@ -22,8 +21,6 @@ import {
  */
 export class FloorHost {
     private nextSeq: number;
-    /** Consecutive timed-out rounds per peer (doc 10 §4 drop rule). */
-    private readonly missedRounds = new Map<string, number>();
 
     constructor(private readonly floor: number, startSeq = 0) {
         this.nextSeq = startSeq + 1;
@@ -64,16 +61,33 @@ export class FloorHost {
      * Returns the ordered events to broadcast, or [] when rejected.
      */
     validate(state: FloorSimState, from: string, intent: FloorIntent): FloorEvent[] {
-        // Any intent proves the peer is alive: reset its missed-round count
-        this.missedRounds.delete(from);
         switch (intent.kind) {
             case 'move': {
-                if (this.allowanceSpent(state, from, intent.spd)) return [];
-                // Tile collision vs other peers (enemies are host-local)
+                // Moves carry ABSOLUTE positions and are (almost) always
+                // accepted: position honesty beats turn accounting. Traps,
+                // warp orbs, and knockback reposition a player who already
+                // spent their allowance — rejecting those strands the
+                // sprite off the shared grid forever. Honest clients are
+                // rate-limited by the local turn gate; the reducer simply
+                // won't spend past the allowance. The one hard rejection
+                // is a same-tile race: the loser must roll back or the two
+                // screens disagree about who stands where.
+                const peer = state.peers[from];
                 const occupied = Object.values(state.peers).some(
                     p => p.peerId !== from && p.pos.x === intent.to.x && p.pos.y === intent.to.y,
                 );
-                if (occupied) return [];
+                if (occupied) {
+                    return peer
+                        ? [
+                              this.emit({
+                                  kind: 'moveRejected',
+                                  peerId: from,
+                                  at: { ...peer.pos },
+                                  reason: 'occupied',
+                              }),
+                          ]
+                        : [];
+                }
                 return this.spendAndMaybeAdvance(state, [
                     this.emit({
                         kind: 'peerMoved',
@@ -132,6 +146,21 @@ export class FloorHost {
                     }),
                 ];
 
+            case 'enemyEffect':
+                // Ordered pass-through (doc 10 §2): the reporter already
+                // applied it locally; everyone else replays it so enemy
+                // stats agree wherever damage is next calculated
+                if (isEnemyDefeated(state, intent.enemyId)) return [];
+                return [
+                    this.emit({
+                        kind: 'enemyEffectSet',
+                        enemyId: intent.enemyId,
+                        byPeerId: from,
+                        status: intent.status,
+                        boosts: intent.boosts,
+                    }),
+                ];
+
             case 'defeatEnemy':
                 // First kill wins (doc 10 §2): the reporter already resolved
                 // the KO in its local sim; the host just orders it so every
@@ -155,26 +184,22 @@ export class FloorHost {
     }
 
     /**
-     * Round timer expiry (doc 10 §3): auto-wait every laggard and advance
-     * the round. After MAX_MISSED_TURNS consecutive expiries a laggard is
-     * dropped from the floor (their entity despawns; a rejoining intent
-     * re-adds them via the normal move path).
+     * Round timer expiry (doc 10 §3): the AFK backstop. Auto-waits every
+     * laggard not in `exclude` (peers watching a cutscene are excluded —
+     * they'll act the moment it ends) and advances the round if that
+     * completes it. NEVER drops anyone: floor membership is presence-
+     * driven (see FloorSyncService.sweepDepartedPeers) — being slow is not
+     * the same as being gone, and timeout-drops were how a player watching
+     * the boss cinematic got kicked out of the round roster while their
+     * teammate's rounds free-ran.
      */
-    timeoutRound(state: FloorSimState): FloorEvent[] {
-        const laggards = roundLaggards(state);
+    timeoutRound(state: FloorSimState, exclude?: ReadonlySet<string>): FloorEvent[] {
+        const laggards = roundLaggards(state).filter(id => !exclude?.has(id));
         if (laggards.length === 0) return [];
-        const events: FloorEvent[] = [];
-        for (const peerId of laggards) {
-            const misses = (this.missedRounds.get(peerId) ?? 0) + 1;
-            this.missedRounds.set(peerId, misses);
-            if (misses >= MAX_MISSED_TURNS) {
-                this.missedRounds.delete(peerId);
-                events.push(this.emit({ kind: 'peerLeftFloor', peerId }));
-            } else {
-                events.push(this.emit({ kind: 'peerWaited', peerId }));
-            }
-        }
-        // Whatever remains after waits/drops completes the round
+        const events: FloorEvent[] = laggards.map(peerId =>
+            this.emit({ kind: 'peerWaited', peerId }),
+        );
+        // Whatever remains after the waits completes the round
         let scratch = state;
         for (const event of events) scratch = applyEvent(scratch, event);
         if (roundComplete(scratch)) {
@@ -194,15 +219,21 @@ export class FloorHost {
         return this.emit({ kind: 'enemyReinforced', enemyId, species, level, at, shiny });
     }
 
-    /** The host's enemy phase resolved one enemy action — replay everywhere. */
+    /**
+     * The host's enemy phase resolved one enemy action — replay everywhere.
+     * Attacks carry the attacker's tile and the host-resolved hits so
+     * puppets apply the exact same outcome (no local re-roll).
+     */
     enemyActed(
         enemyId: string,
         action: 'move' | 'attack',
         direction: string,
         to?: { x: number; y: number },
         moveName?: string,
+        at?: { x: number; y: number },
+        hits?: ReplicatedHit[],
     ): FloorEvent {
-        return this.emit({ kind: 'enemyActed', enemyId, action, direction, to, moveName });
+        return this.emit({ kind: 'enemyActed', enemyId, action, direction, to, moveName, at, hits });
     }
 
     /** Authoritative enemy HP after host-applied damage (any peer's hit). */
@@ -211,8 +242,12 @@ export class FloorHost {
     }
 
     peerLeft(peerId: string): FloorEvent {
-        this.missedRounds.delete(peerId);
         return this.emit({ kind: 'peerLeftFloor', peerId });
+    }
+
+    /** A departure completed the round for everyone who already acted. */
+    advanceRound(round: number): FloorEvent {
+        return this.emit({ kind: 'roundAdvanced', round });
     }
 
     announceHost(hostId: string): FloorEvent {

@@ -19,12 +19,18 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()">
                 <span class="round-no">Round {{ floorSync.round() + 1 }}</span>
                 {{ floorSync.myTurn() ? '— your move!' : '— waiting for ' + waitingLabel() + '…' }}
+                @if (selfInDanger()) {
+                <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔ enemy near</span>
+                }
             </div>
             }
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer">
                 <div class="peer-name">
                     {{ peer.badge }} {{ peer.name }}
+                    @if (inDanger(peer.peerId)) {
+                    <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔</span>
+                    }
                     @if (roundChipFor(peer.peerId); as chip) {
                     <span class="round-chip" [class.done]="chip.done">{{ chip.label }}</span>
                     }
@@ -93,6 +99,13 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
                 color: #4caf50;
             }
 
+            .danger-chip {
+                float: right;
+                margin-left: 4px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                color: #ff8a65;
+            }
+
             .peer {
                 background: rgba(0, 0, 0, 0.75);
                 border: 2px solid rgba(255, 255, 255, 0.3);
@@ -133,10 +146,26 @@ export class PartySidebarComponent {
     protected readonly floorSync = inject(FloorSyncService);
 
     private readonly roundByPeer = computed(() => {
-        const map = new Map<string, { spent: number; allowance: number; lastAction: string | null }>();
+        const map = new Map<
+            string,
+            { spent: number; allowance: number; lastAction: string | null; inDanger: boolean }
+        >();
         for (const p of this.floorSync.roundPeers()) map.set(p.peerId, p);
         return map;
     });
+
+    /**
+     * Combat-range indicator (2026-07-14): computed from SHARED reducer
+     * state, so every client shows identical chips — if a ⚔ differs between
+     * two screens, the sims have diverged and the next hash check resyncs.
+     */
+    protected inDanger(peerId: string): boolean {
+        return this.roundByPeer().get(peerId)?.inDanger === true;
+    }
+
+    protected selfInDanger(): boolean {
+        return this.inDanger(this.session.selfId);
+    }
 
     /** Names of players the round is still waiting on (self shown as "you"). */
     protected waitingLabel(): string {
