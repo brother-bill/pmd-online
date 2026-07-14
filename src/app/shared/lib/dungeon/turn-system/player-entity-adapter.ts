@@ -29,6 +29,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;
+    /** Pending waitForAction resolver for host-side external world ticks. */
+    private externalWaitResolve?: () => void;
 
     constructor(
         private readonly player: DungeonPlayer,
@@ -96,6 +98,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
+                this.externalWaitResolve = undefined;
                 this.player.turnLocked = true;
 
                 // Set up animation completion tracking
@@ -119,6 +122,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
+                this.externalWaitResolve = undefined;
                 this.player.turnLocked = true;
 
                 if (action.type === 'attack' && action.moveName) {
@@ -151,7 +155,33 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
             // Listen for Phaser input decisions (fires immediately on key press)
             this.player.onTurnActionDecided = onDecided;
+
+            // MP host: a teammate's action can pass time while we idle —
+            // resolve this wait as a no-op 'wait' turn (no animation)
+            this.externalWaitResolve = () => {
+                this.actionSub?.unsubscribe();
+                this.actionSub = undefined;
+                this.player.onTurnActionDecided = undefined;
+                this.externalWaitResolve = undefined;
+                this.player.turnLocked = true;
+                this.player.onTurnActionComplete = undefined;
+                this.animationCompletePromise = Promise.resolve();
+                this.animationCompleteResolve = undefined;
+                resolve({ type: 'wait' });
+            };
         });
+    }
+
+    /**
+     * MP host (doc 10 §2 follower parity): a teammate took a turn — if our
+     * player is idle at the action prompt, consume this round as a 'wait'
+     * so the engine runs ally/enemy/world phases. Returns false when the
+     * player is mid-action (their own turn already drives the round).
+     */
+    tickIdleWait(): boolean {
+        if (!this.externalWaitResolve) return false;
+        this.externalWaitResolve();
+        return true;
     }
 
     getAttackHitDelayMs(): number {
@@ -211,6 +241,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     /** Lock all player input and clear pending action callbacks */
     lockInput(): void {
         this.player.turnLocked = true;
+        this.externalWaitResolve = undefined;
         this.actionSub?.unsubscribe();
         this.actionSub = undefined;
         this.player.onTurnActionComplete = undefined;

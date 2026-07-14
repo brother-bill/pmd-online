@@ -135,6 +135,19 @@ export class TurnEngine implements TurnEngineContext {
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
     }
+
+    /**
+     * MP host (doc 10 §2 follower parity): a teammate's step/attack/wait
+     * ticks the world while our own player idles at the action prompt —
+     * the round runs with a synthetic 'wait', so enemies chase and fight
+     * whoever is actually moving, not just the host. No-op when our player
+     * is mid-action (their own turn already drives the round) or when this
+     * client is a puppet.
+     */
+    requestExternalTick(): boolean {
+        if (!this.running || this.isPuppet()) return false;
+        return this.playerAdapter.tickIdleWait();
+    }
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
     onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
 

@@ -98,7 +98,11 @@ import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { getPMDSpriteInfo, DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
+import {
+    getPMDSpriteInfo,
+    getPMDMove,
+    DEFAULT_PMD_STAT_STAGES,
+} from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import type {
@@ -188,6 +192,8 @@ export class DungeonScene extends BaseScene {
             driver: PMDAnimationDriver;
             direction: Direction8;
             walking: boolean;
+            /** Peer's last reported mid-step flag — holds the walk cycle between glides. */
+            lastMv?: number;
         }
     >();
     private ghostsLoading = new Set<string>();
@@ -350,11 +356,16 @@ export class DungeonScene extends BaseScene {
         }
         this.particleLoader.initFromCache(this);
 
-        // Spawn player at the generated spawn
+        // Spawn player at the generated spawn — in MP, offset by party rank
+        // so teammates never stack on one tile (they're solid to each other,
+        // and a peer sharing our tile never gets a grid mirror)
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
-        const spawnX = lastStep.dungeon_generation_info.player_spawn_x;
-        const spawnY = lastStep.dungeon_generation_info.player_spawn_y;
+        const seededSpawn = {
+            x: lastStep.dungeon_generation_info.player_spawn_x,
+            y: lastStep.dungeon_generation_info.player_spawn_y,
+        };
+        const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
         const driver = new PMDAnimationDriver(this, activeManager);
         this.player = new DungeonPlayer(
@@ -399,20 +410,19 @@ export class DungeonScene extends BaseScene {
         itemKey?: string;
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
-        const locked = this.floorSync.lockedRoom() !== null;
         if (action.type === 'attack') {
-            if (locked) {
-                this.floorSync.submitIntent({
-                    kind: 'attack',
-                    direction: action.direction ?? 'down',
-                    moveName: action.moveName ?? 'Tackle',
-                });
-            }
+            // Unconditional (not just locked rooms): teammates replay the
+            // swing on our ghost, and the host ticks the world off it
+            this.floorSync.submitIntent({
+                kind: 'attack',
+                direction: action.direction ?? 'down',
+                moveName: action.moveName ?? 'Tackle',
+            });
         } else if (action.type === 'throwItem' && action.itemKey) {
             // Peers replay the flight from our tile (visual; damage lands
             // via the regular enemy-damage report)
             this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey);
-        } else if (action.type === 'wait' && locked) {
+        } else if (action.type === 'wait') {
             this.floorSync.submitIntent({ kind: 'wait' });
         }
         // Moves flow through reportMove on the presence tick (below)
@@ -422,7 +432,7 @@ export class DungeonScene extends BaseScene {
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
         const now = Date.now();
-        if (now - this.lastPresenceSync < 200) return;
+        if (now - this.lastPresenceSync < 100) return;
         this.lastPresenceSync = now;
 
         const adapter = this.playerAdapter;
@@ -435,6 +445,7 @@ export class DungeonScene extends BaseScene {
                 x: adapter.position.x,
                 y: adapter.position.y,
                 dir: adapter.direction,
+                mv: this.player?.isMidStep ? 1 : 0,
                 level: adapter.stats.level,
             });
             this.syncFloorProtocol(adapter.position);
@@ -621,7 +632,7 @@ export class DungeonScene extends BaseScene {
                 const hidden = this.bossIntroActive || peer.inCutscene === 1;
                 existing.sprite.setVisible(!hidden);
                 existing.shadow.setVisible(!hidden);
-                this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8);
+                this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
                 continue;
             }
             if (this.ghostsLoading.has(peer.peerId)) continue;
@@ -682,6 +693,7 @@ export class DungeonScene extends BaseScene {
         tileX: number,
         tileY: number,
         reportedDir: Direction8 | undefined,
+        reportedMv?: number,
     ): void {
         const TILE = DungeonConfig.TILE.TILE_SIZE;
         const targetX = (tileX + 0.5) * TILE;
@@ -689,6 +701,7 @@ export class DungeonScene extends BaseScene {
         const dx = targetX - ghost.sprite.x;
         const dy = targetY - ghost.sprite.y;
         const idleDir = reportedDir ?? ghost.direction;
+        ghost.lastMv = reportedMv;
 
         if (Math.hypot(dx, dy) > 1) {
             const moveDir = this.directionFromDelta(dx, dy) ?? idleDir;
@@ -697,7 +710,7 @@ export class DungeonScene extends BaseScene {
                 ghost.walking = true;
                 ghost.direction = moveDir;
             }
-            // One tween at a time per ghost — reconcile ticks every 200ms
+            // One tween at a time per ghost — reconcile ticks every 100ms
             this.tweens.killTweensOf(ghost.sprite);
             this.tweens.killTweensOf(ghost.shadow);
             this.tweens.add({
@@ -707,13 +720,21 @@ export class DungeonScene extends BaseScene {
                 duration: 160,
                 ease: 'Linear',
                 onComplete: () => {
-                    if (ghost.walking) {
+                    // Peer still mid-step (mv=1): hold the walk cycle so the
+                    // next glide continues it seamlessly instead of the old
+                    // idle-flicker between every 160ms tween
+                    if (ghost.walking && ghost.lastMv !== 1) {
                         ghost.walking = false;
                         ghost.direction = idleDir;
                         ghost.driver.setIdle(idleDir);
                     }
                 },
             });
+        } else if (ghost.walking && reportedMv === 0) {
+            // Arrived and the peer reports standing — settle to idle
+            ghost.walking = false;
+            ghost.direction = idleDir;
+            ghost.driver.setIdle(idleDir);
         } else if (!ghost.walking && idleDir !== ghost.direction) {
             ghost.direction = idleDir;
             ghost.driver.setIdle(idleDir);
@@ -1182,6 +1203,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp);
             };
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
+            this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
+            // Follower parity (doc 10 §2): a teammate's step/attack/wait
+            // ticks our world while our own leader idles, so enemies chase
+            // and fight the whole party, not just the host. Locked rooms
+            // keep their rotation-driven cadence instead.
+            this.floorSync.onPeerActivity = () => {
+                if (!this.floorSync.isHosting()) return;
+                if (this.floorSync.lockedRoom() !== null) return;
+                this.turnEngine?.requestExternalTick();
+            };
             this.lastEnemyHpSync.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -2360,6 +2391,53 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /**
+     * A teammate attacked — replay the swing + move VFX on their ghost
+     * (visual only: damage flows through the enemy-damage intent).
+     */
+    private renderPeerAttack(act: {
+        peerId: string;
+        direction: string;
+        moveName?: string;
+    }): void {
+        const ghost = this.ghostSprites.get(act.peerId);
+        if (!ghost) return;
+        const dir = (act.direction || ghost.direction) as Direction8;
+        const move = act.moveName ? getPMDMove(act.moveName) : undefined;
+
+        if (!ghost.walking) {
+            const anim = move
+                ? ghost.driver.resolveAttackAnim(move.animationType, act.moveName, dir)
+                : 'Attack';
+            ghost.direction = dir;
+            if (anim === 'Attack') ghost.driver.playAttack(dir);
+            else ghost.driver.playNamed(anim, dir);
+            this.time.delayedCall(900, () => {
+                if (!ghost.walking && this.ghostSprites.has(act.peerId)) {
+                    ghost.driver.setIdle(ghost.direction);
+                }
+            });
+        }
+
+        if (act.moveName) {
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName: act.moveName });
+        }
+        if (move?.particleKey) {
+            const mode =
+                move.animationType === 'projectile'
+                    ? ('to' as const)
+                    : ('once' as const);
+            EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                key: move.particleKey,
+                mode,
+                distanceTiles: 3,
+                direction: dir,
+                worldX: ghost.sprite.x,
+                worldY: ghost.sprite.y,
+            });
+        }
+    }
+
     /** Puppet client: replay one host-ordered enemy action (doc 10 §2). */
     private async applyReplicatedEnemyAction(act: {
         enemyId: string;
@@ -2742,6 +2820,58 @@ export class DungeonScene extends BaseScene {
                 );
             }
         }
+    }
+
+    /**
+     * MP spawn separation (players can't share a tile): every client ranks
+     * the party by peer id and takes its rank-th tile in a deterministic BFS
+     * ring around the seeded spawn — no coordination needed, every client
+     * computes the same assignment from the same inputs.
+     */
+    private resolveMpSpawn(x: number, y: number): { x: number; y: number } {
+        if (!this.session.isActive()) return { x, y };
+        const ids = this.session
+            .peers()
+            .map(p => p.peerId)
+            .concat(this.session.selfId)
+            .sort();
+        const rank = ids.indexOf(this.session.selfId);
+        if (rank <= 0) return { x, y };
+
+        const data = this.dungeonRenderer.getDataManager();
+        const walkable = (tx: number, ty: number) => {
+            const tile = data.getTileAt(tx, ty);
+            return !!tile && tile.type !== 0;
+        };
+        // Fixed neighbor order keeps the BFS identical on every client;
+        // the first rank-1 discovered tiles belong to lower-ranked peers
+        const NEIGHBORS = [
+            { x: 0, y: -1 },
+            { x: 1, y: 0 },
+            { x: 0, y: 1 },
+            { x: -1, y: 0 },
+            { x: 1, y: -1 },
+            { x: 1, y: 1 },
+            { x: -1, y: 1 },
+            { x: -1, y: -1 },
+        ];
+        const seen = new Set<string>([`${x},${y}`]);
+        const queue = [{ x, y }];
+        const discovered: { x: number; y: number }[] = [];
+        while (queue.length > 0 && discovered.length < rank) {
+            const cur = queue.shift()!;
+            for (const n of NEIGHBORS) {
+                const next = { x: cur.x + n.x, y: cur.y + n.y };
+                const key = `${next.x},${next.y}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (!walkable(next.x, next.y)) continue;
+                queue.push(next);
+                discovered.push(next);
+                if (discovered.length >= rank) break;
+            }
+        }
+        return discovered[rank - 1] ?? { x, y };
     }
 
     /** Random walkable, unoccupied, feature-free tile away from the player. */

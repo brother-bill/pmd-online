@@ -76,6 +76,7 @@ export class TestApiService {
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
+                turnNumber: this.store.turnNumber(),
                 endReason: this.store.endReason(),
                 belly: this.store.belly(),
                 inventory: this.store.inventory(),

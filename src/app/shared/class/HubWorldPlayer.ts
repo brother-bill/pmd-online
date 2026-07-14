@@ -4,6 +4,7 @@ import { AssetService } from '../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import { getPMDMove } from '../lib/pokemon-data';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -21,6 +22,12 @@ export class HubWorldPlayer {
     private runKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadA = false;
     private isInitialized = false;
+    /**
+     * While a one-shot anim (attack/move flourish) plays, the idle-every-frame
+     * refresh in update() must not stomp it. Timestamp (not a bool) so a move
+     * whose 'animationcomplete' never fires can't freeze the player forever.
+     */
+    private oneShotAnimUntil = 0;
 
     constructor(private scene: Scene, startX: number, startY: number, private pokemonId = '0001') {
         this.pokemonId = pokemonId.padStart(4, '0');
@@ -101,6 +108,11 @@ export class HubWorldPlayer {
         return this.currentDirection;
     }
 
+    /** Walking right now? Presence broadcasts carry it so ghosts animate exactly. */
+    public get isMoving(): boolean {
+        return this.velocity.x !== 0 || this.velocity.y !== 0;
+    }
+
     /** Cutscenes freeze player control; the sprite stays visible. */
     public inputLocked = false;
 
@@ -116,8 +128,10 @@ export class HubWorldPlayer {
 
         if (this.inputLocked || this.isUiCaptured?.()) {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+            this.velocity.x = 0;
+            this.velocity.y = 0;
             this.shadow.setPosition(this.sprite.x, this.sprite.y);
-            this.setIdle();
+            if (Date.now() >= this.oneShotAnimUntil) this.setIdle();
             return;
         }
 
@@ -172,11 +186,13 @@ export class HubWorldPlayer {
         // Update shadow position
         this.shadow.setPosition(this.sprite.x, this.sprite.y);
 
-        // Update animation and direction
+        // Update animation and direction (walking cancels a one-shot anim;
+        // while idle, a playing one-shot must not be stomped back to Idle)
         if (this.velocity.x !== 0 || this.velocity.y !== 0) {
+            this.oneShotAnimUntil = 0;
             this.updateDirection();
             this.playWalk();
-        } else {
+        } else if (Date.now() >= this.oneShotAnimUntil) {
             this.setIdle();
         }
     }
@@ -209,16 +225,34 @@ export class HubWorldPlayer {
 
     private playAttack() {
         this.animationDriver.playAttack(this.currentDirection);
+        this.oneShotAnimUntil = Date.now() + 1500;
     }
 
     /** Hub menu flourish (doc 08): show off a move — animation only, no combat. */
-    public playMoveAnim(): void {
-        this.playAttack();
+    public playMoveAnim(moveName?: string): void {
+        if (!this.isInitialized) return;
+        if (!moveName) {
+            this.playAttack();
+            return;
+        }
+        const move = getPMDMove(moveName);
+        const anim = this.animationDriver.resolveAttackAnim(
+            move.animationType,
+            moveName,
+            this.currentDirection,
+        );
+        if (anim === 'Attack') {
+            this.playAttack();
+        } else {
+            this.animationDriver.playNamed(anim, this.currentDirection);
+            this.oneShotAnimUntil = Date.now() + 1500;
+        }
     }
 
     private onAnimationComplete(animation: Phaser.Animations.Animation) {
         // Return to idle after attack or other one-shot animations
         if (!animation.key.includes('Walk')) {
+            this.oneShotAnimUntil = 0;
             this.setIdle();
         }
     }

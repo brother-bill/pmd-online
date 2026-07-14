@@ -27,6 +27,8 @@ export interface PeerPresence {
     y: number;
     /** 8-way facing (Direction8) so ghosts mirror the real rotation. */
     dir?: string;
+    /** 1 while the peer is actively walking — drives the ghost walk anim. */
+    mv?: number;
     /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
     inCutscene?: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
@@ -47,6 +49,8 @@ interface PresencePayload {
     y: number;
     /** 8-way facing (Direction8) so ghosts mirror the real player's rotation. */
     dir: string;
+    /** 1 while the peer is actively walking — drives the ghost walk anim. */
+    mv: number;
     inCutscene: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
     level: number;
@@ -95,6 +99,7 @@ export class PartySessionService {
         x: 0,
         y: 0,
         dir: 'down',
+        mv: 0,
         inCutscene: 0,
         level: 1,
     };
@@ -258,7 +263,16 @@ export class PartySessionService {
         patch: Partial<
             Pick<
                 PresencePayload,
-                'location' | 'floor' | 'hp' | 'maxHp' | 'x' | 'y' | 'dir' | 'inCutscene' | 'level'
+                | 'location'
+                | 'floor'
+                | 'hp'
+                | 'maxHp'
+                | 'x'
+                | 'y'
+                | 'dir'
+                | 'mv'
+                | 'inCutscene'
+                | 'level'
             >
         >,
     ): void {
