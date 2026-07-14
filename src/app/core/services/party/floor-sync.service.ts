@@ -1,33 +1,38 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
 import { FloorHost, electHost } from '../../../shared/lib/multiplayer/floor-host';
 import {
     applyEvent,
-    currentActor,
+    clampAllowance,
     floorStateHash,
     initialFloorState,
-    lockForRoom,
+    roundLaggards,
     upsertPeer,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorEvent, FloorIntent, GridPos } from '../../../shared/lib/multiplayer/protocol';
-import { TURN_TIMER_MS } from '../../../shared/lib/multiplayer/protocol';
+import { ROUND_TIMER_MS } from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
+
+/** Per-peer round status for the HUD (doc 10 §3). */
+export interface RoundPeerStatus {
+    peerId: string;
+    spent: number;
+    allowance: number;
+    /** Last committed action this round, human-readable ('moved', 'Ember', 'waited'). */
+    lastAction: string | null;
+}
 
 /**
  * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
  * hosts validate intents through the pure FloorHost, everyone applies the
  * ordered events through the pure reducer, and this service owns the
- * impure edges — transport, clocks (turn timer, hash cadence), host
+ * impure edges — transport, clocks (round timer, hash cadence), host
  * migration, and snapshot resync.
  *
- * Shared floor state covers PLAYER positions, item first-claim, the room
- * combat-lock rotation, and the enemy LIFECYCLE: kills are first-claim
- * arbitrated (one peer's KO removes the enemy on every screen) and
- * reinforcement spawns are host-announced so rosters stay identical.
- * Per-enemy pathing/AI still simulates per-client from the shared seed —
- * positions may drift cosmetically, but who exists and who is dead is
- * host-ordered truth.
+ * Turn model: round lockstep (see protocol.ts) — every player spends their
+ * allowance each round in any order; `roundAdvanced` triggers exactly one
+ * world tick per client (the scene wires onRoundAdvanced to the engine).
  */
 @Injectable({ providedIn: 'root' })
 export class FloorSyncService {
@@ -35,22 +40,27 @@ export class FloorSyncService {
 
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
-    private turnTimer: ReturnType<typeof setTimeout> | null = null;
+    private roundTimer: ReturnType<typeof setTimeout> | null = null;
     private hashTimer: ReturnType<typeof setInterval> | null = null;
-    private lastRemoteHash: { seq: number; hash: number } | null = null;
     /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
     private readonly pendingClaims = new Map<string, string>();
 
-    private readonly _lockedRoom = signal<number | null>(null);
+    private readonly _round = signal(0);
     private readonly _myTurn = signal(true);
-    private readonly _currentActor = signal<string | null>(null);
+    private readonly _roundPeers = signal<RoundPeerStatus[]>([]);
+    private readonly _syncing = signal(false);
+    /** Last action label per peer, reset each round (HUD flavor). */
+    private lastActions = new Map<string, string>();
 
-    /** Room index my leader is locked into, when any. */
-    readonly lockedRoom = this._lockedRoom.asReadonly();
-    /** In a locked room: whether it's my turn to act. */
+    /** Current world round (doc 10 §3). */
+    readonly round = this._round.asReadonly();
+    /** Do I still have actions left this round? Gates the local engine. */
     readonly myTurn = this._myTurn.asReadonly();
-    readonly currentTurnActor = this._currentActor.asReadonly();
-    readonly isSyncing = computed(() => this.state !== null);
+    /** Per-peer spent/allowance/last-action — the round HUD reads this. */
+    readonly roundPeers = this._roundPeers.asReadonly();
+    /** A floor is being synced. A real signal — `this.state` is a plain
+     *  field, so a computed over it would never recompute. */
+    readonly isSyncing = this._syncing.asReadonly();
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string) => void;
@@ -83,20 +93,11 @@ export class FloorSyncService {
     /** A teammate attacked — replay the swing on their ghost (visual). */
     onPeerActed?: (act: { peerId: string; direction: string; moveName?: string }) => void;
     /**
-     * Host only: a peer submitted a turn-consuming intent (move/attack/
-     * wait/throw) — the scene ticks the shared world off it (doc 10 §2
-     * follower parity).
+     * The round completed — every client runs exactly ONE world tick
+     * (enemy + world phases). The host's tick also simulates enemy AI and
+     * broadcasts the resulting enemyActed events.
      */
-    onPeerActivity?: (fromPeerId: string, kind: FloorIntent['kind']) => void;
-
-    hasLockInRoom(roomIndex: number): boolean {
-        return !!this.state && !!lockForRoom(this.state, roomIndex);
-    }
-
-    /** Room indexes with active combat locks (host end-detection sweep). */
-    activeLocks(): number[] {
-        return this.state?.locks.map(l => l.roomIndex) ?? [];
-    }
+    onRoundAdvanced?: (round: number) => void;
 
     isHosting(): boolean {
         return this.host !== null;
@@ -127,25 +128,29 @@ export class FloorSyncService {
             if (snapshot.floor === this.state?.floor) {
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
-                this.refreshLockSignals();
+                this.refreshRoundSignals();
             }
         };
 
         // Periodic desync fingerprint from the host (doc 10 §4)
         this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
+        this.armRoundTimer();
+        this._syncing.set(true);
+        this.refreshRoundSignals();
     }
 
     stopFloor(): void {
         this.state = null;
         this.host = null;
-        this.lastRemoteHash = null;
         this.pendingClaims.clear();
-        this._lockedRoom.set(null);
+        this.lastActions.clear();
+        this._round.set(0);
         this._myTurn.set(true);
-        this._currentActor.set(null);
-        if (this.turnTimer) clearTimeout(this.turnTimer);
+        this._roundPeers.set([]);
+        this._syncing.set(false);
+        if (this.roundTimer) clearTimeout(this.roundTimer);
         if (this.hashTimer) clearInterval(this.hashTimer);
-        this.turnTimer = null;
+        this.roundTimer = null;
         this.hashTimer = null;
         this.session.onFloorIntent = undefined;
         this.session.onFloorEvent = undefined;
@@ -176,23 +181,9 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'claimItem', at, itemKey });
     }
 
-    /** Track the local player's position in shared state (host echoes it). */
-    reportMove(to: GridPos, roomIndex?: number): void {
-        this.submitIntent({ kind: 'move', to, roomIndex });
-    }
-
-    /** Am I already in the rotation of the lock covering this room? */
-    amInRotation(roomIndex: number): boolean {
-        const lock = this.state ? lockForRoom(this.state, roomIndex) : undefined;
-        return !!lock && lock.order.includes(this.session.selfId);
-    }
-
-    /** Peer ids (self included) whose shared roomIndex matches — lock order. */
-    peerIdsInRoom(roomIndex: number): string[] {
-        if (!this.state) return [];
-        return Object.values(this.state.peers)
-            .filter(p => p.roomIndex === roomIndex)
-            .map(p => p.peerId);
+    /** One committed step: position + room + live allowance (doc 10 §3). */
+    reportMove(to: GridPos, roomIndex?: number, spd?: number): void {
+        this.submitIntent({ kind: 'move', to, roomIndex, spd });
     }
 
     /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
@@ -211,23 +202,11 @@ export class FloorSyncService {
     }
 
     /** We threw an item — peers replay the flight from our tile. */
-    reportThrow(direction: string, itemKey: string): void {
-        this.submitIntent({ kind: 'throwItem', direction, itemKey });
+    reportThrow(direction: string, itemKey: string, spd?: number): void {
+        this.submitIntent({ kind: 'throwItem', direction, itemKey, spd });
     }
 
     // ─── host duties ───
-
-    /** The host's local sim detected a combat lock (enemy aggro in a room). */
-    hostStartCombat(roomIndex: number, playerOrder: string[]): void {
-        if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.startCombat(roomIndex, playerOrder)]);
-        this.armTurnTimer(roomIndex);
-    }
-
-    hostEndCombat(roomIndex: number): void {
-        if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.endCombat(roomIndex)]);
-    }
 
     /** The host's sim spawned a reinforcement — announce it to every peer. */
     hostAnnounceReinforcement(
@@ -288,17 +267,6 @@ export class FloorSyncService {
             `${intent.kind} from ${sid(from)} →`,
             events.length > 0 ? events.map(e => e.body.kind).join(',') : 'REJECTED/no-op',
         );
-        // A teammate spent a turn — tick the world even when validation
-        // produced no events (e.g. an out-of-lock 'wait')
-        if (
-            from !== this.session.selfId &&
-            (intent.kind === 'move' ||
-                intent.kind === 'attack' ||
-                intent.kind === 'wait' ||
-                intent.kind === 'throwItem')
-        ) {
-            this.onPeerActivity?.(from, intent.kind);
-        }
         if (events.length > 0) {
             this.broadcastAndApply(events);
         } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
@@ -325,19 +293,26 @@ export class FloorSyncService {
 
         mplog('event', `#${event.seq}`, event.body.kind, event.body);
 
+        if (event.body.kind === 'stateHash') {
+            this.checkRemoteHash(event.seq, event.body.hash);
+            return;
+        }
+
         // Sequence gap → we missed events; ask the host to resync us
         if (event.seq > this.state.seq + 1 && !this.host) {
             mplog('resync', `seq gap ${this.state.seq} → ${event.seq}, requesting snapshot`);
             this.session.requestSnapshot(this.state.floor);
         }
 
-        if (event.body.kind === 'stateHash') {
-            this.checkRemoteHash(event.seq, event.body.hash);
-            return;
-        }
-
         const before = this.state;
         this.state = applyEvent(this.state, event);
+
+        // HUD flavor: remember the last committed action per peer this round
+        if (event.body.kind === 'peerMoved') this.lastActions.set(event.body.peerId, 'moved');
+        if (event.body.kind === 'peerActed') {
+            this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');
+        }
+        if (event.body.kind === 'peerWaited') this.lastActions.set(event.body.peerId, 'waited');
 
         if (event.body.kind === 'itemClaimed') {
             const key = `${event.body.at.x},${event.body.at.y}`;
@@ -397,6 +372,13 @@ export class FloorSyncService {
             });
         }
 
+        if (event.body.kind === 'roundAdvanced') {
+            mplog('turn', `round ${event.body.round} begins — world tick`);
+            this.lastActions.clear();
+            this.armRoundTimer();
+            this.onRoundAdvanced?.(event.body.round);
+        }
+
         if (
             event.body.kind === 'peerLeftFloor' &&
             before.hostId === event.body.peerId &&
@@ -405,11 +387,7 @@ export class FloorSyncService {
             this.migrateHostIfNeeded();
         }
 
-        this.refreshLockSignals();
-
-        if (this.host && event.body.kind === 'combatTurnAdvanced') {
-            this.armTurnTimer(event.body.roomIndex);
-        }
+        this.refreshRoundSignals();
     }
 
     /**
@@ -441,19 +419,24 @@ export class FloorSyncService {
         if (newHostId === this.session.selfId && !this.host) {
             this.host = new FloorHost(this.state.floor, this.state.seq);
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
+            this.armRoundTimer();
         }
     }
 
-    private armTurnTimer(roomIndex: number): void {
-        if (!this.host) return;
-        if (this.turnTimer) clearTimeout(this.turnTimer);
-        this.turnTimer = setTimeout(() => {
+    /** Host only: laggards are auto-waited when the round timer expires. */
+    private armRoundTimer(): void {
+        if (this.roundTimer) clearTimeout(this.roundTimer);
+        this.roundTimer = setTimeout(() => {
             if (!this.host || !this.state) return;
-            const timeout = this.host.timeoutTurn(this.state, roomIndex);
+            const timeout = this.host.timeoutRound(this.state);
             if (timeout.length > 0) {
+                mplog('turn', `round timer expired — auto-waiting laggards`);
                 this.broadcastAndApply(timeout);
+            } else {
+                // Nothing owed (e.g. empty floor) — re-arm for the next check
+                this.armRoundTimer();
             }
-        }, TURN_TIMER_MS);
+        }, ROUND_TIMER_MS);
     }
 
     private broadcastOrCheckHash(): void {
@@ -466,38 +449,34 @@ export class FloorSyncService {
     private checkRemoteHash(seq: number, remoteHash: number): void {
         if (!this.state || this.host) return;
         // Only comparable when we've applied everything up to the hash event
-        if (this.state.seq < seq - 1) return;
+        if (this.state.seq < seq) return;
         if (floorStateHash(this.state) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
-            this.lastRemoteHash = { seq, hash: remoteHash };
             this.session.requestSnapshot(this.state.floor);
         }
     }
 
-    private refreshLockSignals(): void {
+    private refreshRoundSignals(): void {
         if (!this.state) return;
         const me = this.state.peers[this.session.selfId];
-        const lock = me ? lockForRoom(this.state, me.roomIndex) : undefined;
-        if (lock && lock.order.length > 0) {
-            const actor = currentActor(lock);
-            if (this._currentActor() !== actor || this._lockedRoom() !== lock.roomIndex) {
-                mplog(
-                    'turn',
-                    `room ${lock.roomIndex} actor=${sid(actor)}`,
-                    `myTurn=${actor === this.session.selfId}`,
-                    `order=[${lock.order.map(sid).join(',')}]`,
-                );
-            }
-            this._lockedRoom.set(lock.roomIndex);
-            this._currentActor.set(actor);
-            this._myTurn.set(actor === this.session.selfId);
-        } else {
-            if (this._lockedRoom() !== null) {
-                mplog('turn', `lock released (myRoom=${me?.roomIndex ?? 'n/a'}) — free movement`);
-            }
-            this._lockedRoom.set(null);
-            this._currentActor.set(null);
-            this._myTurn.set(true);
+        const canAct = !me || me.spent < me.allowance;
+        if (this._myTurn() !== canAct) {
+            mplog(
+                'turn',
+                canAct
+                    ? `actions available (round ${this.state.round})`
+                    : `allowance spent — waiting on [${roundLaggards(this.state).map(sid).join(',')}]`,
+            );
         }
+        this._myTurn.set(canAct);
+        this._round.set(this.state.round);
+        this._roundPeers.set(
+            Object.values(this.state.peers).map(p => ({
+                peerId: p.peerId,
+                spent: p.spent,
+                allowance: clampAllowance(undefined, p.allowance),
+                lastAction: this.lastActions.get(p.peerId) ?? null,
+            })),
+        );
     }
 }

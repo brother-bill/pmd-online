@@ -48,6 +48,12 @@ export interface EntityAction {
     itemKey?: string;
     /** giveItem: entity id of the receiving party member ('player' or ally id). */
     targetId?: string;
+    /**
+     * MP world tick (doc 10 §3): an engine-injected wait that runs the
+     * enemy/world phases for a completed round — never mirrored as an
+     * intent and never counted as the player's own action.
+     */
+    synthetic?: boolean;
 }
 
 export interface EntityStats {

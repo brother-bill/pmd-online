@@ -140,7 +140,10 @@ export class CutsceneDirector {
         color = '#fff23c',
     ): Promise<void> {
         if (glyph === '!') this.sfx.onExclaim?.();
-        const y = target.y - (target.displayHeight ?? 24) * 0.9;
+        // PMD sprite frames carry a lot of transparent padding, so
+        // displayHeight overshoots the visible mon — 0.45 sits the glyph
+        // just above the head instead of floating far over it
+        const y = target.y - (target.displayHeight ?? 24) * 0.45;
         const mark = this.scene.add
             .text(target.x, y, glyph, {
                 fontFamily: '"Pokemon-MD", sans-serif',

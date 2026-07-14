@@ -254,8 +254,12 @@ export class DungeonPlayer {
                         // the character. In-flight move/attack above still finish,
                         // then the walk cycle settles to idle.
                         if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
-                    } else if (this.rotationLocked && !this.turnLocked) {
-                        // Rotation lock mode: change direction without moving
+                    } else if (this.rotationLocked) {
+                        // Rotation lock mode: change direction without moving.
+                        // Deliberately NOT gated on turnLocked — facing is
+                        // cosmetic aiming, and in MP round lockstep the
+                        // non-actor is turnLocked most of the time (Z felt
+                        // dead on the client while it worked on the host).
                         const { dx, dy } = this.readRawDirection();
                         if (dx !== 0 || dy !== 0) {
                             const isDiagonal = dx !== 0 && dy !== 0;
@@ -642,7 +646,8 @@ export class DungeonPlayer {
      * each press cycles to the next one (nearest first).
      */
     private cycleFaceEnemy(): void {
-        if (this.turnLocked || this.isMoving || this.isAttacking) return;
+        // turnLocked deliberately allowed: snapping facing consumes no turn
+        if (this.isMoving || this.isAttacking) return;
         const enemies = this.getVisibleEnemies?.() ?? [];
         if (enemies.length === 0) return;
 

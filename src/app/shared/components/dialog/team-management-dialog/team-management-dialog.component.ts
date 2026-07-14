@@ -3,11 +3,37 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { rankProgress } from '../../../lib/dungeon/progression';
+import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
-import { getItemDef } from '../../../config/item-registry';
+import { getItemDef, describeItem } from '../../../config/item-registry';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
+import {
+    getPMDSpecies,
+    getPMDMove,
+    describeMove,
+    calcPMDTypeEffectiveness,
+    pmdGenerations,
+} from '../../../lib/pokemon-data';
+import type { TypeName } from '@pkmn/data';
+
+interface MemberMoveDetail {
+    name: string;
+    pp: string;
+    info: string;
+}
+
+/** Expanded per-member card (doc 08 §5 info panels). */
+interface MemberDetails {
+    types: string;
+    ability: string;
+    xp: string;
+    weak: string;
+    resist: string;
+    held: string;
+    moves: MemberMoveDetail[];
+    footer: string;
+}
 
 /**
  * Team management (doc 08 §5): choose the leader + up to 2 party members
@@ -64,6 +90,20 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
                     </span>
                     }
                     <span class="actions">
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-expanded]="expandedId() === member.id"
+                            [attr.aria-controls]="
+                                expandedId() === member.id ? 'member-details-' + member.id : null
+                            "
+                            [attr.aria-label]="
+                                (expandedId() === member.id ? 'Hide details for ' : 'Show details for ') +
+                                member.species
+                            "
+                            (click)="toggleDetails(member)">
+                            Info
+                        </button>
                         @if (member.partySlot !== 0) {
                         <button
                             type="button"
@@ -106,6 +146,31 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
                         </button>
                         }
                     </span>
+                    @if (detailsFor(member.id); as d) {
+                    <div class="details" [id]="'member-details-' + member.id">
+                        <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
+                        <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
+                        <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
+                        <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
+                        <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
+                        @if (d.held) {
+                        <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
+                        }
+                        <ul class="detail-moves">
+                            @for (mv of d.moves; track mv.name) {
+                            <li>
+                                <strong>{{ mv.name }}</strong>
+                                <span class="pp">{{ mv.pp }}</span>
+                                <br />
+                                {{ mv.info }}
+                            </li>
+                            } @empty {
+                            <li>No moves learned.</li>
+                            }
+                        </ul>
+                        <p class="detail-line detail-footer">{{ d.footer }}</p>
+                    </div>
+                    }
                 </li>
                 } @empty {
                 <li class="member">No Pokémon recruited yet.</li>
@@ -164,7 +229,7 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
             .member {
                 display: grid;
                 grid-template-columns: 3.5em 1fr auto;
-                grid-template-areas: 'slot name actions' 'slot stats actions' 'slot moves actions' 'picker picker picker';
+                grid-template-areas: 'slot name actions' 'slot stats actions' 'slot moves actions' 'details details details' 'picker picker picker';
                 gap: 0 8px;
                 align-items: center;
                 background: rgba(255, 255, 255, 0.07);
@@ -204,6 +269,48 @@ import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats
             .held {
                 color: #ffd54f;
                 margin-left: 6px;
+            }
+
+            .details {
+                grid-area: details;
+                border-top: 1px solid rgba(255, 255, 255, 0.15);
+                margin-top: 6px;
+                padding-top: 6px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .detail-line {
+                margin: 0 0 3px;
+            }
+
+            .detail-label {
+                display: inline-block;
+                min-width: 5.5em;
+                margin-right: 4px;
+                color: #80d8ff;
+                text-transform: uppercase;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+            }
+
+            .detail-moves {
+                list-style: none;
+                margin: 4px 0;
+                padding: 0;
+            }
+
+            .detail-moves li {
+                margin-bottom: 4px;
+                opacity: 0.85;
+            }
+
+            .pp {
+                color: #9fe8a8;
+                margin-left: 6px;
+            }
+
+            .detail-footer {
+                margin-top: 4px;
+                opacity: 0.6;
             }
 
             .give-picker {
@@ -264,6 +371,8 @@ export class TeamManagementDialogComponent {
     protected readonly rank = signal<RankProgress | null>(null);
     protected readonly givingTo = signal<string | null>(null);
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    protected readonly expandedId = signal<string | null>(null);
+    private readonly expandedDetails = signal<MemberDetails | null>(null);
 
     constructor() {
         void this.refresh();
@@ -283,6 +392,82 @@ export class TeamManagementDialogComponent {
         const spAtk = s.spAtk + (held?.spAtk ?? 0);
         const spDef = s.spDef + (held?.spDef ?? 0);
         return `HP ${s.maxHp} · ATK ${atk} · DEF ${def} · SP.A ${spAtk} · SP.D ${spDef} · SPE ${s.speed}`;
+    }
+
+    protected toggleDetails(member: PmdRosterEntry): void {
+        if (this.expandedId() === member.id) {
+            this.expandedId.set(null);
+            this.expandedDetails.set(null);
+            return;
+        }
+        this.expandedId.set(member.id);
+        this.expandedDetails.set(this.buildDetails(member));
+    }
+
+    protected detailsFor(memberId: string): MemberDetails | null {
+        return this.expandedId() === memberId ? this.expandedDetails() : null;
+    }
+
+    /**
+     * Everything about a member that doesn't fit the one-line card: typing,
+     * ability, XP progress, PMD-chart matchups, per-move info + PP, and the
+     * held item's passive effects. Built once per expand, not per CD cycle.
+     */
+    private buildDetails(member: PmdRosterEntry): MemberDetails {
+        const gen = pmdGenerations.get(9);
+        const species = getPMDSpecies(member.species);
+        const types: TypeName[] = species?.types ?? ['Normal'];
+
+        const abilityName = species?.abilities['0'];
+        const abilityDesc = abilityName ? gen.abilities.get(abilityName)?.shortDesc : undefined;
+
+        const nextXp = member.level >= 100 ? null : xpForLevel(member.level + 1);
+        const xp =
+            nextXp === null
+                ? `${member.xp} · max level`
+                : `${member.xp} · ${Math.max(0, nextXp - member.xp)} to Lv ${member.level + 1}`;
+
+        // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
+        const weak: string[] = [];
+        const resist: string[] = [];
+        for (const attackType of gen.types) {
+            if (attackType.name === '???' || attackType.name === 'Stellar') continue;
+            const eff = calcPMDTypeEffectiveness(attackType.name, types, gen);
+            const entry = `${attackType.name} ×${Number(eff.toFixed(2))}`;
+            if (eff > 1) weak.push(entry);
+            else if (eff < 1) resist.push(entry);
+        }
+
+        const moves = member.moves.map((name, i) => {
+            const move = getPMDMove(name);
+            const pp = member.pp?.[i] ?? move.maxPp;
+            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name) };
+        });
+
+        const held = member.heldItem
+            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
+            : '';
+
+        const footer = [
+            `Dex #${member.dexNo}`,
+            `recruited ${member.recruitedAt.slice(0, 10)}`,
+            ...(member.isBossRecruit ? ['boss recruit'] : []),
+        ].join(' · ');
+
+        return {
+            types: types.join(' · '),
+            ability: abilityName
+                ? abilityDesc
+                    ? `${abilityName} — ${abilityDesc}`
+                    : abilityName
+                : '—',
+            xp,
+            weak: weak.join(', ') || 'nothing',
+            resist: resist.join(', ') || 'nothing',
+            held,
+            moves,
+            footer,
+        };
     }
 
     protected slotLabel(slot: number): string {
@@ -348,6 +533,13 @@ export class TeamManagementDialogComponent {
                 return rank(a.partySlot) - rank(b.partySlot);
             }),
         );
+        // Keep an open details panel in sync with give/take/level changes
+        const expanded = this.expandedId();
+        if (expanded) {
+            const member = roster.find(m => m.id === expanded);
+            this.expandedDetails.set(member ? this.buildDetails(member) : null);
+            if (!member) this.expandedId.set(null);
+        }
         const bag = await this.save.getBag();
         this.bagHeldItems.set(
             bag
