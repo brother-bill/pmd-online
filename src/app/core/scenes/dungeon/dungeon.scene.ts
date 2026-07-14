@@ -408,6 +408,7 @@ export class DungeonScene extends BaseScene {
         direction?: string;
         moveName?: string;
         itemKey?: string;
+        targetPosition?: { x: number; y: number };
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
         if (action.type === 'attack') {
@@ -426,8 +427,14 @@ export class DungeonScene extends BaseScene {
             this.floorSync.reportThrow(this.playerAdapter.direction, action.itemKey);
         } else if (action.type === 'wait') {
             this.floorSync.submitIntent({ kind: 'wait' });
+        } else if (action.type === 'move' && action.targetPosition) {
+            // Per committed STEP — the presence tick (100ms, latest-pos only)
+            // used to swallow held movement into one intent, so 3 fast steps
+            // ticked the host's world once and desynced turn accounting
+            const to = { x: action.targetPosition.x, y: action.targetPosition.y };
+            this.lastReportedPos = { ...to };
+            this.floorSync.reportMove(to, this.roomIndexAt(to));
         }
-        // Moves flow through reportMove on the presence tick (below)
     }
 
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
@@ -510,22 +517,36 @@ export class DungeonScene extends BaseScene {
     private syncFloorProtocol(pos: GridPosition): void {
         // Heal the two-hosts join race before anything relies on isHosting()
         this.floorSync.reevaluateHost();
-        // Shared-state position (host echoes it as an ordered event)
-        if (pos.x !== this.lastReportedPos.x || pos.y !== this.lastReportedPos.y) {
+        const roomIndex = this.roomIndexAt(pos);
+        // Fallback position report — steps report themselves per commit in
+        // mirrorActionToParty; this covers warps/traps/revives. Mid-step is
+        // excluded so the tick can't double-report a step whose commit
+        // landed before its onPlayerActionCommitted fired.
+        if (
+            !this.player?.isMidStep &&
+            (pos.x !== this.lastReportedPos.x || pos.y !== this.lastReportedPos.y)
+        ) {
             this.lastReportedPos = { ...pos };
-            this.floorSync.reportMove({ x: pos.x, y: pos.y });
+            this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
 
         // Locked-room join/leave on room transitions (doc 10 §1)
-        const roomIndex = this.roomIndexAt(pos);
         if (roomIndex !== this.lastRoomIndex) {
             if (this.lastRoomIndex !== 0xff && this.floorSync.hasLockInRoom(this.lastRoomIndex)) {
                 this.floorSync.submitIntent({ kind: 'leaveRoom', roomIndex: this.lastRoomIndex });
             }
-            if (roomIndex !== 0xff && this.floorSync.hasLockInRoom(roomIndex)) {
-                this.floorSync.submitIntent({ kind: 'enterRoom', roomIndex });
-            }
             this.lastRoomIndex = roomIndex;
+        }
+        // Standing in a locked room but not in its rotation → join it. This
+        // is a live check (not transition-edge) so it also covers the lock
+        // forming AROUND us — the transition fired before the lock existed,
+        // which used to leave the initiating players ungated forever.
+        if (
+            roomIndex !== 0xff &&
+            this.floorSync.hasLockInRoom(roomIndex) &&
+            !this.floorSync.amInRotation(roomIndex)
+        ) {
+            this.floorSync.submitIntent({ kind: 'enterRoom', roomIndex });
         }
 
         // Host duty: detect lock start/end from the local (authoritative) sim
@@ -541,13 +562,16 @@ export class DungeonScene extends BaseScene {
                 e => e.stats.hp > 0 && this.roomIndexAt(e.position) === playerRoom,
             );
             if (hostile) {
-                // Turn order: players on the floor by peer id (deterministic),
-                // enemies act inside each client's own enemy phase
-                const players = this.session
-                    .peersOnFloor(this.dungeonTurnStore.floorNumber())
-                    .map(p => p.peerId)
-                    .concat(this.session.selfId)
-                    .sort();
+                // Turn order: players actually IN this room (shared-state
+                // roomIndex), deterministic by peer id. Peers elsewhere on
+                // the floor stay free — they join the rotation on walk-in
+                // (enterRoom auto-join in syncFloorProtocol).
+                const players = [
+                    ...new Set([
+                        ...this.floorSync.peerIdsInRoom(playerRoom),
+                        this.session.selfId,
+                    ]),
+                ].sort();
                 this.floorSync.hostStartCombat(playerRoom, players);
             }
         }

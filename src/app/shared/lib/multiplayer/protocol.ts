@@ -18,7 +18,9 @@ export interface GridPos {
 // ─── intents (non-host → host) ───
 
 export type FloorIntent =
-    | { kind: 'move'; to: GridPos }
+    /** roomIndex: sender-computed room at `to` (0xFF corridor) — keeps the
+     *  shared peer roomIndex live so locked-room rotation can gate actors. */
+    | { kind: 'move'; to: GridPos; roomIndex?: number }
     | { kind: 'attack'; direction: string; moveName: string }
     | { kind: 'claimItem'; at: GridPos; itemKey: string }
     | { kind: 'enterRoom'; roomIndex: number }
@@ -41,7 +43,7 @@ export interface IntentEnvelope {
 // ─── events (host → everyone, ordered) ───
 
 export type FloorEventBody =
-    | { kind: 'peerMoved'; peerId: string; to: GridPos }
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number }
     | { kind: 'peerActed'; peerId: string; direction: string; moveName: string }
     | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
     | { kind: 'combatStarted'; roomIndex: number; order: string[] }

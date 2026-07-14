@@ -45,6 +45,8 @@ export class ParticleLoaderService {
 
     private manifest?: ParticleManifest;
     private loaded = new Set<string>();
+    /** Keys that 404'd — pay each missing asset once, never throw for it again. */
+    private missing = new Set<string>();
 
     preloadManifest(scene: Phaser.Scene): void {
         if (scene.cache.json.get('particle_manifest')) return;
@@ -139,6 +141,24 @@ export class ParticleLoaderService {
         });
     }
 
+    /**
+     * Load for a play call: a missing asset (CDN 404) must degrade to
+     * "no particle", never an unhandled rejection — a peer's attack replay
+     * or combat VFX is fire-and-forget and a throw would surface as a page
+     * error (and kill the caller's async chain).
+     */
+    private async ensureLoadedSafe(scene: Phaser.Scene, key: string): Promise<boolean> {
+        if (this.missing.has(key)) return false;
+        try {
+            await this.ensureLoaded(scene, key);
+            return true;
+        } catch (error) {
+            this.missing.add(key);
+            console.debug(`[Particle] unavailable, skipping "${key}"`, error);
+            return false;
+        }
+    }
+
     private createAnimations(scene: Phaser.Scene, p: ParticleSheet) {
         // One animation per row (direction), key: "particle:<key>:<dir>"
         for (let r = 0; r < p.rows; r++) {
@@ -169,6 +189,30 @@ export class ParticleLoaderService {
         return `particle:${key}:${dir}`;
     }
 
+    /**
+     * Direction-aware anim resolution: non-directional sheets (.None — one
+     * row) only register their own row direction, so asking for :up would
+     * make Phaser warn "Missing animation" and skip the particle entirely.
+     * Falls back to whatever row the sheet actually has.
+     */
+    private resolveAnim(scene: Phaser.Scene, key: string, dir: string): string {
+        const exact = this.animKey(key, dir);
+        if (scene.anims.exists(exact)) return exact;
+        const sheet = this.manifest?.particles.find(x => x.key === key);
+        for (const rowDir of sheet?.row_directions ?? []) {
+            const candidate = this.animKey(key, rowDir);
+            if (scene.anims.exists(candidate)) return candidate;
+        }
+        return this.animKey(key, 'down');
+    }
+
+    /** Inert instance for unavailable particles — callers never special-case. */
+    private noopInstance(scene: Phaser.Scene): ParticleInstance {
+        const sprite = scene.add.sprite(-10000, -10000, '__DEFAULT').setVisible(false);
+        sprite.destroy();
+        return { sprite, stop: () => undefined, whenComplete: Promise.resolve() };
+    }
+
     /** bare-bones spawn: loop until you stop it (returns controller) */
     async playLoopAt(
         scene: Phaser.Scene,
@@ -177,8 +221,8 @@ export class ParticleLoaderService {
         worldY: number,
         dir = 'down',
     ): Promise<ParticleInstance> {
-        await this.ensureLoaded(scene, key);
-        const anim = this.animKey(key, dir);
+        if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
+        const anim = this.resolveAnim(scene, key, dir);
         const sprite = scene.add
             .sprite(worldX, worldY, key)
             .setOrigin(0.5, 0.5)
@@ -207,8 +251,8 @@ export class ParticleLoaderService {
         worldY: number,
         dir = 'down',
     ): Promise<ParticleInstance> {
-        await this.ensureLoaded(scene, key);
-        const anim = this.animKey(key, dir);
+        if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
+        const anim = this.resolveAnim(scene, key, dir);
         const sprite = scene.add
             .sprite(worldX, worldY, key)
             .setOrigin(0.5, 0.5)
@@ -253,8 +297,8 @@ export class ParticleLoaderService {
         durationMs: number,
         dir = 'down',
     ): Promise<ParticleInstance> {
-        await this.ensureLoaded(scene, key);
-        const anim = this.animKey(key, dir);
+        if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
+        const anim = this.resolveAnim(scene, key, dir);
         const sprite = scene.add
             .sprite(worldX, worldY, key)
             .setOrigin(0.5, 0.5)
@@ -310,9 +354,9 @@ export class ParticleLoaderService {
             durationMs?: number;
         },
     ): Promise<ParticleInstance> {
-        await this.ensureLoaded(scene, key);
+        if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
         const dir = opts?.dir ?? 'down';
-        const anim = this.animKey(key, dir);
+        const anim = this.resolveAnim(scene, key, dir);
         const sprite = scene.add
             .sprite(fromX, fromY, key)
             .setOrigin(0.5, 0.5)
