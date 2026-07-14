@@ -22,6 +22,8 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { FloorSyncService } from '../party/floor-sync.service';
+import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -57,6 +59,8 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly floorSync = inject(FloorSyncService);
+    private readonly actionService = inject(DungeonActionService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -311,6 +315,45 @@ export class TestApiService {
                         anim: g.sprite.anims?.currentAnim?.key ?? null,
                     };
                 });
+            },
+
+            /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
+            isFloorHost: () => this.floorSync.isHosting(),
+
+            /**
+             * Use a move through the real menu action path (same
+             * DungeonActionService entry the ground menu submits to) —
+             * requires the player to be idle at the action prompt.
+             */
+            useMove: (moveName: string) => {
+                this.actionService.submitAction({ type: 'attack', moveName });
+            },
+
+            /** Remote dungeon ghosts (facing/anim/motion) — MP replay asserts. */
+            dungeonGhosts: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    ghostSprites?: Map<
+                        string,
+                        {
+                            sprite: {
+                                x: number;
+                                y: number;
+                                anims?: { currentAnim?: { key: string } | null };
+                            };
+                            direction: string;
+                            walking: boolean;
+                        }
+                    >;
+                };
+                if (!scene?.ghostSprites) return [];
+                return [...scene.ghostSprites.entries()].map(([peerId, g]) => ({
+                    peerId,
+                    x: g.sprite.x,
+                    y: g.sprite.y,
+                    direction: g.direction,
+                    walking: g.walking,
+                    anim: g.sprite.anims?.currentAnim?.key ?? null,
+                }));
             },
 
             /** Live enemy roster (id/pos/facing/hp) — MP replication asserts. */

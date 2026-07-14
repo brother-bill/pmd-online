@@ -412,10 +412,12 @@ export class DungeonScene extends BaseScene {
         if (!this.session.isActive() || !this.playerAdapter) return;
         if (action.type === 'attack') {
             // Unconditional (not just locked rooms): teammates replay the
-            // swing on our ghost, and the host ticks the world off it
+            // swing on our ghost, and the host ticks the world off it.
+            // Menu-picked moves carry no direction — use the live facing
+            // (the same one the local CombatResolver aims with).
             this.floorSync.submitIntent({
                 kind: 'attack',
-                direction: action.direction ?? 'down',
+                direction: action.direction ?? this.playerAdapter.direction,
                 moveName: action.moveName ?? 'Tackle',
             });
         } else if (action.type === 'throwItem' && action.itemKey) {
