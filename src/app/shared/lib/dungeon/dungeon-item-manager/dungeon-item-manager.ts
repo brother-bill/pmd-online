@@ -9,6 +9,8 @@ export interface PlacedItem {
     sprite: Phaser.GameObjects.Sprite;
     config: ItemConfig;
     count: number;
+    /** Stack-count label — owned by the item, destroyed with it. */
+    countText?: Phaser.GameObjects.Text;
 }
 
 export class DungeonItemManager {
@@ -121,6 +123,9 @@ export class DungeonItemManager {
         );
         countText.setOrigin(0.5);
         countText.setDepth(item.sprite.depth + 1);
+        // Track it on the item — an untracked label survived the pickup
+        // (sprite vanished, the number stayed floating on the tile)
+        item.countText = countText;
     }
 
     private addFloatAnimation(_sprite: Phaser.GameObjects.Sprite) {
@@ -139,12 +144,16 @@ export class DungeonItemManager {
         const item = this.items.get(key);
         if (item) {
             item.sprite.destroy();
+            item.countText?.destroy();
             this.items.delete(key);
         }
     }
 
     clear() {
-        this.items.forEach(item => item.sprite.destroy());
+        this.items.forEach(item => {
+            item.sprite.destroy();
+            item.countText?.destroy();
+        });
         this.items.clear();
     }
 

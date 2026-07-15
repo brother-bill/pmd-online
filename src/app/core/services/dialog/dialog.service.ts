@@ -55,6 +55,8 @@ export class DialogService {
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
     private readonly openCount = signal(0);
+    /** When the last dialog closed — back-to-back opens are continuations. */
+    private lastClosedAt = 0;
 
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0);
@@ -119,12 +121,19 @@ export class DialogService {
         config?: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet>,
         options?: PmdDialogOptions,
     ): DialogRef<T> {
+        // Cutscenes run one dialog PER BEAT (close → reopen with the next
+        // line): replaying the full pop-in made every sentence blink. An
+        // open that follows another dialog within the window — or stacks on
+        // one still open — is a CONTINUATION and gets a bare fade instead.
+        const continuation =
+            this.openRefs.length > 0 || Date.now() - this.lastClosedAt < 300;
         // Every game dialog pane zooms with the canvas via --ui-dialog-zoom
         // (see base-ui-overlay + .pmd-dialog-pane in styles.scss).
         const mergedConfig: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet> = {
             ...config,
             panelClass: [
                 ...(options?.scaled === false ? [] : ['pmd-dialog-pane']),
+                ...(continuation ? ['pmd-dialog-continuation'] : []),
                 ...(config?.panelClass ? [config.panelClass].flat() : []),
             ],
         };
@@ -135,6 +144,7 @@ export class DialogService {
             const index = this.openRefs.indexOf(ref as DialogRef<unknown>);
             if (index >= 0) this.openRefs.splice(index, 1);
             this.openCount.set(this.openRefs.length);
+            this.lastClosedAt = Date.now();
         });
         return ref;
     }

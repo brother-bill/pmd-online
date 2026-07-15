@@ -63,7 +63,14 @@ export interface EventMap {
     };
     [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
     [AppEvents.TURN_STARTED]: { turnNumber: number };
-    [AppEvents.ENTITY_DAMAGED]: { entityId: string; damage: number; remainingHp: number };
+    [AppEvents.ENTITY_DAMAGED]: {
+        entityId: string;
+        damage: number;
+        remainingHp: number;
+        /** Delay VISUAL feedback (damage number) this long — projectile
+         *  travel time, so numbers appear on impact, not on resolve. */
+        visualDelayMs?: number;
+    };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */

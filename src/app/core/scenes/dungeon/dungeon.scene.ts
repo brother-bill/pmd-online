@@ -245,7 +245,10 @@ export class DungeonScene extends BaseScene {
     /** Accepted missions targeting the active dungeon (doc 05). */
     private activeMissions: { doc: PmdMissionDoc; mission: Mission }[] = [];
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
-    private missionClientSprites = new Map<string, { destroy(): void }>();
+    private missionClientSprites = new Map<
+        string,
+        { destroy(): void; warpAway?(): void }
+    >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: { stats: EntityStats; moves: string[] };
 
@@ -1052,8 +1055,16 @@ export class DungeonScene extends BaseScene {
                     resume.belly,
                     resume.inventory.map(i => ({ itemKey: i.itemKey, count: i.count })),
                     resume.turnCount ?? 0,
+                    resume.money ?? 0,
                 );
                 this.pendingVitalsRestore = resume.party ?? null;
+                // The rebuilt floor rolled its items from the seed again —
+                // re-mark what this run already looted so nothing respawns
+                if (resume.lootedTiles?.length) {
+                    this.dungeonState.markLooted(resume.lootedTiles);
+                    this.itemManager?.clear();
+                    this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+                }
                 this.dungeonTurnStore.addMessage(
                     `Resumed the expedition on B${resume.floor}F.`,
                 );
@@ -1608,13 +1619,28 @@ export class DungeonScene extends BaseScene {
      * head, drifts upward and fades out over ~1s — the chat log keeps the
      * exact record, this is the at-a-glance read.
      */
-    private showDamageNumber(entityId: string, damage: number): void {
+    /** Damage numbers stacked per entity: multi-hits step up, never overlap. */
+    private readonly activeDamageLabels = new Map<string, number>();
+
+    private showDamageNumber(entityId: string, damage: number, visualDelayMs = 0): void {
         if (damage <= 0 || !this.turnEngine) return;
+        if (visualDelayMs > 0) {
+            // Projectile travel time (impactDelayMs): the number appears on
+            // impact, not when the calc resolved at the attacker's hitFrame
+            this.time.delayedCall(visualDelayMs, () =>
+                this.showDamageNumber(entityId, damage, 0),
+            );
+            return;
+        }
         const entity = this.turnEngine.getEntitiesById(entityId);
         if (!entity) return;
         const tile = DungeonConfig.TILE.TILE_SIZE;
-        const x = (entity.position.x + 0.5) * tile + Phaser.Math.Between(-3, 3);
-        const y = entity.position.y * tile - 2;
+        // Stack concurrent numbers upward — overlapping copies at random
+        // offsets read as blurry duplicates
+        const stacked = this.activeDamageLabels.get(entityId) ?? 0;
+        this.activeDamageLabels.set(entityId, stacked + 1);
+        const x = (entity.position.x + 0.5) * tile;
+        const y = entity.position.y * tile - 2 - stacked * 8;
         // Red when our side is hurt, white for enemies taking hits
         const friendly = entity.isPlayer || entity.isAlly;
         const label = addCrispText(this, x, y, `-${damage}`, {
@@ -1625,13 +1651,25 @@ export class DungeonScene extends BaseScene {
         })
             .setOrigin(0.5, 1)
             .setDepth(10_001);
+        // NEAREST + whole-pixel float: LINEAR filtering while tweening
+        // sub-pixel positions under the zoomed camera smeared the glyphs
+        label.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        const float = { progress: 0 };
         this.tweens.add({
-            targets: label,
-            y: y - 14,
-            alpha: { from: 1, to: 0 },
+            targets: float,
+            progress: 1,
             duration: 1000,
             ease: 'Cubic.Out',
-            onComplete: () => label.destroy(),
+            onUpdate: () => {
+                label.y = Math.round(y - 14 * float.progress);
+                label.setAlpha(1 - float.progress);
+            },
+            onComplete: () => {
+                label.destroy();
+                const left = (this.activeDamageLabels.get(entityId) ?? 1) - 1;
+                if (left <= 0) this.activeDamageLabels.delete(entityId);
+                else this.activeDamageLabels.set(entityId, left);
+            },
         });
     }
 
@@ -2016,16 +2054,26 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
+            // Run-locked money settles with the run: credited on a live
+            // exit, LOST with the collapse (it was carried), frozen runs
+            // keep it in the quicksave for the rescue
+            const runMoney = this.dungeonTurnStore.runMoney();
+            if (!runFrozen && runMoney > 0) {
+                if (endReason === 'defeat') {
+                    results.moneyLost += runMoney;
+                } else {
+                    results.moneyEarned += runMoney;
+                    void this.saveService.earnMoney(runMoney);
+                }
+            }
             if (runFrozen) {
                 // Awaiting rescue: loot stays in the frozen run, not the bag
             } else {
-                // MERGE (not replace): the home bag may hold items bought or
-                // banked while this team was out — and other parked runs
-                // carry their own items separately
+                // Run loot banks STRAIGHT to storage (2026-07-15): the
+                // rank-capped bag can't absorb a whole haul, and run items
+                // are locked to the run — the home bag never held copies
                 for (const entry of inventory) {
-                    await this.saveService.addToBag(entry.itemId, entry.qty, {
-                        enforceCap: false,
-                    });
+                    await this.saveService.bankToStorage(entry.itemId, entry.qty);
                 }
                 results.lootBanked = inventory;
                 // Only THIS activity's parked run — others stay on the board
@@ -2049,7 +2097,7 @@ export class DungeonScene extends BaseScene {
         // AI, status and weather ticks are host-side), so report it all for
         // the host to apply to the authoritative copy.
         EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
-            this.showDamageNumber(data.entityId, data.damage);
+            this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
             if (
                 this.session.isActive() &&
                 !this.floorSync.isHosting() &&
@@ -2080,15 +2128,19 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.addMessage('The outlaw was defeated! Mission complete!');
             void this.saveService.updateMissionProgress(missionId, { defeated: true });
             void this.saveService.setMissionStatus(missionId, 'completed');
+            this.markMissionObjectiveDone(missionId);
         });
 
         EventBus.on(AppEvents.MISSION_CLIENT_REACHED, data => {
             if (!data.satisfied) return;
-            this.missionClientSprites.get(data.missionId)?.destroy();
+            const clientSprite = this.missionClientSprites.get(data.missionId);
+            if (clientSprite?.warpAway) clientSprite.warpAway();
+            else clientSprite?.destroy();
             this.missionClientSprites.delete(data.missionId);
             this.dungeonTurnStore.addMessage('Mission complete! Claim your reward at the bulletin board.');
             void this.saveService.updateMissionProgress(data.missionId, { reached: true });
             void this.saveService.setMissionStatus(data.missionId, 'completed');
+            this.markMissionObjectiveDone(data.missionId);
             // Player-rescue (doc 05 §4): tell the server the fallen team is saved
             const rescueJobId = rescueJobIdFrom(data.missionId);
             if (rescueJobId !== null) {
@@ -2836,6 +2888,11 @@ export class DungeonScene extends BaseScene {
             turnCount: this.dungeonTurnStore.turnNumber(),
             status: 'active',
             rescueJobId: null,
+            // Resume rebuilds this floor from the seed — without the looted
+            // ledger, every park/resume respawned the items already taken
+            lootedTiles: this.dungeonState.getLootedTiles(),
+            // Mid-run money stays run-locked while parked (no bank runs)
+            money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
         });
     }
@@ -2949,7 +3006,10 @@ export class DungeonScene extends BaseScene {
     private async loadActiveMissions(): Promise<void> {
         const def = this.run.dungeon();
         this.activeMissions = [];
-        if (!def) return;
+        if (!def) {
+            this.publishMissionObjectives();
+            return;
+        }
         const docs = await this.saveService.getMissions();
         for (const doc of docs) {
             if (doc.status !== 'accepted') continue;
@@ -2957,6 +3017,44 @@ export class DungeonScene extends BaseScene {
             if (mission.dungeonId === def.id) {
                 this.activeMissions.push({ doc, mission });
             }
+        }
+        this.publishMissionObjectives();
+    }
+
+    /** HUD job tracker (doc 05): this run's objectives, human-readable. */
+    private publishMissionObjectives(): void {
+        this.dungeonTurnStore.setMissionObjectives(
+            this.activeMissions.map(({ doc, mission }) => ({
+                label: this.missionObjectiveLabel(mission),
+                done: doc.status !== 'accepted',
+            })),
+        );
+    }
+
+    /** A completion landed mid-run — tick the tracker line off. */
+    private markMissionObjectiveDone(missionId: string): void {
+        const entry = this.activeMissions.find(({ doc }) => doc.id === missionId);
+        if (entry) entry.doc = { ...entry.doc, status: 'completed' };
+        this.publishMissionObjectives();
+    }
+
+    private missionObjectiveLabel(m: Mission): string {
+        const floor = `B${m.targetFloor}F`;
+        const itemName = (key?: string) =>
+            (key && ITEM_CONFIGS[key]?.name) || key || 'the item';
+        switch (m.type) {
+            case 'rescue':
+                return `Rescue ${m.target ?? m.client} — ${floor}`;
+            case 'defeat-outlaw':
+                return `Defeat outlaw ${m.target} — ${floor}`;
+            case 'deliver-item':
+                return `Deliver ${itemName(m.target)} to ${m.client} — ${floor}`;
+            case 'find-item':
+                return `Find ${itemName(m.target)} — ${floor} (keep it to the exit)`;
+            case 'escort':
+                return `Escort ${m.client} to ${floor}`;
+            default:
+                return `${m.type} — ${floor}`;
         }
     }
 
@@ -3049,6 +3147,19 @@ export class DungeonScene extends BaseScene {
                         sprites.sprite.destroy();
                         sprites.shadow.destroy();
                     },
+                    // Rescue badge warp-out: rise + shrink + fade, then gone
+                    warpAway: () => {
+                        sprites.shadow.destroy();
+                        this.tweens.add({
+                            targets: sprites.sprite,
+                            y: sprites.sprite.y - DungeonConfig.TILE.TILE_SIZE,
+                            scale: 0,
+                            alpha: 0,
+                            duration: 450,
+                            ease: 'Cubic.easeIn',
+                            onComplete: () => sprites.sprite.destroy(),
+                        });
+                    },
                 });
             }
         } catch {
@@ -3085,6 +3196,7 @@ export class DungeonScene extends BaseScene {
                     );
                     void this.saveService.updateMissionProgress(mission.id, { escorted: true });
                     void this.saveService.setMissionStatus(mission.id, 'completed');
+                    this.markMissionObjectiveDone(mission.id);
                     this.allyCarry.delete(escortId);
                 }
                 continue;
@@ -3655,7 +3767,9 @@ export class DungeonScene extends BaseScene {
             },
             spawnLoneBoss: pos => this.spawnCutsceneActor(def.boss.species, pos),
             placeGoldenChest: pos => this.placeGoldenChest(pos),
-            awardMoney: amount => void this.saveService.earnMoney(amount),
+            // Chest money is run-locked (doc 03): profile-credited only on
+            // a successful exit — parking mid-run can't bank it early
+            awardMoney: amount => this.dungeonTurnStore.earnRunMoney(amount),
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,

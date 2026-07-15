@@ -133,6 +133,10 @@ export interface PmdRunState {
     /** 'pit' runs resume from pitParty copies, not the roster. */
     mode?: 'story' | 'pit';
     pitParty?: PmdPitPartyMember[];
+    /** Looted "x,y" tiles on the current floor — resume must not respawn them. */
+    lootedTiles?: string[];
+    /** Money found during the run — run-locked (collapse loses it). */
+    money?: number;
     updatedAt: string;
 }
 
@@ -230,8 +234,13 @@ export class DatabaseService {
                 pmdRunState: {
                     schema: pmdRunStateSchema,
                     // v1 added optional party vitals + turnCount;
-                    // v2 added optional mode + pitParty (multi-run parking)
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+                    // v2 added optional mode + pitParty (multi-run parking);
+                    // v3 added optional lootedTiles (no floor-loot respawn)
+                    migrationStrategies: {
+                        1: (d: unknown) => d,
+                        2: (d: unknown) => d,
+                        3: (d: unknown) => d,
+                    },
                 },
             });
 

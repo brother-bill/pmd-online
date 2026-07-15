@@ -41,7 +41,7 @@ import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import type { WeatherType } from './dungeon-turn.store';
-import { CombatResolver } from './combat-resolver';
+import { CombatResolver, resultImpactDelayMs } from './combat-resolver';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
@@ -1361,6 +1361,11 @@ export class TurnEngine implements TurnEngineContext {
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean {
         if (!this.isWalkableFor(entity, pos)) return false;
 
+        // Mission clients are solid (2026-07-15): characters never share a
+        // tile, so rescues trigger from an ADJACENT tile instead of by
+        // walking over the client (tile-interaction-handler)
+        if (this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient) return false;
+
         // Check if another entity occupies the tile
         const occupant = this.entityGrid.getAt(pos);
         if (occupant && occupant.id !== entity.id) return false;
@@ -1990,35 +1995,29 @@ export class TurnEngine implements TurnEngineContext {
             let effectiveness = 1;
             if (landed.messages.some(m => m.includes('super effective'))) effectiveness = 1.4;
             else if (landed.messages.some(m => m.includes('not very effective'))) effectiveness = 0.7;
-            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness });
+            // Projectiles: the impact cue waits for the projectile
+            const delayMs = resultImpactDelayMs(landed);
+            const emitHit = () =>
+                EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness });
+            if (delayMs > 0) setTimeout(emitHit, delayMs);
+            else emitHit();
         } else if (results.some(r => !r.hit && r.targetPosition)) {
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'miss' });
         }
     }
 
     private async playDamageFlashes(results: CombatResult[]): Promise<void> {
-        const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
-        const PROJECTILE_SPEED = 220; // px/sec — matches particle-loader playTo speed
-
         const flashPromises: Promise<void>[] = [];
         for (const result of results) {
             if (!result.hit || result.damage <= 0 || !result.targetId) continue;
             const target = this.getEntitiesById(result.targetId);
             if (!target?.playDamageFlash) continue;
 
-            // Melee/special/status: flash immediately (we're already at hitFrame)
-            // Projectile: delay by actual travel time so flash syncs with particle arrival
-            let delayMs = 0;
-            if (
-                result.animationType === 'projectile' &&
-                result.attackerPosition &&
-                result.targetPosition
-            ) {
-                const dx = (result.targetPosition.x - result.attackerPosition.x) * TILE_SIZE;
-                const dy = (result.targetPosition.y - result.attackerPosition.y) * TILE_SIZE;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-                delayMs = (dist / PROJECTILE_SPEED) * 1000;
-            }
+            // Melee/special/status: flash immediately (we're already at
+            // hitFrame). Projectile: wait out the travel time so the flash
+            // lands with the particle (shared impactDelayMs — the same
+            // clock delays damage numbers and the hit sfx).
+            const delayMs = resultImpactDelayMs(result);
 
             const entity = target;
             flashPromises.push(

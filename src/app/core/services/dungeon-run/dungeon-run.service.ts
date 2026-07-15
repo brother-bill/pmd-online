@@ -30,6 +30,10 @@ export interface RunResume {
     /** Party vitals at the quicksave (doc 09 §1 runState). */
     party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
     turnCount?: number;
+    /** Looted "x,y" tiles on the saved floor — no respawn on resume. */
+    lootedTiles?: string[];
+    /** Run-locked money found before the park. */
+    money?: number;
     /** Pit resumes rebuild the level-5 copies from this, not the roster. */
     pitParty?: {
         rosterId: string;
