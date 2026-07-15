@@ -228,6 +228,13 @@ export class DungeonScene extends BaseScene {
         ready: Set<string>;
         timer?: ReturnType<typeof setTimeout>;
     } | null = null;
+    /**
+     * True while WE personally stand on the stairs waiting for the party
+     * (doc 10 §5, 2026-07-15). We're done with the floor: off the combat
+     * grid (untargetable), auto-waiting rounds — enemies can't chip us for
+     * the whole 30s window anymore.
+     */
+    private waitingAtStairs = false;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
 
@@ -483,6 +490,9 @@ export class DungeonScene extends BaseScene {
      */
     private reconcileSelfPosition(): void {
         if (!this.floorSync.isSyncing() || !this.playerAdapter) return;
+        // Off the grid while waiting on the stairs — nothing to reconcile,
+        // and a warp/moveEntity would fight the intentional removal
+        if (this.waitingAtStairs) return;
         if (this.player?.isMidStep) {
             this.selfDriftStrikes = 0;
             return;
@@ -624,11 +634,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
 
-        // Round lockstep (doc 10 §3): a downed player can't act — auto-pass
-        // so the party's rounds don't stall on us while we await a revive
+        // Round lockstep (doc 10 §3): a player who can't act this floor —
+        // downed awaiting revive, or waiting on the stairs — auto-passes so
+        // the party's rounds never stall on them
         if (
             this.playerAdapter &&
-            this.playerAdapter.stats.hp <= 0 &&
+            (this.playerAdapter.stats.hp <= 0 || this.waitingAtStairs) &&
             this.floorSync.myTurn()
         ) {
             this.floorSync.submitIntent({ kind: 'wait' });
@@ -666,18 +677,15 @@ export class DungeonScene extends BaseScene {
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
     private handleCoopRevive(byPeerId: string): void {
         const adapter = this.playerAdapter;
-        if (!adapter || adapter.stats.hp > 0) return;
-        if (this.dungeonTurnStore.endReason() !== 'defeat') return;
+        if (!adapter || adapter.stats.hp > 0 || !this.turnEngine) return;
 
-        adapter.stats.hp = Math.max(1, Math.floor(adapter.stats.maxHp / 2));
-        this.turnEngine?.statusEngine.clearAll(adapter);
-        this.dungeonTurnStore.resumeDungeon();
+        // Spectator-down model (doc 10 §5): the engine kept running while
+        // we were down — the revive just stands us back up mid-loop
+        this.turnEngine.reviveDownedPlayer(Math.floor(adapter.stats.maxHp / 2));
         const rescuer = this.session.peers().find(p => p.peerId === byPeerId);
         this.dungeonTurnStore.addMessage(
             `${rescuer?.name ?? 'A teammate'} revived you! Back on your feet!`,
         );
-        // Restart the halted turn loop
-        void this.turnEngine?.run();
     }
 
     private roomIndexAt(pos: GridPosition): number {
@@ -713,6 +721,9 @@ export class DungeonScene extends BaseScene {
                 const hidden = this.bossIntroActive || peer.inCutscene === 1;
                 existing.sprite.setVisible(!hidden);
                 existing.shadow.setVisible(!hidden);
+                // Downed teammates read as knocked out; stairs-waiters read
+                // as "parked" (both dimmed from the active 0.55)
+                existing.sprite.setAlpha(peer.hp <= 0 ? 0.25 : peer.atStairs === 1 ? 0.4 : 0.55);
                 this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
                 continue;
             }
@@ -739,19 +750,23 @@ export class DungeonScene extends BaseScene {
      * reviver can step onto their tile.
      */
     private reconcilePeerMirrors(
-        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number; st?: string; stg?: string }[],
+        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number; st?: string; stg?: string; atStairs?: number }[],
         present: Set<string>,
     ): void {
         if (!this.entityGrid) return;
+        // A peer is off the combat grid when downed OR waiting on the stairs
+        // (done with the floor) — enemies ignore them either way
+        const outOfPlay = (p?: { hp: number; atStairs?: number }) =>
+            !!p && (p.hp <= 0 || p.atStairs === 1);
         for (const [peerId, mirror] of this.peerMirrors) {
             const peer = onFloor.find(p => p.peerId === peerId);
-            if (!present.has(peerId) || (peer && peer.hp <= 0)) {
+            if (!present.has(peerId) || outOfPlay(peer)) {
                 this.entityGrid.remove(mirror);
                 this.peerMirrors.delete(peerId);
             }
         }
         for (const peer of onFloor) {
-            if (peer.hp <= 0) continue;
+            if (outOfPlay(peer)) continue;
             const to = { x: peer.x, y: peer.y };
             let mirror = this.peerMirrors.get(peer.peerId);
             if (
@@ -1039,7 +1054,9 @@ export class DungeonScene extends BaseScene {
         // the player must not walk or attack underneath it.
         // Ground menu OR any open DOM dialog owns input (doc 10 input worlds)
         this.player.isUiCaptured = () =>
-            this.dungeonTurnStore.groundMenuOpen() || this.dialogService.hasOpenDialogs();
+            this.dungeonTurnStore.groundMenuOpen() ||
+            this.dungeonTurnStore.moveWheelOpen() ||
+            this.dialogService.hasOpenDialogs();
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -1441,6 +1458,15 @@ export class DungeonScene extends BaseScene {
             // the roles live.
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
+            // Down-not-out (doc 10 §5): while any teammate still stands in
+            // the dungeon, our faint spectates instead of collapsing
+            this.turnEngine.mpSpectatorDown = () =>
+                this.session.isActive() &&
+                this.session
+                    .peers()
+                    .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
+            // Waiting on the stairs = done with the floor: idle safely aside
+            this.turnEngine.mpFloorDone = () => this.waitingAtStairs;
             this.turnEngine.onEnemyActed = (enemy, action, hits) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
@@ -1515,6 +1541,11 @@ export class DungeonScene extends BaseScene {
                     () => void this.resolveStairsVote(),
                     STAIRS_VOTE_MS,
                 );
+                // A downed spectator can't walk to the stairs — count them
+                // ready at once so they never anchor the 30s wait
+                if (this.playerAdapter && this.playerAdapter.stats.hp <= 0) {
+                    this.session.signalStairsReady(floor);
+                }
             };
             this.session.onStairsReady = (payload, fromPeerId) => {
                 if (this.stairsVote && payload.floor === this.stairsVote.floor) {
@@ -1524,6 +1555,7 @@ export class DungeonScene extends BaseScene {
             this.lastReportedPos = { x: -1, y: -1 };
             this.selfDriftStrikes = 0;
             this.lastMoveCommitAt = Date.now(); // floor build = quiet-window reset
+            this.waitingAtStairs = false; // fresh floor = live combatant again
             this.revivesSent.clear();
             this.fallenHinted.clear();
         }
@@ -1542,6 +1574,15 @@ export class DungeonScene extends BaseScene {
 
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
+
+        // MP spectator revive (doc 10 §5): the team reaching a new floor
+        // brings its fallen back at 1 HP
+        if (this.session.isActive() && this.playerAdapter.stats.hp <= 0) {
+            this.turnEngine.reviveDownedPlayer(1);
+            this.dungeonTurnStore.addMessage(
+                'You came to on the new floor — 1 HP, tread carefully!',
+            );
+        }
 
         // Fire-and-forget: the turn loop runs until dungeon ends
         this.turnEngine.run();
@@ -1749,6 +1790,9 @@ export class DungeonScene extends BaseScene {
         const floor = this.dungeonTurnStore.floorNumber();
         if (this.session.peersOnFloor(floor).length === 0) return false;
 
+        // We stepped onto the stairs — we're committed to leaving this floor
+        this.enterStairsWait();
+
         if (this.stairsVote) {
             this.markStairsReady(this.session.selfId);
             this.session.signalStairsReady(floor);
@@ -1756,12 +1800,30 @@ export class DungeonScene extends BaseScene {
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
         this.session.proposeStairsVote(floor);
-        this.dungeonTurnStore.addMessage('Waiting for your party to gather… (30s)');
+        this.dungeonTurnStore.addMessage(
+            'You wait on the stairs for your party — safe from harm. (30s)',
+        );
         this.stairsVote.timer = setTimeout(
             () => void this.resolveStairsVote(),
             STAIRS_VOTE_MS,
         );
         return true;
+    }
+
+    /**
+     * Commit to the floor exit (doc 10 §5): drop off the combat grid so
+     * enemies can't target us while we wait, broadcast the stairs flag so
+     * teammates drop our mirror too, and auto-wait rounds (the engine
+     * idles us via mpFloorDone). The floor rebuild on advance re-adds a
+     * fresh adapter, so there's nothing to undo.
+     */
+    private enterStairsWait(): void {
+        if (this.waitingAtStairs) return;
+        this.waitingAtStairs = true;
+        if (this.playerAdapter && this.entityGrid) {
+            this.entityGrid.remove(this.playerAdapter);
+        }
+        this.session.updateLocalStatus({ atStairs: 1 });
     }
 
     private markStairsReady(peerId: string): void {
@@ -1783,6 +1845,10 @@ export class DungeonScene extends BaseScene {
         if (!vote) return;
         if (vote.timer) clearTimeout(vote.timer);
         this.stairsVote = null;
+        // Reset before the rebuild so the fresh floor's presence isn't
+        // still flagged atStairs (the new adapter is a live combatant)
+        this.waitingAtStairs = false;
+        this.session.updateLocalStatus({ atStairs: 0 });
         this.dungeonTurnStore.addMessage('Onward! The party moves to the next floor.');
         await this.performFloorAdvance();
     }
@@ -1790,6 +1856,12 @@ export class DungeonScene extends BaseScene {
     private clearStairsVote(): void {
         if (this.stairsVote?.timer) clearTimeout(this.stairsVote.timer);
         this.stairsVote = null;
+        if (this.waitingAtStairs) {
+            this.waitingAtStairs = false;
+            // Presence resets on the next floor build's status push; clear
+            // the flag now so a resumed-but-not-advanced state reads right
+            if (this.session.isActive()) this.session.updateLocalStatus({ atStairs: 0 });
+        }
     }
 
     private cleanupTurnSystem(): void {

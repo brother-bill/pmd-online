@@ -34,7 +34,9 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
         <aside class="sidebar" aria-label="Party members">
             @if (floorSync.isSyncing()) {
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
-                @if (!anyEngaged()) {
+                @if (selfDown()) {
+                💀 Down — a Reviver Seed or the next floor revives you
+                } @else if (!anyEngaged()) {
                 🚶 exploring — move freely
                 } @else {
                 <span class="round-no">Round {{ floorSync.round() + 1 }}</span>
@@ -79,11 +81,9 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
                 pointer-events: none;
             }
 
+            /* Flows inside the HUD's right rail (dungeon-hud-overlay) so the
+               job tracker stacks naturally beneath it */
             .sidebar {
-                position: absolute;
-                top: 16px;
-                right: 16px;
-                width: 170px;
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
@@ -171,6 +171,11 @@ export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
+
+    /** Downed spectator (doc 10 §5) — the banner explains the way back. */
+    protected readonly selfDown = computed(
+        () => (this.store.playerEntity()?.stats.hp ?? 1) <= 0,
+    );
 
     /** Solo combat read: any living enemy within combat range of the player. */
     protected readonly soloInCombat = computed(() => {

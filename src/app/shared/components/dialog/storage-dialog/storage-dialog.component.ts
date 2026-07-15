@@ -148,10 +148,13 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 min-height: 0;
             }
 
-            /* Bag stays a compact strip (~4 rows); the vault gets the rest of the panel. */
+            /* Bag stays a compact strip (~4 rows); the vault gets the rest
+               of the panel — but never squeezes the bag below two rows
+               (a full vault used to crush an empty bag to a sliver). */
             .rows.bag {
                 flex: 0 1 auto;
                 max-height: 128px;
+                min-height: 64px;
             }
 
             .rows.vault {

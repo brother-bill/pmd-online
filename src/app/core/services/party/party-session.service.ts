@@ -31,6 +31,9 @@ export interface PeerPresence {
     mv?: number;
     /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
     inCutscene?: number;
+    /** 1 while the peer is standing on the stairs waiting for the party —
+     *  they're done with the floor, so mirrors drop off the combat grid. */
+    atStairs?: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
     level?: number;
     /** Active status conditions, comma-joined StatusType names ('' = none).
@@ -59,6 +62,8 @@ interface PresencePayload {
     /** 1 while the peer is actively walking — drives the ghost walk anim. */
     mv: number;
     inCutscene: number;
+    /** 1 while the peer waits on the stairs (done with the floor). */
+    atStairs: number;
     /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
     level: number;
     /** Active statuses (comma-joined StatusType names, '' = none). */
@@ -112,6 +117,7 @@ export class PartySessionService {
         dir: 'down',
         mv: 0,
         inCutscene: 0,
+        atStairs: 0,
         level: 1,
         st: '',
         stg: '',
@@ -285,6 +291,7 @@ export class PartySessionService {
                 | 'dir'
                 | 'mv'
                 | 'inCutscene'
+                | 'atStairs'
                 | 'level'
                 | 'st'
                 | 'stg'

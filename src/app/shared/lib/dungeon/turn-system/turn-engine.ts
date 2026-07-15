@@ -140,6 +140,20 @@ export class TurnEngine implements TurnEngineContext {
     /** MP: the local session peer id — maps replicated hits to "my player". */
     localPeerId?: () => string;
     /**
+     * MP spectator-down (doc 10 §5): true while at least one teammate is
+     * still standing — our faint DOWNS us (hp 0, engine keeps running, we
+     * idle and watch) instead of collapsing the run. Revival: a teammate's
+     * Reviver Seed, or the team advancing a floor (1 HP).
+     */
+    mpSpectatorDown?: () => boolean;
+    /**
+     * MP floor-done (doc 10 §5): true when the local player can't act this
+     * floor for a reason OTHER than fainting — currently, waiting on the
+     * stairs for the party. The player-phase idles (auto-wait) so the run
+     * keeps ticking for teammates while we stand safely aside.
+     */
+    mpFloorDone?: () => boolean;
+    /**
      * MP: our move put status/stat-stage effects on an ENEMY — report them
      * so every other copy (the host's above all) applies the same effects.
      * Stat stages feed damage calc; an unsynced Screech splits damage math.
@@ -335,6 +349,13 @@ export class TurnEngine implements TurnEngineContext {
                     this.pendingSpeedAction,
                 );
                 this.pendingSpeedAction = null;
+            } else if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) {
+                // MP spectator-down / stairs-wait (doc 10 §5): idle and watch
+                // the world — the round auto-wait (scene presence tick) keeps
+                // the party unblocked; a revive or the floor advance restores
+                // real prompts
+                playerAction = { type: 'wait' };
+                await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (this.externalTurnGate && !this.externalTurnGate()) {
                 // MP round lockstep: allowance spent — wait for roundAdvanced
                 await this.delayMs(250);
@@ -764,8 +785,9 @@ export class TurnEngine implements TurnEngineContext {
             this.lastBellyWarning = BELLY_WARNING_THRESHOLD_HIGH;
         }
 
-        // Starvation damage at 0 belly
-        if (belly <= 0) {
+        // Starvation damage at 0 belly (spectator-downed players are spared
+        // the repeat faint-loop — they're already at 0)
+        if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
             this.playerAdapter.stats.hp -= 1;
             this.addMessage("You're starving! You lost 1 HP.");
             EventBus.emit(AppEvents.BELLY_EMPTY, {} as Record<string, never>);
@@ -775,8 +797,13 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        // Tick status conditions on every entity (DoT, duration expiry)
-        const playerTick = this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m));
+        // Tick status conditions on every entity (DoT, duration expiry).
+        // A downed spectator has no statuses (cleared on the faint) and
+        // must not re-faint off a stale tick.
+        const playerTick =
+            this.playerAdapter.stats.hp > 0
+                ? this.statusEngine.tick(this.playerAdapter, m => this.addMessage(m))
+                : { damage: 0 };
         if (playerTick.damage > 0) {
             this.playerAdapter.stats.hp -= playerTick.damage;
 
@@ -921,8 +948,12 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('player');
             const movementPromises: Promise<void>[] = [];
 
-            // Player speed sub-round (movement only)
-            if (playerSpeed >= threshold && !this.pendingSpeedAction) {
+            // Player speed sub-round (movement only; skipped while downed)
+            if (
+                playerSpeed >= threshold &&
+                !this.pendingSpeedAction &&
+                this.playerAdapter.stats.hp > 0
+            ) {
                 const action = await this.playerAdapter.waitForAction(this, true);
 
                 if (action.type === 'move' && action.targetPosition) {
@@ -1701,6 +1732,30 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /**
+     * MP spectator revive (doc 10 §5): a teammate's Reviver Seed (or the
+     * team advancing a floor) stands the downed player back up. Re-adds
+     * them to the grid — the enemy-attack faint path removed them.
+     */
+    reviveDownedPlayer(hp: number): void {
+        const adapter = this.playerAdapter;
+        adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
+        this.statusEngine.clearAll(adapter);
+        const occupant = this.entityGrid.getAt(adapter.position);
+        if (!occupant) {
+            this.entityGrid.add(adapter);
+        } else if (occupant !== adapter) {
+            // Something claimed our tile while we were down — stand up on
+            // a free tile instead of inside another body
+            const pos = this.findRandomWalkableTile(adapter);
+            if (pos) {
+                adapter.warpTo(pos);
+                this.entityGrid.add(adapter);
+            }
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
     /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint. */
     tryReviverIntercept(target: DungeonEntity): boolean {
         if (!target.isPlayer && !target.isAlly) return false;
@@ -2120,9 +2175,26 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async handlePlayerDown(): Promise<boolean> {
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
-        const successor = this.entityGrid.getAllAllies().find(a => a.stats.hp > 0);
+        // Successors are LOCAL allies only. Remote-peer mirrors are isAlly
+        // (so enemies can target them) but they're another player's body —
+        // "promoting" one turned the fainted player into the mirror's
+        // pokemonId '0000' Substitute (the infamous MP death-morph bug).
+        const successor = this.entityGrid
+            .getAllAllies()
+            .find(a => a.stats.hp > 0 && !a.isRemotePeer);
         if (!successor) {
             this.playerAdapter.stats.hp = 0;
+            if (this.mpSpectatorDown?.()) {
+                // Teammates still standing: we go DOWN, not out. The engine
+                // keeps running (the player-phase idles while hp is 0) so
+                // the world stays watchable until a revive.
+                this.statusEngine.clearAll(this.playerAdapter);
+                this.addMessage(
+                    'You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.',
+                );
+                this.store.syncEntities(this.snapshotEntities());
+                return true;
+            }
             this.addMessage('You fainted! Your team collapsed...');
             this.store.setEndReason('defeat');
             this.stop();

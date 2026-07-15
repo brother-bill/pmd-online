@@ -3,6 +3,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { DungeonMessageLogComponent } from './dungeon-message-log.component';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
+import { DungeonMoveWheelComponent } from './dungeon-move-wheel.component';
 import { DungeonMinimapComponent } from './dungeon-minimap.component';
 import { DungeonResultOverlayComponent } from './dungeon-result-overlay.component';
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
@@ -21,6 +22,7 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         DungeonDamageTraceComponent,
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
+        DungeonMoveWheelComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -31,9 +33,14 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         </div>
         <app-dungeon-message-log />
         <app-dungeon-ground-menu />
+        <app-dungeon-move-wheel />
         <app-dungeon-damage-trace />
-        <app-party-sidebar />
-        <app-dungeon-mission-tracker />
+        <!-- Right rail: round/roam banner + party, then the job tracker
+             stacks BELOW them (it used to sit top-left over the status bar) -->
+        <div class="right-rail">
+            <app-party-sidebar />
+            <app-dungeon-mission-tracker />
+        </div>
         } @if (!store.dungeonActive() && store.endReason()) {
         <app-dungeon-result-overlay />
         }
@@ -57,6 +64,16 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
                 display: flex;
                 align-items: flex-start;
                 gap: 8px;
+            }
+
+            .right-rail {
+                position: absolute;
+                top: 16px;
+                right: 16px;
+                width: 170px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
             }
         `,
     ],
