@@ -362,9 +362,17 @@ export class BulletinBoardDialogComponent {
         );
     }
 
+    /** One shared notice for every job type blocked by a parked expedition. */
+    private static readonly EXPEDITION_NOTICE =
+        'You have a pending expedition — finish or abandon it before taking new jobs.';
+
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
-        // Check capacity BEFORE locking the job for everyone else
+        // Check capacity/expedition BEFORE locking the job for everyone else
+        if ((await this.db.listRunStates()).length > 0) {
+            this.notice.set(BulletinBoardDialogComponent.EXPEDITION_NOTICE);
+            return;
+        }
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
         if (active.length >= 8) {
             this.notice.set('You already carry 8 missions — finish or abandon one first.');
@@ -377,8 +385,12 @@ export class BulletinBoardDialogComponent {
             return;
         }
         const result = await this.save.acceptMission(rescueJobToMission(claimed));
-        if (result === 'full') {
-            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+        if (result === 'full' || result === 'expedition') {
+            this.notice.set(
+                result === 'expedition'
+                    ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
+                    : 'You already carry 8 missions — finish or abandon one first.',
+            );
             return;
         }
         this.notice.set(
@@ -394,6 +406,10 @@ export class BulletinBoardDialogComponent {
     /** Accept a story quest: intro dialogue, then the shared mission runtime. */
     protected async acceptStory(quest: StoryQuestDef): Promise<void> {
         const result = await this.save.acceptMission(storyQuestToMission(quest));
+        if (result === 'expedition') {
+            this.notice.set(BulletinBoardDialogComponent.EXPEDITION_NOTICE);
+            return;
+        }
         if (result === 'full') {
             this.notice.set('You already carry 8 missions — finish or abandon one first.');
             return;
@@ -410,9 +426,11 @@ export class BulletinBoardDialogComponent {
         this.notice.set(
             result === 'accepted'
                 ? 'Mission accepted! Objectives appear on the target floor.'
-                : result === 'full'
-                  ? 'You already carry 8 missions — finish or abandon one first.'
-                  : 'Already accepted.',
+                : result === 'expedition'
+                  ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
+                  : result === 'full'
+                    ? 'You already carry 8 missions — finish or abandon one first.'
+                    : 'Already accepted.',
         );
         await this.refresh();
     }

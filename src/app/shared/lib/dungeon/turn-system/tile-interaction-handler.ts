@@ -45,6 +45,10 @@ export class TileInteractionHandler {
         // Only player triggers tile interactions
         if (!entity.isPlayer) return { type: 'none' };
 
+        // Mission clients trigger from ADJACENCY (their own tile is solid),
+        // so this runs even when the player's tile carries no state at all
+        this.checkAdjacentMissionClients(pos, context);
+
         const tileState = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (!tileState) return { type: 'none' };
 
@@ -71,43 +75,6 @@ export class TileInteractionHandler {
             return { type: 'item', itemKey };
         }
 
-        // Priority 2.5: Mission client (rescue/deliver — doc 05)
-        if (tileState.hasMissionClient) {
-            const client = tileState.hasMissionClient;
-            if (client.kind === 'rescue') {
-                context.addMessage(`You found ${client.species}! They were whisked to safety!`);
-                this.dungeonState.clearMissionClient(pos.x, pos.y);
-                EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
-                    missionId: client.missionId,
-                    kind: 'rescue',
-                    satisfied: true,
-                });
-            } else {
-                const wanted = client.wants ?? '';
-                const hasItem = this.store.inventory().some(i => i.itemKey === wanted && i.count > 0);
-                if (hasItem) {
-                    this.store.removeFromInventory(wanted, 1);
-                    context.addMessage(
-                        `${client.species}: "That's exactly what I needed! Thank you!"`,
-                    );
-                    this.dungeonState.clearMissionClient(pos.x, pos.y);
-                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
-                        missionId: client.missionId,
-                        kind: 'deliver',
-                        satisfied: true,
-                    });
-                } else {
-                    context.addMessage(
-                        `${client.species}: "Do you have my ${wanted}? I'll wait right here."`,
-                    );
-                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
-                        missionId: client.missionId,
-                        kind: 'deliver',
-                        satisfied: false,
-                    });
-                }
-            }
-        }
 
         // Priority 3: Trap
         if (tileState.hasTrap && !tileState.hasTrap.revealed) {
@@ -120,5 +87,70 @@ export class TileInteractionHandler {
         }
 
         return { type: 'none' };
+    }
+
+    /** Deliver clients already prompted while the player stands next to them. */
+    private readonly promptedClients = new Set<string>();
+
+    /**
+     * Mission clients (doc 05, reworked 2026-07-15): the client's tile is
+     * solid, so reaching any of the 8 surrounding tiles counts as reaching
+     * THEM. Rescues thank you and warp away; deliver clients take their
+     * item, or ask for it once per approach (edge-triggered via
+     * promptedClients so idling next to them doesn't spam the log).
+     */
+    private checkAdjacentMissionClients(pos: GridPosition, context: TurnEngineContext): void {
+        const adjacentNow = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const cx = pos.x + dx;
+                const cy = pos.y + dy;
+                const client = this.dungeonState.getTileStateAt(cx, cy)?.hasMissionClient;
+                if (!client) continue;
+                adjacentNow.add(client.missionId);
+
+                if (client.kind === 'rescue') {
+                    context.addMessage(`${client.species}: "Thanks, homie!"`);
+                    context.addMessage(`${client.species} was whisked to safety!`);
+                    this.dungeonState.clearMissionClient(cx, cy);
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'rescue',
+                        satisfied: true,
+                    });
+                    continue;
+                }
+
+                const wanted = client.wants ?? '';
+                const hasItem = this.store
+                    .inventory()
+                    .some(i => i.itemKey === wanted && i.count > 0);
+                if (hasItem) {
+                    this.store.removeFromInventory(wanted, 1);
+                    context.addMessage(`${client.species}: "Thanks, homie! Just what I needed!"`);
+                    this.dungeonState.clearMissionClient(cx, cy);
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'deliver',
+                        satisfied: true,
+                    });
+                } else if (!this.promptedClients.has(client.missionId)) {
+                    this.promptedClients.add(client.missionId);
+                    context.addMessage(
+                        `${client.species}: "Do you have my ${wanted}? I'll wait right here."`,
+                    );
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'deliver',
+                        satisfied: false,
+                    });
+                }
+            }
+        }
+        // Walking away re-arms the ask-again prompt for the next approach
+        for (const id of this.promptedClients) {
+            if (!adjacentNow.has(id)) this.promptedClients.delete(id);
+        }
     }
 }

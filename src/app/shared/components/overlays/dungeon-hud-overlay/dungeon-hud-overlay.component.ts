@@ -7,6 +7,7 @@ import { DungeonMinimapComponent } from './dungeon-minimap.component';
 import { DungeonResultOverlayComponent } from './dungeon-result-overlay.component';
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 
 @Component({
     selector: 'app-dungeon-hud-overlay',
@@ -19,6 +20,7 @@ import { PartySidebarComponent } from './party-sidebar.component';
         DungeonResultOverlayComponent,
         DungeonDamageTraceComponent,
         PartySidebarComponent,
+        DungeonMissionTrackerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -31,6 +33,7 @@ import { PartySidebarComponent } from './party-sidebar.component';
         <app-dungeon-ground-menu />
         <app-dungeon-damage-trace />
         <app-party-sidebar />
+        <app-dungeon-mission-tracker />
         } @if (!store.dungeonActive() && store.endReason()) {
         <app-dungeon-result-overlay />
         }

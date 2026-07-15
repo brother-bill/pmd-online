@@ -44,6 +44,15 @@ export interface DungeonTurnState {
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
+    /** Accepted missions targeting THIS dungeon — the HUD job tracker. */
+    missionObjectives: { label: string; done: boolean }[];
+    /**
+     * Money found DURING the run (chests etc.) — locked to the run like
+     * items: credited to the profile only on a successful exit, carried in
+     * the quicksave while parked (never Persian-Bank-depositable mid-run),
+     * lost with the collapse.
+     */
+    runMoney: number;
 }
 
 const initialState: DungeonTurnState = {
@@ -65,6 +74,8 @@ const initialState: DungeonTurnState = {
     damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
+    missionObjectives: [],
+    runMoney: 0,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -108,7 +119,18 @@ export const DungeonTurnStore = signalStore(
                 exploredTiles: [],
                 terrainData: null,
                 damageTraces: [],
+                missionObjectives: [],
+                runMoney: 0,
             });
+        },
+        setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
+            patchState(store, { missionObjectives });
+        },
+        /** Money found mid-run — run-locked until a successful exit. */
+        earnRunMoney(amount: number) {
+            if (amount > 0) {
+                patchState(store, s => ({ runMoney: s.runMoney + amount }));
+            }
         },
         addDamageTrace(trace: DamageTrace) {
             patchState(store, s => ({
@@ -155,8 +177,9 @@ export const DungeonTurnStore = signalStore(
             belly: number,
             inventory: InventoryItem[],
             turnNumber = 0,
+            runMoney = 0,
         ) {
-            patchState(store, { floorNumber, belly, inventory, turnNumber });
+            patchState(store, { floorNumber, belly, inventory, turnNumber, runMoney });
         },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });

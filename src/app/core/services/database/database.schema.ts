@@ -214,7 +214,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 2,
+    version: 3,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -264,6 +264,19 @@ export const pmdRunStateSchema = {
             items: {
                 type: 'object',
             },
+        },
+        /** "x,y" tiles whose floor item was already taken on the CURRENT
+         *  floor (v3) — resume must not respawn looted items from the seed. */
+        lootedTiles: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        /** Money found DURING the run (v3) — run-locked like items: parked
+         *  money can't be Persian-Bank-deposited to dodge the collapse. */
+        money: {
+            type: 'number',
         },
         updatedAt: {
             type: 'string',

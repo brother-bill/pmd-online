@@ -72,6 +72,23 @@ cdk-dialog-container {
     }
 }
 
+// Continuation dialogs (cutscene beats reopening back-to-back, stacked
+// dialogs): the full pop-in read as the box blinking between sentences.
+// A 50ms bare fade still hides the CDK mispositioned first frames but
+// reads as the same box staying open.
+.pmd-dialog-continuation cdk-dialog-container {
+    animation: pmd-dialog-continue 50ms ease-out both;
+}
+
+@keyframes pmd-dialog-continue {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 html,
 body {
     height: 100%;

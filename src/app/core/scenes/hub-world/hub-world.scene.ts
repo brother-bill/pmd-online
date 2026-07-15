@@ -949,9 +949,11 @@ export class HubWorldScene extends BaseScene {
                 await this.settleCollapse(result.state);
                 continue;
             }
-            // Abandon: voluntary retreat — the run's loot merges back into
-            // the home bag (other parked runs keep their own carried items)
-            await this.mergeLootIntoBag(result.state.inventory);
+            // Abandon: voluntary retreat — the run's locked loot banks to
+            // STORAGE (other parked runs keep their own carried items) and
+            // its locked money is finally credited
+            await this.bankLootToStorage(result.state.inventory);
+            if (result.state.money) await this.save.earnMoney(result.state.money);
             await this.db.clearRunState(result.state.dungeonId);
         }
     }
@@ -963,19 +965,25 @@ export class HubWorldScene extends BaseScene {
         if (moneyLost > 0) {
             await this.save.updateProfile({ money: profile.money - moneyLost });
         }
-        await this.mergeLootIntoBag(state.inventory, 1 - BALANCE.collapseItemLossPct);
+        await this.bankLootToStorage(state.inventory, 1 - BALANCE.collapseItemLossPct);
+        // state.money (run-locked findings) is deliberately NOT credited:
+        // carried money is what a collapse takes
         await this.db.clearRunState(state.dungeonId);
     }
 
-    /** The run's carried items rejoin the home bag (merge, never replace). */
-    private async mergeLootIntoBag(
+    /**
+     * A run's locked items coming home go STRAIGHT to storage (2026-07-15):
+     * the rank-capped bag can't absorb a whole expedition's haul, and run
+     * items never had home-bag copies to merge with.
+     */
+    private async bankLootToStorage(
         inventory: { itemKey: string; count: number }[],
         keepFraction = 1,
     ): Promise<void> {
         for (const item of inventory) {
             const qty = Math.floor(item.count * keepFraction);
             if (qty > 0) {
-                await this.save.addToBag(item.itemKey, qty, { enforceCap: false });
+                await this.save.bankToStorage(item.itemKey, qty);
             }
         }
     }
@@ -1021,6 +1029,7 @@ export class HubWorldScene extends BaseScene {
             party: state.party,
             turnCount: state.turnCount,
             pitParty: state.pitParty,
+            lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
@@ -1037,6 +1046,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
             this.session.broadcastRunStart(def.id, this.run.runSeed());
@@ -1517,12 +1527,12 @@ export class HubWorldScene extends BaseScene {
                 title: `Follow into ${dungeonName}?`,
                 body:
                     `You have a parked expedition there (B${parked.floorNumber}F). ` +
-                    'Following sends its carried items home to your bag first.',
-                confirmLabel: 'Send items home & follow',
+                    'Following banks its carried items to storage first.',
+                confirmLabel: 'Send items to storage & follow',
                 cancelLabel: 'Stay behind',
             });
             if (!follow) return;
-            await this.mergeLootIntoBag(parked.inventory);
+            await this.bankLootToStorage(parked.inventory);
             await this.db.clearRunState(parked.dungeonId);
         }
 

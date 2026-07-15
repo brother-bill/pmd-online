@@ -161,6 +161,27 @@ export class DungeonStateManager {
         return trapType;
     }
 
+    /** "x,y" tiles whose item was already taken — the quicksave carries
+     *  them so a resumed floor can't respawn looted items from the seed. */
+    getLootedTiles(): string[] {
+        const looted: string[] = [];
+        this.tileStates.forEach((state, key) => {
+            if (state.hasItem?.pickedUp) looted.push(key);
+        });
+        return looted;
+    }
+
+    /** Resume: re-mark the quicksaved looted tiles on the rebuilt floor. */
+    markLooted(keys: string[]): void {
+        for (const key of keys) {
+            const state = this.tileStates.get(key);
+            if (state?.hasItem) {
+                state.hasItem.pickedUp = true;
+                this.changes.add(key);
+            }
+        }
+    }
+
     // Item-related methods
     getItemLocations(): ItemTypeTest[] {
         const locations: ItemTypeTest[] = [];

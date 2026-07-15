@@ -10,6 +10,7 @@ import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config'
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import type { Mission } from '@singularity/pmd-contracts';
 
 interface DungeonRow {
@@ -92,16 +93,30 @@ interface DungeonRow {
                 {{ confirming()!.band }} band · Lv ~{{ confirming()!.recommendedLevel }} ·
                 {{ confirming()!.def.floors }} floors + boss
             </p>
-            <h3 class="section">Your party</h3>
+            <h3 class="section">{{ onlineParty() ? 'Entering together' : 'Your party' }}</h3>
             <ul class="rows">
-                @for (member of party(); track member.id) {
+                @if (onlineParty()) {
+                <!-- Online expedition: the REAL entrants — you + connected
+                     players. Partners/allies sit out of multiplayer runs. -->
+                @for (entrant of onlineEntrants(); track entrant.id) {
+                <li class="row">
+                    <span>
+                        {{ entrant.species }}
+                        <small>Lv {{ entrant.level }}</small>
+                        @if (entrant.name) { <small>· {{ entrant.name }}</small> }
+                    </span>
+                    <span class="slot">{{ entrant.slot }}</span>
+                </li>
+                }
+                <li class="row note">Partners stay home during online expeditions.</li>
+                } @else { @for (member of party(); track member.id) {
                 <li class="row">
                     <span>{{ member.species }} <small>Lv {{ member.level }}</small></span>
                     <span class="slot">{{ member.partySlot === 0 ? 'Leader' : 'Ally' }}</span>
                 </li>
                 } @empty {
                 <li class="row">No party — complete the quiz first!</li>
-                }
+                } }
             </ul>
             <h3 class="section">Bag</h3>
             <p class="confirm-meta">{{ bagSummary() }}</p>
@@ -233,6 +248,14 @@ interface DungeonRow {
                 overflow-y: auto;
             }
 
+            .row.note {
+                background: transparent;
+                border: 0;
+                justify-content: flex-start;
+                opacity: 0.65;
+                font-size: 0.85em;
+            }
+
             .row {
                 display: flex;
                 justify-content: space-between;
@@ -275,12 +298,38 @@ export class DungeonSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<DungeonDef | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
     private readonly save = inject(SaveService);
+    private readonly session = inject(PartySessionService);
 
     /** dungeonId → accepted-mission count, loaded once on open. */
     private readonly missionCounts = signal<Record<string, number>>({});
     protected readonly confirming = signal<DungeonRow | null>(null);
     protected readonly party = signal<PmdRosterEntry[]>([]);
     protected readonly bagSummary = signal('');
+
+    /** Online expedition: the confirm panel shows real entrants, not the roster. */
+    protected readonly onlineParty = computed(
+        () => this.session.isActive() && this.session.peers().length > 0,
+    );
+
+    /** You + every connected player (allies sit out of multiplayer runs). */
+    protected readonly onlineEntrants = computed(() => {
+        const leader = this.party().find(m => m.partySlot === 0);
+        const you = {
+            id: 'self',
+            species: leader?.species ?? 'Your leader',
+            level: leader?.level ?? 1,
+            name: '',
+            slot: 'You',
+        };
+        const peers = this.session.peers().map(p => ({
+            id: p.peerId,
+            species: p.species,
+            level: p.level ?? 1,
+            name: p.name,
+            slot: 'Online',
+        }));
+        return [you, ...peers];
+    });
 
     protected readonly rows = computed<DungeonRow[]>(() =>
         DUNGEON_REGISTRY.map(def => ({

@@ -323,6 +323,25 @@ export class SaveService {
         return true;
     }
 
+    /**
+     * Run loot returning home (exit, abandon, collapse remainder) goes
+     * STRAIGHT to storage, cap-exempt (2026-07-15): the rank-capped bag
+     * can't safely absorb a whole expedition's haul, and dropping items a
+     * player legitimately carried out is worse than briefly exceeding the
+     * storage cap. Deliberately NOT for shop/board flows — those keep
+     * depositToStorage's cap check.
+     */
+    async bankToStorage(itemId: string, qty = 1): Promise<void> {
+        if (qty <= 0) return;
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({ qty: existing.qty + qty });
+        } else {
+            await collections.pmdStorage.insert({ itemId, qty });
+        }
+    }
+
     /** Move items storage → bag; false when missing or the bag is full. */
     async withdrawFromStorage(itemId: string, qty = 1): Promise<boolean> {
         const collections = await this.db.collections();
@@ -348,7 +367,13 @@ export class SaveService {
     /** Accept a mission from the board; cap 8 active (doc 05 §1). */
     async acceptMission(
         mission: Mission,
-    ): Promise<'accepted' | 'full' | 'duplicate'> {
+    ): Promise<'accepted' | 'full' | 'duplicate' | 'expedition'> {
+        // A parked expedition freezes the mission ledger (2026-07-15):
+        // a job accepted now would ride a run quicksaved BEFORE it existed
+        // — resuming could complete it retroactively against old floors.
+        // Finish or abandon the expedition first. Applies to EVERY board
+        // (daily/story/rescue all accept through here).
+        if ((await this.db.listRunStates()).length > 0) return 'expedition';
         const collections = await this.db.collections();
         const missions = await this.getMissions();
         if (missions.some(m => m.id === mission.id)) return 'duplicate';

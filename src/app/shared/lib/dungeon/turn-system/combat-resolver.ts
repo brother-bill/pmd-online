@@ -7,6 +7,7 @@ import {
 } from '../../pokemon-data';
 import type { PMDDamageResult, PMDMove } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
+import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
 import { hasStatus, mapDexStatus } from './status-engine';
@@ -14,6 +15,38 @@ import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
 
 const CRIT_RATE = 0.12;
+/** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
+const PROJECTILE_SPEED_PX_S = 220;
+/** Ceiling so a cross-room shot never stalls feedback absurdly long. */
+const MAX_IMPACT_DELAY_MS = 800;
+
+/**
+ * How long after combat RESOLVES the hit becomes VISIBLE: projectiles take
+ * real travel time from attacker to target (damage numbers/flashes/hit sfx
+ * wait for the impact frame); everything else lands at the attacker's
+ * hitFrame, which already elapsed.
+ */
+export function impactDelayMs(
+    animationType: string | undefined,
+    from?: { x: number; y: number },
+    to?: { x: number; y: number },
+): number {
+    if (animationType !== 'projectile' || !from || !to) return 0;
+    const tile = DungeonConfig.TILE.TILE_SIZE;
+    const dx = (to.x - from.x) * tile;
+    const dy = (to.y - from.y) * tile;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    return Math.min(MAX_IMPACT_DELAY_MS, Math.round((dist / PROJECTILE_SPEED_PX_S) * 1000));
+}
+
+/** Impact delay straight off a resolved CombatResult. */
+export function resultImpactDelayMs(result: {
+    animationType?: string;
+    attackerPosition?: { x: number; y: number };
+    targetPosition?: { x: number; y: number };
+}): number {
+    return impactDelayMs(result.animationType, result.attackerPosition, result.targetPosition);
+}
 /** Burned attackers deal −25% with physical moves (doc 07 §1). */
 const BURN_PHYSICAL_SCALAR = 0.75;
 /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
@@ -196,6 +229,11 @@ export class CombatResolver {
                     entityId: target.id,
                     damage: hit.damage,
                     remainingHp: Math.max(0, target.stats.hp),
+                    visualDelayMs: impactDelayMs(
+                        move?.animationType,
+                        attacker.position,
+                        target.position,
+                    ),
                 });
                 context.notifyEntityDamaged?.(target, move?.type);
             }
@@ -394,11 +432,16 @@ export class CombatResolver {
             turn: context.getTurnNumber(),
         });
 
-        // Emit damage event
+        // Emit damage event (visuals wait out projectile travel time)
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
             remainingHp: Math.max(0, target.stats.hp),
+            visualDelayMs: impactDelayMs(
+                move?.animationType,
+                attacker.position,
+                target.position,
+            ),
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
