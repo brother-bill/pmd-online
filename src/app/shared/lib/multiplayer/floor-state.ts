@@ -41,6 +41,13 @@ export interface FloorSimState {
     peers: Record<string, FloorPeerState>;
     /** Round lockstep (doc 10 §3): the current world round. */
     round: number;
+    /**
+     * Free (out-of-combat) steps taken since the round began. When nobody
+     * is engaged, the world still ticks after roughly one step per player
+     * so enemies wander and encounters can start. Missing on older
+     * snapshots reads as 0.
+     */
+    freeMoves?: number;
     /** First-claim item arbitration: "x,y" keys already claimed. */
     claimedItems: string[];
     /** Enemy lifecycle (doc 10 §2): first-kill arbitration, ordered by the host. */
@@ -59,6 +66,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         hostId,
         peers: {},
         round: 0,
+        freeMoves: 0,
         claimedItems: [],
         defeatedEnemies: [],
         reinforcements: [],
@@ -166,17 +174,48 @@ function spendAction(state: FloorSimState, peerId: string, spd?: number): FloorS
     };
 }
 
-/** True when every peer on the floor has spent their allowance. */
+/**
+ * Peers the current round is gated on (doc 10 §3, danger-scoped rounds
+ * 2026-07-15): everyone in combat range of an enemy, plus anyone who has
+ * spent an action this round (attacking from outside the danger radius
+ * engages you). Players who are neither fight nor wait — they move freely.
+ */
+export function engagedPeers(state: FloorSimState): Set<string> {
+    const engaged = peersInDanger(state);
+    for (const peer of Object.values(state.peers)) {
+        if (peer.spent > 0) engaged.add(peer.peerId);
+    }
+    return engaged;
+}
+
+/**
+ * Round completion, danger-scoped (2026-07-15 — "after the last enemy in
+ * range dies, movement goes back to normal"):
+ * - Someone is engaged → the round waits for every engaged peer (combat
+ *   lockstep). Free-roamers' steps never gate or advance it.
+ * - Nobody engaged → the world ticks after roughly one free step per
+ *   player, so enemies keep wandering between fights.
+ * Combat mode isn't a stored flag — it's derived from shared state, so it
+ * starts and ENDS identically on every client (the "stuck in turn-based
+ * after the room is cleared" bug was the old everyone-always-gates rule).
+ */
 export function roundComplete(state: FloorSimState): boolean {
     const peers = Object.values(state.peers);
     if (peers.length === 0) return false;
-    return peers.every(p => p.spent >= p.allowance);
+    const engaged = engagedPeers(state);
+    if (engaged.size > 0) {
+        return peers
+            .filter(p => engaged.has(p.peerId))
+            .every(p => p.spent >= p.allowance);
+    }
+    return (state.freeMoves ?? 0) >= peers.length;
 }
 
-/** Peer ids that still owe actions this round (round HUD + timeouts). */
+/** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
+    const engaged = engagedPeers(state);
     return Object.values(state.peers)
-        .filter(p => p.spent < p.allowance)
+        .filter(p => engaged.has(p.peerId) && p.spent < p.allowance)
         .map(p => p.peerId);
 }
 
@@ -213,8 +252,15 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const changed =
                 prev !== undefined &&
                 (prev.pos.x !== body.to.x || prev.pos.y !== body.to.y);
+            // Danger-scoped spending (2026-07-15): a step only costs a
+            // round action while its mover starts IN combat range (so
+            // fleeing costs turns but exploring is free). Free steps are
+            // counted so the no-combat world can still tick.
+            const inCombat = peersInDanger(state).has(body.peerId);
             const moved = upsertPeer(next, body.peerId, body.to, body.roomIndex);
-            return changed ? spendAction(moved, body.peerId, body.spd) : moved;
+            if (!changed) return moved;
+            if (inCombat) return spendAction(moved, body.peerId, body.spd);
+            return { ...moved, freeMoves: (moved.freeMoves ?? 0) + 1 };
         }
 
         case 'peerActed':
@@ -229,7 +275,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             for (const [id, p] of Object.entries(next.peers)) {
                 peers[id] = { ...p, spent: 0 };
             }
-            return { ...next, round: body.round, peers };
+            return { ...next, round: body.round, peers, freeMoves: 0 };
         }
 
         case 'itemClaimed': {
@@ -352,6 +398,7 @@ export function floorStateHash(state: FloorSimState): number {
     };
     mix(state.floor);
     mix(state.round);
+    mix(state.freeMoves ?? 0);
     for (const peerId of Object.keys(state.peers).sort()) {
         const peer = state.peers[peerId];
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));

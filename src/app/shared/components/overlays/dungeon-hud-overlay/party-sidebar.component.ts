@@ -16,9 +16,13 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
         @if (session.isActive() && session.peers().length > 0) {
         <aside class="sidebar" aria-label="Party members">
             @if (floorSync.isSyncing()) {
-            <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()">
+            <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
+                @if (!anyEngaged()) {
+                🚶 exploring — move freely
+                } @else {
                 <span class="round-no">Round {{ floorSync.round() + 1 }}</span>
                 {{ floorSync.myTurn() ? '— your move!' : '— waiting for ' + waitingLabel() + '…' }}
+                }
                 @if (selfInDanger()) {
                 <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔ enemy near</span>
                 }
@@ -82,6 +86,11 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
             .turn-banner.mine {
                 border-color: #ffd54f;
                 color: #ffd54f;
+            }
+
+            .turn-banner.roam {
+                border-color: #81c784;
+                color: #a5d6a7;
             }
 
             .round-no {
@@ -148,7 +157,13 @@ export class PartySidebarComponent {
     private readonly roundByPeer = computed(() => {
         const map = new Map<
             string,
-            { spent: number; allowance: number; lastAction: string | null; inDanger: boolean }
+            {
+                spent: number;
+                allowance: number;
+                lastAction: string | null;
+                inDanger: boolean;
+                engaged: boolean;
+            }
         >();
         for (const p of this.floorSync.roundPeers()) map.set(p.peerId, p);
         return map;
@@ -167,11 +182,16 @@ export class PartySidebarComponent {
         return this.inDanger(this.session.selfId);
     }
 
-    /** Names of players the round is still waiting on (self shown as "you"). */
+    /** Is anyone gating the round? (false = free-roam exploring) */
+    protected anyEngaged(): boolean {
+        return this.floorSync.roundPeers().some(p => p.engaged);
+    }
+
+    /** Names of ENGAGED players the round is still waiting on. */
     protected waitingLabel(): string {
         const names: string[] = [];
         for (const p of this.floorSync.roundPeers()) {
-            if (p.spent >= p.allowance) continue;
+            if (!p.engaged || p.spent >= p.allowance) continue;
             if (p.peerId === this.session.selfId) continue;
             const peer = this.session.peers().find(x => x.peerId === p.peerId);
             names.push(peer?.name ?? 'teammate');
@@ -179,12 +199,12 @@ export class PartySidebarComponent {
         return names.length > 0 ? names.join(', ') : 'teammates';
     }
 
-    /** Per-peer round status chip: committed action, or waiting dots. */
+    /** Per-peer round status chip — only players the round is gated on. */
     protected roundChipFor(
         peerId: string,
     ): { label: string; done: boolean } | null {
         const status = this.roundByPeer().get(peerId);
-        if (!status) return null;
+        if (!status || !status.engaged) return null;
         const done = status.spent >= status.allowance;
         const progress = status.allowance > 1 ? ` ${status.spent}/${status.allowance}` : '';
         if (!done) return { label: `…${progress}`, done: false };
