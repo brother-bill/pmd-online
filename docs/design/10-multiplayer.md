@@ -75,10 +75,23 @@ Decision rules (apply in order):
 4. **Anything that spends a turn must spend it on the wire.** Every
    action intent (move/attack/wait/throwItem; item use mirrors as wait)
    spends round allowance in the shared reducer — a mechanic that costs a
-   turn locally but not in the protocol desyncs round accounting. The one
-   exception: over-allowance MOVES are accepted as free repositions
-   (traps/warp orbs/knockback), because position honesty beats turn
-   accounting.
+   turn locally but not in the protocol desyncs round accounting. Two
+   exceptions, both deliberate: over-allowance MOVES are accepted as free
+   repositions (traps/warp orbs/knockback — position honesty beats turn
+   accounting), and out-of-combat steps are free entirely (danger-scoped
+   rounds, below).
+4b. **Rounds are danger-scoped (2026-07-15).** Only ENGAGED players gate
+   a round: anyone within `DANGER_RANGE_TILES` of an enemy per SHARED
+   state, plus anyone who spent an action (attacking engages you from any
+   range — stops ranged-attack spam). Everyone else moves freely; with
+   nobody engaged the world ticks after ~one free step per player so
+   enemies keep wandering. Combat mode is DERIVED, never stored — it ends
+   on every screen the instant the last in-range enemy dies (the "party
+   stuck in turn-based after clearing the room" bug was the old
+   everyone-always-gates rule). Known mismatch to revisit: danger radius
+   is 5 but max move range is 10, so an enemy sniping from 6–10 tiles hits
+   a player who isn't yet gated (they can also retreat freely, so it
+   self-balances).
 5. **Bucket-1 state still needs to be REGISTERED in shared state** (e.g.
    seeded enemies in `state.enemies`) so hash checks and snapshot resync
    can repair a client that diverged anyway.

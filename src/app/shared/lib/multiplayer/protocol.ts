@@ -7,14 +7,19 @@
  * reducer (floor-state.ts), so identical event logs produce identical
  * states (the doc 11 sim-test invariant).
  *
- * Turn model (2026-07-14, round lockstep): every player spends their
- * action allowance (1, or 2 with doubled travel speed) each ROUND, in any
- * order and in parallel. When everyone has spent, the host emits
- * `roundAdvanced` and each client runs exactly one world tick (enemy +
- * world phases). This replaced the locked-room rotation AND free-roam
- * per-step world ticks: nobody acts twice while a teammate is owed a
- * turn, and enemies act once per round no matter how many players
- * stepped. The round timer is a generous AFK backstop only — it
+ * Turn model (2026-07-15, DANGER-SCOPED round lockstep): rounds gate only
+ * the ENGAGED players — anyone within DANGER_RANGE_TILES of an enemy
+ * (shared-state positions), plus anyone who spent an action this round
+ * (attacking engages you even from outside the radius). Engaged players
+ * spend their allowance (1, or 2 with doubled travel speed) in any order;
+ * when every engaged player has spent, the host emits `roundAdvanced` and
+ * each client runs exactly one world tick (enemy + world phases).
+ * Everyone else moves FREELY: out-of-combat steps neither spend nor wait,
+ * and when nobody is engaged the world ticks after roughly one free step
+ * per player so enemies keep wandering. Because "in combat" is derived
+ * from shared state (never stored), combat starts and ENDS identically on
+ * every screen — the moment the last in-range enemy dies, movement is
+ * free again. The round timer is a generous AFK backstop only — it
  * auto-waits laggards but NEVER drops them; floor membership is
  * presence-driven (a peer leaves the round roster only when their
  * presence says hub, or they disconnected).

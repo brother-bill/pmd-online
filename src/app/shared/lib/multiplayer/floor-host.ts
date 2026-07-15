@@ -164,11 +164,14 @@ export class FloorHost {
             case 'defeatEnemy':
                 // First kill wins (doc 10 §2): the reporter already resolved
                 // the KO in its local sim; the host just orders it so every
-                // peer removes the same enemy exactly once.
+                // peer removes the same enemy exactly once. Runs through the
+                // round check because a kill can END combat (danger-scoped
+                // rounds): if the last engaged player had already acted, the
+                // round must flush now, not on the next action.
                 if (isEnemyDefeated(state, intent.enemyId)) return [];
-                return [
+                return this.spendAndMaybeAdvance(state, [
                     this.emit({ kind: 'enemyDefeated', enemyId: intent.enemyId, byPeerId: from }),
-                ];
+                ]);
 
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed

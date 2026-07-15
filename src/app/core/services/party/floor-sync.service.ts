@@ -4,9 +4,11 @@ import { FloorHost, electHost } from '../../../shared/lib/multiplayer/floor-host
 import {
     applyEvent,
     clampAllowance,
+    engagedPeers,
     floorStateHash,
     initialFloorState,
     peersInDanger,
+    roundComplete,
     roundLaggards,
     seedEnemies,
     upsertPeer,
@@ -39,6 +41,8 @@ export interface RoundPeerStatus {
      * indicator doubles as a visual desync check.
      */
     inDanger: boolean;
+    /** The round is gated on this player (in danger, or they acted). */
+    engaged: boolean;
 }
 
 /**
@@ -273,7 +277,12 @@ export class FloorSyncService {
             case 'throwItem':
                 return true;
             case 'move': {
-                const me = this.state?.peers[this.session.selfId];
+                // Mirrors the reducer: steps only spend while we START in
+                // combat range; free-roam steps must not hold the gate
+                if (!this.state || !peersInDanger(this.state).has(this.session.selfId)) {
+                    return false;
+                }
+                const me = this.state.peers[this.session.selfId];
                 return !me || me.pos.x !== intent.to.x || me.pos.y !== intent.to.y;
             }
             default:
@@ -633,7 +642,7 @@ export class FloorSyncService {
         // Departures can complete the round for everyone who already acted
         let scratch = this.state;
         for (const event of events) scratch = applyEvent(scratch, event);
-        if (Object.keys(scratch.peers).length > 0 && roundLaggards(scratch).length === 0) {
+        if (roundComplete(scratch)) {
             events.push(this.host.advanceRound(scratch.round + 1));
         }
         this.broadcastAndApply(events);
@@ -663,7 +672,17 @@ export class FloorSyncService {
         const now = Date.now();
         this.pendingSpends = this.pendingSpends.filter(sentAt => now - sentAt < 5000);
         const me = this.state.peers[this.session.selfId];
-        const canAct = !me || me.spent + this.pendingSpends.length < me.allowance;
+        // Danger-scoped gate (2026-07-15): only ENGAGED players wait for
+        // the round — in combat range, or having already acted this round.
+        // Cleared floors/free-roamers act freely (the "stuck in turn-based
+        // after the room was cleared" fix).
+        const selfEngaged =
+            me !== undefined &&
+            (peersInDanger(this.state).has(this.session.selfId) ||
+                me.spent > 0 ||
+                this.pendingSpends.length > 0);
+        const canAct =
+            !me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance;
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',
@@ -675,6 +694,7 @@ export class FloorSyncService {
         this._myTurn.set(canAct);
         this._round.set(this.state.round);
         const danger = peersInDanger(this.state);
+        const engaged = engagedPeers(this.state);
         this._roundPeers.set(
             Object.values(this.state.peers).map(p => ({
                 peerId: p.peerId,
@@ -682,6 +702,7 @@ export class FloorSyncService {
                 allowance: clampAllowance(undefined, p.allowance),
                 lastAction: this.lastActions.get(p.peerId) ?? null,
                 inDanger: danger.has(p.peerId),
+                engaged: engaged.has(p.peerId),
             })),
         );
     }
