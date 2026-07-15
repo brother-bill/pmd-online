@@ -26,8 +26,10 @@ export class DungeonDebugger {
         this.coordsText.setScrollFactor(0);
         this.coordsText.setVisible(false);
 
-        // Setup debug toggle
-        scene.input.keyboard?.addKey('D').on('down', () => {
+        // Toggle on backtick (`) — the conventional debug-console key. It
+        // used to be 'D', which now drives WASD movement, so every step
+        // right flashed this grid on/off.
+        scene.input.keyboard?.addKey('BACKTICK').on('down', () => {
             this.debugEnabled = !this.debugEnabled;
             if (this.debugEnabled) {
                 this.drawDebugGrid();
