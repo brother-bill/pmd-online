@@ -1,0 +1,279 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DOCUMENT } from '@angular/common';
+import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+
+/** Screen positions for the four move slots (up / right / down / left). */
+type WheelDir = 'up' | 'right' | 'down' | 'left';
+const DIR_TO_SLOT: Record<WheelDir, number> = { up: 0, right: 1, down: 2, left: 3 };
+
+/** Pad actions (namespaced — never collide with ground-menu / dialog pad). */
+const PAD = {
+    HOLD: 'moveWheelHold',
+    UP: 'moveWheelUp',
+    RIGHT: 'moveWheelRight',
+    DOWN: 'moveWheelDown',
+    LEFT: 'moveWheelLeft',
+} as const;
+
+/**
+ * Quick-cast move wheel (2026-07-15): HOLD Q (or the right trigger) to fan
+ * out the leader's four move slots at up/right/down/left; tap that
+ * direction (arrows, WASD, or d-pad) to fire the move immediately, in the
+ * current facing — no menu round-trip. Casting goes through the same
+ * DungeonActionService the ground menu uses, so it respects PP, the turn
+ * gate, and MP round lockstep for free.
+ */
+@Component({
+    selector: 'app-dungeon-move-wheel',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (open()) {
+        <div class="wheel-backdrop">
+            <div class="wheel" role="dialog" aria-label="Quick move wheel">
+                @for (spoke of spokes(); track spoke.dir) {
+                <div class="spoke {{ spoke.dir }}" [class.empty]="!spoke.slot">
+                    <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
+                    @if (spoke.slot; as slot) {
+                    <span class="move" [class.no-pp]="slot.currentPp <= 0">{{ slot.name }}</span>
+                    <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
+                    } @else {
+                    <span class="move none">—</span>
+                    }
+                </div>
+                }
+                <div class="hint">Hold Q · tap a direction</div>
+            </div>
+        </div>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                pointer-events: none;
+            }
+            .wheel-backdrop {
+                position: absolute;
+                inset: 0;
+                display: grid;
+                place-items: center;
+                background: rgba(0, 0, 0, 0.35);
+            }
+            .wheel {
+                position: relative;
+                width: 260px;
+                height: 260px;
+                font-family: 'Pokemon-MD', sans-serif;
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+            }
+            .spoke {
+                position: absolute;
+                min-width: 96px;
+                padding: 6px 8px;
+                background: rgba(0, 0, 0, 0.82);
+                border: 2px solid #80d8ff;
+                border-radius: 6px;
+                color: white;
+                text-align: center;
+                transform: translate(-50%, -50%);
+                display: flex;
+                flex-direction: column;
+                gap: 1px;
+            }
+            .spoke.empty {
+                border-color: rgba(255, 255, 255, 0.25);
+                opacity: 0.6;
+            }
+            .spoke.up {
+                left: 50%;
+                top: 14%;
+            }
+            .spoke.right {
+                left: 86%;
+                top: 50%;
+            }
+            .spoke.down {
+                left: 50%;
+                top: 86%;
+            }
+            .spoke.left {
+                left: 14%;
+                top: 50%;
+            }
+            .key {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #ffd54f;
+            }
+            .move {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+            .move.no-pp {
+                color: #f44336;
+            }
+            .move.none {
+                opacity: 0.5;
+            }
+            .pp {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.7;
+            }
+            .hint {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: rgba(255, 255, 255, 0.7);
+                text-align: center;
+                width: 90px;
+            }
+        `,
+    ],
+})
+export class DungeonMoveWheelComponent {
+    private readonly store = inject(DungeonTurnStore);
+    private readonly actionService = inject(DungeonActionService);
+    private readonly dialogService = inject(DialogService);
+    private readonly sceneService = inject(SceneService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly document = inject(DOCUMENT);
+    private readonly destroyRef = inject(DestroyRef);
+
+    protected readonly open = signal(false);
+    /** Blocks a re-cast until the hold is released (one move per hold). */
+    private casted = false;
+
+    private readonly moveSlots = computed(() => this.store.playerEntity()?.moveSlots ?? []);
+
+    protected readonly spokes = computed(() => {
+        const slots = this.moveSlots();
+        const glyph: Record<WheelDir, string> = { up: '↑', right: '→', down: '↓', left: '←' };
+        return (['up', 'right', 'down', 'left'] as WheelDir[]).map(dir => ({
+            dir,
+            glyph: glyph[dir],
+            slot: slots[DIR_TO_SLOT[dir]] ?? null,
+        }));
+    });
+
+    constructor() {
+        this.document.addEventListener('keydown', this.onKeyDown, true);
+        this.document.addEventListener('keyup', this.onKeyUp, true);
+        this.registerPad();
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(e => {
+                if (e.action === PAD.HOLD) {
+                    if (e.type === 'down') this.tryOpen();
+                    else this.close();
+                    return;
+                }
+                if (e.type !== 'down' || !this.open()) return;
+                if (e.action === PAD.UP) this.cast('up');
+                else if (e.action === PAD.RIGHT) this.cast('right');
+                else if (e.action === PAD.DOWN) this.cast('down');
+                else if (e.action === PAD.LEFT) this.cast('left');
+            });
+
+        this.destroyRef.onDestroy(() => {
+            this.document.removeEventListener('keydown', this.onKeyDown, true);
+            this.document.removeEventListener('keyup', this.onKeyUp, true);
+            for (const action of Object.values(PAD)) this.gamepad.unregisterAction(action);
+            this.close();
+        });
+    }
+
+    private registerPad(): void {
+        this.gamepad.registerAction(PAD.HOLD, { gamepad: { buttons: [LibGamepadButton.RT] } });
+        this.gamepad.registerAction(PAD.UP, { gamepad: { buttons: [LibGamepadButton.DPAD_UP] } });
+        this.gamepad.registerAction(PAD.RIGHT, { gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] } });
+        this.gamepad.registerAction(PAD.DOWN, { gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] } });
+        this.gamepad.registerAction(PAD.LEFT, { gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] } });
+    }
+
+    private readonly onKeyDown = (e: KeyboardEvent): void => {
+        const key = e.key.toLowerCase();
+        if (key === 'q') {
+            if (!this.open() && !e.repeat) this.tryOpen();
+            return;
+        }
+        if (!this.open()) return;
+        const dir = KEY_TO_DIR[key];
+        if (!dir) return;
+        // While the wheel owns input, arrows/WASD pick a spoke, never move
+        e.preventDefault();
+        e.stopPropagation();
+        this.cast(dir);
+    };
+
+    private readonly onKeyUp = (e: KeyboardEvent): void => {
+        if (e.key.toLowerCase() === 'q') this.close();
+    };
+
+    /** Open only when the player can actually act. */
+    private tryOpen(): void {
+        if (this.open()) return;
+        if (!this.store.dungeonActive() || !this.store.isPlayerTurn()) return;
+        if (this.store.groundMenuOpen() || this.dialogService.hasOpenDialogs()) return;
+        if (this.moveSlots().length === 0) return;
+        this.casted = false;
+        this.open.set(true);
+        this.store.setMoveWheelOpen(true);
+        this.playSound('menuSelect');
+    }
+
+    private close(): void {
+        if (!this.open()) return;
+        this.open.set(false);
+        this.store.setMoveWheelOpen(false);
+    }
+
+    private cast(dir: WheelDir): void {
+        if (this.casted) return;
+        const slot = this.moveSlots()[DIR_TO_SLOT[dir]];
+        if (!slot) return;
+        if (slot.currentPp <= 0) {
+            this.playSound('menuCancel');
+            return;
+        }
+        this.casted = true;
+        this.playSound('menuConfirm');
+        // Same entry the ground menu uses — fires in the current facing,
+        // respects PP / turn gate / MP round lockstep
+        this.actionService.submitAction({ type: 'attack', moveName: slot.name });
+        this.close();
+    }
+
+    private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
+        try {
+            this.sceneService.getCurrentScene()?.sound?.play(type, { volume: 0.33 });
+        } catch {
+            /* sound not loaded */
+        }
+    }
+}
+
+const KEY_TO_DIR: Record<string, WheelDir | undefined> = {
+    arrowup: 'up',
+    w: 'up',
+    arrowright: 'right',
+    d: 'right',
+    arrowdown: 'down',
+    s: 'down',
+    arrowleft: 'left',
+    a: 'left',
+};

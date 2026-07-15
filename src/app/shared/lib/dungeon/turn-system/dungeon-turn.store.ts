@@ -44,6 +44,8 @@ export interface DungeonTurnState {
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
+    /** True while the Q-hold move wheel is open — same input suppression. */
+    moveWheelOpen: boolean;
     /** Accepted missions targeting THIS dungeon — the HUD job tracker. */
     missionObjectives: { label: string; done: boolean }[];
     /**
@@ -74,6 +76,7 @@ const initialState: DungeonTurnState = {
     damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
+    moveWheelOpen: false,
     missionObjectives: [],
     runMoney: 0,
 };
@@ -89,7 +92,13 @@ export const DungeonTurnStore = signalStore(
         playerEntity: computed(() => store.entities().find(e => e.isPlayer)),
         allyEntities: computed(() => store.entities().filter(e => e.isAlly && !e.isPlayer)),
         enemyCount: computed(() => store.entities().filter(e => !e.isPlayer && !e.isAlly).length),
-        isPlayerTurn: computed(() => store.phase() === 'player'),
+        isPlayerTurn: computed(
+            () =>
+                store.phase() === 'player' &&
+                // A downed spectator (MP, doc 10 §5) can't act — the ground
+                // menu gates on this so it can't open to submit moves
+                (store.entities().find(e => e.isPlayer)?.stats.hp ?? 1) > 0,
+        ),
         latestMessages: computed(() => store.messages().slice(-5)),
         isBellyEmpty: computed(() => store.belly() <= 0),
         bellyPercent: computed(() => Math.round((store.belly() / store.maxBelly()) * 100)),
@@ -183,6 +192,9 @@ export const DungeonTurnStore = signalStore(
         },
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
+        },
+        setMoveWheelOpen(open: boolean) {
+            patchState(store, { moveWheelOpen: open });
         },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });

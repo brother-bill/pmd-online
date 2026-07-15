@@ -31,11 +31,9 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
                 pointer-events: none;
             }
 
+            /* Flows inside the HUD's right rail, under the round/roam banner
+               (the old absolute top-left spot covered the status panel) */
             .tracker {
-                position: absolute;
-                top: 72px;
-                left: 16px;
-                max-width: 240px;
                 background: rgba(0, 0, 0, 0.6);
                 border: 2px solid rgba(255, 255, 255, 0.25);
                 border-radius: 4px;

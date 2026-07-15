@@ -387,6 +387,15 @@ export class TestApiService {
             /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
             dungeonAllies: () => this.store.allyEntities().map(a => a.id),
 
+            /** Peer-mirror peerIds currently ON the local entity grid (MP:
+             *  a downed / stairs-waiting teammate drops off, so this shrinks). */
+            dungeonPeerMirrors: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    peerMirrors?: Map<string, unknown>;
+                };
+                return scene?.peerMirrors ? [...scene.peerMirrors.keys()] : [];
+            },
+
             /** Warp-flight internals — is the sprite tween alive and moving? */
             warpDebug: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -6,7 +6,7 @@ import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { ITEM_REGISTRY, getItemDef } from '../../../config/item-registry';
+import { ITEM_REGISTRY, describeItem, getItemDef } from '../../../config/item-registry';
 
 interface BagRow {
     itemId: string;
@@ -58,14 +58,20 @@ export interface KecleonShopDialogData {
             @if (tab() === 'buy') {
             <ul class="rows">
                 @for (entry of stock(); track entry.itemKey) {
-                <li class="row">
-                    <span class="name">{{ entry.name }} <small>×{{ entry.qty }}</small></span>
+                <li class="row" [class.selected]="hovered() === entry.itemKey">
+                    <span
+                        class="name"
+                        (mouseenter)="hovered.set(entry.itemKey)"
+                        (focus)="hovered.set(entry.itemKey)">
+                        {{ entry.name }} <small>×{{ entry.qty }}</small></span>
                     <span class="price">{{ entry.buyPrice }}P</span>
                     <button
                         type="button"
                         class="action"
                         [disabled]="entry.qty === 0"
                         [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
+                        (mouseenter)="hovered.set(entry.itemKey)"
+                        (focus)="hovered.set(entry.itemKey)"
                         (click)="buy(entry)">
                         Buy
                     </button>
@@ -77,13 +83,19 @@ export interface KecleonShopDialogData {
             } @else {
             <ul class="rows">
                 @for (row of bag(); track row.itemId) {
-                <li class="row">
-                    <span class="name">{{ row.name }} <small>×{{ row.qty }}</small></span>
+                <li class="row" [class.selected]="hovered() === row.itemId">
+                    <span
+                        class="name"
+                        (mouseenter)="hovered.set(row.itemId)"
+                        (focus)="hovered.set(row.itemId)">
+                        {{ row.name }} <small>×{{ row.qty }}</small></span>
                     <span class="price">{{ row.sellPrice }}P</span>
                     <button
                         type="button"
                         class="action"
                         [attr.aria-label]="'Sell ' + row.name + ' for ' + row.sellPrice"
+                        (mouseenter)="hovered.set(row.itemId)"
+                        (focus)="hovered.set(row.itemId)"
                         (click)="sell(row)">
                         Sell
                     </button>
@@ -93,6 +105,10 @@ export interface KecleonShopDialogData {
                 }
             </ul>
             }
+
+            <!-- Fixed info pane (ground-menu pattern): what the highlighted
+                 item does, so nobody buys blind -->
+            <div class="info" role="note">{{ infoText() }}</div>
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -169,12 +185,32 @@ export interface KecleonShopDialogData {
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
+            .row.selected {
+                background: rgba(128, 216, 255, 0.18);
+                border-color: rgba(128, 216, 255, 0.5);
+            }
+
             .name {
                 flex: 1;
+                cursor: pointer;
             }
 
             .price {
                 color: #ffd54f;
+            }
+
+            /* Fixed-height info pane: swapping descriptions must never
+               resize the shop (a growing line shifted rows under the cursor) */
+            .info {
+                flex: 0 0 auto;
+                margin-top: 8px;
+                padding: 6px 8px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: #80d8ff;
+                height: calc(3 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                overflow: hidden;
             }
 
             .action {
@@ -224,6 +260,17 @@ export class KecleonShopDialogComponent {
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
+    /** Item key the cursor rests on — drives the info pane. */
+    protected readonly hovered = signal<string>('');
+
+    /** Effect text for the highlighted item (falls back to the first row). */
+    protected readonly infoText = computed(() => {
+        const key =
+            this.hovered() ||
+            (this.tab() === 'buy' ? this.stock()[0]?.itemKey : this.bag()[0]?.itemId) ||
+            '';
+        return key ? describeItem(key) : '';
+    });
 
     constructor() {
         // Stock quality/size scales with team rank tier (doc 08 §3)

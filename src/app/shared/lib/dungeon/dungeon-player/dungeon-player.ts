@@ -62,6 +62,8 @@ export class DungeonPlayer {
 
     // Keyboard controls
     private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+    /** WASD movement (alongside arrows). */
+    private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
     private spaceKey?: Phaser.Input.Keyboard.Key;
     private hasArrivedAtTile = false;
 
@@ -548,11 +550,12 @@ export class DungeonPlayer {
 
     private readKeyboardDirection(): { dx: number; dy: number } {
         let dx = 0;
+        // Arrow keys OR WASD (2026-07-15) — either drives movement
+        if (this.cursors?.left.isDown || this.wasd?.a.isDown) dx = -1;
+        if (this.cursors?.right.isDown || this.wasd?.d.isDown) dx = 1;
         let dy = 0;
-        if (this.cursors?.left.isDown) dx = -1;
-        if (this.cursors?.right.isDown) dx = 1;
-        if (this.cursors?.up.isDown) dy = -1;
-        if (this.cursors?.down.isDown) dy = 1;
+        if (this.cursors?.up.isDown || this.wasd?.w.isDown) dy = -1;
+        if (this.cursors?.down.isDown || this.wasd?.s.isDown) dy = 1;
         return { dx, dy };
     }
 
@@ -933,12 +936,23 @@ export class DungeonPlayer {
     }
 
     private setupControls() {
-        this.cursors = this.scene.input.keyboard?.createCursorKeys();
-        this.spaceKey = this.scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+        const kb = this.scene.input.keyboard;
+        this.cursors = kb?.createCursorKeys();
+        this.spaceKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+        // WASD moves alongside the arrow keys (2026-07-15).
+        if (kb) {
+            this.wasd = {
+                w: kb.addKey('W'),
+                a: kb.addKey('A'),
+                s: kb.addKey('S'),
+                d: kb.addKey('D'),
+            };
+        }
 
         // **Important**: We do NOT rely on input$ for space toggles.
         // Instead, we simply set flags here:
-        const BKey = this.scene.input.keyboard?.addKey('B');
+        const BKey = kb?.addKey('B');
         BKey?.on('down', () => {
             this.isBKeyHeld = true;
         });
@@ -947,19 +961,26 @@ export class DungeonPlayer {
             this.isBKeyHeld = false;
         });
 
-        // Z key for rotation lock + enemy target cycling
-        this.zKey = this.scene.input.keyboard?.addKey('Z');
-        this.zKey?.on('down', (_key: unknown, event?: KeyboardEvent) => {
+        // Rotation lock + enemy target cycling. Z is the default; C and R
+        // are alternates so WASD players aren't reaching across the board
+        // (Z sits under the left hand's movement keys).
+        const startRotation = (_key: unknown, event?: KeyboardEvent) => {
             if (event?.repeat) return;
             this.rotationLocked = true;
             this.drawRotationGrid();
             this.drawRotationHighlight();
             this.cycleFaceEnemy();
-        });
-        this.zKey?.on('up', () => {
+        };
+        const endRotation = () => {
             this.rotationLocked = false;
             this.clearRotationOverlay();
-        });
+        };
+        this.zKey = kb?.addKey('Z');
+        for (const keyName of ['Z', 'C', 'R']) {
+            const key = kb?.addKey(keyName);
+            key?.on('down', startRotation);
+            key?.on('up', endRotation);
+        }
     }
 
     private setupDebug() {

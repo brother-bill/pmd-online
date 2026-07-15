@@ -20,6 +20,7 @@ export class HubWorldPlayer {
     private readonly RUN_SPEED = 240;
     private isRunning = false;
     private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+    private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
     private runKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadA = false;
     private isInitialized = false;
@@ -92,8 +93,13 @@ export class HubWorldPlayer {
     }
 
     private setupControls() {
-        this.cursors = this.scene.input.keyboard?.createCursorKeys();
-        this.runKey = this.scene.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+        const kb = this.scene.input.keyboard;
+        this.cursors = kb?.createCursorKeys();
+        this.runKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+        // WASD moves alongside the arrows (2026-07-15)
+        if (kb) {
+            this.wasd = { w: kb.addKey('W'), a: kb.addKey('A'), s: kb.addKey('S'), d: kb.addKey('D') };
+        }
 
         // Space for testing animations (never while a dialog owns input)
         this.scene.input.keyboard
@@ -148,11 +154,11 @@ export class HubWorldPlayer {
         this.velocity.x = 0;
         this.velocity.y = 0;
 
-        if (this.cursors?.left.isDown) this.velocity.x = -1;
-        else if (this.cursors?.right.isDown) this.velocity.x = 1;
+        if (this.cursors?.left.isDown || this.wasd?.a.isDown) this.velocity.x = -1;
+        else if (this.cursors?.right.isDown || this.wasd?.d.isDown) this.velocity.x = 1;
 
-        if (this.cursors?.up.isDown) this.velocity.y = -1;
-        else if (this.cursors?.down.isDown) this.velocity.y = 1;
+        if (this.cursors?.up.isDown || this.wasd?.w.isDown) this.velocity.y = -1;
+        else if (this.cursors?.down.isDown || this.wasd?.s.isDown) this.velocity.y = 1;
 
         // Gamepad: left stick (analog) with d-pad fallback; A = attack
         if (gamepad) {

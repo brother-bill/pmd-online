@@ -54,6 +54,17 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
                 <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
             </div>
 
+            <h2 class="title controls-title">Controls</h2>
+            <ul class="controls" aria-label="Control reference">
+                <li><span class="ctrl">Move</span><span class="desc">Arrow keys / WASD · left stick / d-pad</span></li>
+                <li><span class="ctrl">Attack</span><span class="desc">Space · A button</span></li>
+                <li><span class="ctrl">Quick moves</span><span class="desc">Hold Q (or right trigger) → tap a direction</span></li>
+                <li><span class="ctrl">Menu / Items</span><span class="desc">Tab or Esc · Start / X</span></li>
+                <li><span class="ctrl">Aim / target</span><span class="desc">Hold Z, C, or R · Y button</span></li>
+                <li><span class="ctrl">Run</span><span class="desc">Shift or B · B button</span></li>
+                <li><span class="ctrl">Message history</span><span class="desc">T</span></li>
+            </ul>
+
             <div class="actions">
                 <button type="button" class="action" (click)="dialogRef.close()">Done</button>
             </div>
@@ -74,6 +85,34 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
             .title {
                 margin: 0 0 14px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .controls-title {
+                margin-top: 8px;
+                padding-top: 12px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+            }
+
+            .controls {
+                list-style: none;
+                margin: 0 0 12px;
+                padding: 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .controls li {
+                display: grid;
+                grid-template-columns: 120px 1fr;
+                gap: 10px;
+                padding: 3px 0;
+            }
+
+            .controls .ctrl {
+                color: #ffd54f;
+            }
+
+            .controls .desc {
+                opacity: 0.85;
             }
 
             .row {
