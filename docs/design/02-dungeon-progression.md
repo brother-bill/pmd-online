@@ -52,7 +52,7 @@ One linear ramp across the whole quest:
 
 ```
 DL(index)        = min(100, 3 + round((index − 1) × 0.95))   // dungeon level
-enemyLevel(f)    = max(1, DL − 2 + (f − 1))                  // floors 1..5 span DL−2 .. DL+2
+enemyLevel(f)    = max(1, min(100, DL + (f − 1)))            // floors 1..5 span DL .. DL+4 (2026-07-15: was DL−2..DL+2 — walking regen made under-DL mobs free XP; floors now ramp into the DL+5 boss)
 bossLevel        = min(100, DL + 5)
 recommendedLevel = DL                                        // shown on dungeon select
 ```

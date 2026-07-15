@@ -24,6 +24,8 @@ const FOCUSABLE_SELECTOR =
 const PAD_ACTIONS = {
     UP: 'pmdDialogUp',
     DOWN: 'pmdDialogDown',
+    LEFT: 'pmdDialogLeft',
+    RIGHT: 'pmdDialogRight',
     CONFIRM: 'pmdDialogConfirm',
     CANCEL: 'pmdDialogCancel',
 } as const;
@@ -65,6 +67,14 @@ export class DialogService {
         this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
             gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
         });
+        // Left/right walk the same roving order: dialogs with horizontal
+        // button rows (confirm panels, tab strips) were d-pad-unreachable
+        this.gamepad.registerAction(PAD_ACTIONS.LEFT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.RIGHT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] },
+        });
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
         });
@@ -79,6 +89,15 @@ export class DialogService {
                     break;
                 case PAD_ACTIONS.DOWN:
                     this.moveFocus(1);
+                    break;
+                // Left/right: on a focused slider they CHANGE THE VALUE
+                // (volume bars were untouchable from a controller);
+                // everywhere else they walk focus like up/down
+                case PAD_ACTIONS.LEFT:
+                    if (!this.adjustFocusedRange(-1)) this.moveFocus(-1);
+                    break;
+                case PAD_ACTIONS.RIGHT:
+                    if (!this.adjustFocusedRange(1)) this.moveFocus(1);
                     break;
                 case PAD_ACTIONS.CONFIRM: {
                     const active = this.documentRef.activeElement as HTMLElement | null;
@@ -136,6 +155,30 @@ export class DialogService {
         return overlay?.querySelector<HTMLElement>('cdk-dialog-container') ?? overlay ?? null;
     }
 
+    /**
+     * D-pad slider control: nudge a focused range input and fire the
+     * 'input' event Angular bindings listen to. Returns false when focus
+     * isn't on a slider so the caller can fall back to focus movement.
+     */
+    private adjustFocusedRange(direction: 1 | -1): boolean {
+        const active = this.documentRef.activeElement;
+        if (
+            !(active instanceof HTMLInputElement) ||
+            active.type !== 'range' ||
+            !this.topPane()?.contains(active)
+        ) {
+            return false;
+        }
+        const min = Number(active.min || 0);
+        const max = Number(active.max || 100);
+        const step = Number(active.step) || (max - min) / 20;
+        const next = Math.max(min, Math.min(max, Number(active.value) + step * direction));
+        active.value = String(next);
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+        active.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    }
+
     /** Roving focus across the top dialog's controls, wrapping at the ends. */
     private moveFocus(direction: 1 | -1): void {
         const pane = this.topPane();
@@ -155,13 +198,15 @@ export class DialogService {
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (this.openRefs.length === 0) return;
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+        const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+        if (!forward && !backward) return;
         // Sliders/selects/inputs use arrows natively — leave them alone
         const target = event.target as HTMLElement | null;
         if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
         if (target?.isContentEditable) return;
         event.preventDefault();
         event.stopPropagation();
-        this.moveFocus(event.key === 'ArrowDown' ? 1 : -1);
+        this.moveFocus(forward ? 1 : -1);
     };
 }

@@ -81,9 +81,15 @@ export function dungeonLevel(index: number): number {
     return Math.min(100, 3 + Math.round((index - 1) * 0.95));
 }
 
-/** Enemy level on a given regular floor (1-based); floors 1..5 span DL−2..DL+2. */
+/**
+ * Enemy level on a given regular floor (1-based); floors 1..5 span
+ * DL..DL+4, ramping straight into the DL+5 boss.
+ * 2026-07-15 rebalance: was DL−2..DL+2 — with walking regen restored,
+ * under-DL mobs were free XP while the boss stayed on-curve. The floors
+ * now climb toward the boss instead of orbiting two levels under it.
+ */
 export function enemyLevelForFloor(dl: number, floor: number): number {
-    return Math.max(1, dl - 2 + (floor - 1));
+    return Math.max(1, Math.min(100, dl + (floor - 1)));
 }
 
 export function bossLevel(dl: number): number {

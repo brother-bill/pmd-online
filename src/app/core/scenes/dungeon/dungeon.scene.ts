@@ -1782,19 +1782,28 @@ export class DungeonScene extends BaseScene {
     }
 
     private setupEventHandlers() {
-        this.input.keyboard?.on('keydown-ESC', () => {
-            // Never stack on an already-open dialog (ESC both closes CDK
-            // dialogs and reaches Phaser — without the guard one press
-            // closed the old dialog AND opened a fresh generator)
-            if (this.dialogService.hasOpenDialogs()) return;
-            this.dialogService.open(
-                DialogDungeonGeneratorComponent,
-                { data: { dungeon: this.dungeonGenerationResult } },
-                // Legacy screen-space dialog: sized in real px, pre-dates the
-                // canvas-follow zoom — scaling pushes it off-screen
-                { scaled: false },
-            );
-        });
+        // Debug hotkeys gate: dev builds must play like prod unless
+        // debugging is explicitly requested via the ?debug URL param.
+        const debugHotkeys = new URLSearchParams(window.location.search).has('debug');
+
+        // ESC: for players it opens the ground menu (same as Tab — the
+        // ground-menu component owns that binding); the dungeon-generator
+        // debug dialog stays behind ?debug.
+        if (debugHotkeys) {
+            this.input.keyboard?.on('keydown-ESC', () => {
+                // Never stack on an already-open dialog (ESC both closes CDK
+                // dialogs and reaches Phaser — without the guard one press
+                // closed the old dialog AND opened a fresh generator)
+                if (this.dialogService.hasOpenDialogs()) return;
+                this.dialogService.open(
+                    DialogDungeonGeneratorComponent,
+                    { data: { dungeon: this.dungeonGenerationResult } },
+                    // Legacy screen-space dialog: sized in real px, pre-dates the
+                    // canvas-follow zoom — scaling pushes it off-screen
+                    { scaled: false },
+                );
+            });
+        }
 
         this.input.keyboard?.on('keydown-P', () => {
             if (this.dialogService.hasOpenDialogs()) return;
@@ -1803,9 +1812,6 @@ export class DungeonScene extends BaseScene {
 
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
-        // ONLY with the ?debug URL param — dev builds must play like prod
-        // unless debugging is explicitly requested.
-        const debugHotkeys = new URLSearchParams(window.location.search).has('debug');
         if (debugHotkeys) {
             this.input.keyboard?.on('keydown-N', () => {
                 if (this.dialogService.hasOpenDialogs()) return;

@@ -48,10 +48,11 @@ describe('dungeon registry', () => {
         expect(dungeonLevel(104)).toBe(100);
     });
 
-    it('spans floors DL−2..DL+2 and caps the boss at 100', () => {
-        expect(enemyLevelForFloor(10, 1)).toBe(8);
-        expect(enemyLevelForFloor(10, 5)).toBe(12);
+    it('spans floors DL..DL+4 (regen rebalance 2026-07-15) and caps the boss at 100', () => {
+        expect(enemyLevelForFloor(10, 1)).toBe(10);
+        expect(enemyLevelForFloor(10, 5)).toBe(14); // ramps into the DL+5 boss
         expect(enemyLevelForFloor(1, 1)).toBe(1); // floor of 1
+        expect(enemyLevelForFloor(99, 5)).toBe(100); // ceiling of 100
         expect(bossLevel(10)).toBe(15);
         expect(bossLevel(100)).toBe(100);
     });

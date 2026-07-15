@@ -385,7 +385,15 @@ export class ItemUseHandler {
                 context.addMessage('The foes were scattered across the floor!');
                 return true;
             case 'team-speed': {
-                user.stats.travelSpeed = Math.max(user.stats.travelSpeed ?? 1, 2);
+                // "All"-Mach: the WHOLE team — user + allies (it only sped
+                // up the leader before; the partner never got the boost)
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                for (const member of team) {
+                    if ((member.stats.travelSpeed ?? 1) < 2) {
+                        member.stats.travelSpeed = 2;
+                        void member.playSpeedUpAnim?.();
+                    }
+                }
                 context.addMessage('The team sped up!');
                 return true;
             }
