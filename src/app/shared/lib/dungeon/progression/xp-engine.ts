@@ -16,17 +16,24 @@
  * Applies the mainline Gen 5/7 "scaled experience" factor,
  * ((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5, per recipient:
  * equal-level kills are unaffected (factor = 1), overleveled recipients get
- * a trickle, underleveled recruits catch up fast.
+ * a trickle, underleveled recruits catch up fast. The flat +1 is also
+ * mainline — and it matters here: low-BST early-route kills used to
+ * truncate to 1 XP, which is how a whole 5-floor clear could pass without
+ * a single level-up.
  *
- * The /18 divisor is tuned for PMD kill volume (~20–40 kills per 5-floor
- * full clear vs a handful per mainline route): simulated full clears of all
- * 104 dungeons hold the leader at DL+3..DL+5 — even with the DL+5 boss —
- * per doc 02 §3's ±3-of-recommendedLevel target.
+ * The /15 divisor is tuned for PMD kill volume (~15–40 kills per 5-floor
+ * full clear vs a handful per mainline route). Re-simulated 2026-07-15
+ * (scratchpad xp-sim.mjs) against the DL..DL+4 floor curve: a light
+ * player (3 kills/floor) tracks DL−2..DL+5 across all 104 dungeons, a
+ * normal one (5/floor) gains ~3 levels on the first Tiny Woods clear and
+ * rides DL+5..DL+7 — inside doc 02 §3's band. The previous /18 (tuned for
+ * the old DL−2..DL+2 spawns) left light players 8 levels UNDER by the
+ * endgame and the first clear level-less.
  */
 export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
     const baseExp = Math.round((bst * bst) / 1500);
     const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
-    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / 18));
+    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / 15) + 1);
 }
 
 /** PMD share rule: the killer earns full XP, other party members half. */

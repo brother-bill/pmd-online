@@ -21,10 +21,13 @@ config file so iteration is data-only.
 ```ts
 export const BALANCE = {
   // Applied to all enemy outgoing damage vs player/allies.
-  enemyDamageScalar: 0.65,          // start here; tune via playtests
+  // 2026-07-15: 0.65 → 0.8. Walking regen returned (naturalRegenEveryTurns),
+  // making between-fight attrition recoverable — regular floors turned
+  // trivial while bosses stayed on-curve. Mob damage must matter in-fight.
+  enemyDamageScalar: 0.8,
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.
-  enemyRangedPenalty: 0.75,
+  enemyRangedPenalty: 0.85,         // 2026-07-15: was 0.75, same rebalance
   // Enemies may not use moves above this base power until the given
   // dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.
   enemyMoveBpCapByDL: [

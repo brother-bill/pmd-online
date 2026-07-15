@@ -144,6 +144,8 @@ export interface TurnEngineContext {
     applyStatusToEntity?(target: DungeonEntity, status: StatusType): boolean;
     /** All living hostile entities (orb room effects). */
     getAllEnemies?(): DungeonEntity[];
+    /** Living local allies, remote-peer mirrors excluded (team orb effects). */
+    getAllAllies?(): DungeonEntity[];
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */

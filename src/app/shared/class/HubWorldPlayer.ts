@@ -5,6 +5,7 @@ import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-spri
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDMove } from '../lib/pokemon-data';
+import { activeGamepad, padButtonPressed, padDirection } from '../lib/input/gamepad-poll';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -136,10 +137,11 @@ export class HubWorldPlayer {
         }
 
         const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-        const gamepad = this.scene.input.gamepad?.getPad(0);
+        // navigator-polled (not Phaser's plugin): see gamepad-poll.ts
+        const gamepad = activeGamepad();
 
         // Check for running (keyboard SHIFT or gamepad B)
-        this.isRunning = (this.runKey?.isDown ?? false) || (gamepad?.buttons[1]?.pressed ?? false);
+        this.isRunning = (this.runKey?.isDown ?? false) || padButtonPressed(gamepad, 1);
         const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
 
         // Calculate velocity based on input
@@ -155,21 +157,12 @@ export class HubWorldPlayer {
         // Gamepad: left stick (analog) with d-pad fallback; A = attack
         if (gamepad) {
             if (this.velocity.x === 0 && this.velocity.y === 0) {
-                const lx = gamepad.leftStick.x;
-                const ly = gamepad.leftStick.y;
-                const deadzone = 0.3;
-                if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
-                    this.velocity.x = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
-                    this.velocity.y = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
-                } else {
-                    if (gamepad.left) this.velocity.x = -1;
-                    else if (gamepad.right) this.velocity.x = 1;
-                    if (gamepad.up) this.velocity.y = -1;
-                    else if (gamepad.down) this.velocity.y = 1;
-                }
+                const pad = padDirection(gamepad);
+                this.velocity.x = pad.dx;
+                this.velocity.y = pad.dy;
             }
 
-            const aPressed = gamepad.buttons[0]?.pressed ?? false;
+            const aPressed = padButtonPressed(gamepad, 0);
             if (aPressed && !this.prevGamepadA) this.playAttack();
             this.prevGamepadA = aPressed;
         }

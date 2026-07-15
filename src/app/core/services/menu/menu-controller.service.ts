@@ -17,8 +17,8 @@ import { SceneService } from '../scene/scene.service';
 export class MenuControllerService {
     private readonly sceneService = inject(SceneService);
 
-    /** Stack of nested menus. Top of stack is the active menu. */
-    private menuStack: MenuOption[][] = [];
+    /** Stack of nested menus (with the cursor position to restore on back). */
+    private menuStack: { options: MenuOption[]; index: number }[] = [];
 
     private readonly currentMenuSubject = new BehaviorSubject<MenuOption[]>([]);
     readonly currentMenu$: Observable<MenuOption[]> = this.currentMenuSubject.asObservable();
@@ -33,17 +33,20 @@ export class MenuControllerService {
     }
 
     openMenu(menu: MenuOption[]): void {
-        this.menuStack = [menu];
+        this.menuStack = [{ options: menu, index: 0 }];
         this.currentMenuSubject.next(menu);
         this.selectedIndexSubject.next(0);
     }
 
     selectCurrent(): void {
-        const currentMenu = this.menuStack[this.menuStack.length - 1];
-        const selected = currentMenu?.[this.selectedIndexSubject.value];
+        const current = this.menuStack[this.menuStack.length - 1];
+        const selected = current?.options[this.selectedIndexSubject.value];
         if (!selected) return;
         if (selected.submenu && selected.submenu.length) {
-            this.menuStack.push(selected.submenu);
+            // Remember where the cursor was so backing out lands on the
+            // entry the player came from, not the top of the parent menu
+            current.index = this.selectedIndexSubject.value;
+            this.menuStack.push({ options: selected.submenu, index: 0 });
             this.currentMenuSubject.next(selected.submenu);
             this.selectedIndexSubject.next(0);
         } else if (selected.action) {
@@ -55,8 +58,10 @@ export class MenuControllerService {
         if (this.menuStack.length > 1) {
             this.menuStack.pop();
             const previous = this.menuStack[this.menuStack.length - 1];
-            this.currentMenuSubject.next(previous);
-            this.selectedIndexSubject.next(0);
+            this.currentMenuSubject.next(previous.options);
+            this.selectedIndexSubject.next(
+                Math.max(0, Math.min(previous.index, previous.options.length - 1)),
+            );
         }
     }
 
@@ -66,10 +71,10 @@ export class MenuControllerService {
 
     /** Compat shim: lets external callers drive selection by delta. */
     navigate(direction: number): void {
-        const currentMenu = this.menuStack[this.menuStack.length - 1];
-        if (!currentMenu?.length) return;
+        const options = this.menuStack[this.menuStack.length - 1]?.options;
+        if (!options?.length) return;
         const current = this.selectedIndexSubject.value;
-        const next = (current + direction + currentMenu.length) % currentMenu.length;
+        const next = (current + direction + options.length) % options.length;
         this.selectedIndexSubject.next(next);
         this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.33 });
     }

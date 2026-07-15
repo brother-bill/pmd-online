@@ -35,6 +35,9 @@ const PAD_ACTIONS = {
     TOGGLE: 'dungeonGroundMenuToggle',
     UP: 'dungeonGroundMenuUp',
     DOWN: 'dungeonGroundMenuDown',
+    /** Console idiom: right enters the selection, left backs out. */
+    LEFT: 'dungeonGroundMenuLeft',
+    RIGHT: 'dungeonGroundMenuRight',
     CONFIRM: 'dungeonGroundMenuConfirm',
     BACK: 'dungeonGroundMenuBack',
 } as const;
@@ -292,10 +295,19 @@ export class DungeonGroundMenuComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
 
+    /** ?debug reserves ESC for the dungeon-generator dialog (scene hotkey). */
+    private readonly debugMode = new URLSearchParams(window.location.search).has('debug');
+
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
+    /**
+     * Where we came from, per submenu level: backing out returns the
+     * cursor to the entry you were on, not to the top of the parent menu
+     * (resetting to 0 made every B press lose your place).
+     */
+    private readonly returnStack: { state: MenuState; index: number }[] = [];
 
     protected readonly moveSlots = computed(() => {
         return this.store.playerEntity()?.moveSlots ?? [];
@@ -371,9 +383,11 @@ export class DungeonGroundMenuComponent {
                         this.navigateDown();
                         break;
                     case PAD_ACTIONS.CONFIRM:
+                    case PAD_ACTIONS.RIGHT:
                         this.confirmSelection();
                         break;
                     case PAD_ACTIONS.BACK:
+                    case PAD_ACTIONS.LEFT:
                         this.goBack();
                         break;
                 }
@@ -389,14 +403,22 @@ export class DungeonGroundMenuComponent {
     }
 
     private registerPadActions(): void {
+        // START or X both toggle — X matches the hub's interact button, so
+        // one thumb button covers "open the menu / interact" everywhere
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
-            gamepad: { buttons: [LibGamepadButton.START] },
+            gamepad: { buttons: [LibGamepadButton.START, LibGamepadButton.X] },
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
         });
         this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
             gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.LEFT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.RIGHT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] },
         });
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
@@ -409,6 +431,7 @@ export class DungeonGroundMenuComponent {
     private toggleMenu(): void {
         if (this.menuState() === 'closed') {
             if (this.store.isPlayerTurn()) {
+                this.returnStack.length = 0;
                 this.menuState.set('main');
                 this.selectedIndex.set(0);
                 this.playSound('menuSelect');
@@ -418,6 +441,14 @@ export class DungeonGroundMenuComponent {
         }
     }
 
+    /** Enter a submenu, remembering where the cursor was for the way back. */
+    private pushMenu(state: MenuState): void {
+        this.returnStack.push({ state: this.menuState(), index: this.selectedIndex() });
+        this.menuState.set(state);
+        this.selectedIndex.set(0);
+        this.playSound('menuConfirm');
+    }
+
     @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
         // An open dialog owns input — Tab must not toggle the ground menu
@@ -425,6 +456,13 @@ export class DungeonGroundMenuComponent {
         // covered by a dialog)
         if (this.dialogService.hasOpenDialogs()) return;
         if (event.key === 'Tab') {
+            event.preventDefault();
+            this.toggleMenu();
+            return;
+        }
+        // ESC opens the menu for players too (Tab isn't discoverable); in
+        // ?debug the scene owns ESC for the dungeon-generator dialog
+        if (event.key === 'Escape' && this.menuState() === 'closed' && !this.debugMode) {
             event.preventDefault();
             this.toggleMenu();
             return;
@@ -447,10 +485,12 @@ export class DungeonGroundMenuComponent {
                 break;
             case 'Enter':
             case ' ':
+            case 'ArrowRight':
                 event.preventDefault();
                 this.confirmSelection();
                 break;
             case 'Backspace':
+            case 'ArrowLeft':
                 event.preventDefault();
                 this.goBack();
                 break;
@@ -463,16 +503,12 @@ export class DungeonGroundMenuComponent {
     }
 
     protected openMoves(): void {
-        this.menuState.set('moves');
-        this.selectedIndex.set(0);
-        this.playSound('menuConfirm');
+        this.pushMenu('moves');
     }
 
     protected openItems(): void {
         if (this.store.inventory().length === 0) return;
-        this.menuState.set('items');
-        this.selectedIndex.set(0);
-        this.playSound('menuConfirm');
+        this.pushMenu('items');
     }
 
     protected doWait(): void {
@@ -500,9 +536,7 @@ export class DungeonGroundMenuComponent {
     /** Picking a bag item opens its Use / Give / Throw submenu. */
     protected selectItem(itemKey: string): void {
         this.pendingItemKey.set(itemKey);
-        this.menuState.set('item-action');
-        this.selectedIndex.set(0);
-        this.playSound('menuConfirm');
+        this.pushMenu('item-action');
     }
 
     protected useSelectedItem(): void {
@@ -511,9 +545,7 @@ export class DungeonGroundMenuComponent {
     }
 
     protected openGiveTargets(): void {
-        this.menuState.set('give-target');
-        this.selectedIndex.set(0);
-        this.playSound('menuConfirm');
+        this.pushMenu('give-target');
     }
 
     protected giveToTarget(targetId: string): void {
@@ -527,9 +559,7 @@ export class DungeonGroundMenuComponent {
 
     protected openThrow(): void {
         if (this.store.inventory().length === 0) return;
-        this.menuState.set('throw');
-        this.selectedIndex.set(0);
-        this.playSound('menuConfirm');
+        this.pushMenu('throw');
     }
 
     protected throwItem(itemKey: string): void {
@@ -538,6 +568,7 @@ export class DungeonGroundMenuComponent {
     }
 
     protected closeMenu(): void {
+        this.returnStack.length = 0;
         this.menuState.set('closed');
         this.playSound('menuCancel');
     }
@@ -610,22 +641,17 @@ export class DungeonGroundMenuComponent {
     }
 
     private goBack(): void {
-        const state = this.menuState();
-        if (state === 'give-target') {
-            this.menuState.set('item-action');
-            this.selectedIndex.set(0);
-            this.playSound('menuCancel');
-        } else if (state === 'item-action') {
-            this.menuState.set('items');
-            this.selectedIndex.set(0);
-            this.playSound('menuCancel');
-        } else if (state === 'moves' || state === 'items' || state === 'throw') {
-            this.menuState.set('main');
-            this.selectedIndex.set(0);
-            this.playSound('menuCancel');
-        } else {
+        const previous = this.returnStack.pop();
+        if (!previous || this.menuState() === 'main') {
             this.closeMenu();
+            return;
         }
+        this.menuState.set(previous.state);
+        // Restore the cursor to the entry we entered from — clamped in
+        // case the list shrank (an item was consumed) in the meantime
+        const max = this.getItemCount();
+        this.selectedIndex.set(Math.max(0, Math.min(previous.index, max - 1)));
+        this.playSound('menuCancel');
     }
 
     private getItemCount(): number {

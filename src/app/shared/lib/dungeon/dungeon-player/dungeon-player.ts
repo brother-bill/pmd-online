@@ -7,6 +7,7 @@ import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
 import type { EntityAction } from '../turn-system/entity-types';
 import { getPMDMove } from '../../pokemon-data';
+import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
 
 interface MovementInput {
     dx: number;
@@ -210,19 +211,22 @@ export class DungeonPlayer {
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
-                    // B = run modifier, A = attack (mirrors Z / B / SPACE)
+                    // B = run modifier, A = attack (mirrors Z / B / SPACE).
+                    // Polled straight from navigator.getGamepads — Phaser's
+                    // plugin misses pads connected before the canvas booted
+                    // (see gamepad-poll.ts).
                     const uiCaptured = this.isUiCaptured?.() ?? false;
-                    const gamepad = this.scene.input.gamepad?.getPad(0);
+                    const gamepad = activeGamepad();
                     let gamepadAttack = false;
                     if (gamepad && uiCaptured) {
                         // Menu owns the pad: keep edge-detection state current so
                         // the button that closes the menu can't fire an attack or
                         // rotation on the frame input returns to gameplay.
-                        this.prevGamepadA = gamepad.buttons[0]?.pressed ?? false;
-                        this.prevGamepadY = gamepad.buttons[3]?.pressed ?? false;
+                        this.prevGamepadA = padButtonPressed(gamepad, 0);
+                        this.prevGamepadY = padButtonPressed(gamepad, 3);
                         this.gamepadRunHeld = false;
                     } else if (gamepad) {
-                        const yPressed = gamepad.buttons[3]?.pressed ?? false;
+                        const yPressed = padButtonPressed(gamepad, 3);
                         if (yPressed && !this.prevGamepadY) {
                             this.rotationLocked = true;
                             this.drawRotationGrid();
@@ -234,9 +238,9 @@ export class DungeonPlayer {
                         }
                         this.prevGamepadY = yPressed;
 
-                        this.gamepadRunHeld = gamepad.buttons[1]?.pressed ?? false;
+                        this.gamepadRunHeld = padButtonPressed(gamepad, 1);
 
-                        const aPressed = gamepad.buttons[0]?.pressed ?? false;
+                        const aPressed = padButtonPressed(gamepad, 0);
                         gamepadAttack = aPressed && !this.prevGamepadA;
                         this.prevGamepadA = aPressed;
                     } else {
@@ -554,25 +558,7 @@ export class DungeonPlayer {
 
     /** Left stick (with deadzone), falling back to the d-pad. */
     private readGamepadDirection(): { dx: number; dy: number } {
-        let dx = 0;
-        let dy = 0;
-        const gamepad = this.scene.input.gamepad?.getPad(0);
-        if (!gamepad) return { dx, dy };
-
-        const lx = gamepad.leftStick.x;
-        const ly = gamepad.leftStick.y;
-        const deadzone = 0.3;
-        if (Math.abs(lx) > deadzone || Math.abs(ly) > deadzone) {
-            dx = lx > deadzone ? 1 : lx < -deadzone ? -1 : 0;
-            dy = ly > deadzone ? 1 : ly < -deadzone ? -1 : 0;
-            return { dx, dy };
-        }
-
-        if (gamepad.left) dx = -1;
-        if (gamepad.right) dx = 1;
-        if (gamepad.up) dy = -1;
-        if (gamepad.down) dy = 1;
-        return { dx, dy };
+        return padDirection(activeGamepad());
     }
 
     private drawRotationGrid(): void {

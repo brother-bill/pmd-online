@@ -8,13 +8,21 @@ import type { PMDMoveRange } from '../lib/pokemon-data';
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
-    /** Applied to all enemy outgoing damage vs player/allies. */
-    enemyDamageScalar: 0.65,
+    /**
+     * Applied to all enemy outgoing damage vs player/allies.
+     * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came
+     * back, so between-fight attrition is largely recoverable; regular
+     * floors were trivial next to on-curve bosses ("Lv15 Piplup destroys
+     * Western Cave mobs, boss feels right"). Mob pressure has to land
+     * DURING fights now that HP recovers between them.
+     */
+    enemyDamageScalar: 0.8,
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
      * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
+     * 0.75 → 0.85 (2026-07-15, same regen rebalance).
      */
-    enemyRangedPenalty: 0.75,
+    enemyRangedPenalty: 0.85,
     /**
      * Enemies may not use moves above this base power until the given
      * dungeon level (DL). Prevents lvl-8 Zubat spamming Sludge Bomb variants.

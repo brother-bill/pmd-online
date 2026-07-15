@@ -158,6 +158,14 @@ export class TurnEngine implements TurnEngineContext {
     private pendingExternalTicks = 0;
 
     /**
+     * A non-move action entered at the SPEED sub-round prompt (doubled
+     * travel speed). The sub-round is movement-only, but the input must
+     * not vanish — it's promoted to the turn's main action (it used to be
+     * silently swallowed: "the first move is always ignored").
+     */
+    private pendingSpeedAction: EntityAction | null = null;
+
+    /**
      * MP round lockstep (doc 10 §3): true while a party session is active —
      * player actions commit WITHOUT running enemy/world phases; the world
      * ticks exactly once per completed round via requestExternalTick.
@@ -319,6 +327,14 @@ export class TurnEngine implements TurnEngineContext {
                 this.pendingExternalTicks--;
                 mplog('tick', `consuming queued world tick (left=${this.pendingExternalTicks})`);
                 playerAction = { type: 'wait', synthetic: true };
+            } else if (this.pendingSpeedAction) {
+                // Attack/item entered at the speed sub-round prompt — it
+                // was already granted there, run it as the main action
+                playerAction = this.redirectIfConfused(
+                    this.playerAdapter,
+                    this.pendingSpeedAction,
+                );
+                this.pendingSpeedAction = null;
             } else if (this.externalTurnGate && !this.externalTurnGate()) {
                 // MP round lockstep: allowance spent — wait for roundAdvanced
                 await this.delayMs(250);
@@ -906,7 +922,7 @@ export class TurnEngine implements TurnEngineContext {
             const movementPromises: Promise<void>[] = [];
 
             // Player speed sub-round (movement only)
-            if (playerSpeed >= threshold) {
+            if (playerSpeed >= threshold && !this.pendingSpeedAction) {
                 const action = await this.playerAdapter.waitForAction(this, true);
 
                 if (action.type === 'move' && action.targetPosition) {
@@ -929,6 +945,34 @@ export class TurnEngine implements TurnEngineContext {
                     }
 
                     movementPromises.push(this.playerAdapter.executeAction(action, this));
+                } else if (action.type !== 'wait') {
+                    // Attacks/items entered here must not be swallowed —
+                    // promote to the turn's MAIN action (classic PMD:
+                    // doubled speed doubles movement; attacking ends the
+                    // turn, but the input always registers)
+                    this.pendingSpeedAction = action;
+                }
+            }
+
+            // Ally speed sub-round: All-Mach Orb / Agility'd partners get
+            // their extra movement step too (only the player did before)
+            const fastAllies = this.getAllAllies().filter(
+                a => (a.stats.travelSpeed ?? 1) >= threshold,
+            );
+            if (fastAllies.length > 0) {
+                const claimed = new Set<string>();
+                for (const ally of fastAllies) {
+                    if (!this.running) break;
+                    const ownKey = `${ally.position.x},${ally.position.y}`;
+                    const claimedContext = this.withClaimedPositions(claimed);
+                    const action = await ally.waitForAction(claimedContext, true);
+                    if (action.type === 'move' && action.targetPosition) {
+                        this.entityGrid.moveEntity(ally, { ...ally.position }, action.targetPosition);
+                        claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        movementPromises.push(ally.executeAction(action, this));
+                    } else {
+                        claimed.add(ownKey);
+                    }
                 }
             }
 
@@ -1432,6 +1476,13 @@ export class TurnEngine implements TurnEngineContext {
 
     getAllEnemies(): DungeonEntity[] {
         return this.enemies.filter(e => e.stats.hp > 0);
+    }
+
+    /** Living local allies — remote-peer mirrors are owner-authoritative. */
+    getAllAllies(): DungeonEntity[] {
+        return this.entityGrid
+            .getAllAllies()
+            .filter(a => a.stats.hp > 0 && !a.isRemotePeer && !a.isPlayer);
     }
 
     warpEntity(entity: DungeonEntity): boolean {

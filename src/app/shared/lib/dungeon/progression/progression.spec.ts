@@ -5,9 +5,10 @@ import { createEntityStats } from '../turn-system/entity-stats-factory';
 
 describe('xp-engine', () => {
     it('yields BST- and level-scaled XP', () => {
-        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/18) = 33
-        expect(xpYield(300, 10)).toBe(33);
-        expect(xpYield(300, 1)).toBe(3);
+        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/15) + 1 = 41
+        // (/15 + flat 1, regen-era retune 2026-07-15 — see xpYield docs)
+        expect(xpYield(300, 10)).toBe(41);
+        expect(xpYield(300, 1)).toBe(5);
     });
 
     it('scales by receiver level (Gen 5/7 scaled experience)', () => {
@@ -18,7 +19,7 @@ describe('xp-engine', () => {
         expect(xpYield(300, 10, 5)).toBeGreaterThan(xpYield(300, 10));
         // Monotonic damping: more overleveled → strictly less (until the floor)
         expect(xpYield(300, 3, 13)).toBeLessThan(xpYield(300, 3, 8));
-        // Never zero, even massively overleveled
+        // Never zero, even massively overleveled (floor(0) + 1)
         expect(xpYield(200, 1, 100)).toBe(1);
     });
 

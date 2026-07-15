@@ -1,5 +1,5 @@
 import type { Tile } from '../dungeon-mystery';
-import { FLOOR_LOOT_POOL } from '../../config/item-registry';
+import { FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
 import { gameplayRng } from './rng';
 
 export interface TileState {
@@ -52,9 +52,10 @@ export class DungeonStateManager {
                 if (tile.terrain_flags.terrain_type !== 0) {
                     // Check for items
                     if (tile.spawn_or_visibility_flags.f_item) {
+                        const itemKey = this.getRandomItemKey();
                         state.hasItem = {
-                            itemKey: this.getRandomItemKey(),
-                            count: 1,
+                            itemKey,
+                            count: this.rollItemCount(itemKey),
                             pickedUp: false,
                         };
                     }
@@ -88,6 +89,17 @@ export class DungeonStateManager {
     // items on every peer's copy of the floor (doc 10 §2)
     private getRandomItemKey(): string {
         return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
+    }
+
+    /**
+     * Throwable ammo (Gravelerock, Iron Thorn…) drops in handfuls of 3–5 —
+     * a single rock is a dead pick-up (doc 06 §2). gameplayRng keeps the
+     * seeded MP floors identical across peers.
+     */
+    private rollItemCount(itemKey: string): number {
+        return getItemDef(itemKey)?.category === 'throwable'
+            ? 3 + Math.floor(gameplayRng() * 3)
+            : 1;
     }
 
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */

@@ -6,7 +6,7 @@ import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { ITEM_REGISTRY } from '../../../config/item-registry';
+import { ITEM_REGISTRY, getItemDef } from '../../../config/item-registry';
 
 interface BagRow {
     itemId: string;
@@ -248,11 +248,17 @@ export class KecleonShopDialogComponent {
             this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
             return;
         }
-        await this.save.addToBag(entry.itemKey, 1);
+        // Throwable ammo sells by the handful (3–5), matching floor drops —
+        // one rock per purchase made ammo pointless to buy
+        const bundle =
+            getItemDef(entry.itemKey)?.category === 'throwable'
+                ? 3 + Math.floor(Math.random() * 3)
+                : 1;
+        await this.save.addToBag(entry.itemKey, bundle);
         this.stock.update(rows =>
             rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
         );
-        this.notice.set(`Bought ${entry.name}!`);
+        this.notice.set(bundle > 1 ? `Bought ${entry.name} ×${bundle}!` : `Bought ${entry.name}!`);
         await this.refresh();
     }
 

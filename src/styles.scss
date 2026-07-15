@@ -46,6 +46,32 @@
     zoom: var(--ui-dialog-zoom, 3);
 }
 
+// Dialog entry: the CDK global position strategy (and the zoom reflow)
+// can land a frame after first paint, flashing the pane at the top-left
+// before it snaps to center. A short fade+scale-in keeps those frames
+// invisible and reads as a deliberate transition.
+cdk-dialog-container {
+    animation: pmd-dialog-in 140ms ease-out both;
+}
+
+@keyframes pmd-dialog-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    cdk-dialog-container {
+        // Still hide the misplaced first frames, skip the motion
+        animation: pmd-dialog-in 140ms step-end both;
+    }
+}
+
 html,
 body {
     height: 100%;

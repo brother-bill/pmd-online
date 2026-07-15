@@ -1,19 +1,36 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
  * floor, and HP while a multiplayer session is active — plus the round
  * lockstep HUD (doc 10 §3): round number, whether we can still act, and
  * each player's committed action this round.
+ *
+ * Solo runs get the combat/exploring banner too (2026-07-15): the same
+ * ⚔/🚶 read, computed from the local engine snapshot (enemy within
+ * DANGER_RANGE_TILES) since there's no shared floor state to derive from.
  */
 @Component({
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (session.isActive() && session.peers().length > 0) {
+        @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
+        <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
+        <aside class="sidebar" aria-label="Combat status">
+            <div class="turn-banner" role="status" [class.roam]="!soloInCombat()">
+                @if (soloInCombat()) {
+                ⚔ in combat
+                } @else {
+                🚶 exploring — move freely
+                }
+            </div>
+        </aside>
+        } @else if (session.isActive() && session.peers().length > 0) {
         <aside class="sidebar" aria-label="Party members">
             @if (floorSync.isSyncing()) {
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
@@ -153,6 +170,25 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
 export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
+    protected readonly store = inject(DungeonTurnStore);
+
+    /** Solo combat read: any living enemy within combat range of the player. */
+    protected readonly soloInCombat = computed(() => {
+        const player = this.store.playerEntity();
+        if (!player) return false;
+        return this.store
+            .entities()
+            .some(
+                e =>
+                    !e.isPlayer &&
+                    !e.isAlly &&
+                    e.stats.hp > 0 &&
+                    Math.max(
+                        Math.abs(e.position.x - player.position.x),
+                        Math.abs(e.position.y - player.position.y),
+                    ) <= DANGER_RANGE_TILES,
+            );
+    });
 
     private readonly roundByPeer = computed(() => {
         const map = new Map<

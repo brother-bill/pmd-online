@@ -18,8 +18,9 @@ describe('DungeonRunService', () => {
     it('derives DL, floor levels, and boss level from the registry entry', () => {
         service.startRun(getDungeonByIndex(1)!); // Tiny Woods, DL 3
         expect(service.dl()).toBe(3);
-        expect(service.enemyLevelFor(1)).toBe(1);
-        expect(service.enemyLevelFor(5)).toBe(5);
+        // Regen rebalance 2026-07-15: floors span DL..DL+4 (was DL−2..DL+2)
+        expect(service.enemyLevelFor(1)).toBe(3);
+        expect(service.enemyLevelFor(5)).toBe(7);
         expect(service.bossLevel()).toBe(8);
     });
 

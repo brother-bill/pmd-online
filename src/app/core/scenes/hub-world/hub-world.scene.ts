@@ -4,6 +4,7 @@ import { BaseScene } from '../index';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { DungeonScene } from '../index';
 import { AssetService } from '../../services/asset.service';
 import { DialogService } from '../../services/dialog/dialog.service';
@@ -317,6 +318,16 @@ export class HubWorldScene extends BaseScene {
             ref.closed.subscribe(() => setTimeout(() => (audioDialogOpen = false)));
         });
         this.events.on('update', () => this.updateStationPrompt());
+
+        // Gamepad X (W3C button 2) = interact, the pad equivalent of E —
+        // stations were keyboard-only from a controller before.
+        // interactWithNearestStation self-guards (dialogs/cutscene/menu).
+        let prevPadInteract = false;
+        this.events.on('update', () => {
+            const pressed = padButtonPressed(activeGamepad(), 2);
+            if (pressed && !prevPadInteract) this.interactWithNearestStation();
+            prevPadInteract = pressed;
+        });
 
         // Party presence: broadcast our square position, mirror teammates
         this.events.on('update', () => this.syncHubPresence());
