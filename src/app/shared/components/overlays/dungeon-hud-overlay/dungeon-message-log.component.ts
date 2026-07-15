@@ -41,7 +41,9 @@ let nextMsgId = 0;
                 }
             </div>
             } @for (msg of visibleMessages(); track msg.id) {
-            <p class="message" [class.fading]="msg.fading">
+            <!-- aria-label mirrors the text: it's the stable hook the e2e
+                 suite (status.spec) queries lines by — keep it -->
+            <p class="message" [class.fading]="msg.fading" [attr.aria-label]="msg.text">
                 {{ msg.text }}
             </p>
             }
