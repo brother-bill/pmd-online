@@ -147,7 +147,8 @@ export class DungeonScene extends BaseScene {
     background!: GameObjects.Image;
     private objectManager!: DungeonObjectManager;
     private itemManager!: DungeonItemManager;
-    private dungeonDebugger!: DungeonDebugger;
+    /** Dev-only tile-grid overlay — created only under ?debug. */
+    private dungeonDebugger?: DungeonDebugger;
     private dungeonGenerationResult!: DungeonGenerationResult;
     private dungeonRenderer!: SimpleDungeonRenderer;
     private player?: DungeonPlayer;
@@ -350,7 +351,12 @@ export class DungeonScene extends BaseScene {
         // not even the first frame leaks; revealed after initTurnSystem.
         this.cameras.main.setAlpha(0);
 
-        this.dungeonDebugger = new DungeonDebugger(this);
+        // Tile-grid + coordinate-hover dev tool: ?debug only, and off the
+        // gameplay keys (its toggle used to sit on 'D', which is now WASD
+        // movement — pressing right toggled a red grid over the floor)
+        if (new URLSearchParams(window.location.search).has('debug')) {
+            this.dungeonDebugger = new DungeonDebugger(this);
+        }
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
 
