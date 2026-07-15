@@ -58,7 +58,7 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
             <ul class="controls" aria-label="Control reference">
                 <li><span class="ctrl">Move</span><span class="desc">Arrow keys / WASD · left stick / d-pad</span></li>
                 <li><span class="ctrl">Attack</span><span class="desc">Space · A button</span></li>
-                <li><span class="ctrl">Quick moves</span><span class="desc">Hold Q (or right trigger) → tap a direction</span></li>
+                <li><span class="ctrl">Quick moves</span><span class="desc">Hold Q / LT / RT → direction, d-pad, stick, or A·B·X·Y</span></li>
                 <li><span class="ctrl">Menu / Items</span><span class="desc">Tab or Esc · Start / X</span></li>
                 <li><span class="ctrl">Aim / target</span><span class="desc">Hold Z, C, or R · Y button</span></li>
                 <li><span class="ctrl">Run</span><span class="desc">Shift or B · B button</span></li>

@@ -28,12 +28,19 @@ const PAD = {
 } as const;
 
 /**
- * Quick-cast move wheel (2026-07-15): HOLD Q (or the right trigger) to fan
- * out the leader's four move slots at up/right/down/left; tap that
- * direction (arrows, WASD, or d-pad) to fire the move immediately, in the
- * current facing — no menu round-trip. Casting goes through the same
- * DungeonActionService the ground menu uses, so it respects PP, the turn
- * gate, and MP round lockstep for free.
+ * Quick-cast move wheel (2026-07-15): HOLD to fan out the leader's four
+ * move slots at up/right/down/left, then pick a direction to fire that
+ * move immediately in the current facing — no menu round-trip.
+ *
+ * Hold: Q, or either trigger (LT / RT).
+ * Pick: arrows / WASD · d-pad · left stick · face buttons (Y=up, B=right,
+ *       A=down, X=left — the on-pad diamond matches the on-screen one).
+ *
+ * Casting goes through the same DungeonActionService the ground menu uses,
+ * so it respects PP, the turn gate, and MP round lockstep for free. While
+ * the wheel is held it owns input (store.moveWheelOpen) — the ground menu
+ * and Phaser gameplay both stand down, so the face buttons don't
+ * double-fire as attack / menu-toggle.
  */
 @Component({
     selector: 'app-dungeon-move-wheel',
@@ -42,7 +49,7 @@ const PAD = {
     template: `
         @if (open()) {
         <div class="wheel-backdrop">
-            <div class="wheel" role="dialog" aria-label="Quick move wheel">
+            <div class="wheel" role="dialog" aria-label="Quick move wheel" [class.casted]="casted()">
                 @for (spoke of spokes(); track spoke.dir) {
                 <div class="spoke {{ spoke.dir }}" [class.empty]="!spoke.slot">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
@@ -54,7 +61,7 @@ const PAD = {
                     }
                 </div>
                 }
-                <div class="hint">Hold Q · tap a direction</div>
+                <div class="hint">{{ casted() ? '✓' : 'Q / LT · pick a move' }}</div>
             </div>
         </div>
         }
@@ -79,6 +86,10 @@ const PAD = {
                 font-family: 'Pokemon-MD', sans-serif;
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
+                transition: opacity 120ms ease;
+            }
+            .wheel.casted {
+                opacity: 0.5;
             }
             .spoke {
                 position: absolute;
@@ -155,7 +166,7 @@ export class DungeonMoveWheelComponent {
 
     protected readonly open = signal(false);
     /** Blocks a re-cast until the hold is released (one move per hold). */
-    private casted = false;
+    protected readonly casted = signal(false);
 
     private readonly moveSlots = computed(() => this.store.playerEntity()?.moveSlots ?? []);
 
@@ -189,6 +200,21 @@ export class DungeonMoveWheelComponent {
                 else if (e.action === PAD.LEFT) this.cast('left');
             });
 
+        // Left stick also picks a spoke while the wheel is held — flick it
+        // toward a move and release (the one-cast-per-hold guard means a
+        // single decisive push fires, never a jittery double)
+        this.gamepad
+            .analog()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(a => {
+                if (!this.open()) return;
+                const { x, y } = a.leftStick;
+                const STICK = 0.6;
+                if (Math.abs(x) < STICK && Math.abs(y) < STICK) return;
+                if (Math.abs(x) >= Math.abs(y)) this.cast(x > 0 ? 'right' : 'left');
+                else this.cast(y > 0 ? 'down' : 'up');
+            });
+
         this.destroyRef.onDestroy(() => {
             this.document.removeEventListener('keydown', this.onKeyDown, true);
             this.document.removeEventListener('keyup', this.onKeyUp, true);
@@ -198,11 +224,25 @@ export class DungeonMoveWheelComponent {
     }
 
     private registerPad(): void {
-        this.gamepad.registerAction(PAD.HOLD, { gamepad: { buttons: [LibGamepadButton.RT] } });
-        this.gamepad.registerAction(PAD.UP, { gamepad: { buttons: [LibGamepadButton.DPAD_UP] } });
-        this.gamepad.registerAction(PAD.RIGHT, { gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] } });
-        this.gamepad.registerAction(PAD.DOWN, { gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] } });
-        this.gamepad.registerAction(PAD.LEFT, { gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] } });
+        // Hold EITHER trigger (LT or RT) to fan the wheel out.
+        this.gamepad.registerAction(PAD.HOLD, {
+            gamepad: { buttons: [LibGamepadButton.LT, LibGamepadButton.RT] },
+        });
+        // Cast via the d-pad OR the face buttons — same diamond either way:
+        //   up = d-pad up / Y      right = d-pad right / B
+        //   down = d-pad down / A  left  = d-pad left  / X
+        this.gamepad.registerAction(PAD.UP, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_UP, LibGamepadButton.Y] },
+        });
+        this.gamepad.registerAction(PAD.RIGHT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT, LibGamepadButton.B] },
+        });
+        this.gamepad.registerAction(PAD.DOWN, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_DOWN, LibGamepadButton.A] },
+        });
+        this.gamepad.registerAction(PAD.LEFT, {
+            gamepad: { buttons: [LibGamepadButton.DPAD_LEFT, LibGamepadButton.X] },
+        });
     }
 
     private readonly onKeyDown = (e: KeyboardEvent): void => {
@@ -230,7 +270,7 @@ export class DungeonMoveWheelComponent {
         if (!this.store.dungeonActive() || !this.store.isPlayerTurn()) return;
         if (this.store.groundMenuOpen() || this.dialogService.hasOpenDialogs()) return;
         if (this.moveSlots().length === 0) return;
-        this.casted = false;
+        this.casted.set(false);
         this.open.set(true);
         this.store.setMoveWheelOpen(true);
         this.playSound('menuSelect');
@@ -243,19 +283,22 @@ export class DungeonMoveWheelComponent {
     }
 
     private cast(dir: WheelDir): void {
-        if (this.casted) return;
+        if (this.casted()) return;
         const slot = this.moveSlots()[DIR_TO_SLOT[dir]];
         if (!slot) return;
         if (slot.currentPp <= 0) {
             this.playSound('menuCancel');
             return;
         }
-        this.casted = true;
+        this.casted.set(true);
         this.playSound('menuConfirm');
         // Same entry the ground menu uses — fires in the current facing,
         // respects PP / turn gate / MP round lockstep
         this.actionService.submitAction({ type: 'attack', moveName: slot.name });
-        this.close();
+        // Stay OPEN (input stays captured) until the hold is released — a
+        // second face-button press while the trigger's still down must not
+        // leak into the ground menu (X/START toggle). The one-cast `casted`
+        // guard blocks re-firing; close() runs on Q-up / trigger-up.
     }
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {

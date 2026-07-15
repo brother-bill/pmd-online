@@ -370,6 +370,8 @@ export class DungeonGroundMenuComponent {
                 if (event.type !== 'down') return;
                 // Dialog on top: the pad drives the dialog, not this menu
                 if (this.dialogService.hasOpenDialogs()) return;
+                // Move wheel is held: X/START cast a spoke, not toggle us
+                if (this.store.moveWheelOpen()) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
