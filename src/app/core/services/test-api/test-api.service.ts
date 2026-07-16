@@ -27,11 +27,12 @@ import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'storage' | 'team' | 'board' | 'bank' | 'party',
+    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
+    megashop: { component: KecleonShopDialogComponent, data: { kind: 'megas' } },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
@@ -149,6 +150,9 @@ export class TestApiService {
                 id: string,
                 patch: Parameters<SaveService['updateRosterEntry']>[1],
             ) => this.save.updateRosterEntry(id, patch),
+            /** Evolve a roster member (species/dexNo swap) — evolution & mega e2e. */
+            applyEvolution: (id: string, toSpecies: string, toDexNo: number) =>
+                this.save.applyEvolution(id, toSpecies, toDexNo),
             /** Record a dungeon clear without playing it (story-gate e2e). */
             markCleared: async (dungeonId: string) => {
                 const def = getDungeonById(dungeonId);

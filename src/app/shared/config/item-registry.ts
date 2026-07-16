@@ -1,4 +1,5 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
+import { MEGA_FORMES } from '../lib/pokemon-data';
 
 /**
  * Data-driven item registry (design doc 06). Effects execute through the
@@ -88,11 +89,55 @@ export interface ItemDef {
     stackable?: boolean;
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
+    /**
+     * Mega stone (2026-07-16): while its matching base species holds it, the
+     * Pokémon enters dungeons in mega form. The forme is resolved from the
+     * item id via `megaFormeForStone` — this is just the "is a stone" marker.
+     */
+    megaStone?: boolean;
 }
 
 function def(item: ItemDef): ItemDef {
     return item;
 }
+
+/** Stone texture tinted by the mega's primary type (all confirmed on CDN). */
+const MEGA_STONE_TEXTURE: Record<string, string> = {
+    Fire: 'Stone_Red.None',
+    Water: 'Stone_Blue.None',
+    Grass: 'Stone_Green.None',
+    Electric: 'Stone_Yellow.None',
+    Psychic: 'Stone_Purple.None',
+    Ghost: 'Stone_Purple.None',
+    Poison: 'Stone_Purple.None',
+    Dragon: 'Stone_Purple.None',
+    Fighting: 'Stone_Orange.None',
+    Ground: 'Stone_Brown.None',
+    Rock: 'Stone_Brown.None',
+    Dark: 'Stone_Black.None',
+    Ice: 'Stone_White.None',
+    Steel: 'Stone_White.None',
+    Fairy: 'Stone_White.None',
+    Normal: 'Stone_White.None',
+    Bug: 'Stone_Green.None',
+    Flying: 'Stone_Blue.None',
+};
+
+/** One held-item def per @pkmn mega stone (buyable, gates the mode switch). */
+const MEGA_STONE_DEFS: ItemDef[] = MEGA_FORMES.map(m =>
+    def({
+        id: m.stoneId,
+        name: m.stoneName,
+        category: 'held',
+        texture: MEGA_STONE_TEXTURE[m.types[0]] ?? 'Stone_Red.None',
+        // Powerful + gating: pricey, rare in daily stock
+        buyPrice: 3000,
+        sellPrice: 800,
+        effect: { kind: 'held' },
+        shopWeight: 1,
+        megaStone: true,
+    }),
+);
 
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
@@ -169,6 +214,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'tm_psychic', name: 'TM Psychic', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'teach-move', move: 'Psychic' }, shopWeight: 1 }),
         def({ id: 'tm_rock_slide', name: 'TM Rock Slide', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Rock Slide' }, shopWeight: 1 }),
         def({ id: 'tm_swords_dance', name: 'TM Swords Dance', category: 'tm', texture: 'Disc_Blue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'teach-move', move: 'Swords Dance' }, shopWeight: 1 }),
+        // ─── mega stones (generated from @pkmn dex, one per mega forme) ───
+        ...MEGA_STONE_DEFS,
     ].map(item => [item.id, item]),
 );
 

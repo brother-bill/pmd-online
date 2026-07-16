@@ -57,10 +57,14 @@ export class PokemonLoaderService {
         scene: Phaser.Scene,
         pokemonId: string,
         pokemonName: string,
-        opts?: { shiny?: boolean },
+        opts?: { shiny?: boolean; mega?: string },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
-        const cacheKey = opts?.shiny ? `${paddedId}:shiny` : paddedId;
+        const cacheKey = opts?.mega
+            ? `${paddedId}:mega:${opts.mega}`
+            : opts?.shiny
+              ? `${paddedId}:shiny`
+              : paddedId;
 
         // Check if already loaded
         const existing = this.loadedPokemon.get(cacheKey);
@@ -90,7 +94,19 @@ export class PokemonLoaderService {
             // Initialize manager
             await manager.initialize();
 
-            if (opts?.shiny) {
+            if (opts?.mega) {
+                // Prefer the variant whose forme matches (X/Y); else any mega
+                // variant; else the base coat still fights (no mega art yet).
+                const megaVariants = manager.getAvailableVariants().filter(v => v.isMega);
+                const suffix = opts.mega.slice('Mega'.length).replace('-', '').toLowerCase(); // '', 'x', 'y'
+                const match =
+                    (suffix &&
+                        megaVariants.find(v =>
+                            v.name.toLowerCase().replace(/[^a-z]/g, '').endsWith(suffix),
+                        )) ||
+                    megaVariants[0];
+                if (match) await manager.switchVariant(match.id);
+            } else if (opts?.shiny) {
                 // No shiny pack → the normal coat still fights (pit rule)
                 const shiny = manager.getAvailableVariants().find(v => v.isShiny);
                 if (shiny) await manager.switchVariant(shiny.id);

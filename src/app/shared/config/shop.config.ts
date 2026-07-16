@@ -40,7 +40,7 @@ const TM_MAX_STOCK = 6;
  * The shop brothers split the counter like the original game: green
  * Kecleon sells consumables/held items, purple Kecleon sells TMs.
  */
-export type ShopKind = 'items' | 'tms';
+export type ShopKind = 'items' | 'tms' | 'megas';
 
 function hashString(s: string): number {
     let h = 2166136261;
@@ -74,6 +74,22 @@ export function dailyShopStock(
     rankTier = 0,
     kind: ShopKind = 'items',
 ): ShopStockEntry[] {
+    // Mega stones (2026-07-16): the whole catalog is ALWAYS in stock at the
+    // mega counter — a gated mode-switch item you should be able to seek out,
+    // not wait weeks for a daily roll. Sorted by name, one each.
+    if (kind === 'megas') {
+        return Object.values(ITEM_REGISTRY)
+            .filter(item => item.megaStone)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map(item => ({
+                itemKey: item.id,
+                name: item.name,
+                qty: 1,
+                buyPrice: item.buyPrice,
+                sellPrice: item.sellPrice,
+            }));
+    }
+
     // Distinct seed per counter so the brothers rotate independently
     const rng = mulberry32(hashString(`${dateUtc}shop${kind === 'tms' ? '-tm' : ''}`));
     const [minStock, maxStock] =
@@ -83,10 +99,13 @@ export function dailyShopStock(
         minStock + Math.floor(rng() * (maxStock - minStock + 1)) + Math.floor(rankTier / 3),
     );
 
-    const candidates = Object.entries(SHOP_PRICING).filter(
-        ([key, p]) =>
-            p.shopWeight > 0 && (ITEM_REGISTRY[key]?.category === 'tm') === (kind === 'tms'),
-    );
+    // Green Kecleon carries consumables + ordinary held items — never TMs
+    // (purple counter) and never mega stones (their own counter).
+    const candidates = Object.entries(SHOP_PRICING).filter(([key, p]) => {
+        const item = ITEM_REGISTRY[key];
+        if (!item || p.shopWeight <= 0 || item.megaStone) return false;
+        return (item.category === 'tm') === (kind === 'tms');
+    });
     const stock: ShopStockEntry[] = [];
     const picked = new Set<string>();
 

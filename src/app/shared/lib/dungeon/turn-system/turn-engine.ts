@@ -1316,6 +1316,7 @@ export class TurnEngine implements TurnEngineContext {
             moveSlots: this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
             isPlayer: true,
             isAlly: false,
+            megaForme: this.playerAdapter.megaForme,
             statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
         });
@@ -1358,6 +1359,7 @@ export class TurnEngine implements TurnEngineContext {
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
+                megaForme: ally.megaForme,
                 statuses: (ally.statuses ?? []).map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
             });

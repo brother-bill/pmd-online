@@ -101,7 +101,7 @@ export interface KecleonShopDialogData {
                     </button>
                 </li>
                 } @empty {
-                <li class="row">{{ kind === 'tms' ? 'You have no TMs to sell.' : 'Your bag is empty.' }}</li>
+                <li class="row">{{ emptyBagMessage }}</li>
                 }
             </ul>
             }
@@ -253,7 +253,12 @@ export class KecleonShopDialogComponent {
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
-    protected readonly title = this.kind === 'tms' ? 'Kecleon TM Shop' : 'Kecleon Shop';
+    protected readonly title =
+        this.kind === 'tms'
+            ? 'Kecleon TM Shop'
+            : this.kind === 'megas'
+              ? 'Mega Stones'
+              : 'Kecleon Shop';
 
     protected readonly tab = signal<'buy' | 'sell'>('buy');
     protected readonly money = signal(0);
@@ -309,6 +314,21 @@ export class KecleonShopDialogComponent {
         await this.refresh();
     }
 
+    protected readonly emptyBagMessage =
+        this.kind === 'tms'
+            ? 'You have no TMs to sell.'
+            : this.kind === 'megas'
+              ? 'You have no Mega Stones to sell.'
+              : 'Your bag is empty.';
+
+    /** Which counter buys a given item back. */
+    private sellableHere(itemId: string): boolean {
+        const item = ITEM_REGISTRY[itemId];
+        if (this.kind === 'megas') return item?.megaStone === true;
+        if (this.kind === 'tms') return item?.category === 'tm';
+        return item?.category !== 'tm' && !item?.megaStone;
+    }
+
     protected async sell(row: BagRow): Promise<void> {
         const removed = await this.save.removeFromBag(row.itemId, 1);
         if (!removed) return;
@@ -324,11 +344,9 @@ export class KecleonShopDialogComponent {
         const bag = await this.save.getBag();
         this.bag.set(
             bag
-                // Each brother buys back only his own wares
-                .filter(
-                    entry =>
-                        (ITEM_REGISTRY[entry.itemId]?.category === 'tm') === (this.kind === 'tms'),
-                )
+                // Each counter buys back only its own wares (TMs / mega
+                // stones / everything else)
+                .filter(entry => this.sellableHere(entry.itemId))
                 .map(entry => ({
                     itemId: entry.itemId,
                     name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,

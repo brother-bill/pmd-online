@@ -35,6 +35,17 @@ export {
     getAllPMDSpecies,
 } from './pmd-species-adapter';
 
+// Mega evolution (held-stone mode switch)
+export type { MegaForme } from './pmd-mega';
+export {
+    MEGA_FORMES,
+    megaStoneId,
+    megaFormeForStone,
+    isMegaStone,
+    resolveMega,
+    speciesDisplayName,
+} from './pmd-mega';
+
 // Damage calculator
 export { calculatePMDDamage } from './pmd-damage';
 
