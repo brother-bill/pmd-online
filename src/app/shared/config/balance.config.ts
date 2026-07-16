@@ -55,6 +55,26 @@ export const BALANCE = {
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
      */
     bossMoveBpCap: 60,
+    /**
+     * Boss AI variety (doc 03 §1): when a boss stands at range with a move
+     * it CANNOT use from here (a melee/short-range move needing it to close
+     * the gap), this is the per-turn chance it approaches instead of
+     * sniping the same ranged move again. 0 = always snipe (the old
+     * Articuno-spams-one-move behavior); 1 = always close. When ALL its
+     * moves already reach the player, it never approaches (nothing to gain).
+     */
+    bossApproachChance: 0.5,
+    /**
+     * Absolute floor for a real enemy → player/ally hit — 1, so a weak /
+     * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
+     * The variance is restored by rounding (not flooring) the scalar in
+     * applyEnemyDamageTuning: floor systematically under-delivered the 0.8
+     * scalar and crushed every low roll to a flat 1, which is what read as
+     * "all enemies do 1." With rounding, a resisted Ice move on an
+     * over-leveled Piplup rolls 1–2, its neutral moves 3–4 — 1 is possible
+     * but the spread is alive.
+     */
+    enemyMinDamage: 1,
     /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
@@ -107,7 +127,9 @@ export interface EnemyDamageTuningContext {
 
 /**
  * Scale a raw calc damage roll for an enemy → player/ally hit.
- * Pure function: floor after multiplying, but never below 1 for a real hit.
+ * ROUND (not floor) the scaled value so the 0.8/0.7 scalars are delivered
+ * on average instead of always shaved down — flooring collapsed every low
+ * roll of an over-leveled matchup to a flat 1. Never below enemyMinDamage.
  */
 export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContext): number {
     if (raw <= 0) return raw;
@@ -115,7 +137,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
     if (!ctx.isBoss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
     }
-    return Math.max(1, Math.floor(damage));
+    return Math.max(BALANCE.enemyMinDamage, Math.round(damage));
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */

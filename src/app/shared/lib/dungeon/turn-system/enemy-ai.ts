@@ -1,6 +1,6 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
-import { isMoveBpAllowedForEnemy } from '../../../config/balance.config';
+import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { gameplayRng } from '../rng';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -117,7 +117,22 @@ export class EnemyAI {
             if (!movementOnly) {
                 // 1. Try ranged attack
                 const rangedAttack = this.tryRangedAttack(entity, player, context);
-                if (rangedAttack) return rangedAttack;
+                if (rangedAttack) {
+                    // Boss variety (doc 03 §1): a legendary that can snipe from
+                    // here but ALSO carries moves it can't use yet (melee /
+                    // shorter range) sometimes closes the gap instead of
+                    // spamming the same long-range attack. When every move
+                    // already reaches, there's nothing to gain — it just fires.
+                    if (
+                        entity.isBoss &&
+                        dist > 1 &&
+                        this.hasUnreachableMove(entity, player, context) &&
+                        gameplayRng() < BALANCE.bossApproachChance
+                    ) {
+                        return this.pursueTarget(entity, player.position, context, isWalkable);
+                    }
+                    return rangedAttack;
+                }
 
                 // 2. Try melee attack (adjacent)
                 if (dist === 1) {
@@ -341,6 +356,52 @@ export class EnemyAI {
         }
 
         return null;
+    }
+
+    /**
+     * Does the entity carry a usable damaging move that CANNOT hit the
+     * player from its current tile (would need it to close the gap)? Drives
+     * the boss approach-vs-snipe choice: true → "not all my moves reach, so
+     * approaching could bring another one online." A move counts only if
+     * it's off cooldown/PP and within the enemy BP cap — the same filters
+     * the attack paths use, so a capped-out nuke doesn't fake a reason to
+     * approach.
+     */
+    private static hasUnreachableMove(
+        entity: DungeonEntity,
+        player: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const dx = player.position.x - entity.position.x;
+        const dy = player.position.y - entity.position.y;
+        const faceDir = directionFromOffset(dx, dy);
+        const dungeonLevel = context.getDungeonLevel?.() ?? 1;
+
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (move.category === 'Status' || move.range === 'self') continue;
+            if (
+                !entity.isAlly &&
+                !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
+            ) {
+                continue;
+            }
+
+            const origDir = entity.direction;
+            entity.direction = faceDir;
+            const hits = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+                t => t.id === player.id,
+            );
+            entity.direction = origDir;
+            if (!hits) return true; // a real move that closing the gap would unlock
+        }
+        return false;
     }
 
     /**
