@@ -16,11 +16,11 @@
   "Rattata took 6 damage! (7/27 HP)",
   "round=4 damage=6",
   "Lv10 Rattata used Tackle on Lv10 Pikachu!",
-  "Pikachu took 4 damage! (12/28 HP)",
-  "round=5 damage=4",
+  "Pikachu took 5 damage! (11/28 HP)",
+  "round=5 damage=5",
   "Lv10 Pikachu used Tackle on Lv10 Rattata!",
   "Rattata took 7 damage! (0/27 HP)",
   "Rattata fainted!",
   "round=6 damage=7",
-  "final player=12 enemy=0"
+  "final player=11 enemy=0"
 ]

@@ -34,9 +34,9 @@ describe('balance.config', () => {
             expect(isMeleeRange('front-2')).toBe(false);
         });
 
-        it('never reduces a real hit below 1 damage', () => {
-            expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(1);
-            expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(1);
+        it('never reduces a real hit below enemyMinDamage (over-leveled chip)', () => {
+            expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(BALANCE.enemyMinDamage);
+            expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(BALANCE.enemyMinDamage);
         });
 
         it('passes zero/negative damage through untouched', () => {
