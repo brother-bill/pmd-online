@@ -74,6 +74,7 @@ type StationKey =
     | 'gate'
     | 'shop'
     | 'tmshop'
+    | 'megashop'
     | 'storage'
     | 'team'
     | 'board'
@@ -124,6 +125,7 @@ export class HubWorldScene extends BaseScene {
         { key: 'gate', label: 'Dungeon Gate', x: 881, y: 318 },
         { key: 'shop', label: 'Kecleon Shop', x: 286, y: 237, npcId: '0352', npcName: 'Kecleon' },
         { key: 'tmshop', label: 'Kecleon TMs', x: 303, y: 237, npcId: '0352', npcName: 'Kecleon', npcVariant: '0001', labelOffsetY: -18 },
+        { key: 'megashop', label: 'Mega Stones', x: 269, y: 237, npcId: '0352', npcName: 'Kecleon', labelOffsetY: -36 },
         { key: 'storage', label: 'Kangaskhan Storage', x: 324, y: 484, npcId: '0115', npcName: 'Kangaskhan' },
         { key: 'team', label: 'Team', x: 773, y: 260, npcId: '0113', npcName: 'Chansey' },
         { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
@@ -1199,6 +1201,9 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'tmshop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'tms' });
+                return;
+            case 'megashop':
+                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });
                 return;
             case 'bank':
                 this.openSimpleDialog(PersianBankDialogComponent);

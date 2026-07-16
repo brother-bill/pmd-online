@@ -24,6 +24,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     moves: string[] = ['Tackle'];
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
+    megaForme?: string;
     private statusGlyph?: Phaser.GameObjects.Text;
     private statusGlyphFollow?: () => void;
     private actionSub?: Subscription;
@@ -38,8 +40,14 @@ export class PlayerEntityAdapter implements DungeonEntity {
         public readonly pokemonId: string,
         private readonly level = 5,
         private readonly actionService?: DungeonActionService,
+        /**
+         * Species to build stats/types/ability from — the MEGA species when
+         * mega-evolved, so the entity fights with mega numbers while
+         * `speciesName` stays the base name for display/sprite id.
+         */
+        statsSpecies?: string,
     ) {
-        this.stats = createEntityStats(speciesName, level);
+        this.stats = createEntityStats(statsSpecies ?? speciesName, level);
     }
 
     get position(): GridPosition {

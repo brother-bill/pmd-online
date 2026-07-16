@@ -36,6 +36,8 @@ export class EnemyEntity implements DungeonEntity {
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
     isShiny = false;
+    /** Mega forme suffix when an ally mega-evolves via a held stone. */
+    megaForme?: string;
 
     /** AI memory: last known player position */
     lastKnownPlayerPos?: GridPosition;

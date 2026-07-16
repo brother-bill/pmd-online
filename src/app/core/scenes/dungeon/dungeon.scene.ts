@@ -105,7 +105,9 @@ import {
     getPMDSpriteInfo,
     getPMDMove,
     DEFAULT_PMD_STAT_STAGES,
+    resolveMega,
 } from '../../../shared/lib/pokemon-data';
+import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import type {
@@ -364,8 +366,13 @@ export class DungeonScene extends BaseScene {
         // resume seeds the saved floor's layout instead of floor 1)
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
 
+        // Mega evolution (2026-07-16): a leader holding its stone enters in
+        // mega form — the sprite loads the mega variant (own cache key), so
+        // it bypasses the base-species manager cache.
+        const leaderMega = this.resolveLeaderMega();
+
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
-        let activeManager = this.pokemonManagers.get(this.currentPokemonId);
+        let activeManager = leaderMega ? undefined : this.pokemonManagers.get(this.currentPokemonId);
         if (!activeManager) {
             const leaderName =
                 this.leaderEntry?.species ??
@@ -375,9 +382,10 @@ export class DungeonScene extends BaseScene {
                 this,
                 this.currentPokemonId,
                 leaderName,
+                leaderMega ? { mega: leaderMega.forme } : undefined,
             );
             if (!activeManager) return;
-            this.pokemonManagers.set(this.currentPokemonId, activeManager);
+            if (!leaderMega) this.pokemonManagers.set(this.currentPokemonId, activeManager);
         } else {
             await activeManager.initialize();
         }
@@ -1133,13 +1141,23 @@ export class DungeonScene extends BaseScene {
         // Create entity grid and register player
         this.entityGrid = new EntityGrid();
         const pokemonCfg = availablePokemon.find(p => p.id === this.currentPokemonId);
+        const leaderMegaForme = this.resolveLeaderMega();
         this.playerAdapter = new PlayerEntityAdapter(
             this.player,
             this.leaderEntry?.species ?? pokemonCfg?.name ?? 'Unknown',
             this.currentPokemonId,
             this.leaderEntry?.level ?? 5,
             this.dungeonActionService,
+            // Mega: fight with the mega species' stats/types/ability while
+            // the display name stays the base species
+            leaderMegaForme?.megaSpecies,
         );
+        this.playerAdapter.megaForme = leaderMegaForme?.forme;
+        if (leaderMegaForme) {
+            this.dungeonTurnStore.addMessage(
+                `${this.playerAdapter.speciesName} mega-evolved into ${leaderMegaForme.displayName}!`,
+            );
+        }
         if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
@@ -2625,15 +2643,18 @@ export class DungeonScene extends BaseScene {
     ): Promise<boolean> {
         if (!this.entityGrid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
+        // Mega (2026-07-16): an ally holding its stone enters in mega form
+        const mega = resolveMega(entry.species, entry.heldItem);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
             shiny: entry.shiny === true,
+            mega: mega?.forme,
         });
         if (!manager) return false;
 
         const carry = this.allyCarry.get(entry.id);
         const stats = carry
             ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES } }
-            : createEntityStats(entry.species, entry.level);
+            : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
         if (!carry && entry.xp > 0) {
             stats.xp = entry.xp;
         }
@@ -2656,6 +2677,7 @@ export class DungeonScene extends BaseScene {
         );
         ally.isAlly = true;
         ally.isShiny = entry.shiny === true;
+        ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
         this.applyHeldBonuses(ally);
         this.entityGrid.add(ally);
@@ -3078,6 +3100,12 @@ export class DungeonScene extends BaseScene {
             await this.saveService.updateProfile({ money: profile.money - moneyLost });
         }
         return moneyLost;
+    }
+
+    /** The leader's mega forme this run, if it holds a matching stone. */
+    private resolveLeaderMega(): MegaForme | undefined {
+        if (!this.leaderEntry) return undefined;
+        return resolveMega(this.leaderEntry.species, this.leaderEntry.heldItem);
     }
 
     /** Load accepted missions that target the active dungeon. */

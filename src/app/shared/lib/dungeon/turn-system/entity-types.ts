@@ -92,6 +92,12 @@ export interface DungeonEntity {
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
     /**
+     * Mega forme suffix ('Mega' | 'Mega-X' | 'Mega-Y') when the holder is
+     * mega-evolved via a held stone (2026-07-16). Drives the sprite variant
+     * and the HUD badge; stats/types/ability already reflect the mega.
+     */
+    megaForme?: string;
+    /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
      * owning client — the engine must never award it XP, process its turn,
@@ -191,6 +197,8 @@ export interface DungeonEntitySnapshot {
     isPlayer: boolean;
     isAlly: boolean;
     isShiny?: boolean;
+    /** Mega forme suffix when mega-evolved (HUD badge). */
+    megaForme?: string;
     statuses?: EntityStatus[];
     heldItem?: string | null;
 }

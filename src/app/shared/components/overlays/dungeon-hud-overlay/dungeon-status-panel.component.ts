@@ -11,6 +11,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             <div class="floor-label">B{{ store.floorNumber() }}F</div>
             <div class="species-name">
                 {{ player()?.speciesName }}
+                @if (player()?.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                 <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
             </div>
             <div class="hp-bar">
@@ -31,6 +32,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             <div class="ally-block">
                 <div class="species-name ally-name">
                     @if (ally.isShiny) {<span title="Shiny">✨</span> }{{ ally.speciesName }}
+                    @if (ally.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                     <span class="level-tag">Lv {{ ally.stats.level }}</span>
                 </div>
                 <div
@@ -139,6 +141,17 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 opacity: 0.75;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 margin-left: 4px;
+            }
+
+            .mega-tag {
+                margin-left: 4px;
+                padding: 0 4px;
+                border-radius: 3px;
+                background: linear-gradient(90deg, #7b1fa2, #e040fb);
+                color: #fff;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                letter-spacing: 0.5px;
+                vertical-align: middle;
             }
 
             .ally-block {
