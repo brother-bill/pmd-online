@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import type { InventoryItem } from '../../../lib/dungeon/turn-system';
+import { megaEligibility } from '../../../lib/pokemon-data';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -96,6 +97,15 @@ const PAD_ACTIONS = {
                 (mouseenter)="selectIndex(5)"
                 (click)="doRest()">
                 Rest (save & leave)
+            </button>
+            }
+            @if (canMega()) {
+            <button
+                class="menu-item mega-item"
+                [class.selected]="selectedIndex() === megaIndex()"
+                (mouseenter)="selectIndex(megaIndex())"
+                (click)="doMegaEvolve()">
+                ⚡ Mega Evolve
             </button>
             }
             } @case ('moves') {
@@ -292,6 +302,19 @@ export class DungeonGroundMenuComponent {
 
     /** Rest needs a real run to park — free-roam debug has nothing to save. */
     protected readonly canRest = computed(() => this.runService.isActive());
+    /** Leader can mega-evolve now (holds a stone / knows Dragon Ascent, not yet mega). */
+    protected readonly canMega = computed(() => {
+        const p = this.store.playerEntity();
+        return (
+            !!p &&
+            !p.megaForme &&
+            !!megaEligibility(p.speciesName, p.heldItem, p.moves)
+        );
+    });
+    /** Menu index of the Mega Evolve entry (after Options / optional Rest). */
+    protected megaIndex(): number {
+        return this.canRest() ? 6 : 5;
+    }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
 
@@ -569,6 +592,13 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
+    /** In-battle mega evolution (2026-07-16): costs the turn, transforms live. */
+    protected doMegaEvolve(): void {
+        if (!this.canMega()) return;
+        this.actionService.submitAction({ type: 'megaEvolve' });
+        this.closeMenu();
+    }
+
     protected closeMenu(): void {
         this.returnStack.length = 0;
         this.menuState.set('closed');
@@ -605,6 +635,7 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 3) this.doWait();
                 else if (idx === 4) this.openAudioSettings();
                 else if (idx === 5 && this.canRest()) this.doRest();
+                else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
             case 'moves': {
                 const slots = this.moveSlots();
@@ -659,7 +690,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return this.canRest() ? 6 : 5;
+                return (this.canRest() ? 6 : 5) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length;
             case 'items':

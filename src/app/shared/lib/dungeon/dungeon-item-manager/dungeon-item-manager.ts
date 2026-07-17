@@ -3,6 +3,7 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import type { ItemConfig } from '../../../types/dungeon-item-types';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';
+import { addCrispText } from '../../canvas-text/canvas-text';
 import { inject } from '@angular/core';
 
 export interface PlacedItem {
@@ -110,7 +111,8 @@ export class DungeonItemManager {
     }
 
     private updateStackDisplay(item: PlacedItem) {
-        const countText = this.scene.add.text(
+        const countText = addCrispText(
+            this.scene,
             item.sprite.x + 8,
             item.sprite.y + 8,
             item.count.toString(),

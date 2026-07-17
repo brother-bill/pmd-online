@@ -1,31 +1,77 @@
-import { bossRecruitChance, wildRecruitBase, wildRecruitChance } from './recruitment';
+import {
+    bossRecruitChance,
+    recruitBase,
+    recruitLevelBand,
+    wildRecruitChance,
+    type PMDRecruitData,
+} from './recruitment';
+import { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 
-describe('recruitment math', () => {
-    it('bands wild base chance by BST (doc 03 §3)', () => {
-        expect(wildRecruitBase(250)).toBe(0.12);
-        expect(wildRecruitBase(300)).toBe(0.12);
-        expect(wildRecruitBase(301)).toBe(0.08);
-        expect(wildRecruitBase(420)).toBe(0.08);
-        expect(wildRecruitBase(421)).toBe(0.04);
-        expect(wildRecruitBase(540)).toBe(0.04);
-        expect(wildRecruitBase(600)).toBe(0.02);
+const T = PMD_RECRUIT_DATA;
+
+describe('recruitment — EoS rates', () => {
+    it('the generated table carries the authored EoS values (signed, with flags)', () => {
+        expect(T['bulbasaur'].baseRate).toBeCloseTo(0.082, 5);
+        expect(T['butterfree'].doubledRate).toBeCloseTo(0.11, 5);
+        expect(T['kecleon'].baseRate).toBeCloseTo(-0.495, 5); // negative — needs boosts
+        expect(T['articuno']).toEqual({ baseRate: 0.5, boostable: false });
+        expect(T['shaymin'].fixed).toBe(true);
+        expect(Object.keys(T).length).toBeGreaterThanOrEqual(490);
     });
 
-    it('adds +0.1% per leader level over the enemy, capped at +5%', () => {
-        expect(wildRecruitChance(300, 20, 10)).toBeCloseTo(0.12 + 0.01, 10);
-        expect(wildRecruitChance(300, 100, 1)).toBeCloseTo(0.12 + 0.05, 10); // capped
-        expect(wildRecruitChance(300, 5, 10)).toBeCloseTo(0.12, 10); // never negative
+    it('every table key is a real @pkmn species id (guards silent lookup misses)', () => {
+        // A handful of well-known ids must be present and lowercase-normalised.
+        for (const id of ['bulbasaur', 'pikachu', 'nidoranf', 'farfetchd', 'porygon2', 'mrmime']) {
+            expect(T[id]).toBeDefined();
+        }
     });
 
-    it('stacks rank and Friend Bow modifiers', () => {
+    it('level bands follow the EoS thresholds', () => {
+        expect(recruitLevelBand(1)).toBe(0);
+        expect(recruitLevelBand(29)).toBe(0);
+        expect(recruitLevelBand(30)).toBe(0.05);
+        expect(recruitLevelBand(40)).toBe(0.075);
+        expect(recruitLevelBand(50)).toBe(0.125);
+        expect(recruitLevelBand(99)).toBe(0.245);
+    });
+
+    it('wild chance: base + level band, boostable adds item/rank bonuses', () => {
+        // Bulbasaur 8.2% + L50 band 12.5% = 20.7%
+        expect(wildRecruitChance('bulbasaur', 318, 50, T)).toBeCloseTo(0.207, 4);
+        // + Golden Mask (itemBonus 0.201) = ~40.8%
+        expect(wildRecruitChance('bulbasaur', 318, 50, T, {}, { itemBonus: 0.201 })).toBeCloseTo(
+            0.408,
+            4,
+        );
+    });
+
+    it('fixed mons always join; unboostable mons ignore item bonuses', () => {
+        expect(wildRecruitChance('shaymin', 600, 1, T)).toBe(1);
+        // Articuno 50%, cannot be boosted — item bonus ignored
+        expect(wildRecruitChance('articuno', 580, 99, T, {}, { itemBonus: 0.2 })).toBe(0.5);
+    });
+
+    it('negative-base mons only recruit once boosts push the sum positive (clamped ≥0)', () => {
+        // Kecleon -49.5%, even at L99 (+24.5%) still negative → clamped to 0
+        expect(wildRecruitChance('kecleon', 440, 99, T)).toBe(0);
+        // With Golden Mask + Fast-Friend-ish rank it can cross 0
         expect(
-            wildRecruitChance(300, 10, 10, { rankBonus: 0.05, friendBowBonus: 0.1 }),
-        ).toBeCloseTo(0.27, 10);
+            wildRecruitChance('kecleon', 440, 99, T, {}, { itemBonus: 0.201, rankBonus: 0.05 }),
+        ).toBeGreaterThan(0);
     });
 
-    it('boss recruitment: 20% base, hard cap 40%', () => {
-        expect(bossRecruitChance()).toBeCloseTo(0.2, 10);
-        expect(bossRecruitChance({ rankBonus: 0.05, friendBowBonus: 0.1 })).toBeCloseTo(0.35, 10);
-        expect(bossRecruitChance({ rankBonus: 0.5, friendBowBonus: 0.5 })).toBe(0.4);
+    it('gen 5+ fallback: base forms recruitable, evolved forms need boosts', () => {
+        const empty: Record<string, PMDRecruitData> = {};
+        // low-BST base form (~8.2%)
+        expect(recruitBase('snivy', 308, empty, { hasPrevo: false }).baseRate).toBeCloseTo(0.082, 5);
+        // fully-evolved high-BST → negative, needs boosts
+        expect(recruitBase('serperior', 528, empty, { hasPrevo: true }).baseRate).toBeLessThan(0);
+        // pseudo-legendary tier (BST > 540) is hard even without prevo
+        expect(recruitBase('goodra', 600, empty, { hasPrevo: true }).baseRate).toBeLessThan(0);
+    });
+
+    it('boss recruitment still caps at 40%', () => {
+        expect(bossRecruitChance()).toBe(0.2);
+        expect(bossRecruitChance({ rankBonus: 0.05, itemBonus: 0.5 })).toBe(0.4);
     });
 });

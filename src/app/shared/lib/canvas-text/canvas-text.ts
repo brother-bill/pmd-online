@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 /**
  * World-space labels rendered on the Phaser canvas were noticeably blurrier
@@ -38,7 +38,13 @@ export function addCrispText(
         ...(text ? { testString: text } : {}),
         ...style,
     });
-    label.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    // Crispness here comes entirely from `resolution` — the glyph is
+    // rasterised dense enough that, magnified by camera zoom, it lands ~1:1
+    // on-screen with no upscaling to smear. We deliberately do NOT force
+    // LINEAR: the game runs `antialias: false`/`pixelArt: true`, so Phaser's
+    // canvasToTexture hard-codes NEAREST for every Text raster regardless of
+    // the source scaleMode (setFilter would be a silent no-op) — and NEAREST
+    // on a resolution-matched raster is precisely the pixel-crisp look we want.
 
     // Keep metrics honest across text changes (e.g. the hub interact prompt)
     const baseSetText = label.setText.bind(label);

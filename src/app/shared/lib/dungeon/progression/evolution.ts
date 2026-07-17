@@ -1,5 +1,6 @@
 import type { TypeName } from '@pkmn/data';
 import { pmdGenerations } from '../../pokemon-data';
+import { PMD_EVOLUTION } from './pmd-evolution.generated';
 
 /**
  * Evolution conditions (design doc 12): PMD-faithful — never mid-dungeon,
@@ -41,11 +42,35 @@ export function evolutionOptionsFor(
     if (!current) return [];
 
     const options: EvolutionOption[] = [];
+
+    // PMD-authentic level evolution (gen 1-4): many mons that evolve by
+    // trade/friendship in mainline instead evolve by reaching a level in PMD
+    // (Zubat → Golbat @22). This table wins over @pkmn for its target, so those
+    // become level-gated rather than routed to the generic Luminous Ribbon.
+    const handled = new Set<string>();
+    const pmdEvo = PMD_EVOLUTION[current.id];
+    if (pmdEvo) {
+        handled.add(pmdEvo.to);
+        if (level >= pmdEvo.level) {
+            const evolved = gen.species.get(pmdEvo.to);
+            if (evolved) {
+                options.push({
+                    toSpecies: evolved.name,
+                    toDexNo: evolved.num,
+                    toTypes: [...evolved.types] as TypeName[],
+                    condition: 'level',
+                    evoLevel: pmdEvo.level,
+                });
+            }
+        }
+    }
+
     for (const evoName of current.evos ?? []) {
         const evolved = gen.species.get(evoName);
         if (!evolved) continue;
         // Base formes only — sprites and the roster key by dex number
         if (evolved.name !== evolved.baseSpecies) continue;
+        if (handled.has(evolved.name)) continue; // EoS level table already covered this target
 
         if (evolved.evoLevel) {
             if (level >= evolved.evoLevel) {

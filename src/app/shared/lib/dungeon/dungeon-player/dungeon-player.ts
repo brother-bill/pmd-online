@@ -110,7 +110,7 @@ export class DungeonPlayer {
         startX: number,
         startY: number,
         dungeonDataManager: DungeonDataManager,
-        private readonly animationDriver?: IDungeonAnimationDriver,
+        private animationDriver?: IDungeonAnimationDriver,
     ) {
         this.dataManager = dungeonDataManager;
         this.currentGridPosition = { x: startX, y: startY };
@@ -510,6 +510,32 @@ export class DungeonPlayer {
             }
         };
         this.scene.events.on('update', step);
+    }
+
+    /**
+     * Swap the visual to a new animation driver in place (mega evolution,
+     * 2026-07-16): destroy the old sprite/shadow, re-init from the new
+     * driver at the current tile + facing, and re-point the camera. Grid
+     * position / input / turn state are untouched.
+     */
+    swapVisual(driver: IDungeonAnimationDriver): void {
+        const old = this.sprite;
+        const oldShadow = this.shadow;
+        old?.off('animationcomplete', this.onAnimationComplete, this);
+
+        this.animationDriver = driver;
+        const worldX = old?.x ?? (this.currentGridPosition.x + 0.5) * this.TILE_SIZE;
+        const worldY = old?.y ?? (this.currentGridPosition.y + 0.5) * this.TILE_SIZE;
+        const { sprite, shadow } = driver.initSprites(worldX, worldY);
+        this.sprite = sprite;
+        this.shadow = shadow;
+        driver.ensureAnimations();
+        driver.setIdle(this.currentDirection as Direction8);
+        this.sprite.on('animationcomplete', this.onAnimationComplete, this);
+        this.scene.cameras.main.startFollow(this.sprite, true, 0.1, 0.1);
+
+        old?.destroy();
+        oldShadow?.destroy();
     }
 
     private setupSprites(_startX?: number, _startY?: number) {

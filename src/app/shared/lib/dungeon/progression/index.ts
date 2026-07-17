@@ -2,7 +2,8 @@ export { xpYield, shareXp, xpForLevel, levelForXp } from './xp-engine';
 export { applyLevelUps } from './level-up';
 export type { LevelUpResult } from './level-up';
 export { movesLearnedAtLevel } from './move-learn';
-export { wildRecruitBase, wildRecruitChance, bossRecruitChance } from './recruitment';
+export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance } from './recruitment';
+export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
 export {
     rankForRp,
     rankProgress,
@@ -13,4 +14,4 @@ export {
 export type { RankProgress } from './rank-engine';
 export { evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
 export type { EvolutionOption } from './evolution';
-export type { RecruitModifiers } from './recruitment';
+export type { RecruitModifiers, PMDRecruitData } from './recruitment';

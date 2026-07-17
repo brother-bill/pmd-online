@@ -4,6 +4,7 @@ import {
     megaFormeForStone,
     isMegaStone,
     resolveMega,
+    megaEligibility,
     speciesDisplayName,
 } from './pmd-mega';
 import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
@@ -52,6 +53,29 @@ describe('pmd-mega', () => {
         expect(speciesDisplayName('Charizard-Mega-X')).toBe('Mega Charizard X');
         expect(speciesDisplayName('Charizard')).toBe('Charizard');
         expect(speciesDisplayName('Pikachu')).toBe('Pikachu');
+    });
+
+    it('Rayquaza is a special case: mega via Dragon Ascent, no stone', () => {
+        const ray = MEGA_FORMES.find(m => m.megaSpecies === 'Rayquaza-Mega');
+        expect(ray).toBeDefined();
+        expect(ray!.stoneId).toBe(''); // no stone
+        expect(ray!.viaMove).toBe('Dragon Ascent');
+        // No stone item id maps to it
+        expect(isMegaStone('rayquazite')).toBe(false);
+        // Eligible only when it KNOWS Dragon Ascent
+        expect(megaEligibility('Rayquaza', null, ['Dragon Ascent', 'Outrage'])?.megaSpecies).toBe(
+            'Rayquaza-Mega',
+        );
+        expect(megaEligibility('Rayquaza', null, ['Outrage'])).toBeUndefined();
+    });
+
+    it('megaEligibility covers both the stone and move paths', () => {
+        // Stone path (a held stone), moves irrelevant
+        expect(megaEligibility('Charizard', 'charizardite_x', [])?.forme).toBe('Mega-X');
+        // No stone, no qualifying move → not eligible
+        expect(megaEligibility('Charizard', null, ['Ember'])).toBeUndefined();
+        // Wrong species for the stone
+        expect(megaEligibility('Blastoise', 'charizardite_x', [])).toBeUndefined();
     });
 
     it('the mega species yields boosted stats vs the base (the actual payoff)', () => {

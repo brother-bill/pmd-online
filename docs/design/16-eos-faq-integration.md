@@ -1,0 +1,130 @@
+# 16 — Explorers of Sky FAQ Integration Roadmap
+
+Source data: `docs/faq/*.txt` — community FAQs for PMD: Explorers of Sky, data-extracted
+from the gen-4 game. Every table stops at **dex #493 (gen 1–4)**; our game supports
+**1000+ (gen 9)**, so every hardcoded EoS table needs a **gen-5+ fallback rule**.
+
+Two invariants govern all integration:
+
+1. **Newer-gen support** — EoS tables are reference for gen 1–4 only. Anything
+   per-species needs an `@pkmn`/derivation fallback for #494+ (the pattern already
+   used for abilities and moves). Type-keyed systems (Gummi affinity, type chart)
+   generalize to all mons for free.
+2. **Netcode** — classify every system: *static per-mon data* (learnsets, stat
+   tables, recruit rates) is deterministic and MP-safe by construction; anything
+   that **rolls RNG or mutates contested state** (recruit success, IQ-skill procs,
+   generated dungeons) must be **host-authoritative on the shared seed**. Build-time
+   generated `.ts` constants only — never parse the `.txt` at runtime (divergence risk).
+
+---
+
+## Per-system analysis
+
+### Learnsets (`learnset-guide.txt`, 492 mons)
+- **Format**: boxed per-mon blocks; Level-Up / TM-HM / Egg tables with numeric
+  Level, Power, Accuracy, Critical-Rate, and the mon's **IQ Group** in the header.
+- **Integration**: parser (reuse `generate-move-data.ts` pattern: name→`@pkmn` id)
+  → `pmd-learnset.generated.ts` keyed by species id: `{ level: [{move,lv}], tm, egg }`.
+- **Gen 5+ fallback**: `@pkmn/data` `species.learnset` (encoded `9L20`/`9M`/`9E`).
+- **Netcode**: static data, no concern.
+- **Bonus**: this file's numeric Power/Accuracy/CR is the precise data the movelist
+  only had as bars — a future cross-reference if we ever adopt PMD power.
+
+### Recruit rates (`recruitment.txt`, ~492 mons) — ⚠ NETCODE BUG in existing code
+- **Format**: per-species base % (can be **negative** for evolved forms; legendaries
+  fixed 50%), + level bands, Fast-Friend/held-item bonuses, quiz first-recruit ×2.
+- **Integration**: `pmd-recruit-data.generated.ts` `{baseRate, doubledRate?, boostable, fixed?, unrecruitable?}`;
+  extend `progression/recruitment.ts` with EoS bands + item bonuses via `item-registry` `recruitBonus`.
+- **Gen 5+ fallback**: BST/evolution-stage band formula matching the EoS distribution.
+- **NETCODE (blocking)**: `turn-engine.tryWildRecruit()` rolls `gameplayRng()` **not
+  gated by `isPuppet()`** and there is **no `recruited` protocol event** — recruit
+  success is decided per-client off the local RNG stream and mutates roster state
+  with no reconciliation. **Fix: host rolls, broadcasts `recruited {species,level,moves,pos,shiny}`,
+  puppets apply.** Mirror the `enemyActed`/reinforcement pattern. Resolve leader-KO
+  attribution host-side.
+
+### IQ & Gummi (`iq skill.txt`)
+- **Gummi → IQ is TYPE-KEYED** — `gain = typeEffectiveness(gummiType, monTypes)` →
+  {≤0.25:+1, 0.5:+2, 1:+3, 2:+4, favorite/STAB:+5}, dual-type takes max. **Generalizes
+  to all 1000+ mons for free** via the existing PMD type chart + an 18-entry
+  gummi-color→type map. Flat sources: Wonder Gummi +15, Nectar +10.
+- **IQ skills**: 62 skills, `{name, iqvReq, groups: bitmask, effect}`. Unlock when
+  `iqv >= req && mon.group ∈ skill.groups`.
+- **IQ groups (A–J)**: **per-species gen-4 table** — do NOT derive from type.
+  Gen 5+ needs a derivation (egg-group + type k-NN over the known 493), persisted as
+  a static override so it's deterministic across peers.
+- **Netcode**: info/economy skills (Map Surveyor, Coin Watcher…) are free; **combat/
+  movement skills with % procs (Extra Striker 33%, Sure-Hit, Absolute Mover) must
+  resolve host-authoritatively on the seeded RNG.**
+
+### Evolution (`evolution.txt`, ~246 evos)
+- **Format**: 6 method tables — Level / Item / IQ / Move / Gender / Registered-mon.
+  PMD signatures: trade→**Link Cable**, friendship→**IQ threshold**, Eevee day/night→
+  **Sun/Lunar Ribbon**.
+- **Integration**: `pmd-evolution.generated.ts` `{from,to,method,param,secondary}`;
+  upgrade the Luminous Spring hub dialog to read it.
+- **Gen 5+ fallback**: `@pkmn` `species.evos/evoType/evoItem/evoCondition`, mapping
+  mainline conventions to EoS analogs.
+- **Netcode**: evolution is a deliberate hub action on owned roster — owner-authoritative, low risk.
+
+### Dungeons (`dungeon.txt` + `dungeon-pokemon.txt`, 95 dungeons)
+- **`dungeon.txt`**: rich per-floor mechanics — layout archetypes, densities, weather,
+  monster-house/shop/hidden-stairs %, trap tables, weighted item tables, boss events.
+- **`dungeon-pokemon.txt`**: per-floor spawn tables (species/level/%/xp), story-gated flags.
+- **Verdict**: **enrichment + a parallel "hardcoded EoS dungeons" nostalgia track**,
+  NOT a replacement — our 104 procedural dungeons already cover all 1000+. Port a
+  curated subset into a separate `EOS_DUNGEONS` set emitting the same `SpawnEntry[]`/
+  floor-config shape. Hybrid: keep the gen-4 list as a guaranteed core roster, let the
+  generator append a type-matched newer-gen tail.
+- **Netcode**: build-time static constants; `%`→weight a deterministic transform;
+  story-gating (`~after graduation~`) must resolve from **host-authoritative shared
+  state**, not local save; per-floor levels via the existing deterministic helpers.
+
+### Level-up stats (`level-up-stats.txt`, 493 mons) — ⚠ balance-breaking, opt-in
+- PMD flat per-level tables (HP/Atk/SpA/Def/SpD, **no Speed**, cap L100).
+- **NOT a drop-in**: different numeric scale than `@smogon/calc`; PMD used its own
+  Atk/Def-difference formula. Adopting it invalidates every `BALANCE` scalar + combat
+  golden and needs a PMD-native damage formula. **Treat as a later, opt-in migration**,
+  or a parallel display/HP system. Keep the current `@pkmn` formula as gen-5+ fallback.
+- **Netcode**: static data (the migration risk is balance, not netcode).
+
+### SOS / Wondermail (`sos.txt`, `wondermail.txt`)
+- **No decodable encoding** in these files (example codes + prose only) — exact EoS
+  codes are out, and their fields are gen-4-dex-locked.
+- **Value**: (a) the **mission-type taxonomy** — escort/bodyguard, treasure/item fetch,
+  delivery, the arrest/outlaw family (pursue, thief, monster-house, impostor) — to
+  enrich the bulletin board now; (b) the **shareable seed-driven code concept**, a
+  natural multiplayer fit (publish a code → any peer regenerates the identical dungeon).
+- **Integration**: enrich bulletin missions with the taxonomy; design our **own**
+  version-tagged, wide-id (≥11-bit species) code format later.
+- **Netcode**: shareable codes require a **pure `(seed, dungeon_id, floor)` generator**
+  with versioned RNG so a code reproduces byte-identical dungeons for everyone.
+
+---
+
+## Priority tiers
+
+**Tier 0 — netcode correctness (do first):**
+- Fix `tryWildRecruit` host-authority + add a `recruited` protocol event. Real MP
+  desync bug in existing code; blocks safe recruitment depth.
+
+**Tier 1 — high value, gen-safe, mostly unblocked:**
+- ✅ **Movelist description re-import** (done — 464/465 moves now have PMD text).
+- **Recruit-rate data + EoS formula** (pairs with Tier 0).
+- **Gummi → IQ system** (type-derivable = all gens free; adds IQ value + gummi items).
+- **Learnset import** (proper PMD movesets; `@pkmn` fallback).
+
+**Tier 2 — medium:**
+- **Evolution data table** (EoS methods + `@pkmn` fallback; upgrade Luminous Spring).
+- **IQ skills** (62 skills; netcode-careful — host-authoritative procs).
+- **Bulletin mission-type variety** (escort/arrest/delivery/impostor).
+
+**Tier 3 — large / opt-in:**
+- **PMD-native stat + damage system** (balance-breaking migration).
+- **Hardcoded EoS dungeons** (nostalgia track).
+- **Shareable Wondermail-style codes** (multiplayer social; our own encoding).
+
+Each Tier ≥1 item follows the established pipeline: capture data → `generate-*.ts`
+parser (name→`@pkmn` id) → `.generated.ts` → wire into the system → id-validation spec
+→ headless probe. Netcode-touching items (recruitment, IQ skills, codes) additionally
+require a host-authoritative-vs-puppet determinism test.

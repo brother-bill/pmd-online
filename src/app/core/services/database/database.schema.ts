@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 2,
+    version: 3,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -97,6 +97,10 @@ export const pmdRosterSchema = {
         /** Pit prize legendaries (pit-config) — shiny sprite variant. */
         shiny: {
             type: 'boolean',
+        },
+        /** IQ points raised by feeding Gummis (doc 16); absent = 0. */
+        iq: {
+            type: 'number',
         },
         recruitedAt: {
             type: 'string',

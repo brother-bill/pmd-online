@@ -4,6 +4,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { getPMDSpecies } from '../../../lib/pokemon-data';
 
 /**
  * Kangaskhan Storage (doc 08 §4): inspect the recruited roster, and move
@@ -49,6 +50,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                         }
                     </span>
                     <span class="detail">{{ member.moves.join(' · ') || '—' }}</span>
+                    <span class="ability">{{ abilityName(member.species) }}</span>
                     <span class="slot">{{ slotLabel(member.partySlot) }}</span>
                 </li>
                 } @empty {
@@ -194,7 +196,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
             .row {
                 display: grid;
                 grid-template-columns: 1fr auto;
-                grid-template-areas: 'name slot' 'detail slot';
+                grid-template-areas: 'name slot' 'detail slot' 'ability slot';
                 gap: 0 8px;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
@@ -219,6 +221,13 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
                 grid-area: detail;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.6;
+            }
+
+            .ability {
+                grid-area: ability;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: #ffd54f;
+                opacity: 0.85;
             }
 
             .slot {
@@ -267,6 +276,12 @@ export class StorageDialogComponent {
         if (slot === 0) return 'Leader';
         if (slot > 0) return `Party ${slot}`;
         return 'Storage';
+    }
+
+    /** Primary (slot-0) ability name for the stored species, e.g. "Static". */
+    protected abilityName(species: string): string {
+        const name = getPMDSpecies(species)?.abilities['0'];
+        return name ? `⭑ ${name}` : '';
     }
 
     protected async deposit(itemId: string): Promise<void> {

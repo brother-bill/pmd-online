@@ -25,9 +25,11 @@ import {
     wildRecruitChance,
     xpForLevel,
     xpYield,
+    PMD_RECRUIT_DATA,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
 import { burnsOnTile, canEnterTile, traversalOf } from './terrain-traversal';
+import { iqXpMultiplier } from './iq-skills';
 import { mplog } from '../../multiplayer/mp-debug';
 import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -122,6 +124,8 @@ export class TurnEngine implements TurnEngineContext {
     externalTurnGate?: () => boolean;
     /** Fires after the player's action resolves — MP mirrors it as an intent. */
     onPlayerActionCommitted?: (action: EntityAction) => void;
+    /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
+    onMegaEvolve?: () => Promise<void> | void;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -393,6 +397,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
+            } else if (playerAction.type === 'megaEvolve') {
+                // In-battle mega evolution (2026-07-16): the scene owns the
+                // transform (stats/type/ability/sprite); it costs the turn
+                // (enemies act after), like using an item.
+                await this.onMegaEvolve?.();
+                this.store.syncEntities(this.snapshotEntities());
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
@@ -692,10 +702,11 @@ export class TurnEngine implements TurnEngineContext {
         target.heldItem = itemKey;
         this.applyHeldStatBonuses(target, itemKey, 1);
         if (target.isPlayer) {
-            // The leader's held item feeds the wild-recruit rolls (doc 03)
+            // The leader's held recruit item feeds the wild-recruit rolls
+            // (doc 03) — Friend Bow, Amber Tear, Golden Mask, type Treasures.
             this.recruitMods = {
                 ...this.recruitMods,
-                friendBowBonus: def.held?.recruitBonus ?? 0,
+                itemBonus: def.held?.recruitBonus ?? 0,
             };
         }
         this.addMessage(
@@ -2146,10 +2157,15 @@ export class TurnEngine implements TurnEngineContext {
         const bst = species
             ? Object.values(species.baseStats).reduce((sum, v) => sum + v, 0)
             : 300;
+        // EoS recruit rate: authored table for gen 1-4, BST/evolution-stage
+        // fallback for gen 5+ (species not in the table). Owner-authoritative —
+        // the local killer's private roster (see recruitment.ts NETCODE note).
         const chance = wildRecruitChance(
+            species?.id ?? '',
             bst,
             this.playerAdapter.stats.level,
-            candidate.level,
+            PMD_RECRUIT_DATA,
+            { hasPrevo: species?.hasPrevo ?? false },
             this.recruitMods,
         );
         if (gameplayRng() >= chance) return;
@@ -2245,7 +2261,8 @@ export class TurnEngine implements TurnEngineContext {
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
             // Scaled per recipient: each member's own level damps/boosts the yield.
             const total = xpYield(bst, defeated.stats.level, member.stats.level);
-            const gained = shareXp(total, member.id === killer.id);
+            // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
+            const gained = Math.round(shareXp(total, member.id === killer.id) * iqXpMultiplier(member));
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             if (member.isPlayer) {

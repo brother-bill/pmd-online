@@ -63,6 +63,8 @@ export interface PmdRosterEntry {
     isBossRecruit: boolean;
     /** Pit prize legendaries wear their shiny coat (doc: pit-config). */
     shiny?: boolean;
+    /** IQ points (0–999) raised by feeding Gummis; absent = 0 (doc 16). */
+    iq?: number;
     recruitedAt: string;
 }
 
@@ -219,8 +221,13 @@ export class DatabaseService {
                 pmdRoster: {
                     schema: pmdRosterSchema,
                     // v1 added optional pp (absent = fully rested);
-                    // v2 added optional shiny (absent = normal coat)
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+                    // v2 added optional shiny (absent = normal coat);
+                    // v3 added optional iq (absent = 0) — no transform needed.
+                    migrationStrategies: {
+                        1: (d: unknown) => d,
+                        2: (d: unknown) => d,
+                        3: (d: unknown) => d,
+                    },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,

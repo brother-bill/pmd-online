@@ -1,6 +1,11 @@
 import type { StatID } from '@pkmn/data';
 
-import { getPMDSpecies, DEFAULT_PMD_STAT_STAGES, pmdGenerations as gens } from '../../pokemon-data';
+import {
+    getPMDSpecies,
+    pmdDefaultMoveset,
+    DEFAULT_PMD_STAT_STAGES,
+    pmdGenerations as gens,
+} from '../../pokemon-data';
 import { BALANCE } from '../../../config/balance.config';
 import { traversalFor } from './terrain-traversal';
 import type { EntityStats } from './entity-types';
@@ -68,6 +73,10 @@ export async function getDefaultMoveset(
     level: number,
     genNum = 9,
 ): Promise<string[]> {
+    // PMD-authentic starting moveset (gen 1-4) wins; null → @pkmn (gen 5+).
+    const eos = pmdDefaultMoveset(speciesName, level);
+    if (eos) return eos;
+
     const gen = gens.get(genNum);
 
     try {

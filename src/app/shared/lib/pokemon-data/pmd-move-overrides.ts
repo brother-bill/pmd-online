@@ -17,9 +17,17 @@ export interface PMDMoveOverride {
     animationType?: PMDAnimationType;
     particleKey?: string;
     pmdPower?: number; // override basePower for PMD balance
-    pmdAccuracy?: number; // override accuracy for PMD
+    pmdAccuracy?: number; // override accuracy for PMD (0 = sure hit)
     pmdPp?: number; // override PP for PMD
+    pmdDescription?: string; // PMD-authentic move description (preferred over @pkmn shortDesc)
 }
+
+/**
+ * The subset of override fields populated by the generated EoS import
+ * (pmd-move-data.generated.ts). It's the base layer beneath the hand-authored
+ * PMD_MOVE_OVERRIDES — a hand override for the same move always wins.
+ */
+export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy' | 'pmdDescription'>;
 
 /**
  * Known PMD move overrides. Keys are lowercased move IDs (@pkmn/data format).

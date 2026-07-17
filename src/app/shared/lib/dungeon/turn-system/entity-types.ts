@@ -38,6 +38,7 @@ export type EntityActionType =
     | 'throwItem'
     | 'giveItem'
     | 'wait'
+    | 'megaEvolve'
     | 'useMove';
 
 export interface EntityAction {
@@ -67,6 +68,10 @@ export interface EntityStats {
     level: number;
     /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
     xp?: number;
+    /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
+    iq?: number;
+    /** Resolved IQ group ('A'..'J') — gates which IQ skills are active. */
+    iqGroup?: string;
     types: TypeName[];
     ability?: string;
     statStages: PMDStatStages;

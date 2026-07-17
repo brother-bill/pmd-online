@@ -332,6 +332,16 @@ export class ItemUseHandler {
             case 'teach-move':
                 return this.teachMove(effect.move, def, target, context);
 
+            case 'iq-gain':
+                // Gummis are edible in a dungeon (fill the belly); feeding them
+                // for IQ is a deliberate base action (team menu → Feed), where
+                // the gain persists to the roster.
+                this.store.restoreBelly(20);
+                context.addMessage(
+                    `${target.speciesName} ate the ${name}. (Feed Gummis at base to raise IQ.)`,
+                );
+                return true;
+
             case 'held':
                 context.addMessage(`The ${name} should be given to a team member in the hub.`);
                 return false;

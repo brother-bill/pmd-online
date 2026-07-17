@@ -43,8 +43,36 @@ export {
     megaFormeForStone,
     isMegaStone,
     resolveMega,
+    megaEligibility,
     speciesDisplayName,
 } from './pmd-mega';
+
+// Ability effects (PMD-authentic descriptions + structured mechanics)
+export type { PMDAbilityEffect, PMDAbilityMechanic } from './pmd-ability-effects';
+export {
+    PMD_ABILITY_EFFECTS,
+    getPMDAbilityDesc,
+    getPMDAbilityMechanic,
+} from './pmd-ability-effects';
+
+// Gummi → IQ (type-derived, all generations)
+export {
+    GUMMI_TYPES,
+    WONDER_GUMMI_IQ,
+    NECTAR_IQ,
+    MAX_IQ,
+    gummiIqGain,
+    clampIq,
+    iqStars,
+    iqLabel,
+} from './pmd-gummi';
+
+// IQ groups + skills
+export type { IqSkill } from './pmd-iq';
+export { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
+
+// Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
+export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset } from './pmd-learnset';
 
 // Damage calculator
 export { calculatePMDDamage } from './pmd-damage';

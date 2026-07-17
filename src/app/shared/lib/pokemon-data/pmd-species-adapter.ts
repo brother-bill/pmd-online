@@ -57,6 +57,10 @@ export interface PMDSpeciesInfo {
     types: TypeName[];
     baseStats: Readonly<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>;
     abilities: Readonly<{ 0: string; 1?: string; H?: string; S?: string }>;
+    /** True when the species evolves from something (drives recruit-rate fallback). */
+    hasPrevo: boolean;
+    /** Breeding egg groups — drives the gen-5+ IQ-group derivation (doc 16). */
+    eggGroups: readonly string[];
     spriteInfo: PMDSpriteInfo;
 }
 
@@ -75,6 +79,8 @@ export function getPMDSpecies(speciesName: string, genNum = 9): PMDSpeciesInfo |
         types: species.types as TypeName[],
         baseStats: species.baseStats,
         abilities: species.abilities,
+        hasPrevo: !!species.prevo,
+        eggGroups: species.eggGroups ?? [],
         spriteInfo: getPMDSpriteInfo(speciesName, genNum),
     };
 }

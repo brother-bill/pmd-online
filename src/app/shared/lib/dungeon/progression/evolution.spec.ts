@@ -34,4 +34,14 @@ describe('evolution engine (doc 12)', () => {
         const rattata = evolutionOptionsFor('Rattata', 20, 0);
         expect(rattata.map(o => o.toSpecies)).toEqual(['Raticate']);
     });
+
+    it('PMD level table wins: Zubat → Golbat is level-gated at 22, not a ribbon', () => {
+        // Mainline: Zubat → Golbat is friendship (no evoLevel) → would be ribbon.
+        // EoS makes it level 22, even with a ribbon in the bag.
+        expect(evolutionOptionsFor('Zubat', 21, 5)).toEqual([]); // not yet 22
+        const at22 = evolutionOptionsFor('Zubat', 22, 5);
+        expect(at22.map(o => o.toSpecies)).toEqual(['Golbat']);
+        expect(at22[0].condition).toBe('level');
+        expect(at22[0].evoLevel).toBe(22);
+    });
 });

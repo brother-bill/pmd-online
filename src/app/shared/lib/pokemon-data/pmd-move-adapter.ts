@@ -2,6 +2,7 @@ import type { Move, TypeName } from '@pkmn/data';
 
 import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
+import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { pmdGenerations as gens } from './pmd-generations';
 
@@ -181,7 +182,9 @@ function inferParticleKey(move: Move): string {
  *   3. classifyMove — dex-signal heuristics for moves PMD never shipped
  */
 function adaptMove(move: Move): PMDMove {
-    const override = PMD_MOVE_OVERRIDES[move.id];
+    // Generated EoS import (PP / sure-hit accuracy / description) is the base
+    // layer; a hand-authored override for the same move always wins.
+    const override = { ...PMD_MOVE_DATA[move.id], ...PMD_MOVE_OVERRIDES[move.id] };
     const canon = getCanonMoveRange(move.id);
     const inferred = canon ?? classifyMove(move);
 
@@ -243,8 +246,13 @@ export function describeMove(moveName: string, genNum = 9): string {
         m.category === 'Status'
             ? `${m.type} · Status`
             : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
-    const shortDesc = gens.get(genNum).moves.get(moveName)?.shortDesc;
-    return [`${stats} · range: ${m.range}`, shortDesc].filter(Boolean).join(' — ');
+    // Prefer the PMD-authentic description; fall back to the mainline @pkmn
+    // shortDesc (covers the J–R moves the reference truncated, and gen-5+ moves
+    // the classic PMD list never had).
+    const pmdDesc =
+        PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DATA[m.id]?.pmdDescription;
+    const desc = pmdDesc ?? gens.get(genNum).moves.get(moveName)?.shortDesc;
+    return [`${stats} · range: ${m.range}`, desc].filter(Boolean).join(' — ');
 }
 
 /** Re-export the Generations instance for use elsewhere */
