@@ -17,10 +17,16 @@ export interface MegaForme {
     baseSpecies: string;
     /** Forme suffix from the dex: "Mega" | "Mega-X" | "Mega-Y". */
     forme: string;
-    /** Human stone name, e.g. "Charizardite X". */
+    /** Human stone name, e.g. "Charizardite X". Empty for move-triggered megas. */
     stoneName: string;
-    /** Item id we register the stone under, e.g. "charizardite_x". */
+    /** Item id we register the stone under, e.g. "charizardite_x". Empty for Rayquaza. */
     stoneId: string;
+    /**
+     * Rayquaza special case (2026-07-16): no stone — it mega-evolves by
+     * knowing this move (Dragon Ascent), matching the canon rule. The
+     * holder is eligible if its moveset includes it.
+     */
+    viaMove?: string;
     /** Pretty display, e.g. "Mega Charizard X". */
     displayName: string;
     types: string[];
@@ -28,6 +34,9 @@ export interface MegaForme {
     /** Base-stat total (flavor for the shop tooltip). */
     bst: number;
 }
+
+/** Rayquaza's canon move-trigger (Dragon Ascent, no stone). */
+const RAYQUAZA_MOVE = 'Dragon Ascent';
 
 /** Item id for a mega stone (slug of the dex stone name). */
 export function megaStoneId(stoneName: string): string {
@@ -45,15 +54,19 @@ function buildMegaFormes(): MegaForme[] {
     const out: MegaForme[] = [];
     for (const sp of gen.species) {
         const forme = sp.forme ?? '';
-        const stoneName = (sp as { requiredItem?: string }).requiredItem;
-        if (!/^Mega/.test(forme) || !stoneName || !sp.baseSpecies) continue;
+        if (!/^Mega/.test(forme) || !sp.baseSpecies) continue;
+        const stoneName = (sp as { requiredItem?: string }).requiredItem ?? '';
+        // Stone-gated OR Rayquaza's move-gated mega — nothing else qualifies.
+        const viaMove = !stoneName && sp.baseSpecies === 'Rayquaza' ? RAYQUAZA_MOVE : undefined;
+        if (!stoneName && !viaMove) continue;
         const bst = Object.values(sp.baseStats).reduce((a, b) => a + (b as number), 0);
         out.push({
             megaSpecies: sp.name,
             baseSpecies: sp.baseSpecies,
             forme,
             stoneName,
-            stoneId: megaStoneId(stoneName),
+            stoneId: stoneName ? megaStoneId(stoneName) : '',
+            viaMove,
             displayName: formeDisplayName(sp.baseSpecies, forme),
             types: [...sp.types],
             ability: Object.values(sp.abilities)[0] as string,
@@ -66,7 +79,12 @@ function buildMegaFormes(): MegaForme[] {
 /** All mega formes, evaluated once. */
 export const MEGA_FORMES: readonly MegaForme[] = buildMegaFormes();
 
-const BY_STONE_ID = new Map(MEGA_FORMES.map(m => [m.stoneId, m]));
+const BY_STONE_ID = new Map(MEGA_FORMES.filter(m => m.stoneId).map(m => [m.stoneId, m]));
+const BY_BASE = new Map<string, MegaForme[]>();
+for (const m of MEGA_FORMES) {
+    const key = normSpecies(m.baseSpecies);
+    (BY_BASE.get(key) ?? BY_BASE.set(key, []).get(key)!).push(m);
+}
 
 /** The mega forme a stone item grants, if any. */
 export function megaFormeForStone(stoneId: string): MegaForme | undefined {
@@ -94,10 +112,36 @@ export function resolveMega(
     return sameSpecies(forme.baseSpecies, baseSpecies) ? forme : undefined;
 }
 
+/**
+ * The mega forme a party member is ELIGIBLE for right now (2026-07-16),
+ * covering both paths: a held stone, OR Rayquaza knowing Dragon Ascent
+ * (no stone). Returns undefined when it can't mega. This is what the
+ * in-battle "Mega Evolve" action gates on.
+ */
+export function megaEligibility(
+    baseSpecies: string,
+    heldItemId: string | null | undefined,
+    moves: readonly string[] = [],
+): MegaForme | undefined {
+    // Stone path first
+    const byStone = resolveMega(baseSpecies, heldItemId);
+    if (byStone) return byStone;
+    // Move path (Rayquaza)
+    for (const forme of BY_BASE.get(normSpecies(baseSpecies)) ?? []) {
+        if (forme.viaMove && moves.some(mv => sameSpecies(mv, forme.viaMove!))) {
+            return forme;
+        }
+    }
+    return undefined;
+}
+
 /** Loose species match — dex base names vs roster species (case/spacing). */
 function sameSpecies(a: string, b: string): boolean {
-    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    return norm(a) === norm(b);
+    return normSpecies(a) === normSpecies(b);
+}
+
+function normSpecies(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 /**

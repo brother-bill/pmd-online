@@ -7,7 +7,8 @@ import type {
     PmdProfile,
     PmdRosterEntry,
 } from '../database/database.service';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { getPMDSpriteInfo, getPMDSpecies, gummiIqGain, clampIq } from '../../../shared/lib/pokemon-data';
+import { getItemDef } from '../../../shared/config/item-registry';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
@@ -161,13 +162,58 @@ export class SaveService {
     async updateRosterEntry(
         id: string,
         patch: Partial<
-            Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot'>
+            Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot' | 'iq'>
         >,
     ): Promise<void> {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
         await doc.incrementalPatch(patch);
+    }
+
+    /**
+     * Feed a Gummi from the bag to a roster member, raising its IQ (doc 16).
+     * The gain is type-derived for type Gummis (works for all 1000+ mons) or a
+     * flat amount (Wonder Gummi / Nectar). Consumes one Gummi; returns the IQ
+     * gained, or 0 if the member/gummi was invalid or the bag lacked it.
+     * Owner-authoritative roster mutation — no netcode concern.
+     */
+    async feedGummi(memberId: string, itemId: string): Promise<number> {
+        const def = getItemDef(itemId);
+        if (def?.effect.kind !== 'iq-gain') return 0;
+        const roster = await this.getRoster();
+        const member = roster.find(r => r.id === memberId);
+        if (!member) return 0;
+        const species = getPMDSpecies(member.species);
+        const gain =
+            def.effect.flat ??
+            (def.effect.gummiType && species ? gummiIqGain(def.effect.gummiType, species.types) : 0);
+        if (gain <= 0) return 0;
+        if (!(await this.removeFromBag(itemId, 1))) return 0;
+        await this.updateRosterEntry(memberId, { iq: clampIq((member.iq ?? 0) + gain) });
+        return gain;
+    }
+
+    /**
+     * Gummis currently in the bag with the IQ each would grant THIS member
+     * (type-derived), best first — drives the team menu's Feed picker.
+     */
+    async feedableGummis(
+        memberId: string,
+    ): Promise<{ itemId: string; name: string; gain: number }[]> {
+        const [bag, roster] = await Promise.all([this.getBag(), this.getRoster()]);
+        const member = roster.find(r => r.id === memberId);
+        if (!member) return [];
+        const types = getPMDSpecies(member.species)?.types ?? [];
+        return bag
+            .map(({ itemId }) => getItemDef(itemId))
+            .filter((d): d is NonNullable<typeof d> => d?.effect.kind === 'iq-gain')
+            .map(d => {
+                const e = d.effect as { kind: 'iq-gain'; gummiType?: string; flat?: number };
+                const gain = e.flat ?? (e.gummiType ? gummiIqGain(e.gummiType as never, types) : 0);
+                return { itemId: d.id, name: d.name, gain };
+            })
+            .sort((a, b) => b.gain - a.gain);
     }
 
     /**

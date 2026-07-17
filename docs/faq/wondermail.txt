@@ -1,0 +1,6905 @@
+Pokémon Mystery Dungeon: Explorers of Sky
+Wondermail S FAQ
+By sonictrainer
+
+Introduction
+----------------------------------------
+Hi, my name is Ryan aka Sonictrainer and this is the fifth guide I’ve posted
+online. I made this guide so people could unlock dungeons, get new recruits,
+and other things in Pokemon Mystery Dungeon Explorers of Sky. This is also
+somewhat of an item FAQ as well.
+
+I’ve heard there’s a Wondermail Generator for this game now. However, please
+don’t send me any AR generated or Wonder Mail S codes created from this
+generator.
+
+Still collecting Wondermail data and giving people credit for posting it.
+
+
+*Will fix the spacing in the sections*
+Updates
+----------------------------------------
+1/27/09   Took down some incorrect codes
+                More Codes from the Main Website
+                All location hints added to Treasure Memos
+                Added Question to FAQ Section
+                More people added to Special Thanks Sections
+                Updated Contact Info
+12/19/09 Guide Posted online
+
+Table of Contents
+----------------------------------------
+1) Background Info
+2) Wondermail Basics
+-Changes
+-Restrictions
+-Types of Missions
+3) Rescuing Friends
+4) Dungeons
+5) Food & Drinks
+6) Glasses & Cloths
+7) TMs
+8) Blue Text Items
+9) Evolutionary Items
+10) Misc Items
+11) Treasure Memos
+12) Sealed Chamber
+13) Golden Chamber
+14) Challenge Letters
+15) Eggs
+16) New Recruits
+17) Unknown Reward Missions
+18) FAQ
+19) Legal Stuff
+20) Special Thanks
+21) Contact Info
+
+
+
+
+1. Background Info
+-------------------------------------------
+Wondermails are missions that Pokemon Exploration Teams take in order to help
+other Pokemon in need. As teams complete missions they gain more items,
+experience, and become more recognized to the world and other teams. As you
+work as apprentices in Wigglytuff’s Guild, missions will become more and more
+complex and greater.
+
+
+
+2. Wondermail Basics
+--------------------------------------------
+There are a few things that have changed about Wonder Mail S.
+
+
+
+Changes
+===========================
+First off, Wondermail from Pokémon Mystery Dungeon Explorers of Time/Darkness
+will not work in this game. That’s why the Wondermail is called Wonder Mail S.
+
+Wonder Mail
+XXXX XXXX XXXX
+XXXX XXXX XXXX
+
+
+Wonder Mail S
+XXXXX XXXXXXX XXXXX
+XXXXX XXXXXXX XXXXX
+
+
+Also, there are now 4 ways of getting Wondermail ingame.
+-the Job Bulletin Board inside the guild
+-the Outlaw board near the Job Bulletin inside the guild
+-Pokémon that appear to the left of the entrance when you go inside Spinda’s
+Café
+-when you head to the beach, sometimes a bottle will appear. Inside will be a
+mission
+
+
+
+Restrictions
+===========================
+There are some rules for using Wondermail in the game.
+
+-you can only hold 8 Wondermail Codes at a time
+-If you haven’t unlocked the dungeon, you can’t go there
+-when you reach Diamond Rank, you’ll get missions that have restrictions that
+require certain Pokemon on your team
+-when you reach the Gold Rank, you’ll get missions that have restrictions that
+require a certain type of Pokemon on your team
+-if you have a Wonder Mail Mission Active, you will not be able to reach the
+rest stop or final floor of a dungeon.
+
+
+
+Types of Missions
+===========================
+There are few additions to the types missions you’ll receive in Sky. Pay
+attention to the Mission Descriptions when choosing missions so you can
+prepare ahead. Also, pay attention to the message “
+
+
+Pokémon Rescue- The old, regular mission you’ll receive. Basically, you go
+inside the dungeon, go to the floor that the Pokémon is on, find them, and
+talk to them.
+
+Find the missing Pokémon- same as the “Pokémon Rescue” missions except you
+won’t know which floor the Pokémon is on until you reach it.
+
+“Bodyguard”- (after reaching Bronze Rank) - Escort the client through the
+dungeon, go to the floor that the Pokémon is on, find them, and talk to them.
+You’ll need to have space so the client can join your team.
+
+Trailblazing- (after reaching the Bronze Rank) - escort the client to the last
+floor of the dungeon. You’ll need to have space so the client can join your
+team. These missions are only for the unlockable dungeons.
+
+Explore Together- (after reaching Gold Rank) - escort client to a specific
+floor of a dungeon. You’ll need to have space so the client can join your
+team. Once you reach the floor, the mission is complete.
+
+Sightseeing- same as “Explore Together” missions except the destination floor
+is unknown.
+
+Treasure Hunting- escort with Client to the destination floor of a dungeon and
+look for an item. You’ll need to have space so the client can join your team.
+Once you find it and grab it, mission accomplished. The item you’re looking is
+kept by you and is normally rare.
+
+Sealed Chambers (after reaching the Diamond Rank) - similar to “Treasure
+Hunting” missions, but you won’t get the item after you’ve found it for. See
+Section 12 for more info on Sealed Chambers.
+
+Golden Chambers (after reaching the Diamond Rank and beating the game) –
+similar to “Explore Together” missions except that the destination floor is
+special. See Section 13 for more info on Golden Chambers.
+
+Item Seeking- find a specific item within a dungeon to complete the mission.
+You can also bring the same item with you before entering the dungeon and then
+leave to complete it.
+
+Item Delivery- similar to “Pokémon Rescue” missions, except you need to be
+carrying a specific item and give it away in order to complete the mission.
+
+Single Arrest- Go inside a dungeon, find the outlaw Pokémon, and defeat it to
+complete the mission. Outlaw’s stats are determined by the difficulty of the
+mission.
+
+Team Arrest- similar to “Single Arrest” missions but the Outlaw Pokémon is
+traveling in a group.
+
+Monster House- similar to “Team Arrest” missions, except the Outlaw Pokémon is
+always in a Monster House when found.
+
+Pursue Fugitive- similar to “Single Arrest” except once the Outlaw is found it
+will try to run away. If you don’t defeat them before they reach the stairs,
+you’ll fail the mission.
+
+Assist Arrest- similar to any of the “Arrest” missions except Magnemite or
+Magnezone will accompany you as you try to take down an Outlaw.
+
+Catch Thief- Similar to the arrest missions, except the Outlaw will drop an
+unusable item after being defeated. Pick it up to complete the mission.
+
+Catch Fugitive- a combination of the “Pursue Fugitive” and “Catch Thief”
+missions.
+
+Identity Unknown- similar to “Catch Thief” missions except the Pokémon is
+unknown. Once you reach the destination floor, you’ll have to look for
+specious Pokémon or Pokémon that don’t normally appear in that dungeon.
+
+Treasure Memo- missions where you can obtain a Treasure Box, but won’t know
+the location of the treasure. See Section 11 for more info on Treasure Memos.
+
+Challenge- certain Pokémon may challenge your team to a battle inside certain
+dungeons. See Section 14 for more information on Challenge Missions.
+
+
+IMPORTANT NOTES: On missions when your clients join you, you cannot change
+your Client’s tactics or moves.
+
+
+
+
+
+3. Rescuing Friends
+-------------------------------------------
+Need Rescuing for a change? Have a friend that needs rescuing? Although it may
+seem pointless, it actually prevents teams from losing their items and Poke
+that they got during the mission. Not only that but you can have more than 8
+Friend Rescue Missions and collect Rank points and collect more items at the
+same time. Item Rewards are random though, so you may be rewarded an Apple or
+a Leaf Stone!
+
+
+
+
+4. Dungeons
+-------------------------------------------
+This is the list of all the dungeons in the game. Most of the dungeons will be
+unlocked by playing the story while some of them can only be unlocked through
+Wondermail and other methods. After you’ve beaten the game and rescued Scizor
+from Crevice Cave, you’ll be given the Secret Rank. Now, you will receive
+missions that
+
+
+(Key)
+When: Whether dungeon can be unlocked before or after beating the game
+How to unlock: How to unlock the dungeon
+Floors: How many floors it has and if it has a Legendary Pokemon at the
+bottom/top
+Exact Wonder Mail: Code if it needs one to be unlocked
++++++++++++++++++++
+
+
+
+==============
+Amp Plains
+==============
+When: Pre Ending
+How to unlock: Sometime after clearing Steam Cave
+Floors: 10 + Rest Stop + 8 + Empty Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Apple Woods
+==============
+When: Pre Ending
+How to unlock: Sometime after clearing Waterfall Cave
+Floors: 11 + Empty Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Beach Cave
+==============
+When: Pre Ending
+How to unlock: First Dungeon in the game
+Floors: 4 + Empty Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Blizzard Island
+==============
+When: Post Ending
+How to unlock: Talk to Mr. Mime after going to the Shaymin Village
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+==============
+Bottomless Sea
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Café
+Floors: 49 + Kyogre Boss Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Aqua-Monica that lies hidden deep beneath Bottomless Sea!
+Client: ???
+Objective: Search
+Place: ???
+Restrictions: None
+Difficulty: ?
+Reward: ?
+Wonder Mail S:
+@+JXC 7CH5H1J S4T83
+@M@J7 @F5P#SK &9F9S
+
+
+
+==============
+Brine Cave
+==============
+When: Pre Ending
+How to unlock: After speaking to Torkoal after clearing Mystifying Forest
+Floors: 9 + Rest Stop + 5 + Empty Floor
+Exact Wonder Mail: None
+
+
+
+
+==============
+Concealed Ruins
+==============
+When: Post Ending
+How to unlock: Clear Aegis Cave
+Floors: 30
+Exact Wonder Mail: None
+
+
+
+==============
+Craggy Coast
+==============
+When: Pre Endng
+How to unlock: 2 Days after clearing Apple Woods
+Floors: 9
+Exact Wonder Mail: None
+
+
+
+==============
+Crevice Cave
+==============
+When: Post Ending
+How to unlock:
+Floors: 10 + Rest Stop + Empty Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Crystal Cave
+==============
+When: Pre Ending
+How to unlock: Clear Quicksand Cave
+Floors: 11
+Exact Wonder Mail: None
+
+
+
+==============
+Crystal Crossing
+==============
+When: Pre Ending
+How to unlock: Clear Crystal Cave
+Floors: 13 + Axelf’s Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Dark Crater
+==============
+When: Post Ending
+How to unlock: Clear Spacial Rift
+Floors: 15 + Rest Stop + 14 + Empty Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Destiny Tower
+==============
+When: Post Ending
+How to unlock: Beat the game and make drinks at Spinda's Juice Bar
+Floors: 99
+Exact Wonder Mail: None
+
+
+
+==============
+Drenched Bluff
+==============
+When: Pre Ending
+How to unlock: Clear Beach Cave
+Floors: 7
+Exact Wonder Mail: None
+
+
+
+==============
+Foggy Forest
+==============
+When: Pre Ending
+How to unlock: After clearing Mt. Horn
+Floors: 11 + 5
+Exact Wonder Mail: None
+
+
+
+==============
+Giant Volcano
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 19 + Heatran’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Fiery Drum hidden in giant volcano
+7S&X8 T6FCWK- 3-&FP
+PM1C9 N7PNT4Q T7&RW
+
+
+
+==============
+Happy Outlook
+==============
+When: Post Ending
+How to unlock: Beat the game and make drinks at Spinda's Juice Bar
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+==============
+Hidden Land
+==============
+When: Pre Ending
+How to unlock: Clear Brine Cave
+Floors: 15 + Rest Stop + 10 + Dialga’s Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Inferno Cave
+==============
+When: Pre/Post Ending
+How to unlock: Reach the Guildmaster Rank
+Floors: 30
+Exact Wonder Mail: None
+
+
+
+==============
+Labyrinth Cave
+==============
+When: Post (I believe)
+How to unlock: Beat the game and find a job with ??? for the Place (may also
+need Secret Rank)
+Floors: 10
+Exact Wonder Mail:
++++++++++++++++++++
+Find a Gabite Scale
+Client: Togetic
+Objective: Find Gabite Scale
+Place: Labyrinth Cave
+Restrictions: None
+Reward: ??? (Togetic Wing)
+Wonder Mail S:
+-J82Y SJ-P@10 #QT%M
+N06HP 7YM81&- %-6XM
+
+
+
+==============
+Lake Afar
+==============
+When: Pre/Post Ending
+How to unlock: Make 100 Recycles at the Recycle Shop
+Floors: 25
+Exact Wonder Mail: None
+
+
+
+==============
+Landslide Cave
+==============
+When: Pre Ending
+How to unlock: Make 3 Recycles at the Recycle Shop
+Floors: 13
+Exact Wonder Mail: None
+
+
+
+==============
+Lost Wilderness
+==============
+When: Post Ending
+How to unlock: Beat the game and make drinks at Spinda's Juice Bar
+Floors: 18
+Exact Wonder Mail: None
+
+
+
+==============
+Lush Prairie
+==============
+When: Pre Ending
+How to unlock: Make drinks at Spinda's Juice Bar
+Floors:
+Exact Wonder Mail: None
+
+
+
+==============
+Marine Resort
+==============
+When: Post Ending
+How to unlock: Recruit Manaphy and do some missions
+Floors: 19
+Exact Wonder Mail: None
+
+
+
+==============
+Midnight Forest
+==============
+When: After beating the game
+How to unlock: Beat the game and find a job with ??? for the Place
+Floors: 25
+Exact Wonder Mail:
++++++++++++++++++++
+Client: Bagon
+Objective: Explore with Bagon
+Place: ??? (Midnight Forest)
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: 600 Poke + ?
+Wonder Mail S:
+PH@49 CRTQX1S 6%%QH
+%P53F 23C&&18 R#5+Y
+
+
+Client: Jumpluff
+Objective: Explore with Jumpluff
+Place: ??? (Midnight Forest)
+Restrictions: None
+Difficulty: 5 Star
+Reward: ???
+Wonder Mail S:
+CSPY5 FQCFWQ0 3X-+&
+2%JH- W7-6Y&8 58@@T
+
+
+
+==============
+Miracle Sea
+==============
+When: Post Ending
+How to unlock: Feed Manaphy 2 Blue Gummi
+Floors: 18 + Rest Stop + 4 + Phione’s Floor
+Exact Wonder Mail: N/A
+
+
+
+==============
+Mt. Avalanche
+==============
+When: Post
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 19 + Articuno’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Icy Flute that lies hidden deep within Mt. Avalanche!
+Place: ??? (Mt. Avalanche)
+Difficulty: ?
+Reward: ???
+Wonder Mail S:
+N22#9 S55M1TR JT2M0
+9P%%3 CT6N39S @N5R#
+
+
+==============
+Mt. Bristle
+==============
+When: Pre Ending
+How to unlock: Clear Drenched Bluff
+Floors: 9
+Exact Wonder Mail: None
+
+
+
+==============
+Mt. Horn
+==============
+When: Pre Endng
+How to unlock: Clear Craggy Coast
+Floors: 14
+Exact Wonder Mail:
+
+
+
+==============
+Mt. Mistral
+==============
+When: Post Ending
+How to unlock: Beat the game and make drinks at Spinda's Juice Bar
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+==============
+Mt. Travail
+==============
+When: Post Ending
+How to unlock: Clear Aegis Cave
+Floors: 19
+Exact Wonder Mail: None
+
+
+
+==============
+Mystery Jungle
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 29
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Grass Cornet hidden in Mystery Jungle
+%+%6W N=WY+R& %WTJ7
+MXT#Q -XCR1S5 7CJJ+
+
+
+
+==============
+Mystifying Forest
+==============
+When: Post Ending
+How to unlock: Beat the game
+Floors: 13
+Exact Wonder Mail: None
+
+
+
+==============
+Northern Desert
+==============
+When: Pre Ending
+How to unlock: Clear Amp Plains
+Floors: 15
+Exact Wonder Mail: None
+
+
+
+==============
+Oblivion Forest
+==============
+When: Post Ending
+How to unlock: Get Master 1 Star Rank
+Floors: 15
+Exact Wonder Mail: None
+
+
+
+==============
+Oran Forest
+==============
+When: Pre Ending
+How to unlock: Make 60 Recycles
+Floors: 5
+Exact Wonder Mail: None
+
+
+
+==============
+Quicksand Cave
+==============
+When: Pre Posting
+How to unlock: Clear Northern Desert
+Floors: 10 + Rest Stop + 10 + Mesprit’s Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Serenity River
+==============
+When: Pre Ending
+How to unlock: Make drinks at Spinda's Juice Bar
+Floors: 8
+Exact Wonder Mail: None
+
+
+
+==============
+Shimmer Desert
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 9 + Groudon’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Terra Cymbal hidden in Shimmer Desert
+@9R=4 0S0J#Q2 40548
+4FYXJ R#HR8YH #P9F3
+
+
+
+==============
+Shimmer Hill
+==============
+When: Post Ending
+How to unlock: Beat the game and find a job with ??? for the Place
+Floors: 18
+Exact Wonder Mail:
++++++++++++++++++++
+Client: Wishcash
+Objective: Explore with Wishcash
+Place: Shimmer hill
+Restrictions: None
+Difficulty: 4 Star
+Reward: Special band
+Wonder Mail S:
+FSPH- 4T0-P14 4QWR=
+T@&K9 H#@NHTT 56R&3
+
+
+
+==============
+Sky Stairway
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 49 + Rayquaza’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Sky Melodica hidden in Sky Stairway
+JTF1% 81+THF8 CK#NS
+02=53 Y16R1K@ 415RK
+
+
+
+=================
+Southeastern Islands
+=================
+When: Pre/Post
+How to unlock: Get Master 3 Star Rank
+Floors: 25
+Exact Wonder Mail: None
+
+
+
+==============
+Spacial Rift
+==============
+When: Post Ending
+How to unlock:
+Floors: 15 + Rest Stop + 9 + Palkia’s Floor
+Exact Wonder Mail: None
+
+
+
+==============
+Star Cave
+==============
+When: Post Ending
+How to unlock: Clear Special Episode 1 and get the Secret Rank, then get
+Jirachi's Challenge Letter from Spinda's Cafe
+Floors: 15 + Jirachi’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Challenger: Jirachi
+Objective: Defeat Jirachi
+Place: Star Cave Pit
+Restrictions: None
+Difficulty: B (30)
+Reward: ??? (Jirachi as a Recruit)
+Wonder Mail S:
+59KHT 2SK+5&& 8K%MT
+@N@4K 9RK8Q#C 0CYHW
+
+
+
+==============
+Steam Cave
+==============
+When: Pre Ending
+How to unlock: Clearing Foggy Forest
+Floors: 8 + Rest Stop + 7 + Uxie
+Exact Wonder Mail: None
+
+
+
+==============
+Surrounded Sea
+==============
+When: Post Ending
+How to unlock: Clear Crevice Cave
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+==============
+Temporal Tower
+==============
+When: Pre Ending
+How to unlock: Clear Hidden Land
+Floors: 15 + Rest Stop + 8
+Exact Wonder Mail: None
+
+
+
+==============
+Tiny Meadow
+==============
+When: Pre Ending
+How to unlock: Make 25 Recycles
+Floors: 4
+Exact Wonder Mail: None
+
+
+
+=================
+Treacherous Waters
+=================
+When: Pre/Post Ending
+How to unlock: Get Master 2 Star Rank
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+===============
+Treeshroud Forest
+===============
+When: Pre Ending
+How to unlock: Clear Deep Dusk Forest
+Floors: 20
+Exact Wonder Mail: None
+
+
+
+==============
+Waterfall Cave
+==============
+When: Pre Ending
+How to unlock: Help with Sentry Duty
+Floors: 9
+Exact Wonder Mail: None
+
+
+
+==============
+World Abyss
+==============
+When: Post Ending
+How to unlock: Get the Secret Rank and receive the job from Spinda's Cafe
+Floors: 29 + Giratina’s Floor
+Exact Wonder Mail:
++++++++++++++++++++
+Find the Rock Horn hidden in World Abyss
+@QMQ- JNQM7H@ TTT6Q
+@288C 2W9N-YJ STK=W
+
+
+
+==============
+Zero Isle Center
+==============
+When: Post Ending
+How to unlock: Graduate from the Guild and do 150 Recycles
+Floors: 50
+Exact Wonder Mail: None
+
+
+==============
+Zero Isle East
+==============
+When: Post Ending
+How to unlock: Graduate from the Guild
+Floors: 39
+Exact Wonder Mail:
+
+
+
+==============
+Zero Isle North
+==============
+When: Post Ending
+How to unlock: Graduate from the Guild
+Floors: 75
+Exact Wonder Mail: None
+
+
+
+==============
+Zero Isle South
+==============
+When: Post Ending
+How to unlock: Graduate from the Guild
+Floors: 98
+Exact Wonder Mail: None
+
+
+
+==============
+Zero Isle West
+==============
+When: Post Ending
+How to unlock: Graduate from the Guild
+Floors: 39
+Exact Wonder Mail: None
+
+
+
+
+5. Food & Drinks
+-------------------------------------------
+These are missions that reward you with berries, stat items, seeds, and
+Gummies.
+
+==============
+Item Name
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Black Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Dark Types.
+Can also be found:
+
+Client: Plusle
+Objective: Escort to Minun
+Place: MT Bristle 5F
+Restrictions: None
+Difficulty: B (30)
+Reward: Black Gummi + ?
+Wonder Mail S:
+M1YNR 5@T=+#- 5-2NC
+@3PY1 #=97N=P 647QK
+
+
+
+==============
+Blue Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Water Types.
+Can also be found:
+
+Client Nidorina
+Objective: Find Oran berry
+Place: Mt Bristle
+Restrictions: None/TBA
+Difficulty: C
+Reward: Blue Gummi + ? (Purple Gummi)
+Wonder Mail S:
+M-RNH SCM#351 TWFKT
+Q7JP# K9J&=XW &4=&W
+
+
+Client: Chingling
+Objective: Search for Tangela
+Place: Waterfall Cave
+Restrictions: None/TBA
+Difficulty: C
+Reward: Blue Gummi + ??? (Gravelrock and Violent seed)
+Wonder Mail S:
+K2X8N N%#J78Y 8%63N
+S-QCC =P+7W4J 2R-Q+
+
+
+Client: Magnemite
+Objective: Arrest Kadabra
+Place: Brine Cave B5F
+Restrictions: None
+Difficulty: 3 Star
+Reward: Blue Gummi + ??? (Gravelrock and Violent seed)
+Wonder Mail S:
+H88R# 373FQJS Q7FYC
+@548+ FJ79=0T 2@5R4
+
+
+
+==============
+Brown Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Ground Types.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+==============
+Gold Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Psychic Types.
+Can also be found:
+
+Client: Krabby
+Objective: Deliver Big Apple
+Place: Crystal Cave B9F
+Restrictions: None
+Difficulty: 1 Star (150)
+Reward: Gold Gummi
+Wonder Mail S:
+PN2TQ F0%P7=M +X871
+=5&24 +497-WK M@#7Q
+
+
+
+==============
+Golden Apple
+==============
+Use:
+Can also be found:
+
+
+Client: Slowking
+Objective: Prospect with Slowking
+Place: Foggy Forest 10F
+Reward: ???
+60%=T #-K7PP= Q@4X#
+8%5T% PSFQM=M QNM2Q
+
+
+Client:
+Objective:
+Place: Craggy Coast 9F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+TR7R1 =KXQP% WXXP9
+1X8NQ @NY96+2 1W0HH
+
+
+Client: Stuntank
+Objective: Prospect with Skuntank
+Place: Spacial Rift B11F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: 600 Poke
+Wonder Mail S:
+37S5H +#5PC7H XY7JC
+3&4MN K=K8PN9 487==
+
+
+
+==============
+Grass Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Grass Types.
+Can also be found: Kecleon Shops in Treasure and in Dungeons
+
+Client: Swellow
+Objective: Rescue Taillow
+Place: Waterfall Cave B8F
+Restrictions: None
+Difficulty: B (30)
+Reward: Grass Gummi
+Wonder Mail S:
+F#@HS X@CRK69 29R3R
+C7C+H H@+P%WF 8P%PR
+
+
+
+==============
+Heal Seed
+==============
+Use: Cures any status effects of one Pokémon.
+Can also be found: Kecleon Shops,
+
+Client: Magnezone
+Objective: Arrest Ariados
+Place: Drenched Bluff
+Restrictions: None
+Difficulty: C (20)
+Reward: Heal Seed + ?
+Wonder Mail S:
+8P@T# 2T###9+ FP@C3
+==1H- M9@R#9W 0#=MX
+
+
+
+==============
+Iron
+==============
+Use: Boosts Defense
+Can also be found:
+
+Client: Monferno
+Objective: Escort Monferno to Wishcash
+Place: Zero Isle East B26F
+Difficulty: 7 Star (1200)
+Reward: Iron
+Wonder Mail S:
+RTNX0 4Q+MFM2 XK#WN
+63%5S 1PT93XS 366HR
+
+
+
+==============
+Joy Seed
+==============
+Use: Raises a Pokemon’s level by 1.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Altaria
+Place: Mystery Jungle 25F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Joy Seed
+Wonder Mail S:
+KN109 5854P1X #3J79
+P+N9Q PN+8+Q 0MX4F0
+
+
+
+==============
+Orange Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Fighting Types.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+P75%1 #T192N3 6Q=1K
+#1PK& FN#N9XX 37W=0
+
+
+
+==============
+Pink Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Poison Types.
+Can also be found:
+
+Client: Shinx
+Objective: Search for Jigglypuff
+Place: Drenched Bluff
+Restrictions: None
+Difficulty: D (15)
+Reward: Pink Gummi + ?
+Wonder Mail S:
+&JH#Q J=MPH19 X@13X
+3-8@@ +XT&H%Q -SX86
+
+
+
+==============
+Protein
+==============
+Use: Increases a Pokémon’s Defense stat. Also, slightly fills the belly of a
+Pokémon when used inside a dungeon.
+Can also be found: Kecleon Shops, Inside Treasure Chests, and Offered at
+Recycle Shop for ….
+
+Client: Hitmonlee
+Objective: Rescue Hitmonchan
+Place: Sky Stairway 43F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Reward: Protein
+Wonder Mail S:
+KTWJ6 F-SJ2CF %P2%5
+W3&F& F&NRFH# CC54H
+
+
+
+==============
+Red Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Fire Types.
+Can also be found: Kecleon Shops, Inside Treasure Chests
+
+Client: Magnemite
+Objective: Arrest Finneon
+Place: Tiny Meadow 3F
+Restrictions: None
+Difficulty: D (15)
+Reward: Red Gummi
+Wonder Mail S:
+@#28C M4&T9WF %THN2
+-T&PW 0#=NF0N 4H%C&
+
+
+
+==============
+Reviver Seed
+==============
+Use: Revives any Pokémon on the team with the Item Master IQ Skill turned on
+Can also be found: Kecleon Shops, Kecleon Shops, Inside Treasure Chests, and
+Offered at Recycle Shop for 2 Escape Orbs
+
+Client: Magnezone
+Objective: Arrest Graveler
+Place: Brine Cave B6F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: Reviver Seed + ?
+Wonder Mail S:
+#F7S3 Q3#S4CP =FHP%
+=TY0W K42R-M4 OH%K2
+
+
+Client: Numel
+Objective: Search for Skiploom
+Place: Beach Cave
+Restrictions: None/TBA
+Difficulty: E
+Reward: Reviver Seed
+Wonder Mail S:
+6MKC9 #573J&J 440P=
++&W%R 2#W7P93 @NJX#
+
+
+Client: Illumise
+Objective: Rescue Volbeat
+Place: Beach cave B3F
+Restrictions: None/TBA
+Difficulty: E
+Reward: Reviver Seed
+Wonder Mail S:
+5HXC4 M5F&9=1 W##Q7
+0773T &TW9KKY Q#2SP
+
+
+
+==============
+White Gummi
+==============
+Use: Raises a Pokémon’s IQ, best for Normal Types.
+Can also be found: Kecleon Shops,
+
+Client: Magnezone
+Objective: Arrest Slaking
+Place: Landslide Cave B10F
+Restrictions: None
+Difficulty: B (30)
+Reward: White Gummi
+Wonder Mail S:
+554&Y –HP3J4C 01W+6
+WNM1Q
+
+
+
+==============
+Vanish Seed
+==============
+Use: Gives a Pokémon the Invisible Status for a period of time.
+Can also be found:
+
+Client: Whismur
+Objective: Retrieve the stolen item
+Place: MT. Avalanche 16F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Vanish Seed
+Wonder Mail S:
+XJ@3T PMK1T#H JPT92
+#1YKN +J-R1S6 #T717
+
+
+Client: Girafarig
+Objective: Search for Staravia
+Place: Bottomless Sea
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Vanish Seed
+Wonder Mail S:
+Q+4T- M%H55KT 4+%YX
+KN5SM 1SSPYR9 7MMN%
+
+
+
+==============
+Vile Seed
+==============
+Use: Lowers a Pokémon’s attack and defense to an extreme amount.
+Can also be found: Kecleon Shops
+
+Client: Solrock
+Objective: Rescue Lunastone
+Place: Lost Wilderness B12F
+Restrictions: With Fighting-type partner
+Difficulty: 4 Star (600)
+Reward: Vile Seed
+Wonder Mail S:
+CC966 #SK=4X- P5@4T
+F+XF7 PCY8%N5 7WWHY
+
+
+
+
+
+6. Glasses & Cloths
+-------------------------------------------
+All missions that reward glasses, Bows, Scarves, Bands, etc.
+
+==============
+Item Name
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Blue Bow
+==============
+Use:
+Can also be found:
+
+Client: Shellder
+Objective: Rescue Champerl
+Place: Surrounded Sea B10F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Blue Bow
+Wonder Mail S:
+M51KM @1&N60= S2Y=X
+5KXT# KMCP++7 @=183
+
+
+
+==============
+Cobalt Bow
+==============
+Use:
+Can also be found:
+
+Client: Shellder
+Objective: Arrest Gible
+Place: Mystifying Forest B10F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Blue Bow
+Wonder Mail S:
+#9S1Q RYCTM#M +JRNS
+=M+91 J4WR139 T@XS4
+
+
+
+==============
+Dodge Scarf
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Houndoom
+Place: ??? (Mt Avalanche)
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Dodge Scarf
+Wonder Mail S:
+MN2X0 M2&N9R= S5#=X
+2TXS= @HPPH=5 FSX8P
+
+
+
+==============
+Fuchsia Bow
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Bronzong
+Place: Brine Cave B9F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: Fuchsia Bow
+Wonder Mail S:
+-H6J5 X6#T&JX N6F5%
++56N% NP5RY0P M@3NN
+
+
+
+==============
+Gold Ribbon
+==============
+Use: Can be sold at Kecleon Shops for $2000
+Can also be found: Kecleon Shops, Golden Chambers, and Treasure Chests
+
+Client: Magnezone
+Objective: Arrest Togetic
+Place: Mt. Bristle 7F
+Restrictions: None
+Difficulty: B (30)
+Reward: Gold Ribbon + ?
+Wonder Mail S:
+CF53@ NQ1J%&& 6KM4Q
+@JN41 81QN13P +N41=
+
+
+Client: Magnezone
+Objective: Arrest Pupitar
+Place: Tiny Meadow 4F
+Restrictions: With Ghost Type Partner
+Difficulty: D (15)
+Reward: Gold Ribbon + ?
+Wonder Mail S:
+KF57X %31J%J& 63R5Q
+@RN&F -11N8SP +QP1=
+
+
+Client: Weedle
+Objective: Escort to Corsola
+Place: Craggy Coast B8
+Difficulty: A
+Reward: Gold ribbon + ? (Reviver Seed + Apple)
+Wonder Mail S:
+RYSF& =94&5NJ 77KHQ
+7=M0X K1182Y@ -5T59
+
+
+Gold Ribbon
+@Y8M@ 88W#PMR =6P-8
+RX285 8XP9YYJ YK+S0
+
+
+
+==============
+Gold Thorn
+==============
+Use:
+Can also be found:
+
+Client: Stantler
+Objective: TBA
+Place: Mt Bristle 6F
+Restrictions: None/TBA
+Difficulty: TBA
+Reward: ??? (Unknown)
+JR5FS %+0X89# %R#M0
+NRSJ% H+F081W 4%=&5
+
+
+
+==============
+Green Bow
+==============
+Use:
+Can also be found: Nowhere
+
+Client: Vileplume
+Objective: Rescue Oddish
+Place: Steam Cave 8F
+Restrictions: None
+Difficulty: A (60)
+Reward: Green Bow
+Wonder Mail S:
+&&T@Y 0SSYCK+ 5-1M5
+9SK-H +0XN3-S 4C94Y
+
+
+
+==============
+Joy Ribbon
+==============
+Use:
+Can also be found:
+
+Client: Numel
+Objective: Retrieve item from Tangela
+Place: Foggy Forest 10F
+Restrictions: None/TBA
+Difficulty: A
+Reward: Joy ribbon
+Wonder Mail S:
+W8R84 MNJTKNQ 3MYT6
+SWNQY =0@P00% 567&M
+
+
+
+==============
+Mobile Scarf
+==============
+Use:
+Can also be found:
+
+Client: Tropius
+Objective: Defeat Tropius
+Place: ??? (World Abyss)
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: 700 Poke + ? (Mobile Scarf)
+Wonder Mail S:
+07&F3 8S+4@51 %5WJ2
+0=X-N 4H-6JP+ #768T
+
+
+
+==============
+Orange Bow
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty: A (60)
+Reward: Orange Bow
+Wonder Mail S:
+HFKCN 5W6Q##4 JRWQQ
+2Q=NR KCJNFTJ QNS-4
+
+
+
+==============
+Pink Bow
+==============
+Use:
+Can also be found:
+
+Client: Mareep
+Objective: Take Item from Ekans
+Place: Apple Woods 10F
+Restrictions: None
+Difficulty: A (60)
+Reward: Pink Bow
+Wonder Mail S:
+Q-YSX %HX3%FH 3N+=@
++NK5N 7&JPNY8 &J1RX
+
+
+
+==============
+Power Band
+==============
+Use:
+Can also be found:
+
+Client: Shellos
+Objective: Prospect with Shellos
+Place: Tiny Meadow 3F
+Restrictions: None
+Difficulty: D (15)
+Reward: Power Band + ?
+Wonder Mail S:
+ST7+W FFF12R4 F49R6
+59T%= 1%P7868 M@974
+
+
+Client: Plusle
+Objective: Escort to Chingling
+Place: Waterfall Cave B5
+Restrictions: None/TBA
+Difficulty: B
+Reward: Power Band + ? (Blue Gummi + Gravelerock)
+Wonder Mail S:
+=K%6W &++JPPH 9WKMM
+@C0CR +=M8%4+ =30@J
+
+
+
+==============
+Purple Bow
+==============
+Use:
+Can also be found: Nowhere
+
+Client: Magnemite
+Objective: Arrest Shedinja
+Place: Crystal Cave B10F
+Restrictions: None
+Difficulty: 2 Star (250)
+Reward: Purple Bow
+Wonder Mail S:
+F82RY T443#&Q SJHW#
+CC+F3 %S26H44 3=C=6
+
+
+
+==============
+Red Bow
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Magby
+Place: Mt. Bristle 9F
+Restrictions: None
+Difficulty: B (30)
+Reward: Red Bow
+Wonder Mail S:
+2J#=@ 3T5NC91 #HN#4
+&&=QS P4NRH-8 34%KW
+
+
+
+==============
+Silver Bow
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Aron
+Place: Waterfall Cave B5F
+Restrictions: None
+Difficulty: B (30)
+Reward: Silver Bow
+Wonder Mail S:
+292RM 8@CX836 %@578
+YP83M R-=P07M &H6=3
+
+
+
+==============
+Sky Blue Bow
+==============
+Use:
+Can also be found:
+
+Client: Fearow
+Objective: Rescue Fearow
+Place: Brine Cave B8F
+Restrictions: None
+Difficulty: 2 Star (250)
+Reward: Sky Blue Bow
+Wonder Mail S:
+-RJ&0 7JXHQR& @@YP+
+MSJSQ 0T9NX1X P#R#6
+
+
+
+==============
+Tight Belt
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Metang
+Place: Zero Isle South B90F
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: Tight Belt
+Wonder Mail S:
+T+5FS =@36Y-H 4TN9J
+TK7Q9 @%0P8+2 %#P&X
+
+
+
+==============
+Violet Bow
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Drapion
+Place: Spacial Rift B12F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward:
+Wonder Mail S:
+=99-@ 6KN=7%S 33XC5
+XJKRK %+-N913 2914C
+
+
+
+==============
+Viridian Bow
+==============
+Use:
+Can also be found:
+
+Client: Smeargle
+Objective: Explore with Smeargle
+Place: Northern Desert 13F
+Restrictions: None
+Difficulty: 1 Star
+Reward: Viridian Bow
+Wonder Mail S:
+%H=5K 52WNF6& %=@H7
+PPTS2 XQ=R3S2 MS&JX
+
+
+
+==============
+Weather Band
+==============
+Use:
+Can also be found:
+
+Objective: Arrest Sealeo
+Place: Crystal Cave B6F
+Difficulty: 1 Star (150)
+Reward: Weather Band
+Wonder Mail S:
+S=0W6 #%%TKF5 W72J+
+N-@-C ==KNQ8Y S33M4
+
+
+Client: Magnemite/Magneton/TBA
+Objective: Arrest Ninjask
+Place: Bottomless Sea B30F
+Restrictions:
+Difficulty: 6 Star (1000)
+Reward: Weather Band
+Wonder Mail S:
+45F9T #@+4%MK &JRT&
+W-2&J Y- -6+#H KRW==
+
+
+
+==============
+X-Ray Specs
+==============
+Use:
+Can also be found:
+
+Client: Magnemite:
+Objective: Arrest Furret
+Place: Shimmer Desert 9F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: X-Ray Specs + ?
+Wonder Mail S:
+=5X-Y H@T5CXK 9J63#
+08TY5 -687MNR QF=9Q
+
+
+Client:
+Objective: Take Escape Orb from Cloyster
+Place: Giant Volcano 19F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: X-Ray Specs
+Wonder Mail S:
+K%Y1F #2#5%RY 8HHQN
+80TC+ TP87F44 KT5Q=
+
+
+Client:
+Objective: Arrest Ninjask
+Place: Bottomless Sea B41F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: X-Ray Specs
+Wonder Mail S:
+2NS20 +0FP#&Y N24Q+
+%Y0TJ 2+S0R8 J-XFT
+
+
+
+==============
+Zinc Band
+==============
+Use: Increases a Pokémon’s Special Defense when worn.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Slowking
+Place: Lost Wilderness B17F
+Restrictions: None
+Difficulty: 5 Star
+Reward: Zinc Band + ?
+Wonder Mail S:
+6366W NQKXM66 +@X9F
+0QW+Q WC&P+@& 2SP2Y
+
+
+
+
+7. TMs
+-------------------------------------------
+Any missions that reward TMs are located in this section. There is no mission
+that rewards HMs though. If you have a Used TM, you can use the move Recycle
+to use it again.
+
+==============
+Item Name
+==============
+Use: Teaches certain Pokémon the type attack  and then becomes a Used TM.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Aerial Ace TM
+==============
+Use: Teaches certain Pokémon the Flying type attack Aerial Ace and then
+becomes a Used TM.
+Can also be found:
+
+Client: Hippowdon
+Objective: Find Clear Gummi
+Place: Mt. Horn 12F
+Restrictions: None
+Difficulty: B
+Reward: Aerial Ace
+Wonder Mail S:
+Q3=M- PJ++=6F %Q9C6
+Y#N9H W6#N62- -=4RW
+
+
+
+==============
+Blizzard TM
+==============
+Use: Teaches certain Pokémon the Ice type attack Blizzard and then becomes a
+Used TM.
+Can also be found:
+
+Client: Flaaffy
+Objective: Escort to Illumise
+Place: Amp plains 10F
+Restrictions: None/TBA
+Difficulty: S
+Reward: Blizzard
+Wonder Mail S:
+H2383 W#@T563 3NX4T
+8T7QN 1@%&+HH 1KF=9
+
+
+
+==============
+Brine TM
+==============
+Use: Teaches certain Pokémon the Water type attack Brine and then becomes a
+Used TM.
+Can also be found:
+
+Client: Stantler
+Objective: Rescue Stantler
+Place: MT Horn 9F
+Restrictions: None
+Difficulty: B
+Reward: Brine
+Wonder Mail S:
+Q4=MH PH+#T9F %4ST6
+X5C9& 84RNF5- H%XPC
+
+
+
+==============
+Bullet Seed TM
+==============
+Use: Teaches certain Pokémon the Grass type attack Bullet Seed and then
+becomes a Used TM.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Nidoqueen (Monster House)
+Place: Mystifying Forest 8F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Bullet Seed + ?
+Wonder Mail S:
+HT@H8 HY=P=RY +&X-0
+PC9&X SK&P=W6 %XFQ6
+
+
+==============
+Dark Pulse TM
+==============
+Use: Teaches certain Pokémon the Dark type attack Dark Pulse and then becomes
+a Used TM.
+Can also be found:
+
+Client:
+Objective: Arrest Meditite
+Place: Blizzard Island 14F
+Difficulty: 6 Star (1000)
+Reward: Dark Pulse
+Wonder Mail S:
+PR1FK 2M%%SY RR=MJ
+6MNJ5 H9@&0K# 3@X82
+
+
+
+==============
+Dig TM
+==============
+Use: Teaches certain Pokémon the Ground type attack Dig and then becomes a
+Used TM.
+Can also be found:
+
+Client: Relicanth
+Objective: Rescue Ninetales
+Place: Mystifying Forest 11F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: Dig TM + ?
+Wonder Mail S:
+0T4XS 6S9#8WX 96%JT
+=P+HW +%4P1#C 5Q=C-
+
+
+Client: Magnemite
+Objective: Arrest Plusle
+Place: Mystifying Forest 11F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Dig TM
+Wonder Mail S:
+2#Y%N %C#F4@- M5-4F
+8S#%9 Q7K6+8& 7J6PM
+
+
+
+==============
+Dive TM
+==============
+Use: Teaches certain Pokémon the Water type attack Dive.
+Can also be found:
+
+Client:
+Objective:
+Place: MT Bristle 5F
+Restrictions:
+Difficulty:
+Reward: Dive TM
+Wonder Mail S:
+#%CJ& Y@8F7HH 9R-PF
+YMC&- %6Y&HM6 -9X=K
+
+
+
+==============
+Energy Ball TM
+==============
+Use: Teaches certain Pokémon the Grass type attack Energy Ball and then
+becomes a Used TM.
+Can also be found:
+
+Client: Surskit
+Objective: Search for Nidorina
+Place: Mt Bristle
+Restrictions: None
+Difficulty: C
+Reward: Energy Ball TM + ???
+Wonder Mail S:
+@+%5Q 6JJCS0+ F1X52
+JHSJX 42S6MQR 3&61R
+
+
+Client: Magnezone
+Objective: Arrest Larion.
+Place: Sky Stairway 47F
+Restrictions: With Ice-type partner.
+Difficulty: 9 Star (1600)
+Reward: Energy Ball
+Wonder Mail S:
+96W=Q RM%T2S# QF23S
+#4-CP T%&R45 26M6P
+
+
+
+==============
+Fire Blast TM
+==============
+Use: Teaches certain Pokémon the Fire type attack Fire Blast and then becomes
+a Used TM.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Illumise *Monster House Warning*
+Place: Mt Bristle 6F
+Restrictions: None/TBA
+Difficulty: B
+Reward: Fire Blast TM + ? (Vile seed + red gummi)
+Wonder Mail S:
+1PFJK# 52FM5J 7KR65
+NY6&9 T50P2&3 4P=+%
+
+
+Client: Magnezone
+Objective: Arrest Magby
+Place: Waterfall Cave B6F
+Restrictions: None
+Difficulty: B
+Reward: Fire Blast TM
+Wonder Mail S:
+55%+@ PYYJMTH M1%C7
+W9X5Q YX%N#SP JYMS8
+
+
+
+================
+Flamethrower TM
+================
+Use: Teaches certain Pokémon the Fire type attack Flamethrower and then
+becomes a Used TM.
+Can also be found:
+
+Client: Happiny
+Objective: Retrieve the stolen item (Hoppip)
+Place: Serenity River B7F
+Restrictions: None
+Difficulty: B (30)
+Reward: Flamethrower
+Wonder Mail S:
+HP8MS #73FN2S QFR5C
+RS&9% HR8956- N1QRS
+
+
+
+==============
+Focus Blast TM
+==============
+Use: Teaches certain Pokémon the Fighting type attack Focus Blast and then
+becomes a Used TM.
+Can also be found:
+
+Client: Shellder
+Objective: Escort to Noctowl
+Place: Drenched Bluff B6
+Restrictions: None
+Difficulty: C
+Reward: Focus Blast TM + ???
+Wonder Mail S:
+=0-## HK584X% CYK6-
+P55F5 Q8R&J3M 9Q&J0
+
+
+
+==============
+Giga Drain TM
+==============
+Use: Teaches certain Pokémon the Grass type attack Giga Drain and then becomes
+a Used TM.
+Can also be found:
+
+Client: Machop
+Objective: Escort to Nidorino
+Place: Mt Bristle 8F
+Difficulty: B
+Reward: Giga Drain TM
+Wonder Mail S:
+@MKQ+ WMH5CNJ S%F03
+W3@J& XKFPSP2 PC49H
+
+
+
+==============
+Gyro Ball TM
+==============
+Use: Teaches certain Pokémon the Steel type attack Gyro Ball and then becomes
+a Used TM.
+Can also be found:
+
+Client: Lotad
+Objective: Escort to Barboach
+Place: Mt Bristle 8F
+Restrictions: None/TBA
+Difficulty: B
+Reward: Gyro Ball TM + ? (Vile seed + Brick break)
+Wonder Mail S:
+Q991N 575Y=RO 31PR9
+5351# +QJ6C4Q 8R785
+
+
+
+==============
+Ice Beam TM
+==============
+Use: Teaches certain Pokémon the Ice type attack Ice Beam and then becomes a
+Used TM.
+Can also be found:
+
+
+
+
+==============
+Poison Jab TM
+==============
+Use: Teaches certain Pokémon the Poison type attack Poison Jab and then
+becomes a Used TM.
+Can also be found:
+
+Client: Anorith
+Objective: Escort to Machop
+Place: Mt. Bristle 9F
+Restrictions: None
+Difficulty: B (30)
+Reward: Poison Jab TM
+Wonder Mail S:
+Q-NTX &CTM99= PJ2JC
+R-6RH Y5R&TY3 #T%HK
+
+
+Client: Lunastone
+Objective: Rescue Solrock
+Place: Giant Volcano 14F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Poison Jab TM
+Wonder Mail S:
+1R@@6 =#F2HJ9 #5W@C
+R=@FR 6HH8P=0 -79H+
+
+
+
+==============
+Recycle TM
+==============
+Use: Teaches certain Pokémon the Normal type attack Recycle and then becomes a
+Used TM.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Roost TM
+==============
+Use: Teaches certain Pokémon the Flying type attack Roost and then becomes a
+Used TM.
+Can also be found:
+
+Client:
+Objective:
+Place: Apple Woods 8F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+QM-1W CF40NSW 3H&+C
+%TCM= H2&9-54 3THWY
+
+
+
+================
+Shadow Claw TM
+================
+Use: Teaches certain Pokémon the Ghost type attack Shadow Claw and then
+becomes a Used TM.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+================
+Sleep Talk TM
+================
+Use: Teaches certain Pokémon the Normal type attack Sleep Talk and then
+becomes a Used TM.
+Can also be found:
+
+Client:
+Objective: Take item from Gulpin
+Place: Blizzard Island 10F
+Restrictions:
+Difficulty:
+Reward: Sleep Talk+?
+Wonder Mail S:
+4FR=5@TWXHXF0XJ4%
+FQ6H+W85&CT0@#=68
+
+
+
+================
+Sludge Bomb TM
+================
+Use: Teaches certain Pokémon the Poison type attack Sludge Bomb and then
+becomes a Used TM.
+Can also be found:
+
+Client: Starly
+Objective: Rescue Starly
+Place: Waterfall Cave B7
+Restrictions: None/TBA
+Difficulty: B
+Reward: Sludge Bomb TM
+Wonder Mail S:
+7K9@2 @993M92 1MT#6
+N+839 K8-9=T# WWYQJ
+
+
+
+==============
+Solarbeam TM
+==============
+Use: Teaches certain Pokémon the Grass type attack Solarbeam and then becomes
+a Used TM.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+================
+Swords Dance TM
+================
+Use: Teaches certain Pokémon the Normal type attack Swords Dance and then
+becomes a Used TM.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Granbull
+Place: Steam Cave 5F
+Restrictions: None
+Difficulty: S (90)
+Reward: Swords Dance + ?
+Wonder Mail S:
+WFR8% 6&J04HQ 3SH4&
+QWNQ% HFHP&23 271W8
+
+
+
+================
+Thunder TM
+================
+Use: Teaches certain Pokémon the Electric type attack Thunder and then becomes
+a Used TM.
+Can also be found:
+
+Client:
+Objective: Arrest Primape
+Place: Sky Stairway 31F
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: Thunder + ?
+Wonder Mail S:
+F8%HP FC42MFM +4H&#
+RJ=FF F%N6P&N MCN=T
+
+
+
+===============
+Vacuum Cut TM
+===============
+Use: Teaches certain Pokémon the Normal (?) type attack Vacuum Cut and then
+becomes a Used TM.
+Can also be found:
+
+Client: Magby
+Objective: Explore with Magby
+Place: Drenched Bluff B3F
+Restrictions: None
+Difficulty: C (20)
+Reward: Vacuum-Cut
+Wonder Mail S:
+FY@C2 13C8-Y9 2@+2R
+Q=C+1 0Q&P9WJ =W7PQ
+
+
+
+==============
+Wide Slash TM
+==============
+Use: Teaches certain Pokémon the type attack Wide Slash and then becomes a
+Used TM.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Chingling *Monster House Warning*
+Place: Waterfall Cave B7
+Difficulty: A
+Reward: Wide Slash TM + ???
+Wondermail S
+CW655 NJWF8RX 9#F6C
+8&4&9 @W@8CF0 H%M&S
+
+
+
+==============
+X-Scissor TM
+==============
+Use: Teaches certain Pokémon the Bug type attack X-Scissor and then becomes a
+Used TM.
+Can also be found:
+
+Client: Surskit
+Objective: Rescue Doduo
+Place: Waterfall cave B4
+Restrictions: None/TBA
+Difficulty: C
+Reward: X-Scissor TM + ?  (Vile seed + Black Gummi)
+Wonder Mail S:
+KP+F0 =HM=Y5J CTRMP
+&CF%Q 3R4P-J# &NXNH
+
+
+Client: Probopass
+Objective: Explore with Probopass
+Place: Serenity River B5F
+Restrictions: None
+Difficulty: B (30)
+Reward: X-Scissor TM
+Wonder Mail S:
+RY7#7 +@+M&C2 XN+@N
+=C#5R 8PN9%8X MWKH6
+
+
+
+
+8. Blue Text Items
+-------------------------------------------
+In the game there are very rare items that have effects that are exclusive to
+certain Pokémon. Most of them can be found inside chests or traded at
+Croagunk’s Swap Cauldron. In the Prima Guide it says that ??? Reward missions
+that are 5 Star difficulty or higher are more likely to reward 1 Star Blue
+Text Items. The clients of those missions will also give you a clue of what
+the reward may be based on their type.
+
+For example, you complete a mission for Charmander and receive the Fire Dust,
+it’s because Charmander is a Fire Type.
+
+==============
+Item Name
+==============
+Use: Item that boosts the attack and special attack of  Type Pokémon on the
+team.
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+==============
+Courage Dust
+==============
+Use: Item that boosts the attack and special attack of Fighting Type Pokémon
+on the team.
+Can also be found:
+
+Client: Tyrogue
+Objective: Explore with Tyrogue
+Place: Zero Isle North B46F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Reward: 750 + ??? (Courage Dust)
+Wonder Mail S:
+6QSY4 S1%K1YF 0X#F1
+%+&PR 2NQN8=0 0%X%N
+
+
+
+============
+Dark Dust
+============
+Use: Item that boosts the attack and special attack of Dark Type Pokémon on
+the team.
+Can also be found:
+
+Client:
+Objective: Arrest Umbreon
+Place: Sky Stairway 36F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+879C0 P42RCYS P+@3J
+14HQM N&8NNQF S@-+W
+
+
+
+==============
+Dragon Dust
+==============
+Use: Item that boosts the attack and special attack of Fire Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Rapidash
+Place: ??? (Giant Volcano)
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Fire Dust
+Wonder Mail S:
+43J94 QXW5JJW +J4M%
+%C6H0 Y11&8RR &Y3&=
+
+
+
+==============
+Fire Dust
+==============
+Use: Item that boosts the attack and special attack of Dragon Type Pokémon on
+the team.
+Can also be found:
+
+Client: Dragonair
+Objective: Explore with Dragonair
+Place: Midnight Forest B13F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ??? (Dragon Dust)
+Wonder Mail S:
+1-44= NR7#RQ6 51J2S
+%5RYN YMT&SX+ 4TR@7
+
+
+Client: Magnezone/Magnemite
+Objective: Arrest Ponyta
+Place: Treacherous Waters B14F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: ??? (Fire Dust)
+Wonder Mail S:
+K#YWM -33CYKQ CNR@Q
+0R=HQ KQ79NCC %Q-FH
+
+
+
+==============
+Grass Dust
+==============
+Use: Item that boosts the attack and special attack of Grass Type Pokémon on
+the team.
+Can also be found:
+
+Client:
+Objective: Arrest Leafeon
+Place: Mt. Avalanche 17F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: ??? (Grass Dust)
+Wonder Mail S:
+FFMYF 9Q1=H=& 6%KXQ
+34CQ+ J+MN4S5 1CM18
+
+
+Client: Magnemite/Magnezone
+Objective: Arrest Exeggutor
+Place: Marine Resort 10F
+Restrictions: None
+Difficulty: 5 Star
+Reward: ??? (Grass Dust)
+Wonder Mail S:
+X26-K W205=M2 7pQNT
+06XM2 &3MPK1F MYTH0
+
+
+==============
+Ground Dust
+==============
+Use: Item that boosts the attack and special attack of Ground Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Baltoy
+Place: Midnight Forest 20F
+Restrictions: None/?
+Difficulty: 5 Stars (800)
+Reward: ??? (Ground Dust)
+7P&N7 H7F%-M- 3F&FP
+37FC0 56SN#4W C+NPK
+
+
+Client: Onix
+Objective: Retrieve the stolen Decoy Orb
+Place: Midnight Forest B22F
+Restrictions: None
+Difficulty:
+Reward: ??? (Ground Dust)
+S1+65 Q1%-=85 W@NC+
+6&@K2 WS1NTXY =9#MS
+
+
+
+==============
+Normal Dust
+==============
+Use: Item that boosts the attack and special attack of Normal Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Slaking *Monster House Warning*
+Place: Concealed Ruins B18F
+Restrictions: None
+Difficulty: 5 Star
+Reward: ??? (Normal Dust)
+Wonder Mail S:
+P080% 1=N5797 S=CK=
+CP9F4 5KW&=J1 &76%8
+
+
+
+==============
+Poison Dust
+==============
+Use: Item that boosts the attack and special attack of Poison Type Pokémon on
+the team.
+Can also be found:
+
+Client:
+Objection: Rescue Nidorino
+Place: Blizzard Island 12F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ??? (Poison Dust)
+Wonder Mail S:
+@TRN# #S0Q&92 4%058
+4KYYT JT3R39N N79FS
+
+
+Client: Budew
+Objective: Retrieve the stolen Blast Seed
+Place: Midnight Forest B23F
+Restrictions: None
+Difficulty:
+Reward: ??? (Poison Dust)
+167WM 2MR1RMY FJ388
+NTT96 -277-6- TY9&S
+
+
+
+==============
+Psyche Dust
+==============
+Use: Item that boosts the attack and special attack of Psychic Type Pokémon on
+the team.
+Can also be found:
+
+Client:
+Objective: Retrieve the stole item (Max Elixir from Mantyne)
+Place: Sky Stairway 40F
+Restrictions:
+Difficulty:
+Reward: Psyche Dust
+Wonder Mail S:
+-MN6M 7N#JW6X NXCH%
+CX5NC QQ4R42- 7JHP#
+
+
+
+==============
+Rock Dust
+==============
+Use: Item that boosts the attack and special attack of Rock Type Pokémon on
+the team.
+Can also be found:
+
+Client: Lileep
+Objective: Retrieve the stolen item.
+Place: Sky Stairway 33F
+Difficulty: 9 Star (1600)
+Reward: ??? (Rock Dust)
+Wonder Mail S:
+M6=Y% 3=&#RF= S6+2X
+29XTR S67PM74 8SM8S
+
+
+Client:
+Objective: Rescue Solrock
+Place: Sky Stairway 34F
+Restrictions: None/TBA
+Difficulty: 8 Star (1400)
+Reward: ??? (Rock Dust)
+Wonder Mail S:
+F5F=9 &=-MF&5 F7#QN
+RN8N7 TQS&%W1 1P7@2
+
+
+
+==============
+Shady Dust
+==============
+Use: Item that boosts the attack and special attack of Ghost Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnemite/Magnezone
+Objective: Arrest Mismagius
+Place: Surrounded Sea B15F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: ??? (Shady Dust)
+Wonder Mail S:
+K&&0R =JFF%6X 6N+KR
+X+-1W R4JP=@+ 58@#&
+
+
+
+==============
+Sky Dust
+==============
+Use: Item that boosts the attack and special attack of Flying Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnemite/Magnezone
+Objective: Arrest Noctowl
+Place: Mystery Jungle 18F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Sky Dust
+Wonder Mail S:
+WQ90# J1JJCH6 SSX4@
+07R6- &Y5NTYS MXH13
+
+
+
+==============
+Steel Dust
+==============
+Use: Item that boosts the attack and special attack of Steel Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Steelix
+Place: Mystery Jungle 17F
+Restrictions: None/?
+Difficulty: 6 Star (1000)
+Reward: ??? (Steel Dust)
+58YFS 05FF0K+ 6K129
+957QW X43&MK1 669&4
+
+
+===============
+Togetic Wing
+===============
+Use: Item that boosts the Attack of Togepi, Togetic, and Togekiss when they’re
+on your team.
+Can also be found: Treasure Boxes
+
+Client: Togetic
+Objective: Find Gabite Scale
+Place: Labyrinth Cave
+Restrictions: None
+Difficulty: C (20)
+Reward: ??? (Togetic Wing)
+Wonder Mail S:
+-J82Y SJ-P@10 #QT%M
+N06HP 7YM81&- %-6XM
+
+
+
+==============
+Thunder Dust
+==============
+Use: Item that boosts the attack and special attack of Electric Type Pokémon
+on the team.
+Can also be found:
+
+Client: Magnectric
+Objective: Escort Magnectric
+Place: Blizzard Island 10F
+Restrictions: None/TBA
+Difficulty: 5 Star/TBA
+Reward: ??? (Thunder Dust)
+Wonder Mail S:
+1-F4N P42H&N3 6#Q73
+H56&@ @Q5P#&& P2F6M
+
+
+Client: Ampharos
+Objective: Rescue Lickilicky
+Place: Mystery Jungle 18F
+Difficulty: 5 Star (800)
+Reward: ??? (Thunder Dust)
+T1SP9 MQ3+H3H 4PXTJ
+S2M@X Y+2PCMP JR56=
+
+
+Client: Ampharos
+Objective: Explore with Ampharos
+Place: Happy Outlook B18F
+Restriction: None
+Difficulty: 5 Star
+Reward: ??? (Thunder Dust)
+Wonder Mail S:
+Q&C7W @1H24YT 43XXX
+5H6T0 131PCTX -KRNY
+
+
+Client: Rotom
+Objective: Escort to Charizard
+Place: ??? (World Abyss)
+Restriction: None
+Difficulty: 7 Star (1200)
+Reward: Thunder Dust
+Wonder Mail S:
+H-942 Y63FP8S Q8W4C
+2849J QC&9-26 QQN81
+
+
+
+==============
+Water Dust
+==============
+Use: Item that boosts the attack and special attack of Water Type Pokémon on
+the team.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Tentacruel
+Place: Midnight Forest 18F
+Restrictions: None/?
+Difficulty: 5 Star (800)
+Reward: ??? (Water Dust)
+4JT45 0Y-03KW FJ086
+6YJ14 @4K7X0T 15H10
+
+
+
+==============
+Wonder Dust
+==============
+Use: Item that boosts the attack and special attack of all Pokémon on the team.
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Shuckle
+Place: Marine Resort 13F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ??? (Wonder Dust)
+Wonder Mail S:
+Y0N0- &Y8&RMN T64RX
+Y&##= T@S8PT# #R&0-
+
+
+
+
+9. Evolutionary Items
+-------------------------------------------
+After you graduate from the guild, you’ll be able to evolve members of your
+team. However, some Pokémon require the use of an item in order to evolve.
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Beauty Scarf
+==============
+Use: Evolves Feebas
+Can also be found:
+
+Client:
+Objective: Arrest Girafarig
+Place: Zero Isle West B23F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Beauty scarf
+Wonder Mail S:
+FSN22 X322TXM KP%Y4
+1&4+@ +RC74@@ 3=1WW
+
+
+
+==============
+Coronet Stone
+==============
+Use: Evolves Nosepass and Magneton
+Can also be found:
+
+Client:
+Objective: Rescue Larvitar
+Place: Shimmer Hill 12F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: Coronet Rock
+Wonder Mail S:
+MS8=4 74MY&21 TTQ2T
+6MRRJ R1N&@82 H75&W
+
+
+Client:
+Objective:
+Place: Mt.Travail 10F
+Restrictions: None/TBA
+Difficulty:
+Reward: Coronet Rock
+Wonder Mail S:
+@+M2- @YCJ@YS XRC-7
+=%@-X 29Q6MN+ HK+PX
+
+
+Client: Magnezone
+Objective: Arrest Claydol
+Place Zero Isle West B34F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Coronet Rock + ?
+Wonder Mail S:
+8P3JQ YS###TF FT#54
+&+FJK 193RKYW RKW7N
+
+
+
+==============
+Dawn Stone
+==============
+Use: Evolves Kirlia and Snorunt
+Can also be found:
+
+
+Client:
+Objective: Arrest Snorlax
+Place: Sky Stairway 45F
+Difficulty: 9 Star (1600)
+Reward: Dawn Stone + ?
+Wonder Mail S:
+F6Q+J T&0QJCW NM6MP
+10J&M CM38S8@ 3SNQ4
+
+
+
+==============
+Deepseascale
+==============
+Use: Evolves Clamperl
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Numel
+Place: Brine Cave B9F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: Deepseascale + ?
+PHH&@ 0HQ+@8W 6H70N
+2XQ9K MK4N0&P TXPQM
+
+
+
+==============
+Deepseatooth
+==============
+Use: Evolves Clamperl
+Can also be found:
+
+Client:
+Objective: Search for Exploud
+Place: Zero Isle North ?F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Deepseatooth + ?
+Wonder Mail S:
+P4CP+ HY19=3S 6+P2K
+T0HK+ KC3NF-3 &W#2R
+
+
+
+==============
+Dragon Scale
+==============
+Use: Evolves Seadra
+Can also be found:
+
+Client: Pidgey
+Objective: Rescue Pidgey
+Place: World Abyss B29F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Dragon Scale
+Wonder Mail S:
+-09KN MK-33C0 #N5=M
+%Y6M^ 0#186F8 +-3X8
+
+
+
+==============
+Dubious Disc
+==============
+Use: Evolves Porygon 2
+Can also be found:
+
+Client: Electivire
+Objective: Explore with Electivire
+Place: Mystifying Forest 10f
+Restrictions: None
+Difficulty: *4 (600)
+Reward: Dubious Disc
+Wonder Mail S:
+2X#P0 QRNPQJR Y5N0R
+K6W-W M7%RSN+ #Q6SR
+
+
+
+==============
+Dusk Stone
+==============
+Use: Evolves Murkrow and Misdreavous
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Skarmory
+Place: Midnight Forest 22F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Dusk Stone
+Wonder Mail S:
+Q1SC8 QHX3&YR @8QQK
+%-941 1-TP59& 8QR5N
+
+
+Client: Magnezone
+Objective: Arrest Machamp
+Place: Oblivion Forest 8F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Dusk Stone + ?
+H%5XY Y16W3C+ 0KR+X
+S&YHJ 4-#9Y+Q 0XHT9
+
+
+
+==============
+Electrizer
+==============
+Use: Evolves Electrabuzz
+Can also be found:
+
+
+
+
+
+==============
+Fire Stone
+==============
+Use: Evolves Vulpix, Growlithe, and Eevee
+Can also be found:
+
+Client:
+Objective:
+Place: Great Volcano 11F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+F+X#7 H8@SQFK 8NR#N
+%R#3W HJ2&#TK 7@ =K@
+
+
+==============
+Frozen Rock
+==============
+Use: Evolves Eevee into Glaceon
+Can also be found:
+
+Client: Magnemite/Magnezone
+Objective: Arrest Aggron
+Place: Surrounded Sea B10F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Frozen Rock
+Wonder Mail S:
+KQ7T8 2MK1C8F N%7TH
+J0H&& 9Y+NNK= 0QQKM
+
+
+Client: Cradily
+Objective: Rescue Cradily
+Place: Sky Stairway 45F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Reward: Frozen Rock + ?
+Wonder Mail S:
+1N3W7 K+F@HJ9 #Q37C
+@NX90 M6M867- 1+-H7
+
+
+
+==============
+King’s Rock
+==============
+Use: Evolves Poliwhirl and Slowpoke
+Can also be found:
+
+Client: Beautifly
+Objective: Take item from Cubone (Normal item retrieval)
+Place: Lost Wilderness B16F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: King's Rock
+Wonder Mail S:
+WFMP6 8M21KCY +8%T1
+CCHK3 @K56#9T N6R79
+
+
+Client: Magnemite/Magnezone
+Objective: Arrest Hypno
+Place: Southeastern Islands B23F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: King's Rock + ?
+Wonder Mail S:
+Y82TN W@6MS%6 0@XX8
+54R4N %-662% 42Q-=
+
+
+
+==============
+Leaf Stone
+==============
+Use: Evolves Gloom, Weepinbell, and Nuzleaf
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Link Cable
+==============
+Use: Evolves Kadabra, Graveler, Haunter, and Machoke. It can also be paired
+with other items to evolve other Pokémon.
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Meganium
+Place: Mystifying Forest 9F
+Restrictions:
+Difficulty:
+Reward: Link Cable
+Wonder Mail S:
+379+- 9MX79H# KM7X7
+296P9 S7X&F29 TMC&P
+
+
+
+==============
+Lunar Ribbon
+==============
+Use: Evolves Eevee, Gliscor, and Sneasel
+Can also be found:
+
+Client: Exeggcute
+Objective: Explore with Exeggcute
+Place: Blizzard Island 10F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Lunar Ribbon
+Wonder Mail S:
+&8P5P X9S+#Q& 9#JCS
++-NP@ Q3WN408 XW@C9
+
+
+Client: Qwilfish
+Objective: Escort to Ralts
+Place: Mt. Travail 18F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Lunar Ribbon + ?
+Wonder Mail S:
+-5Q@@ 5&7+J3J +FXP3
+H=&N= CC@62HW +5STF
+
+
+Client: Magnemite
+Objective: Arrest Minum
+Place: Zero Isle West B36F
+Restrictions: None
+Difficulty: 6 Star
+Reward: Lunar Ribbon
+Wonder Mail S:
+37R2& J5X6&T# KS1Y7
+CR5PR 6HP&N2C YPP6P
+
+
+Client: Vespiquen
+Objective: Explore with Vespiquen.
+Place: Bottomless Sea B38F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Lunar Ribbon + ?
+Wonder Mail S:
+J-&0J 8J08&Q+ SRP5C
+@63S9 7%46&%= JS%J2
+
+
+
+==============
+Magmarizer
+==============
+Use: Evolves Magmar
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Metal Coat
+==============
+Use: Evolves Onix and Scyther
+Can also be found:
+
+Client: Paras
+Objective: Escort Paras to Meditite
+Place: World Abyss B15F
+Difficulty: 7 Star (1200)
+Reward: Metal Coat + ?
+Wonder Mail S:
+C1M&N PW1-CR& 64=XQ
+R@N55 %1XN#PW M&N1+
+
+
+
+==============
+Moon Stone
+==============
+Use: Evolves Clefairy, Jigglypuff, Nidorano, Nidorana, and Skitty
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Bastiodon
+Place: Mt Mistral 14F
+Restriction: None
+Difficulty: 5 Star (800)
+Reward: Moon Stone
+Wonder Mail S:
+998#N 8%2=-%T 6#8@0
+08P85 S6FP0=T 5QF09
+
+
+
+==============
+Mossy Rock
+==============
+Use: Evolves Eevee into Leafeon
+Can also be found:
+
+Client: Magnemite/Magnezone
+Objective: Arrest Tyranitar
+Place: Marine Resort 18F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Mossy Rock + ?
+Wonder Mail S:
+RX6+C K53228M 6JQNN
+P765C S+JN6W5 =+4RT
+
+
+Client: Magnemite/Magnezone
+Objective: Arrest Ninjask
+Place: Southeastern Islands B22F
+Restrictions:
+Difficulty: 7 Star
+Reward: Mossy Rock + ?
+Wonder Mail S:
+H8CC3 @6PR=R@ J6W9+
+&QJS& #N860P+ =QQM1
+
+
+
+==============
+Oval Stone
+==============
+Use: Evolves Happiny
+Can also be found:
+
+Client:
+Objective: Arrest Gliscor
+Place: Brine Cave B5F
+Restrictions: None
+Difficulty:
+Reward: Oval Stone + ?
+Wonder Mail S:
+-1+5@ 16XF@#& ==0+5
+#&M%3 37%&X3R Y3J4P
+
+
+
+==============
+Protector
+==============
+Use: Evolves Rhydon
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Razor Claw
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Razor Fang
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Reaper Cloth
+==============
+Use: Evolves Dusclops
+Can also be found:
+
+Client: Magnemite
+Objective: Arrest Kadabra
+Place: Giant Volcano 15F
+Restrictions: None
+Difficulty: *7 (1200)
+Reward: Reaper Cloth+?
+Wonder Mail S:
+4H50+ &2W58FN 9&8K4
+52536 91Y9+%R &0PK2
+
+
+
+==============
+Shiny Stone
+==============
+Use: Evolves Togetic and Roselia
+Can also be found: Kecleon Shops inside certain dungeons
+
+Client: Drifloon
+Objective: Explore with Drifloon
+Place: Blizzard Island 15F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Shiny Stone + ? (Electrizer) + Sun Ribbon
+Wonder Mail S:
+0N7MJ C58&3=W 0987S
+RTJHF 51@86-= XJ78R
+
+
+Client:
+Objective: Rescue Smoochum
+Place: Sky Stairway 42F
+Restrictions: None
+Difficulty: 8 Star
+Reward: Shiny Stone
+Wonder Mail S:
+HPJR0 0@6Q=64 JMTWQ
+F2=N2 NCMNQT& WFF-1
+
+
+
+==============
+Sun Ribbon
+==============
+Use: Evolves
+Can also be found: Golden Chambers
+
+Client:  Magnemite
+Objective: Arrest Dragonair
+Place: Crevice Cave B7F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Sun Ribbon + ?
+Wonder Mail S:
+P7QNN R9T8WT@ NW=%Q
+1F63# QW5&Q42 +J24#
+
+
+Client: Arcanine
+Objective: Take item from Gastly.
+Place: Crevice Cave B9F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Sun Ribbon + ? (Beauty Scarf)
+S5MS7 96S+8R& 4QH8R
+HS@49 2=586FY 055@P
+
+
+Client: Magnemite
+Objective: Arrest Weezing
+Place: Spacial Rift B13F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: Sun Ribbon
+7=N+4 M#&Y&N- XWFY%
+@NFM@ Y2@64F1 =KMFF
+
+
+
+==============
+Sun Stone
+==============
+Use: Evolves Gloom and Sunkern
+Can also be found: Kecleon Shops in certain dungeons, Golden Chambers
+
+Client: Plusle
+Objective: Escort to Minum
+Place: Mt. Mistral 17F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Sun Stone
+Wonder Mail S:
+9K8#P 7%2=QJT 6%HW0
+0=H8W 45XPT+8 Y%TFW
+
+
+==============
+Thunder Stone
+==============
+Use: Evolves Pikachu and Eevee
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Upgrade
+==============
+Use: Evolves Porygon
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Water Stone
+==============
+Use: Evolves Poliwhirl, Shellder, Staryu, Eevee, and Lombre
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+
+10. Misc Items
+-------------------------------------------
+Any items that don’t fit into the categories of the other sections can be
+found in these missions. Most of them are rare items.
+
+
+==============
+Item Name
+==============
+Use:
+Can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Gold Thorn
+==============
+Use:
+Can also be found:
+
+Client: Stantler
+Objective:
+Place: Mt Bristle 6F
+Restrictions:
+Difficulty:
+Reward: ??? (Unknown)
+Wonder Mail S:
+JR5FS %+0X89# %R#M0
+NRSJ% H+F081W 4%=&5
+
+
+
+==============
+Gold Ticket
+==============
+Use: It can be used in a Drawing at Spinda’s Café
+Can also be found:
+
+Client: Murkrow
+Objective: Rescue Murkrow
+Place: Mt Travail 18F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: Gold Ticket
+Wonder Mail S:
+84WSP 6S#Y9F1 8S55-
+&J1J1 163RSY8 J0YPX
+
+
+
+==============
+IQ Booster
+==============
+Use:
+Can also be found:
+
+Client: Magnezone
+Objective: Arrest Purulgy
+Place: ??? (Sky Stairway)
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: IQ Booster
+Wonder Mail S:
+K-2%J QKM@0+& J1-4P
+J41=+ &37PYT9 85WN&
+
+
+
+==============
+Link Box
+==============
+Use: Allows you to link moves while inside a dungeon.
+Can also be found:
+
+Client: Donphan
+Objective: Take item from Empoleon.
+Place: Mt. Mistral 16F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Link Box + ?
+Wonder Mail S:
+P5QX+ Y%YMM=7 2FMJ3
+Y55P@ 6&67&F+ 8&-=5
+
+
+
+==============
+Lost Loot
+==============
+Use:
+Can also be found:
+
+Client: Nidoqueen
+Objective: Prospect with Nidoqueen
+Place: Brine Cave B9F
+Restrictions: None
+Difficulty: 3 Star
+Reward: 500 poke
+Wonder Mail S:
+@W=1= QC&P85F %7WM2
+3R&P7 +0RNS67 H62C4
+
+
+Client: Ariados
+Objective: Prospect with Ariados
+Place: Sky Stairway 34F
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: 800 Poke + ?
+Wonder Mail S:
+QFK#% @F4&FXW 3X71C
+34NM4 79J9358 &N&W9
+
+
+
+Client: Flygon
+Objective: Prospect with Flygon
+Place: Spacial Rift B9F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: Sun Ribbon
+Wonder Mail S:
+64&01 X3K+-86 +SHJF
+F9Y+Y +W4PN-+ JT%2K
+
+
+==============
+Miracle Chest
+==============
+Use:
+Can also be found:
+
+Client: Ditto
+Objective: Explore with Ditto
+Place: Zero Isle North B53F
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: Miracle Chest
+Wonder Mail S:
+=XFMM N0&2&2M 3770+
+9#MHJ -10N0CC +9M2%
+
+
+
+=======================
+*Mystery Part/Secret Slab*
+=======================
+Use: Makes Legendary Pokémon appear in certain floors in certain dungeons
+Can also be found: Missions Only
+
+Client: Houndoom
+Objective: Prospect with Houndoom
+Place: Beach Cave 2F
+Restrictions: None
+Difficulty: D
+Reward:
+Wonder Mail S:
+Q905R @WJ==@& 4QHY7
+#T2R9 KP7RF=J 1%MT3
+
+
+Client: Golem
+Objective: Prospect with Golem
+Place: Waterfall Cave B6F
+Restrictions: None
+Difficulty: B (30)
+Reward: TM Roar
+Wonder Mail S:
+@-SQ1 6%4#=F2 -MK&N
+XT&85 70MN1@= 2=K1#
+
+
+Client: Stantler
+Objective: Prospect with Stantler
+Place: Crystal Crossing B7F
+Restrictions: None
+Difficulty: 1 Star (150)
+Reward: 400 poke
+Wonder Mail S:
+8J3S# 4C%RJ0# QC8FS
+FM-N# -#4RX#1 52%6F
+
+
+Client: Piplup
+Objective: Prospect with Piplup
+Place: Crystal Crossing B13F
+Restrictions: None
+Difficulty: 2 Star (250)
+Reward: 450 Poke + ?
+Wonder Mail S:
++=15F X5S-&6+ SY=4P
+KQJXQ 9N2P7+% 7XX#&
+
+
+Client: Empoleon
+Objective: Prospect with Empoleon
+Place: Treeshroud Forest 13F
+Restrictions: None
+Difficulty: 2 Star (250)
+Reward: 450 Poke
+Wonder Mail S:
+4H4T@ -5NCRTW #+WS7
+X-61H 62X7XW# F@0R8
+
+
+Client: Numel
+Objective: Prospect with Numel
+Place: Tiny Meadow 4F
+Restrictions: with Ghost Type partner
+Difficulty: D (15)
+Reward: ???
+549F= KK0Fk8F =3PN8
+Y8W5S 90NPMMM 4KKM5
+
+
+Client: Ninetales
+Objective: Prospect with Ninetales
+Place: Shimmer Desert 7F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: 550 Poke + ?
+Wonder Mail S:
+=428M 0T2M007 659RW
+2C4C+ @4W7W0X 4WF#K
+
+
+Client: Glaceon
+Objective: Prospect with Glaceon
+Place: Mt. Avalanche 17F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: 700 Poke
+Wonder Mail S:
+0C4-K XT9&FXX 90=&T
+RY=JX 223P-C# K-@H-
+
+
+
+==============
+Nectar
+==============
+Use: Raises the IQ of a Pokemon
+Can also be found:
+
+Challenger: Magmortar
+Objective: Defeat Magmartor
+Place: Steam Cave 8F
+Restrictions: None
+Difficulty: A (60)
+Loot: 300 Poke + ? (Nectar)
+Wonder Mail S:
+=C@98 13T+2&7 0YK1Q
+XQQYM 73P73#M %%HRT
+
+
+
+==============
+Rare Fossil
+==============
+Use:
+Can also be found:
+
+Client: Masquerain
+Objective: Prospect with Masquerain
+Place: Landslide Cave 7F
+Restrictions: None/TBA
+Difficulty: TBA
+Reward: 250 P
+Wonder Mail S:
+8646J =4F781T X9N84
+&-HWF =&702P& SSJQ1
+
+
+
+==============
+Silver Ticket
+==============
+Use: It can be used in a Drawing at Spinda’s Café
+Can also be found: Trade
+
+Client: Seel
+Objective: Rescue Seel
+Place: Amp Plains 9F
+Restrictions: None
+Difficulty: A (60)
+Reward: 300 Poke + ? (Silver Ticket)
+Wonder Mail S:
+QJX73 H7K%529 6F@@M
++82#0 &#WN626 C-Y5T
+
+
+
+==============
+Sky Gift
+==============
+Use: A special gift that must be sent to a friend. You can also send gifts to
+characters at the guild from the Shaymin Village. The item inside is either a
+Calcium, Ginseng, Gold Ticket, Iron, Joy Seed, Life Seed, Link Box, Prism
+Ticket, Protein, Reviver Seed, Sitrus Berry, or Zinc.
+Can also be found: Sky Peak, Certain Pokemon on Sky Peak Rest Stations and
+Summit
+
+Client: Nuzleaf
+Objective: Rescue Nuzleaf
+Place: ??? (Sky Stairway)
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: Sky Gift
+Wonder Mail S:
+K7#%C HJMWYKJ CMM4P
+==F=Q FJ=PKJX 8Q2NS
+
+
+
+
+11. Treasure Memos
+-------------------------------------------
+After a certain point in the game, if you head towards the beach, a Krabby
+will tell you that Bottles have washed on shore sometimes. What’s inside the
+bottles are missions. However, there is one type of mission that can only be
+found inside Bottles on the beach: the Treasure Memos. They don’t show the
+dungeon the treasure is located in but they give you a hint that’ll help you
+if you check the map. Be careful once you reach the floor that the Treasure is
+on because it’s normally filled with traps.
+
+IMPORTANT NOTE: Bring a Mobile Orb, Mobile Scarf, or Key to get the treasure,
+because it may be inside of a wall.
+
+Hint Locations
++++++++++++++++++++++++++
+Beach Cave: Let's hide the treasure we can't carry in the cave near the beach.
+Drenched Bluff: Let's hide the treasure we found earlier in the shade of the
+bluff!
+Mt. Bristle: Let's hide our treasure in a bristly mountain.
+Waterfall Cave: I think we could find some ancient treasure in that cave
+hidden by the waterfall.
+Apple Woods: I bet there's some secret treasure hidden in that forest all the
+big eaters love.
+Craggy Coast: Let's hide our treasure on that craggy beach.
+Mt. Horn: Let's hide our bandit's treasure here. The password is "horn"!
+Foggy Forest: There's an ancient treasure sleeping within the fog in a forest
+somewhere.
+Steam Cave: Let's leave our footprints in that steamy cave to show we were
+there!
+Amp Plains: I was startled by all the lightning and dropped my precious
+treasure...
+Northern Desert: My precious treasure. I hid it in the sand so no one will
+take it.
+Quicksand Cave: A legendary treasure sleeps in the cave where the sand flows...
+Crystal Cave: I'll hide my treasure here. They'll be too busy looking at the
+crystals to notice it...
+Crystal Crossing: I bet you can find an ancient treasure along the path to the
+lake...
+Treeshroud Forest: (The letters are blurry. It's hard to read...) Trea...
+hid... in ...shrou... ...rest
+Brine Cave: Let's hide the treasure we stole in that cave that stinks like the
+seashore!
+Mystifying Forest: Outlaws like mysterious forests. Then, when they get
+caught, their loot can never be found!
+Blizzard Island: I dropped my important treasure... But the blizzard is so
+bad, I can't go out and look.
+Crevice Cave: A treasure resting in a frozen cave... I wonder if the legends
+are true!
+Surrounded Sea: Ha ha! I dropped my precious treasure in the southernmost sea.
+Miracle Sea: There's a legendary pirate treasure sleeping in the western sea.
+Mt. Travail: I found more treasure than I could carry... It looks like my
+travail was not enough...
+Spacial Rift: I dropped my important treasure while I was strolling around in
+the sky...
+Dark Crater: I'll throw my treasure in that crater so nobody can take it from
+me!
+Concealed Ruins: I found treasure in a concealed place! Hee hee. This is my
+secret!
+Marine Resort: I forgot my treasure in a resort paradise...
+Bottomless Sea: I want to submerge my treasure in that sea, to see if the
+rumors about the bottom are true...
+Shimmer Desert: We're going to hide the desert thieves' treasure somewhere
+shimmery but safe.
+Mt. Avalanche: Avalanches bury all kinds of things... -unknown-
+Giant Volcano: Oh no... I was worried, so I hid my treasure... But what will I
+do if it erupts? Still worried...
+World Abyss: I fell into this abyss and found some absolutely amazing stuff!
+Ha ha! My little secret!
+Sky Stairway: I thought nobody could put things in the sky, but I did it! Ha
+ha! My little secret!
+Mystery Jungle: I bet you could find a treasure deep in a mysterious jungle...
+Serenity River: I thought the river would wash it away, but I left it there
+anyway! Ha! My little secret!
+Landslide Cave: Oh, no! I dropped my treasure, and the whole thing just slid
+away somewhere!
+Lush Prairie: I should hide my treasure on the prairie, since I can't carry it
+with me...
+Tiny Meadow: It's such a small place. If I don't go back and get my treasure
+soon, someone will find it!
+Labyrinth Cave: I was able to hide my treasure, but the cave is such a maze. I
+don't know if I'll find it...
+Oran Forest: Thieves hid their treasure in a sweet-smelling forest, I hear...
+Lake Afar: I don't know anything about that. Nope. Not about a treasure hidden
+in the lake.
+Happy Outlook: I hope this treasure will make whoever finds it very happy.
+Mt. Mistral: Oh, no! My treasure was blown away by the icy mistral... A cold,
+dry wind!
+Shimmer Hill: I bet you could find a legendary treasure hiding somewhere
+beyond that shimmering hill...
+Lost Wilderness: No one will ever think to look for treasure in this
+wilderness.
+Midnight Forest: My precious treasure. I dropped it in a dark forest, and now
+I can't find it...
+Zero Isle North: (The letters are blurry. It's hard to read...) Hid... trea...
+on ...ro Is... Nor...
+Zero Isle East: Outlaws are hiding their treasure on the eastern part of an
+island that has a lake.
+Zero Isle West: I heard of a hidden treasure on the western part of an island
+that has a lake on it...
+Zero Isle South: Dear partner: I hid the treasure on an island, in the sou...
+(The memo's torn. It cuts off...)
+Zero Isle Center: The treasure is at the depths of the lake on Zero Island...
+Can someone get it for me?
+Oblivion Forest: The legends of treasure in the forest are like distant,
+forgotten memories...
+Treacherous Waters: There's treasure in a certain sea. Go out and find it,
+along with your courage.
+Southeastern Islands: Legends are told of treasure in the beautiful islands to
+the southeast...
+Inferno Cave: It seems like you could happen across treasure, even in a raging
+inferno.
+
+
+
+“Lets hide the treasure we can't carry in the cave near the beach!”
+Objective: Find Treasure
+Place: ??? 2F (Beach Cave)
+Restrictions: None
+Difficulty : E (10)
+XQ5R6 620&N4F 6C2RR
+57@5C 487PR&& 4X#KT
+
+
+“I heard of a hidden treasure on the western part of an island that has a lake
+on it”
+Objective: Find Treasure
+Place: ???? B30F (Zero Isle West)
+Restrictions: None
+Difficulty: 4 Star (600)
+=JY3W J@TT&-5 F--=#
+S2QY# 0S47C#0 W5C90
+
+
+SHHWW T8&N=X& YH1Q7
+Y0H+M 97%&FRR 9@SSM
+
+##T8+ JTCS#XX #C88S
+F#+9T F&1R0P6 #H#S1
+
+@NRWP RX0FNT& M1PC8
+5YYX@ #+=RPK4 K%5FF
+
+XQ5R6 620&N4F 6C2RR
+57@5C 487PR&& 4X#KT
+
+&-XT7 %TSNP1+ CPWC5
+XHKJR 6FNNQX6 M@Y5#
+
+NXQ2Q --8-FS- -SX#T
+=MQ5S 7QXN&PR 83PM8
+
+FSKXK =3W&M5P +S9SR
+%RXF- 478P%-2 49H4C
+
+38#2# 8CXR+8S 2HY57
+8J5R8 =6FQ C316H
+
+=%CQ1 P2@7JCO XHQ24
+O&K9@ 9KYP+%N 47130
+
+
+4K6=N W25+J#2 35K&C
+&51+7 YSJPMM- X+F@F
+
+=#OJ& 10+3#@3 OF6HM
+XKOH4 T+P8R4S S2N@5
+
+
+
+
+12. Sealed Chamber
+-------------------------------------------
+Sealed chambers are similar to Treasure Chambers except you don’t need a Key
+to open them. Just walk up to the lock, press A, and your client will open it
+for you. Although the items found inside the chambers aren’t rare, normally
+the rewards are.
+
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Amp Plains SC
+==============
+
+==============
+Apple Woods SC
+==============
+Client: Machamp
+Objective: Explore with Machamp
+Place: Apple Woods 8F
+Restrictions: None
+Difficulty: A (60)
+Reward: 300 Poke + ?
+Wonder Mail S:
+1X77N YS7MJJC M3Y35
+Q7@S1 7-Y8J12 R8XWS
+
+
+
+==============
+Beach Cave SC
+==============
+Client: Cacnea
+Objective: Explore with Cacnea
+Place: Beach Cave B2F
+Restrictions: None
+Difficulty: D
+Reward: 150
+Wonder Mail S:
+6F9C# #67HW1F M+5N=
+FHW%@ P3Q77YS SPSXW
+
+
+
+==============
+Blizzard Island SC
+==============
+
+==============
+Bottomless Sea SC
+==============
+
+==============
+Brine Cave SC
+==============
+
+================
+Concealed Ruins SC
+================
+
+==============
+Craggy Coast SC
+==============
+
+==============
+Crevice Cave SC
+==============
+
+==============
+Crystal Cave SC
+==============
+
+================
+Crystal Crossing SC
+================
+
+==============
+Dark Crater SC
+==============
+
+==============
+Destiny Tower SC
+==============
+
+===============
+Drenched Bluff SC
+===============
+
+
+==============
+Foggy Forest SC
+==============
+
+
+==============
+Giant Volcano SC
+==============
+
+
+===============
+Happy Outlook SC
+===============
+
+
+==============
+Inferno Cave SC
+==============
+
+
+===============
+Labyrinth Cave SC
+===============
+Client: Burmy
+Objective: Explore with Burmy
+Place: Labyrinth Cave B8F
+Difficulty: B (30)
+Restrictions: With Fighting-Type partner
+Reward: ???
+Wonder Mail S:
+XR6Q9 8NJYMRP YW=CP
+K0F3& +R9R - #9 2 - - K#
+
+
+==============
+Lake Afar SC
+==============
+
+
+===============
+Landslide Cave SC
+===============
+Client: Noctowl
+Objective: Explore with Noctowl
+Place: Landslide Cave B9F
+Restrictions: With Electabuzz
+Difficulty: B (30)
+Reward: ???
+Wonder Mail S:
+C%S1- 3#@QFSY @-6ST
+P3N23 FW2&=P& XR%=9
+
+
+
+===============
+Lost Wilderness SC
+===============
+
+
+==============
+Lush Prairie SC
+==============
+
+==============
+Marine Resort SC
+==============
+
+===============
+Midnight Forest SC
+===============
+Client: Spiritomb
+Objective: Explore with Spiritomb
+Place: Midnight Forest B17F
+Difficulty: 5 Star (800)
+Reward: Iron
+Wonder Mail S:
+J=H5J 5RMQ#@K Y44@H
+MM40% TJWN4M @2FHJ
+
+
+
+==============
+Miracle Sea SC
+==============
+Client: Dunsparce
+Objective: Explore with Dunsparce
+Place: Miracle Sea B17F
+Difficulty: 5 Star (800)
+Reward: 600 Poke
+Wonder Mail S:
+SS=JQ 9%%R3NN 6@&K+
+P6@-R 3#NP=XH &2-MP
+
+
+
+==============
+Mt. Avalanche SC
+==============
+
+
+==============
+Mt. Bristle SC
+==============
+
+==============
+Mt. Horn SC
+==============
+
+==============
+Mt. Mistral SC
+==============
+
+==============
+Mt. Travail SC
+==============
+
+==============
+Mystery Jungle SC
+==============
+
+=================
+Mystifying Forest SC
+=================
+================
+Northern Desert SC
+================
+
+===============
+Oblivion Forest SC
+===============
+
+==============
+Oran Forest SC
+==============
+
+================
+Quicksand Cave SC
+================
+
+==============
+Serenity River SC
+==============
+
+
+================
+Shimmer Desert SC
+================
+
+==============
+Shimmer Hill SC
+==============
+
+==============
+Sky Stairway SC
+==============
+
+===================
+Southeastern Islands SC
+===================
+
+==============
+Spacial Rift SC
+==============
+
+==============
+Star Cave SC
+==============
+Client: Hoothoot
+Objective: Explore with Hoothoot
+Place: Star Cave B11F
+Difficulty: B (30)
+Reward: 250 Poke + ?
+Restrictions: With Charmeleon
+Wonder Mail S:
+J%SX7 @F@6FSY @2%ST
+@HM1= &Y@&=P& 17W=9
+
+
+==============
+Steam Cave SC
+==============
+
+===============
+Surrounded Sea SC
+===============
+
+================
+Temporal Tower SC
+================
+
+==============
+Tiny Meadow SC
+==============
+
+===================
+Treacherous Waters SC
+===================
+
+=================
+Treeshroud Forest SC
+=================
+
+===============
+Waterfall Cave SC
+===============
+
+=============
+World Abyss SC
+=============
+Client: Dragonite
+Objective: Explore with Dragonite
+Place: World Abyss B17F
+Difficulty: 7* (1200)
+Reward: ???
+Wonder Mail S:
+9W9#S FN9MN=S =T208
+XHHYP &MK&FPT RCW@W
+
+
+
+================
+Zero Isle Center SC
+================
+
+==============
+Zero Isle East SC
+==============
+
+===============
+Zero Isle North SC
+===============
+
+==============
+Zero Isle South SC
+==============
+
+==============
+Zero Isle West SC
+==============
+
+
+
+
+13. Golden Chamber
+-------------------------------------------
+After beating the game and reaching the Diamond Rank, you may find missions
+that talk about the Golden Chamber, which are floors where the walls are made
+of gold and there are chests containing rare items inside.
+Items: found inside of Golden Chambers:
+-Golden Apple
+-Gold Gummi
+-Gold Ribbon
+-Golden Seed
+-Sitrus Berry
+-Sun Stone
+-Sun Ribbon
+
+*IMPORTANT NOTE*: When going on these missions, make sure your leader Pokémon
+can walk on water, has a Mobile Orb, or a Trawl Orb. Otherwise you won’t be
+able to get the items.
+
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+==============
+Amp Plains GC
+==============
+
+==============
+Apple Woods GC
+==============
+
+==============
+Beach Cave GC
+==============
+Client: Croconaw
+Objective: Escort Croconaw
+Place: Beach Cave B3F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+&Y6F# %M8KC&W 0YY60
+5QS5@ @++750# 8W@1#
+
+
+Client: Treecko
+Objective: Explore with Treecko
+Place: Beach Cave B3F
+Restrictions: None
+Difficulty: D (15)
+Reward: Gravelerock
+Wonder Mail S:
+NH16# 47RS545 M92N&
+7W3F8 40S81J5 &R@JK
+
+
+Client: Purugly
+Objective: Explore with Purugly
+Place: Beach Cave B4F
+Restrictions: None
+Difficulty: D (15)
+Reward: Reviver Seed
+Wonder Mail S:
+Q1MSK KCTMM85 RRFKC
+1Y5P9 XN%&5Y= JQMJ#
+
+
+
+=================
+Blizzard Island GC
+=================
+
+=================
+Bottomless Sea GC
+=================
+
+==============
+Brine Cave GC
+==============
+Client: Exeggcute
+Objective: Explore with Exeggcute
+Place: Brine Cave B5F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: 500 Poke
+Wonder Mail S:
+PX-5C SFQS+WN 5HSF7
+WHYF= 9@0P38Y 4#6J=
+
+
+
+==================
+Concealed Ruins GC
+==================
+Client: Taillow
+Objective:  Escort Taillow
+Place: Concealed Ruins B24F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+1FP0N HNCK712 74K19
+&PTPQ -H-88J+ 2=63F
+
+
+Client: Bronzong
+Objective: Explore with Bronzong.
+Place: Concealed Ruins B27F
+Restrictions: None
+Difficulty 5 Star (800)
+Reward: 600 poke
+Wonder Mail S:
+22#J2 CKPJ#0Q H%F8Y
+RR3F- 8MP989+ RJM6P
+
+
+
+================
+Craggy Coast GC
+================
+Client: Electrabuzz
+Objective: Escort Electabuzz
+Place: Craggy Coast B5F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+56210 Y+HS1N+ +@7M1
+RP-2- JT994M% C4M9T
+
+
+Client: Sceptile
+Objection: Explore with Sceptile
+Place: Craggy Coast B7F
+Restrictions:
+Difficulty: A (60)
+Reward: 300 Poke + ?
+Wonder Mail S:
+W93@T KC8=+XW QM6TS
+W110M TQT7MWH 7%WF2
+
+
+
+===============
+Crevice Cave GC
+===============
+Client: Eevee
+Objective: Explore with Eevee
+Place: Crevice Cave B7F
+Restrictions: None
+Difficulty: 5 Stars (800)
+Reward: 600 Poke + ?
+&P2KR 2#YR&58 KNHP=
+TJ2%T 8&-6-7C 5Q2T@
+
+
+
+================
+Crystal Cave GC
+================
+
+==================
+Crystal Crossing GC
+==================
+Client: Granbull
+Objective: explore with Granbull
+Place: Crystal Crossin B8F
+Restrictions: None
+Difficulty: 1 Star (150)
+Reward: Pecha Scarf
+Wonder Mail S:
+@Q+-S KC&SM+& 3K=R2
+4X&P0 X#NN@6Q -96H1
+
+
+
+==============
+Dark Crater GC
+==============
+
+================
+Destiny Tower GC
+================
+
+=================
+Drenched Bluff GC
+=================
+
+
+================
+Foggy Forest GC
+================
+Client: Tentacool
+Objective: Escort Tentacool
+Place: Foggy Forest 7F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+HHK0@ WNRX2+N Q64C1
+&XFK& =@SNX10 N&4J-
+
+
+Client: Toxicroak
+Objective: Escort Toxicroak
+Place: Foggy Forest 10F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+KF=03 7HMCMTS HX%4P
+2Y1=& XK1PYRY FWJPP
+
+
+
+===============
+Giant Volcano GC
+===============
+Place: Jigglypuff
+Objective: Escort Jigglypuff
+Place: Giant Volcano 17F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+29%TM @S5W#&Y S20#4
+0S+34 -7HRTX@ 6SHKN
+
+
+
+=================
+Happy Outlook GC
+=================
+
+
+================
+Inferno Cave GC
+================
+
+
+=================
+Labyrinth Cave GC
+=================
+
+
+==============
+Lake Afar GC
+==============
+Client: Kangaskhan
+Objective: Escort Kangaskhan
+Place: Lake Afar B21F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+5KH&9 KTK%S9T R5%4T
+5#@49 3768P#3 =RXHW
+
+
+
+=================
+Landslide Cave GC
+=================
+Client: Spheal
+Objective: Explore with Spheal
+Place: Landslide Cave 12F
+Restrictions: None
+Difficulty: B
+Reward: ??? (Spheal joins you)
+Wonder Mail S:
+C5M8& S-W3X-R F%KNC
+H@&6& T+08=49 1NN&4
+
+
+==================
+Lost Wilderness GC
+==================
+
+
+================
+Lush Prairie GC
+================
+Client: Ivysaur
+Objective: Explore with Ivysaur
+Place: Lush Prairie 5F
+Restrictions: None
+Difficulty: B (30)
+Reward: 250p + ?
+Wonder Mail S:
+C=67N MW1XC+1 7N+YQ
+N=N52 2==N&H0 =JT1-
+
+
+
+=================
+Marine Resort GC
+=================
+
+==================
+Midnight Forest GC
+==================
+Client: Gloom
+Objective: Explore with Gloom
+Place: Midnight Forest B21F
+Restrictions: None
+Difficulty: 5 Star
+Reward: $600 + ?
+Wonder Mail S:
+T339S &@3QF%# 56RXJ
+%+7QT +3WP&=C M&P&8
+
+
+Client: Dragonair
+Objective: Explore with Dragonair
+Place: Midnight Forest B13F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ??? (Dragon Dust)
+Wonder Mail S:
+43J94 QXW5JJW +J4M%
+%C6H0 Y11&8RR &Y3&=
+
+
+
+==============
+Miracle Sea GC
+==============
+
+=================
+Mt. Avalanche GC
+=================
+Client: Nidoqueen
+Objective: Explore with Nidoqueen
+Place: Mt Avalanche 14F
+Restrictions: none
+Difficulty: 6 Star (1000)
+Reward: 650 Poke
+Wonder Mail S:
+&8JFW F8S7&FK FHJ5S
++0CP9 3XFN32K +@HCW
+
+
+
+==============
+Mt. Bristle GC
+==============
+
+==============
+Mt. Horn GC
+==============
+
+==============
+Mt. Mistral GC
+==============
+
+==============
+Mt. Travail GC
+==============
+
+=================
+Mystery Jungle GC
+=================
+
+===================
+Mystifying Forest GC
+===================
+Client: Tyranitar
+Objective: Explore with Tyranitar
+Place: Mystifying Forest 10F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ??? (Tyranitar as a Recruit)
+Wonder Mail S:
+5N1P4 0YYRX=H M42C7
+&5XMP @&NN&3M =WJ#M
+
+
+
+==================
+Northern Desert GC
+==================
+
+==================
+Oblivion Forest GC
+==================
+
+==============
+Oran Forest GC
+==============
+
+==================
+Quicksand Cave GC
+==================
+
+================
+Serenity River GC
+================
+Client: Skorupi
+Objective: Escort Skorupi
+Place: Serenity River B4F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+RHRS2 RXH-1N# JHPM+
+F+0Y0 4R7&%1S TSX0#
+
+
+
+=================
+Shimmer Desert GC
+=================
+
+================
+Shimmer Hill GC
+================
+Client: Bronzor
+Objective: Escort Bronzor
+Place: Shimmer Hill 11F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+WRY@= PW9P991 R25+K
+QTNS- &FPR=6F 462@N
+
+
+
+================
+Sky Stairway GC
+================
+
+======================
+Southeastern Islands GC
+======================
+
+================
+Spacial Rift GC
+================
+
+==============
+Star Cave GC
+==============
+
+==============
+Steam Cave GC
+==============
+Client:
+Objective: Arrest Mightyena
+Place: Steam Cave 5F
+Restrictions: None
+Difficulty: S (90)
+Reward: ??? (Egg)
+Wonder Mail S:
+1-K=@ WNC&3R6 6%@19
+KFQ3= =2Y8QQ7 3JF3P
+
+
+
+=================
+Surrounded Sea GC
+=================
+Client: Forretress
+Objective: Guide Forretress
+Place: Surrounded Sea B16F
+Restrictions:
+Difficulty:
+Reward: ??? (Forretress as a Recruit)
+Wonder Mail S:
+1-F58 WM2%@&3 6W@N3
+0R66W PQQP-4C XX36@
+
+
+
+=================
+Temporal Tower GC
+=================
+
+==============
+Tiny Meadow GC
+==============
+
+======================
+Treacherous Waters GC
+======================
+
+====================
+Treeshroud Forest GC
+====================
+Client: Rampardos
+Objective: Escort Rampardos
+Place: Treeshroud Forest 18F
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+M4-#9 35MFS5Y X1TKT
+NKRR= X0Y&6X= S9%6W
+
+
+
+=================
+Waterfall Cave GC
+=================
+
+==============
+World Abyss GC
+==============
+
+==================
+Zero Isle Center GC
+==================
+
+================
+Zero Isle East GC
+================
+Client: Tyranitar
+Objective: Explore with Tyranitar
+Place: Zero Isle East B33F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: 700P + ?
+Wonder Mail S:
+-+17#  T&X&=HK  %F&05
+5HM%P  6CH&5SM WT#YH
+
+
+
+=================
+Zero Isle North GC
+=================
+
+=================
+Zero Isle South GC
+=================
+
+=================
+Zero Isle West GC
+=================
+
+
+
+
+14. Challenge Letters
+-------------------------------------------
+These are only obtainable from Spinda’s Café (unless you decide to use the
+codes here instead of waiting). Once you reach the floor the Challenger is on,
+it’s treated like a boss battle so you can’t use Orbs. Sometimes the
+Challenger will have friends.
+
+In order to use missions where Legendary Pokémon are the challengers, you have
+to the Secret Rank as well as other requirements.
+
+==============
+*Entei*
+==============
+*Note: In order to get/use this Wondermail, you need to be at the Guildmaster
+Rank*
+
+Challenger: Entei
+Objective: Defeat Entei
+Place: Inferno Cave 20F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Loot: ??? (Entei as a Recruit)
+Wonder Mail S:
+FP773 YM%4%7@ 36H%J
+P+M#% 9F&NWSH N=P2K
+
+
+
+==============
+Exploud
+==============
+Challenger: Exploud
+Objective: Defeat Exploud (Weezing and Grimer
+Place: Dark Crater B8F
+Restrictions: None
+Difficulty: 3 Star (400)
+Loot: 500 Poke + ? (Sludge TM and Toxic TM)
+Wonder Mail S:
+&TJ9Q N@Y+7PM 521%T
+QN7W2 YJ=RYJT 45N- -
+
+
+
+==============
+Grumpig
+==============
+Challenger: Grumpig
+Objective: Defeat Grumpig
+Place: Beach Cave B2F
+Restrictions: None
+Difficulty: E (10)
+Loot: 100 Poke + ?
+Wonder Mail S:
+34S76 N05&5R6 46&4H
+@%4X W+R8X%+ M%-=M
+
+
+
+==============
+Hitmontop
+==============
+Challenger: Hitmontop
+Objective: Defeat Hitmontop
+Place: ???  (Southeastern Islands)
+Restrictions: None
+Difficulty: 6 Star (1000)
+Loot: ??? (Hitmontop as a Recruit)
+Wonder Mail S:
+1@C%- JT7XYN# MR@=H
+W9@S- QJN83&K =JXCF
+
+
+
+==============
+Honchkrow
+==============
+Challenger: Honchkrow
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Loot:
+Wonder Mail S:
+J-CC2 F-OX&Q6 TSWMC
+T3ST5 TQ067N@ 9H+J2
+
+
+
+==============
+*Jirachi*
+==============
+*Note: In order to get/use this Wondermail, you must have also
+completed “Bidoof’s Wish” in the Special Episodes*
+Challenger: Jirachi
+Objective: Defeat Jirachi
+Place: Star Cave Pit
+Restrictions: None
+Difficulty: B (30)
+Reward: ??? (Jirachi as a Recruit)
+Wonder Mail S:
+59KHT 2SK+5&& 8K%MT
+@N@4K 9RK8Q#C 0CYHW
+
+
+Client: Jirachi
+Objective: Defeat Jirachi
+Place: Star Cave Pit
+Restrictions: None
+Difficulty: B (30)
+Loot: ???
+Wonder Mail S:
+=%887 T-55SH8 JJ#R-
+5%6F4 8%=&1H0 #&KH5
+
+
+
+==============
+Ludicolo
+==============
+Pokémon can also be found:
+
+Client: Ludicolo
+Objective: Defeat Ludicolo
+Place: Shimmer Desert
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ??? (Ludicolo as a Recruit)
+Wonder Mail S:
+FX7CY 532T57Q 24H#R
+FT YCK7K@N 0=S24
+
+
+
+==============
+*Mewtwo*
+==============
+*Note: In order to get/use these Wondermails, you need to unlock Sky Stairway.
+There is also a Challenge Wondermail for fighting Mewtwo in Star Cave*
+
+Challenger: Mewtwo
+Objective: Defeat Mewtwo.
+Place: Sky Stairway 33F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Loot: ??? (Mewtwo as a Recruit)
+Wonder mail S:
+H1RR+ MW6XST2 K5H@Q
+8R=NN &H&NNQW +K6-1
+
+
+Challenger: Mewtwo
+Objective: Defeat Mewtwo
+Place: Sky Stairway 42F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Loot: ??? (Mewtwo as a Recruit)
+Wonder Mail S:
+@HH1# T3S2Q3M JFN@Q
+SFF4Q 5F5RK#8 121HX
+
+
+Challenger: Mewtwo
+Objective: Defeat Mewtwo
+Place: Sky Stairway 43F
+Restrictions: None
+Difficulty: 8 Star (1400)
+Loot: ??? (Mewtwo as a Recruit)
+Wonder Mail S:
+0#5M1 YC+TW4- -7P2M
+X%P2P 446NSJ3 K&RCQ
+
+
+
+==============
+Magmortar
+==============
+Challenger: Magmortar
+Objective: Defeat Magmartor
+Place: Steam Cave 8F
+Restrictions: None
+Difficulty: A (60)
+Loot: 300 Poke + ? (Nectar)
+Wonder Mail S:
+=C@98 13T+2&7 0YK1Q
+XQQYM 73P73#M %%HRT
+
+
+
+==============
+*Raikou*
+==============
+*Note: In order to get/use these Wondermails, you need to unlock Southeastern
+Islands.*
+Challenger: Raikou
+Objective: Defeat Raikou
+Place: Southeastern Islands B19F
+Restrictions: None
+Difficulty: *5 (800)
+Loot: ???
+Wonder Mail S:
+FWYXR P@CJ-&5 %MX%R
+3YN+N N46P09K X73P6
+
+
+
+==============
+*Suicine*
+==============
+*Note: In order to get/use these Wondermails, you need to unlock Treacherous
+Waters.*
+
+Challenger: Suicune
+Objective: Defeat Suicune
+Place Treacherous Waters B15F
+Restrictions: None
+Difficulty: *5 (800)
+Loot: ??? (Suicune as a Recruit)
+=@2H= 10&07Q4 3#C++
+M9MH- 4=QNY%2 9C42W
+
+
+
+==============
+Tauros
+==============
+Challenger: Tauros
+Objective: Defeat Tauros
+Place: Oblivion Forest 8F
+Restrictions: None
+Difficulty: 3 Star (400)
+Loot: Vanish Seed
+Wonder Mail S:
+0R%RS +@24@T= 520%4
+TR+5R 1H#62SN 2#3W6
+
+
+
+
+15. Eggs
+-------------------------------------------
+Like in Time and Darkness, you may receive an Egg as your reward for
+completing a mission with “???” as its reward. The Pokémon that hatches from
+the egg will be one of the basic Pokémon found on the floor of the Dungeon the
+mission you received the egg from.
+
+IMPORTANT NOTE: The Chansey Daycare only holds one egg at a time. If you
+complete a mission that rewards an egg when you already have an egg at the
+Daycare, you will receive 1000 Poke instead.
+
+==============
+Amp Plains Eggs
+==============
+Client: Tyranitar
+Objective: Search for Dratini
+Place: Amp Plains
+Restrictions: None
+Difficulty: A (60)
+Reward: ???
+Wonder Mail S:
++71W+ JMS#9%= SSCNP
+0%J&K MC#PCM= QT+#P
+
+
+
+===============
+Apple Woods Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Beach Cave Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Blizzard Island Eggs
+================
+Client: Magnemite
+Objective: Arrest Delibird
+Place: Blizzard Island 11F
+Restrictions:
+Difficulty:
+Reward: ???
+Wonder Mail S:
+825N9 JMCCFFT 3J&9X
+97=#% &6+P02S =#TMJ
+
+
+
+=================
+Bottomless Sea Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Brine Cave Eggs
+==============
+Client:
+Objective: Escort to Sentret
+Place: Brine Cave B9F
+Restrictions:
+Difficulty: 3 Star (400)
+Reward: ??? (Egg)
+Wonder Mail S:
+-F#M7 SNX414& =1J05
+PTM%9 Q5N&0SY 2%8YH
+
+
+
+==================
+Concealed Ruins Eggs
+==================
+Client: Typholosion
+Objective: Explore with Typholosion
+Place: Concealed Ruins B19F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ??? (Egg that hatches into)
+Wonder Mail S:
+WYKR4 W1J5H6C X5MY@
+Y-R&P =#CNXK+ -Y9111
+
+
+
+===============
+Craggy Coast Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===============
+Crevice Cave Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===============
+Crystal Cave Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Crystal Crossing Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Dark Crater Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Destiny Tower Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Drenched Bluff Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+Client:
+Objective: Arrest Hitmonlee
+Place: Drenched Bluff B4F
+Difficulty: C (20)
+Reward: ???
+Wonder Mail S:
+XH3#+ 0T@CPT1 422HQ
+JKM&0 T+9N80Y R5#1#
+
+
+===============
+Foggy Forest Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Giant Volcano Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Happy Outlook Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Hidden Land Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Inferno Cave Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Labyrinth Cave Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Lake Afar Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Landslide Cave Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Lost Wilderness Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Lush Prairie Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+Client:
+Objective: Take item from Cranidos
+Place: Lush Prairie 5F
+Difficulty: B (30)
+Reward: ???
+Wonder Mail S:
+R9-1X +W6Q3K+ F%WCN
+@T@RK 7&X92KX =T=QT
+
+
+
+================
+Marine Resort Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Midnight Forest Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Miracle Sea Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+================
+Mt. Avalanche Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Mt. Bristle Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Mt. Horn Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Mt. Mistral Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Mt. Travail Eggs
+==============
+Client: Torchic
+Objective: Explore with Torchic
+Place: Mt. Travail 10F
+Difficulty: 4 Star
+Reward: ??? (Egg that contains)
+Wonder Mail S:
+QNXSQ H-+WC6H 42=MF
+6+FRR 15=NW7# %JK@C
+
+
+
+=================
+Mystery Jungle Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===================
+Mystifying Forest Eggs
+===================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Northern Desert Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Oblivion Forest Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Oran Forest Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Quicksand Cave Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Serenity River Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Shimmer Desert Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===============
+Shimmer Hill Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===============
+Sky Stairway Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=====================
+Southeastern Islands Eggs
+=====================
+
+Client: Delibird
+Objective: Rescue Pelipper
+Place: Southeastern Islands 15F
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+4NTCY #T-S@SW F#N86
+TMJKP J@57N5= +NH15
+
+
+
+==============
+Spacial Rift Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Star Cave Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+Steam Cave Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Surrounded Sea Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Temporal Tower Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+================
+Tiny Meadow Eggs
+================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=====================
+Treacherous Waters Eggs
+=====================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===================
+Treeshroud Forest Eggs
+===================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Waterfall Cave Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==============
+World Abyss Eggs
+==============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Zero Isle Center Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+===============
+Zero Isle East Eggs
+===============
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Zero Isle North Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+==================
+Zero Isle South Eggs
+==================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+=================
+Zero Isle West Eggs
+=================
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains)
+Wonder Mail S:
+
+
+
+Client:
+Objective:
+Place:
+Restrictions: None
+Difficulty:
+Reward: (Egg that contains Ralts, or)
+Wonder Mail S:
+=H=3+ PT26-C7 6JWWW
+N=&HT 55P750R 9TJ#9
+
+
+
+
+16. New Recruits
+-------------------------------------------
+Some missions will also reward you with new recruits for your team. If you
+refuse to take new recruits, you get Poke instead. In the Prima Guide, it says
+if teammates dealt damage, it increases the chances of the client joining your
+team. However, it’s very vague so I’m sure if they meant if your teammates is
+attacked, attacks, or if it meant something else.
+
+==============
+Pokémon Here
+==============
+Pokémon can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+
+
+
+==============
+Aipom
+==============
+Pokémon can also be found:
+
+Client: Aipom
+Objective: Rescue Aipom
+Place: Treeshroud Forest B20F
+Restrictions: None
+Difficulty: 1 Star (150)
+Reward: ??? (Aipom as a Recruit)
+Wonder Mail S:
+6KYWF S=%S&4Q 9MN01
+#94R6 #CFN4M4 4#=%Y
+
+
+
+==============
+Altaria
+==============
+Pokémon can also be found:
+
+Client: Altaria
+Objective: Rescue Altaria
+Place: Foggy Forest 10F
+Restrictions: None
+Difficulty: A (60)
+Reward:
+Wonder Mail S:
+R071S T3+NQY2 X1J&N
+4Y%57 &PS98X1 R73HQ
+
+
+==============
+Beedrill
+==============
+Pokémon can also be found:
+
+
+Client: TBA
+Objective: TBA
+Place: Apple Woods 10F
+Restrictions: TBA
+Difficulty: TBA
+Reward: ??? (Beedrill as a Recruit)
+Wonder Mail S:
+X73SY XS@@S41 4XMJQ
+JF760 J8CNN6M K5J1N
+
+
+
+==============
+Charmander
+==============
+Pokémon can also be found:
+
+Client:
+Objective:
+Place:
+Restrictions:
+Difficulty:
+Reward:
+Wonder Mail S:
+Q%7W1 8FQWS9M N+W6H
+Q1P28 2W%RJ26 =2SQ@
+
+
+
+==============
+Corsola
+==============
+Pokémon can also be found:
+
+Objective: Search for cherubi
+Place: Mt. Bristle
+Difficulty: C
+Reward: ??? (Corsola as a Recruit)
+Wonder Mail S:
+J&71T PJ0C94+ SF04C
+4R3X% C%Y6T#9 9F2-Q
+
+
+
+==============
+Dragonite
+==============
+Pokémon can also be found:
+
+Client: Dragonite
+Objective: Find Green Gummi
+Place: Foggy Forest 9F
+Restrictions: None
+Difficulty: A
+Reward: ??? (Dragonite as a Recruit)
+Wonder Mail S:
+Q#0CW %WJ-YF& 4TM+7
++10RT XJ4R9MC K--TS
+
+
+Client: Dragonite
+Objective: Deliver Rawst Berry
+Place: Blizzard Island 18F
+Restrictions: None
+Difficulty: 6 Star (1000)
+Reward: ??? (Dragonite as a Recruit)
+Wonder Mail S:
+W4TPP M9H26CW 2J8+6
++C2-C Q%FPF9S XR%+0
+
+
+
+==============
+Drifblim
+==============
+Pokémon can also be found:
+
+Client: Drifblim
+Objective: Find Silver Gummi.
+Place: Steam Cave 6F
+Difficulty: A (60)
+Reward: ??? (Recruit)
+Wonder Mail S:
+N=FP2 87R3Q1= 51@+&
+PN3+K FFM8Fj% +2T15
+
+
+
+==============
+Farfetch’d
+==============
+Pokémon can also be found:
+
+Client: Farfetch'd
+Objective: Search for Dunsparce.
+Place: Labyrinth Cave
+Restrictions: None
+Difficulty: C (20)
+Reward: ??? (Recruit Farfetch'd or Dunsparce?)
+Wonder Mail S:
+CPM72 H31QH6& 6CJYQ
+P3C5& FF7N1PM -=R1-
+
+
+
+==============
+Flygon
+==============
+Pokémon can also be found:
+
+Client: Flygon
+Objective: Rescue Flygon
+Place: Drenched Bluff B4F
+Restrictions: None
+Difficulty: D (15)
+Reward: ??? (Flygon as a Recruit)
+Wondermail S:
+Q0+RM S41Q6+R 33M9T
+=XK+N P3CNX1& 6J%1@
+
+
+
+==============
+Gliscor
+==============
+Pokémon can also be found:
+
+Client: Gliscor
+Objective: Rescue Metagross
+Place: Waterfall cave 5F
+Restrictions: None
+Difficulty: C
+Reward: ??? (Gliscor as a Recruit)
+Wonder Mail S:
+&%-PJ @K-H3Q- 9%=TH
+TJM5# K5RRJRK C57F8
+
+
+
+==============
+Golduck
+==============
+Pokémon can also be found:
+
+Client: Golduck
+Objective: Explore with Golduck
+Place: Apple woods 10F
+Restrictions: None
+Difficulty: A
+Reward: ??? (Golduck as a Recruit)
+Wonder Mail S:
+#13R-% Q49TN0 K0+CW
+%86KK 02%7J#6 WPN=P
+
+
+
+==============
+Hitmonchan
+==============
+Pokémon can also be found:
+
+Client: Hitmonchan
+Objective: Find orange gummi
+Place: Beach cave 3F
+Restrictions: None
+Difficulty: E
+Reward: ??? (Hitmonchan as a Recruit)
+Wonder Mail S:
+0%%== YW2PQSX YJ66%
+SP=5F 79&63S5 XK#YF
+
+
+
+==============
+Illumise
+==============
+Pokémon can also be found:
+
+Client: TBA
+Objective: TBA
+Place: Drenched Bluff
+Restrictions: None/TBA
+Difficulty: D
+Reward: ??? (Illumise as a Recruit)
+Wonder Mail S:
+&Y6S@ 5=6FJ4Y F34N6
+J2M1@ 44X7Y6X -8P36
+
+
+Client: Illumise
+Objective: Escort to Volbeat.
+Place: Waterfall Cave B7F
+Restrictions: None
+Difficulty: A (60)
+Reward: ??? (Illumise as a Recruit)
+Wonder Mail S:
+&T50H =M88-89 F5@P0
+7KSMF -2M7#6X NJF1#
+
+
+
+==============
+Kabuto
+==============
+Pokémon can also be found:
+
+Client: Kabuto
+Objective: Rescue Kabuto
+Place: Mt. Bristle 6F
+Restrictions: None/TBA
+Difficulty: TBA
+Reward: ??? (Kabuto as a Recruit)
+J471Y 5H0CR8+ SMCYC
+#R3XQ 3#C6J#0 T#P-R
+
+
+
+==============
+Magmar
+==============
+Pokémon can also be found:
+
+Client: Magmar
+Objective: Rescue Magby.
+Place: Waterfall Cave B6F
+Restrictions: None
+Difficulty: C (20)
+Reward: ??? (Magmar as a Recruit)
+Wonder Mail S:
+M513C J2&H6R= SF82X
+3NXSH 45#PXMH SK18&
+
+
+
+==============
+Magmortar
+==============
+Pokémon can also be found:
+
+Client: Magmortar
+Objective: Search for Shellder
+Place: Crystal Crossing
+Restrictions: None
+Difficulty: 1 Star
+Reward: ??? (Magmortar as a Recruit)
+Wonder Mail S:
+69X33 T2%#RQQ 954S1
+W#4R6 +N1N474 X90%C
+
+
+
+==============
+Metagross
+==============
+Pokémon can also be found:
+
+Client: Metagross
+Objective: Find Silver Gummi
+Place: Waterfall Cave 4F
+Restrictions: None
+Difficulty: C
+Reward: ??? (Metagross as a Recruit)
+Wonder Mail S:
+FP776 032TMPM K1MC4
+Y-4#F 4-T7HX2 6SNWY
+
+
+Client: Metagross
+Objective: Explore with Metagross
+Place: Brine Cave B9F
+Restrictions: None
+Difficulty: 3 Star (400)
+Reward: ??? (Metagross as a Recruit)
+Wonder Mail S:
+-Y-#5 M--T7WH TTM2M
+#T5CX 4#48T&7 YW#X+
+
+
+
+==============
+Mismagius
+==============
+Pokémon can also be found:
+
+Client: Mismagius
+Objective: Rescue mismagius
+Place: Apple Woods 9F
+Restrictions: None
+Difficulty: B
+Reward: ??? (Mismagius as a Recruit)
+Wonder Mail S:
+SWM7P 3NS@S6& 4X98R
+X%X5Y #=58JFQ 0+2@H
+
+
+
+==============
+Natu
+==============
+Pokémon can also be found: Concealed Ruins
+
+Client: Natu
+Objective: Deliver Warp Seed
+Place: Crystal Crossing B7F
+Restrictions: None
+Difficulty: S
+Reward: ??? (Natu as a Recruit)
+4F5-- 4P-4@X1 5S81P
+74HMS 22@RXPQ 3WKCQ
+
+
+
+==============
+Parasect
+==============
+Pokémon can also be found:
+
+Client: Parasect
+Objective: Find Purple Gummi
+Place: Crystal Crossing 8F
+Restrictions: None
+Difficulty: S
+Reward: (Parasect as a Recruit)
+Wonder Mail S:
+Q7NM4 S9C-J07 &57CQ
+TF2P=Q PRNMXC %WP7Y
+
+
+Client:
+Objective: Take Slumber Orb from Wailmer
+Place: Crevice Cave B5F
+Difficulty: 4 Star (600)
+Reward: ??? (Parasect as a Recruit)
+Wonder Mail S:
+Q72%W M-+%++F %3SS6
+7MN9& H4QN90N XM0P9
+
+
+
+==============
+Piplup
+==============
+Pokémon can also be found:
+
+Client: Piplup
+Objective: Search for Chingling
+Place: Treeshroud Forest
+Restrictions: None
+Difficulty: 1 Star
+Reward: ??? (Piplup as a Recruit)
+Wonder Mail S:
+=N1F@ JF+6Y9H 9M95M
+WS0J& 6+48@4N YHSWR
+
+
+
+==============
+Plusle
+==============
+Pokémon can also be found: Amp Plains
+
+Client: Plusle
+Objective: Escort to Minun
+Place: Marine Resort 10F
+Restrictions: None
+Difficulty: 5 Star
+Reward: (Plusle as a Recruit)
+Wonder Mail S:
+3@SC- @#53=TH X+S4C
+CY&HS @%J8&NX +WR=7
+
+
+
+==============
+Purugly
+==============
+Pokémon can also be found:
+
+Client: Purugly
+Objective: Search for Magby
+Place: Mt horn
+Restrictions: None
+Difficulty: B
+Reward: ??? (Purugly as a Recruit)
+Wonder Mail S:
+9N8J1 8=2+W8T 6Y5&8
+N1HFK X&9PJ=+ HFS0K
+
+
+
+==============
+Salamence
+==============
+Pokémon can also be found:
+
+Client: Sandslash
+Objective: Rescue Salamence
+Place: ??? (Sky Stairway
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: ??? (Salamence as a Recruit)
+Wonder Mail S:
+S#MNS 46S@Y-& 43JSR
+14X5- N##8#4S N0+@3
+
+
+
+==============
+Sandslash
+==============
+Pokémon can also be found:
+
+Client: Sandslash
+Objective: Find purple gummi
+Place: Foggy forest 6F
+Restrictions: None
+Difficulty: A
+Reward: ??? (Sandslash as a Recruit)
+Wonder Mail S:
+S#MNS 46S@Y-& 43JSR
+14X5- N##8#4S N0+@3
+
+
+
+==============
+Spiritomb
+==============
+Pokémon can also be found:
+
+Client: Spiritomb
+Objective: Retrieve stolen item
+Place: Apple Woods 7F
+Restrictions: None
+Difficulty: A
+Reward: ??? (Spiritomb as a Recruit)
+Wonder Mail S:
+==2JM 9X2T407 6SR%W
+C&&H4 65@7%6T 9WN#9
+
+
+
+==============
+Staryu
+==============
+Pokémon can also be found:
+
+Client: Staryu
+Objective: Find Revival seed
+Place: Drenched Bluff B6F
+Restrictions: None
+Difficulty: C (15)
+Reward: ??? (Staryu as a Recruit)
+Wonder Mail S:
+2W2P= #QCQ&-6 %&&N8
+%C-%+ T-3PY+M 1&X=S
+
+
+
+==============
+Steelix
+==============
+Pokémon can also be found:
+
+Client: Steelix
+Objective: Take item from Butterfree
+Place: Foggy Forest 8F
+Restrictions: With Normal-type partner
+Difficulty: S
+Reward: ??? (Steelix as a Recruit)
+&%5#6 CM88@W9 FNK&0
+7J3%P #FH7H6R QPH1K
+
+
+
+==============
+Turtwig
+==============
+Pokémon can also be found:
+
+Client: Turtwig
+Objective: Guide Turtwig
+Place: Craggy Coast
+Restrictions: None
+Difficulty: A (60)
+Reward: ??? (Turtwig as a Recruit)
+Wonder Mail S:
+95342 #-=MN1S #H@75
+CSYPW 1SR9JC 1FT1=-
+
+
+
+==============
+Tyranitar
+==============
+Pokémon can also be found:
+
+Client: Tyranitar
+Objective: Explore with Tyranitar
+Place: Mystifying Forest 10F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ??? (Tyranitar as a Recruit)
+Wonder Mail S:
+5N1P4 0YYRX=H M42C7
+&5XMP @&NN&3M =WJ#M
+
+
+
+==============
+Venonat
+==============
+Pokémon can also be found:
+
+Client: Venonat
+Objective: Deliver Sleep Seed
+Place: Craggy Coast B8F
+Restrictions: None
+Difficulty: B (30)
+Reward: ??? (Venonat as a Recruit)
+Wonder Mail S:
+PT31X S=Y8R%7 2@PJ3
+%J5N# S447913 C+X2Q
+
+
+
+==============
+Vileplume
+==============
+Pokémon can also be found:
+
+Client: Vileplume
+Objective: Rescue Gengar
+Place: Shimmer Desert 7F
+Restrictions: None
+Difficulty: 3 Star
+Reward: ??? (Vileplume as a Recruit)
+Wonder Mail S:
+F0JSY =68+68- PPFF&
+KYQKC X&Y6Q%P F1M9P
+
+
+
+==============
+Vulpix
+==============
+Pokémon can also be found:
+
+Client: Vulpix
+Objective: Rescue Numel
+Place: Crystal Cave 10F
+Restrictions: None
+Difficulty: 1 Star
+Reward: ??? (Vulpix as a Recruit)
+Wonder Mail S:
+41RJ6 3XW=C%F 0YN5%
+=85CK QF5&6JX P2=&-
+
+
+
+==============
+Wailord
+==============
+Pokémon can also be found:
+
+Client: Wailord
+Objective: Deliver a Reviver Seed
+Place: Miracle Sea 17F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ??? (Wailord as a Recruit)
+Wonder Mail S:
+1N6NQ H45JY62 @4-T@
+CWTP= 8&-PQ0+ TJSXP
+
+
+
+
+17. Unknown Reward Missions
+-------------------------------------------
+These are missions that I wrote down but couldn’t remember if the reward was
+an egg, rare item, or a Recruit. If you happen to complete one of them and
+find out what the reward is let me know.
+
+
+Client: Bellosom
+Objective: Explore with Bellosom
+Place: ???
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward ???
+Wonder Mail S:
+HH5X- YM=%@7W 6HMH4
+5Y+F2 +7YPJ22 8KQP#
+
+
+Client: Dusclops
+Objective: Explore with Dusclops
+Place: ???
+Restrictions: None
+Difficulty: *4 (600)
+Reward: Hunger Seed
+Wonder Mail S:
+FXYYT PP@S7FK 8%9#N
+-Y%3M J-R&YTS 3JTK-
+
+
+Client:
+Objective: Explore with Grotle
+Place: Star Cave B9F
+Difficulty: B (30)
+Reward: ???
+Wonder Mail S:
+2JX7C C#FJ4NY NT33+
+H40XC YRTR%J0 C@=F6
+
+
+Client: Magnezone
+Objective: Arrest Mamoswine
+Place: Bottomless Sea B29F
+Restrictions: None
+Difficulty: 6 Star
+Reward: ???
+Wonder Mail S:
+T+T69 4@3+Y0H 4@SSJ
+TR7@K 46YPH== JKS6X
+
+
+Client: Magnezone
+Objective: Arrest Electrike
+Place: Marine Resort 17F
+Restrictions: With Blaziken
+Difficulty: 5 Star (800)
+Reward: ???
+Wonder Mail S:
+Q2J2S HJXQPY& @#TR+
+2H9F2 7H2NX4W XR%#5
+
+
+Client: Skiploom
+Objective: Take item from Staravia
+Place: Lake Afar B16F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ???
+Wonder Mail S:
+0@N#= 0X+SP3T 26P2-
+2J@KK 8P@65HM H5C2T
+
+
+Client: Magnezone
+Objective: Arrest Raichu
+Place: Midnight Forest B17F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ???
+Wonder Mail S:
+JFP5K 4RMN#4R TJM@H
+X#&0Y 7HWN4&3 NY=HR
+
+
+Client: Wurmple
+Objective: Find Green Gummi
+Place: Serenity River B6F
+Restrictions: None
+Difficulty: C (20)
+Reward: ???
+Wonder Mail S:
+=+#Q3 F+=WX#Y FC879
+26JM9 TN4RSQ7 QS&R7
+
+
+Client: Baltoy
+Objective: Guide Baltoy
+Place: Spacial Rift
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ???
+Wonder Mail S:
+=KRJP 5S#X&H9 F@8=T
+J@4%0 2N8NF%5 5#+N@
+
+
+Client: Magnemite
+Objective: Arrest Volbeat
+Place: Sky Stairway 42F
+Restrictions: None
+Difficulty: 9 Star (1600)
+Reward: ???
+Wonder Mail S:
+X=PJ3 RFJRM=C %H4%Y
+8RXP@ RXP92XN %C06X
+
+
+Client: Sandshrew
+Objective: Rescue Lanturn
+Place: Quicksand Cave B9F
+Restrictions: None
+Difficulty: S (90)
+Reward: ???
+Wonder Mail S:
+W00W8 4P7H@49 =78J%
+&MSK6 H+SN1=W W#YW=
+
+
+Client: Magnemite
+Objective: Arrest Jumpluff
+Place: Mt. Mistral 14F
+Restrictions: None
+Difficulty: 5 Star (800)
+Reward: ???
+Wonder Mail S:
+MN17W Y2&S6-= S6X2X
+-+@T3 RN3P+M8 @6=83
+
+
+Client: Monferno
+Objective: Rescue Monferno
+Place: Crystal Cave B9F
+Restrictions: None
+Difficulty: 1 Star (150)
+Reward: ???
+Wonder Mail S:
+F#48W Y7N@T5+ 00P+2
+JP@++ T0Y947P 46147
+
+
+Client: Tangela
+Objective: Take item from Geodude
+Place: Amp Plains 6F
+Restrictions: None
+Difficulty: S (90)
+Reward: ??? ( as a Recruit)
+Wonder Mail S:
+9#K%S RN9JS#2 14=#8
+@FHXNX 6&&FP& J&0W9
+
+
+Client: Aggron
+Objective: Find Gold Gummi
+Place: Craggy Coast B9F
+Restrictions: None
+Difficulty: B (30)
+Reward: ??? ( as a Recruit)
+Wonder Mail S:
+2H##8 RPNH5QR YJW5R
+7PWK1 #N2R7C9 KK5#5
+
+
+Reward: ??? ( as a Recruit)
+Wonder Mail S:
+7R9MC SP9T2J2 1&++6
+SW8QT 0-H9&QS 8M-Q0
+
+
+Client: Seel
+Objective: Guide Seel
+Place: Bottomless Sea
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: ???
+Wonder Mail S:
+@1YXX -=4=5-2 –YP-N
+8M48P 70RNPXC RS1KW
+
+
+Client: Gabite
+Objective: Search for Vigoroth
+Place: Beach Cave
+Restrictions: None
+Difficulty: E (10)
+Reward: ???
+Wonder Mail S:
+=N%&- S#+38YH 9+4HM
+NK0H4 N+X861H 4W&@5
+
+
+Client: Houndoom
+Objective: Deliver Oran Berry
+Place: Foggy Forest 6F
+Restrictions: None
+Difficulty: A (60)
+Reward: ???
+Wonder Mail S:
+NK682 M7P&0=1 4W=W8
+NMQF1 M&XN06 5TJ3N
+
+
+Client: Relicanth
+Objective: Search for Golbat
+Place: Crystal Crossing
+Restrictions: None
+Difficulty: S (90)
+Reward: ???
+Wonder Mail S:
+0T7Q# 658HR&W 0SP@S
+2TRJ8 W148K-R @RX95
+
+
+Client: Shroomish
+Objective: Retrieve the stolen item
+Place: World Abyss B19F
+Restrictions: None
+Difficulty: 7 Star (1200)
+Reward: ???
+Wonder Mail S:
+8&8M% XC2T-5S P4%2J
+F@PQM NWPNCJ% 4#=0W
+
+
+Client: Magnezone
+Objective: Arrest Steelix
+Place: Beach Cave
+Restrictions: None
+Difficulty: D (15)
+Reward: ???
+Wonder Mail S:
+=320W 2F&88Y8 =PNF+
+0K7HC HK9N1NT TPY=C
+
+
+Client: Electrike
+Objective: Prospect with Electrike
+Place: Mystifying Forest 9F
+Restrictions: None
+Difficulty: 4 Star (600)
+Reward: ???
+Wonder Mail S:
+7T=R= 50MWFFR P+S9P
+HHP84 X21N2P2 NW0X&
+
+
+
+
+18. FAQ
+---------------------------------------------
+These are questions I’ve heard people asked repeatedly.
+
+Q: Is Arceus in this game?
+A: No. But there is a statue of it at the end of Destiny Tower.
+
+
+Q: What are the Ranks?
+A: Here is a list of all the ranks:
+
+Name of Rank | Points Need | Max Storage Item | Reward
+=============================================================
+Normal Rank                                      64 items
+Bronze Rank                 100                   96 items              Sitrus
+Berry
+Silver Rank                   300                 200 items              Zinc
+Gold Rank                  1600                320 items              Ginseng
+Diamond Rank           3200                480 items              Protein
+Super Rank                5000                560 items              Calcium
+Ultra Rank                 7500                640 items              Iron
+Hyper Rank              10500               800 items             Joy Seed
+Master Rank            13500             1000 items             Joy Seed
+Master * Rank         17000                                     Gain access to
+Oblivion Forest
+Master ** Rank       21000                                Gain access to
+Treacherous Waters
+Master *** Rank     25000                                       Gain access to
+Southern Islands
+Guildmaster Rank  100000                                 Gain access to
+Inferno Cave
+
+
+Q: Is it possible to reuse Wonder Mails codes?
+A: I heard someone say that after a week, you can reuse the same codes again.
+I haven’t tested this yet though.
+
+
+
+
+19. Legal Stuff
+---------------------------------------------
+This may not be reproduced under any circumstances except for personal private
+use. No one is allowed to use this guide on their website or take info from
+this guide and place it in their own guide without my permission. If this rule
+is broken, it will be a violation of the copyright.
+
+Copyright 2009 Ryan Spriggs
+
+
+
+
+20. Special Thanks
+---------------------------------------------
+Nintendo-making the Pokémon games
+Prima-making guides for games (where I got info on some of the dungeons, types
+of missions, and items)
+Nhahtdh- posted info the Treasure Memo Hints
+Viewers-people helping other people
+
+
+People who posted and send me Wondermail Codes and Info
+===================================================
+28Stories_Peak
+ABZB
+animalcrssing10
+aslan777
+cbof
+Chaos Team
+CharizardFire
+Cheken
+Classicgamer83
+Commander_Bokko
+Crystalglacia
+Darkever64
+Deoxys5
+DinnerAdventure
+Doomerang
+DuckFeathers
+FenrirOmega13
+flametakuya
+grizz96
+guglyx
+Icyterror
+J_Nics
+Lucario
+mapman94
+Master Espeon
+Mecha King Ghidora
+Mega_Charizard
+meweth
+Mist_Ecchan
+mtpfreak
+nickyvw418
+ninja_soul6
+oh_crumbs
+OgreGunner
+Oreganoruler
+PikaQuilWarrior
+Shadow of a Dragon
+ShadowWindSea
+Skyminxyz
+Sparktail
+ubm_Vivi
+WhiteTRex
+_Wigglytuff_
+
+
+
+21. Contact Info
+-------------------------------
+If you still have questions, find incorrect Wondermails or corrections I need
+to make, have comments, or have something you think I should add to my guide,
+please email me at sonictrainer@verizon.net. Please don’t send hate mail (-_-)
+*.
+
+Have some Wondermail Codes? Just sent the Wondermail Code or the format below
+and I’ll post them in the guide.
+IMPORTANT NOTE: Don’t send any AR generated or Wonder Mail S codes created
+from a WM generator.
+
+Client:
+Objective:
+Place:
+Restrictions:
+Reward:
+Wonder Mail S:
+
+If you have a Gamespot/Gamesfaqs account, you can also post in the Topic on
+the PMD: EOS Board called “Wondermail! 2” and/or “Message me” on
+www.gamespot.com.
+
+All contributions will be added to the Special Thanks Section.
+
+
+Restore Page
+
+This website uses cookies to enhance user experience and to analyze performance and traffic on our website. We also share information about your use of our site with our social media, advertising and analytics partners.Privacy Policy
+Do Not Sell My Personal Information Accept Cookies

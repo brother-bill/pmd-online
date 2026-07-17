@@ -13,6 +13,10 @@ import {
     getPMDMove,
     describeMove,
     calcPMDTypeEffectiveness,
+    getPMDAbilityDesc,
+    iqLabel,
+    iqGroupFor,
+    unlockedIqSkills,
     pmdGenerations,
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
@@ -27,6 +31,8 @@ interface MemberMoveDetail {
 interface MemberDetails {
     types: string;
     ability: string;
+    iq: string;
+    iqSkills: string;
     xp: string;
     weak: string;
     resist: string;
@@ -145,11 +151,20 @@ interface MemberDetails {
                             Give
                         </button>
                         }
+                        <button
+                            type="button"
+                            class="action"
+                            [attr.aria-label]="'Feed a Gummi to ' + member.species + ' to raise IQ'"
+                            (click)="feed(member)">
+                            Feed
+                        </button>
                     </span>
                     @if (detailsFor(member.id); as d) {
                     <div class="details" [id]="'member-details-' + member.id">
                         <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
                         <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
+                        <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
+                        <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
                         <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
                         <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
                         <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
@@ -419,7 +434,11 @@ export class TeamManagementDialogComponent {
         const types: TypeName[] = species?.types ?? ['Normal'];
 
         const abilityName = species?.abilities['0'];
-        const abilityDesc = abilityName ? gen.abilities.get(abilityName)?.shortDesc : undefined;
+        // Prefer the PMD-authentic ability text; fall back to the mainline
+        // @pkmn shortDesc for abilities the classic PMD list didn't cover.
+        const abilityDesc = abilityName
+            ? getPMDAbilityDesc(abilityName) ?? gen.abilities.get(abilityName)?.shortDesc
+            : undefined;
 
         const nextXp = member.level >= 100 ? null : xpForLevel(member.level + 1);
         const xp =
@@ -454,6 +473,9 @@ export class TeamManagementDialogComponent {
             ...(member.isBossRecruit ? ['boss recruit'] : []),
         ].join(' · ');
 
+        const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
+        const iqSkills = unlockedIqSkills(member.iq ?? 0, iqGroup);
+
         return {
             types: types.join(' · '),
             ability: abilityName
@@ -461,6 +483,10 @@ export class TeamManagementDialogComponent {
                     ? `${abilityName} — ${abilityDesc}`
                     : abilityName
                 : '—',
+            iq: `${iqLabel(member.iq ?? 0)} · Group ${iqGroup}`,
+            iqSkills: iqSkills.length
+                ? iqSkills.map(s => s.name).join(', ')
+                : 'none yet — feed Gummis',
             xp,
             weak: weak.join(', ') || 'nothing',
             resist: resist.join(', ') || 'nothing',
@@ -513,6 +539,23 @@ export class TeamManagementDialogComponent {
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
         this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
         this.givingTo.set(null);
+        await this.refresh();
+    }
+
+    /** Feed the highest-IQ Gummi in the bag to this member (doc 16). */
+    protected async feed(member: PmdRosterEntry): Promise<void> {
+        const options = await this.save.feedableGummis(member.id);
+        if (options.length === 0) {
+            this.notice.set('No Gummis in the bag to feed.');
+            return;
+        }
+        const best = options[0];
+        const gain = await this.save.feedGummi(member.id, best.itemId);
+        this.notice.set(
+            gain > 0
+                ? `${member.species} ate the ${best.name}! IQ rose by ${gain}.`
+                : `Couldn't feed the ${best.name}.`,
+        );
         await this.refresh();
     }
 

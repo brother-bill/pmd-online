@@ -1,4 +1,4 @@
-import { pmdGenerations } from '../../pokemon-data';
+import { pmdGenerations, pmdMovesLearnedAt } from '../../pokemon-data';
 
 /**
  * Level-up moves a species learns at exactly the given level (doc 03 §5).
@@ -9,6 +9,10 @@ export async function movesLearnedAtLevel(
     level: number,
     genNum = 9,
 ): Promise<string[]> {
+    // PMD-authentic learnset (gen 1-4) wins; null → fall back to @pkmn (gen 5+).
+    const eos = pmdMovesLearnedAt(speciesName, level);
+    if (eos !== null) return eos;
+
     const gen = pmdGenerations.get(genNum);
 
     try {

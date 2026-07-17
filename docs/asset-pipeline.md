@@ -1,0 +1,99 @@
+# Asset pipeline runbook — updating the CDN from source-repo updates
+
+How to pull new upstream content (SpriteCollab sprites/portraits, PMDODump
+tilesets/particles/items/icons/bg), regenerate our Phaser-ready assets, upload
+to the CDN, and keep the game's registries in sync.
+
+- Pipeline home: `~/pokemon-assets/pipeline/` (see its `README.md` for script details)
+- CDN topology/CORS/debugging: [asset-cdn.md](./asset-cdn.md)
+- Bucket: R2 `pmd-online-images` → `https://assets.tahatime.com`
+
+## What each category needs (post-processing map)
+
+| Category | Source repo | Regenerate when… | Processing |
+|---|---|---|---|
+| `sprites/` | SpriteCollab `sprite/` | SpriteCollab pulled | `sprite.py`: parses AnimData.xml, builds Phaser atlas JSON per animation layer, extracts offset data (body/hands/head pixels), per-Pokémon manifest |
+| `portraits/` | SpriteCollab `portrait/` | SpriteCollab pulled | `portrait.py`: copies 40×40 PNGs, flattens variant dirs, per-ID manifest with traits |
+| `tilesets/` | PMDODump `RawAsset/TileDtef/` | RawAsset submodule updated | `genAtlasV2.js`: slices 24px tiles, dedupes, 1px extrude, packs `dungeon-atlas.{png,json}` |
+| `particle/` | PMDODump `RawAsset/Particle/` | RawAsset updated | `particle.py`: slices direction-suffixed sheets into Phaser atlases + combined manifest |
+| `item/`, `icon/`, `bg/` | PMDODump `RawAsset/{Item,Icon,BG}/` | RawAsset updated | straight copy (no processing) |
+| `objects/` | PMDODump `DumpAsset/Content/Object/*.dir` | — | **manual**: packed binary, no extractor; existing CDN objects were hand-extracted |
+| `sound/` | `local-assets/sound/` (this repo) | — | managed by hand + `sound/manifest.json` |
+| `feature/`, `ui/` | hand-made art | — | managed by hand |
+
+All of this is wrapped by `pipeline/bin/ingest.sh [categories…]` — it runs the
+right generator per category into `pipeline/staging/` (exact CDN layout) and
+stamps `staging/meta/versions.lock.json` with the source commits, so you never
+lose track of which repo versions the CDN assets came from.
+
+## The runbook
+
+```bash
+cd ~/pokemon-assets
+
+# 0. Preserve the current baseline (what the CDN matches right now)
+cp pipeline/versions.lock.json pipeline/reports/versions-pre-update-$(date +%Y%m%d).json
+
+# 1. Update source repos
+git -C SpriteCollab pull
+git -C PMDODump pull && git -C PMDODump submodule update --init --recursive
+
+# 2. Regenerate — only the categories whose sources changed
+pipeline/bin/ingest.sh sprites portraits        # after a SpriteCollab pull
+pipeline/bin/ingest.sh tilesets particle item icon bg   # after a PMDODump/RawAsset pull
+
+# 3. Diff staging vs CDN
+#    Small categories (item/icon/bg/particle/tilesets) — no creds needed:
+pipeline/bin/diff-cdn.sh item icon bg
+#    HUGE categories (sprites ~400k files, portraits ~50k) — use the bucket
+#    listing diff (needs R2 creds); HEAD-per-file would take hours AND
+#    rate-limits the CDN, which makes other audits report false 404s:
+export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
+pipeline/bin/diff-r2.sh sprites portraits
+
+# 4. Upload (dry-run first, then live). Never deletes remote files.
+pipeline/bin/upload.sh sprites portraits        # review the dry-run
+pipeline/bin/upload.sh --live sprites portraits
+pipeline/bin/upload.sh --live meta              # provenance stamp
+
+# 5. If the diff showed STALE (replaced) files: purge the Cloudflare cache
+#    (dashboard → tahatime.com zone → Caching → Purge). New files need no purge.
+```
+
+## Keeping THIS repo in sync afterwards
+
+```bash
+cd ~/singularity/apps/pmd-online
+
+# Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
+pnpm sync:sprite-coverage
+
+# Spawn pools exclude sprite-less species — regenerate whenever coverage changes
+pnpm generate:spawn-tables
+
+# Gate everything
+pnpm validate:content && pnpm audit:sprites && pnpm test
+
+# Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts together
+```
+
+Notes:
+- `sprite-coverage.ts` is generated — don't hand-edit the set.
+- Species in the missing set render as Substitute "?" (0000);
+  `pnpm validate:content` warns which main-quest bosses are affected.
+- Don't run coverage sync while a bulk HEAD sweep (`diff-cdn.sh` on a big
+  category) is running — rate-limited responses read as false "missing".
+  The sync script retries non-404s, but avoid the overlap anyway.
+
+## Known state (2026-07-16)
+
+- Sources baseline: PMDODump `6fdf9e26` (2025-08-23), SpriteCollab updated to
+  `89cf6e71` (2026-07-16). `PMDODump/RawAsset` working tree is dirty — review
+  `git -C ~/pokemon-assets/PMDODump/RawAsset status` before the next pull.
+- 45 dex numbers remain unsprited upstream (nobody has made them yet) — they
+  stay in `MISSING_SPRITE_DEX_NOS` until SpriteCollab grows them.
+- `icon/` (109 files) uploaded 2026-07-16; no game code loads `icon/` or `bg/`
+  yet (assets-in-waiting).
+- Unused-asset report: `python3 ~/pokemon-assets/pipeline/bin/audit-usage.py`
+  (items/icons/bg/particles/tilesets/sound referenced-vs-inventory + broken
+  sound reference check).

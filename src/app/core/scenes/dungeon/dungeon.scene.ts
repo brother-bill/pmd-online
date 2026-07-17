@@ -42,6 +42,7 @@ import {
     getDefaultMoveset,
     canEnterTile,
     traversalOf,
+    resolveFloorWeatherSetter,
 } from '../../../shared/lib/dungeon/turn-system';
 import type {
     EntityStats,
@@ -49,6 +50,7 @@ import type {
     SpawnOptions,
     SecondaryTerrainKind,
     StatusType,
+    WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
 import { STATUS_META } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
@@ -104,9 +106,13 @@ import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
     getPMDSpriteInfo,
     getPMDMove,
+    getPMDSpecies,
+    iqGroupFor,
     DEFAULT_PMD_STAT_STAGES,
     resolveMega,
+    megaEligibility,
 } from '../../../shared/lib/pokemon-data';
+import { applyIqStatSkills } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
@@ -183,6 +189,8 @@ export class DungeonScene extends BaseScene {
     private peerMirrors = new Map<string, RemotePeerEntity>();
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
+    /** Leader mega-evolved this run (persists across floor rebuilds; reset on a fresh run). */
+    private leaderMegaActive = false;
     /** Consecutive ticks our sprite disagreed with the shared state. */
     private selfDriftStrikes = 0;
     /** Last locally committed step — self-drift checks wait out the echo. */
@@ -1030,14 +1038,12 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (!marker) {
-            marker = this.add
-                .text(sprite.x, sprite.y, '…', {
-                    fontFamily: '"Pokemon-MD", sans-serif',
-                    fontSize: '10px',
-                    color: '#e6f2ff',
-                    stroke: '#20242c',
-                    strokeThickness: 3,
-                })
+            marker = addCrispText(this, sprite.x, sprite.y, '…', {
+                fontSize: '10px',
+                color: '#e6f2ff',
+                stroke: '#20242c',
+                strokeThickness: 3,
+            })
                 .setOrigin(0.5, 1)
                 .setDepth(20)
                 .setAlpha(0.9);
@@ -1077,6 +1083,10 @@ export class DungeonScene extends BaseScene {
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             this.allyCarry.clear();
+            // Mega is a per-run battle state — a fresh/resumed run starts
+            // un-evolved (the leader re-megas in battle). Floor advances
+            // (freshEntry=false) keep it, so the mega rides across floors.
+            this.leaderMegaActive = false;
             this.dungeonTurnStore.startDungeon();
             const resume = this.run.consumeResume();
             if (resume) {
@@ -1153,11 +1163,6 @@ export class DungeonScene extends BaseScene {
             leaderMegaForme?.megaSpecies,
         );
         this.playerAdapter.megaForme = leaderMegaForme?.forme;
-        if (leaderMegaForme) {
-            this.dungeonTurnStore.addMessage(
-                `${this.playerAdapter.speciesName} mega-evolved into ${leaderMegaForme.displayName}!`,
-            );
-        }
         if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
@@ -1178,6 +1183,16 @@ export class DungeonScene extends BaseScene {
         } else {
             await this.playerAdapter.initMoves();
         }
+        // IQ (doc 16): plumb the roster's IQ + resolved group onto the entity
+        // so IQ-skill effects can fire. Brick Tough's +10 max HP applies once on
+        // a fresh dungeon entry; a floor-advance carry-over already includes it.
+        this.playerAdapter.stats.iq = this.leaderEntry?.iq ?? 0;
+        this.playerAdapter.stats.iqGroup = iqGroupFor(
+            this.leaderEntry?.dexNo ?? 0,
+            getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
+        );
+        if (freshEntry) applyIqStatSkills(this.playerAdapter.stats);
+
         this.playerAdapter.wireEntityGrid(this.entityGrid);
         this.entityGrid.add(this.playerAdapter);
 
@@ -1209,6 +1224,9 @@ export class DungeonScene extends BaseScene {
         );
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
+        // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
+        // action routes here; the transform costs the turn (engine handles it)
+        this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
         if (runActive) {
             this.turnEngine.setDungeonLevel(this.run.dl());
         }
@@ -1659,12 +1677,43 @@ export class DungeonScene extends BaseScene {
     private rollFloorWeather(): void {
         const dungeon = this.run.dungeon();
         if (!dungeon) return;
+
+        // A weather-setting ability present on the floor overrides the seeded
+        // roll (Drizzle/Drought/Sand Stream impose weather; Air Lock/Cloud Nine
+        // suppress it). Order = priority: leader, allies, enemies.
+        //
+        // NETCODE: floor weather isn't host-streamed — every peer rolls it
+        // locally off the shared seed, which stays in lockstep ONLY because the
+        // roll is identical everywhere. This override reads `this.playerAdapter`
+        // (the LOCAL leader), which differs per peer, so applying it in a
+        // session would desync the skies. Restrict it to solo; MP keeps the
+        // peer-consistent seeded roll until weather becomes host-authoritative.
+        if (!this.session.isActive()) {
+            const forced = resolveFloorWeatherSetter([
+                this.playerAdapter,
+                ...(this.turnEngine?.getAllAllies() ?? []),
+                ...(this.turnEngine?.getAllEnemies() ?? []),
+            ]);
+            if (forced === 'clear') return; // Air Lock / Cloud Nine: no weather this floor
+            if (forced) {
+                const wt: WeatherType = forced === 'sun' ? 'sunny' : forced;
+                const damaging = wt === 'sandstorm' || wt === 'hail';
+                this.dungeonTurnStore.setWeather(wt, damaging ? BALANCE.damagingWeatherTurns : 999);
+                this.dungeonTurnStore.addMessage(this.weatherFlavor(wt));
+                return;
+            }
+        }
+
         const pool = weatherPoolFor(dungeon);
         if (pool.length === 0 || gameplayRng() >= BALANCE.floorWeatherChance) return;
 
         const type = pool[Math.floor(gameplayRng() * pool.length)];
         const damaging = type === 'sandstorm' || type === 'hail';
         this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
+        this.dungeonTurnStore.addMessage(this.weatherFlavor(type));
+    }
+
+    private weatherFlavor(type: string): string {
         const flavor: Record<string, string> = {
             sunny: 'The sunlight is strong!',
             rain: 'It started to rain!',
@@ -1672,7 +1721,7 @@ export class DungeonScene extends BaseScene {
             hail: 'It started to hail!',
             fog: 'A thick fog swirls around the floor…',
         };
-        this.dungeonTurnStore.addMessage(flavor[type] ?? `The weather changed to ${type}!`);
+        return flavor[type] ?? `The weather changed to ${type}!`;
     }
 
     /**
@@ -2658,6 +2707,10 @@ export class DungeonScene extends BaseScene {
         if (!carry && entry.xp > 0) {
             stats.xp = entry.xp;
         }
+        // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
+        stats.iq = entry.iq ?? 0;
+        stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+        if (!carry) applyIqStatSkills(stats);
         const moves = carry
             ? [...carry.moves]
             : entry.moves.length > 0
@@ -3102,10 +3155,69 @@ export class DungeonScene extends BaseScene {
         return moneyLost;
     }
 
-    /** The leader's mega forme this run, if it holds a matching stone. */
-    private resolveLeaderMega(): MegaForme | undefined {
+    /**
+     * The leader's mega forme it is ELIGIBLE for (held stone, or Rayquaza
+     * knowing Dragon Ascent). Eligibility ≠ active — the transform happens
+     * in battle via the "Mega Evolve" action; once active this run,
+     * `leaderMegaActive` keeps it applied across floor rebuilds.
+     */
+    private leaderMegaEligibility(): MegaForme | undefined {
         if (!this.leaderEntry) return undefined;
-        return resolveMega(this.leaderEntry.species, this.leaderEntry.heldItem);
+        return megaEligibility(
+            this.leaderEntry.species,
+            this.leaderEntry.heldItem,
+            this.leaderEntry.moves,
+        );
+    }
+
+    /** The forme to BUILD the leader with — only when mega is active this run. */
+    private resolveLeaderMega(): MegaForme | undefined {
+        return this.leaderMegaActive ? this.leaderMegaEligibility() : undefined;
+    }
+
+    /**
+     * In-battle mega evolution (2026-07-16): the "Mega Evolve" action. Live
+     * in-place transform — recompute stats from the mega species (keeping
+     * the current HP fraction, XP, and stat stages), swap types/ability and
+     * the sprite variant, and flag it active so it rides across floors.
+     */
+    private async megaEvolveLeader(): Promise<void> {
+        const adapter = this.playerAdapter;
+        if (!adapter || adapter.megaForme || !this.player) return;
+        const forme = this.leaderMegaEligibility();
+        if (!forme) return;
+
+        this.leaderMegaActive = true;
+
+        // Swap the visual to the mega variant (falls back to base art if the
+        // CDN lacks the mega sprite)
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                this.currentPokemonId,
+                adapter.speciesName,
+                { mega: forme.forme },
+            );
+            if (manager) this.player.swapVisual(new PMDAnimationDriver(this, manager));
+        } catch {
+            /* keep the base sprite; stats still transform */
+        }
+
+        // Recompute stats from the mega species, preserving live vitals
+        const oldHp = adapter.stats.hp;
+        const oldMax = Math.max(1, adapter.stats.maxHp);
+        const megaStats = createEntityStats(forme.megaSpecies, adapter.stats.level);
+        megaStats.hp = Math.max(1, Math.round(megaStats.maxHp * (oldHp / oldMax)));
+        megaStats.xp = adapter.stats.xp;
+        megaStats.statStages = adapter.stats.statStages;
+        adapter.stats = megaStats;
+        adapter.megaForme = forme.forme;
+        this.applyHeldBonuses(adapter); // mega stones carry no bonuses — no-op, but keep parity
+
+        EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
+        this.dungeonTurnStore.addMessage(
+            `${adapter.speciesName} mega-evolved into ${forme.displayName}!`,
+        );
     }
 
     /** Load accepted missions that target the active dungeon. */

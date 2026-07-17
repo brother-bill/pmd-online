@@ -1,0 +1,7075 @@
+PMD Explorers of Sky Comprehensive Recruitment Guide:
+
+Recruiting Pokémon in Pokémon Mystery Dungeon: Explorers of Sky is an essential
+aspect of the game, as having a diverse and strong team is crucial for success
+in dungeons. Here's a comprehensive recruitment guide to help you build a
+powerful team of Pokémon:
+Basics of Recruitment:
+1.      Friend Areas:
+o       Friend Areas are special zones where recruited Pokémon live. To recruit
+a Pokémon, you must first unlock its Friend Area.
+o       You can acquire Friend Areas by purchasing them from Wigglytuff's shop
+in Pokémon Square.
+2.      Recruitment Probability:
+o       Pokémon in dungeons can join your team after being defeated, but it's
+not guaranteed.
+o       Factors influencing recruitment include the leader's level, the
+Pokémon's species, the leader's Friendship level, and the size of your team.
+Increasing Recruitment Chances:
+1.      Leader's Level:
+o       Higher-leveled leaders have a better chance of recruiting Pokémon.
+o       Use Stat-boosting items like Gummis to increase your leader's level.
+2.      Friend Bow:
+o       Equip the Friend Bow to your leader to significantly increase the
+chances of recruiting a Pokémon.
+3.      IQ Skills:
+o       Certain IQ skills, like "Fast Friend," can increase the chances of
+recruiting Pokémon.
+o       Use Gummis to improve IQ.
+Dungeon-Specific Tips:
+1.      Legends and Special Pokémon:
+o       Some Pokémon only appear in specific dungeons or as part of special
+events.
+o       Check guides and online resources for information on where to find
+legendary and rare Pokémon.
+2.      Multiple Visits:
+o       Some Pokémon may not join your team on the first encounter. Revisit
+dungeons to increase your chances.
+Post-Recruitment Management:
+1.      Storage System:
+o       Utilize the Kangaskhan Storage System to store recruited Pokémon and
+manage your team effectively.
+2.      Evolution:
+o       Some Pokémon evolve after recruitment. Ensure you have the required
+evolution conditions met.
+3.      Moveset and Abilities:
+o       Consider the moveset and abilities of your recruited Pokémon. Diverse
+moves and complementary abilities enhance your team's strength.
+Special Recruits:
+1.      Legendary Pokémon:
+o       Legendary Pokémon usually require specific conditions to be recruited.
+Follow guides or in-game hints to recruit them.
+Recruiting Legendary Pokemon:
+Every legendary Pokemon spanning across the first 4 generations is available to
+be recruited. There are 5 different recruitment processes, which are the
+Challenge Letters, Seven Treasures, Secret Slab, Boss Fights, and Automatic
+Recruitment.
+
+Challenge Letters:
+There are 5 challenge letters available after obtaining the Secret Rank (Which
+you receive from Scizor after crevice cave. To unlock the mission, speak to the
+Mr. Mime outside of the guild.) After obtaining Secret Rank, you gain access to
+the challenge letters through Spinda Café. The challenges are sent at random, so
+checking everyday will increase your odds of finding a challenge letter. The 5
+Pokemon who can send challenge letters are:
+Mewtwo – Sky Stairway
+Raikou – Southeastern Islands (Master Rank Required)
+Entei – Inferno Cave (Guildmaster Rank Required)
+Suicune – Treacherous Waters (Master Rank Required)
+Jirachi – Star Cave (Special Episode Complete)
+
+The challenge letter will give the exact floor for the battle, and upon
+completion, the legendary will join your team.
+
+To speed up this process, the WonderCode links are:
+Challenger: Mewtwo
+Objetive: Defeat Mewtwo
+Place: Sky Stairway 27F
+Restrictions: None
+Difficulty: *7 (1200)
+Loot: ??? (Mewtwo Recruit)
+Wondermail S:
+NS5FH =Q=&7FW T8-32
+F21JH 3PX7%-6 13JXJ
+Challenger: Raikou
+Objective: Defeat Raikou
+Place: Southeastern Islands B19F
+Restrictions: None
+Difficulty: *5 (800)
+Loot: ???
+Wonder Mail S:
+F W Y X R P @ C J - & 5 % M X % R
+3 Y N + N N 4 6 P 0 9 K X 7 3 P 6
+
+A challenger: Entei
+Objective: Defeat Entei
+Place: Inferno Cave B24F
+Restrictions: None
+Difficulty: *6 (1000)
+Loot: ???
+Wonder Mail S:
+@ X 7 K H # C N P 7 3 1 + H C 0 %
+0 P K 4 W 1 - M 7 8 2 6 W @ K Q 3
+
+Challenger: Suicune
+Objective: Defeat Suicune
+Place: Treacherous Waters B16F
+Restrictons: None
+Difficulty: *5 (800)
+Loot: ???
+Wonder Mail S:
+Q C Y 1 S 8 H + W 0 @ @ M Q M 5 F
+% + F N 0 2 R 8 N C 7 = J M 7 Q Y
+
+Challenger: Jirachi
+Objective: Defeat Jirachi.
+Place: Star Cave Pit
+Restrictions: None
+Difficulty: B (30)
+Loot: ???
+Wonder Mail S:
+5 9 K H T 2 S K + 5 & & 8 K % M T
+@ N @ 4 K 9 R K 8 Q # C 0 C Y H W
+Seven Treasures:
+The Secret Rank (obtained from Scizor) opens up the Seven Treasure missions.
+They are once again given to the player randomly through the Spinda Café. The
+missions unlock 7 new dungeons, all with legendary boss fights on the final
+floor. Each Legendary has a 50% recruitment rate which cannot be changed by
+items. These legendries are:
+
+Articuno - Mt. Avalanche 20F
+Mew - Mystery Jungle 30F
+Kyogre – Bottomless Sea 50F
+Groudon – Shimmer Desert 10F
+Rayquaza – Sky Stairway 50F
+Heatran – Giant Volcano 20F
+Giratina – World Abyss 40F
+
+If you want to skip the waiting game, the wonder mail is attached below:
+Mt. Avalanche (19F)
+Boss: Articuno
+Treasure: Ice Flute (Ice-Type recruit item)
+Wonder Mail:
+4MP=  K98#  CT%Y
+R@–  &P7%  %K86
+Mysterious Jungle (29F)
+Boss: Mew
+Treasure: Grass Trumpet (Grass-Type recruit item)
+Wonder Mail:
+X%8S  WYY+  S-JF
+PFH@  @##K  5W8K
+Bottomless Sea (49F)
+Boss: Kyogre
+Treasure: Water Harmonica (Water-Type recruit item)
+Wonder Mail:
+FN01  HWN-  00%F
+8678  +XY@  &%#3
+Shimmering Desert (9F)
+Boss: Groudon
+Treasure: Earth Cymbal
+Wonder Mail:
+#&S6  NY2&  YJN=
+1P57  F0MN  MH7Y
+
+Sky Stairs (49F)
+Boss: Rayquaza
+Treasure: Flying Pianaca
+Wonder Mail:
+HW+8  66%T  5S51
++J5Y  4-K#  H@P-
+Giant Volcano (19F)
+Boss: Heatran
+Treasure: Fire Drum (Fire-Type recruit item)
+Wonder Mail:
+FH0T  HYNH  R0QF
+86N8  +SY@  &%YN
+
+World Abyss (29F)
+Boss: Giratina
+Treasure: Rock Megaphone
+Wonder Mail:
+WNWY  JXTK  &5C1
+4N3-  P4NM  8K&C
+
+Secret Slab:
+The Secret Slab/Enigma Part is obtained through random missions in Spinda Café
+or on the job bulletin board. Diamond Rank and the Marine Resort is required for
+the mission to show up. The wonder mail for the mission is shown below:
+Client: Houndoom
+Objective: Prospect with Houndoom
+Place: Beach Cave 2F
+Restrictions: None
+Difficulty: D
+Reward: ???
+Wonder Mail S:
+Q905R @WJ==@& 4QHY7
+#T2R9 KP7RF=J 1%MT3
+
+The Secret Slab recruitment Pokemon are unlike anything else we’ve seen. Each
+legendary appear as random spawns within certain floors of pre-determined
+dungeons. The legendries will always spawn on their respective floors, and are
+recruited in the same way as normal Pokemon, where the party leader needs to
+land the finishing blow.
+
+Zapdos - Amp Plains 7F (10% recruitment rate)
+Moltres – Giant Volcano 10F (30% recruitment rate)
+Lugia – Surrounded Sea 18F (10% recruitment rate)
+Celebi – Mystifying Forest 10F (20% recruitment rate)
+Ho-Oh – Mt Mistral 19F (10% recruitment rate)
+Latias – Spatial Rift 10F (0.1% recruitment rate)
+Latios – Deep Spatial Rift 5F (0.1% recruitment rate)
+Deoxys – Shimmer Hill 17F (-10% recruitment rate)
+Darkrai – Miracle Sea 3F (-22% recruitment rate)
+
+Each of these Pokemon are affected by recruitment items such as the golden mask.
+
+Boss Fights:
+Boss fight Pokemon are relatively simple to recruit. As you play through the
+main game, you will fight 9 legendary Pokemon. These will be all 4 Regis, the
+lake trio, Dialga and Palkia. Upon finishing the game, you can return to
+challenge them a second time, where they will join your team upon defeat.
+Regirock – Aegis Cave Rock Chamber
+Regice– Aegis Cave Ice Chamber
+Registeel – Aegis Cave Steel Chamber
+Uxie – Upper Steam Cave 8F
+Mesprit – Quicksand Pit 11F
+Azelf – Crystal Crossing 14F
+Dialga – Temporal Spire 11F (Must return by talking to Lapras and going through
+the Hidden Land)
+Palkia – Deep Spacial Rift 10F
+Regigigas – Aegis Cave Pit 6F
+
+Automatic Recruitment:
+The easiest Pokemon to recruit are the legendries which join your team
+automatically. These are:
+Cresselia – Defeat Darkrai (Main Story)
+Phione – Complete Miracle Sea twice
+Manaphy – Defeat Darkrai (Main Story)
+Shaymin – Complete Sky Peak twice
+
+Non-Legendary Pokemon
+Below is listed all Pokemon who can be recruited through dungeons. The easiest
+way to recruit them is to have the Golden Mask or Amber tear equipped.
+Unfortunately, these items are at the bottom of the Zero Isles, the most
+difficult dungeons in the game. Luckily, I have found wonder mail to bypass
+this. When the leader equips these items, the recruitment rate is boosted 20.1%
+
+Golden mask (required for Kecleon)
+C#64= H-WH@9X 9CPRC
+184YW K1=871K PR1&3
+
+Amber tear
+X&3#5 4X@-T@1 4&61Q
+4&M&8 --0NP6F Q%Q1%
+Bulbasaur: 8.2%
+Ivysaur: -10%
+Venusaur: -12%
+Charmander: 8.2%
+Charmeleon: -10%
+Charizard: -12%
+Squirtle: 8.2%
+Wartortle: -10%
+Blastoise: -12%
+Caterpie: 8.2%
+Metapod: -10%
+Butterfree: 5.5%
+Weedle: 8.2%
+Kakuna: 5%
+Beedrill: 5%
+Pidgey: 8.2%
+Pidgeotto: -4.5%
+Pidgeot: -10%
+Rattata: 8.2%
+Raticate: -4.5%
+Spearow: 8.2%
+Fearow: -4.5%
+Ekans: 0.5%
+Arbok: -12%
+Pikachu: 8.2%
+Raichu: -12%
+Sandshrew: 8.2%
+Sandslash: 0.5%
+Nidoran♀: 8.2%
+Nidorina: 0.5%
+Nidoqueen: -12%
+Nidoran♂: 8.2%
+Nidorino: 0.5%
+Nidoking: -12%
+Clefairy: -4.5%
+Clefable: -12%
+Vulpix: 8.2%
+Ninetales: -4.5%
+Jigglypuff: -4.5%
+Wigglytuff: -12%
+Zubat: 5.5%
+Golbat: -4.5%
+Oddish: 8.2%
+Gloom: 0.1%
+Vileplume: -12%
+Paras: 8.2%
+Parasect: -4.5%
+Venonat: 8.2%
+Venomoth: -4.5%
+Diglett: 8.2%
+Dugtrio: -4.5%
+Meowth: 8.2%
+Persian: -12%
+Psyduck: 8.2%
+Golduck: -12%
+Mankey: 8.2%
+Primeape: -4.5%
+Growlithe: 8.2%
+Arcanine: -12%
+Poliwag: 6.4%
+Poliwhirl: 0.5%
+Poliwrath: -4.5%
+Abra: 8.2%
+Kadabra: -4.5%
+Alakazam: -12%
+Machop: 8.2%
+Machoke: -4.5%
+Machamp: -10%
+Bellsprout: 8.2%
+Weepinbell: -10%
+Victreebel: -12%
+Tentacool: 8.2%
+Tentacruel: -4.5%
+Geodude: 8.2%
+Graveler: 0.5%
+Golem: 0.5%
+Ponyta: 8.2%
+Rapidash: -4.5%
+Slowpoke: 8.2%
+Slowbro: -12%
+Magnemite: 8.2%
+Magneton: -10%
+Farfetch'd: 6.4%
+Doduo: 6.4%
+Dodrio: 0.5%
+Seel: 3.9%
+Dewgong: -4.5%
+Grimer: 6.4%
+Muk: -4.5%
+Shellder: 6.4%
+Cloyster: -4.5%
+Gastly: 8.2%
+Haunter: 0.5%
+Gengar: -10%
+Onix: 1%
+Drowzee: 6.4%
+Hypno: -4.5%
+Krabby: 6.4%
+Kingler: -4.5%
+Voltorb: 6.4%
+Electrode: -4.5%
+Exeggcute: 6%
+Exeggutor: 0.5%
+Cubone: 8.2%
+Marowak: -4.5%
+Hitmonlee: -10%
+Hitmonchan: -12%
+Lickitung: 8.2%
+Koffing: 6.4%
+Weezing: -12%
+Rhyhorn: 6.4%
+Rhydon: -10%
+Chansey: 6.9%
+Tangela: 6.4%
+Kangaskhan: 6.4%
+Horsea: 8.2%
+Seadra: -10%
+Goldeen: 8.2%
+Seaking: -4.5%
+Staryu: 8.2%
+Starmie: -4.5%
+Mr. Mime: -4.5%
+Scyther: 8.2%
+Jynx: -4.5%
+Electabuzz: 0.5%
+Magmar: 0.5%
+Pinsir: 8.2%
+Tauros: 6.4%
+Magikarp: 8.2%
+Gyarados: -4.5%
+Lapras: 6.7%
+Ditto: 8.2%
+Eevee: 8.2%
+Vaporeon: -12%
+Jolteon: -12%
+Flareon: -12%
+Porygon: 6.4%
+Omanyte: 6.4%
+Omastar: -4.5%
+Kabuto: 6.4%
+Kabutops: 0.5%
+Aerodactyl: 8.2%
+Snorlax: -12%
+Articuno: 20%
+Zapdos: 10%
+Moltres: 30%
+Dratini: 8.2%
+Dragonair: -4.5%
+Dragonite: -10%
+Mewtwo: -22%
+Mew: 20%
+Chikorita: 8.2%
+Bayleef: -10%
+Meganium: -12%
+Cyndaquil: 8.2%
+Quilava: -10%
+Typhlosion: -12%
+Totodile: 8.2%
+Croconaw: -10%
+Feraligatr: -33.9%
+Sentret: 6.4%
+Furret: -4.5%
+Hoothoot: 6.4%
+Noctowl: -10%
+Ledyba: 8.2%
+Ledian: -4.5%
+Spinarak: 6.4%
+Ariados: 0.5%
+Crobat: -12%
+Chinchou: 8.2%
+Lanturn: -4.5%
+Pichu: 5.1%
+Cleffa: 8.2%
+Igglybuff: 8.2%
+Togepi: 6.4%
+Togetic: -12%
+Natu: 8.2%
+Xatu: -4.5%
+Mareep: 8.2%
+Flaaffy: 0.5%
+Ampharos: -4.5%
+Bellossom: -4.5%
+Marill: 0.5%
+Azumarill: 0.5%
+Sudowoodo: 0.5%
+Politoed: -12%
+Hoppip: 8.2%
+Skiploom: 0.5%
+Jumpluff: -10%
+Aipom: 6.4%
+Sunkern: 5.2%
+Sunflora: -12%
+Yanma: 8.2%
+Wooper: 8.2%
+Quagsire: 0.5%
+Espeon: -12%
+Umbreon: -12%
+Murkrow: 6.4%
+Slowking: 12%
+Misdreavus: 8.2%
+Unown: 8.2%
+Wobbuffet: -12%
+Girafarig: 6.4%
+Pineco: 8.2%
+Forretress: 0.5%
+Dunsparce: 6.4%
+Gligar: 8.2%
+Steelix: -10%
+Snubbull: 6.4%
+Granbull: 0.5%
+Qwilfish: 6.9%
+Scizor: -12%
+Shuckle: 8.2%
+Heracross: 6.4%
+Sneasel: 6.4%
+Teddiursa: 8.2%
+Ursaring: -12%
+Slugma: 8.2%
+Magcargo: 0.5%
+Swinub: 8.2%
+Piloswine: -12%
+Corsola: 8.2%
+Remoraid: 8.2%
+Octillery: -12%
+Delibird: 8.2%
+Mantine: 8.2%
+Skarmory: 8.2%
+Houndour: 8.2%
+Houndoom: -4.5%
+Kingdra: -12%
+Phanpy: 8.2%
+Donphan: 0.5%
+Porygon2: 5%
+Stantler: 6.4%
+Smeargle: 6.8%
+Tyrogue: 6.4%
+Hitmontop: -12%
+Smoochum: 6.4%
+Elekid: 8.2%
+Magby: 8.2%
+Miltank: 8.2%
+Blissey: -12%
+Raikou: 5%
+Entei: 6.4%
+Suicune: 6.4%
+Larvitar: 8.2%
+Pupitar: 0.5%
+Tyranitar: -12%
+Lugia: 10%
+Ho-Oh: 10%
+Celebi: 20%
+Treecko: 8.2%
+Grovyle: -10%
+Sceptile: -12%
+Torchic: 8.2%
+Combusken: -10%
+Blaziken: -12%
+Mudkip: 8.2%
+Marshtomp: -10%
+Swampert: -12%
+Poochyena: 8.2%
+Mightyena: -4.5%
+Zigzagoon: 8.2%
+Linoone: 0.5%
+Wurmple: 6.4%
+Silcoon: -10%
+Beautifly: 0.5%
+Cascoon: -10%
+Dustox: 0.5%
+Lotad: 6.4%
+Lombre: -4.5%
+Ludicolo: -12%
+Seedot: 8.2%
+Nuzleaf: 0.5%
+Shiftry: -12%
+Taillow: 6.4%
+Swellow: 0.5%
+Wingull: 6.4%
+Pelipper: -12%
+Ralts: 5%
+Kirlia: 0.5%
+Gardevoir: -10%
+Surskit: 6.4%
+Masquerain: -10%
+Shroomish: 6.4%
+Breloom: 0.5%
+Slakoth: 8.2%
+Vigoroth: -10%
+Slaking: -12%
+Nincada: 6.4%
+Ninjask: 0.5%
+Shedinja: -12%
+Whismur: 8.2%
+Loudred: -10%
+Exploud: -12%
+Makuhita: 4%
+Hariyama: -12%
+Azurill: 8.2%
+Nosepass: 6.4%
+Skitty: 6.4%
+Delcatty: -12%
+Sableye: 8.2%
+Mawile: 6.4%
+Aron: 6.4%
+Lairon: 0.5%
+Aggron: -10%
+Meditite: 5.5%
+Medicham: -12%
+Electrike: 6.4%
+Manectric: -10%
+Plusle: 8.2%
+Minun: 8.2%
+Volbeat: 8.2%
+Illumise: 8.2%
+Roselia: 6.4%
+Gulpin: 6.9%
+Swalot: -12%
+Carvanha: 0.5%
+Sharpedo: -12%
+Wailmer: 4%
+Wailord: -12%
+Numel: 6.4%
+Camerupt: -12%
+Torkoal: 6.4%
+Spoink: 6.4%
+Grumpig: -10%
+Spinda: 6.4%
+Trapinch: 8.2%
+Vibrava: 0.5%
+Flygon: -12%
+Cacnea: 6.4%
+Cacturne: 0.5%
+Swablu: 6.4%
+Altaria: -12%
+Zangoose: 6.4%
+Seviper: 6.4%
+Lunatone: 6.4%
+Solrock: 6.4%
+Barboach: 8.2%
+Whiscash: 0.5%
+Corphish: 8.2%
+Crawdaunt: -12%
+Baltoy: 5.6%
+Claydol: 0.5%
+Lileep: 6.4%
+Cradily: -4.5%
+Anorith: 8.2%
+Armaldo: -4.5%
+Feebas: 8.2%
+Milotic: -12%
+Castform: 6.4%
+Kecleon: -49.5%
+Shuppet: 6.4%
+Banette: -10%
+Duskull: 6.4%
+Dusclops: -10%
+Tropius: 6.4%
+Chimecho: 6.9%
+Absol: 8.2%
+Wynaut: 8.2%
+Snorunt: 6.4%
+Glalie: 0.5%
+Spheal: 8.2%
+Sealeo: 0.5%
+Walrein: 0.5%
+Clamperl: 8.2%
+Huntail: -12%
+Gorebyss: -12%
+Relicanth: 6.4%
+Luvdisc: 8.2%
+Bagon: 6.4%
+Shelgon: 0.5%
+Salamence: -10%
+Beldum: 6.4%
+Metang: 0.5%
+Metagross: -10%
+Regirock: -12%
+Registeel: -12%
+Regice: -12%
+Latias: 0.1%
+Latios: 0.1%
+Kyogre: -10%
+Groudon: -10%
+Rayquaza: -10%
+Jirachi: -12%
+Deoxys: -10%
+Turtwig: 8.2%
+Grotle: -10%
+Torterra: -12%
+Chimchar: 8.2%
+Monferno: -10%
+Infernape: -12%
+Piplup: 8.2%
+Prinplup: -10%
+Empoleon: -12%
+Starly: 8.2%
+Staravia: 8.2%
+Staraptor: 1.5%
+Bidoof: 8.2%
+Bibarel: 3.5%
+Kricketot: 8.2%
+Kricketune: 4.5%
+Shinx: 8.2%
+Luxio: 0.5%
+Luxray: -12%
+Budew: 8.2%
+Roserade: -12%
+Cranidos: 8.2%
+Rampardos: 1.5%
+Shieldon: 8.2%
+Bastiodon: 1.5%
+Burmy: 8.2%
+Wormadam: 8.2%
+Mothim: 8.2%
+Combee: 6.4%
+Vespiquen: -4.5%
+Pachirisu: 8.2%
+Buizel: 8.2%
+Floatzel: 0.5%
+Cherubi: 8.2%
+Cherrim: 1.5%
+Shellos: 6.4%
+Gastrodon: 8.2%
+Ambipom: 8.2%
+Drifloon: 2.5%
+Drifblim: 2.5%
+Buneary: 8.2%
+Lopunny: -12%
+Mismagius: 8.2%
+Honchkrow: -12%
+Glameow: 8.2%
+Purugly: -10%
+Chingling: 8.2%
+Stunky: 8.2%
+Skuntank: 0.5%
+Bronzor: 8.2%
+Bronzong: 1.5%
+Bonsly: 8.2%
+Mime Jr.: 8.2%
+Happiny: 8.2%
+Chatot: -10%
+Spiritomb: -10%
+Gible: 8.2%
+Gabite: 8.2%
+Garchomp: 0.5%
+Munchlax: 8.2%
+Riolu: 8.2%
+Lucario: -10%
+Hippopotas: 8.2%
+Hippowdon: 8.2%
+Skorupi: 8.2%
+Drapion: -12%
+Croagunk: 8.2%
+Toxicroak: -12%
+Carnivine: 8.2%
+Finneon: 8.2%
+Lumineon: 8.2%
+Mantyke: 8.2%
+Snover: 8.2%
+Abomasnow: -10%
+Weavile: -12%
+Magnezone: -12%
+Lickilicky: -12%
+Rhyperior: -12%
+Tangrowth: 8.2%
+Electivire: -12%
+Magmortar: -10%
+Togekiss: -12%
+Yanmega: -10%
+Leafeon: -10%
+Glaceon: -10%
+Gliscor: -4.5%
+Mamoswine: -12%
+Porygon-Z: -4.5%
+Gallade: -12%
+Probopass: 8.2%
+Dusknoir: 8.2%
+Froslass: -10%
+Rotom: -12%
+Uxie: 100%
+Mesprit: 10%
+Azelf: 100%
+Dialga: 100%
+Palkia: 100%
+Heatran: 8.2%
+Regigigas: 100%
+Giratina: 8.2%
+Cresselia: 100%
+Phione: 100%
+Manaphy: 100%
+Darkrai: -22%
+Shaymin: 100%
+
+Explorers of Sky is the highly-regarded "definitive edition" of the second set of Pokémon Mystery Dungeon games, released in April 2009 in Japan and October/November 2009 in the USA, Australia, and Europe. As with both its predecessor set Red and Blue Rescue Team and its counterpart games Explorers of Time and Darkness, all Pokémon up until a certain point are available and can be recruited in the game.
+
+Where Explorers of Sky differs from Time and Darkness is that, unlike those two games, it does not have any version exclusive Pokémon and does not require the use of Wonder Mail in order to gain access to all the dungeons and Pokémon. In this sense it is very self-contained: all Pokémon are available in the game without trading, access to another game, or access to Internet servers required.
+
+The Pokémon available in Explorers of Sky range through National Pokédex numbers #1 - #492 (Bulbasaur through Shaymin). This encompasses all Pokémon introduced in the first four generations except for Arceus, which had not been officially released at the time Explorers of Sky was released (though Arceus does make a cameo as a statue at the end of Destiny Tower). This guide will walk you through information on all of the following:
+
+How recruit mechanics work in this game, as well as all the possible methods of recruitment
+How to track what Pokémon you have recruited
+Where to find every Pokémon
+The spawn and recruit rates of every Pokémon
+How to boost your recruit chances
+How to recruit Kecleon, the individual Pokémon with the lowest possible recruitment chance
+Information about evolution items
+Strategies for optimizing your recruitment
+With that all said, let's get recruiting!
+Before You Begin: Personality Quiz & Starter
+If you aim to recruit every Pokémon in the game, you may need to be thinking about it before you even start the game. The reason for this is twofold - one, the personality quiz has a question which influences recruitment; two, one of the possible starter or partner Pokémon may be valuable to you in your recruitment search.
+
+Personality Quiz
+
+
+Exclusive to Explorers of Sky, the very first question on the quiz asks you if you have previously played Explorers of Time or Darkness. As it turns out, this question - insignificant as it sounds - in fact has a definite impact on recruitment. If you answer "yes" to this question, 166 Pokémon have their recruit rates doubled the first time you recruit them. After you already have them on your team, their rate "reverts" to their normal rate. These 166 are, with a handful of exceptions, exclusively Pokémon that you are able to encounter throughout the game's main story (that is, up to Dialga).
+
+It is currently unclear - though there is an interest in looking into it - if answering "No" to the Time/Darkness question will ever unlock the doubled recruit rates (say, after beating Dialga or Darkrai). If I learn for sure whether this is the case, I will update this section.
+
+Pokémon that are part of this group of 166 will have 2 recruit rates listed in the "Pokémon by Recruit Rate" table later on in this document.
+
+The short list of Pokémon who are part of this group follows in the next subsection, "Pokémon with Doubled Recruit Rates".
+
+If you are intending to recruit every Pokémon, answering "Yes" to this will obviously make your life a little easier!
+
+Starter Pokémon
+Every Pokémon in the game belongs to an IQ Group. This IQ Group determines what AI skills and passive effects a Pokémon can learn by ingesting Gummis. There is exactly 1 IQ skill that has any effect on Recruitment: Fast Friend, which is exclusive to IQ Groups B and H. The exact information about this IQ skill is given in the "Factors that Boost Recruitment" section. However, it is useful to know that the Fast Friend skill is required to recruit every Pokémon in the game, and only one Pokémon that can be a starter or partner Pokémon is able to get this IQ skill: Chikorita.
+
+
+
+If you are planning to recruit them all, consider aiming for a Chikorita starter or partner. If you don't, you can of course still recruit every Pokémon, but you will need to find another Pokémon in the B or H IQ groups to give Gummis to and raise to level 99/100. Using a starter or partner Chikorita simply ensures that you will have a guaranteed Pokémon from the start that you can invest in with levels and Gummis.
+
+Note of course that if your starter is Bulbasaur, Treecko, or Turtwig, you cannot also have a Chikorita partner; you can also not have any of these three Pokémon as a partner if you choose Chikorita for your leader.
+
+The B and H IQ groups, and by definition Chikorita, also get the IQ skill Nature Gifter at 900 IQ. When a leader Pokémon with Nature Gifter ingests a Seed or Berry, its effect spreads to every Pokémon in the current dungeon party. This includes Joy Seeds and Golden Seeds, items that can raise a Pokémon's level by 1 or 5, respectively. A handful of Pokémon must be evolved in order to recruit certain species, which means they must have their level raised. Using a Joy Seed or Golden Seed on a leader with Nature Gifter and three teammates will apply its effect to all three, lessening the number of Seeds you must use to raise these Pokémon, and lessening the amount of dungeon level grinding you'll have to do.
+Before You Begin: Personality Quiz & Starter
+Pokémon with Doubled Recruit Rates
+This table displays each Pokémon that gets a boosted recruit rate if you answer "Yes" to the question "Have you played Explorers of Time or Darkness?" The table contains each Pokémon, its normal recruit rate, its boosted recruit rate, the main story dungeon you can find it in (though some of these Pokémon are also available in other dungeons in the postgame), and any notes pertaining to the dungeon or the Pokémon's recruitment.
+
+Pokémon
+
+Normal Recruit Rate	Doubled Recruit Rate	Main Story Location	Notes
+Caterpie	8.2%	16.4%	Apple Woods
+Butterfree	5.5%	11.0%	Apple Woods
+Weedle	8.2%	16.4%	Apple Woods
+Kakuna	5.0%	10.0%	Apple Woods
+Beedrill	5.0%	10.0%	Apple Woods
+Sandshrew	8.2%	16.4%	Northern Desert
+Sandslash	0.5%	1.0%	Quicksand Cave
+Nidorina	0.5%	1.0%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Nidorino	0.5%	1.0%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Zubat	5.5%	11.0%	Boss of Beach Cave	You cannot recruit Zubat when you encounter it as a boss.
+Oddish	8.2%	16.4%	Apple Woods
+Paras	8.2%	16.4%	Apple Woods
+Psyduck	8.2%	16.4%	Waterfall Cave
+Poliwag	6.4%	12.8%	Waterfall Cave
+Machop	8.2%	16.4%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Tentacool	8.2%	16.4%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Geodude	8.2%	16.4%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Graveler	0.5%	1.0%	Crystal Cave
+Golem	0.5%	1.0%	Crystal Cave
+Magnemite	8.2%	16.4%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Farfetch'd	6.4%	12.8%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Doduo	6.4%	12.8%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Dodrio	0.5%	1.0%	Amp Plains
+Seel	3.9%	7.8%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Grimer	6.4%	12.8%	Waterfall Cave
+Shellder	6.4%	12.8%	Beach Cave	You cannot recruit in this dungeon.
+Gastly	8.2%	16.4%	Dark Hill	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Haunter	0.5%	1.0%	Dark Hill	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Onix	1.0%	2.0%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Drowzee	6.4%	12.8%	Boss of Mt. Bristle	You cannot recruit Drowzee when you encounter it as a boss.
+Krabby	6.4%	12.8%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Voltorb	6.4%	12.8%	Postgame dungeons	It is unknown why Voltorb gets a boosted rate.
+Exeggutor	0.5%	1.0%	Apple Woods
+Cubone	8.2%	16.4%	Northern Desert
+Koffing	6.4%	12.8%	Boss of Beach Cave	You cannot recruit Koffing when you encounter it as a boss.
+Rhyhorn	6.4%	12.8%	Northern Desert
+Tangela	6.4%	12.8%	Waterfall Cave
+Staryu	8.2%	16.4%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Electabuzz	0.5%	1.0%	Amp Plains
+Magmar	0.5%	1.0%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Pinsir	8.2%	16.4%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Tauros	6.4%	12.8%	Amp Plains
+Ditto	8.2%	16.4%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Porygon	6.4%	12.8%	Temporal Tower	You cannot recruit in this dungeon.
+Omanyte	6.4%	12.8%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Kabuto	6.4%	12.8%	Beach Cave	You cannot recruit in this dungeon.
+Kabutops	0.5%	1.0%	Boss of Brine Cave	You cannot recruit Kabutops when you encounter it as a boss.
+Aerodactyl	8.2%	16.4%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Dratini	8.2%	16.4%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Hoothoot	6.4%	12.8%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Spinarak	6.4%	12.8%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Ariados	0.5%	1.0%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Natu	8.2%	16.4%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Mareep	8.2%	16.4%	Amp Plains
+Flaaffy	0.5%	1.0%	Amp Plains
+Hoppip	8.2%	16.4%	Apple Woods
+Skiploom	0.5%	1.0%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Yanma	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Wooper	8.2%	16.4%	Waterfall Cave
+Misdreavus	8.2%	16.4%	Dark Hill	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Girafarig	6.4%	12.8%	Amp Plains
+Pineco	8.2%	16.4%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Forretress	0.5%	1.0%	Sealed Ruins	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Dunsparce	6.4%	12.8%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Snubbull	6.4%	12.8%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Granbull	0.5%	1.0%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Shuckle	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Slugma	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Swinub	8.2%	16.4%	Forest Path	You cannot recruit in Forest Path without glitches.
+Corsola	8.2%	16.4%	Beach Cave	You cannot recruit in this dungeon.
+Skarmory	8.2%	16.4%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Houndour	8.2%	16.4%	Forest Path	You cannot recruit in Forest Path without glitches.
+Donphan	0.5%	1.0%	Crystal Cave
+Porygon2	0.5%	1.0%	Temporal Tower	You cannot recruit in this dungeon. Porygon2 is also never available to recruit directly, so its boosted rate does not matter.
+Stantler	6.4%	12.8%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Smeargle	6.8%	13.6%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Elekid	8.2%	16.4%	Amp Plains
+Magby	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Larvitar	8.2%	16.4%	Northern Desert
+Pupitar	0.5%	1.0%	Quicksand Cave
+Zigzagoon	8.2%	16.4%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Linoone	0.5%	1.0%	Forest Path	You cannot recruit in Forest Path without glitches.
+Beautifly	0.5%	1.0%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Lotad	6.4%	12.8%	Waterfall Cave
+Wingull	6.4%	12.8%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Ralts	5.0%	10.0%	Treeshroud Forest	You cannot recruit the first time you visit this dungeon.
+Kirlia	0.5%	1.0%	Treeshroud Forest	You cannot recruit the first time you visit this dungeon.
+Surskit	6.4%	12.8%	Waterfall Cave
+Shroomish	6.4%	12.8%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Breloom	0.5%	1.0%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Nincada	6.4%	12.8%	Quicksand Cave
+Ninjask	0.5%	1.0%	Quicksand Cave
+Sableye	8.2%	16.4%	Boss of Hidden Land	You cannot recruit Sableye when you encounter it as a boss.
+Mawile	6.4%	12.8%	Quicksand Cave
+Aron	6.4%	12.8%	Northern Desert
+Lairon	0.5%	1.0%	Northern Desert
+Electrike	6.4%	12.8%	Amp Plains
+Plusle	8.2%	16.4%	Amp Plains
+Minun	8.2%	16.4%	Amp Plains
+Volbeat	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Illumise	8.2%	16.4%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Numel	6.4%	12.8%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Trapinch	8.2%	16.4%	Northern Desert
+Vibrava	0.5%	1.0%	Quicksand Cave
+Cacnea	6.4%	12.8%	Northern Desert
+Cacturne	0.5%	1.0%	Northern Desert
+Seviper	6.4%	12.8%	Crystal Cave
+Lunatone	6.4%	12.8%	Temporal Tower	You cannot recruit in this dungeon.
+Solrock	6.4%	12.8%	Temporal Tower	You cannot recruit in this dungeon.
+Barboach	8.2%	16.8%	Waterfall Cave
+Whiscash	0.5%	1.0%	Waterfall Cave
+Baltoy	5.6%	11.2%	Northern Desert
+Claydol	0.5%	1.0%	Dark Hill	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Lileep	6.4%	12.8%	Drenched Bluff	You cannot recruit the first time you visit this dungeon.
+Anorith	8.2%	16.4%	Drenched Bluff	You cannot recruit the first time you visit this dungeon.
+Tropius	6.4%	12.8%	Hidden Land	You cannot recruit in this dungeon.
+Absol	6.8%	13.6%	Crystal Crossing
+Glalie	0.5%	1.0%	Crystal Crossing
+Spheal	8.2%	16.4%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Sealeo	0.5%	1.0%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Walrein	0.5%	1.0%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Bagon	6.4%	12.8%	Crystal Crossing
+Shelgon	0.5%	1.0%	Sealed Ruins	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Beldum	6.4%	12.8%	Crystal Cave
+Metang	0.5%	1.0%	Sealed Ruins	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Starly	8.2%	16.4%	Mt. Bristle	You cannot recruit the first time you visit this dungeon.
+Kricketot	8.2%	16.4%	Forest Path	You cannot recruit in Forest Path without glitches.
+Kricketune	4.5%	9.0%	Steam Cave	You cannot recruit the first time you visit this dungeon.
+Budew	8.2%	16.4%	Apple Woods
+Cranidos	8.2%	16.4%	Crystal Cave
+Rampardos	1.5%	3.0%	Hidden Land	You cannot recruit in this dungeon. Rampardos is also never available to recruit directly, so its boosted rate does not matter.
+Shieldon	8.2%	16.4%	Crystal Cave
+Bastiodon	1.5%	3.0%	Hidden Land	You cannot recruit in this dungeon. Bastiodon is also never available to recruit directly, so its boosted rate does not matter.
+Burmy-Sand	8.2%	16.4%	Apple Woods
+Burmy-Plant	8.2%	16.4%	Postgame dungeons	Most likely all three Burmy forms were given boosted rates.
+Burmy-Trash	8.2%	16.4%	Postgame dungeons	Most likely all three Burmy forms were given boosted rates.
+Wormadam-Sand	8.2%	16.4%	Crystal Cave
+Wormadam-Plant	8.2%	16.4%	Crystal Crossing
+Wormadam-Trash	8.2%	16.4%	Postgame dungeons	Most likely all three Wormadam forms were given boosted rates.
+Mothim	8.2%	16.4%	Dusk Forest	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Combee	6.4%	12.8%	Apple Woods
+Pachirisu	8.2%	16.4%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Floatzel	0.5%	1.0%	Crystal Crossing
+Cherubi	8.2%	16.4%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Cherrim	1.5%	3.0%	Treeshroud Forest	You cannot recruit the first time you visit this dungeon.
+Shellos-East	6.4%	12.8%	Beach Cave	You cannot recruit in this dungeon.
+Shellos-West	6.4%	12.8%	Drenched Bluff	You cannot recruit the first time you visit this dungeon.
+Gastrodon-East	8.2%	16.4%	Craggy Coast	You cannot recruit the first time you visit this dungeon.
+Gastrodon-West	8.2%	16.4%	Brine Cave	You cannot recruit the first time you visit this dungeon.
+Drifloon	2.5%	5.0%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Drifblim	2.5%	5.0%	Chasm Cave	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Buneary	8.2%	16.4%	Foggy Forest	You cannot recruit the first time you visit this dungeon.
+Mismagius	8.2%	16.4%	Dusk Forest	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Glameow	8.2%	16.4%	Crystal Crossing
+Chingling	8.2%	16.4%	Drenched Bluff	You cannot recruit the first time you visit this dungeon.
+Bronzor	8.2%	16.4%	Temporal Tower	You cannot recruit in this dungeon.
+Bronzong	1.5%	3.0%	Temporal Tower	You cannot recruit in this dungeon. Bronzong is also never available to recruit directly, so its boosted rate does not matter.
+Bonsly	8.2%	16.4%	Mt. Horn	You cannot recruit the first time you visit this dungeon.
+Gabite	8.2%	16.4%	Dusk Forest	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Garchomp	0.5%	1.0%	Hidden Land	You cannot recruit in this dungeon.
+Hippopotas	8.2%	16.4%	Quicksand Cave
+Hippowdon	8.2%	16.4%	Dusk Forest	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Skorupi	8.2%	16.4%	Quicksand Cave
+Carnivine	8.2%	16.4%	Northern Desert
+Tangrowth	8.2%	16.4%	Sealed Ruins	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Probopass	8.2%	16.4%	Sealed Ruins	You cannot revisit this dungeon and cannot recruit when you do visit it.
+Methods of Obtaining Pokémon
+Unlike the first set of Mystery Dungeon games, Red and Blue Rescue Team, Explorers of Sky actually offers several different methods of recruitment in addition to the familiar "defeat the Pokémon in a dungeon" method. These methods are as follows:
+
+After finishing a mission, the client of the mission may request to join your team. Only some Pokémon are available this way.
+After finishing a mission, the client of the mission may give you an Egg as thanks for completing the rescue mission. The Egg is cared for by Chansey and will hatch into a Pokémon after 6 to 9 in-game days. The Egg may come with an Egg Move or an Exclusive Item as well when it hatches. For a list of Pokémon that can be obtained through an Egg, see the "Eggs" subsection.
+When creating drinks in Spinda's Café, another Pokémon may randomly give you an Egg as a gift. This Egg will function identically to the Eggs you can receive from missions, although the pool of Pokémon it can hatch into is different.
+When creating drinks in Spinda's Café, you may be approached by a Pokémon who wishes to join your team. The pool of Pokémon that can join your team in this manner is the same as the pool that can hatch from Eggs given in Spinda's Café. See the "Spinda's Café" subsection for a full list.
+See the following subsections for information on each recruitment method.
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Methods of Obtaining Pokémon Table of ContentsNext: Spinda's Café
+Methods of Obtaining Pokémon
+Random Dungeon Recruitment
+Although Explorers of Time, Darkness, and Sky offer new methods of recruitment, recruiting Pokémon randomly within dungeons is still the primary way you will obtain them in this game. As such, it's worth going over some of the requirements and quirks about recruitment specific to this game.
+
+The basic gist of random dungeon recruitment can be summed up with this sentence: If your leader Pokémon defeats an enemy directly adjacent to itself, the enemy has a chance to ask to join the team.
+
+
+
+Some further definitions:
+
+"Adjacent" means "one tile in any of the cardinal directions, or diagonal, from the leader Pokémon."
+"Defeat" refers to any method by which your team gains experience for fighting an enemy Pokémon. This means that the basic attack, a move, Struggle, thrown items, and ranged moves (so long as they are adjacent) will all work for recruiting purposes, but an enemy Pokémon that faints from recoil damage, status conditions (burn, poison, Curse, Leech Seed, etc.), weather effects, explosions, or friendly fire from another enemy Pokémon will not have a chance to join your team.
+Your leader must be the one to land the final blow. Other Pokémon can contribute to the battle, but your leader's action must be the one that causes the Pokémon to faint. The only exception is in some scripted Legendary battles, where it does not matter how the battle goes because the Legendary will join you after the battle ends regardless of who landed the final blow. (See "Legendaries" for more information.)
+Any Pokémon that you fight in a dungeon which allows recruiting has the chance to join your team. This differs from Red and Blue Rescue Team where only base forms and middle forms (and a handful of fully evolved Pokémon) ever had the chance to join your team. Note that this does not mean every Pokémon has the chance to join your team: a handful of Pokémon are never found in any dungeon which allows recruiting. This effectively means you must obtain them through other means (evolution). See the "Pokémon Unrecruitable in Dungeons" subsection for further details about these Pokémon, and see "Dungeon Spawn Information", "Recruitment Options during the Main Story", and "Recruitment Options during Postgame" for specifics on which dungeons allow recruiting when.
+
+
+If you meet all these requirements when fighting an enemy Pokémon, they will have a chance to join your team. (For more information about what controls the numerical chance that a given Pokémon will join your team, see the "Recruit Rates and Spawn Rates" and "Factors that Boost Recruitment" sections.)
+
+Red and Blue Rescue Team placed some limits on how many Pokémon you could have in your dungeon party, and what would happen to Pokémon after they joined your team. Explorers of Time, Darkness, and Sky made some quality-of-life adjustments to these limits. Here is some information on what happens to a Pokémon after it joins your team:
+
+Once a Pokémon joins your team, it is already a permanent member, regardless of what happens to it in the dungeon. If the Pokémon faints, or if you dismiss it from your dungeon party, it will simply leave the dungeon party, but still be available to take to dungeons in the future. In other words, it does not leave your team forever, as it would have in Red and Blue Rescue Team.
+
+
+The maximum number of Pokémon you can have in your dungeon party at any given time is 4. However, Pokémon may still ask to join your team beyond this point. If they do, you can recruit them without having to dismiss any other party member permanently. When you do so, any members of your dungeon party over the 4-member limit will be sent out of the dungeon, but you will still be able to take them to dungeons in the future.
+Keep in mind, however, that there is also a maximum body size limit placed on your dungeon party of 6. If adding a Pokémon to your dungeon party would cause the size to exceed 6, then it will be sent out of the dungeon, even if you have fewer than 4 members. Unless listed below, every Pokémon has a body size of 1.
+The following Pokémon have a body size of 2:
+Lapras, Articuno, Zapdos, Moltres, Mantine, Raikou, Entei, Suicune, Salamence, Regirock, Regice, Registeel, Latias, Latios, Cherrim, Rhyperior
+The following Pokémon have a body size of 4:
+Onix, Gyarados, Steelix, Lugia, Ho-Oh, Wailord, Milotic, Castform, Kyogre, Groudon, Rayquaza, Dialga, Palkia, Regigigas, Giratina
+New to Explorers of Sky is the ability to choose which Pokémon is dismissed if you recruit a Pokémon above the 4-member limit. You cannot, however, dismiss the leader, and if there are other Pokémon that are required to be on your team (such as escort mission clients or the partner Pokémon during the main story), you cannot dismiss them, either.
+Overall, the quality of life changes introduced in Explorers of Time, Darkness, and Sky make it much easier to recruit and keep Pokémon over the course of the game, compared to Red and Blue Rescue Team.
+
+See the "Recruit Rates and Spawn Rates" section and its subsections for information about where to find each Pokémon within a dungeon.
+
+ Previous: Methods of Obtaining PokémonNext: Spinda's Café
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Random Dungeon Recruitment Table of ContentsNext: Eggs
+Methods of Obtaining Pokémon
+Spinda's Café
+Sometimes, after making a drink in Spinda's Café, a Pokémon will approach you and ask to join your team.
+
+
+
+The chance of a Pokémon deciding to join your team (or offering you an Egg) at Spinda's Café is dependent on the item you use to make a drink. The highest chance of triggering an "event" (unlocking a dungeon, getting an Egg, or getting a recruit) is 6.52% if you use a Hunger Seed; the next highest chance is 5% flat if you use a Gummi.
+
+The following table contains the list of Pokémon that you can get this way (or via Egg given at the café). Notice that it aligns pretty well with the list of Pokémon that can get boosted recruit rates.
+
+Caterpie	Weedle	Sandshrew	Zubat (after graduation)
+Oddish	Paras	Psyduck	Poliwag
+Machop	Tentacool	Geodude	Farfetch'd
+Doduo	Seel	Grimer	Shellder
+Gastly	Onix	Krabby	Cubone
+Koffing (after graduation)	Rhyhorn	Tangela	Staryu
+Pinsir	Tauros	Ditto	Omanyte
+Kabuto	Aerodactyl	Dratini	Hoothoot
+Spinarak	Pichu	Natu	Mareep
+Hoppip	Yanma	Wooper	Misdreavus
+Girafarig	Pineco	Dunsparce	Snubbull
+Shuckle	Slugma	Swinub	Corsola
+Skarmory	Houndour	Phanpy (after graduation)	Stantler
+Smeargle	Elekid	Magby	Larvitar
+Lotad	Wingull	Ralts	Surskit
+Shroomish	Nincada	Aron	Electrike (after graduation)
+Plusle	Minun	Volbeat	Illumise
+Numel	Trapinch	Cacnea	Seviper
+Lunatone	Solrock	Barboach	Baltoy
+Lileep	Anorith	Tropius	Absol
+Spheal	Bagon	Beldum	Starly
+Kricketot	Budew	Cranidos	Shieldon
+Burmy-Sand	Combee	Cherubi	Shellos (both forms)
+Drifloon	Buneary	Glameow	Chingling
+Bronzor	Bonsly	Hippopotas	Skorupi
+Carnivine
+Methods of Obtaining Pokémon
+Eggs
+One method of recruiting Pokémon to your team is to hatch them from an Egg. Eggs can be obtained either as rewards from missions or as gifts from Pokémon that you see in Spinda's Café when making drinks.
+
+
+
+Eggs from Missions
+If the Egg is obtained as a mission reward, the species that can be in the Egg will be chosen randomly from the base forms of Pokémon that can appear on the specific floor of the dungeon on which the mission is completed. (See "Recruit Rates and Spawn Rates" for tables that display recruit options within dungeons.) Note that this dungeon does not have to be one in which recruiting is enabled.
+
+
+
+It is possible to reset for an Egg in order to change its species. You will have to save before taking the mission and reset back to that point. Bear in mind however that any Egg you receive will need to spend 6 to 9 in-game days at Chansey's service before it will hatch, so it may be more effort than it's worth to reset for the species inside an Egg. However, you can speed this up by using the Give Up option or Escape Orbs immediately within a dungeon to quickly pass a day. This is quickest and most effective when done from Sky Peak or Marowak Dojo, as you can simply enter the dungeon again immediately without having to see your team's waking up cutscene and spend time moving through Treasure Town.
+
+Useful to note is that Pokémon that hatch from Eggs have the ability to hatch knowing Egg Moves. The Egg Move pool that any species can draw from is not necessarily a 1:1 correlation with any main series game's Egg Move pool. Consult ShinxHijinx's spreadsheet at https://docs.google.com/spreadsheets/d/18utO_lCpWQ7iXY9wpbtxXpgmzebEI2IRjADp6IrUKZ0/edit#gid=199542627 for more information on Egg Move availability. Resetting for Egg Moves is possible and likely easier than resetting for a Pokémon species: you can simply save outside Chansey's Day Care on the day the egg hatches and reset until you get a moveset you like.
+
+Another important note is that the gender of the hatched Pokémon is dependent on the floor that the mission that provided it was from. Even-numbered floors yield females, and odd-numbered floors yield males.
+
+There are likely some Pokémon that cannot be obtained via Egg. Legendary Pokémon are an obvious example, and it is probable that Kecleon is unobtainable as well due to its unique recruitment. However, the specifics of which Pokémon, if any, are excluded is at this time unavailable. If you have any insight or ideas, don't hesitate to contact me!
+
+Eggs from Spinda's Café
+When you make a drink at Spinda's Café, sometimes a Pokémon will send you an Egg. The chance of a Pokémon deciding to join your team or offering you an Egg at Spinda's Café is dependent on the item you use to make a drink. The highest chance of triggering an "event" (unlocking a dungeon, getting an Egg, or getting a recruit) is 6.52% if you use a Hunger Seed; the next highest chance is 5% flat if you use a Gummi.
+
+
+
+The list of potential Pokémon you can get through an Egg is the same as the list of potential Pokémon that you can recruit in Spinda's Café, and there is no known correlation between the species of Pokémon that gives you an egg and the species that hatches. The table below contains the full list. Notice that it aligns pretty well with the list of Pokémon that can get boosted recruit rates.
+
+Caterpie	Weedle	Sandshrew	Zubat (after graduation)
+Oddish	Paras	Psyduck	Poliwag
+Machop	Tentacool	Geodude	Magnemite
+Farfetch'd	Doduo	Seel	Grimer
+Shellder	Gastly	Onix	Drowzee
+Krabby	Cubone	Koffing (after graduation)	Rhyhorn
+Tangela	Staryu	Pinsir	Tauros
+Ditto	Porygon	Omanyte	Kabuto
+Aerodactyl	Dratini	Hoothoot	Spinarak
+Pichu	Natu	Mareep	Hoppip
+Yanma	Wooper	Misdreavus	Girafarig
+Pineco	Dunsparce	Snubbull	Shuckle
+Slugma	Swinub	Corsola	Skarmory
+Houndour	Phanpy (after graduation)	Stantler	Smeargle
+Elekid	Magby	Larvitar	Zigzagoon
+Lotad	Wingull	Ralts	Surskit
+Shroomish	Nincada	Mawile	Aron
+Electrike (after graduation)	Plusle	Minun	Volbeat
+Illumise	Numel	Trapinch	Cacnea
+Seviper	Lunatone	Solrock	Barboach
+Baltoy	Lileep	Anorith	Tropius
+Absol	Spheal	Bagon	Beldum
+Starly	Kricketot	Budew	Cranidos
+Shieldon	Burmy-Trash	Combee	Pachirisu
+Cherubi	Shellos (both forms)	Drifloon	Buneary
+Glameow	Chingling	Bronzor	Bonsly
+Hippopotas	Skorupi	Carnivine
+ Previous: Spinda's CaféNext: Missions
+ Recruitment Guide (DS) by Stargleam
+ Version: 2.03 | Updated: 05/10/2026
+
+  Previous: Eggs Table of ContentsNext: Pokémon Unrecruitable in Dungeons
+ Methods of Obtaining Pokémon
+ Missions
+ When completing a mission, it is possible that the client Pokémon will request to join your team. A mission that gives a client Pokémon as a reward will have ??? listed, although keep in mind that not every ??? mission reward will be a client joining you.
+
+ In order for a Pokémon to be a client for a mission, you must have attacked it in a dungeon beforehand.
+
+
+
+ The following two tables contain lists of Pokémon that cannot be clients. These tables were taken from an official Explorers of Sky Strategy Guide, and the second table was confirmed by the user "metoxys" on Reddit.
+
+ Pokémon that cannot be clients prior to defeating Dialga
+ Bulbasaur	Charmander	Squirtle	Pikachu
+ Vulpix	Zubat	Meowth	Marowak
+ Koffing	Chansey	Kangaskhan	Eevee
+ Omastar	Kabutops	Chikorita	Cyndaquil
+ Totodile	Xatu	Phanpy	Treecko
+ Torchic	Mudkip	Pelipper	Vigoroth
+ Skitty	Electrike	Manectric	Torkoal
+ Spoink	Duskull	Turtwig	Chimchar
+ Piplup	Shinx	Luxio	Luxray
+ Skuntank	Spiritomb	Munchlax	Riolu
+ Electivire
+ Pokémon that cannot be clients ever
+ Kakuna	Wigglytuff	Diglett	Dugtrio
+ Machoke	Magnemite*	Magneton
+ Drowzee
+
+ Mr. Mime	Gyarados	Lapras
+ Porygon
+
+ Articuno	Zapdos	Moltres
+ Mewtwo**
+
+ Mew	Marill	Sunflora
+ Unown
+
+ Wobbuffet	Scizor	Heracross
+ Sneasel
+
+ Teddiursa	Ursaring	Octillery
+ Porygon2
+
+ Raikou**	Entei**	Suicune**
+ Lugia
+
+ Ho-Oh	Celebi	Grovyle
+ Zigzagoon
+
+ Silcoon	Cascoon	Gardevoir
+ Breloom
+
+ Loudred	Azurill	Sableye
+ Mawile
+
+ Medicham	Spinda	Corphish
+ Armaldo
+
+ Castform	Kecleon	Chimecho
+ Wynaut
+
+ Regirock	Regice	Registeel
+ Latias
+
+ Latios	Kyogre	Groudon
+ Rayquaza
+
+ Jirachi**	Deoxys	Bidoof
+ Roserade
+
+ Pachirisu	Lopunny	Chatot
+ Lucario**
+
+ Croagunk	Magnezone*	Rhyperior
+ Porygon-Z
+
+ Gallade	Dusknoir	Froslass
+ Uxie
+
+ Mesprit	Azelf	Dialga
+ Palkia
+
+ Heatran	Regigigas	Giratina
+ Cresselia
+
+ Phione	Manaphy	Darkrai
+ Shaymin
+
+ *: This Pokémon can be a temporary member of the team on outlaw missions, but cannot join the team permanently through any mission.
+
+ **: This Pokémon can join the team through a challenge letter issued but not through any other circumstances. Lucario has a chance of having missions issued for it randomly in Spinda's Café - thanks to PhantomDE for notifying me!
+
+  Previous: EggsNext: Pokémon Unrecruitable in Dungeons
+Methods of Obtaining Pokémon
+Pokémon Unrecruitable in Dungeons
+Although no Pokémon has a low enough recruit rate to be unrecruitable, there are some Pokémon that do not appear in dungeons enabling recruitment. They are effectively unrecruitable.
+
+The following table displays all of these Pokémon and provides the method by which you do need to acquire them.
+
+Pokémon	How to Acquire
+Hitmonlee	Evolve Tyrogue (Mt. Travail 1F-19F, Lost Wilderness 1F-17F)
+Omastar	Evolve Omanyte (Brine Cave 1F-7F, Final Maze 1F-48F)
+Dragonite	Evolve Dratini (Craggy Coast 1F-9F, Marine Resort 1F-18F) or Dragonair (Brine Cave 8F-9F, Lower Brine Cave 1F-5F)
+Porygon2	Evolve Porygon (Deep Spacial Rift 3F-8F)
+Gardevoir	Evolve Ralts (Treeshroud Forest 1F-9F) or Kirlia (Treeshroud Forest 10F-20F)
+Manectric	Evolve Electrike (Far Amp Plains 3F-9F)
+Grumpig
+
+Evolve Spoink (Marine Resort 1F-7F)
+Dusclops
+
+Evolve Duskull (Sky Stairway 1F-49F)
+Salamence
+
+Evolve Bagon (Crystal Crossing 1F-7F, Final Maze 1F-48F) or Shelgon (Sky Stairway 1F-49F)
+Metagross
+
+Evolve Beldum (Crystal Cave 1F-7F) or Metang (Sky Stairway 1F-49F)
+Rampardos
+
+Evolve Cranidos (Crystal Cave 5F-9F)
+Bastiodon
+
+Evolve Shieldon (Crystal Cave 7F-11F)
+Purugly
+
+Evolve Glameow (Crystal Crossing 7F-13F)
+Bronzong
+
+Evolve Bronzor (Spacial Rift 7F-12F)
+Abomasnow
+
+Evolve Snover (Crevice Cave 1F-10F, Lower Crevice Cave 1F-4F)
+Porygon-Z
+
+Evolve Porygon2 (this will need you to evolve Porygon as Porygon2 is also unrecruitable; Porygon is available at Deep Spacial Rift 3F-8F)
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Pokémon Unrecruitable in Dungeons Table of ContentsNext: Recruitment Options Through the End of Postgame (SPOILERS)
+Recruitment Options during the Main Story (SPOILERS)
+The game does not start with recruitment enabled; you must "unlock" the option as you progress through the story. Additionally, several dungeons that you progress through during the main story have recruitment disabled (either temporarily or permanently). This section aims to quickly explain when you can and can't recruit Pokémon during the main story (that is, up until you fight Dialga and the credits roll).
+
+Beach Cave
+Recruiting is disabled on the first visit, and on all subsequent visits. Kabuto and Corsola can be found in Marine Resort; Shellos can be found in Miracle Sea; and Shellder can be found in Surrounded Sea.
+
+Drenched Bluff, Mt. Bristle
+Recruiting is disabled on the first visit, and on subsequent visits until recruiting is unlocked. After that point, recruiting is enabled for all visits.
+
+Waterfall Cave
+On the day that your rescue team is asked to explore Waterfall Cave, Chimecho will approach you and inform you that you can now recruit Pokémon that you find in dungeons.
+
+
+
+Starting from Chimecho saying this, you will be able to recruit Pokémon in any dungeon that you go to in which recruiting is enabled. This includes Waterfall Cave itself - it is the first dungeon that enables recruitment.
+
+When on a non-story-related mission, you will always be able to recruit so long as recruiting is enabled in the dungeon. During story progression, some dungeons may temporarily disable recruiting but enable it for subsequent visits.
+
+Apple Woods
+Recruiting is enabled in Apple Woods for the first and subsequent visits.
+
+Craggy Coast, Mt. Horn, Foggy Forest
+Recruiting is disabled for these dungeons on the first, story-related visit, and enabled for subsequent visits.
+
+Steam Cave
+Recruiting is disabled for this dungeon on the first visit and enabled for subsequent visits. However, you cannot access this dungeon again until finishing the main story.
+
+Amp Plains, Northern Desert
+Recruiting is enabled in these dungeons for the first and subsequent visits.
+
+Quicksand Cave, Crystal Cave, Crystal Crossing
+Recruiting is disabled for these dungeons on the first visit and enabled for subsequent visits. However, you cannot access these dungeons again until finishing the main story.
+
+Chasm Cave, Dark Hill, Sealed Ruin, Dusk Forest
+Recruiting is disabled in these dungeons and they can never be revisited after you finish them. The Pokémon you see in the dungeons will have to be obtained elsewhere, in the present. Many of them appear in Sky Stairway.
+
+Treeshroud Forest
+Recruiting is disabled for this dungeon on the first visit and enabled for subsequent visits. However, you cannot access this dungeon again until finishing the main story.
+
+Brine Cave
+Recruiting is disabled for these dungeons on the first visit and enabled on subsequent visits.
+
+Hidden Land, Temporal Tower
+Recruiting is disabled for these dungeons on the first visit and for all subsequent visits, with the exception of Dialga. Most of the inhabitants of Temporal Tower can be found in Spacial Rift, while most of the inhabitants of Hidden Land are unrecruitable and must be evolved.
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Recruitment Options during the Main Story (SPOILERS) Table of ContentsNext: Recruit Rates and Spawn Rates
+Recruitment Options Through the End of Postgame (SPOILERS)
+Once you beat the game (defeat Dialga and watch the credits), a lot of options open up to the player - most notably the ability to unlock a variety of postgame dungeons, and the ability to change leader and teammates. However, due to the fact that the postgame has a pretty expansive story as well, a handful of dungeons must be completed in order to truly finish the game and open it up entirely. Some of these dungeons have restrictions on recruitment, as described below.
+
+Mystifying Forest
+Recruiting is disabled the first time you visit, and enabled after successfully completing the dungeon.
+
+Graduating from the guild additionally enables the following Pokémon to spawn (and be recruited) in dungeons you may have already visited: Pikachu, Pichu, Phanpy, Donphan, Shinx, Luxio, Luxray, Riolu, Froslass.
+
+Lugia, Ho-Oh, and Deoxys will also spawn in their respective dungeons after graduation if you have the Secret Slab or Mystery Part.
+
+Sky Peak, Blizzard Island, Crevice Cave, Surrounded Sea, Miracle Sea, Aegis Cave
+In all of these dungeons, recruiting is enabled on the first visit and all subsequent visits.
+
+You cannot recruit Shaymin until you have cleared Sky Peak, Phione until you have cleared Miracle Sea, or Regice, Regirock, Registeel, and Regigigas until you have cleared Aegis Cave.
+
+Mt. Travail
+Recruiting is disabled on the first visit and enabled on subsequent visits.
+
+The Nightmare
+Recruiting is disabled on the first visit and this dungeon cannot be returned to. Most of its inhabitants are found in Marine Resort.
+
+Spacial Rift, Dark Crater
+Recruiting is disabled on the first visit and enabled on subsequent visits.
+
+Marine Resort
+Shortly after finishing Dark Crater, you will unlock Marine Resort. The mere act of unlocking this dungeon will allow the following Pokémon to begin spawning:
+
+Zapdos, Moltres, Celebi, Latias, Latios, Dusknoir, Darkrai
+
+ Previous: Recruitment Options during the Main Story (SPOILERS)Next: Recruit Rates and Spawn Rates
+ Recruitment Guide (DS) by Stargleam
+ Version: 2.03 | Updated: 05/10/2026
+
+  Previous: Recruitment Options Through the End of Postgame (SPOILERS) Table of ContentsNext: Pokémon by Recruit Rate
+ Recruit Rates and Spawn Rates
+ Every Pokémon you can find in a dungeon has two values associated with it: a recruit rate and a spawn rate. The recruit rate controls how likely it is that the Pokémon will join your team, while the spawn rate controls the chance that any given Pokémon that spawns on the floor is the Pokémon you are searching for. Both of these are commonly represented as percentages out of 100. The following subsections will provide a table of each Pokémon's recruit rate, a table of each Pokémon's location, information on spawn rates, and a trick called "Spawn Rate Manipulation" that can be used to more efficiently search for Pokémon.
+
+  Previous: Recruitment Options Through the End of Postgame (SPOILERS)Next: Pokémon by Recruit Rate
+Recruit Rates and Spawn Rates
+Pokémon by Recruit Rate
+This table lists every Pokémon, its recruit rate, and any notes about its appearance or recruitment info that you need to know.
+
+See the "Before You Begin: Personality Quiz & Starter" section for an explanation of the "secondary recruit value" field.
+
+Pokémon	Normal Recruit Rate	Secondary Recruit Value	Notes
+Bulbasaur	8.2%	-
+Ivysaur	-10.0%	-
+Venusaur	-12.0%	-
+Charmander	8.2%	-
+Charmeleon	-10.0%	-
+Charizard	-12.0%	-
+Squirtle	8.2%	-
+Wartortle	-10.0%	-
+Blastoise	-12.0%	-
+Caterpie	8.2%	16.4%
+Metapod	-10.0%	-
+Butterfree	5.5%	11.0%
+Weedle	8.2%	16.4%
+Kakuna	5.0%	10.0%
+Beedrill	5.0%	10.0%
+Pidgey	8.2%	-
+Pidgeotto	-4.5%	-
+Pidgeot	-10.0%	-
+Rattata	8.2%	-
+Raticate	-4.5%	-
+Spearow	8.2%	-
+Fearow	-4.5%	-
+Ekans	0.5%	-
+Arbok	-12.0%	-
+Pikachu	8.2%	-
+Raichu	-12.0%	-
+Sandshrew	8.2%	16.4%
+Sandslash	0.5%	1.0%
+Nidoran-F	8.2%	-
+Nidorina	0.5%	1.0%
+Nidoqueen	-12.0%	-
+Nidoran-M	8.2%	-
+Nidorino	0.5%	1.0%
+Nidoking	-12.0%	-
+Clefairy	-4.5%	-
+Clefable	-12.0%	-
+Vulpix	8.2%	-
+Ninetales	-4.5%	-
+Jigglypuff	-4.5%	-
+Wigglytuff	-12.0%	-
+Zubat	5.5%	11.0%
+Golbat	-4.5%	-
+Oddish	8.2%	16.4%
+Gloom	0.1%	-
+Vileplume	-12.0%	-
+Paras	8.2%	16.4%
+Parasect	-4.5%	-
+Venonat	8.2%	-
+Venomoth	-4.5%	-
+Diglett	8.2%	-
+Dugtrio	-4.5%	-
+Meowth	8.2%	-
+Persian	-12.0%	-
+Psyduck	8.2%	16.4%
+Golduck	-12.0%	-
+Mankey	8.2%	-
+Primeape	-4.5%	-
+Growlithe	8.2%	-
+Arcanine	-12.0%	-
+Poliwag	6.4%	12.8%
+Poliwhirl	0.5%	-
+Poliwrath	0.5%	-
+Abra	8.2%	-
+Kadabra	-4.5%	-
+Alakazam	-12.0%	-
+Machop	8.2%	16.4%
+Machoke	-4.5%	-
+Machamp	-10.0%	-
+Bellsprout	8.2%	-
+Weepinbell	-10.0%	-
+Victreebel	-12.0%	-
+Tentacool	8.2%	16.4%
+Tentacruel	-4.5%	-
+Geodude	8.2%	16.4%
+Graveler	0.5%	1.0%
+Golem	0.5%	1.0%
+Ponyta	8.2%	-
+Rapidash	-4.5%	-
+Slowpoke	8.2%	-
+Slowbro	-12.0%	-
+Magnemite	8.2%	16.4%
+Magneton	-4.5%	-
+Farfetch'd	6.4%	12.8%
+Doduo	6.4%	12.8%
+Dodrio	0.5%	1.0%
+Seel	3.9%	7.8%
+Dewgong	-4.5%	-
+Grimer	6.4%	12.8%
+Muk	-4.5%	-
+Shellder	6.4%	12.8%
+Cloyster	-4.5%	-
+Gastly	8.2%	16.4%
+Haunter	0.5%	1.0%
+Gengar	-10.0%	-
+Onix	1.0%	2.0%
+Drowzee	6.4%	12.8%
+Hypno	-4.5%	-
+Krabby	6.4%	12.8%
+Kingler	-4.5%	-
+Voltorb	6.4%	12.8%
+Electrode	-4.5%	-
+Exeggcute	6.0%	-
+Exeggutor	0.5%	1.0%
+Cubone	8.2%	16.4%
+Marowak	-4.5%	-
+Hitmonlee	-10.0%	-	Hitmonlee does not appear in any dungeon in which recruitment is possible.
+Hitmonchan	-12.0%	-
+Lickitung	8.2%	-
+Koffing	6.4%	12.8%
+Weezing	-12.0%	-
+Rhyhorn	6.4%	12.8%
+Rhydon	-10.0%	-
+Chansey	6.9%	-
+Tangela	6.4%	12.8%
+Kangaskhan	6.4%	-
+Horsea	8.2%	-
+Seadra	-10.0%	-
+Goldeen	8.2%	-
+Seaking	-4.5%	-
+Staryu	8.2%	16.4%
+Starmie	-4.5%	-
+Mr. Mime	-4.5%	-
+Scyther	8.2%	-
+Jynx	-4.5%	-
+Electabuzz	0.5%	1.0%
+Magmar	0.5%	1.0%
+Pinsir	8.2%	16.4%
+Tauros	6.4%	12.8%
+Magikarp	8.2%	-
+Gyarados	-4.5%	-
+Lapras	6.7%	-
+Ditto	8.2%	16.4%
+Eevee	8.2%	-
+Vaporeon	-12.0%	-
+Jolteon	-12.0%	-
+Flareon	-12.0%	-
+Porygon	6.4%	12.8%
+Omanyte	6.4%	12.8%
+Omastar	-4.5%	-	Omastar does not appear in any dungeon in which recruitment is possible.
+Kabuto	6.4%	12.8%
+Kabutops	0.5%	1.0%
+Aerodactyl	8.2%	16.4%
+Snorlax	-12.0%	-
+Articuno	50%	-	Articuno's recruit rate cannot be boosted.
+Zapdos	10.0%	-	Zapdos requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Moltres	30.0%	-	Moltres requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Dratini	8.2%	16.4%
+Dragonair	-4.5%	-
+Dragonite	-10.0%	-	Dragonite does not appear in any dungeon in which recruitment is possible.
+Mewtwo	100%	-	Mewtwo requires a Challenge Letter from Spinda's Café to unlock. It will always join your team.
+Mew	50%	-	Mew's recruit rate cannot be boosted.
+Chikorita	8.2%	-
+Bayleef	-10.0%	-
+Meganium	-12.0%	-
+Cyndaquil	8.2%	-
+Quilava	-10.0%	-
+Typhlosion	-12.0%	-
+Totodile	8.2%	-
+Croconaw	-10.0%	-
+Feraligatr	-12.0%	-
+Sentret	6.4%	-
+Furret	-4.5%	-
+Hoothoot	6.4%	12.8%
+Noctowl	-10.0%	-
+Ledyba	8.2%	-
+Ledian	-4.5%	-
+Spinarak	6.4%	12.8%
+Ariados	0.5%	1.0%
+Crobat	-12.0%	-
+Chinchou	8.2%	-
+Lanturn	-4.5%	-
+Pichu	5.1%	-
+Cleffa	8.2%	-
+Igglybuff	8.2%	-
+Togepi	6.4%	-
+Togetic	-12.0%	-
+Natu	8.2%	16.4%
+Xatu	-4.5%	-
+Mareep	8.2%	16.4%
+Flaaffy	0.5%	1.0%
+Ampharos	-4.5%	-
+Bellossom	-4.5%	-
+Marill	0.5%	-
+Azumarill	0.5%	-
+Sudowoodo	0.5%	-
+Politoed	-12.0%	-
+Hoppip	8.2%	16.4%
+Skiploom	0.5%	1.0%
+Jumpluff	-10.0%	-
+Aipom	6.4%	-
+Sunkern	5.2%	-
+Sunflora	-12.0%	-
+Yanma	8.2%	16.4%
+Wooper	8.2%	16.4%
+Quagsire	0.5%	-
+Espeon	-12.0%	-
+Umbreon	-12.0%	-
+Murkrow	6.4%	-
+Slowking	-12.0%	-
+Misdreavus	8.2%	16.4%
+Unown	8.2%	-	All 28 Unown have the same recruit rate.
+Wobbuffet	-12.0%	-
+Girafarig	6.4%	12.8%
+Pineco	8.2%	16.4%
+Forretress	0.5%	1.0%
+Dunsparce	6.4%	12.8%
+Gligar	8.2%	-
+Steelix	-10.0%	-
+Snubbull	6.4%	12.8%
+Granbull	0.5%	1.0%
+Qwilfish	6.9%	-
+Scizor	-12.0%	-
+Shuckle	8.2%	16.4%
+Heracross	6.4%	-
+Sneasel	6.4%	-
+Teddiursa	8.2%	-
+Ursaring	-12.0%	-
+Slugma	8.2%	16.4%
+Magcargo	0.5%	-
+Swinub	8.2%	16.4%
+Piloswine	-12.0%	-
+Corsola	8.2%	16.4%
+Remoraid	8.2%	-
+Octillery	-12.0%	-
+Delibird	8.2%	-
+Mantine	8.2%	-
+Skarmory	8.2%	16.4%
+Houndour	8.2%	16.4%
+Houndoom	-4.5%	-
+Kingdra	-12.0%	-
+Phanpy	8.2%	-
+Donphan	0.5%	1.0%
+Porygon2	5.0%	10.0%	Porygon2 does not appear in any dungeon in which recruitment is possible.
+Stantler	6.4%	12.8%
+Smeargle	6.8%	13.6%
+Tyrogue	6.4%	-
+Hitmontop	-12.0%	-
+Smoochum	6.4%	-
+Elekid	8.2%	16.4%
+Magby	8.2%	16.4%
+Miltank	8.2%	-
+Blissey	-12.0%	-
+Raikou	100%	-	Raikou requires a Challenge Letter from Spinda's Café to unlock. It will always join your team.
+Entei	100%	-	Entei requires a Challenge Letter from Spinda's Café to unlock. It will always join your team.
+Suicune	100%	-	Suicune requires a Challenge Letter from Spinda's Café to unlock. It will always join your team.
+Larvitar	8.2%	16.4%
+Pupitar	0.5%	1.0%
+Tyranitar	-12.0%	-
+Lugia	10.0%	-	Lugia requires the Secret Slab or Mystery Part, and for you to have graduated from the guild, to encounter.
+Ho-Oh	10.0%	-	Ho-Oh requires the Secret Slab or Mystery Part, and for you to have graduated from the guild, to encounter.
+Celebi	20.0%	-	Celebi requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Treecko	8.2%	-
+Grovyle	-10.0%	-
+Sceptile	-12.0%	-
+Torchic	8.2%	-
+Combusken	-10.0%	-
+Blaziken	-12.0%	-
+Mudkip	8.2%	-
+Marshtomp	-10.0%	-
+Swampert	-12.0%	-
+Poochyena	8.2%	-
+Mightyena	-4.5%	-
+Zigzagoon	8.2%	16.4%
+Linoone	0.5%	1.0%
+Wurmple	6.4%	-
+Silcoon	-10.0%	-
+Beautifly	0.5%	1.0%
+Cascoon	-10.0%	-
+Dustox	0.5%	-
+Lotad	6.4%	12.8%
+Lombre	-4.5%	-
+Ludicolo	-12.0%	-
+Seedot	8.2%	-
+Nuzleaf	0.5%	-
+Shiftry	-12.0%	-
+Taillow	6.4%	-
+Swellow	0.5%	-
+Wingull	6.4%	12.8%
+Pelipper	-12.0%	-
+Ralts	5.0%	10.0%
+Kirlia	0.5%	1.0%
+Gardevoir	-10.0%	-	Gardevoir does not appear in any dungeon in which recruitment is possible.
+Surskit	6.4%	12.8%
+Masquerain	-10.0%	-
+Shroomish	6.4%	12.8%
+Breloom	0.5%	1.0%
+Slakoth	8.2%	-
+Vigoroth	-10.0%	-
+Slaking	-12.0%	-
+Nincada	6.4%	12.8%
+Ninjask	0.5%	1.0%
+Shedinja	-12.0%	-
+Whismur	8.2%	-
+Loudred	-10.0%	-
+Exploud	-12.0%	-
+Makuhita	4.0%	-
+Hariyama	-12.0%	-
+Azurill	8.2%	-
+Nosepass	6.4%	-
+Skitty	6.4%	-
+Delcatty	-12.0%	-
+Sableye	8.2%	16.4%
+Mawile	6.4%	12.8%
+Aron	6.4%	12.8%
+Lairon	0.5%	1.0%
+Aggron	-10.0%	-
+Meditite	5.5%	-
+Medicham	-12.0%	-
+Electrike	6.4%	12.8%
+Manectric	-10.0%	-	Manectric does not appear in any dungeon in which recruitment is possible.
+Plusle	8.2%	16.4%
+Minun	8.2%	16.4%
+Volbeat	8.2%	16.4%
+Illumise	8.2%	16.4%
+Roselia	6.4%	-
+Gulpin	6.9%	-
+Swalot	-12.0%	-
+Carvanha	0.5%	-
+Sharpedo	-12.0%	-
+Wailmer	4.0%	-
+Wailord	-12.0%	-
+Numel	6.4%	12.8%
+Camerupt	-12.0%	-
+Torkoal	6.4%	-
+Spoink	6.4%	-
+Grumpig	-10.0%	-	Grumpig does not appear in any dungeon in which recruitment is possible.
+Spinda	6.4%	-
+Trapinch	8.2%	16.4%
+Vibrava	0.5%	1.0%
+Flygon	-12.0%	-
+Cacnea	6.4%	12.8%
+Cacturne	0.5%	1.0%
+Swablu	6.4%	-
+Altaria	-12.0%	-
+Zangoose	6.4%	-
+Seviper	6.4%	12.8%
+Lunatone	6.4%	12.8%
+Solrock	6.4%	12.8%
+Barboach	8.2%	16.4%
+Whiscash	0.5%	1.0%
+Corphish	8.2%	-
+Crawdaunt	-12.0%	-
+Baltoy	5.6%	11.2%
+Claydol	0.5%	1.0%
+Lileep	6.4%	12.8%
+Cradily	-4.5%	-
+Anorith	8.2%	16.4%
+Armaldo	-4.5%	-
+Feebas	8.2%	-
+Milotic	-12.0%	-
+Castform	6.4%	-
+Kecleon	-49.5%	-	Kecleon requires Fast Friend, Golden Mask, and level 99-100 to recruit.
+Shuppet	6.4%	12.8%
+Banette	-10.0%	-
+Duskull	6.4%	-
+Dusclops	-10.0%	-	Dusclops does not appear in any dungeon in which recruitment is possible.
+Tropius	6.4%	12.8%
+Chimecho	6.9%	-
+Absol	6.8%	13.6%
+Wynaut	8.2%	-
+Snorunt	6.4%	-
+Glalie	0.5%	1.0%
+Spheal	8.2%	16.4%
+Sealeo	0.5%	1.0%
+Walrein	0.5%	1.0%
+Clamperl	8.2%	-
+Huntail	-12.0%	-
+Gorebyss	-12.0%	-
+Relicanth	6.4%	-
+Luvdisc	8.2%	-
+Bagon	6.4%	12.8%
+Shelgon	0.5%	1.0%
+Salamence	-10.0%	-	Salamence does not appear in any dungeon in which recruitment is possible.
+Beldum	6.4%	12.8%
+Metang	0.5%	1.0%
+Metagross	-10.0%	-	Metagross does not appear in any dungeon in which recruitment is possible.
+Regirock	50%	-	Regirock's recruit rate cannot be boosted.
+Regice	50%	-	Regice's recruit rate cannot be boosted.
+Registeel	50%	-	Registeel's recruit rate cannot be boosted.
+Latias	0.1%	-	Latias requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Latios	0.1%	-	Latios requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Kyogre	50%	-	Kyogre's recruit rate cannot be boosted.
+Groudon	50%	-	Groudon's recruit rate cannot be boosted.
+Rayquaza	50%	-	Rayquaza's recruit rate cannot be boosted.
+Jirachi	100%	-	Jirachi requires a Challenge Letter from Spinda's Café to unlock. It will always join your team.
+Deoxys	-10.0%	-	Deoxys requires the Secret Slab or Mystery Part to encounter.
+Turtwig	8.2%	-
+Grotle	-10.0%	-
+Torterra	-12.0%	-
+Chimchar	8.2%	-
+Monferno	-10.0%	-
+Infernape	-12.0%	-
+Piplup	8.2%	-
+Prinplup	-10.0%	-
+Empoleon	-12.0%	-
+Starly	8.2%	16.4%
+Staravia	8.2%	16.4%
+Staraptor	1.5%	-
+Bidoof	8.2%	-
+Bibarel	3.5%	-
+Kricketot	8.2%	16.4%
+Kricketune	4.5%	9.0%
+Shinx	8.2%	-
+Luxio	0.5%	-
+Luxray	-12.0%	-
+Budew	8.2%	16.4%
+Roserade	-12.0%	-
+Cranidos	8.2%	16.4%
+Rampardos	1.5%	3.0%	Rampardos does not appear in any dungeon in which recruitment is possible.
+Shieldon	8.2%	16.4%
+Bastiodon	1.5%	3.0%	Bastiodon does not appear in any dungeon in which recruitment is possible.
+Burmy	8.2%	16.4%	All 3 Burmy have the same recruit rate.
+Wormadam	8.2%	16.4%	All 3 Wormadam have the same recruit rate.
+Mothim	8.2%	16.4%
+Combee	6.4%	12.8%
+Vespiquen	-4.5%	-
+Pachirisu	8.2%	16.4%
+Buizel	8.2%	-
+Floatzel	0.5%	1.0%
+Cherubi	8.2%	16.4%
+Cherrim	1.5%	3.0%
+Shellos	6.4%	12.8%	Both Shellos have the same recruit rate.
+Gastrodon	8.2%	16.4%	Both Gastrodon have the same recruit rate.
+Ambipom	8.2%	-
+Drifloon	2.5%	5.0%
+Drifblim	2.5%	5.0%
+Buneary	8.2%	16.4%
+Lopunny	-12.0%	-
+Mismagius	8.2%	16.4%
+Honchkrow	-12.0%	-
+Glameow	8.2%	16.4%
+Purugly	-10.0%	-	Purugly does not appear in any dungeon in which recruitment is possible.
+Chingling	8.2%	16.4%
+Stunky	8.2%	-
+Skuntank	0.5%	-
+Bronzor	8.2%	16.4%
+Bronzong	1.5%	3.0%
+Bonsly	8.2%	16.4%
+Mime Jr.	8.2%	-
+Happiny	8.2%	-
+Chatot	-10.0%	-
+Spiritomb	-10.0%	-10.0%
+Gible	8.2%	-
+Gabite	8.2%	16.4%
+Garchomp	0.5%	1.0%
+Munchlax	8.2%	16.4%
+Riolu	8.2%	-
+Lucario	-10.0%
+Hippopotas	8.2%	16.4%
+Hippowdon	8.2%	16.4%
+Skorupi	8.2%	16.4%
+Drapion	-12.0%	-
+Croagunk	8.2%	-
+Toxicroak	-12.0%	-
+Carnivine	8.2%	16.4%
+Finneon	8.2%	16.4%
+Lumineon	8.2%	16.4%
+Mantyke	8.2%	16.4%
+Snover	8.2%	-
+Abomasnow	-10.0%		Abomasnow does not appear in any dungeon in which recruitment is possible.
+Weavile	-12.0%	-
+Magnezone	-12.0%	-
+Lickilicky	-12.0%	-
+Rhyperior	-12.0%	-
+Tangrowth	8.2%	16.4%
+Electivire	-12.0%	-
+Magmortar	-10.0%	-
+Togekiss	-12.0%	-
+Yanmega	-4.5%	-
+Leafeon	-10.0%	-
+Glaceon	-10.0%	-
+Gliscor	-4.5%	-
+Mamoswine	-12.0%	-
+Porygon-Z	-4.5%	-	Porygon-Z does not appear in any dungeon in which recruitment is possible.
+Gallade	-12.0%	-
+Probopass	8.2%	16.4%
+Dusknoir	-12.0%	-
+Froslass	-10.0%	-
+Rotom	-12.0%	-
+Uxie	100%	-	Uxie will always join your team.
+Mesprit	100%	-	Mesprit will always join your team.
+Azelf	100%	-	Azelf will always join your team.
+Dialga	100%	-	Dialga will always join your team.
+Palkia	100%	-	Palkia will always join your team.
+Heatran	50%	-	Heatran's recruit rate cannot be boosted.
+Regigigas	100%	-	Regigigas will always join your team.
+Giratina	50%	-	Giratina's recruit rate cannot be boosted.
+Cresselia	100%	-	Cresselia will always join your team.
+Phione	100%	-	Phione will always join your team.
+Manaphy	100%	-	Manaphy will always join your team.
+Darkrai	-22.0%	-	Darkrai requires the Secret Slab or Mystery Part, and Marine Resort to be unlocked, to encounter.
+Shaymin	100%	-	Shaymin will always join your team.
+Recruit Rates and Spawn Rates
+Pokémon by Location
+This list contains the locations (within a dungeon) of every Pokémon, and any notes about their appearance or recruitment.
+
+Pokémon	Locations	Notes
+Bulbasaur
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Ivysaur
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-6th Pass 3F
+
+Mystery Jungle 1F-29F
+
+Venusaur	Mystery Jungle 1F-29F
+Charmander
+Dark Crater 1F-10F
+
+Giant Volcano 1F-10F
+
+Charmeleon
+Dark Crater 1F-15F
+
+Deep Dark Crater 1F-5F
+
+Giant Volcano 1F-19F
+
+Charizard
+Spacial Rift 1F-15F
+
+Deep Spacial Rift 1F-9F
+
+Deep Dark Crater 6F-9F, 11F-14F
+
+Squirtle	Lake Afar 1F-8F
+Wartortle
+
+Lake Afar 9F-16F
+Blastoise
+
+Lake Afar 17F-24F
+Caterpie
+
+Apple Woods 1F-4F
+
+Oran Forest 1F-4F
+
+Metapod
+
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Butterfree
+
+Apple Woods 1F-7F
+Weedle
+
+Apple Woods 4F-9F
+Kakuna
+
+Apple Woods 8F-12F
+Beedrill
+
+Apple Woods 8F-12F
+
+Midnight Forest 1F-21F
+
+Pidgey
+
+Concealed Ruins 1F-10F
+
+World Abyss 1F-10F
+
+Pidgeotto
+
+Concealed Ruins 11F-20F
+
+World Abyss 1F-20F
+
+Pidgeot
+
+Concealed Ruins 21F-29F
+
+Mt. Mistral 1F-19F
+
+World Abyss 21F-29F
+
+Rattata
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Raticate
+
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-6th Pass 3F
+
+Midnight Forest 1-21F
+
+Mystery Jungle 1F-29F
+
+Spearow
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Fearow
+
+Sky Peak 5th Pass 5F-Summit Pass
+
+Mt. Travail 1F-19F
+
+Mt. Mistral 1F-19F
+
+Ekans
+
+Shimmer Desert 1F-9F
+Arbok
+
+Shimmer Desert 1F-9F
+Pikachu
+
+Amp Plains 9F-10F
+
+Far Amp Plains 1F-4F
+
+Only appears after graduation.
+Raichu
+
+Sky Stairway 1F-49F
+Sandshrew
+
+Northern Desert 1F-15F
+
+Shimmer Desert 1F-9F
+
+Sandslash
+
+Northern Desert 1F-15F
+
+Quicksand Pit 1F-10F
+
+Shimmer Desert 1F-9F
+
+Nidoran-F
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Nidorina
+
+Mt. Bristle 4F-9F
+
+Labyrinth Cave 1F-9F
+
+Nidoqueen
+
+Concealed Ruins 1F-29F
+
+World Abyss 1F-29F
+
+Nidoran-M
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Nidorino
+
+Mt. Bristle 4F-9F
+
+Labyrinth Cave 1F-9F
+
+Nidoking
+
+Shimmer Desert 1F-9F
+Clefairy
+
+Marine Resort 1F-9F
+Clefable	Marine Resort 10F-18F
+Vulpix	Sky Stairway 1F-49F
+Ninetales	Treeshroud Forest 10F-20F
+Jigglypuff	Marine Resort 1F-9F
+Wigglytuff	Marine Resort 10F-18F
+Zubat
+Aegis Cave Ice, Rock, Steel
+
+Aegis Cave Pit 1F-3F, 5F
+
+Golbat
+Aegis Cave Ice, Rock, Steel
+
+Labyrinth Cave 1F-9F
+
+Oddish
+Apple Woods 1F-6F
+
+Oran Forest 1F-4F
+
+Happy Outlook 1F-15F
+
+Gloom	Apple Woods 7F-12F
+Vileplume	Mystery Jungle 1F-29F
+Paras	Apple Woods 1F-12F
+Parasect	Mt. Horn 1F-7F
+Venonat
+Mystifying Forest 1F-13F
+
+Midnight Forest 1F-21F
+
+Mystery Jungle 1F-29F
+
+Venomoth
+Mt. Horn 8F-14F
+
+Landslide Cave 1F-12F
+
+Mt. Mistral 1F-19F
+
+Midnight Forest 1F-21F
+
+Diglett	Shimmer Desert 1F-9F
+Dugtrio	Shimmer Desert 1F-9F
+Meowth	Happy Outlook 5F-15F
+Persian	Happy Outlook 1F-15F
+Psyduck	Waterfall Cave 1F-8F
+Golduck
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 12F-19F
+
+Mankey	Mt. Travail 1F-19F
+Primeape
+Sky Peak 4th Pass 2F-3F
+
+Sky Peak 5th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Growlithe
+Dark Crater 1F-13F
+
+Giant Volcano 1F-10F
+
+Arcanine
+Dark Crater 6F-15F
+
+Deep Dark Crater 1F-9F, 11F-14F
+
+Poliwag
+Waterfall Cave 1F-8F
+
+Serenity River 1F-7F
+
+Poliwhirl	Lake Afar 1F-12F
+Poliwrath	Lake Afar 13F-24F
+Abra	Lost Wilderness 1F-17F
+Kadabra
+Treeshroud Forest 1F-9F
+
+Spacial Rift 1F-9F, 11F-15F
+
+Deep Spacial Rift 1F-4F, 6F-9F
+
+Lost Wilderness 1F-17F
+
+Alakazam	Treeshroud Forest 10F-20F
+Machop
+Mt. Bristle 1F-9F
+
+Labyrinth Cave 1F-9F
+
+Final Maze 1F-48F
+
+Machoke
+Aegis Cave Rock 2F-3F
+
+Aegis Cave Steel 1F-4F
+
+Aegis Cave Pit 1F-3F
+
+Machamp
+Aegis Cave Rock 2F-3F
+
+Aegis Cave Steel 1F-4F
+
+Aegis Cave Pit 1F-3F
+
+Bellsprout
+Mystifying Forest 1F-13F
+
+Midnight Forest 1F-21F
+
+Mystery Jungle 1F-29F
+
+Weepinbell
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Sky Peak 6th Pass 1F-3F
+
+Mystery Jungle 1F-29F
+
+Victreebel	Mystery Jungle 1F-29F
+Tentacool
+Brine Cave 6F-9F
+
+Lower Brine Cave 1F-5F
+
+Tentacruel
+Surrounded Sea 1F-9F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Geodude	Mt. Bristle 1F-9F
+Graveler	Crystal Cave 1F-6F
+Golem	Crystal Cave 8F-11F
+Ponyta
+Dark Crater 1F-13F
+
+Giant Volcano 1F-8F
+
+Rapidash
+Dark Crater 4F-15F
+
+Deep Dark Crater 1F-9F, 11F-14F
+
+Giant Volcano 1F-19F
+
+Slowpoke	Lake Afar 1F-20F
+Slowbro
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Marine Resort 1F-18F
+
+Bottomless Sea 1F-49F
+
+Magnemite
+Sky Stairway 1F-25F
+
+Final Maze 1F-48F
+
+Magneton	Sky Stairway 26F-49F
+Farfetch'd
+Steam Cave 1F-8F
+
+Upper Steam Cave 1F
+
+Doduo
+Mt. Bristle 1F-5F
+
+Final Maze 1F-48F
+
+Dodrio	Far Amp Plains 2F-9F
+Seel	Brine Cave 1F-5F
+Dewgong
+Brine Cave 6F-9F
+
+Lower Brine Cave 1F
+
+Grimer	Waterfall Cave 1F-8F
+Muk	Sky Stairway 1F-49F
+Shellder	Surrounded Sea 1F-5F
+Cloyster
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Gastly	Sky Stairway 1F-15F
+Haunter	Sky Stairway 16F-29F
+Gengar	Sky Stairway 30F-49F
+Onix	Mt. Travail 8F-14F
+Drowzee
+Spacial Rift 15F
+
+Deep Spacial Rift 1F-4F
+
+Hypno	Deep Spacial Rift 6F-9F
+Krabby
+Craggy Coast 1F-9F
+
+Kingler	Brine Cave 1F-8F
+Voltorb
+Concealed Ruins 1F-15F
+
+World Abyss 1F-15F
+
+Electrode
+Concealed Ruins 16F-29F
+
+World Abyss 1F-29F
+
+Exeggcute
+Lush Prairie 1F-15F
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Exeggutor
+Apple Woods 4F-12F
+
+Happy Outlook 1F-19F
+
+Cubone	Northern Desert 1F-7F
+Marowak
+Sky Peak 8th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Hitmonlee	-	Need to evolve from Tyrogue.
+Hitmonchan
+Sky Peak 4th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Lickitung
+Marine Resort 1F-18F
+
+Lost Wilderness 1F-17F
+
+Koffing
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Weezing
+Concealed Ruins 1F-29F
+
+World Abyss 1F-29F
+
+Rhyhorn
+Northern Desert 8F-15F
+
+Shimmer Hill 1F-17F
+
+Rhydon	Sky Stairway 1F-10F
+Chansey	Happy Outlook 12F-16F
+Tangela	Waterfall Cave 1F-8F
+Kangaskhan	Mt. Travail 1F-19F
+Horsea
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Seadra
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Goldeen	Lake Afar 1F-12F
+Seaking	Lake Afar 7F-21F
+Staryu
+Brine Cave 8F-9F
+
+Lower Brine Cave 1F-5F
+
+Starmie
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Mr. Mime
+Mt. Travail 1F-19F
+
+Lost Wilderness 1F-17F
+
+Scyther
+Mystifying Forest 1F-13F
+
+Midnight Forest 1F-21F
+
+Mystery Jungle 1F-29F
+
+Jynx
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Electabuzz
+Amp Plains 10F
+
+Far Amp Plains 1F-9F
+
+Magmar
+Upper Steam Cave 2F-7F
+
+Lost Wilderness 1F-17F
+
+Pinsir	Foggy Forest 7F-11F
+Tauros
+Far Amp Plains 1F-9F
+
+Shimmer Hill 1F-17F
+
+Magikarp	Lake Afar 1F-12F
+Gyarados	Bottomless Sea 1F-25F
+Lapras
+Surrounded Sea 10F-15F
+
+Miracle Sea 10F-17F
+
+Deep Miracle Sea 3F
+
+Bottomless Sea 21F-25F
+
+Ditto	Sky Stairway 1F-49F
+Eevee
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Vaporeon	Lake Afar 13F-24F
+Jolteon
+Spacial Rift 1F-9F, 11F-15F
+
+Deep Spacial Rift 1F-4F, 6F-9F
+
+Flareon
+Dark Crater 1F-15F
+
+Deep Dark Crater 1F-9F, 11F-14F
+
+Porygon	Deep Spacial Rift 3F-8F
+Omanyte
+Brine Cave 1F-7F
+
+Final Maze 1F-48F
+
+Omastar	-	Need to evolve from Omanyte.
+Kabuto
+Marine Resort 1F-18F
+
+Final Maze 1F-48F
+
+Kabutops	Marine Resort 1F-18F
+Aerodactyl
+Mt. Horn 8F-14F
+
+Mt. Mistral 1F-19F
+
+Snorlax	Mystery Jungle 1F-29F
+Articuno	Mt. Avalanche 20F	Boss fight.
+Zapdos	Amp Plains 7F	Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Moltres	Giant Volcano 10F	Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Dratini
+Craggy Coast 1F-9F
+
+Marine Resort 1F-18F
+
+Dragonair
+Brine Cave 8F-9F
+
+Lower Brine Cave 1F-5F
+
+Dragonite	-	Need to evolve from Dragonair.
+Mewtwo	Sky Stairway 25F-49F	Appears when you take a challenge letter for Sky Stairway.
+Mew	Mystery Jungle 30F	Boss fight.
+Chikorita
+Mystifying Forest 1F-13F
+
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Bayleef
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Sky Peak 6th Pass 1F-3F
+
+Mystery Jungle 1F-29F
+
+Meganium	Mystery Jungle 1F-29F
+Cyndaquil
+Dark Crater 1F-10F
+
+Giant Volcano 1F-10F
+
+Quilava
+Dark Crater 11F-15F
+
+Deep Dark Crater 1F-15F
+
+Giant Volcano 1F-19F
+
+Typhlosion	Deep Dark Crater 6F-9F, 11F-14F
+Totodile	Lake Afar 5F-11F
+Croconaw	Lake Afar 1F-15F
+Feraligatr	Lake Afar 16F-24F
+Sentret
+Mt. Travail 1F-19F
+
+Shimmer Hill 1F-17F
+
+Furret
+Sky Peak 6th Pass 4F
+
+Sky Peak 7th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Hoothoot	Foggy Forest 1F-5F
+Noctowl	Foggy Forest 6F-11F
+Ledyba
+Mt. Travail 1F-19F
+
+Midnight Forest 1F-21F
+
+Ledian
+Mt. Travail 1F-19F
+
+Midnight Forest 1F-21F
+
+Spinarak
+Mt. Bristle 1F-9F
+
+Final Maze 1F-48F
+
+Ariados	Mt. Horn 1F-7F
+Crobat	Aegis Cave Pit 1F-5F
+Chinchou
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Lanturn
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Pichu
+Amp Plains 9F-10F
+
+Far Amp Plains 1F-4F
+
+Only appears after graduation.
+Cleffa	Marine Resort 2F-7F
+Igglybuff	Marine Resort 8F-14F
+Togepi	Happy Outlook 1F-15F
+Togetic	Happy Outlook 1F-15F
+Natu	Mt. Horn 1F-7F
+Xatu	Spacial Rift 1F-7F
+Mareep
+Amp Plains 1F-7F
+
+Shimmer Hill 1F-17F
+
+Final Maze 1F-48F
+
+Flaaffy
+Amp Plains 8F-10F
+
+Far Amp Plains 1F-5F
+
+Ampharos
+Landslide Cave 1F-12F
+
+Far Amp Plains 6F-9F
+
+Bellossom	Marine Resort 1F-18F
+Marill
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Azumarill
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Sudowoodo	Shimmer Desert 1F-9F
+Politoed	Lake Afar 1F-24F
+Hoppip
+Apple Woods 1F-5F
+
+Oran Forest 1F-4F
+
+Skiploom
+Foggy Forest 1F-11F
+
+Lush Prairie 1F-5F
+
+Tiny Meadow 1F-4F
+
+Jumpluff
+Mt. Mistral 1F-19F
+
+Sky Stairway 1F-49F
+
+Aipom
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Sunkern
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Sunflora
+Happy Outlook 1F-19F
+
+Mystery Jungle 1F-29F
+
+Yanma
+Steam Cave 1F-8F
+
+Upper Steam Cave 1F
+
+Lush Prairie 1F-5F
+
+Wooper
+Waterfall Cave 1F-8F
+
+Serenity River 1F-7F
+
+Quagsire	Lake Afar 1F-12F
+Espeon
+Marine Resort 1F-18F
+
+Shimmer Hill 1F-17F
+
+Umbreon
+Concealed Ruins 1F-29F
+
+World Abyss 1F-29F
+
+Murkrow
+Concealed Ruins 1F-29F
+
+World Abyss 1F-14F
+
+Slowking
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Misdreavus
+Sky Stairway 1F-49F
+
+Final Maze 1F-48F
+
+Unown (all 28)
+
+Aegis Cave Ice, Rock, Steel, Pit	All 28 Unown appear in the exact same locations.
+Wobbuffet
+
+Marine Resort 1F-18F
+Girafarig
+
+Amp Plains 5F-10F
+
+Far Amp Plains 1F-2F
+
+Shimmer Hill 1F-17F
+
+Pineco
+
+Mt. Horn 8F-14F
+Forretress
+
+Sky Stairway 1F-49F
+Dunsparce
+
+Foggy Forest 1F-5F
+Gligar
+
+Spacial Rift 6F-15F
+
+Deep Spacial Rift 1F-9F
+
+Steelix
+
+Sky Stairway 1F-49F
+Snubbull
+
+Steam Cave 1F-8F
+
+Marine Resort 1F-18F
+
+Granbull
+
+Upper Steam Cave 1F-7F
+
+Landslide Cave 1F-12F
+
+Qwilfish
+
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Scizor
+
+Mt. Travail 1F-19F
+Shuckle
+
+Upper Steam Cave 1F-7F
+
+Landslide Cave 1F-12F
+
+Heracross
+
+Mt. Travail 1F-19F
+Sneasel
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Teddiursa
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Ursaring
+
+Sky Peak 4th Pass 2F-3F
+
+Sky Peak 5th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Shimmer Hill 1F-17F
+
+Slugma
+
+Steam Cave 1F-8F
+
+Dark Crater 1F-12F
+
+Giant Volcano 1F-10F
+
+Magcargo
+
+Dark Crater 13F-15F
+
+Deep Dark Crater 1F-11F
+
+Swinub
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Final Maze 1F-48F
+
+Piloswine
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Corsola
+
+Marine Resort 1F-5F
+Remoraid
+
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-25F
+
+Octillery
+
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-49F
+
+Delibird
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mantine
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Skarmory
+
+Sky Stairway 1F-49F
+Houndour
+
+Shimmer Hill 1F-17F
+
+Final Maze 1F-48F
+
+Houndoom
+
+Treeshroud Forest 1F-10F
+Kingdra
+
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-25F
+
+Phanpy
+
+Amp Plains 1F-8F
+
+Marine Resort 1F-18F
+
+Final Maze 1F-48F
+
+Only appears after graduation.
+Donphan
+
+Crystal Cave 6F-11F	Only appears after graduation.
+Porygon2
+
+-	Need to evolve from Porygon.
+Stantler
+
+Foggy Forest 6F-11F
+
+Shimmer Hill 1F-17F
+
+Smeargle
+
+Foggy Forest 1F-5F
+
+Marine Resort 1F-18F
+
+Tyrogue
+
+Mt. Travail 1F-19F
+
+Marine Resort 1F-18F
+
+Hitmontop
+
+Lost Wilderness 1F-17F
+Smoochum
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Elekid
+
+Amp Plains 1F-18F
+Magby
+
+Steam Cave 1F-8F
+
+Final Maze 1F-48F
+
+Miltank
+
+Marine Resort 1F-18F
+
+Shimmer Hill 1F-17F
+
+Blissey
+
+Happy Outlook 10F-14F
+Raikou
+
+Southeastern Islands 13F-24F	Appears when you take a challenge letter for Southeastern Islands.
+Entei
+
+Inferno Cave 15F-29F	Appears when you take a challenge letter for Inferno Cave.
+Suicune
+
+Treacherous Waters 10F-19F	Appears when you take a challenge letter for Treacherous Waters.
+Larvitar
+
+Northern Desert 1F-8F
+Pupitar
+
+Quicksand Cave 1F-10F
+
+Quicksand Pit 1F
+
+Tyranitar
+
+Quicksand Pit 2F-10F
+Lugia
+
+Surrounded Sea 18F	Only appears with Secret Slab or Mystery Part in inventory & graduated from guild.
+Ho-Oh
+
+Mt. Mistral 19F	Only appears with Secret Slab or Mystery Part in inventory & graduated from guild.
+Celebi
+
+Mystifying Forest 10F	Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Treecko
+
+Mystery Jungle 1F-29F
+Grovyle
+
+Mystery Jungle 1F-29F
+Sceptile
+
+Mystery Jungle 1F-29F
+Torchic
+
+Dark Crater 1F-14F
+
+Giant Volcano 1F-8F
+
+Combusken
+
+Dark Crater 1F-15F
+
+Deep Dark Crater 1F-8F
+
+Giant Volcano 1F-19F
+
+Blaziken
+
+Deep Dark Crater 9F-14F
+Mudkip
+
+Lake Afar 1F-9F
+Marshtomp
+
+Lake Afar 10F-19F
+Swampert
+
+Lake Afar 20F-24F
+Poochyena
+
+Concealed Ruins 1F-15F
+
+World Abyss 1F-15F
+
+Final Maze 1F-48F
+
+Mightyena
+
+Concealed Ruins 16F-29F
+
+World Abyss 16F-29F
+
+Zigzagoon
+
+Foggy Forest 1F-11F
+Linoone
+
+Shimmer Hill 1F-17F
+Wurmple
+
+Oran Forest 1F-4F
+
+Mystifying Forest 1F-13F
+
+Midnight Forest 1F-21F
+
+Mystery Jungle 1F-29F
+
+Silcoon
+
+Lush Prairie 1F-5F
+
+Mystery Jungle 1F-29F
+
+Beautifly
+
+Mt. Horn 1F-2F, 4F-5F, 7F-8F, 10F-11F, 13F-14F
+
+Lush Prairie 1F-5F
+
+Midnight Forest 1F-24F
+
+Cascoon
+
+Mt. Horn 2F-3F, 6F-7F, 9F-10F, 12F-14F
+
+Lush Prairie 1F-5F
+
+Mystery Jungle 1F-29F
+
+Dustox
+
+Landslide Cave 1F-12F
+Lotad
+
+Waterfall Cave 1F-8F
+
+Serenity River 1F-7F
+
+Lombre
+
+Lake Afar 1F-12F
+Ludicolo
+
+Lake Afar 1F-12F
+Seedot
+
+Mystifying Forest 1F-13F
+
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Nuzleaf
+
+Mystifying Forest 1F-13F
+
+Midnight Forest 1F-24F
+
+Mystery Jungle 1F-29F
+
+Shiftry
+
+Lost Wilderness 1F-17F
+Taillow
+
+Concealed Ruins 1F-15F
+
+World Abyss 1F-8F
+
+Swellow
+
+Concealed Ruins 16F-29F
+
+Mt. Mistral 1F-19F
+
+World Abyss 9F-29F
+
+Wingull
+
+Craggy Coast 1F-9F
+
+Marine Resort 1F-18F
+
+Pelipper
+
+Brine Cave 1F-8F
+
+Marine Resort 1F-18F
+
+Ralts
+
+Treeshroud Forest 1F-9F
+Kirlia
+
+Treeshroud Forest 10F-20F
+Gardevoir
+
+-	Need to evolve from Kirlia.
+Surskit
+
+Waterfall Cave 1F-8F
+Masquerain
+
+Serenity River 6F-7F
+Shroomish
+
+Mt. Horn 1F-6
+
+Final Maze 1F-48F
+
+Breloom
+
+Foggy Forest 7F-11F
+
+Tiny Meadow 1F-4F
+
+Slakoth
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Vigoroth
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Slaking
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Nincada
+
+Quicksand Cave 1F-7F
+
+Midnight Forest 1F-21F
+
+Ninjask
+
+Quicksand Pit 5F-10F
+Shedinja
+
+Sky Peak 8th Pass-Summit Pass
+
+Mt. Travail 1F-19F
+
+Automatically joins the team when you evolve Nincada.
+Whismur
+
+Marine Resort 1F-18F
+Loudred
+
+Concealed Ruins 1F-15F
+
+World Abyss 1F-15F
+
+Exploud
+
+Concealed Ruins 16F-29F
+
+World Abyss 16F-27F
+
+Makuhita
+
+Lost Wilderness 3F-16F
+Hariyama
+
+Lost Wilderness 1F-17F
+Azurill
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Nosepass
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Skitty
+
+Happy Outlook 1F-15F
+Delcatty
+
+Concealed Ruins 8F-15F
+
+World Abyss 8F-15F
+
+Sableye
+
+Spacial Rift 1F-15F
+
+Deep Spacial Rift 1F-9F
+
+Mawile
+
+Quicksand Cave 8F-10F
+
+Quicksand Pit 1F-5F
+
+Final Maze 1F-48F
+
+Aron
+
+Northern Desert 1F-8F
+Lairon
+
+Northern Desert 9F-15F
+Aggron
+
+Deep Dark Crater 9F-14F
+Meditite
+
+Mt. Travail 1F-19F
+
+Lost Wilderness 1F-17F
+
+Final Maze 1F-48F
+
+Medicham
+
+Mt. Travail 1F-19F
+
+Lost Wilderness 1F-17F
+
+Electrike
+
+Far Amp Plains 3F-9F
+Manectric
+
+-	Need to evolve from Electrike.
+Plusle
+
+Amp Plains 1F-5F
+Minun
+
+Amp Plains 1F-5F
+Volbeat
+
+Upper Steam Cave 1F-7F
+Illumise
+
+Upper Steam Cave 1F-7F
+Roselia
+
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Sky Peak 6th Pass 1F-3F
+
+Midnight Forest 1F-24F
+
+Mystery Jungle 1F-29F
+
+Gulpin
+
+Mystifying Forest 1F-13F
+
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Swalot
+
+Marine Resort 9F-18F
+Carvanha
+
+Surrounded Sea 1F-14F
+Sharpedo
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Wailmer
+
+Surrounded Sea 1F-15F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-25F
+
+Wailord
+
+Surrounded Sea 16F
+
+Bottomless Sea 26F
+
+Numel
+
+Steam Cave 1F-8F
+
+Dark Crater 1F-11F
+
+Giant Volcano 1F-9F
+
+Camerupt
+
+Dark Crater 3F-15F
+
+Deep Dark Crater 1F-6F
+
+Shimmer Hill 1F-17F
+
+Giant Volcano 1F-19F
+
+Torkoal
+
+Deep Dark Crater 7F-14F
+Spoink
+
+Marine Resort 1F-7F
+Grumpig
+
+-	Need to evolve from Spoink.
+Spinda
+
+Marine Resort 1F-9F
+
+Lost Wilderness 1F-17F
+
+Trapinch
+
+Northern Desert 1F-15F
+Vibrava
+
+Quicksand Cave 1F-9F
+Flygon
+
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Sky Peak 6th Pass 1F-3F
+
+Mt. Mistral 1F-19F
+
+Mystery Jungle 1F-29F
+
+Cacnea
+
+Northern Desert 1F-8F
+Cacturne
+
+Northern Desert 9F-15F
+
+Happy Outlook 1F-19F
+
+Swablu
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Altaria
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Zangoose
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Seviper
+
+Crystal Cave 1F-7F
+Lunatone
+
+Deep Spacial Rift 6F-9F
+Solrock
+
+Spacial Rift 4F-10F
+Barboach
+
+Waterfall Cave 1F-8F
+
+Serenity River 1F-7F
+
+Whiscash
+
+Waterfall Cave 5F-8F
+Corphish
+
+Lake Afar 1F-12F
+Crawdaunt
+
+Lake Afar 13F-24F
+Baltoy
+
+Northern Desert 1F-7F
+Claydol
+
+Sky Stairway 1F-49F
+Lileep
+
+Drenched Bluff 1F-6F
+Cradily
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Anorith
+
+Drenched Bluff 1F-6F
+Armaldo
+
+Mt. Avalanche 1F-19F
+Feebas
+
+Lake Afar 1F-12F
+Milotic
+
+Lake Afar 21F-24F
+Castform
+
+Blizzard Island 10F-20F
+
+Shimmer Hill 1F-17F
+
+Kecleon
+
+Dungeon Shops	You must steal from Kecleon to recruit it; see the "Kecleon" section.
+Shuppet
+
+Concealed Ruins 16F-19F
+Banette
+
+Sky Stairway 1F-49F
+Duskull
+
+Sky Stairway 1F-49F
+Dusclops
+
+-	Need to evolve from Duskull.
+Tropius
+
+Spacial Rift 12F-15F
+
+Deep Spacial Rift 1F-2F
+
+Chimecho
+
+Spacial Rift 5F-15F
+
+Deep Spacial Rift 1F-9F
+
+Absol
+
+Crystal Crossing 8F-13F
+Wynaut
+
+Marine Resort 1F-11F
+Snorunt
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Glalie
+
+Crystal Crossing 8F-13F
+Spheal
+
+Craggy Coast 1F-5F
+Sealeo
+
+Craggy Coast 6F-9F
+Walrein
+
+Lower Brine Cave 2F-5F
+Clamperl
+
+Surrounded Sea 1F-19F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Bottomless Sea 1F-25F
+
+Huntail
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Gorebyss
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Relicanth
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Luvdisc
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-4F
+
+Bagon
+
+Crystal Crossing 1F-7F
+
+Final Maze 1F-48F
+
+Shelgon
+
+Sky Stairway 1F-49F
+Salamence
+
+-	Need to evolve from Shelgon.
+Beldum
+
+Crystal Cave 1F-7F
+Metang
+
+Sky Stairway 1F-49F
+Metagross
+
+-	Need to evolve from Metang.
+Regirock
+
+Aegis Cave Regirock Chamber	Only able to recruit after clearing Aegis Cave.
+Regice
+
+Aegis Cave Regice Chamber	Only able to recruit after clearing Aegis Cave.
+Registeel
+
+Aegis Cave Registeel Chamber	Only able to recruit after clearing Aegis Cave.
+Latias
+
+Spacial Rift 10F
+
+Happy Outlook 19F
+
+Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Latios
+
+Deep Spacial Rift 5F
+
+Midnight Forest 24F
+
+Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Kyogre
+
+Bottomless Sea 50F	Boss fight.
+Groudon
+
+Shimmer Desert 10F	Boss fight.
+Rayquaza
+
+Sky Stairway 50F	Boss fight.
+Jirachi
+
+Star Cave 16F	Appears when you take a challenge letter for Star Cave.
+Deoxys
+
+Shimmer Hill 17F	Only appears with Secret Slab or Mystery Part in inventory & graduated from guild.
+Turtwig
+
+Mystifying Forest 1F-13F
+
+Happy Outlook 1F-15F
+
+Mystery Jungle 1F-29F
+
+Grotle
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Torterra
+
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-5th Pass
+
+Sky Peak 6th Pass 1F-3F
+
+Mystery Jungle 1F-29F
+
+Chimchar
+
+Dark Crater 1F-10F
+
+Giant Volcano 1F-7F
+
+Monferno
+
+Dark Crater 1F-15F
+
+Deep Dark Crater 1F-5F
+
+Giant Volcano 1F-19F
+
+Infernape
+
+Deep Dark Crater 6F-14F
+Piplup
+
+Blizzard Island 1F-20F
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Prinplup
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Empoleon
+
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Starly
+
+Mt. Bristle 1F-9F
+
+Oran Forest 1F-4F
+
+Staravia
+
+Tiny Meadow 1F-4F
+
+Final Maze 1F-48F
+
+Staraptor
+
+Mt. Mistral 1F-19F
+Bidoof
+
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Bibarel
+
+Sky Peak 4th Pass 2F-3F
+
+Sky Peak 5th Pass-8th Pass
+
+Sky Peak 9th Pass 1F-2F
+
+Mt. Travail 1F-19F
+
+Kricketot
+
+Mystifying Forest 3F-8F
+Kricketune
+
+Steam Cave 1F-8F
+
+Upper Steam Cave 1F-3F
+
+Shinx
+
+Amp Plains 4F-10F
+
+Far Amp Plains 1F
+
+Only appears after graduation.
+Luxio
+
+Far Amp Plains 5F-9F	Only appears after graduation.
+Luxray
+
+Far Amp Plains 5F-9F	Only appears after graduation.
+Budew
+
+Apple Woods 1F-5F
+
+Oran Forest 1F-4F
+
+Happy Outlook 1F-19F
+
+Roserade
+
+Mystery Jungle 1F-29F
+Cranidos
+
+Crystal Cave 5F-9F
+Rampardos
+
+-	Need to evolve from Cranidos.
+Shieldon
+
+Crystal Cave 7F-11F
+Bastiodon
+
+-	Need to evolve from Shieldon.
+Burmy-Sand
+
+Apple Woods 1F-5F
+Burmy-Plant
+
+Lush Prairie 1F-5F
+Burmy-Trash
+
+Oran Forest 1F-4F
+Wormadam-Sand
+
+Crystal Cave 1F-11F
+Wormadam-Plant	Crystal Crossing 1F-8F
+Wormadam-Trash	Landslide Cave 1F-12F
+Mothim
+Mt. Mistral 1F-19F
+
+Sky Stairway 1F-49F
+
+Combee	Apple Woods 6F-12F
+Vespiquen	Treeshroud Forest 10F-20F
+Pachirisu	Foggy Forest 1F-11F
+Buizel	Marine Resort 7F-11F
+Floatzel	Crystal Crossing 1F-7F
+Cherubi	Foggy Forest 1F-5F
+Cherrim	Treeshroud Forest 1F-9F
+Shellos-East	Miracle Sea 1F-4F
+Shellos-West	Drenched Bluff 1F-6F
+Gastrodon-East	Craggy Coast 1F-9F
+Gastrodon-West
+Brine Cave 1F-9F
+
+Lower Brine Cave 1F
+
+Ambipom
+Marine Resort 10F-18F
+
+Sky Stairway 1F-30F
+
+Drifloon	Sky Stairway 31F-49F
+Drifblim	Mt. Mistral 1F-19F
+Buneary	Foggy Forest 6F-11F
+Lopunny	Mystery Jungle 1F-29F
+Mismagius
+Deep Dark Crater 7F-14F
+
+Mt. Mistral 1F-19F
+
+Honchkrow
+Spacial Rift 1F-9F, 11F-15F
+
+Deep Spacial Rift 1F-4F, 6F-9F
+
+Glameow	Crystal Crossing 7F-13F
+Purugly	-	Need to evolve from Glameow.
+Chingling	Drenched Bluff 3F-6F
+Stunky
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Skuntank
+Mystifying Forest 1F-13F
+
+Sky Peak 1st Pass-7th Pass
+
+Sky Peak 8th Pass 1F
+
+Shimmer Hill 1F-17F
+
+Mystery Jungle 1F-29F
+
+Bronzor	Spacial Rift 7F-12F
+Bronzong	-	Need to evolve from Bronzor.
+Bonsly	Mt. Horn 8F-14F
+Mime Jr.	Happy Outlook 4F-12F
+Happiny	Happy Outlook 1F-19F
+Chatot	Spacial Rift 1F-6F
+Spiritomb
+Spacial Rift 15F
+
+Deep Spacial Rift 1F-5F
+
+Sky Stairway 7F-14F
+
+Gible	Landslide Cave 1F-12F
+Gabite	Sky Stairway 1F-10F
+Garchomp	Shimmer Desert 3F-8F
+Munchlax
+Mystifying Forest 1F-13F
+
+Mystery Jungle 1F-29F
+
+Riolu	Crystal Cave 4F-8F	Only appears after graduation.
+Lucario	Lost Wilderness 11F-17F
+Hippopotas	Quicksand Pit 3F-10F
+Hippowdon	Dark Crater 1F-10F
+Skorupi
+Quicksand Cave 1F-10F
+
+Quicksand Pit 1F-5F
+
+Final Maze 1F-48F
+
+Drapion	Spacial Rift 1F-6F
+Croagunk
+Marine Resort 1F-18F
+
+Lost Wilderness 1F-17F
+
+Toxicroak
+Spacial Rift 7F-15F
+
+Deep Spacial Rift 1F-9F
+
+Carnivine
+Northern Desert 7F-15F
+
+Final Maze 1F-48F
+
+Finneon
+Surrounded Sea 7F-15F
+
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Bottomless Sea 1F-25F
+
+Lumineon
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Mantyke
+Miracle Sea 1F-18F
+
+Deep Miracle Sea 1F-3F
+
+Snover
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Abomasnow	-	Need to evolve Snover.
+Weavile
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Magnezone
+Spacial Rift 1F-15F
+
+Deep Spacial Rift 1F-9F
+
+Lickilicky	Marine Resort 7F-18F
+Rhyperior
+Deep Dark Crater 5F-18F
+
+Shimmer Desert 5F-8F
+
+Tangrowth	Sky Stairway 1F-49F
+Electivire
+Spacial Rift 1F-15F
+
+Deep Spacial Rift 1F-9F
+
+Magmortar	Deep Dark Crater 5F-14F
+Togekiss	Sky Stairway 5F-49F
+Yanmega
+Amp Plains 9F-10F
+
+Far Amp Plains 1F-4F
+
+Leafeon	Sky Stairway 1F-49F
+Glaceon
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Gliscor
+Mt. Mistral 1F-19F
+
+Sky Stairway 1F-49F
+
+Mamoswine
+Crevice Cave 1F-10F
+
+Lower Crevice Cave 1F-4F
+
+Mt. Avalanche 1F-19F
+
+Porygon-Z	-	Need to evolve from Porygon2.
+Gallade	Spacial Rift 1F-9F
+Probopass	Sky Stairway 1F-49F
+Dusknoir
+Spacial Rift 14F-15F
+
+Deep Spacial Rift 1F-4F
+
+Sky Stairway 49F
+
+Only appears after Marine Resort is unlocked.
+Froslass	Crystal Crossing 9F-13F	Only appears after graduation.
+Rotom	Midnight Forest 10F-20F
+Uxie	Upper Steam Cave 8F	Boss fight.
+Mesprit	Quicksand Pit 11F	Boss fight.
+Azelf	Crystal Crossing 14F	Boss fight.
+Dialga	Temporal Spire 11F	Boss fight.
+Palkia	Deep Spacial Rift 10F	Boss fight.
+Heatran	Giant Volcano 20F	Boss fight.
+Regigigas	Aegis Cave Pit 6F	Only able to recruit after clearing Aegis Cave.
+Giratina	World Abyss 30F	Boss fight.
+Cresselia	Sharpedo Bluff	Automatically joins after finishing Dark Crater.
+Phione	Miracle Sea 5F	Automatically joins the 2nd time you clear Miracle Sea.
+Manaphy	Sharpedo Bluff	Automatically joins a few days after finishing Dark Crater.
+Darkrai
+Mystifying Forest 13F
+
+Lower Crevice Cave 2F
+
+Miracle Sea 3F
+
+Mt. Travail 17F
+
+Spacial Rift 15F
+
+Only appears with Secret Slab or Mystery Part in inventory & Marine Resort unlocked.
+Shaymin	Sky Peak Summit Pass 6F	Automatically joins after summitting Sky Peak a 2nd time.
+ecruit Rates and Spawn Rates
+Dungeon Spawn Information
+On every floor of every dungeon, the Pokémon that can appear are split up such that each Pokémon has a percentage chance of appearing out of 100%. For example:
+
+
+
+All of these rates add up to 100%. Starly is the most likely Pokémon to appear of this set.
+
+Looking at spawn rates can help you identify whether a given Pokémon is rare or common, and this will allow you to plan accordingly when trying to recruit that Pokémon. For instance:
+
+
+
+Porygon and Lunatone have spawn rates of 1.77%, significantly less than their peers' 7.08% and 13.27%. Looking at this, you can easily see that Porygon and Lunatone will be difficult Pokémon to recruit, and this can influence your approach to the dungeon.
+
+The full information on spawn rates is likely too large and unwieldy to easily fit into this guide. Instead, I'll direct you to the source of the screenshots: another guide on GameFAQs. The Dungeon Pokémon FAQ ( https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs/58067 ) contains spawn rate information for every dungeon in the game.
+
+Note however that the following dungeons, although they have data shown in the guide, do not allow recruiting:
+
+Side Path, Rock Path, and Forest Path
+Chasm Cave, Dark Hill, Sealed Ruin, and Dusk Forest
+Hidden Land and Temporal Tower
+Dojo mazes, except for the Final Maze
+The Nightmare
+Star Cave
+Zero Isles (North, East, West, South, and Center)
+Destiny Tower
+Oblivion Forest, Treacherous Waters, Southeastern Islands, and Inferno Cave
+Any dungeon from a Special Episode
+Star Cave (special episode version)
+Murky Forest, Eastern Cave, Fortune Ravine
+Spring Cave
+Southern Jungle, Boulder Quarry, Left Cave Path, Right Cave Path, Limestone Cavern
+Barren Valley, Dark Wasteland, Temporal Tower (special episode version), Dusk Forest (special episode version), Spacial Cliffs, Dark Ice Mountain, Icicle Forest, Vast Ice Mountain
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Dungeon Spawn Information Table of ContentsNext: How to Track Recruitment
+Recruit Rates and Spawn Rates
+Spawn Rate Manipulation
+Also known as "spawn rate abuse", spawn rate manipulation is an inherent quirk in how the game determines Pokémon for certain dungeons. The game's behavior is very much intentional, and when you understand how it works, it can be used to make your recruiting life easier by allowing you to avoid spending time on floors that have low spawn chances for certain Pokémon and instead go for floors with higher rates and search on those.
+
+Overview
+The game keeps internally a list of what Pokémon can spawn on any given floor of any given dungeon, as well as the percent chance that each Pokémon will spawn. These percent chances, by design, add up to 100% and can be used to understand how likely it is that any given Pokémon you encounter will be a specific Pokémon.
+
+On any given floor of any given dungeon, the maximum number of Pokémon species that can spawn on that floor is 14 (15, if the floor contains a Secret Slab/Mystery Part legendary). However, if you look at the spawn data (https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs/58067), you will find that some floors of some dungeons - mostly postgame dungeons - list more than 14 Pokémon as appearing on any given floor. An easy-to-count example of this is Aegis Cave, in which at least 28 Unown species (and sometimes other Pokémon) are listed for every floor. When the game encounters a floor that has 15 or more species given in its list, it cuts down the list by selecting 14 random Pokémon and using exclusively them on the floor. If you go to your Recruits page in Options, these are the 14 you will see as available to spawn on the floor. In the case of Aegis Cave, the discrepancy is easy to spot, as you'll notice that several letters are missing from the available pool of Unown for any given floor.
+
+So... if every Pokémon on the list has its own rate, and those rates add up to 100%, but the number of Pokémon is smaller than the number in the list, then you can't get to 100%, right? What happens to the rest of the spawn chances? That's where Spawn Rate Manipulation comes into play.
+
+Spawn Rate Manipulation
+Imagine you are on floor 22 of Bottomless Sea. The list of Pokémon that can appear, as copied from the guide linked above, is as follows:
+
+
+
+This totals up to 15 Pokémon. As only 14 can appear on the floor, 1 Pokémon must be missing. Let's say that the Pokémon that is cut from the floor is Qwilfish.
+
+Qwilfish has a 12.09% spawn chance, and this number has to go somewhere. The way the game deals with this is to apply Qwilfish's spawn chance to the next Pokémon down on the list, which in this case is Remoraid.
+
+This means that Remoraid has a 12.09 + 2.20 = 14.29% chance to appear on this floor 22. This takes Remoraid from a rather low-chance Pokémon into the most common Pokémon you can find.
+
+If the Pokémon who is cut from the list is the Pokémon at the bottom, its rate is added to the Pokémon at the top of the list. In this scenario, if Finneon is missing from the list, then Tentacruel will get Finneon's 2.20% rate, for a total of 8.79 + 2.20 = 10.99% (putting it at the same rate as Kingdra).
+
+Other dungeons have more than 15 Pokémon, and therefore must cut more than 1 Pokémon from the list. Every cut Pokémon has its rate added to the next one down on the list. If two (or more) consecutive Pokémon are cut, their rates will both be added to the first Pokémon that does appear on the floor.
+
+If you are still having a little trouble conceiving of this (and it can be hard to completely understand without seeing it in action!), check out this screenshot of Aegis Cave spawns, in Aegis Cave Ice.
+
+
+
+Here are the spawn rates for Aegis Cave Ice:
+
+
+
+As you can see, every Pokémon except Zubat, Golbat, and Unown letters C, E, and I has a spawn rate of 0.64% or 0.65%. Zubat is 1.29%, Golbat is 5.16%, and the three Unown letters that spell out ICE are each 25.80% or 25.81%.
+
+Looking at the letters that are missing is probably the best way to understand this visually. We are missing: A-G, J, L, Q, T, V, W, Y, and ?. (We are also missing Golbat.) This means that:
+
+The rates of A-G get added to H, and Golbat is added to H as well. This means that H gets a whopping boost of (5.16 + 0.65 + 0.64 + 25.81 + 0.64 + 25.81 + 0.65 + 0.64) = 60% added to its original 0.65%, for a total of 60.65%. Any Pokémon you encounter on this floor will have approximately a 3/5 chance of being an Unown H.
+The rate of J gets added to K, bringing K up to 1.29%.
+The rate of L gets added to M, bringing M up to 1.29%.
+The rate of Q gets added to R, bringing R up to 1.29%.
+The rate of T gets added to U, bringing U up to 1.29%.
+The rates of V and W get added to X, bringing X up to 1.94%.
+The rate of Y gets added to Z, bringing Z up to 1.29%.
+The rate of ? is added to the first Pokémon on the list, Zubat, bringing Zubat up to 1.94%.
+Practical Applications
+Spawn rate manipulation, despite its name, is not something you have any control over; the game will choose a random selection of Pokémon and there is not much you can do to affect this. What you can do, however, is recognize what Pokémon with low spawn rates can be affected by this mechanic, and you can make more efficient use of your time by avoiding floors where their rate is unaffected, and spending a while searching for them on floors where their rate is affected. The "Rare Pokémon" section contains some tables including Pokémon for whom spawn rate manipulation is extremely helpful.
+
+Consider the Aegis Cave example provided above. On this floor, the Unown letter H has its rate boosted by 60% due to all the missing Pokémon that precede it in the list. If you are searching for Unown in Aegis Cave, you'd almost certainly want to stop and spend time looking for Unown H on this floor in particular before moving on. Waiting until you can find a floor with a boosted recruit rate for a rare Pokémon can help save you time and effort in trying to find that Pokémon.
+
+Below is a list of dungeons, and associated floors, on which spawn rate manipulation is possible.
+
+Dungeon	Floors
+Mystifying Forest	1F-13F
+Crevice Cave	1F-10F
+Lower Crevice Cave	1F-4F
+Surrounded Sea	1F-5F, 10F-14F
+Miracle Sea	1F-18F
+Deep Miracle Sea	1F-3F
+Aegis Cave	All parts, all floors
+Mt. Travail	1F-19F
+Dark Crater	4F-10F
+Marine Resort	1F-19F
+Lake Afar	7F-13F
+Happy Outlook	1F-15F
+Shimmer Hill	1F-17F
+Lost Wilderness	11F-16F
+Final Maze	1F-48F
+Bottomless Sea	21F-25F
+Mt. Avalanche	1F-19F
+Giant Volcano	1F-8F
+Sky Stairway	1F-49F
+Mystery Jungle	1F-29F
+For information about precisely which Pokémon spawn on those floors and their rates, consult the link at the beginning of this section.
+How to Track Recruitment
+While working through recruiting them all, you may be wondering how to effectively keep track of which Pokémon you have and don't have. In Red and Blue Rescue Team, you could check a Friend Area and easily see how many Pokémon of its max capacity are in the Friend Area, which can give you a quick indicator of how much more work you needed to do to fill out that Friend Area. In Explorers of Sky, you don't have quite the same luxury. However, Sky does fortunately introduce several mechanics to make tracking recruits within a dungeon easier, allowing you to more easily progress dungeon-by-dungeon in your recruiting attempts.
+
+Note that Explorers of Sky tracks recruits in a living dex. That is to say, the game will only consider you to "own" a species if it is currently recruited as that species at Chimecho's Assembly. For forms of Unown, Shellos, Gastrodon, Burmy, and Wormadam, the game does expect you to recruit one of each variety. This is different from the main series of Pokémon games, in which the Pokédex will consider a Pokémon "owned" if you have ever owned that species, regardless of if you evolved, traded, or released it, and one form is sufficient to mark a Pokémon as "owned".
+
+Recruit Text Color-coding
+When you recruit a Pokémon in a dungeon, the Pokémon's name will be colored differently according to whether it is recruited or not. If it is recruited, its name will display as orange; if it is not, it will be cyan. Note that, as mentioned in the paragraph above, a Pokémon has to be currently present at Chimecho's Assembly as that species for it to count as "recruited"; if you evolve or release a Pokémon, its name will return to cyan the next time it asks to join your team.
+
+
+
+In the pictures above, the player does have Anorith but does not have Lileep.
+
+Note that text color-coding does not apply if you recruit a Pokémon from Spinda's Café or from an egg. Most likely it does not apply if you recruit the Pokémon from a mission, as well, but this has not been 100% confirmed yet.
+
+Recruit List Color-coding
+If you look at the list of Pokémon recruitable on your current floor in a dungeon, the list will also be color-coded according to the Pokémon's status. Yellow Pokémon have been recruited, and white Pokémon have not.
+
+
+
+This follows the same pattern as the recruit text color-coding: a Pokémon's name is colored white if you had it but have since evolved it or released it.
+
+Chimecho's Assembly
+Chimecho's Assembly is not always helpful for telling you exactly how many Pokémon you have, or helping you sort through what Pokémon you have or don't have. However, it does have one useful feature for recognizing what Pokémon you have at a quick glance, and that's that it tracks and orders your Pokémon by national Pokédex order.
+
+
+
+For a quick visual glance at your Pokémon, sort them by Number and look through the numbers to see what you're missing; consult with a list of Pokémon by National Pokédex order (https://bulbapedia.bulbagarden.net/wiki/List_of_Pok%C3%A9mon_by_National_Pok%C3%A9dex_number, or you can use one of the tables in this guide, which orders them the same way) to see what species it is, and then come back to the "Pokémon By Location" subsection of the guide to see where to find it.
+
+Doctor Miawoo's Recruitment Tracker
+For an elegant checklist of Pokémon that was designed specifically for recruit 'em all runs, check out Doctor Miawoo's Recruitment Tracker at https://docs.google.com/spreadsheets/d/1a2rlPsShJmAlFxD7dl1nfykYdcYyjnPq8y6JPtEtNlY/edit?usp=drivesdk. (You will have to use File -> Make a copy to create an editable version.) This spreadsheet can help you track which Pokémon you have and which ones you have but need to evolve, and gives you the options of using a National Pokédex-ordered checklist or a dungeon-by-dungeon checklist.
+
+The spreadsheet was initially developed for the use of the Mystery Dungeon speedrunning community, and you will see that reflected in the ordering of sheets containing dungeons, with some dungeons being listed multiple times, sheets for Evolution Waves existing, and a sheet for Kek (Kecleon) Grind. Nonetheless, it should be useful for a quick visual guide to what Pokémon you do and don't have, and can be useful for keeping track of dungeons as well.
+
+BobChao87's Pokédex Tracker
+For a browser alternative to Doctor Miawoo's tracker, and one that can more easily be customized, check out https://pco.bobchao87.com. This version of a Pokédex tracker allows you to mark off completed Pokémon, color-code them, and customize your own personal checklist of Pokémon.
+
+For Explorers of Sky, you will want to include all 4 generations, and then use Pick-a-mon to remove Arceus and add all 28 Unown forms, 3 Burmy and Wormadam forms, and 2 Shellos and Gastrodon forms. Alternatively, download and import this .json file to load the Sky set into the tracker without having to take time to develop it yourself: https://www.dropbox.com/s/aipub7pwupbznla/Sky.json?dl=0
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: How to Track Recruitment Table of ContentsNext: Pokémon with Fast Friend
+Factors that Boost Recruitment
+A Pokémon's recruit rate is not necessarily the chance that you will have to recruit it when you fight a Pokémon. There are various options within the game that exist to boost the recruit rate of Pokémon. See the table below.
+
+Requirement	Boost Chance
+Level 1-29	+ 0.0%
+Level 30-39	+ 5.0%
+Level 40-49	+ 7.5%
+Level 50-98	+ 12.5%
+Level 99-100	+ 24.5%
+Fast Friend IQ Skill	+ 5.0%
+Leader Holding Friend Bow	+ 5.0%
+Leader Holding Amber Tear	+ 15.0%
+Leader Holding One of the 7 Treasures*	+ 20.0%
+Leader Holding Golden Mask	+ 20.1%
+
+*The 7 treasures are items that can be found in the so-called "7 Treasures Dungeons". They will each only work on Pokémon that have a type matching the affinity of the treasure item. See the table below for each item, its location, and the type it boosts:
+
+Item	Location	Type Boosted
+Sky Melodica	Sky Stairway	Flying
+Rock Horn	World Abyss	Rock
+Aqua-Monica	Bottomless Sea	Water
+Icy Flute	Mt. Avalanche	Ice
+Grass Cornet	Mystery Jungle	Grass
+Terra Cymbal	Shimmer Desert	Ground
+Fiery Drum	Giant Volcano	Fire
+Fast Friend
+The Fast Friend IQ skill is accessible to Pokémon in the B or H IQ Groups. (Which Pokémon are in those groups is listed in a table in the next subsection, "Pokémon with Fast Friend"). In both cases, the IQ Skill comes at 550 IQ points.
+
+
+
+Stars shown on stat screen	IQ points
+1	60
+1.5	110
+2	160
+2.5	210
+3	260
+3.5	310
+4	360
+4.5	410
+5	460
+5.5	510
+6	560
+
+Ways to boost a Pokémon's IQ:
+
+Feed the Pokémon Gummis. See table below for Gummi boost information.
+If a Pokémon has two types, the Gummi type is checked against both of the types, and the higher boost is applied. They DO NOT stack as they did in Red and Blue Rescue Team.
+Miracle Drinks at Spinda's Café may boost IQ by 2-5 points.
+Feed the Pokémon a Nectar or a Gravelyrock (only Bonsly/Sudowoodo). This will boost IQ by 10 points.
+Certain good drinks at Spinda's Café may boost the Pokémon's IQ. See table below for specific numbers.
+A Pokémon holding the IQ booster will have its IQ boosted by 1 point on specific dungeon floors (see this link for the floor details: https://docs.google.com/spreadsheets/d/18utO_lCpWQ7iXY9wpbtxXpgmzebEI2IRjADp6IrUKZ0/edit#gid=1068310281)
+Gummi Type	Boost
+Gummi matches Pokémon's type	+5
+Gummi type is super effective against Pokémon's type	+4
+Gummi type is neutral against Pokémon's type	+3
+Gummi type is not very effective against Pokémon's type	+2
+Gummi type is ineffective against Pokémon's type (Pokémon is immune)	+1
+Wonder Gummi	+15
+Gummi Color	Associated Type
+White	Normal
+Red	Fire
+Blue	Water
+Grass	Grass
+Yellow	Electric
+Clear	Ice
+Orange	Fighting
+Pink	Poison
+Brown	Ground
+Sky	Flying
+Gold	Psychic
+Green	Bug
+Gray	Rock
+Purple	Ghost
+Royal	Dragon
+Black	Dark
+Silver	Steel
+Good Drink Ingredient	Boost
+Gummi	+2 (on top of the normal IQ boost)
+Gravelyrock	+2
+Eyedrop Seed	+3
+Max Elixir	+2
+Dropeye Seed	+3
+Reviser Seed	+3
+Slip Seed	+3
+Via Seed	+3
+Mix Elixir	+3
+Oren Berry	+3
+Dough Seed	+3
+Keep in mind that Gravelyrock and Lookalike Items (Dropeye Seed and all subsequent items) have a chance of making a bad drink, which will decrease your stats (but not IQ).
+
+Held Items
+If the leader is holding one of the held items shown on the list at the top of the section, their rate of recruiting the Pokémon in question is boosted by the amount shown. Note that the Amber Tear and Golden Mask do not boost the rate by the same amount - this is a common misconception. Also note that the 7 Treasures boost by 20% exactly while the Golden Mask boosts by 20.1%. This .1% is mandatory for pushing Kecleon's recruit chance from 0% to 0.1% - this means the Golden Mask is required for Kecleon!
+
+
+
+Combinations of Boosts
+You can, of course, mix and match these boosts (though of course any given level boost only applies within that range, and the leader can only hold one held item at a time). With all the boosts applied, the highest possible addition you can give to any recruit rate is 49.6%. (Incidentally, you need this amount in order to push Kecleon's -49.5% rate up to +0.1%.)
+
+If a Pokémon has a positive recruit rate, boosting its rate will simply increase the likelihood that it will join you. If a Pokémon has a negative recruit rate, you will need boosts in order to push it over 0% and enable it to be recruitable at all.
+
+Most Pokémon with negative recruit rates have -4.5%, -10.0%, or -12.0%. Darkrai has -22.0% and Kecleon has -49.5%. Here are some options for mixing and matching recruit boosts to push these values to a positive value:
+
+-4.5%
+Level 30+ will automatically enable a positive recruit chance regardless of other boosts applied.
+Fast Friend will automatically enable a positive recruit chance regardless of other boosts applied.
+Any recruit-boosting item will automatically enable a positive recruit chance regardless of other boosts applied.
+-10.0%
+Level 50+ will automatically enable a positive recruit chance regardless of other boosts applied.
+Amber Tear, Golden Mask, or a 7 Treasures item will automatically enable a positive recruit chance regardless of other boosts applied.
+Any of the following 2-boost combinations will additionally enable a positive chance: Level 30+ & Fast Friend; Level 30+ & Friend Bow; Fast Friend & Friend Bow.
+-12.0%
+Level 50+ will automatically enable a positive recruit chance regardless of other boosts applied.
+Amber Tear, Golden Mask, or a 7 Treasures item will automatically enable a positive recruit chance regardless of other boosts applied.
+Any of the following 2-boost combinations will additionally enable a positive chance: Level 40+ & Amber Tear, Golden Mask, or a 7 Treasures Item.
+Level 30+, Fast Friend, and any recruit-boosting item will also enable a positive chance.
+-22.0%
+Level 99+ will automatically enable a positive recruit chance regardless of other boosts applied.
+Any of the following 2-boost combinations will additionally enable a positive chance: Fast Friend & 7 Treasures item or Golden Mask; Level 50+ & Amber Tear, 7 Treasures, or Golden Mask.
+Level 50+, Fast Friend, and any recruit-boosting item will also enable a positive chance.
+-49.5%
+Only one combination works: Level 99+, Fast Friend, and Golden Mask.
+
+Factors that Boost Recruitment
+Pokémon with Fast Friend
+This table lists all Pokémon that can get the Fast Friend IQ skill, which consists of all Pokémon in the B and H IQ groups. Regardless of which IQ group a Pokémon is in, it will need 550 IQ to get Fast Friend. See the "Factors that Boost Recruitment" page for information on items that boost IQ.
+
+Pokémon	IQ Group
+Clefairy	B
+Clefable
+B
+
+Jigglypuff
+B
+
+Wigglytuff
+B
+
+Oddish
+B
+
+Gloom
+B
+
+Vileplume
+B
+
+Slowpoke
+B
+
+Slowbro
+B
+
+Seel
+H
+
+Dewgong
+H
+
+Krabby
+B
+
+Kingler
+B
+
+Exeggcute
+B
+
+Exeggutor
+B
+
+Chansey
+H
+
+Kangaskhan
+B
+
+Lapras
+B
+
+Mew
+H
+
+Chikorita
+H
+
+Bayleef
+H
+
+Meganium
+H
+
+Cleffa
+B
+
+Igglybuff
+B
+
+Togepi
+H
+
+Togetic
+H
+
+Bellossom
+B
+
+Hoppip
+H
+
+Skiploom
+H
+
+Jumpluff
+H
+
+Sunkern
+B
+
+Sunflora
+B
+
+Slowking
+B
+
+Snubbull
+B
+
+Granbull
+B
+
+Teddiursa
+B
+
+Ursaring
+B
+
+Delibird
+B
+
+Mantine
+H
+
+Miltank
+H
+
+Blissey
+H
+
+Celebi
+B
+
+Whismur
+B
+
+Loudred
+B
+
+Exploud
+B
+
+Plusle
+B
+
+Minun
+B
+
+Roselia
+H
+
+Swablu
+H
+
+Altaria
+H
+
+Barboach
+B
+
+Whiscash
+B
+
+Corphish
+B
+
+Crawdaunt
+B
+
+Feebas
+H
+
+Milotic
+H
+
+Chimecho
+B
+
+Jirachi
+B
+
+Budew
+H
+
+Roserade
+H
+
+Pachirisu
+B
+
+Cherubi
+B
+
+Cherrim
+B
+
+Chingling
+B
+
+Happiny
+H
+
+Chatot
+B
+
+Mantyke
+H
+
+Togekiss
+H
+
+Phione
+B
+
+Manaphy
+B
+
+Kecleon
+It's often said that the most difficult Pokémon to recruit is Kecleon, a statement that's not entirely unfounded. The method of recruiting Kecleon is rather unique and can easily challenge a player to bring their best Pokémon and strategies in the hopes of recruiting it. This section will explain the requirements for fighting and recruiting Kecleon, and recommend some strategies for dealing with the "Kecleon grind".
+
+
+
+Fighting Kecleon
+Kecleon does not appear as normal enemy within dungeons the way most other (non-legendary) Pokémon do. Instead, Kecleon can appear in dungeons as a shop-keeper with a carpet of items. At a shop, you can buy and sell items by picking up and placing items on the carpet. Of course, buying items costs money, and the way to fight Kecleon is to not pay the price for purchasing an item.
+
+You can "steal" an item in a number of ways:
+
+Pick up an item you don't have enough money to buy and attempt to leave the carpet
+Pick up an item and attempt to leave the carpet, but tell Kecleon "no" when it asks if you will buy it
+Use a Trawl Orb from elsewhere on the floor, which draws all its carpet items to you and causes hit to accuse you of theft
+Once you steal an item, Kecleon will declare you a thief and come after you - and so will its siblings.
+
+
+
+From this point on, Kecleon will spawn in the floor at a very high rate, all of them equipped with double speed and very high stats, and they will come for you. After this point you cannot use an Escape Orb until you proceed to the next floor, so if you intend to recruit Kecleon here, it is recommended to stay near the stairs so you can quickly advance once you successfully recruit one.
+
+The chance of a Kecleon Shop appearing in any given dungeon varies depending on the dungeon and the floor. Listed below are the spawn chances for dungeons, with rates at 10% or higher bolded.
+
+Dungeon	Spawn Chance
+Waterfall Cave	1F-2F: 8%; 3F-6F: 9%; 7F-8F: 10%
+Apple Woods	1F-2F: 8%; 3F-6F: 9%; 7F-12F: 10%
+Craggy Coast	8%
+Mt. Horn	1F-3F: 8%; 4F-7F: 9%; 8F-14F: 10%
+Amp Plains & Far Amp Plains	9%
+Crystal Cave	3F-11F: 9%
+Crystal Crossing	3F-13F: 9%
+Treeshroud Forest
+9%
+
+Tiny Meadow
+7%
+
+Lush Prairie
+7%
+
+Serenity River
+8%
+
+Landslide Cave
+8%
+
+Mystifying Forest
+9%
+
+Sky Peak
+8%
+
+Sky Peak 8th Pass 3F
+50%
+
+Mt. Travail
+1F-4F: 6%; 5F-19F: 7%
+
+Concealed Ruins
+8%
+
+Marine Resort	9%
+Lake Afar	9%
+Happy Outlook	8%
+Mt. Mistral	9%
+Shimmer Hill	9%
+Lost Wilderness	8%
+Midnight Forest	9%
+Mystery Jungle	8%
+Recruiting Kecleon
+Kecleon has a recruit rate of -49.5%. This means that the only way to recruit it is to meet the following conditions:
+
+Your leader must be level 99 or 100.
+Your leader must have the Fast Friend IQ skill active. (See the "Pokémon with Fast Friend" subsection for a list of eligible Pokémon.)
+Your leader must be holding the Golden Mask.
+Note that the Golden Mask is the ONLY item that works. You cannot recruit Kecleon with Amber Tear, Friend Bow, or any 7 Treasures item!
+
+If all of these conditions are met, Kecleon's recruit rate improves from -49.5% to 0.1%, or a 1 in 1000 chance that any given Kecleon will join your team. This means you will probably be fighting Kecleon for a while. See the following paragraphs for some tips on how to face Kecleon without losing a Reviver Seed every turn.
+
+Strategies for Fighting Kecleon
+Kecleon can know a random set of moves from within its level up movepool. This includes Screech, which has a weirdly broken effect in PMD2 that makes it difficult to get rid of and extremely impactful when you are hit with physical moves; Fury Swipes, which hits multiple times; Psybeam and Shadow Sneak, which can hit from a distance (10 tiles for Psybeam and 2 for Shadow Sneak); and Faint Attack, which ignores accuracy and evasion modifiers. In addition, it also has Color Change, meaning that if you are unable to take it out in one hit, your next attack may be less effective due to Kecleon now resisting the attack's type.
+
+Here are some ideas:
+
+Buff your Pokémon's stats to high values using stat boosters.
+Buff your stats using stat-boosting moves before stealing from Kecleon. Note that you will lose the boosts if you die and are revived. Stat changes go up to 10 in this game, not 6 as in main series. Be careful of Screech nonetheless, and remember that you can't step on Wonder Tiles!
+Buff your evasion with Evasion Orbs. Note that this still leaves you vulnerable to Faint Attack.
+Use a Mobile Orb and hide in the walls. Kecleon will approach you but cannot attack you if you are in the wall (though they may try). Note that you cannot use a Mobile Scarf because you need the Golden Mask in order to recruit Kecleon - it has to be a Mobile Orb. Your belly will empty very quickly, probably causing you to begin losing HP as your belly runs out, but you can keep up with Oran Berries and healing moves if you have them, and high HP will obviously be useful for this strategy as well. (If you choose Chikorita as your Fast Friend user, it gets Giga Drain, which is a good move to use for this as it heals you while simultaneously being an attacking move. This is used in the recruit 'em all speedrun.) Keep track of your HP though - if you die of hunger and revive, the Mobile Orb's effect will wear off.
+Teach your Pokémon the move Wide Slash. This TM is Mystery Dungeon-exclusive and can be learned by any TM-capable Pokémon as far as I am aware. It hits the 3 Pokémon standing immediately in front of you (front, diagonal left, diagonal right), and can be useful for saving PP when fighting Kecleon, as well as allowing you to more easily clear out Kecleon to trigger their potential recruit chance, or cause others to spawn. This also pairs well with the Mobile Orb strategy, since if you stand at the edge of the wall, the only Pokémon that can be adjacent to you are all in range to be hit with Wide Slash.
+Wide Slash is likely the best choice for this because it can be learned by all Pokémon that you may be using as your leader, but there are other moves that will hit every tile adjacent to you, and can be useful if you are not using Mobile Orb strategies. These include Cut, Overheat, Thunderbolt, Blast Burn, Dark Pulse, Chatter, Lava Plume, and Bug Buzz. Be careful about using an attack that affects a whole room like Earthquake, because you may inadvertently take out Kecleon located at a distance, without giving them a chance to join your team.
+Use a One-Room Orb (with a Drought Orb if the floor has water). This cannot be paired with the Mobile Orb strategy because it destroys all walls, and those surrounding the floor cannot be entered. This will turn the entire floor into one large room, which means Kecleon will immediately see you and come for you, potentially shortening the time it takes it encounter and fight Kecleon and giving you more opportunities to fight Kecleon before the dungeon wind forces you to leave. This pairs well with the moves mentioned in the above suggestion.
+Use primarily STAB moves. Although Kecleon has Color Change and will change type when hit by a damaging move, possibly making it resistant to the type you attacked with, STAB has a potent effect on damage output.
+Use a weather-based moveset. Although Rain Dance and Sunny Day don't exist as TMs in the game, you can use the Rainy Orb and Sunny Orb to induce rain or sun, respectively. Rain will boost the power of Water moves, and if your Pokémon has the ability Swift Swim, it will also get to attack twice, giving it more opportunities to damage Kecleon. Sun boosts the power of Fire moves, allows Pokémon with Chlorophyll to attack twice, allows SolarBeam to be used without having to charge for a turn, and increases the healing of Synthesis, Morning Sun, and Moonlight. These latter two points are especially salient for Chikorita, who can learn both SolarBeam and Synthesis, and as mentioned in "Before You Begin: Personality Quiz and Starter" is a good starter option owing to Fast Friend.
+Above all, be patient when fighting Kecleon. 1 in 1000 is a very small number, and it's likely you'll feel like you've already fought 1000 even if it has only actually been a couple hundred. Patience is key! Kecleon is a tedious and time-consuming Pokémon to acquire and you may be working on it for a while.
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Kecleon Table of ContentsNext: Evolution
+Legendaries (SPOILERS)
+All of the legendaries from Gen 1 through Gen 4, except for Arceus, are recruitable in Explorers of Sky. See below for information about how to acquire them.
+
+Challenge Letters: Mewtwo, Raikou, Entei, Suicune, Jirachi
+After you get Secret Rank, which you can get by saving Scizor from Crevice Cave, you will gain access to a new variety of missions through Spinda's Café. When you enter the café, Pokémon may wait by the entrance, and you can speak with them to take missions from them. One class of missions you can receive this way are challenge letters, which can be offered for a variety of different clients, but the part relevant to this guide is that they can be offered for Mewtwo, Raikou, Entei, Suicune, and Jirachi. In Explorers of Sky, these challenge letters are the method by which you recruit these legendaries.
+
+In these missions, the legendary Pokémon will challenge you to a battle on a random floor of the dungeon (or the end of the dungeon, in Jirachi's case). After you win the battle, the mission is considered completed, and the Pokémon will join your team back at Wigglytuff's Guild. See below for the dungeons, and requirements, associated with these missions:
+
+Pokémon	Dungeon	Additional unlock requirement
+Mewtwo	Sky Stairway	Sky Stairway unlocked
+Raikou	Southeastern Islands	Master *** Rank achieved
+Entei	Inferno Cave	Guildmaster Rank achieved
+Suicune	Treacherous Waters	Master ** Rank achieved
+Jirachi	Star Cave	Special Episode 1 completed
+The Pokémon you fight through challenge letters are guaranteed to join your team, regardless of if your leader Pokémon delivers the final blow or not.
+
+
+
+7 Treasures: Articuno, Mew, Kyogre, Groudon, Rayquaza, Heatran, Giratina
+Another class of missions you can unlock with Secret Rank are the so-called "7 Treasures" missions. In these missions, you will be asked to explore to the end of a new dungeon; ostensibly to find one of the "7 treasures" that are used to boost recruitment (see "Factors that Boost Recruitment"), but in practice you will probably care more about the legendary at the end of each dungeon and the exclusive Pokémon you can get on the way there.
+
+All of the legendaries have a 50% recruit rate and this rate cannot be boosted by any means. They can join your team even if the leader does not deliver the final blow, and can join even if your leader is not adjacent to them. The actual battle seems to have no effect on the recruitment rate.
+
+Unlocking Sky Stairway also allows Mewtwo's challenge letter to appear.
+
+Pokémon	Dungeon
+Articuno	Mt. Avalanche
+Mew	Mystery Jungle
+Kyogre	Bottomless Sea
+Groudon	Shimmer Desert
+Rayquaza	Sky Stairway
+Heatran	Giant Volcano
+Giratina	World Abyss
+
+
+Secret Slab/Mystery Part: Zapdos, Moltres, Lugia, Ho-Oh, Celebi, Latias, Latios, Deoxys, Darkrai
+A handful of legendary Pokémon can appear as random spawns within certain floors of pre-determined dungeons. For all of these legendaries, you must have either the Secret Slab or Mystery Part in your inventory when in the dungeon in order to trigger their ability to spawn. You can find the Secret Slab and Mystery Part through prospecting missions that look like the one shown below, which you can find on the board after attaining Diamond Rank.
+
+
+
+With the exception of Lugia, Ho-Oh, and Deoxys, all the Secret Slab/Mystery Part legendaries also require Marine Resort to be unlocked in order for them to show up. Lugia, Ho-Oh, and Deoxys only require graduation from the Guild.
+
+When you reach a floor with a legendary on it, the legendary is guaranteed to be one of the Pokémon that initially spawns on the floor. If you are consulting the guide of Spawn Rates presented in "Dungeon Spawn Information", notice that each one of these legendaries has a low spawn rate for its floor, as shown below.
+
+
+
+Don't trust that 1.12%. Latias will always be one of the floor's initial spawns, and it will never spawn after the initial spawn. It is unclear why these legendaries have spawn rates if they are effectively ignored. The legendary's (unused) spawn rate is added to the Pokémon below it; see "Spawn Rate Manipulation" for more information.
+
+Secret Slab/Mystery Part legendaries, like any other random spawn you recruit, require your leader to land the final hit, and your leader to be adjacent to the Pokémon. After the fight, they may join your team like any other random spawn. This also means recruit boosting methods work on them, and in fact are required to bring Deoxys' and Darkrai's rates to a positive number. See "Factors that Boost Recruitment" for further information.
+
+
+
+See the table below for a list of locations and recruit rates for these Pokémon.
+
+Pokémon	Recruit Rate	Dungeons
+Zapdos	10.0%	Amp Plains 7F
+Moltres	30.0%
+Giant Volcano 10F
+
+Lugia	10.0%
+Surrounded Sea 18F
+
+Ho-Oh	10.0%	Mt. Mistral 19F
+Celebi	20.0%	Mystifying Forest 10F
+Latias	0.1%
+Spacial Rift 10F
+
+Happy Outlook 19F
+
+Latios	0.1%
+Deep Spacial Rift 5F
+
+Midnight Forest 24F
+
+Deoxys	-10.0%	Shimmer Hill 17F
+Darkrai	-22.0%
+Mystifying Forest 13F
+
+Lower Crevice Cave 2F
+
+Miracle Sea 3F
+
+Mt. Travail 17F
+
+Spacial Rift 15F
+
+Boss Fight: Regirock, Regice, Registeel, Uxie, Mesprit, Azelf, Dialga, Palkia, Regigigas
+Some legendaries you can recruit by defeating them in a dungeon. Usually, these legendaries are bosses that you had to fight at some point during the game's story, and can return to later, after the credits roll or after you clear the Pokémon's dungeon. With the exception of the 3 Regis, all of them are guaranteed to join your team, and in fact will have a scripted sequence of dialogue following your fight, meaning that you do not have to have your leader finish off the Pokémon to recruit it.
+
+The 3 Regis have flat rates of 50% that cannot be boosted. Their recruitments, if triggered, are also scripted, however.
+
+
+
+Pokémon	Location	Unlock Condition
+Regirock	Aegis Cave Regirock Chamber	Complete Aegis Cave
+Regice	Aegis Cave Regice Chamber	Complete Aegis Cave
+Registeel	Aegis Cave Registeel Chamber	Complete Aegis Cave
+Uxie	Upper Steam Cave 8F	Defeat Dialga
+Mesprit	Quicksand Pit 11F	Defeat Dialga
+Azelf	Crystal Crossing 14F	Defeat Dialga
+Dialga	Temporal Spire 11F	Defeat Dialga
+Palkia	Deep Spacial Rift 10F	Defeat Palkia
+Regigigas	Aegis Cave Pit 6F	Complete Aegis Cave
+Automatic: Cresselia, Phione, Manaphy, Shaymin
+The remaining four legendaries are all guaranteed to join your team without a fight, and do so in a scripted event.
+
+Pokémon	Location	Unlock Condition
+Cresselia	Sharpedo Bluff	Defeat Darkrai
+Phione	Deep Miracle Sea 5F	Complete Miracle Sea a second time
+Manaphy	Sharpedo Bluff	Joins your team a few days after completing Dark Crater
+Shaymin	Sky Peak Summit Pass 6F	Complete Sky Peak a second time
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Legendaries (SPOILERS) Table of ContentsNext: Evolution Items
+Evolution
+In this game, as with the Pokémon main series, Pokémon can evolve. In fact, evolving Pokémon is the only way to get certain Pokémon on your team, as some do not appear in dungeons for you to recruit.
+
+
+
+Evolution is unlocked when you uncover Luminous Spring after graduating from the Guild. For your starter and partner to evolve, you will need to additionally unlock Marine Resort.
+
+Most Pokémon in Mystery Dungeon have the same requirements for evolution that they do in the main series, with a few modifications made to fit the item systems in place for Mystery Dungeon:
+
+Happiness or Friendship evolutions require a certain IQ stat. See the "Happiness Evolutions" subsection for specifics about these Pokémon and how to boost their IQ score.
+Trading is replaced with a literal "Link Cable" item that must be used in order to evolve trade evolutions. For Pokémon that need to be traded with an item, you will have to use both the Link Cable and the item.
+Day and night evolutions are replaced with the Sun and Lunar Ribbon items, respectively. Pokémon that evolve by happiness at a certain time of day both need an increased IQ stat and the appropriate item.
+Leafeon and Glaceon use the Mossy Rock and Frozen Rock items to evolve, respectively.
+Magneton and Nosepass, which in Diamond/Pearl/Platinum need to be leveled in Mt. Coronet to evolve, use the Coronet Rock item.
+Feebas evolves with the Beauty Scarf item.
+What follows is a list of Pokémon and their evolution methods. Pokémon that do not evolve are excluded from the list. Pokémon that you need to evolve to obtain (as in, they don't appear in dungeons for recruitment) are bolded.
+
+For more information on IQ needed for happiness evolutions, and for a list of where to find evolution items, refer to the "Happiness Evolutions" and "Evolution Items" subsections.
+
+Pokémon	Evolves into	Method
+Bulbasaur	Ivysaur	Level 16
+Ivysaur	Venusaur	Level 32
+Charmander	Charmeleon	Level 16
+Charmeleon	Charizard	Level 36
+Squirtle	Wartortle	Level 16
+Wartortle	Blastoise	Level 36
+Caterpie	Metapod	Level 7
+Metapod	Butterfree	Level 10
+Weedle	Kakuna	Level 7
+Kakuna	Beedrill	Level 10
+Pidgey	Pidgeotto	Level 18
+Pidgeotto	Pidgeot	Level 36
+Rattata	Raticate	Level 20
+Spearow	Fearow	Level 20
+Ekans	Arbok	Level 22
+Pichu	Pikachu	200 IQ
+Pikachu	Raichu	Thunderstone
+Sandshrew	Sandslash	Level 22
+Nidoran-F	Nidorina	Level 16
+Nidorina	Nidoqueen	Moon Stone
+Nidoran-M	Nidorino	Level 16
+Nidorino	Nidoking	Moon Stone
+Cleffa	Clefairy	200 IQ
+Clefairy	Clefable
+Moon Stone
+
+Vulpix	Ninetales
+Fire Stone
+
+Igglybuff	Jigglypuff
+200 IQ
+
+Jigglypuff	Wigglytuff
+Moon Stone
+
+Zubat	Golbat
+Level 22
+
+Golbat	Crobat
+150 IQ
+
+Oddish	Gloom
+Level 21
+
+Gloom
+Vileplume
+
+Bellossom
+
+Leaf Stone
+
+Sun Stone
+
+Paras
+Parasect
+
+Level 24
+
+Venonat
+Venomoth
+
+Level 31
+
+Diglett
+Dugtrio
+
+Level 26
+
+Meowth
+Persian
+
+Level 28
+
+Psyduck
+Golduck
+
+Level 33
+
+Mankey
+Primeape
+
+Level 28
+
+Growlithe
+Arcanine
+
+Fire Stone
+
+Poliwag
+Poliwhirl
+
+Level 25
+
+Poliwhirl
+Poliwrath
+
+Politoed
+
+Water Stone
+
+Link Cable + King's Rock
+
+Abra
+Kadabra
+
+Level 16
+
+Kadabra
+Alakazam
+
+Link Cable
+
+Machop
+Machoke
+
+Level 28
+
+Machoke
+Machamp
+
+Link Cable
+
+Bellsprout
+Weepinbell
+
+Level 21
+
+Weepinbell
+Victreebel
+
+Leaf Stone
+
+Tentacool
+Tentacruel
+
+Level 30
+
+Geodude
+Graveler
+
+Level 25
+
+Graveler
+Golem
+
+Link Cable
+
+Ponyta
+Rapidash
+
+Level 40
+
+Slowpoke
+Slowbro
+
+Slowking
+
+Level 37
+
+Link Cable + King's Rock
+
+Magnemite
+Magneton
+
+Level 30
+
+Magneton
+Magnezone
+
+Coronet Rock
+
+Doduo
+Dodrio
+
+Level 31
+
+Seel
+Dewgong
+
+Level 34
+
+Grimer
+Muk
+
+Level 38
+
+Shellder
+Cloyster
+
+Water Stone
+
+Gastly
+Haunter
+
+Level 25
+
+Haunter
+Gengar
+
+Link Cable
+
+Onix
+Steelix
+
+Link Cable + Metal Coat
+
+Drowzee
+Hypno
+
+Level 26
+
+Krabby
+Kingler
+
+Level 28
+
+Voltorb
+Electrode
+
+Level 30
+
+Exeggcute
+Exeggutor
+
+Leaf Stone
+
+Cubone
+Marowak
+
+Level 28
+
+Tyrogue
+Hitmonlee
+
+Hitmonchan
+
+Hitmontop
+
+Level 20 + Attack > Defense
+
+Level 20 + Attack < Defense
+
+Level 20 + Attack = Defense
+
+Lickitung
+Lickilicky
+
+Know the move Rollout (level 33)
+
+Koffing
+Weezing
+
+Level 35
+
+Rhyhorn
+Rhydon
+
+Level 42
+
+Rhydon
+Rhyperior
+
+Link Cable + Protector
+
+Happiny
+Chansey
+
+Oval Stone + Sun Ribbon
+
+Chansey
+Blissey
+
+150 IQ
+
+Tangela
+Tangrowth
+
+Know the move AncientPower (level 33)
+
+Horsea
+Seadra
+
+Level 32
+
+Seadra
+Kingdra
+
+Link Cable + Dragon Scale
+
+Goldeen
+Seaking
+
+Level 33
+
+Staryu
+Starmie
+
+Water Stone
+
+Mime Jr.
+Mr. Mime
+
+Know the move Mimic (level 18)
+
+Scyther
+Scizor
+
+Link Cable + Metal Coat
+
+Smoochum
+Jynx
+
+Level 30
+
+Elekid
+Electabuzz
+
+Level 30
+
+Electabuzz
+Electivire
+
+Link Cable + Electirizer
+
+Magby
+Magmar
+
+Level 30
+
+Magmar
+Magmortar
+
+Link Cable + Magmarizer
+
+Magikarp
+Gyarados
+
+Level 20
+
+Eevee
+Vaporeon
+
+Jolteon
+
+Flareon
+
+Espeon
+
+Umbreon
+
+Leafeon
+
+Glaceon
+
+Water Stone
+
+Thunderstone
+
+Fire Stone
+
+100 IQ + Sun Ribbon
+
+100 IQ + Lunar Ribbon
+
+Mossy Rock
+
+Frozen Rock
+
+Porygon
+Porygon2
+
+Link Cable + Upgrade
+
+Porygon2
+Porygon-Z
+
+Link Cable + Dubious Disc
+
+Omanyte
+Omastar
+
+Level 40
+
+Kabuto
+Kabutops
+
+Level 40
+
+Munchlax
+Snorlax
+
+200 IQ
+
+Dratini
+Dragonair
+
+Level 30
+
+Dragonair
+Dragonite
+
+Level 55
+
+Chikorita
+Bayleef
+
+Level 16
+
+Bayleef
+Meganium
+
+Level 32
+
+Cyndaquil
+Quilava
+
+Level 14
+
+Quilava
+Typhlosion
+
+Level 36
+
+Totodile
+Croconaw
+
+Level 18
+
+Croconaw
+Feraligatr
+
+Level 30
+
+Sentret
+Furret
+
+Level 15
+
+Hoothoot
+Noctowl
+
+Level 20
+
+Ledyba
+Ledian
+
+Level 18
+
+Spinarak
+Ariados
+
+Level 22
+
+Chinchou
+Lanturn
+
+Level 27
+
+Togepi
+Togetic
+
+150 IQ
+
+Togetic
+Togekiss
+
+Shiny Stone
+
+Natu
+Xatu
+
+Level 25
+
+Mareep
+Flaaffy
+
+Level 15
+
+Flaaffy
+Ampharos
+
+Level 30
+
+Azurill
+Marill
+
+200 IQ
+
+Marill
+Azumarill
+
+Level 18
+
+Bonsly
+Sudowoodo
+
+Know the move Mimic (level 17)
+
+Hoppip
+Skiploom
+
+Level 18
+
+Skiploom
+Jumpluff
+
+Level 27
+
+Aipom
+Ambipom
+
+Know the move Double Hit (level 32)
+
+Sunkern
+Sunflora
+
+Sun Stone
+
+Yanma
+Yanmega
+
+Know the move AncientPower (level 33)
+
+Wooper
+Quagsire
+
+Level 20
+
+Murkrow
+Honchkrow
+
+Dusk Stone
+
+Misdreavus
+Mismagius
+
+Dusk Stone
+
+Wynaut
+Wobbuffet
+
+Level 15
+
+Pineco
+Forretress
+
+Level 31
+
+Gligar
+Gliscor
+
+Razor Fang + Lunar Ribbon
+
+Snubbull
+Granbull
+
+Level 23
+
+Sneasel
+Weavile
+
+Razor Claw + Lunar Ribbon
+
+Teddiursa
+Ursaring
+
+Level 30
+
+Slugma
+Magcargo
+
+Level 38
+
+Swinub
+Piloswine
+
+Level 33
+
+Piloswine
+Mamoswine
+
+Know the move AncientPower (level 1)
+
+Remoraid
+Octillery
+
+Level 25
+
+Mantyke
+Mantine
+
+Have Remoraid recruited
+
+Houndour
+Houndoom
+
+Level 24
+
+Phanpy
+Donphan
+
+Level 25
+
+Larvitar
+Pupitar
+
+Level 30
+
+Pupitar
+Tyranitar
+
+Level 55
+
+Treecko
+Grovyle
+
+Level 16
+
+Grovyle
+Sceptile
+
+Level 36
+
+Torchic
+Combusken
+
+Level 16
+
+Combusken
+Blaziken
+
+Level 36
+
+Mudkip
+Marshtomp
+
+Level 16
+
+Marshtomp
+Swampert
+
+Level 36
+
+Poochyena
+Mightyena
+
+Level 18
+
+Zigzagoon
+Linoone
+
+Level 20
+
+Wurmple
+Silcoon
+
+Cascoon
+
+Level 7 (random)
+
+Level 7 (random)
+
+Silcoon
+Beautifly
+
+Level 10
+
+Cascoon
+Dustox
+
+Level 10
+
+Lotad
+Lombre
+
+Level 14
+
+Lombre
+Ludicolo
+
+Water Stone
+
+Seedot
+Nuzleaf
+
+Level 14
+
+Nuzleaf
+Shiftry
+
+Leaf Stone
+
+Taillow
+Swellow
+
+Level 22
+
+Wingull
+Pelipper
+
+Level 25
+
+Ralts
+Kirlia
+
+Level 20
+
+Kirlia
+Gardevoir
+
+Gallade
+
+Level 30
+
+Male + Dawn Stone
+
+Surskit
+Masquerain
+
+Level 22
+
+Shroomish
+Breloom
+
+Level 23
+
+Slakoth
+Vigoroth
+
+Level 18
+
+Vigoroth
+Slaking
+
+Level 36
+
+Nincada
+Ninjask
+
+Level 20
+
+Nincada
+Shedinja
+
+Automatically appears when evolving into Ninjask
+
+Whismur
+Loudred
+
+Level 20
+
+Loudred
+Exploud
+
+Level 40
+
+Makuhita
+Hariyama
+
+Level 24
+
+Nosepass
+Probopass
+
+Coronet Rock
+
+Skitty
+Delcatty
+
+Moon Stone
+
+Aron
+Lairon
+
+Level 32
+
+Lairon
+Aggron
+
+Level 42
+
+Electrike
+Manectric
+
+Level 26
+
+Meditite
+Medicham
+
+Level 37
+
+Budew
+Roselia
+
+100 IQ + Sun Ribbon
+
+Roselia
+Roserade
+
+Shiny Stone
+
+Gulpin
+Swalot
+
+Level 26
+
+Carvanha
+Sharpedo
+
+Level 30
+
+Wailmer
+Wailord
+
+Level 40
+
+Numel
+Camerupt
+
+Level 33
+
+Spoink
+Grumpig
+
+Level 32
+
+Trapinch
+Vibrava
+
+Level 35
+
+Vibrava
+Flygon
+
+Level 45
+
+Cacnea
+Cacturne
+
+Level 32
+
+Swablu
+Altaria
+
+Level 35
+
+Barboach
+Whiscash
+
+Level 30
+
+Corphish
+Crawdaunt
+
+Level 30
+
+Baltoy
+Claydol
+
+Level 36
+
+Lileep
+Cradily
+
+Level 40
+
+Anorith
+Armaldo
+
+Level 40
+
+Feebas
+Milotic
+
+Beauty Scarf
+
+Shuppet
+Banette
+
+Level 37
+
+Duskull
+Dusclops
+
+Level 37
+
+Dusclops
+Dusknoir
+
+Link Cable + Reaper Cloth
+
+Chingling
+Chimecho
+
+100 IQ + Lunar Ribbon
+Snorunt
+Glalie
+
+Froslass
+
+Level 42
+
+Female + Dawn Stone
+
+Spheal
+Sealeo
+
+Level 32
+
+Sealeo
+Walrein
+
+Level 44
+
+Clamperl
+Huntail
+
+Gorebyss
+
+Link Cable + Deepseatooth
+
+Link Cable + Deepseascale
+
+Bagon
+Shelgon
+
+Level 30
+
+Shelgon
+Salamence
+
+Level 50
+
+Beldum
+Metang
+
+Level 20
+
+Metang
+Metagross
+
+Level 45
+
+Turtwig
+Grotle
+
+Level 18
+
+Grotle
+Torterra
+
+Level 32
+
+Chimchar
+Monferno
+
+Level 14
+
+Monferno
+Infernape
+
+Level 36
+
+Piplup
+Prinplup
+
+Level 16
+
+Prinplup
+Empoleon
+
+Level 36
+
+Starly
+Staravia
+
+Level 14
+
+Staravia
+Staraptor
+
+Level 34
+
+Bidoof
+Bibarel
+
+Level 15
+
+Kricketot
+Kricketune
+
+Level 10
+
+Shinx
+Luxio
+
+Level 15
+
+Luxio
+Luxray
+
+Level 30
+
+Cranidos
+Rampardos
+
+Level 30
+
+Shieldon
+Bastiodon
+
+Level 30
+
+Burmy
+Wormadam
+
+Mothim
+
+Female + Level 20
+
+Male + Level 20
+
+Combee
+Vespiquen
+
+Female + Level 21
+
+Buizel
+Floatzel
+
+Level 26
+
+Cherubi
+Cherrrim
+
+Level 25
+
+Shellos
+Gastrodon
+
+Level 30
+
+Drifloon
+Drifblim
+
+Level 28
+
+Buneary
+Lopunny
+
+200 IQ
+
+Glameow
+Purugly
+
+Level 38
+
+Stunky
+Skuntank
+
+Level 34
+
+Bronzor
+Bronzong
+
+Level 33
+
+Gible
+Gabite
+
+Level 24
+
+Gabite
+Garchomp
+
+Level 48
+
+Riolu
+Lucario
+
+100 IQ + Sun Ribbon
+
+Hippopotas
+Hippowdon
+
+Level 34
+
+Skorupi
+Drapion
+
+Level 40
+
+Croagunk
+Toxicroak
+
+Level 37
+
+Finneon
+Lumineon
+
+Level 31
+
+Snover
+Abomasnow
+
+Level 40
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: Evolution Table of ContentsNext: Happiness Evolutions
+Evolution
+Evolution Items
+The following table contains the list of all Pokémon that evolve using an item. Pokémon that are required to be evolved (as in, they don't appear in any dungeon) are bolded.
+
+
+
+See below the table for the list of evolution item locations.
+
+Pokémon	Evolves into	Method
+Pikachu	Raichu	Thunderstone
+Nidorina	Nidoqueen	Moon Stone
+Nidorino	Nidoking	Moon Stone
+Clefairy	Clefable
+Moon Stone
+
+Vulpix	Ninetales
+Fire Stone
+
+Jigglypuff	Wigglytuff
+Moon Stone
+
+Gloom
+Vileplume
+
+Bellossom
+
+Leaf Stone
+
+Sun Stone
+
+Growlithe
+Arcanine
+
+Fire Stone
+
+Poliwhirl
+Poliwrath
+
+Politoed
+
+Water Stone
+
+Link Cable + King's Rock
+
+Kadabra
+Alakazam
+
+Link Cable
+
+Machoke
+Machamp
+
+Link Cable
+
+Weepinbell
+Victreebel
+
+Leaf Stone
+
+Graveler
+Golem
+
+Link Cable
+
+Slowpoke
+Slowking
+
+Link Cable + King's Rock
+
+Magneton
+Magnezone
+
+Coronet Rock
+
+Shellder
+Cloyster
+
+Water Stone
+
+Haunter
+Gengar
+
+Link Cable
+
+Onix
+Steelix
+
+Link Cable + Metal Coat
+
+Exeggcute
+Exeggutor
+
+Leaf Stone
+
+Rhydon
+Rhyperior
+
+Link Cable + Protector
+
+Happiny
+Chansey
+
+Oval Stone + Sun Ribbon
+
+Seadra
+Kingdra
+
+Link Cable + Dragon Scale
+
+Staryu
+Starmie
+
+Water Stone
+
+Scyther
+Scizor
+
+Link Cable + Metal Coat
+
+Electabuzz
+Electivire
+
+Link Cable + Electirizer
+
+Magmar
+Magmortar
+
+Link Cable + Magmarizer
+
+Eevee
+Vaporeon
+
+Jolteon
+
+Flareon
+
+Espeon
+
+Umbreon
+
+Leafeon
+
+Glaceon
+
+Water Stone
+
+Thunderstone
+
+Fire Stone
+
+100 IQ + Sun Ribbon
+
+100 IQ + Lunar Ribbon
+
+Mossy Rock
+
+Frozen Rock
+
+Porygon
+Porygon2
+
+Link Cable + Upgrade
+
+Porygon2
+Porygon-Z
+
+Link Cable + Dubious Disc
+
+Togetic
+Togekiss
+
+Shiny Stone
+
+Sunkern
+Sunflora
+
+Sun Stone
+
+Murkrow
+Honchkrow
+
+Dusk Stone
+
+Misdreavus
+Mismagius
+
+Dusk Stone
+
+Gligar
+Gliscor
+
+Razor Fang + Lunar Ribbon
+
+Sneasel
+Weavile
+
+Razor Claw + Lunar Ribbon
+
+Lombre
+Ludicolo
+
+Water Stone
+
+Nuzleaf
+Shiftry
+
+Leaf Stone
+
+Kirlia
+Gallade
+
+Male + Dawn Stone
+
+Nosepass
+Probopass
+
+Coronet Rock
+
+Skitty
+Delcatty
+
+Moon Stone
+
+Budew
+Roselia
+
+100 IQ + Sun Ribbon
+
+Roselia
+Roserade
+
+Shiny Stone
+
+Feebas
+Milotic
+
+Beauty Scarf
+
+Dusclops
+Dusknoir
+
+Link Cable + Reaper Cloth
+
+Chingling
+Chimecho
+
+100 IQ + Lunar Ribbon
+Snorunt
+Froslass
+
+Female + Dawn Stone
+
+Clamperl
+Huntail
+
+Gorebyss
+
+Link Cable + Deepseatooth
+
+Link Cable + Deepseascale
+
+Riolu
+Lucario
+
+100 IQ + Sun Ribbon
+
+Here are the locations in which you can find evolution items:
+
+As a Reward for a Rank 3*, 4*, 5*, 6*, 7*, 8*, or 9* Mission
+Every evolution item has a chance of being a reward for one of these mission ranks. The Sun Ribbon, Lunar Ribbon, and Beauty Scarf, however, will only appear on ranks 5*, 6*, 7*, 8*, and 9*.
+
+Kecleon Shops in Mystifying Forest (9%), Lake Afar (9%), and Midnight Forest (9%)
+These Kecleon shops can hold the following evolution items:
+
+Fire Stone
+Thunderstone
+Sun Stone
+Moon Stone
+King's Rock
+Water Stone
+Metal Coat
+Leaf Stone
+Link Cable
+Kecleon Shops in Happy Outlook (8%), Mt. Mistral (9%), Shimmer Hill (9%), and Lost Wilderness (8%)
+These Kecleon shops can hold the rest of the evolution items, except for the Beauty Scarf, Sun Ribbon, and Lunar Ribbon:
+
+Upgrade
+Deepseatooth
+Dubious Disc
+Reaper Cloth
+Razor Claw
+Electirizer
+Oval Stone
+Shiny Stone
+Coronet Rock
+Frozen Rock
+Magmarizer
+Dragon Scale
+Dawn Stone
+Razor Fang
+Dusk Stone
+Deepseascale
+Mossy Rock
+Protector
+Golden Chambers
+The items that you can find in Golden Chambers include Sun Ribbons.
+
+ Previous: EvolutionNext: Happiness Evolutions
+ Evolution
+ Happiness Evolutions
+ Pokémon that evolve by happiness in the main series instead evolve by having a certain IQ score when taken to Luminous Spring to evolve. The list of Pokémon that require this, as well as the amount of IQ they need, is given in the table below.
+
+
+
+ Pokémon	Evolves into	Method
+ Pichu	Pikachu	200 IQ
+ Cleffa	Clefairy	200 IQ
+ Igglybuff	Jigglypuff	200 IQ
+ Golbat	Crobat	150 IQ
+ Chansey	Blissey	150 IQ
+ Eevee
+ Espeon
+
+ Umbreon
+
+ 100 IQ + Sun Ribbon
+
+ 100 IQ + Lunar Ribbon
+
+ Munchlax
+ Snorlax
+
+ 200 IQ
+
+ Togepi
+ Togetic
+
+ 150 IQ
+
+ Azurill
+ Marill
+
+ 200 IQ
+
+ Budew
+ Roselia
+
+ 100 IQ + Sun Ribbon
+
+ Chingling
+ Chimecho
+
+ 100 IQ + Lunar Ribbon
+
+ Buneary
+ Lopunny
+
+ 200 IQ
+
+ Riolu
+ Lucario
+
+ 100 IQ + Sun Ribbon
+
+ Stars shown on stat screen	IQ points
+ 1	60
+ 1.5	110
+ 2	160
+ 2.5	210
+
+ Here are the ways to boost a Pokémon's IQ (this information is also contained in the "Factors that Boost Recruitment" section):
+
+ Feed the Pokémon Gummis. See table below for Gummi boost information.
+ If a Pokémon has two types, the Gummi type is checked against both of the types, and the higher boost is applied. They do not stack as they did in Red and Blue Rescue Team.
+ Miracle Drinks at Spinda's Café may boost IQ by 2-5 points.
+ Feed the Pokémon a Nectar or a Gravelyrock (only Bonsly/Sudowoodo). This will boost IQ by 10 points.
+ Certain good drinks at Spinda's Café may boost the Pokémon's IQ. See table below for specific numbers.
+ A Pokémon holding the IQ Booster item will have its IQ boosted by 1 point on specific dungeon floors.
+ Gummi Type	Boost
+ Gummi matches Pokémon's type	+5
+ Gummi type is super effective against Pokémon's type	+4
+ Gummi type is neutral against Pokémon's type	+3
+ Gummi type is not very effective against Pokémon's type	+2
+ Gummi type is ineffective against Pokémon's type	+1
+ Wonder Gummi	+15
+ Gummi Color	Associated Type
+ White	Normal
+ Red	Fire
+ Blue	Water
+ Grass	Grass
+ Yellow	Electric
+ Clear	Ice
+ Orange	Fighting
+ Pink	Poison
+ Brown	Ground
+ Sky	Flying
+ Gold	Psychic
+ Green	Bug
+ Gray	Rock
+ Purple	Ghost
+ Royal	Dragon
+ Black	Dark
+ Silver	Steel
+ Good Drink Ingredient	Boost
+ Gummi	+2 (on top of the normal IQ boost)
+ Gravelyrock	+2
+ Eyedrop Seed	+3
+ Max Elixir	+2
+ Dropeye Seed	+3
+ Reviser Seed	+3
+ Slip Seed	+3
+ Via Seed	+3
+ Mix Elixir	+3
+ Oren Berry	+3
+ Dough Seed	+3
+ Keep in mind that Gravelyrock and Lookalike Items (Dropeye Seed and subsequent items) have a chance of making a bad drink, which will decrease your stats (but not your IQ).
+
+ Illuminate
+ When searching for Pokémon in a dungeon, especially when trying to utilize Spawn Rate Manipulation or when searching for a rare Pokémon that doesn't spawn on many floors, you might run into the problem that you are unable to find or recruit the Pokémon before getting kicked out of the dungeon, and may need to replay the dungeon - sometimes multiple times - to collect all the Pokémon you need. While it's probably impossible to completely avoid this reality, there are some ways to mitigate it, the easiest and most reliable of which is to bring along a friend - a Pokémon with the ability Illuminate.
+
+ In the main series, having an Illuminate Pokémon as the first in your party makes it more likely that you will find wild Pokémon. Its effect in Pokémon Mystery Dungeon (until Super) is somewhat similar. Every time the Illuminate Pokémon is attacked (whether it deals damage or not), the Pokémon blinks.
+
+
+
+ "Blinking" spawns another Pokémon onto the floor, in another room usually. By letting an Illuminate Pokémon be attacked routinely, you can spawn Pokémon onto the floor at a much higher rate than normal, effectively providing you with several more chances to see enemy spawns before the dungeon kicks you out - possibly lessening the amount of trips you have to take to the dungeon.
+
+ Note that, on any given floor, the maximum number of enemy Pokémon allowed to spawn is 15 (16 if dealing with Kecleon or floors with mission clients). On a floor that contains a Monster House, only 4 Pokémon can spawn outside of the Monster House, regardless of if you have entered the Monster House or not (making Monster House floors poor choices for grinding). You will know you have reached the limit if your Illuminate Pokémon takes damage but does not blink.
+
+ Only three families of Pokémon have access to Illuminate: Staryu/Starmie, Chinchou/Lanturn, and Volbeat. Which Pokémon you use is entirely up to you, of course (although I would be remiss if I did not mention that Lanturn is used for the speedrun, in large part as it is one of the earliest recruit 'em all runners' favorite Pokémon, but also because its IQ skills - notably Stair Sensor - can be useful for moving through dungeons efficiently). In any case, consider feeding your Illuminate partner stat-boosters and Gummi drinks, as it may need some help on its defensive stats to be able to do the tanking necessary to be an effective partner.
+Misconceptions
+A lot of misconceptions exist about recruitment in this game; this section attempts to cover some of the more common ones to hopefully clear up misinformation. A lot of what I write here has been addressed on other pages, but it's also collected here in one place to make things easier.
+
+You can recruit Kecleon with the Amber Tear or Friend Bow.
+This is false. For a long time, it was reported that Amber Tear and Golden Mask had the same recruit rate; however, this was impossible to verify as the only YouTube proof of recruiting Kecleon used the Golden Mask, and most others used Golden Mask as well since it had already been proven to work. Empirical evidence suggests that it is, in fact, impossible to recruit Kecleon with any item other than the Golden Mask.
+
+You can recruit Kecleon at level 90+.
+This is false. In Red and Blue Rescue Team, the recruit rate hits its highest chance at level 90+. This is not the case in Explorers: the recruit chance instead hits its highest at 99+, meaning you will need to be level 99 or 100 to recruit Kecleon.
+
+Fast Friend's boost is 1% [or any other number you have heard].
+Several different numbers have been thrown around for the boost that Fast Friend provides. Empirical data suggests it is in fact 5%, and that it is required for recruiting Kecleon.
+
+You can recruit Pokémon from a distance.
+This is false. You can only recruit Pokémon that are directly adjacent to you. If you hit an adjacent Pokémon with a ranged attack, you still have a chance of recruiting them.
+
+You cannot recruit Pokémon that are around a corner from you.
+This is false. You can recruit Pokémon that are in the walls, on water, lava, or air, or around a corner, so long as they are adjacent to your leader.
+
+You can recruit Deoxys in Temporal Tower.
+Deoxys "ghosts" appear in Temporal Tower with the Secret Slab or Mystery Part. It is not entirely clear why this is the case, as they cannot be recruited under any circumstances.
+
+You can recruit the shiny Celebi.
+This is false. You will never run into the shiny Celebi in a capacity in which she can join your team permanently, and there is no secret dungeon or location to find her. (You can, however, recruit her in both Super and Rescue Team DX.)
+
+Using an attack/item/basic attack increases/decreases the chances of recruiting a Pokémon.
+Lots of people grow up with the impression that certain methods of attacking a Pokémon will change its recruit rate; this is likely analogous to the similar rumors that certain button combinations make catching Pokémon easier in the main series games. In reality, the only thing that matters is 1) that you are adjacent to the Pokémon, and 2) that your leader's action kills it (i.e. it does not die of weather, recoil, status, etc).
+
+Chimecho has not enough / exactly enough space for one of every Pokémon.
+Chimecho has space for 552 Pokémon, including your starters. If you have 1 of every form of Pokémon, you end up with 525 Pokémon. This provides space for up to 27 "extra" Pokémon.
+
+(Objective) Best Spawn Rates & Rare Pokémon
+When a Pokémon can appear in more than one dungeon, or even on multiple floors in the same dungeon, it is likely that its spawn rate changes, sometimes pretty drastically. This section exists to point out some Pokémon whose spawn rate differs largely between locations or floors, and also to point out Pokémon with low spawn rates so you can know to look for them, or use spawn rate manipulation with them (see the "Spawn Rate Manipulation" section for more details). I will not describe every Pokémon here; only those that I think have differences big enough worth mentioning.
+
+Large Spawn Differences
+When one Pokémon can appear in multiple dungeons, sometimes its spawn rate is vastly different. The below table shows you some Pokémon whose different locations I deemed are significant, and the location with the better spawn rate.
+
+Pokémon	Preferred Dungeons
+Ivysaur
+Sky Peak
+
+Charizard
+Spacial Rift
+
+Metapod
+Sky Peak 1st Pass, Happy Outlook
+
+Pidgeotto
+Concealed Ruins
+
+Raticate
+Sky Peak, Midnight Forest
+
+Nidorina
+Labyrinth Cave
+
+Nidorino
+Labyrinth Cave
+
+Golbat
+Labyrinth Cave
+
+Oddish
+Apple Woods, Oran Forest
+
+Venomoth
+Mt. Horn
+
+Primeape
+Sky Peak (8th Pass 2F onward)
+
+Poliwag
+Serenity River
+
+Kadabra
+Treeshroud Forest
+
+Machop
+Labyrinth Cave
+
+Machoke
+Aegis Cave Pit
+
+Machamp
+Aegis Cave Pit
+
+Weepinbell
+Sky Peak
+
+Doduo
+Mt. Bristle
+
+Krabby
+Craggy Coast
+
+Exeggcute
+Lush Prairie
+
+Exeggutor
+Happy Outlook (16F onward)
+
+Hitmonchan
+Sky Peak (6th Pass 4F onward)
+
+Lickitung
+Lost Wilderness
+
+Weezing
+Concealed Ruins (1F-15F)
+
+Rhyhorn
+Northern Desert
+
+Seadra
+Surrounded Sea, Bottomless Sea
+
+Starmie
+Surrounded Sea, Bottomless Sea
+
+Magmar
+Steam Cave
+
+Flareon
+Dark Crater
+
+Omanyte
+Brine Cave
+
+Aerodactyl
+Mt. Horn
+
+Dratini
+Craggy Coast
+
+Bayleef
+Sky Peak
+
+Furret
+Sky Peak
+
+Spinarak
+Mt. Bristle
+
+Crobat
+Aegis Cave Pit (4F)
+
+Mareep
+Amp Plains
+
+Marill
+Blizzard Island
+
+Azumarill
+Blizzard Island
+
+Skiploom
+Tiny Meadow
+
+Sunflora
+Happy Outlook
+
+Yanma
+Lush Prairie
+
+Wooper
+Serenity River
+
+Espeon
+Shimmer Hill
+
+Slowking
+Surrounded Sea, Bottomless Sea
+
+Unown
+I is most common in the Ice Chamber. K, O, R are most common in the Rock Chamber. L, S, T are most common in the Steel Chamber. C is most common in the Ice and Rock chambers. E is most common in the Ice and Steel chambers. All others are roughly equivalent.
+
+Girafarig
+Amp Plains
+
+Snubbull
+Steam Cave
+
+Qwilfish
+Surrounded Sea, Bottomless Sea
+
+Ursaring
+Sky Peak (7th Pass onward)
+
+Slugma
+Steam Cave
+
+Magcargo
+Giant Volcano
+
+Piloswine
+Blizzard Island
+
+Octillery
+Surrounded Sea, Bottomless Sea
+
+Delibird
+Blizzard Island
+
+Kingdra
+Surrounded Sea, Bottomless Sea
+
+Phanpy
+Amp Plains
+
+Magby
+Steam Cave
+
+Miltank
+Shimmer Hill
+
+Combusken
+Dark Crater
+
+Cascoon
+Mt. Horn
+
+Lotad
+Serenity River
+
+Nuzleaf
+Midnight Forest (22F-24F especially)
+
+Wingull
+Craggy Coast
+
+Shroomish
+Mt. Horn
+
+Breloom
+Tiny Meadow
+
+Vigoroth
+Blizzard Island
+
+Nincada
+Quicksand Cave
+
+Mawile
+Quicksand Cave
+
+Meditite
+Lost Wilderness
+
+Roselia
+Midnight Forest (22F-24F especially)
+
+Sharpedo
+Deep Miracle Sea (4F)
+
+Numel
+Steam Cave
+
+Flygon
+Sky Peak
+
+Barboach
+Serenity River
+
+Cradily
+Deep Miracle Sea (4F)
+
+Castform
+Blizzard Island
+
+Bagon
+Crystal Crossing
+
+Huntail
+Deep Miracle Sea (4F)
+
+Gorebyss
+Deep Miracle Sea (4F)
+
+Relicanth
+Deep Miracle Sea (4F)
+
+Luvdisc
+Deep Miracle Sea (4F)
+
+Staravia
+Tiny Meadow
+
+Bibarel
+Sky Peak (6th Pass 4F and onward)
+
+Budew
+Apple Woods
+
+Mismagius
+Dark Crater
+
+Skorupi
+Quicksand Cave
+
+Carnivine
+Northern Desert
+
+Rhyperior
+Dark Crater
+
+Gliscor
+Mt. Mistral
+
+Pokémon for which Spawn Rate Manipulation is Beneficial
+The following table contains, for each dungeon in which Spawn Rate manipulation is possible, a list of the Pokémon that are best manipulated this way. This means that the Pokémon is sufficiently rare no matter where you go (or else I would have included it in the above table) but manipulation is one of your best options for increasing its rate.
+
+Dungeon	Pokémon with Low Rates
+Mystifying Forest	Bulbasaur, Rattata, Spearow, Nidoran-F, Nidoran-M, Venonat, Bellsprout, Koffing, Scyther, Eevee, Chikorita, Aipom, Teddiursa, Wurmple, Seedot, Gulpin, Turtwig, Bidoof, Kricketot, Stunky, Munchlax
+Mystery Jungle	Bulbasaur, Rattata, Spearow, Nidoran-F, Nidoran-M, Vileplume, Venonat, Bellsprout, Koffing, Scyther, Eevee, Snorlax, Chikorita, Aipom, Sunkern, Teddiursa, Treecko, Wurmple, Seedot, Gulpin, Turtwig, Bidoof, Stunky, Munchlax
+Giant Volcano	Charmander, Growlithe, Cyndaquil, Torchic, Chimchar
+Marine Resort	Clefairy, Clefable, Jigglypuff, Wigglytuff, Kabuto, Cleffa, Igglybuff, Wobbuffet, Corsola, Whismur, Swalot, Spoink, Wynaut, Buizel
+Sky Stairway	Vulpix, Magnemite, Gastly, Misdreavus
+Aegis Cave	Aegis Cave: Zubat, any Unown except C, E, I, K, L, O, R, S, T
+Happy Outlook	Meowth, Chansey, Chikorita, Togepi, Sunkern, Blissey, Seedot, Skitty, Gulpin, Mime Jr., Happiny
+Mt. Travail	Mankey, Onix, Sentret, Ledyba, Tyrogue
+Final Maze	Magnemite, Kabuto
+Lake Afar	Squirtle, Slowpoke, Goldeen, Magikarp, Totodile, Mudkip, Corphish, Feebas
+Surrounded Sea	Shellder, Horsea, Lapras, Remoraid, Wailmer, Clamperl, Finneon
+Miracle Sea	Seadra, Lapras, Chinchou, Remoraid, Wailmer, Clamperl, Shellos-East, Finneon
+Shimmer Hill	Sentret, Houndour
+Blizzard Island	Sneasel, Smoochum, Slakoth, Azurill, Nosepass, Swablu, Piplup
+Crevice Cave	Sneasel, Swinub, Smoochum, Azurill, Nosepass, Swablu, Piplup, Snover
+Mt. Avalanche	Sneasel, Smoochum, Slakoth, Azurill, Nosepass, Swablu, Piplup
+Bottomless Sea	Remoraid, Wailmer, Clamperl, Finneon
+
+Rare Pokémon
+The following Pokémon are exclusive to one or two dungeons and cannot be manipulated with spawn rate manipulation (or not easily).
+
+Pokémon	Dungeon
+Ekans	Shimmer Desert 1F-9F
+Diglett	Shimmer Desert 1F-9F
+Abra	Lost Wilderness 1F-18F
+Makuhita	Lost Wilderness 3F-16F
+Lucario	Lost Wilderness 11F-18F
+Porygon	Deep Spacial Rift 3F-8F
+Bronzor	Spacial Rift 7F-12F
+Drapion	Spacial Rift 1F-6F
+Dusknoir	Spacial Rift 14F-15F, Deep Spacial Rift 1F-4F, Sky Stairway 49F
+Pichu	Amp Plains 9F-10F, Far Amp Plains 1F-4F
+Carvanha	Surrounded Sea 1F-14F
+Wailord	Surrounded Sea 16F, Bottomless Sea 26F
+
+
+Recruitment Guide (DS) by Stargleam
+Version: 2.03 | Updated: 05/10/2026
+
+ Previous: (Objective) Best Spawn Rates & Rare Pokémon Table of ContentsNext: (Objective) Level Grinding Suggestions
+(Objective) Best Levels
+Pokémon that you can recruit in dungeons appear at different levels. Usually, their levels are based on which dungeon you are in and which floor you are on. Most of the time, you won't have to worry particularly much about what levels you recruit Pokémon at, since most of them you won't need to evolve. For those you do, however, you might want to try to obtain them at as high of a level of possible. That's where this page comes in.
+
+Pokémon that you need to evolve are bolded.
+
+Pokémon	Highest Level	Location
+Bulbasaur	10	Mystery Jungle 25F-29F
+Ivysaur	45	Mystery Jungle 25F-29F
+Venusaur	48	Mystery Jungle 25F-29F
+Charmander	7	Dark Crater 10F, Giant Volcano 10F
+Charmeleon	47	Deep Dark Crater 5F
+Charizard	54	Deep Dark Crater 11F-14F
+Squirtle	6	Lake Afar 6F-8F
+Wartortle	30	Lake Afar 15F-16F
+Blastoise	34	Lake Afar 20F-24F
+Caterpie	10	Apple Woods 1F-4F, Oran Forest 1F-5F
+Metapod	45	Mystery Jungle 25F-29F
+Butterfree	15	Apple Woods 6F-7F
+Weedle	12	Apple Woods 6F-9F
+Kakuna	13	Apple Woods 10F-12F
+Beedrill	35	Midnight Forest 20F-21F
+Pidgey	44	Concealed Ruins 10F, World Abyss 10F
+Pidgeotto	47	Concealed Ruins 20F, World Abyss 20F
+Pidgeot	47	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Rattata	18	Mystery Jungle 25F-29F
+Raticate	47	Mystery Jungle 25F-29F
+Spearow	17	Mystery Jungle 25F-29F
+Fearow	48	Mt. Travail 15F-19F
+Ekans	17	Shimmer Desert 6F-9F
+Arbok	49	Shimmer Desert 6F-9F
+Pikachu	37	Amp Plains 10F, Far Amp Plains 1F-4F
+Raichu	50	Sky Stairway 46F-49F
+Sandshrew	23	Northern Desert 15F
+Sandslash	43	Shimmer Desert 6F-9F
+Nidoran-F	45	Mystery Jungle 25F-29F
+Nidorina	6	Mt. Bristle 6F-9F, Labyrinth Cave 6F-9F
+Nidoqueen	47	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Nidoran-M	45	Mystery Jungle 25F-29F
+Nidorino	6	Mt. Bristle 6F-9F, Labyrinth Cave 6F-9F
+Nidoking	43	Shimmer Desert 6F-9F
+Clefairy	43	Marine Resort 6F-9F
+Clefable	45	Marine Resort 15F-19F
+Vulpix	22	Sky Stairway 47F-49F
+Ninetales	32	Treeshroud Forest 20F
+Jigglypuff	6	Marine Resort 6F-9F
+Wigglytuff	45	Marine Resort 15F-19F
+Zubat	19	Aegis Cave Pit 2F-3F, 5F
+Golbat	48	Aegis Cave Pit 2F-3F, 5F
+Oddish	14	Happy Outlook 15F
+Gloom	13	Apple Woods 10F-12F
+Vileplume	47	Mystery Jungle 25F-29F
+Paras	13	Apple Woods 10F-12F
+Parasect	14	Mt. Horn 6F-7F
+Venonat	19	Midnight Forest 20F-21F
+Venomoth	39	Midnight Forest 20F-21F
+Diglett	13	Shimmer Desert 6F-9F
+Dugtrio	43	Shimmer Desert 6F-9F
+Meowth	8	Happy Outlook 15F
+Persian	41	Happy Outlook 15F
+Psyduck	10	Waterfall Cave 6F-8F
+Golduck	45	Blizzard Island 20F
+Mankey	17	Mt. Travail 15F-19F
+Primeape	49	Mt. Travail 15F-19F
+Growlithe	18	Dark Crater 10F-13F
+Arcanine	53	Deep Dark Crater 11F-14F
+Poliwag	10	Waterfall Cave 6F-8F, Serenity River 6F-8F
+Poliwhirl	32	Lake Afar 10F-12F
+Poliwrath	34	Lake Afar 20F-24F
+Abra	14	Lost Wilderness 15F-18F
+Kadabra	53	Deep Spacial Rift 6F-9F
+Alakazam	39	Treeshroud Forest 20F
+Machop	50	Final Maze 44F-48F
+Machoke	43	Aegis Cave Pit 2F-3F
+Machamp	49	Aegis Cave Pit 2F-3F
+Bellsprout	20	Mystery Jungle 25F-29F
+Weepinbell	45	Mystery Jungle 25F-29F
+Victreebel	47	Mystery Jungle 25F-29F
+Tentacool	36	Lower Brine Cave 1F-5F
+Tentacruel	51	Bottomless Sea 47F-49F
+Geodude	7	Mt. Bristle 6F-9F
+Graveler	25	Crystal Cave 6F
+Golem	28	Crystal Cave 10F-11F
+Ponyta	19	Dark Crater 10F-13F
+Rapidash	53	Deep Dark Crater 11F-14F
+Slowpoke	14	Lake Afar 20F
+Slowbro	51	Bottomless Sea 47F-49F
+Magnemite	50	Final Maze 44F-48F
+Magneton	53	Sky Stairway 47-49F
+Farfetch'd	17	Steam Cave 6F-8F, Upper Steam Cave 1F
+Doduo	50	Final Maze 44F-48F
+Dodrio	23	Far Amp Plains 5F-9F
+Seel	34	Brine Cave 1F-5F
+Dewgong	39	Lower Brine Cave 1F
+Grimer	10	Waterfall Cave 6F-8F
+Muk	38	Sky Stairway 47F-49F
+Shellder	1	Surrounded Sea 1F-5F
+Cloyster	47	Deep Miracle Sea 2F-3F
+Gastly	33	Sky Stairway 15F
+Haunter	35	Sky Stairway 25F-29F
+Gengar	38	Sky Stairway 47F-49F
+Onix	30	Mt. Travail 10F-14F
+Drowzee	15	Spacial Rift 15F, Deep Spacial Rift 1F-4F
+Hypno	53	Deep Spacial Rift 6F-9F
+Krabby	14	Marine Resort 15F-19F
+Kingler	36	Brine Cave 6F-8F
+Voltorb	16	Concealed Ruins 15F, World Abyss 15F
+Electrode	-4.5%	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Exeggcute	18	Lush Prairie 6F
+Exeggutor	36	Happy Outlook 15F-19F
+Cubone	21	Northern Desert 6F-7F
+Marowak	49	Mt. Travail 15F-19F
+Hitmonlee	N/A	Not available
+Hitmonchan	49	Mt. Travail 15F-19F
+Lickitung	51	Marine Resort 15F-19F
+Koffing	18	Mystery Jungle 25F-29F
+Weezing	47	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Rhyhorn	35	Shimmer Hill 15F-17F
+Rhydon	35	Sky Stairway 10F
+Chansey	33	Happy Outlook 15F-16F
+Tangela	11	Waterfall Cave 6F-8F
+Kangaskhan	49	Mt. Travail 15F-19F
+Horsea	19	Bottomless Sea 47F-49F
+Seadra	51	Bottomless Sea 47F-49F
+Goldeen	8	Lake Afar 10F-12F
+Seaking	32	Lake Afar 10F-12F
+Staryu	39	Lower Brine Cave 1F-5F
+Starmie	51	Bottomless Sea 47F-49F
+Mr. Mime	49	Mt. Travail 15F-19F
+Scyther	25	Mystery Jungle 25F-29F
+Jynx	45	Mt. Avalanche 15F-19F
+Electabuzz	22	Far Amp Plains 5F-9F
+Magmar	35	Lost Wilderness 15F-18F
+Pinsir	16	Foggy Forest 10F-11F
+Tauros	36	Shimmer Hill 15F-17F
+Magikarp	8	Lake Afar 10F-12F
+Gyarados	47	Bottomless Sea 25F
+Lapras	47	Bottomless Sea 25F
+Ditto	36	Sky Stairway 47F-49F
+Eevee	14	Mystery Jungle 25F-29F
+Vaporeon	34	Lake Afar 20F-24F
+Jolteon	52	Deep Spacial Rift 6F-9F
+Flareon	54	Deep Dark Crater 11F-14F
+Porygon	14	Deep Spacial Rift 5F-9F
+Omanyte	50	Final Maze 44F-48F
+Omastar	N/A	Not available
+Kabuto	50	Final Maze 44F-48F
+Kabutops	43	Marine Resort 15F-19F
+Aerodactyl	41	Mt. Mistral 15F-18F
+Snorlax	47	Mystery Jungle 25F-29F
+Articuno	43	Mt. Avalanche 20F
+Zapdos	29	Amp Plains 7F
+Moltres	44	Giant Volcano 10F
+Dratini	14	Marine Resort 15F-19F
+Dragonair	37	Lower Brine Cave 1F-5F
+Dragonite	N/A	Not available
+Mewtwo	80	Sky Stairway 25F-49F
+Mew	46	Mystery Jungle 30F
+Chikorita	10	Mystery Jungle 25F-29F
+Bayleef	43	Mystery Jungle 25F-29F
+Meganium	47	Mystery Jungle 25F-29F
+Cyndaquil	7	Dark Crater 10F, Giant Volcano 10F
+Quilava	52	Deep Dark Crater 5F
+Typhlosion	54	Deep Dark Crater 11F-14F
+Totodile	7	Lake Afar 10F-11F
+Croconaw	33	Lake Afar 15F
+Feraligatr	34	Lake Afar 20F-24F
+Sentret	16	Shimmer Hill 15F-17F
+Furret	49	Mt. Travail 15F-19F
+Hoothoot	13	Foggy Forest 1F-5F
+Noctowl	15	Foggy Forest 10F-11F
+Ledyba	18	Midnight Forest 20F-21F
+Ledian	49	Mt. Travail 15F-19F
+Spinarak	50	Final Maze 44F-48F
+Ariados	14	Mt. Horn 6F-7F
+Crobat	45	Aegis Cave Pit 2F-5F
+Chinchou	48	Deep Miracle Sea 2F-3F
+Lanturn	48	Deep Miracle Sea 2F-3F
+Pichu	13	Amp Plains 10F, Far Amp Plains 1F-4F
+Cleffa	14	Marine Resort 6F-7F
+Igglybuff	15	Marine Resort 10F-14F
+Togepi	12	Happy Outlook 15F
+Togetic	36	Happy Outlook 15F
+Natu	14	Mt. Horn 6F-7F
+Xatu	49	Spacial Rift 6F-7F
+Mareep	50	Final Maze 44F-48F
+Flaaffy	20	Far Amp Plains 5F
+Ampharos	20	Far Amp Plains 6F-9F
+Bellossom	18	Marine Resort 15F-19F
+Marill	44	Blizzard Island 20F
+Azumarill	49	Blizzard Island 20F
+Sudowoodo	43	Shimmer Desert 6F-9F
+Politoed	34	Lake Afar 20F-24F
+Hoppip	11	Apple Woods 1F-5F
+Skiploom	15	Foggy Forest 10F-11F
+Jumpluff	41	Sky Stairway 47F-49F
+Aipom	19	Mystery Jungle 25F-29F
+Sunkern	23	Mystery Jungle 25F-29F
+Sunflora	47	Mystery Jungle 25F-29F
+Yanma	16	Lush Prairie 6F
+Wooper	11	Waterfall Cave 6F-8F, Serenity River 6F-8F
+Quagsire	32	Lake Afar 11F-12F
+Espeon	50	Marine Resort 15F-19F
+Umbreon	50	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Murkrow	27	Concealed Ruins 25F-29F
+Slowking	51	Bottomless Sea 47F-49F
+Misdreavus	50	Final Maze 44F-48F
+Unown	46	Aegis Cave Pit 2F-5f
+Wobbuffet	51	Marine Resort 15F-19F
+Girafarig	20	Shimmer Hill 15F-17F
+Pineco	15	Mt. Horn 10F-14F
+Forretress	38	Sky Stairway 47F-49F
+Dunsparce	14	Foggy Forest 1F-5F
+Gligar	52	Deep Spacial Rift 5F-9F
+Steelix	41	Sky Stairway 47F-49F
+Snubbull	19	Marine Resort 15F-19F
+Granbull	19	Upper Steam Cave 7F
+Qwilfish	51	Bottomless Sea 47F-49F
+Scizor	49	Mt. Travail 15F-19F
+Shuckle	19	Upper Steam Cave 7F
+Heracross	49	Mt. Travail 15F-19F
+Sneasel	16	Blizzard Island 20F
+Teddiursa	20	Mystery Jungle 25F-29F
+Ursaring	49	Mt. Travail 15F-19F
+Slugma	17	Dark Crater 10F-12F, Giant Volcano 10F
+Magcargo	54	Deep Dark Crater 10F-11F
+Swinub	50	Final Maze 44F-48F
+Piloswine	45	Blizzard Island 20F
+Corsola	2	Marine Resort 1F-5F
+Remoraid	31	Bottomless Sea 25F
+Octillery	51	Bottomless Sea 47F-49F
+Delibird	45	Blizzard Island 20F
+Mantine	46	Deep Miracle Sea 2F-3F
+Skarmory	36	Sky Stairway 47F-49F
+Houndour	50	Final Maze 44F-48F
+Houndoom	32	Treeshroud Forest 10F
+Kingdra	49	Bottomless Sea 25F
+Phanpy	50	Final Maze 44F-48F
+Donphan	26	Crystal Cave 10F-11F
+Porygon2	N/A	Not available
+Stantler	16	Shimmer Hill 15F-17F
+Smeargle	17	Marine Resort 15F-19F
+Tyrogue	17	Mt. Travail 15F-19F, Lost Wilderness 15F-16F
+Hitmontop	33	Lost Wilderness 15F-18F
+Smoochum	21	Blizzard Island 20F
+Elekid	15	Amp Plains 6F-8F
+Magby	50	Final Maze 44F-48F
+Miltank	50	Marine Resort 15F-19F
+Blissey	32	Happy Outlook 10F-14F
+Raikou	70	Southeastern Islands 13F-24F
+Entei	65	Inferno Cave 15F-29F
+Suicune	65	Treacherous Waters 10F-19F
+Larvitar	23	Northern Desert 6F-8F
+Pupitar	25	Quicksand Cave 10F, Quicksand Pit 1F
+Tyranitar	30	Quicksand Pit 10F
+Lugia	45	Surrounded Sea 18F
+Ho-Oh	43	Mt. Mistral 19F
+Celebi	44	Mystifying Forest 10F
+Treecko	10	Mystery Jungle 25F-29F
+Grovyle	47	Mystery Jungle 25F-29F
+Sceptile	51	Mystery Jungle 25F-29F
+Torchic	7	Dark Crater 10F-14F
+Combusken	49	Deep Dark Crater 5F-8F
+Blaziken	54	Deep Dark Crater 10F-14F
+Mudkip	6	Lake Afar 6F-19F
+Marshtomp	30	Lake Afar 15F-19F
+Swampert	35	Lake Afar 20F-24F
+Poochyena	50	Final Maze 44F-48F
+Mightyena	50	Concealed Ruins 25F-29F, World Abyss 28F-29F
+Zigzagoon	16	Foggy Forest 10F-11F
+Linoone	36	Shimmer Hill 15F-17F
+Wurmple	17	Mystifying Forest 10F-13F
+Silcoon	47	Mystery Jungle 25F-29F
+Beautifly	33	Midnight Forest 20F-24F
+Cascoon	47	Mystery Jungle 25F-29F
+Dustox	15	Landslide Cave 10F-13F
+Lotad	11	Waterfall Cave 6F-8F, Serenity River 6F-8F
+Lombre	15	Lake Afar 10F-12F
+Ludicolo	32	Lake Afar 10F-12F
+Seedot	17	Happy Outlook 15F
+Nuzleaf	34	Midnight Forest 22F-24F
+Shiftry	33	Lost Wilderness 15F-18F
+Taillow	19	Concealed Ruins 15F
+Swellow	47	Concealed Ruins 25F-29F, World Abyss 25F-29F
+Wingull	14	Marine Resort 15F-19F
+Pelipper	43	Marine Resort 15F-19F
+Ralts	32	Treeshroud Forest 6F-9F
+Kirlia	39	Treeshroud Forest 20F
+Gardevoir	N/A	Not available
+Surskit	12	Waterfall Cave 6F-8F
+Masquerain	12	Serenity River 6F-8F
+Shroomish	50	Final Maze 44F-48F
+Breloom	16	Foggy Forest 10F-11F
+Slakoth	18	Mt. Avalanche 15F-19F
+Vigoroth	45	Blizzard Island 20F
+Slaking	48	Mt. Avalanche 15F-19F
+Nincada	27	Midnight Forest 20F-21F
+Ninjask	28	Quicksand Pit 10F
+Shedinja	46	Sky Peak 9th Pass 3F-5F, Summit Pass 1F-5F
+Whismur	19	Marine Resort 15F-19F
+Loudred	45	Concealed Ruins 15F, World Abyss 15F
+Exploud	47	Concealed Ruins 25F-29F, World Abyss 25F-27F
+Makuhita	18	Lost Wilderness 15F-16F
+Hariyama	33	Lost Wilderness 15F-18F
+Azurill	15	Blizzard Island 20F
+Nosepass	46	Blizzard Island 20F
+Skitty	8	Happy Outlook 15F
+Delcatty	49	Concealed Ruins 15F, World Abyss 15F
+Sableye	52	Deep Spacial Rift 5F-9F
+Mawile	50	Final Maze 44F-48F
+Aron	23	Northern Desert 6F-8F
+Lairon	25	Northern Desert 15F
+Aggron	53	Deep Dark Crater 10F-14F
+Meditite	50	Final Maze 44F-48F
+Medicham	49	Mt. Travail 15F-19F
+Electrike	21	Far Amp Plains 5F-9F
+Manectric	N/A	Not available
+Plusle	19	Amp Plains 1F-6F
+Minun	19	Amp Plains 1F-6F
+Volbeat	18	Upper Steam Cave 7F
+Illumise	18	Upper Steam Cave 7F
+Roselia	45	Mystery Jungle 25F-29F
+Gulpin	15	Happy Outlook 15F, Mystery Jungle 25F-29F
+Swalot	50	Marine Resort 15F-19F
+Carvanha	13	Surrounded Sea 10F-14F
+Sharpedo	48	Deep Miracle Sea 2F-4F
+Wailmer	16	Bottomless Sea 25F
+Wailord	48	Bottomless Sea 26F
+Numel	16	Dark Crater 10F-11F
+Camerupt	50	Deep Dark Crater 5F-6F
+Torkoal	54	Deep Dark Crater 10F-14F
+Spoink	14	Marine Resort 6F-7F
+Grumpig	N/A	Not available
+Spinda	49	Marine Resort 6F-9F
+Trapinch	25	Northern Desert 25F
+Vibrava	28	Quicksand Cave 6F-9F
+Flygon	45	Mystery Jungle 25F-29F
+Cacnea	23	Northern Desert 6F-8F
+Cacturne	35	Happy Outlook 15F-19F
+Swablu	15	Blizzard Island 20F
+Altaria	45	Mt. Avalanche 15F-19F
+Zangoose	45	Mt. Avalanche 15F-19F
+Seviper	25	Crystal Cave 6F-7F
+Lunatone	14	Deep Spacial Rift 6F-9F
+Solrock	12	Spacial Rift 10F
+Barboach	12	Waterfall Cave 6F-8F, Serenity River 6F-8F
+Whiscash	12	Waterfall Cave 6F-8F
+Corphish	13	Lake Afar 10F-12F
+Crawdaunt	34	Lake Afar 20F-24F
+Baltoy	24	Northern Desert 6F-7F
+Claydol	38	Sky Stairway 47F-49F
+Lileep	4	Drenched Bluff 6F
+Cradily	48	Deep Miracle Sea 2F-4F
+Anorith	4	Drenched Bluff 6F
+Armaldo	45	Mt. Avalanche 15F-19F
+Feebas	8	Lake Afar 10F-12F
+Milotic	34	Lake Afar 21F-24F
+Castform	42	Blizzard Island 20F
+Kecleon	Varies	Various Shops
+Shuppet	45	Concealed Ruins 16F-19F
+Banette	38	Sky Stairway 47F-49F
+Duskull	38	Sky Stairway 37F-49F
+Dusclops	N/A	Not available
+Tropius	51	Spacial Rift 15F, Deep Spacial Rift 1F-2F
+Chimecho	52	Deep Spacial Rift 5F-9F
+Absol	30	Crystal Crossing 10F-13F
+Wynaut	16	Marine Resort 10F-11F
+Snorunt	18	Blizzard Island 20F
+Glalie	30	Crystal Crossing 10F-13F
+Spheal	11	Craggy Coast 1F-5F
+Sealeo	12	Craggy Coast 6F-9F
+Walrein	36	Lower Brine Cave 2F-5F
+Clamperl	20	Bottomless Sea 25F
+Huntail	48	Deep Miracle Sea 2F-4F
+Gorebyss	48	Deep Miracle Sea 2F-4F
+Relicanth	48	Deep Miracle Sea 2F-4F
+Luvdisc	48	Deep Miracle Sea 2F-4F
+Bagon	50	Final Maze 44F-48F
+Shelgon	38	Sky Stairway 47F-49F
+Salamence	N/A	Not available
+Beldum	23	Crystal Cave 6F-7F
+Metang	41	Sky Stairway 47F-49F
+Metagross	N/A	Not available
+Regirock	46	Aegis Cave Regirock Chamber
+Regice	46	Aegis Cave Regice Chamber
+Registeel	46	Aegis Cave Registeel Chamber
+Latias	44	Spacial Rift 10F, Happy Outlook 19F
+Latios	44	Deep Spacial Rift 5F, Midnight Forest 24F
+Kyogre	49	Bottomless Sea 50F
+Groudon	49	Shimmer Desert 10F
+Rayquaza	49	Sky Stairway 50F
+Jirachi	32	Star Cave 16F
+Deoxys	45	Shimmer Hill 17F
+Turtwig	10	Mystery Jungle 25F-29F
+Grotle	43	Mystery Jungle 25F-29F
+Torterra	45	Mystery Jungle 25F-29F
+Chimchar	7	Dark Crater 10F
+Monferno	47	Deep Dark Crater 5F
+Infernape	53	Deep Dark Crater 10F-14F
+Piplup	9	Blizzard Island 20F
+Prinplup	45	Mt. Avalanche 15F-19F
+Empoleon	48	Mt. Avalanche 15F-19F
+Starly	9	Mt. Bristle 6F-9F
+Staravia	50	Final Maze 44F-48F
+Staraptor	42	Mt. Mistral 15F-19F
+Bidoof	15	Mystery Jungle 25F-29F
+Bibarel	49	Mt. Travail 15F-19F
+Kricketot	9	Mystifying Forest 6F-8F
+Kricketune	18	Upper Steam Cave 2F-3F
+Shinx	18	Amp Plains 10F, Far Amp Plains 1F
+Luxio	13	Far Amp Plains 5F-9F
+Luxray	43	Far Amp Plains 5F-9F
+Budew	14	Happy Outlook 15F-19F
+Roserade	47	Mystery Jungle 25F-29F
+Cranidos	26	Crystal Cave 6F-9F
+Rampardos	N/A	Not available
+Shieldon	27	Crystal Cave 10F-11F
+Bastiodon	N/A	Not available
+Burmy-Sand	11	Apple Woods 1F-5F
+Burmy-Plant	12	Lush Prairie 6F
+Burmy-Trash	11	Oran Forest 1F-4F
+Wormadam-Sand	28	Crystal Cave 10F-11F
+Wormadam-Plant	27	Crystal Crossing 6F-8F
+Wormadam-Trash	27	Landslide Cave 10F-13F
+Mothim	41	Sky Stairway 47F-49F
+Combee	13	Apple Woods 10F-12F
+Vespiquen	35	Treeshroud Forest 20F
+Pachirisu	16	Foggy Forest 10F-11F
+Buizel	13	Marine Resort 10F-11F
+Floatzel	29	Crystal Crossing 6F-7F
+Cherubi	14	Foggy Forest 1F-5F
+Cherrim	36	Treeshroud Forest 6F-9F
+Shellos-East	2	Miracle Sea 1F-5F
+Shellos-West	5	Drenched Bluff 6F
+Gastrodon-East	12	Craggy Coast 6F-9F
+Gastrodon-West	24	Lower Brine Cave 1F
+Ambipom	48	Sky Stairway 30F
+Drifloon	36	Sky Stairway 47F-49F
+Drifblim	37	Mt. Mistral 15F-19F
+Buneary	16	Foggy Forest 10F-11F
+Lopunny	43	Mystery Jungle 25F-29F
+Mismagius	53	Deep Dark Crater 10F-14F
+Honchkrow	53	Deep Spacial Rift 6F-9F
+Glameow	30	Crystal Crossing 10F-13F
+Purugly	N/A	Not available
+Chingling	5	Drenched Bluff 6F
+Stunky	18	Mystery Jungle 25F-29F
+Skuntank	45	Mystery Jungle 25F-29F
+Bronzor	8	Spacial Rift 10F-12F
+Bronzong	N/A	Not available
+Bonsly	15	Mt. Horn 10F-14F
+Mime Jr.	12	Happy Outlook 10F-12F
+Happiny	15	Happy Outlook 15F-19F
+Chatot	50	Spacial Rift 6F
+Spiritomb	53	Deep Spacial Rift 5F
+Gible	14	Landslide Cave 10F-13F
+Gabite	35	Sky Stairway 10F
+Garchomp	46	Shimmer Desert 6F-8F
+Munchlax	10	Mystery Jungle 25F-29F
+Riolu	27	Crystal Cave 6F-8F
+Lucario	46	Lost Wilderness 15F-18F
+Hippopotas	28	Quicksand Pit 10F
+Hippowdon	35	Dark Crater 10F
+Skorupi	50	Final Maze 44F-48F
+Drapion	49	Spacial Rift 6F
+Croagunk	50	Marine Resort 15F-19F
+Toxicroak	52	Deep Spacial Rift 5F-9F
+Carnivine	50	Final Maze 44F-48F
+Finneon	16	Bottomless Sea 25F
+Lumineon	48	Deep Miracle Sea 2F-3F
+Mantyke	19	Deep Miracle Sea 2F-3F
+Snover	15	Crevice Cave 10F, Lower Crevice Cave 1F-4F
+Abomasnow	N/A	Not available
+Weavile	45	Mt. Avalanche 15F-19F
+Magnezone	52	Deep Spacial Rift 5F-9F
+Lickilicky	50	Marine Resort 15F-19F
+Rhyperior	54	Deep Dark Crater 10F-14F
+Tangrowth	41	Sky Stairway 47F-49F
+Electivire	52	Deep Spacial Rift 5F-9F
+Magmortar	53	Deep Dark Crater 10F-14F
+Togekiss	36	Sky Stairway 47F-49F
+Yanmega	20	Amp Plains 10F, Far Amp Plains 1F-4F
+Leafeon	41	Sky Stairway 47F-49F
+Glaceon	44	Crevice Cave 10F, Lower Crevice Cave 1F-4F
+Gliscor	40	Mt. Mistral 15F-19F
+Mamoswine	45	Mt. Avalanche 19F
+Porygon-Z	N/A	Not available
+Gallade	49	Spacial Rift 6F-9F
+Probopass	41	Sky Stairway 47F-49F
+Dusknoir	55	Sky Stairway 49F
+Froslass	30	Crystal Crossing 10F-13F
+Rotom	34	Midnight Forest 20F
+Uxie	42	Upper Steam Cave 8F
+Mesprit	42	Quicksand Pit 11F
+Azelf	42	Crystal Crossing 14F
+Dialga	48	Temporal Spire 11F
+Palkia	48	Deep Spacial Rift 10F
+Heatran	49	Giant Volcano 20F
+Regigigas	49	Aegis Cave Pit 6F
+Giratina	48	World Abyss 30F
+Cresselia	47	Sharpedo Bluff after clearing Dark Crater
+Phione	40	Deep Miracle Sea 5F
+Manaphy	40	Sharpedo Bluff a few days after clearing Dark Crater
+Darkrai	53	Mystifying Forest 13F, Lower Crevice Cave 2F, Miracle Sea 3F, Mt. Travail 17F, Spacial Rift 15F
+Shaymin	55	Sky Peak Summit Pass 6F after summitting it a second time
+ Previous: (Objective) Best Levels Table of ContentsNext: Credits
+(Objective) Level Grinding Suggestions
+If you intend to recruit all the Pokémon, you will inevitably have to do some grinding for levels on some Pokémon in order to get them to a high enough level to evolve. This section intends to discuss some strategies for leveling that you can use.
+
+High-Experience Dungeons
+Some dungeons that offer a lot of experience are Spacial Rift, Treacherous Waters, and Southeastern Islands. Spacial Rift in particular is my preferred dungeon of choice because several Pokémon you need are exclusive to this dungeon and fairly rare (notable Bronzor and Porygon, which you will need to collect multiples of to evolve), so it can be effectively used to level Pokémon at the same time as searching for rare encounters. Before you unlock Treacherous Waters and Southeastern Islands, Sky Stairway and Dark Crater are also reasonable choices.
+
+Joy Seeds & Golden Seeds
+The Joy Seed item raises a Pokémon's level by 1, while the Golden Seed raises it by 5. Golden Seeds in particular can be found in missions that ask you to prospect to a Golden Chamber; they are one of several possible rewards.
+
+Nature Gifter
+The IQ skill Nature Gifter, when known by the leader, allows effects of eaten Berries and Seeds (but not Gummis or vitamins!) to spread to every member of the team currently in the dungeon with you. This includes the aforementioned Joy Seeds and Golden Seeds - you can use their effect on multiple Pokémon simultaneously by having a leader with Nature Gifter ingest one while surrounded by Pokémon that need the experience. Nature Gifter is learned by the B & H IQ groups - the same ones that learn Fast Friend, conveniently, so you can continue raising your Fast Friend Pokémon to get Nature Gifter as well. Nature Gifter requires 900 IQ. See "Pokémon with Fast Friend" for a list of these.
+
+Pierce Band
+Pierce Band, when held by the leader, allows thrown items to 'pierce' through multiple Pokémon, applying the item's effect to all Pokémon that it passes through before going out of bounds. Like Nature Gifter, this can be used to throw a Joy Seed or Golden Seed and have its effect apply to multiple Pokémon. It can, unlike Nature Gifter, also be used to apply the effect of Gummis and vitamins to multiple Pokémon. Items thrown with the Pierce Band have a small chance to miss.
+
+Pierce Hurler or Pierce Orb + Lockon Specs
+An alternative to using the Pierce Band is the Pierce Hurler IQ Skill or the Pierce Orb item combined with the item Lockon Specs. Both Pierce Hurler and Pierce Orb have the same effect as Pierce Band, but because they are not held items, they can be combined with the Lockon Specs, a held item that makes thrown items never miss. Using one of these Pierce options makes the Pierce strategy as reliable as Nature Gifter, with the added bonus of working with Gummis and vitamins. The Pierce Hurler skill is learned by IQ groups A, B, C, and F at 850 IQ. (Note also that B overlaps with the group of Pokémon that can get Fast Friend and Nature Gifter; Chikorita however is group H. All of the Illuminate Pokémon have access to Pierce Hurler.)
+
+
+
+

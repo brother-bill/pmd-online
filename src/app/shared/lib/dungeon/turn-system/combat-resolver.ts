@@ -11,6 +11,14 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { DungeonEntity, EntityAction, StatusType, TurnEngineContext } from './entity-types';
 import { hasStatus, mapDexStatus } from './status-engine';
+import {
+    resolveDefenderOnHit,
+    abilityAbsorbs,
+    abilityBlocksCrit,
+    abilitySurvivesOHKO,
+    abilityAccuracyStageBonus,
+} from './ability-engine';
+import { iqSureHit } from './iq-skills';
 import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
 
@@ -339,8 +347,9 @@ export class CombatResolver {
             return this.resolveStatusEffect(attacker, target, moveName, move, context);
         }
 
-        // Roll for crit
-        const isCritical = gameplayRng() < CRIT_RATE;
+        // Roll for crit — always consume the RNG (keeps the seeded stream
+        // stable), but Battle/Shell Armor force the outcome to false.
+        const isCritical = gameplayRng() < CRIT_RATE && !abilityBlocksCrit(target);
 
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
@@ -387,6 +396,42 @@ export class CombatResolver {
                   })
                 : rawDamage;
 
+        // Type-absorbing abilities (Volt/Water Absorb, Flash Fire, Lightning
+        // Rod, Storm Drain): a matching-type hit is negated; the holder heals
+        // by the would-be damage and/or gains Sp. Atk stages.
+        const absorb = abilityAbsorbs(target, move?.type);
+        if (absorb) {
+            const ability = target.stats.ability;
+            if (absorb.heal) {
+                const healed = Math.min(damage, target.stats.maxHp - target.stats.hp);
+                target.stats.hp += healed;
+                messages.push(
+                    healed > 0
+                        ? `${target.speciesName}'s ${ability} absorbed the attack and restored ${healed} HP!`
+                        : `${target.speciesName}'s ${ability} absorbed the attack!`,
+                );
+            } else {
+                messages.push(`${target.speciesName}'s ${ability} absorbed the attack!`);
+            }
+            const boostDeltas =
+                absorb.boostSpaStages > 0
+                    ? this.applyStatStages(target, { spa: absorb.boostSpaStages }, messages)
+                    : {};
+            for (const msg of messages) context.addMessage(msg);
+            return {
+                hit: true,
+                damage: 0,
+                messages,
+                targetDefeated: false,
+                targetId: target.id,
+                particleKey: move?.particleKey,
+                animationType: move?.animationType,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+                boostDeltas,
+            };
+        }
+
         console.debug(
             `[Combat]   ${moveName} → ${target.speciesName}: raw=${rawDamage} tuned=${damage} (range ${damageResult.damage[0]}-${damageResult.damage[1]}) eff=${damageResult.typeEffectiveness} crit=${damageResult.isCritical} STAB=${damageResult.isSTAB}`,
         );
@@ -415,18 +460,29 @@ export class CombatResolver {
             messages.push('A critical hit!');
         }
 
+        // Sturdy: a full-HP holder survives an otherwise-lethal hit at 1 HP.
+        let finalDamage = damage;
+        const sturdyGuard =
+            abilitySurvivesOHKO(target) &&
+            target.stats.hp === target.stats.maxHp &&
+            finalDamage >= target.stats.hp;
+        if (sturdyGuard) finalDamage = target.stats.hp - 1;
+
         // Apply damage
-        target.stats.hp -= damage;
+        target.stats.hp -= finalDamage;
         messages.push(
-            `${target.speciesName} took ${damage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
+            `${target.speciesName} took ${finalDamage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
         );
+        if (sturdyGuard) {
+            messages.push(`${target.speciesName} endured the hit with ${target.stats.ability}!`);
+        }
 
         context.addDamageTrace?.({
             attacker: attacker.speciesName,
             target: target.speciesName,
             moveName,
             rawDamage,
-            tunedDamage: damage,
+            tunedDamage: finalDamage,
             targetHpAfter: Math.max(0, target.stats.hp),
             targetMaxHp: target.stats.maxHp,
             turn: context.getTurnNumber(),
@@ -435,7 +491,7 @@ export class CombatResolver {
         // Emit damage event (visuals wait out projectile travel time)
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
-            damage,
+            damage: finalDamage,
             remainingHp: Math.max(0, target.stats.hp),
             visualDelayMs: impactDelayMs(
                 move?.animationType,
@@ -447,7 +503,7 @@ export class CombatResolver {
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
         const xpPerDamage = getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0;
         if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
-            target.stats.xp = (target.stats.xp ?? 0) + damage * xpPerDamage;
+            target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
             messages.push(`${target.speciesName}'s Joy Ribbon turned the pain into experience!`);
         }
 
@@ -484,11 +540,34 @@ export class CombatResolver {
             context.notifyEntityDamaged?.(target, move?.type);
             // Secondary effects straight from dex data (Thunderbolt's 10% par, etc.)
             secondaries = this.applySecondaryEffects(attacker, target, moveName, context);
+            // PMD ability on-hit reactions land on the ATTACKER (Static /
+            // Poison Point / Flame Body / Effect Spore contact status, Rough
+            // Skin recoil). Host-authoritative, on the seeded gameplay RNG.
+            resolveDefenderOnHit(attacker, target, move, finalDamage, {
+                rng: gameplayRng,
+                applyStatus: (e, s) => context.applyStatusToEntity?.(e, s) ?? false,
+                dealRecoil: (e, amount) => {
+                    e.stats.hp = Math.max(0, e.stats.hp - amount);
+                    EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                        entityId: e.id,
+                        damage: amount,
+                        remainingHp: e.stats.hp,
+                        visualDelayMs: 0,
+                    });
+                    if (e.stats.hp <= 0) {
+                        EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                            entityId: e.id,
+                            defeatedBy: target.id,
+                        });
+                    }
+                },
+                addMessage: m => context.addMessage(m),
+            });
         }
 
         return {
             hit: true,
-            damage,
+            damage: finalDamage,
             messages,
             targetDefeated,
             targetId: target.id,
@@ -707,8 +786,15 @@ export class CombatResolver {
     ): boolean {
         // "Sure hit" moves (accuracy === 0 means always hits in PMD)
         if (moveAccuracy === 0) return true;
+        // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
+        if (iqSureHit(attacker)) return true;
 
-        const accStage = attacker.stats.statStages?.accuracy ?? 10;
+        // Compound Eyes: a permanent accuracy stage bonus (PMD +2), clamped
+        // to the 0–20 PMD stage range.
+        const accStage = Math.min(
+            20,
+            (attacker.stats.statStages?.accuracy ?? 10) + abilityAccuracyStageBonus(attacker),
+        );
         const evaStage = target.stats.statStages?.evasion ?? 10;
         const accMultiplier = stageToMultiplier(accStage);
         const evaMultiplier = stageToMultiplier(evaStage);

@@ -14,6 +14,16 @@ export type {
     DamageTrace,
 } from './entity-types';
 export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from './status-engine';
+export {
+    abilityBlocksStatus,
+    abilityAbsorbs,
+    abilityBlocksCrit,
+    abilitySurvivesOHKO,
+    abilityAccuracyStageBonus,
+    resolveDefenderOnHit,
+    resolveFloorWeatherSetter,
+} from './ability-engine';
+export type { AbilityHitHooks, AbilityAbsorb, FloorWeatherSet } from './ability-engine';
 export { EntityGrid } from './entity-grid';
 export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';

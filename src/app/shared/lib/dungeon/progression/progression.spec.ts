@@ -65,9 +65,11 @@ describe('applyLevelUps', () => {
 });
 
 describe('movesLearnedAtLevel', () => {
-    it('returns exactly the level-up moves for that level', async () => {
-        expect(await movesLearnedAtLevel('Charmander', 4)).toEqual(['Ember']);
-        expect(await movesLearnedAtLevel('Charmander', 12)).toEqual(['Dragon Breath']);
+    it('returns exactly the PMD (Explorers of Sky) level-up moves for that level', async () => {
+        // EoS learnset (not mainline): Ember @7, Dragon Rage @16.
+        expect(await movesLearnedAtLevel('Charmander', 7)).toEqual(['Ember']);
+        expect(await movesLearnedAtLevel('Charmander', 16)).toEqual(['Dragon Rage']);
+        expect(await movesLearnedAtLevel('Charmander', 4)).toEqual([]); // nothing at 4 in EoS
     });
 
     it('returns L1 moves at level 1', async () => {

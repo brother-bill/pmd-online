@@ -88,6 +88,7 @@ export class TestApiService {
                 messages: this.store.messages().slice(-10).map(m => m.text),
                 player: this.store.playerEntity() ?? null,
                 enemyCount: this.store.enemyCount(),
+                weather: this.store.currentWeather(),
             }),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
@@ -116,6 +117,8 @@ export class TestApiService {
             getProfile: () => this.save.getProfile(),
             getRoster: () => this.save.getRoster(),
             getBag: () => this.save.getBag(),
+            feedGummi: (memberId: string, itemId: string) => this.save.feedGummi(memberId, itemId),
+            feedableGummis: (memberId: string) => this.save.feedableGummis(memberId),
             getStorage: () => this.save.getStorage(),
             getMissions: () => this.save.getMissions(),
             isQuizCompleted: () => this.save.isQuizCompleted(),
@@ -343,12 +346,62 @@ export class TestApiService {
             },
 
             /**
+             * Force the 'self' round-wait '…' marker on (bypassing MP sync)
+             * so its render fidelity can be asserted in a solo probe.
+             * Returns false when not in a dungeon.
+             */
+            forceWaitMarker: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    syncWaitMarker?: (key: string, sprite: unknown, show: boolean) => void;
+                    player?: { sprite: unknown };
+                };
+                if (!scene?.syncWaitMarker || !scene.player) return false;
+                scene.syncWaitMarker('self', scene.player.sprite, true);
+                return true;
+            },
+
+            /**
+             * Render signature of every Phaser Text in the current scene —
+             * `resolution` (raster density) and `scaleMode` (0=NEAREST,
+             * 1=LINEAR). Crisp world labels report resolution≥5 + LINEAR;
+             * a blurry raw label reports resolution 1 + NEAREST.
+             */
+            textRenderStats: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    children?: { list: unknown[] };
+                };
+                const list = scene?.children?.list ?? [];
+                return (list as Record<string, unknown>[])
+                    .filter(o => o['type'] === 'Text')
+                    .map(o => {
+                        const style = o['style'] as { resolution?: number } | undefined;
+                        const tex = o['texture'] as
+                            | { source?: { scaleMode?: number }[] }
+                            | undefined;
+                        return {
+                            text: String(o['text'] ?? '').slice(0, 8),
+                            resolution: style?.resolution ?? 1,
+                            scaleMode: tex?.source?.[0]?.scaleMode ?? 0,
+                        };
+                    });
+            },
+
+            /**
              * Use a move through the real menu action path (same
              * DungeonActionService entry the ground menu submits to) —
              * requires the player to be idle at the action prompt.
              */
             useMove: (moveName: string) => {
                 this.actionService.submitAction({ type: 'attack', moveName });
+            },
+
+            /**
+             * Trigger the in-battle mega evolution through the real action
+             * path (same intent the ground menu's "Mega Evolve" submits) —
+             * requires the player idle at the action prompt and eligible.
+             */
+            megaEvolve: () => {
+                this.actionService.submitAction({ type: 'megaEvolve' });
             },
 
             /** Remote dungeon ghosts (facing/anim/motion) — MP replay asserts. */

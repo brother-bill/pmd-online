@@ -14,10 +14,17 @@
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",
         "test:coverage": "bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
         "generate:spawn-tables": "node --experimental-strip-types scripts/generate-spawn-tables.ts",
+        "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
+        "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",
         "validate:content": "node --experimental-strip-types scripts/validate-dungeon-registry.ts && node --experimental-strip-types scripts/audit-item-assets.ts && node --experimental-strip-types scripts/validate-story-keys.ts",
         "validate:story-keys": "node --experimental-strip-types scripts/validate-story-keys.ts",
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
-        "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts"
+        "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
+        "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
+        "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
+        "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",
+        "generate:learnset-data": "node --experimental-strip-types scripts/generate-learnset-data.ts",
+        "generate:evolution-data": "node --experimental-strip-types scripts/generate-evolution-data.ts"
     },
     "dependencies": {
         "@angular/aria": "catalog:",

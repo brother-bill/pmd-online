@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addCrispText } from '../../canvas-text/canvas-text';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
@@ -144,14 +145,12 @@ export class CutsceneDirector {
         // displayHeight overshoots the visible mon — 0.45 sits the glyph
         // just above the head instead of floating far over it
         const y = target.y - (target.displayHeight ?? 24) * 0.45;
-        const mark = this.scene.add
-            .text(target.x, y, glyph, {
-                fontFamily: '"Pokemon-MD", sans-serif',
-                fontSize: '18px',
-                color,
-                stroke: '#20242c',
-                strokeThickness: 4,
-            })
+        const mark = addCrispText(this.scene, target.x, y, glyph, {
+            fontSize: '18px',
+            color,
+            stroke: '#20242c',
+            strokeThickness: 4,
+        })
             .setOrigin(0.5, 1)
             .setScale(0)
             .setDepth(8000);

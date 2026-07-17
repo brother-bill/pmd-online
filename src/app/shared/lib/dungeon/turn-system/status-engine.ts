@@ -1,6 +1,8 @@
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
+import { abilityBlocksStatus } from './ability-engine';
+import { iqBlocksStatus } from './iq-skills';
 import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
 
 type AddMessage = (msg: string) => void;
@@ -174,6 +176,18 @@ export class StatusEngine {
             return false;
         }
         if (this.isItemImmune(entity, type)) {
+            return false;
+        }
+        // Ability status immunity (Limber, Immunity, Insomnia, Own Tempo,
+        // Inner Focus, Water Veil, Magma Armor, Vital Spirit) — one chokepoint
+        // covers moves, secondaries, contact abilities, traps, and orbs.
+        if (abilityBlocksStatus(entity, type)) {
+            addMessage?.(`${entity.speciesName} is protected by its ${entity.stats.ability}!`);
+            return false;
+        }
+        // IQ-skill status immunity (Nonsleeper → sleep/yawn).
+        if (iqBlocksStatus(entity, type)) {
+            addMessage?.(`${entity.speciesName}'s IQ shrugged off the ${STATUS_META[type].label}!`);
             return false;
         }
 
