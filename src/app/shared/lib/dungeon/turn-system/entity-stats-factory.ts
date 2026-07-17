@@ -11,6 +11,28 @@ import { traversalFor } from './terrain-traversal';
 import type { EntityStats } from './entity-types';
 
 /**
+ * Apply a roster member's persisted permanent stat boosts (vitamins, doc 06
+ * §4) on top of freshly-built stats. Runs once per dungeon entry — floor
+ * carry-over stats already include them. maxHp boosts raise current HP too.
+ */
+export function applyPermanentBoosts(
+    stats: EntityStats,
+    boosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>,
+): void {
+    if (!boosts) return;
+    for (const [stat, amount] of Object.entries(boosts)) {
+        if (!amount) continue;
+        if (stat === 'maxHp') {
+            stats.maxHp += amount;
+            stats.hp += amount;
+        } else {
+            const key = stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed';
+            stats[key] += amount;
+        }
+    }
+}
+
+/**
  * Create real EntityStats for a Pokemon species at a given level.
  * Uses @pkmn/data for base stats, types, and abilities.
  */

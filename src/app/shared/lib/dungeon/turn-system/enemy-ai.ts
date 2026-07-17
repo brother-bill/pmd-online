@@ -5,6 +5,14 @@ import { gameplayRng } from '../rng';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
+import {
+    iqEfficiencyExpert,
+    iqExpGoGetter,
+    iqWeakTypePicker,
+    iqErraticPlayer,
+    iqTrapAvoider,
+    iqLavaEvader,
+} from './iq-skills';
 
 /**
  * PMD-faithful enemy AI.
@@ -102,6 +110,13 @@ export class EnemyAI {
         // a Magikarp paths through pools, a Geodude paths around them.
         const isWalkable = (pos: GridPosition) =>
             context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        // Movement-only overlay: the Trap Avoider / Lava Evader IQ skills steer
+        // an ally's PATHING around hazards without blinding its sight/room
+        // checks (those keep the plain isWalkable, so it still sees past a trap).
+        const avoid = this.buildHazardAvoider(entity, context);
+        const moveWalkable = avoid
+            ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
+            : isWalkable;
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
 
@@ -129,7 +144,7 @@ export class EnemyAI {
                         this.hasUnreachableMove(entity, player, context) &&
                         gameplayRng() < BALANCE.bossApproachChance
                     ) {
-                        return this.pursueTarget(entity, player.position, context, isWalkable);
+                        return this.pursueTarget(entity, player.position, context, moveWalkable);
                     }
                     return rangedAttack;
                 }
@@ -173,7 +188,7 @@ export class EnemyAI {
             }
 
             // 3. Pursue — move toward player with diagonal preference
-            return this.pursueTarget(entity, player.position, context, isWalkable);
+            return this.pursueTarget(entity, player.position, context, moveWalkable);
         }
 
         // Player not visible — check memory
@@ -187,7 +202,7 @@ export class EnemyAI {
                 // Reached last known position but player not here — clear memory
                 this.clearMemory(entity);
             } else {
-                return this.pursueTarget(entity, mem, context, isWalkable);
+                return this.pursueTarget(entity, mem, context, moveWalkable);
             }
         }
 
@@ -195,13 +210,13 @@ export class EnemyAI {
         if (entity.isAlly) {
             const leader = context.getEntitiesById?.('player');
             if (leader && !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)) {
-                return this.pursueTarget(entity, leader.position, context, isWalkable);
+                return this.pursueTarget(entity, leader.position, context, moveWalkable);
             }
             return { type: 'wait' };
         }
 
         // No target — wander (corridor-aware)
-        return this.wander(entity, context, isWalkable);
+        return this.wander(entity, context, moveWalkable);
     }
 
     /**
@@ -266,6 +281,24 @@ export class EnemyAI {
         (entity as any).turnsSinceLastSeen = MEMORY_TURNS + 1;
     }
 
+    /**
+     * Build a hazard-avoidance predicate for the ally-pathing IQ skills, or null
+     * when the entity has none (enemies always → null, so their pathing and the
+     * combat goldens are untouched). Returns true for tiles the ally should route
+     * around. Only overlays MOVEMENT — sight/room checks keep the plain walkable
+     * so the ally still perceives the floor past a hazard.
+     */
+    private static buildHazardAvoider(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): ((pos: GridPosition) => boolean) | null {
+        const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
+        const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
+        if (!avoidTraps && !avoidLava) return null;
+        return (pos: GridPosition) =>
+            (avoidTraps && context.hasTrapAt!(pos)) || (avoidLava && context.isLavaAt!(pos));
+    }
+
     // ─── Detection ───
 
     /**
@@ -277,20 +310,40 @@ export class EnemyAI {
         isWalkable: (pos: GridPosition) => boolean,
         sightRange: number,
     ): DungeonEntity | undefined {
+        // Ally-AI IQ target priority: Efficiency Expert picks the lowest-HP foe,
+        // Exp. Go-Getter the highest-level (most EXP) foe; otherwise nearest.
+        // Enemies carry no IQ, so both are false and the fast nearest-path runs.
+        const preferLowHp = iqEfficiencyExpert(entity);
+        const preferHighExp = iqExpGoGetter(entity);
+        const priority = preferLowHp || preferHighExp;
+
         let best: DungeonEntity | undefined;
         let bestDist = Infinity;
+        let bestScore = -Infinity;
         for (let dx = -sightRange; dx <= sightRange; dx++) {
             for (let dy = -sightRange; dy <= sightRange; dy++) {
                 const dist = Math.max(Math.abs(dx), Math.abs(dy));
-                if (dist > sightRange || dist >= bestDist) continue;
+                if (dist > sightRange) continue;
+                if (!priority && dist >= bestDist) continue; // nearest fast-path prune
                 const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
                 const target = context.getEntityAt(pos);
                 if (
-                    target &&
-                    target.stats.hp > 0 &&
-                    isHostileTo(entity, target) &&
-                    DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
+                    !target ||
+                    target.stats.hp <= 0 ||
+                    !isHostileTo(entity, target) ||
+                    !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
                 ) {
+                    continue;
+                }
+                if (priority) {
+                    // Lower HP / higher level scores higher; ties break on nearer.
+                    const score = preferLowHp ? -target.stats.hp : target.stats.level;
+                    if (score > bestScore || (score === bestScore && dist < bestDist)) {
+                        best = target;
+                        bestScore = score;
+                        bestDist = dist;
+                    }
+                } else {
                     best = target;
                     bestDist = dist;
                 }
@@ -447,17 +500,25 @@ export class EnemyAI {
 
             let score = move.basePower || 40;
 
+            // Weak-Type Picker leans much harder on type advantage; Erratic
+            // Player sharpens the underlying match-up. Both are IQ-gated, so a
+            // no-IQ enemy uses the baseline ×1.5 / ×0.5 weighting.
+            const weakTypePicker = iqWeakTypePicker(entity);
+            const seMult = weakTypePicker ? 2.5 : 1.5;
+            const nveMult = weakTypePicker ? 0.25 : 0.5;
+            const erratic = iqErraticPlayer(entity);
             for (const target of targets) {
                 if (target.stats.types.length > 0) {
                     const effectiveness = calcPMDTypeEffectiveness(
                         move.type,
                         target.stats.types,
                         gen,
+                        erratic,
                     );
                     if (effectiveness > 1) {
-                        score *= 1.5;
+                        score *= seMult;
                     } else if (effectiveness < 1 && effectiveness > 0) {
-                        score *= 0.5;
+                        score *= nveMult;
                     }
                 }
             }
@@ -579,8 +640,10 @@ export class EnemyAI {
 
         for (const pos of candidates) {
             // The real entity, not a probe stub: canMoveTo reads stats for
-            // terrain rules (a stats-less stub crashed the whole turn loop)
-            if (!context.canMoveTo(entity, pos)) continue;
+            // terrain rules (a stats-less stub crashed the whole turn loop).
+            // isWalkable adds the caller's movement overlay (IQ hazard-avoidance)
+            // — a no-op for normal pathing since canMoveTo already implies it.
+            if (!context.canMoveTo(entity, pos) || !isWalkable(pos)) continue;
             // Only accept if it moves closer
             if (this.chebyshevDist(pos, target) < currentDist) {
                 return pos;

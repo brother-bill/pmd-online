@@ -19,7 +19,9 @@ export type StatusType =
     | 'confusion'
     | 'yawn'
     | 'cringe'
-    | 'petrified';
+    | 'petrified'
+    /** Arena Trap / Shadow Tag / Magnet Pull: briefly can't act (doc 16). */
+    | 'immobilized';
 
 export interface EntityStatus {
     type: StatusType;
@@ -80,6 +82,12 @@ export interface EntityStats {
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;
+    /**
+     * Practice Swinger IQ transient: the atk/spAtk stage boost granted on a
+     * miss, and how many end-turn ticks remain before it is undone. Owner-local
+     * (feeds only the holder's own damage), so it never crosses the wire.
+     */
+    practiceSwinger?: { atk: number; spAtk: number; turns: number };
 }
 
 export interface DungeonEntity {
@@ -136,6 +144,10 @@ export interface TurnEngineContext {
     /** Per-entity walkability (type-based terrain: water/lava/ghost-walls).
      *  Fall back to isWalkable when absent. */
     isWalkableFor?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /** A trap sits on this tile (for the Trap Avoider IQ ally-pathing skill). */
+    hasTrapAt?(pos: GridPosition): boolean;
+    /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
+    isLavaAt?(pos: GridPosition): boolean;
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;

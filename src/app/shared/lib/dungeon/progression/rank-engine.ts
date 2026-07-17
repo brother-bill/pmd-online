@@ -53,6 +53,50 @@ export function firstClearItem(dungeonLevel: number): { itemId: string; qty: num
     return { itemId: 'joy_seed', qty: 2 };
 }
 
+/** DL-tiered boss drop pools (doc 03 §1): consumables only — repeatable
+ *  clears must never out-earn the one-shot first-clear reward. */
+const BOSS_DROP_POOLS: { maxDl: number; pool: { itemId: string; qty: number }[] }[] = [
+    {
+        maxDl: 25,
+        pool: [
+            { itemId: 'oran_berry', qty: 2 },
+            { itemId: 'apple_red', qty: 2 },
+            { itemId: 'blast_seed', qty: 1 },
+            { itemId: 'escape_orb', qty: 1 },
+        ],
+    },
+    {
+        maxDl: 55,
+        pool: [
+            { itemId: 'sitrus_berry', qty: 1 },
+            { itemId: 'big_apple', qty: 1 },
+            { itemId: 'max_elixir', qty: 1 },
+            { itemId: 'reviver_seed', qty: 1 },
+        ],
+    },
+    {
+        maxDl: Infinity,
+        pool: [
+            { itemId: 'reviver_seed', qty: 1 },
+            { itemId: 'sitrus_berry', qty: 2 },
+            { itemId: 'max_elixir', qty: 2 },
+            { itemId: 'joy_seed', qty: 1 },
+        ],
+    },
+];
+
+/**
+ * Boss drop on EVERY boss defeat (first clear and revisits alike, doc 03 §1)
+ * — bosses always pay out something, unlike the one-time first-clear item.
+ * `roll` is a [0,1) random; callers pass gameplayRng() (or any source —
+ * drops are per-player local, no MP determinism requirement).
+ */
+export function bossDropItem(dungeonLevel: number, roll: number): { itemId: string; qty: number } {
+    const tier = BOSS_DROP_POOLS.find(t => dungeonLevel < t.maxDl) ?? BOSS_DROP_POOLS[0];
+    const index = Math.min(tier.pool.length - 1, Math.max(0, Math.floor(roll * tier.pool.length)));
+    return { ...tier.pool[index] };
+}
+
 /** Tiers crossed when RP moves oldRp → newRp (rank-ups happen in the hub). */
 export function tiersCrossed(oldRp: number, newRp: number): RankTier[] {
     const oldTier = rankForRp(oldRp).tier;

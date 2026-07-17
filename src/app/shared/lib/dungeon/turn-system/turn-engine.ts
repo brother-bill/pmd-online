@@ -16,7 +16,8 @@ import type {
 } from './entity-types';
 import { StatusEngine, hasStatus } from './status-engine';
 import { gameplayRng } from '../rng';
-import { getPMDSpecies } from '../../pokemon-data';
+import { getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
+import { abilitySpeedBoostInterval } from './ability-engine';
 import {
     applyLevelUps,
     levelForXp,
@@ -28,8 +29,21 @@ import {
     PMD_RECRUIT_DATA,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
-import { burnsOnTile, canEnterTile, traversalOf } from './terrain-traversal';
-import { iqXpMultiplier } from './iq-skills';
+import { burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
+import {
+    iqXpMultiplier,
+    iqQuickHealer,
+    iqPpSaver,
+    PP_SAVER_CHANCE,
+    iqExtraStrikeChance,
+    tickPracticeSwinger,
+    iqBellyDepleteInterval,
+    iqFastFriendBonus,
+    iqMultitalentBonus,
+    iqMapSurveyor,
+    iqStairSensor,
+    iqAcuteSniffer,
+} from './iq-skills';
 import { mplog } from '../../multiplayer/mp-debug';
 import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -59,6 +73,13 @@ const REINFORCEMENT_INTERVAL = 36;
 const MAX_ENEMIES = 8;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
+
+/** The 8 adjacent tile offsets — Synchronize / Aftermath area effects. */
+const NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
+    [-1, -1], [0, -1], [1, -1],
+    [-1, 0], [1, 0],
+    [-1, 1], [0, 1], [1, 1],
+];
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
     up: { x: 0, y: -1 },
@@ -314,10 +335,14 @@ export class TurnEngine implements TurnEngineContext {
     async run(): Promise<void> {
         this.running = true;
 
-        // Init PP tracking for player + allies
-        this.ppTracker.initEntity(this.playerAdapter.id, this.playerAdapter.moves);
+        // Init PP tracking for player + allies (Multitalent IQ raises max PP)
+        this.ppTracker.initEntity(
+            this.playerAdapter.id,
+            this.playerAdapter.moves,
+            iqMultitalentBonus(this.playerAdapter),
+        );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves);
+            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally));
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
@@ -327,6 +352,9 @@ export class TurnEngine implements TurnEngineContext {
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
+
+        // Floor-entry IQ skills (Map Surveyor / Stair Sensor / Acute Sniffer).
+        this.applyFloorEntryIqSkills();
 
         this.store.syncEntities(this.snapshotEntities());
 
@@ -458,51 +486,20 @@ export class TurnEngine implements TurnEngineContext {
                 }
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
-                // Start attack animation (don't await — resolve combat at hitFrame)
-                const animDone = this.playerAdapter.executeAction(playerAction, this);
-                const isBasicAttack = !playerAction.moveName;
+                await this.executeAttackStrike(playerAction, true);
 
-                // Wait until the attacker's hitFrame (moment of impact)
-                const hitDelay = this.playerAdapter.getAttackHitDelayMs?.() ?? 0;
-                if (hitDelay > 0) {
-                    await this.delayMs(hitDelay);
-                }
-
-                if (isBasicAttack) {
-                    // Basic attack (spacebar): base damage, no PP cost
-                    await this.applyBasicAttack(this.playerAdapter, playerAction);
-                } else {
-                    const moveName = playerAction.moveName!;
-                    if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
-                        this.addMessage(
-                            `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
-                        );
-                        this.applyStruggleDamage(this.playerAdapter, playerAction);
-                    } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
-                        this.addMessage(`${moveName} has no PP left!`);
-                    } else {
-                        this.ppTracker.deductPP(this.playerAdapter.id, moveName);
-                        const results = CombatResolver.resolve(
-                            this.playerAdapter,
-                            playerAction,
-                            this,
-                        );
-                        this.reportEnemyEffects(results);
-                        this.emitParticleForCombat(
-                            results,
-                            moveName,
-                            playerAction.direction ?? this.playerAdapter.direction,
-                        );
-                        await this.playDamageFlashes(results);
-                        await this.handleDefeatedEntities(results, this.playerAdapter);
+                // Extra/Quick Striker IQ: a bonus regular attack this turn. The
+                // roll is gated behind the skill (chance 0 → no RNG drawn), so a
+                // holder-less party keeps the seeded stream stable. The extra
+                // strike costs no PP and mirrors no second intent — its enemy
+                // damage reconciles through the normal ENTITY_DAMAGED report.
+                if (this.isDamagingAttack(playerAction)) {
+                    const strikeChance = iqExtraStrikeChance(this.playerAdapter);
+                    if (strikeChance > 0 && gameplayRng() < strikeChance) {
+                        this.addMessage(`${this.playerAdapter.speciesName} struck again!`);
+                        await this.executeAttackStrike(playerAction, false);
                     }
-
-                    this.checkWeatherMove(moveName);
-                    await this.checkSpeedMove(moveName, this.playerAdapter);
                 }
-
-                // Wait for attack animation to finish if it hasn't already
-                await this.awaitAnimation(animDone);
             } else {
                 // Wait/other actions
                 await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
@@ -770,9 +767,9 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private async processWorldPhase(): Promise<void> {
-        // Belly depletion — once every 3 turns
+        // Belly depletion — once every 3 turns (4 with the leader's Energy Saver).
         this.bellyTurnCounter++;
-        if (this.bellyTurnCounter >= 3) {
+        if (this.bellyTurnCounter >= iqBellyDepleteInterval(this.playerAdapter)) {
             this.bellyTurnCounter = 0;
             this.store.depleteBelly(1);
         }
@@ -1055,6 +1052,78 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * Resolve one player attack strike (animation → hit-frame → damage/effects).
+     * Factored out of the player-attack branch so Extra/Quick Striker can replay
+     * it for a bonus hit. `deductPp` is false on the bonus strike (it's free);
+     * the caller mirrors the intent to peers only once (the extra hit's enemy
+     * damage reconciles through the ENTITY_DAMAGED → reportEnemyDamage path).
+     */
+    private async executeAttackStrike(
+        playerAction: EntityAction,
+        deductPp: boolean,
+    ): Promise<void> {
+        // Start attack animation (don't await — resolve combat at hitFrame)
+        const animDone = this.playerAdapter.executeAction(playerAction, this);
+        const isBasicAttack = !playerAction.moveName;
+
+        // Wait until the attacker's hitFrame (moment of impact)
+        const hitDelay = this.playerAdapter.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+
+        if (isBasicAttack) {
+            // Basic attack (spacebar): base damage, no PP cost
+            await this.applyBasicAttack(this.playerAdapter, playerAction);
+        } else {
+            const moveName = playerAction.moveName!;
+            if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+                this.addMessage(
+                    `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
+                );
+                this.applyStruggleDamage(this.playerAdapter, playerAction);
+            } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
+                this.addMessage(`${moveName} has no PP left!`);
+            } else {
+                // PP Saver IQ skill: a chance the move costs no PP. RNG only
+                // drawn when the skill is active (owner-local). Skipped entirely
+                // on a bonus strike, which never costs PP.
+                if (
+                    deductPp &&
+                    (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
+                ) {
+                    this.ppTracker.deductPP(this.playerAdapter.id, moveName);
+                }
+                const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
+                this.reportEnemyEffects(results);
+                this.emitParticleForCombat(
+                    results,
+                    moveName,
+                    playerAction.direction ?? this.playerAdapter.direction,
+                );
+                await this.playDamageFlashes(results);
+                await this.handleDefeatedEntities(results, this.playerAdapter);
+            }
+
+            this.checkWeatherMove(moveName);
+            await this.checkSpeedMove(moveName, this.playerAdapter);
+        }
+
+        // Wait for attack animation to finish if it hasn't already
+        await this.awaitAnimation(animDone);
+    }
+
+    /** Whether an attack action deals damage (basic attack or a non-Status move). */
+    private isDamagingAttack(playerAction: EntityAction): boolean {
+        if (!playerAction.moveName) return true; // basic attack
+        try {
+            return getPMDMove(playerAction.moveName)?.category !== 'Status';
+        } catch {
+            return true;
+        }
+    }
+
     /** Set per round before the world phase; attack turns pause healing. */
     private playerAttackedThisTurn = false;
     /** Walk-to-heal progress per entity id (classic 1 HP / 4 turns). */
@@ -1070,6 +1139,27 @@ export class TurnEngine implements TurnEngineContext {
      * client-authoritative) and presence carries the HP to teammates'
      * mirrors/HUD; remote-peer mirrors never tick here.
      */
+    /** Per-entity Speed Boost turn counters (doc 16). */
+    private readonly speedBoostCounters = new Map<string, number>();
+
+    /**
+     * Speed Boost ability: every N turns a party member spends on the floor,
+     * its travel speed rises one level (1→2→3→4). Owner-authoritative (only the
+     * player's own party); the seeded turn count is deterministic.
+     */
+    private tickSpeedBoost(member: DungeonEntity): void {
+        const interval = abilitySpeedBoostInterval(member);
+        if (interval <= 0 || member.stats.hp <= 0) return;
+        const progress = (this.speedBoostCounters.get(member.id) ?? 0) + 1;
+        if (progress >= interval && member.stats.travelSpeed < 4) {
+            this.speedBoostCounters.set(member.id, 0);
+            member.stats.travelSpeed = Math.min(4, member.stats.travelSpeed + 1);
+            this.addMessage(`${member.speciesName}'s Speed Boost raised its movement speed!`);
+        } else {
+            this.speedBoostCounters.set(member.id, progress);
+        }
+    }
+
     private applyNaturalRegen(): void {
         const weather = this.getWeather();
         const damagingWeather = weather === 'sandstorm' || weather === 'hail';
@@ -1086,6 +1176,9 @@ export class TurnEngine implements TurnEngineContext {
             ...this.entityGrid.getAllAllies().filter(a => !a.isRemotePeer),
         ];
         for (const member of party) {
+            this.tickSpeedBoost(member);
+            // Practice Swinger IQ: expire the on-miss offense boost (owner-local).
+            tickPracticeSwinger(member);
             if (member.stats.hp <= 0 || member.stats.hp >= member.stats.maxHp) {
                 this.regenCounters.delete(member.id);
                 continue;
@@ -1099,8 +1192,12 @@ export class TurnEngine implements TurnEngineContext {
                 (member.isPlayer && this.playerAttackedThisTurn);
             if (paused) continue;
 
+            // Quick Healer IQ skill halves the regen interval (recovery doubled).
+            const regenEvery = iqQuickHealer(member)
+                ? Math.max(1, Math.ceil(BALANCE.naturalRegenEveryTurns / 2))
+                : BALANCE.naturalRegenEveryTurns;
             const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
-            if (progress >= BALANCE.naturalRegenEveryTurns) {
+            if (progress >= regenEvery) {
                 this.regenCounters.delete(member.id);
                 member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + 1);
                 healed = true;
@@ -1450,6 +1547,17 @@ export class TurnEngine implements TurnEngineContext {
         this.secondaryTerrain = kind;
     }
 
+    /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
+    hasTrapAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+    }
+
+    /** This tile is lava — drives the Lava Evader IQ ally-pathing skill. */
+    isLavaAt(pos: GridPosition): boolean {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        return !!tile && isLavaTile(tile.type, this.secondaryTerrain);
+    }
+
     /** Landing on lava burns non-Fire crossers (PMD rule). */
     private applyTerrainHazard(entity: DungeonEntity, pos: GridPosition): void {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -1514,6 +1622,7 @@ export class TurnEngine implements TurnEngineContext {
     applyStatusToEntity(target: DungeonEntity, status: StatusType): boolean {
         const applied = this.statusEngine.apply(target, status, m => this.addMessage(m));
         if (applied) {
+            this.applySynchronize(target, status);
             this.store.syncEntities(this.snapshotEntities());
         }
         return applied;
@@ -1521,6 +1630,48 @@ export class TurnEngine implements TurnEngineContext {
 
     notifyEntityDamaged(target: DungeonEntity, moveType?: string): void {
         this.statusEngine.onDamaged(target, m => this.addMessage(m), moveType);
+    }
+
+    /**
+     * Synchronize ability: when `source` contracts burn/poison/badPoison/
+     * paralysis, mirror it to adjacent foes (deterministic, no RNG). Applied one
+     * level deep (via the raw StatusEngine) to avoid a chain-recursion loop.
+     */
+    private applySynchronize(source: DungeonEntity, status: StatusType): void {
+        if (getPMDAbilityMechanic(source.stats.ability)?.kind !== 'synchronize') return;
+        if (status !== 'burn' && status !== 'poison' && status !== 'badPoison' && status !== 'paralysis') {
+            return;
+        }
+        const sourceIsTeam = source.isPlayer || source.isAlly;
+        for (const [dx, dy] of NEIGHBOR_OFFSETS) {
+            const foe = this.getEntityAt({ x: source.position.x + dx, y: source.position.y + dy });
+            if (!foe || foe.stats.hp <= 0 || foe.isRemotePeer) continue;
+            if ((foe.isPlayer || foe.isAlly) === sourceIsTeam) continue; // same side
+            this.statusEngine.apply(foe, status, m => this.addMessage(m));
+        }
+    }
+
+    /**
+     * Aftermath ability: when the holder faints, a small explosion damages
+     * adjacent entities (deterministic). Enemy-side HP changes reconcile via the
+     * periodic state hash, like other host-side ability effects (doc 10).
+     */
+    private applyAftermath(defeated: DungeonEntity): void {
+        if (getPMDAbilityMechanic(defeated.stats.ability)?.kind !== 'faintExplode') return;
+        const dmg = Math.max(1, Math.round(defeated.stats.maxHp * 0.25));
+        let hit = false;
+        for (const [dx, dy] of NEIGHBOR_OFFSETS) {
+            const e = this.getEntityAt({ x: defeated.position.x + dx, y: defeated.position.y + dy });
+            if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
+            e.stats.hp = Math.max(0, e.stats.hp - dmg);
+            hit = true;
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: e.id,
+                damage: dmg,
+                remainingHp: e.stats.hp,
+            });
+        }
+        if (hit) this.addMessage(`${defeated.speciesName}'s Aftermath exploded!`);
     }
 
     getAllEnemies(): DungeonEntity[] {
@@ -1839,6 +1990,42 @@ export class TurnEngine implements TurnEngineContext {
         this.store.markExplored(explored);
     }
 
+    /**
+     * Leader-scoped exploration IQ skills applied once when a floor starts
+     * (doc 16). All owner-local — minimap reveal + info messages, no RNG, no
+     * wire traffic. Map Surveyor subsumes Stair Sensor (the stairs are already
+     * revealed by the full-floor reveal).
+     */
+    private applyFloorEntryIqSkills(): void {
+        const leader = this.playerAdapter;
+        if (iqMapSurveyor(leader)) {
+            const terrain = this.store.terrainData();
+            if (terrain) {
+                const tiles: { x: number; y: number }[] = [];
+                for (let y = 0; y < terrain.length; y++) {
+                    const row = terrain[y];
+                    for (let x = 0; x < row.length; x++) tiles.push({ x, y });
+                }
+                this.store.markExplored(tiles);
+                this.addMessage('The layout of the whole floor became clear!');
+            }
+        } else if (iqStairSensor(leader)) {
+            const stairs = this.dungeonState.getStairLocations();
+            if (stairs.length > 0) {
+                this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
+                this.addMessage('You sense the way to the stairs!');
+            }
+        }
+        if (iqAcuteSniffer(leader)) {
+            const count = this.dungeonState.getItemLocations().length;
+            this.addMessage(
+                count > 0
+                    ? `Your nose twitches — ${count} item${count === 1 ? '' : 's'} on this floor!`
+                    : 'Your nose twitches — no items on this floor.',
+            );
+        }
+    }
+
     private checkWeatherMove(moveName: string): void {
         const WEATHER_MOVES: Record<string, WeatherType> = {
             'Sunny Day': 'sunny',
@@ -1947,6 +2134,8 @@ export class TurnEngine implements TurnEngineContext {
             },
             isWalkable: pos => this.isWalkable(pos),
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
+            hasTrapAt: pos => this.hasTrapAt(pos),
+            isLavaAt: pos => this.isLavaAt(pos),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: msg => this.addMessage(msg),
@@ -2130,6 +2319,9 @@ export class TurnEngine implements TurnEngineContext {
                 shiny: defeated.isShiny === true,
             };
 
+            // Aftermath explodes on the fallen holder before it's removed.
+            this.applyAftermath(defeated);
+
             if (defeated.playFaint) {
                 await defeated.playFaint();
             }
@@ -2166,7 +2358,8 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.stats.level,
             PMD_RECRUIT_DATA,
             { hasPrevo: species?.hasPrevo ?? false },
-            this.recruitMods,
+            // Fast Friend IQ folds a +5% leader bonus onto the held-item mods.
+            { ...this.recruitMods, iqBonus: iqFastFriendBonus(this.playerAdapter) },
         );
         if (gameplayRng() >= chance) return;
 
@@ -2179,7 +2372,12 @@ export class TurnEngine implements TurnEngineContext {
         if (placement === 'party') {
             this.addMessage(`${candidate.species} joined the party!`);
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit) this.ppTracker.initEntity(recruit.id, recruit.moves);
+            if (recruit)
+                this.ppTracker.initEntity(
+                    recruit.id,
+                    recruit.moves,
+                    iqMultitalentBonus(recruit),
+                );
         } else if (placement === 'storage') {
             this.addMessage(`${candidate.species} was sent to Kangaskhan Storage.`);
         }
@@ -2233,7 +2431,11 @@ export class TurnEngine implements TurnEngineContext {
         this.playerAdapter.stats = stats;
         this.playerAdapter.moves = moves;
         this.statusEngine.clearAll(this.playerAdapter);
-        this.ppTracker.initEntity(this.playerAdapter.id, moves);
+        this.ppTracker.initEntity(
+            this.playerAdapter.id,
+            moves,
+            iqMultitalentBonus(this.playerAdapter),
+        );
 
         EventBus.emit(AppEvents.LEADER_CHANGED, {
             rosterId: successor.id,

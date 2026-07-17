@@ -7,7 +7,13 @@ import type {
     PmdProfile,
     PmdRosterEntry,
 } from '../database/database.service';
-import { getPMDSpriteInfo, getPMDSpecies, gummiIqGain, clampIq } from '../../../shared/lib/pokemon-data';
+import {
+    getPMDSpriteInfo,
+    getPMDSpecies,
+    gummiIqGain,
+    clampIq,
+    rollGender,
+} from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
@@ -142,6 +148,7 @@ export class SaveService {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
         const slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
+        const gender = rollGender(species);
         const entry: PmdRosterEntry = {
             id: `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
@@ -153,6 +160,7 @@ export class SaveService {
             partySlot: slot,
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
+            ...(gender ? { gender } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -162,7 +170,10 @@ export class SaveService {
     async updateRosterEntry(
         id: string,
         patch: Partial<
-            Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot' | 'iq'>
+            Pick<
+                PmdRosterEntry,
+                'level' | 'xp' | 'moves' | 'pp' | 'heldItem' | 'partySlot' | 'iq' | 'statBoosts'
+            >
         >,
     ): Promise<void> {
         const collections = await this.db.collections();
@@ -179,19 +190,57 @@ export class SaveService {
      * Owner-authoritative roster mutation — no netcode concern.
      */
     async feedGummi(memberId: string, itemId: string): Promise<number> {
-        const def = getItemDef(itemId);
-        if (def?.effect.kind !== 'iq-gain') return 0;
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === memberId);
         if (!member) return 0;
-        const species = getPMDSpecies(member.species);
-        const gain =
-            def.effect.flat ??
-            (def.effect.gummiType && species ? gummiIqGain(def.effect.gummiType, species.types) : 0);
+        const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
         if (!(await this.removeFromBag(itemId, 1))) return 0;
         await this.updateRosterEntry(memberId, { iq: clampIq((member.iq ?? 0) + gain) });
         return gain;
+    }
+
+    /**
+     * Persist a Gummi's IQ gain WITHOUT touching the home bag — the
+     * in-dungeon eat path (doc 16): the Gummi came from the run inventory,
+     * which the item handler already consumed. Returns the IQ gained.
+     */
+    async applyGummiIq(memberId: string, itemId: string): Promise<number> {
+        const roster = await this.getRoster();
+        const member = roster.find(r => r.id === memberId);
+        if (!member) return 0;
+        const gain = this.gummiGainFor(member, itemId);
+        if (gain <= 0) return 0;
+        await this.updateRosterEntry(memberId, { iq: clampIq((member.iq ?? 0) + gain) });
+        return gain;
+    }
+
+    /**
+     * Persist a vitamin's permanent stat boost (doc 06 §4) to the member's
+     * roster entry — applied on top of computed stats at every dungeon entry.
+     */
+    async applyStatBoost(
+        memberId: string,
+        stat: 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp',
+        amount: number,
+    ): Promise<void> {
+        const roster = await this.getRoster();
+        const member = roster.find(r => r.id === memberId);
+        if (!member || amount === 0) return;
+        const boosts = { ...(member.statBoosts ?? {}) };
+        boosts[stat] = (boosts[stat] ?? 0) + amount;
+        await this.updateRosterEntry(memberId, { statBoosts: boosts });
+    }
+
+    /** Type-derived (or flat) IQ a Gummi grants this member; 0 if invalid. */
+    private gummiGainFor(member: PmdRosterEntry, itemId: string): number {
+        const def = getItemDef(itemId);
+        if (def?.effect.kind !== 'iq-gain') return 0;
+        const species = getPMDSpecies(member.species);
+        return (
+            def.effect.flat ??
+            (def.effect.gummiType && species ? gummiIqGain(def.effect.gummiType, species.types) : 0)
+        );
     }
 
     /**

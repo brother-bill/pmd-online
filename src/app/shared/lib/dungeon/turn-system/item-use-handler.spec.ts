@@ -187,6 +187,71 @@ describe('ItemUseHandler — registry effect verification', () => {
         }
     });
 
+    it('vitamins raise their stat AND announce the boost for roster persistence', async () => {
+        const { EventBus, AppEvents } = await import('../../../events');
+        const vitamins = Object.values(ITEM_REGISTRY).filter(
+            def => def.effect.kind === 'permanent-stat',
+        );
+        expect(vitamins.length).toBeGreaterThanOrEqual(4);
+
+        for (const def of vitamins) {
+            const effect = def.effect as { stat: string; amount: number };
+            const entity = makeEntity();
+            const before =
+                effect.stat === 'maxHp'
+                    ? entity.stats.maxHp
+                    : entity.stats[effect.stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'];
+            const { handler, context } = makeHandler([def.id], entity);
+            const emit = vi.spyOn(EventBus, 'emit');
+            await handler.useItem(def.id, entity, context);
+            const after =
+                effect.stat === 'maxHp'
+                    ? entity.stats.maxHp
+                    : entity.stats[effect.stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'];
+            expect(after, `${def.id} must raise ${effect.stat}`).toBe(before + effect.amount);
+            expect(emit, `${def.id} must announce its boost`).toHaveBeenCalledWith(
+                AppEvents.ITEM_STAT_BOOST,
+                { entityId: entity.id, stat: effect.stat, amount: effect.amount },
+            );
+            emit.mockRestore();
+        }
+    });
+
+    it('gummis restore belly and announce the IQ gain for roster persistence', async () => {
+        const { EventBus, AppEvents } = await import('../../../events');
+        const gummis = Object.values(ITEM_REGISTRY).filter(def => def.effect.kind === 'iq-gain');
+        expect(gummis.length).toBeGreaterThanOrEqual(18);
+
+        for (const def of gummis) {
+            const entity = makeEntity();
+            const { handler, context, store } = makeHandler([def.id], entity);
+            const belly = vi.spyOn(store, 'restoreBelly');
+            const emit = vi.spyOn(EventBus, 'emit');
+            const used = await handler.useItem(def.id, entity, context);
+            expect(used, `${def.id} must be consumable in-dungeon`).toBe(true);
+            expect(belly, `${def.id} must fill the belly`).toHaveBeenCalledWith(20);
+            expect(emit, `${def.id} must announce its IQ gain`).toHaveBeenCalledWith(
+                AppEvents.ITEM_IQ_GAIN,
+                { entityId: entity.id, itemKey: def.id },
+            );
+            emit.mockRestore();
+        }
+    });
+
+    it('every type gummi wears its own color texture (no shared sprite)', () => {
+        const typeGummis = Object.values(ITEM_REGISTRY).filter(
+            def =>
+                def.effect.kind === 'iq-gain' &&
+                (def.effect as { gummiType?: string }).gummiType !== undefined,
+        );
+        expect(typeGummis.length).toBe(18);
+        const textures = new Set(typeGummis.map(d => d.texture));
+        expect(textures.size, 'all 18 type gummis must have distinct textures').toBe(18);
+        for (const def of typeGummis) {
+            expect(def.texture).toMatch(/^Gummi_[A-Za-z_]+\.None$/);
+        }
+    });
+
     it('apply-status seeds apply their status to the target', async () => {
         const applyItems = Object.values(ITEM_REGISTRY).filter(
             def => def.effect.kind === 'apply-status',

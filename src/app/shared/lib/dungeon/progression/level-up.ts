@@ -13,8 +13,13 @@ const PMD_IV = 15;
 const PMD_EV = 0;
 
 /**
- * Raise an entity to `newLevel`, recomputing stats from species base stats
- * (same formula as entity-stats-factory). Mutates `stats` in place.
+ * Raise an entity to `newLevel`, ADDING the species-curve growth between the
+ * two levels (same formula as entity-stats-factory). Mutates `stats` in place.
+ * Growth is delta-based, never a recompute: flat bonuses already sitting on
+ * the entity — vitamins (permanent-stat items), held-item bands/scarves,
+ * Brick Tough's +10 HP — survive the level-up instead of being wiped by a
+ * fresh calc from base stats. For an unboosted entity built by
+ * entity-stats-factory the result is identical to a recompute.
  * Current HP grows by the max-HP delta — leveling never heals damage taken.
  */
 export function applyLevelUps(
@@ -45,19 +50,20 @@ export function applyLevelUps(
 
     const gen = pmdGenerations.get(genNum);
     const base = species.baseStats;
-    const calcStat = (stat: StatID) => gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, newLevel);
+    const growth = (stat: StatID) =>
+        gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, newLevel) -
+        gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, oldLevel);
 
-    const newMaxHp = calcStat('hp');
-    const hpGained = Math.max(0, newMaxHp - stats.maxHp);
+    const hpGained = Math.max(0, growth('hp'));
 
     stats.level = newLevel;
-    stats.maxHp = newMaxHp;
-    stats.hp = Math.min(newMaxHp, stats.hp + hpGained);
-    stats.atk = calcStat('atk');
-    stats.def = calcStat('def');
-    stats.spAtk = calcStat('spa');
-    stats.spDef = calcStat('spd');
-    stats.speed = calcStat('spe');
+    stats.maxHp += hpGained;
+    stats.hp = Math.min(stats.maxHp, stats.hp + hpGained);
+    stats.atk += growth('atk');
+    stats.def += growth('def');
+    stats.spAtk += growth('spa');
+    stats.spDef += growth('spd');
+    stats.speed += growth('spe');
 
     return { levelsGained: newLevel - oldLevel, newLevel, hpGained };
 }

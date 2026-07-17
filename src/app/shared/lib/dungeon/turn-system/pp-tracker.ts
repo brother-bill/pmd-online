@@ -12,10 +12,18 @@ export interface MoveSlot {
 export class PPTracker {
     private entityMoves = new Map<string, MoveSlot[]>();
 
-    initEntity(entityId: string, moveNames: string[]): void {
+    /**
+     * Register an entity's moves. `maxPpBonus` (the Multitalent IQ skill, doc 16)
+     * raises every slot's max PP and starts it topped off at the new maximum.
+     */
+    initEntity(entityId: string, moveNames: string[], maxPpBonus = 0): void {
         const slots: MoveSlot[] = moveNames.map(name => {
             const move = getPMDMove(name);
-            return { name, currentPp: move.pp, maxPp: move.maxPp };
+            return {
+                name,
+                currentPp: move.pp + maxPpBonus,
+                maxPp: move.maxPp + maxPpBonus,
+            };
         });
         this.entityMoves.set(entityId, slots);
     }

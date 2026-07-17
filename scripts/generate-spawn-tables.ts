@@ -14,7 +14,7 @@
  *
  * Run: node --experimental-strip-types scripts/generate-spawn-tables.ts
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
@@ -145,9 +145,67 @@ function eligibleForDungeon(info: SpeciesInfo, dungeon: DungeonDef, dl: number):
 
 // ─── generation ───
 
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+
+/** Normalise a dungeon name for matching (strip spaces/punctuation, lowercase). */
+function normName(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Parse the EoS per-floor spawn tables (docs/faq/dungeon-pokemon.txt) into the
+ * unified format's building blocks: for each dungeon, ordered entries with an
+ * explicit floor band, level, and %→weight. Boss-floor lists ("Game does not
+ * use this list") and unresolvable species are skipped.
+ */
+interface EosSpawn {
+    floors: readonly [number, number];
+    species: string;
+    level: number;
+    weight: number;
+}
+function parseEosSpawns(): Record<string, EosSpawn[]> {
+    const lines = readFileSync(join(scriptDir, '../docs/faq/dungeon-pokemon.txt'), 'utf8').split(/\r?\n/);
+    const out: Record<string, EosSpawn[]> = {};
+    let key: string | null = null;
+    let floors: readonly [number, number] | null = null;
+    let skip = false;
+    for (const line of lines) {
+        const nameM = /^\*{5,}(.+?)\*{5,}\s*$/.exec(line.trim());
+        if (nameM) {
+            key = normName(nameM[1]);
+            out[key] ??= [];
+            floors = null;
+            skip = false;
+            continue;
+        }
+        const floorM = /^Floors?\s+(\d+)(?:-(\d+))?/.exec(line.trim());
+        if (floorM) {
+            floors = [Number(floorM[1]), Number(floorM[2] ?? floorM[1])];
+            skip = /Game does not use/i.test(line);
+            continue;
+        }
+        if (skip || !key || !floors) continue;
+        // "  Shellder       LV  1    25.00%     9 xp"  ([E]/[W] form tag stripped)
+        const rowM = /^\s*([A-Za-z0-9'.\-]+(?:\s+[A-Za-z0-9'.\-]+)*?)\s*(?:\[[EW]\])?\s+LV\s*(\d+)\s+([\d.]+)%/.exec(line);
+        if (!rowM) continue;
+        const sp = Dex.species.get(rowM[1].trim());
+        if (!sp?.exists || !hasSprite(sp.num)) continue;
+        out[key].push({
+            floors,
+            species: sp.name,
+            level: Number(rowM[2]),
+            weight: Math.max(1, Math.round(Number(rowM[3]))),
+        });
+    }
+    return out;
+}
+
 const speciesTable = buildSpeciesTable();
+const eosSpawns = parseEosSpawns();
 const tables: Record<string, SpawnEntry[]> = {};
 const assigned = new Set<string>();
+let eosBlended = 0;
 
 for (const dungeon of DUNGEON_REGISTRY) {
     const dl = dungeonLevel(dungeon.index);
@@ -158,6 +216,28 @@ for (const dungeon of DUNGEON_REGISTRY) {
         .map(info => ({ info, sort: rng() }))
         .sort((a, b) => a.sort - b.sort)
         .map(c => c.info);
+
+    // Unified format (doc 16): when this dungeon's name matches an Explorers of
+    // Sky dungeon, use its faithful per-floor bands as the CORE (A), then blend
+    // a small type-matched newer-gen TAIL (B) so gen 5+ mons still appear.
+    const eos = eosSpawns[normName(dungeon.displayName)];
+    if (eos && eos.length) {
+        const core: SpawnEntry[] = eos.map(e => {
+            assigned.add(e.species);
+            return { species: e.species, weight: e.weight, level: e.level, floors: e.floors };
+        });
+        const coreNames = new Set(eos.map(e => e.species));
+        const tail: SpawnEntry[] = candidates
+            .filter(info => !coreNames.has(info.name))
+            .slice(0, 4)
+            .map(info => {
+                assigned.add(info.name);
+                return { species: info.name, weight: 1 };
+            });
+        tables[dungeon.id] = [...core, ...tail];
+        eosBlended++;
+        continue;
+    }
 
     const pool = candidates.slice(0, POOL_MAX);
     if (pool.length < POOL_MIN) {
@@ -208,11 +288,11 @@ import type { SpawnEntry } from './dungeon-registry';
 
 export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = `;
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
 const outPath = join(scriptDir, '../src/app/shared/config/dungeon-spawn-tables.generated.ts');
 writeFileSync(outPath, header + JSON.stringify(tables, null, 4) + ';\n');
 
 console.log(`Species considered: ${speciesTable.length}`);
+console.log(`EoS-blended dungeons (faithful core + newer-gen tail): ${eosBlended}`);
 console.log(`Assigned in first pass: ${assigned.size - rescued}, orphans rescued: ${rescued}`);
 console.log(`Wrote ${Object.keys(tables).length} dungeon tables → ${outPath}`);
 if (stillOrphaned.length > 0) {

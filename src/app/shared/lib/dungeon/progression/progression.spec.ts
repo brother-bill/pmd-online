@@ -1,7 +1,7 @@
 import { levelForXp, shareXp, xpForLevel, xpYield } from './xp-engine';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
-import { createEntityStats } from '../turn-system/entity-stats-factory';
+import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';
 
 describe('xp-engine', () => {
     it('yields BST- and level-scaled XP', () => {
@@ -61,6 +61,56 @@ describe('applyLevelUps', () => {
         const stats = createEntityStats('Charmander', 10);
         const result = applyLevelUps(stats, 'Charmander', 10);
         expect(result.levelsGained).toBe(0);
+    });
+
+    it('preserves flat bonuses (vitamins, held items) across the level-up', () => {
+        // The regression this guards: a recompute-from-base level-up silently
+        // wiped vitamin/held/Brick-Tough bonuses sitting on the entity.
+        const boosted = createEntityStats('Charmander', 5);
+        const plain = createEntityStats('Charmander', 5);
+        boosted.atk += 3; // e.g. three Proteins (or a Power Band)
+        boosted.maxHp += 10; // e.g. Brick Tough
+        boosted.hp = boosted.maxHp;
+
+        applyLevelUps(boosted, 'Charmander', 12);
+        applyLevelUps(plain, 'Charmander', 12);
+
+        expect(boosted.atk).toBe(plain.atk + 3);
+        expect(boosted.maxHp).toBe(plain.maxHp + 10);
+    });
+
+    it('matches a from-scratch build exactly when the entity has no bonuses', () => {
+        const leveled = createEntityStats('Charmander', 5);
+        applyLevelUps(leveled, 'Charmander', 20);
+        const fresh = createEntityStats('Charmander', 20);
+        expect(leveled.atk).toBe(fresh.atk);
+        expect(leveled.def).toBe(fresh.def);
+        expect(leveled.spAtk).toBe(fresh.spAtk);
+        expect(leveled.spDef).toBe(fresh.spDef);
+        expect(leveled.speed).toBe(fresh.speed);
+        expect(leveled.maxHp).toBe(fresh.maxHp);
+    });
+});
+
+describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
+    it('adds each boost on top of computed stats; maxHp raises current HP too', () => {
+        const stats = createEntityStats('Charmander', 5);
+        const baseAtk = stats.atk;
+        const baseMax = stats.maxHp;
+        const baseHp = stats.hp;
+        applyPermanentBoosts(stats, { atk: 2, maxHp: 5 });
+        expect(stats.atk).toBe(baseAtk + 2);
+        expect(stats.maxHp).toBe(baseMax + 5);
+        expect(stats.hp).toBe(baseHp + 5);
+    });
+
+    it('is a no-op for undefined or empty boosts', () => {
+        const stats = createEntityStats('Charmander', 5);
+        const snapshot = { ...stats };
+        applyPermanentBoosts(stats, undefined);
+        applyPermanentBoosts(stats, {});
+        expect(stats.atk).toBe(snapshot.atk);
+        expect(stats.maxHp).toBe(snapshot.maxHp);
     });
 });
 

@@ -53,6 +53,10 @@ interface EvolutionRow {
                             <small class="types">{{ option.toTypes.join('/') }}</small>
                             @if (option.condition === 'ribbon') {
                             <small class="cost">(ribbon)</small>
+                            } @else if (option.condition === 'item') {
+                            <small class="cost">({{ option.evoItemName }})</small>
+                            } @else if (option.condition === 'iq') {
+                            <small class="cost">({{ option.iqReq }} IQ)</small>
                             }
                         </button>
                         }
@@ -188,6 +192,12 @@ export class LuminousSpringDialogComponent {
                 this.notice.set('You need a Luminous Ribbon for that evolution.');
                 return;
             }
+        } else if (option.condition === 'item' && option.evoItem) {
+            const spent = await this.save.removeFromBag(option.evoItem, 1);
+            if (!spent) {
+                this.notice.set(`You need a ${option.evoItemName ?? 'special item'} for that evolution.`);
+                return;
+            }
         }
         const fromSpecies = member.species;
         await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
@@ -208,12 +218,21 @@ export class LuminousSpringDialogComponent {
     private async refresh(): Promise<void> {
         const [roster, bag] = await Promise.all([this.save.getRoster(), this.save.getBag()]);
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
+        const bagItemIds = bag.map(e => e.itemId);
         this.ribbons.set(ribbons);
         this.rows.set(
             roster
                 .map(member => ({
                     member,
-                    options: evolutionOptionsFor(member.species, member.level, ribbons),
+                    options: evolutionOptionsFor(
+                        member.species,
+                        member.level,
+                        ribbons,
+                        member.iq ?? 0,
+                        bagItemIds,
+                        member.moves,
+                        member.gender,
+                    ),
                 }))
                 .filter(row => row.options.length > 0),
         );

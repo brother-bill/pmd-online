@@ -247,4 +247,23 @@ describe('StatusEngine', () => {
         expect(mapDexStatus('flinch')).toBe('cringe');
         expect(mapDexStatus('unknown-id')).toBeNull();
     });
+
+    it('Shed Skin ability: end-of-turn roll clears all statuses (owner-local)', () => {
+        const shed = makeEntity();
+        shed.stats.ability = 'Shed Skin';
+        // apply two statuses through the engine
+        const applyEngine = new StatusEngine(seqRng(0));
+        applyEngine.apply(shed, 'poison');
+        applyEngine.apply(shed, 'paralysis');
+        expect(hasStatus(shed, 'poison')).toBe(true);
+
+        // roll < 0.5 → Shed Skin cures everything this tick
+        new StatusEngine(seqRng(0.4)).tick(shed);
+        expect(shed.statuses?.length ?? 0).toBe(0);
+
+        // re-apply, then roll ≥ 0.5 → no cure
+        applyEngine.apply(shed, 'burn');
+        new StatusEngine(seqRng(0.9)).tick(shed);
+        expect(hasStatus(shed, 'burn')).toBe(true);
+    });
 });

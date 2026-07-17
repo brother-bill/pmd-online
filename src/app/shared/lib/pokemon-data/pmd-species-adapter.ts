@@ -64,6 +64,25 @@ export interface PMDSpeciesInfo {
     spriteInfo: PMDSpriteInfo;
 }
 
+/**
+ * Roll a gender for a species from its @pkmn gender ratio (doc 16): fixed
+ * genders ('F'/'M') are returned as-is; genderless ('N') returns undefined;
+ * ratio species roll off `rng` (default Math.random — gender is private roster
+ * state, not seeded gameplay). Drives the gender-based evolutions.
+ */
+export function rollGender(
+    speciesName: string,
+    rng: () => number = Math.random,
+    genNum = 9,
+): 'M' | 'F' | undefined {
+    const sp = gens.get(genNum).species.get(speciesName);
+    if (!sp) return undefined;
+    if (sp.gender === 'N') return undefined;
+    if (sp.gender === 'F' || sp.gender === 'M') return sp.gender;
+    const ratioM = sp.genderRatio?.M ?? 0.5;
+    return rng() < ratioM ? 'M' : 'F';
+}
+
 export function getPMDSpecies(speciesName: string, genNum = 9): PMDSpeciesInfo | null {
     const gen = gens.get(genNum);
     const species = gen.species.get(speciesName);

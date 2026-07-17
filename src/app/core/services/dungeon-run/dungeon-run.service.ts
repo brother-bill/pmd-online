@@ -166,17 +166,29 @@ export class DungeonRunService {
      * Weighted spawn pool for the active dungeon, as loader-ready configs
      * (sprite id = padded dex number).
      */
-    buildEnemyPool(): WeightedPokemonConfig[] {
+    /**
+     * Enemy pool for a floor (doc 16 unified format): entries whose `floors`
+     * band includes `floor` (or that are floorless) are eligible, each carrying
+     * its EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
+     */
+    buildEnemyPool(floor?: number): WeightedPokemonConfig[] {
         const def = this._dungeon();
         if (!def) return [];
         const table = DUNGEON_SPAWN_TABLES[def.id] ?? [];
         return table
+            .filter(
+                entry =>
+                    !entry.floors ||
+                    floor === undefined ||
+                    (floor >= entry.floors[0] && floor <= entry.floors[1]),
+            )
             .map(entry => {
                 const sprite = getPMDSpriteInfo(entry.species);
                 return {
                     id: sprite.spriteId,
                     name: entry.species,
                     weight: entry.weight,
+                    ...(entry.level !== undefined ? { level: entry.level } : {}),
                 };
             })
             .filter(cfg => cfg.id !== '0000');

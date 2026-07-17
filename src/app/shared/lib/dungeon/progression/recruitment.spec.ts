@@ -45,6 +45,16 @@ describe('recruitment — EoS rates', () => {
         );
     });
 
+    it('Fast Friend IQ folds a +5% iqBonus into the boostable chance', () => {
+        // Bulbasaur 8.2% + L50 band 12.5% + Fast Friend 5% = 25.7%
+        expect(wildRecruitChance('bulbasaur', 318, 50, T, {}, { iqBonus: 0.05 })).toBeCloseTo(
+            0.257,
+            4,
+        );
+        // Boss recruit likewise picks up the iqBonus (still capped at 40%).
+        expect(bossRecruitChance({ iqBonus: 0.05 })).toBeCloseTo(0.25, 5);
+    });
+
     it('fixed mons always join; unboostable mons ignore item bonuses', () => {
         expect(wildRecruitChance('shaymin', 600, 1, T)).toBe(1);
         // Articuno 50%, cannot be boosted — item bonus ignored

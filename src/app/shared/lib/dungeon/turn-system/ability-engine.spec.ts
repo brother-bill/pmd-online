@@ -96,6 +96,29 @@ describe('ability-engine: defender on-hit reactions', () => {
         expect(hit.statuses).toEqual([{ id: 'atk', status: 'poison' }]);
     });
 
+    it('immobilise abilities: Shadow Tag (any), Magnet Pull (Steel only), Arena Trap (grounded)', () => {
+        const typed = (id: string, ability: string, types: string[]) =>
+            ({ id, speciesName: id, stats: { ability, hp: 30, maxHp: 30, types } }) as unknown as DungeonEntity;
+
+        // Shadow Tag: any attacker, roll lands → immobilized
+        const st = harness([0.05]);
+        resolveDefenderOnHit(typed('atk', 'Blaze', ['Fire']), ent('def', 'Shadow Tag'), physicalMove(), 6, st.hooks);
+        expect(st.statuses).toEqual([{ id: 'atk', status: 'immobilized' }]);
+
+        // Magnet Pull: only Steel attackers
+        const nonSteel = harness([0.01]);
+        resolveDefenderOnHit(typed('atk', 'Fire', ['Fire']), ent('def', 'Magnet Pull'), physicalMove(), 6, nonSteel.hooks);
+        expect(nonSteel.statuses).toEqual([]);
+        const steel = harness([0.01]);
+        resolveDefenderOnHit(typed('atk', 'x', ['Steel']), ent('def', 'Magnet Pull'), physicalMove(), 6, steel.hooks);
+        expect(steel.statuses).toEqual([{ id: 'atk', status: 'immobilized' }]);
+
+        // Arena Trap: grounded only — a Flying attacker is exempt
+        const flying = harness([0.01]);
+        resolveDefenderOnHit(typed('atk', 'x', ['Flying']), ent('def', 'Arena Trap'), physicalMove(), 6, flying.hooks);
+        expect(flying.statuses).toEqual([]);
+    });
+
     it('Rough Skin deals half the damage dealt back as recoil', () => {
         const h = harness([]); // no roll needed
         resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', 'Rough Skin'), physicalMove(), 10, h.hooks);

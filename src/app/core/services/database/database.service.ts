@@ -65,6 +65,13 @@ export interface PmdRosterEntry {
     shiny?: boolean;
     /** IQ points (0–999) raised by feeding Gummis; absent = 0 (doc 16). */
     iq?: number;
+    /** 'M'/'F' for gendered species; absent = genderless (gates gender evos, doc 16). */
+    gender?: 'M' | 'F';
+    /**
+     * Permanent stat boosts from vitamins (Protein/Iron/Calcium/Zinc, doc 06
+     * §4) — applied on top of computed stats at dungeon entry; absent = none.
+     */
+    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
     recruitedAt: string;
 }
 
@@ -220,13 +227,14 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 added optional pp (absent = fully rested);
-                    // v2 added optional shiny (absent = normal coat);
-                    // v3 added optional iq (absent = 0) — no transform needed.
+                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts —
+                    // all optional, no transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
+                        4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
                 pmdBag: {
