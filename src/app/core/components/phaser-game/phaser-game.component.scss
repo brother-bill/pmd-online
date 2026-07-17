@@ -42,14 +42,25 @@
     }
 }
 
-/* Mobile layout */
-@media screen and (max-width: 400px) {
+/* Touch devices, portrait: canvas pinned to the top at full width, the
+   virtual control deck (app-touch-controls) fills the space beneath it.
+   Same media query as TOUCH_DEVICE_QUERY in touch-device.service.ts.
+   Landscape touch needs no layout change — the controls overlay the
+   canvas as fixed translucent elements. */
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
     :host {
-        align-items: flex-start;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
     }
 
     #game-container {
         width: 100%;
-        max-height: 60vh;
+        height: auto;
+    }
+
+    app-touch-controls {
+        flex: 1;
+        min-height: 0;
     }
 }

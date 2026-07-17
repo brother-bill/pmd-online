@@ -154,7 +154,7 @@ export class ItemUseHandler {
             if (def.throwable?.damage) {
                 // Power Pitcher IQ boosts thrown-item damage.
                 const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
-                this.dealDamage(target, dmg, entity, context);
+                await this.dealDamage(target, dmg, entity, context);
             }
             if (def.throwable?.applyEffectOnHit) {
                 await this.execute(def.effect, def, entity, target, context);
@@ -290,7 +290,7 @@ export class ItemUseHandler {
                     context.addMessage(`${user.speciesName} used the ${name}! Nothing happened.`);
                     return true;
                 }
-                this.dealDamage(frontTarget, effect.amount, user, context);
+                await this.dealDamage(frontTarget, effect.amount, user, context);
                 return true;
             }
 
@@ -485,12 +485,12 @@ export class ItemUseHandler {
         return has;
     }
 
-    private dealDamage(
+    private async dealDamage(
         target: DungeonEntity,
         damage: number,
         attacker: DungeonEntity,
         context: TurnEngineContext,
-    ): void {
+    ): Promise<void> {
         target.stats.hp -= damage;
         context.addMessage(`${target.speciesName} took ${damage} damage!`);
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -505,6 +505,12 @@ export class ItemUseHandler {
                 entityId: target.id,
                 defeatedBy: attacker.id,
             });
+            // Route through the full defeat pipeline so the kill awards XP,
+            // triggers recruitment/Aftermath, and — crucially — REMOVES the
+            // entity, which fires the boss annihilation-victory. Without this a
+            // thrown-item boss kill left a 0-HP boss on the board and hung the
+            // run (music never stopped, room never cleared).
+            await context.defeatEntity?.(target, attacker);
         }
     }
 

@@ -14,31 +14,33 @@ import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
  * owner's own resolution path, exactly like the ability contact effects, and
  * needs no protocol event. Wild enemies carry no IQ.
  *
- * WIRED (50/62). Build-time stat skills (Brick Tough, All-Terrain Hiker,
+ * WIRED (54/62). Build-time stat skills (Brick Tough, All-Terrain Hiker,
  * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
  * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
  * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
  * Type-Advantage Master, Hit-and-Runner, Counter Basher/Hitter, Intimidator,
- * Practice Swinger, Erratic Player, Cheerleader — adjacency aura at damage time);
- * turn-loop (Extra/Quick Striker); resource/reward (PP Saver, Exp. Elite,
- * Wise/Quick Healer, Self-Curer, Coin Watcher, Energy Saver, Survivalist, Fast
- * Friend, Multitalent); status (Nonsleeper); exploration in turn-engine (Map
- * Surveyor, Stair Sensor, Acute Sniffer) + tile-interaction (Trap Seer, Trap
- * Buster); ally-AI in enemy-ai (Efficiency Expert, Exp. Go-Getter, Weak-Type
- * Picker, Trap Avoider + Lava Evader — movement-only hazard-avoid overlay);
- * throwing in item-use-handler (Power Pitcher, Pierce Hurler, Gap Prober).
- * Predicates below; each is `active()`-gated so a no-IQ entity (all wild
- * enemies) is unaffected and draws no RNG (golden combat stays stable).
+ * Practice Swinger, Erratic Player, Cheerleader — adjacency aura at damage time,
+ * Bodyguard — low-HP-ally hit redirect, Wary Fighter — post-miss retreat flag);
+ * turn-loop (Extra/Quick Striker); confusion (Nontraitor — no friendly fire in
+ * redirectIfConfused); resource/reward (PP Saver, Exp. Elite, Wise/Quick Healer,
+ * Self-Curer, Coin Watcher, Energy Saver, Survivalist, Fast Friend, Multitalent);
+ * status (Nonsleeper); exploration in turn-engine (Map Surveyor, Stair Sensor,
+ * Acute Sniffer) + tile-interaction (Trap Seer, Trap Buster); ally-AI in enemy-ai
+ * (Efficiency Expert, Exp. Go-Getter, Weak-Type Picker, Dedicated Traveler,
+ * Trap Avoider + Lava Evader — movement-only hazard-avoid overlay); throwing in
+ * item-use-handler (Power Pitcher, Pierce Hurler, Gap Prober). Predicates below;
+ * each is `active()`-gated so a no-IQ entity (all wild enemies) is unaffected and
+ * draws no RNG (golden combat stays stable).
  *
- * DELIBERATELY NOT WIRED (12) — no subsystem in this game, no effect, or a poor
- * fit: Escapist (FAQ: "no real effect"); Collector (no deposit-box drops);
- * No-Charger (no 2-turn charge-move system); House Avoider (Monster Houses aren't
- * marked at runtime); Item Master/Item Catcher (ally-item AI / throw-intercept);
- * Nontraitor (confusion-retarget); Bodyguard (attack-redirect); Dedicated
- * Traveler + Wary Fighter (fight the one-action-per-turn model and weaken allies);
- * Course Checker/Exclusive Move-User/Status Checker (EnemyAI heuristics already
- * approximate these). iqHouseAvoider/iqNatureGifter predicates kept for a future
- * home (Monster-House marking / party-wide seed effects).
+ * NOT WIRED (8) — no subsystem in this game, no effect, or already covered:
+ * Escapist (FAQ: "no real effect"); Collector (no deposit-box drops); No-Charger
+ * (no 2-turn charge-move system); Item Master (no ally-item-use AI); Item Catcher
+ * (nothing throws items AT the party in this game); Course Checker /
+ * Exclusive Move-User / Status Checker (the EnemyAI target/move heuristics already
+ * implement the spirit — the AI only picks reachable targets, prefers real moves
+ * over the basic attack, and skips status moves on already-statused targets).
+ * (House Avoider has a predicate but no behaviour — Monster Houses aren't marked
+ * at runtime yet; iqNatureGifter likewise awaits party-wide seed effects.)
  */
 
 /** Whether `entity` currently has `skillName` active (unlocked for its group). */
@@ -446,4 +448,27 @@ export function iqHouseAvoider(entity: DungeonEntity): boolean {
 export const CHEERLEADER_ATK_STAGES = 2;
 export function iqCheerleader(entity: DungeonEntity): boolean {
     return active(entity, 'Cheerleader');
+}
+
+// ── Protection / behaviour skills ──────────────────────────────────────────
+
+/** Bodyguard — the holder takes a hit aimed at an adjacent low-HP ally. */
+export const BODYGUARD_HP_FRACTION = 0.25;
+export function iqBodyguard(entity: DungeonEntity): boolean {
+    return active(entity, 'Bodyguard');
+}
+
+/** Nontraitor — a confused holder never lashes out at its own allies. */
+export function iqNontraitor(entity: DungeonEntity): boolean {
+    return active(entity, 'Nontraitor');
+}
+
+/** Dedicated Traveler [Ally] — regroups toward the leader before attacking. */
+export function iqDedicatedTraveler(entity: DungeonEntity): boolean {
+    return active(entity, 'Dedicated Traveler');
+}
+
+/** Wary Fighter — after a miss, the holder backs off a square on its next turn. */
+export function iqWaryFighter(entity: DungeonEntity): boolean {
+    return active(entity, 'Wary Fighter');
 }

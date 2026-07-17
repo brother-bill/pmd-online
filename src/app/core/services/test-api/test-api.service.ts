@@ -113,6 +113,10 @@ export class TestApiService {
                 return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
             },
 
+            /** Main-camera zoom of the active scene — pinch/wheel zoom asserts. */
+            cameraZoom: () =>
+                this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
+
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
             getRoster: () => this.save.getRoster(),

@@ -1280,7 +1280,10 @@ export class DungeonPlayer {
         this.destroy$.next();
         this.destroy$.complete();
         this.cancelPendingWalkToIdle();
-        this.sprite.off('animationcomplete', this.onAnimationComplete, this);
+        // sprite may not exist yet if the floor is abandoned mid-init (same
+        // fast-exit race as HubWorldPlayer.destroy — must not throw in a
+        // scene-transition step)
+        this.sprite?.off('animationcomplete', this.onAnimationComplete, this);
         if (this.updateSubscription) {
             this.updateSubscription.unsubscribe();
         }

@@ -60,10 +60,21 @@ interface PokemonDisplay {
             (cdkDragEnded)="onDragEnd($event)">
             <div class="dialog-header" cdkDragHandle>
                 <h2>Pokemon Selector</h2>
-                <button class="close-btn" (click)="close()">✕</button>
+                <div class="header-actions">
+                    <button
+                        class="close-btn"
+                        (click)="toggleMaximize()"
+                        [attr.aria-label]="maximized ? 'Restore window size' : 'Maximize'"
+                        [title]="maximized ? 'Restore' : 'Maximize'">
+                        {{ maximized ? '❐' : '⛶' }}
+                    </button>
+                    <button class="close-btn" (click)="close()" aria-label="Close">✕</button>
+                </div>
             </div>
-            <div class="variants-section">
-                <h4>Dungeon</h4>
+            <details class="variants-section dungeon-details">
+                <summary>
+                    <h4>Dungeon: {{ selectedMapName }}</h4>
+                </summary>
 
                 <div class="dungeon-picker">
                     <!-- optional search -->
@@ -79,7 +90,7 @@ interface PokemonDisplay {
                         class="dungeon-select"
                         [(ngModel)]="selectedMapName"
                         (change)="verifyMap()"
-                        size="12">
+                        size="8">
                         <option *ngFor="let m of filteredMaps" [value]="m">
                             {{ m }}
                         </option>
@@ -91,7 +102,7 @@ interface PokemonDisplay {
                         <span *ngIf="mapCheck.state === 'missing'">✗ missing</span>
                     </div>
                 </div>
-            </div>
+            </details>
 
             <div class="dialog-content" *ngIf="(loading$ | async) === false">
                 <div class="pokemon-grid">
@@ -359,7 +370,6 @@ interface PokemonDisplay {
                 grid-column: 1 / 2;
                 grid-row: 2;
                 width: 100%;
-                min-height: 240px; /* visual height; 'size' controls rows */
                 background: #1e1829;
                 border: 1px solid #463956;
                 border-radius: 6px;
@@ -376,18 +386,68 @@ interface PokemonDisplay {
                 color: #b8b0c8;
             }
 
+            /* Screen-space dialog (scaled:false — no --ui-dialog-zoom, so no
+               zoom-inv compensation). Defaults to the FULL viewport for
+               maximum working space; the resize grip + header drag make it a
+               window, and the applied size persists (see ngAfterViewInit).
+               container-type lets the layout below restack against the
+               dialog's own width — so shrinking the window (or a phone
+               screen) reflows the same way. */
             .pokemon-selector-dialog {
                 background: #2a2438;
                 border-radius: 8px;
                 color: #ffffff;
-                width: calc(80vw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-width: calc(90vw * var(--ui-dialog-zoom-inv, 0.3333));
-                height: calc(80vh * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(90vh * var(--ui-dialog-zoom-inv, 0.3333));
+                width: 100vw;
+                height: 100dvh;
+                max-width: 100vw;
+                max-height: 100dvh;
+                min-width: 320px;
+                min-height: 280px;
                 display: flex;
                 resize: both; /* shows the bottom-right grip */
                 overflow: auto; /* required for resize to appear */
                 flex-direction: column;
+                container-type: inline-size;
+            }
+
+            .header-actions {
+                display: flex;
+                gap: 4px;
+            }
+
+            .dungeon-details > summary {
+                cursor: pointer;
+                list-style-position: inside;
+            }
+
+            .dungeon-details > summary h4 {
+                display: inline;
+                margin: 0;
+                font-size: 14px;
+                color: #b8b0c8;
+            }
+
+            .dungeon-details[open] > summary {
+                margin-bottom: 8px;
+            }
+
+            /* Narrow window/phone: the two-column grid stacks — list on top
+               (capped) and details below, both independently scrollable.
+               Doubled selectors out-specify the base rules declared later in
+               this stylesheet (same-specificity source order would lose). */
+            @container (max-width: 720px) {
+                .dialog-content .pokemon-grid {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: minmax(120px, 30%) 1fr;
+                }
+
+                .pokemon-selector-dialog .dialog-content {
+                    padding: 10px;
+                }
+
+                .pokemon-details .details-header {
+                    flex-wrap: wrap;
+                }
             }
 
             .dialog-header {
@@ -718,7 +778,11 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
     filteredMaps: string[] = [];
     @ViewChild(CdkDrag) drag?: CdkDrag;
     savedPos = JSON.parse(localStorage.getItem('pokeDialogPos') ?? '{"x":0,"y":0}');
-    savedSize = JSON.parse(localStorage.getItem('pokeDialogSize') ?? '{"w":1280,"h":720}');
+    /** null = never resized → full-screen default (maximized). */
+    savedSize: { w: number; h: number } | null = JSON.parse(
+        localStorage.getItem('pokeDialogSize') ?? 'null',
+    );
+    maximized = !this.savedSize;
 
     private destroy$ = new Subject<void>();
     private previewSprite?: Phaser.GameObjects.Sprite;
@@ -877,26 +941,71 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
 
     constructor() {
         this.selectedMapName = this.data.currentMapName;
+        // A drag position saved on a large screen can shove the whole window
+        // off a small one. CDK centers the pane, so the drag position is an
+        // offset FROM CENTER — the dialog stays fully on-screen only within
+        // ±(viewport − effective size)/2 on each axis.
+        const effW = Math.min(this.savedSize?.w ?? Infinity, window.innerWidth);
+        const effH = Math.min(this.savedSize?.h ?? Infinity, window.innerHeight);
+        const maxX = Math.max((window.innerWidth - effW) / 2, 0);
+        const maxY = Math.max((window.innerHeight - effH) / 2, 0);
+        this.savedPos = this.maximized
+            ? { x: 0, y: 0 }
+            : {
+                  x: Math.min(Math.max(this.savedPos.x, -maxX), maxX),
+                  y: Math.min(Math.max(this.savedPos.y, -maxY), maxY),
+              };
     }
 
     ngAfterViewInit() {
         const el = document.querySelector('.pokemon-selector-dialog') as HTMLElement;
-        if (el) {
-            el.style.width = this.savedSize.w + 'px';
-            el.style.height = this.savedSize.h + 'px';
+        if (!el) return;
 
-            this.ro = new ResizeObserver(entries => {
-                const r = entries[0].contentRect;
-                localStorage.setItem(
-                    'pokeDialogSize',
-                    JSON.stringify({
-                        w: Math.round(r.width),
-                        h: Math.round(r.height),
-                    }),
-                );
-            });
-            this.ro.observe(el);
+        // Restore last size, clamped to the CURRENT viewport — a 1280×720
+        // saved on desktop must not overflow a phone. Un-resized (or maximized
+        // last time) → keep the full-screen CSS default.
+        if (this.savedSize) this.applySize(el, this.savedSize.w, this.savedSize.h);
+
+        this.ro = new ResizeObserver(entries => {
+            const r = entries[0].contentRect;
+            if (r.width === 0 || r.height === 0) return;
+            // Within a few px of the viewport = maximized; persist that as
+            // "no explicit size" so the next open is full-screen again
+            const fullW = window.innerWidth - r.width < 8;
+            const fullH = window.innerHeight - r.height < 8;
+            this.maximized = fullW && fullH;
+            if (this.maximized) {
+                localStorage.removeItem('pokeDialogSize');
+                this.savedSize = null;
+            } else {
+                this.savedSize = { w: Math.round(r.width), h: Math.round(r.height) };
+                localStorage.setItem('pokeDialogSize', JSON.stringify(this.savedSize));
+            }
+            this.cdr.markForCheck();
+        });
+        this.ro.observe(el);
+    }
+
+    toggleMaximize() {
+        const el = document.querySelector('.pokemon-selector-dialog') as HTMLElement;
+        if (!el) return;
+        if (this.maximized) {
+            // Restore to a comfortable window (or the last non-max size)
+            const w = this.savedSize?.w ?? Math.round(window.innerWidth * 0.8);
+            const h = this.savedSize?.h ?? Math.round(window.innerHeight * 0.8);
+            this.applySize(el, w, h);
+        } else {
+            el.style.width = '';
+            el.style.height = '';
+            this.drag?.setFreeDragPosition({ x: 0, y: 0 });
+            localStorage.setItem('pokeDialogPos', '{"x":0,"y":0}');
         }
+        // the ResizeObserver updates `maximized` + persistence from the result
+    }
+
+    private applySize(el: HTMLElement, w: number, h: number) {
+        el.style.width = Math.min(w, window.innerWidth) + 'px';
+        el.style.height = Math.min(h, window.innerHeight) + 'px';
     }
 
     onDragEnd(ev: CdkDragEnd) {
