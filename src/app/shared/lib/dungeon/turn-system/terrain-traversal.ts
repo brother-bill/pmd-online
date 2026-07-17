@@ -70,6 +70,11 @@ export function canEnterTile(
     return true;
 }
 
+/** Whether this tile is lava (secondary terrain in a lava-themed dungeon). */
+export function isLavaTile(tileType: number, secondary: SecondaryTerrainKind): boolean {
+    return tileType === 1 && secondary === 'lava';
+}
+
 /** True when landing on this tile should burn the entity (lava dungeons only). */
 export function burnsOnTile(
     tileType: number,

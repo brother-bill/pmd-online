@@ -9,6 +9,8 @@ export interface PokemonConfig {
 /** Spawn-pool entry with a relative roll weight (doc 02 §5). */
 export interface WeightedPokemonConfig extends PokemonConfig {
     weight: number;
+    /** EoS-authentic fixed spawn level; absent → the floor formula (doc 16). */
+    level?: number;
 }
 
 // todo-bt important

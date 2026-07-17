@@ -78,6 +78,18 @@ export function abilitySurvivesOHKO(defender: DungeonEntity): boolean {
     return getPMDAbilityMechanic(defender.stats.ability)?.kind === 'surviveOHKO';
 }
 
+/** Shed Skin — end-of-turn chance (0 when not held) to clear all statuses. */
+export function abilityEndTurnCureChance(entity: DungeonEntity): number {
+    const mechanic = getPMDAbilityMechanic(entity.stats.ability);
+    return mechanic?.kind === 'endTurnCure' ? mechanic.chance : 0;
+}
+
+/** Speed Boost — turns between +1 travel-speed gains (0 when not held). */
+export function abilitySpeedBoostInterval(entity: DungeonEntity): number {
+    const mechanic = getPMDAbilityMechanic(entity.stats.ability);
+    return mechanic?.kind === 'speedBoost' ? mechanic.everyTurns : 0;
+}
+
 /** Compound Eyes — permanent accuracy stage bonus (0 when not held). */
 export function abilityAccuracyStageBonus(attacker: DungeonEntity): number {
     const mechanic = getPMDAbilityMechanic(attacker.stats.ability);
@@ -161,9 +173,27 @@ export function resolveDefenderOnHit(
             hooks.addMessage(`${attacker.speciesName} was hurt by ${defender.speciesName}'s ${ability}!`);
             break;
         }
-        // Batch B/C: typeAbsorb, critImmunity, surviveOHKO, weatherSetter,
-        // speedBoost, endTurnCure, accuracyBoost, synchronize, faintExplode,
-        // immobiliseAttacker (needs a new "immobilised" status primitive).
+        case 'immobiliseAttacker': {
+            // Arena Trap (grounded attackers), Magnet Pull (Steel attackers),
+            // Shadow Tag (any): a chance to immobilise whoever struck the holder.
+            const t = mechanic.onlyType;
+            const types = attacker.stats.types;
+            const applies = !t
+                ? true
+                : t === 'Ground'
+                  ? !types.includes('Flying') // Arena Trap: only grounded foes
+                  : types.includes(t); // Magnet Pull: only Steel foes
+            if (
+                applies &&
+                hooks.rng() < mechanic.chance &&
+                hooks.applyStatus(attacker, 'immobilized')
+            ) {
+                hooks.addMessage(
+                    `${attacker.speciesName} was immobilized by ${defender.speciesName}'s ${ability}!`,
+                );
+            }
+            break;
+        }
         default:
             break;
     }

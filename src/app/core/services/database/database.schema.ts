@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 3,
+    version: 5,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -101,6 +101,22 @@ export const pmdRosterSchema = {
         /** IQ points raised by feeding Gummis (doc 16); absent = 0. */
         iq: {
             type: 'number',
+        },
+        /** 'M'/'F' for gendered species (doc 16); absent = genderless. */
+        gender: {
+            type: 'string',
+        },
+        /** Permanent vitamin boosts (doc 06 §4); absent = none. */
+        statBoosts: {
+            type: 'object',
+            properties: {
+                atk: { type: 'number' },
+                def: { type: 'number' },
+                spAtk: { type: 'number' },
+                spDef: { type: 'number' },
+                speed: { type: 'number' },
+                maxHp: { type: 'number' },
+            },
         },
         recruitedAt: {
             type: 'string',

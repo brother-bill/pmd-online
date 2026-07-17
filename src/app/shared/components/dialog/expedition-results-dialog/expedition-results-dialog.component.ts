@@ -28,6 +28,8 @@ export interface ExpeditionResultsData {
     moneyEarned: number;
     rpEarned: number;
     clearItem?: { itemId: string; qty: number };
+    /** Repeatable boss-defeat drop (doc 03 §1) — paid on every clear. */
+    bossDrop?: { itemId: string; qty: number };
     moneyLost: number;
     /** Carried loot merged into the home bag on this exit. */
     lootBanked: { itemId: string; qty: number }[];
@@ -61,6 +63,9 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.clearItem; as item) {
                 <li>🎁 First-clear reward: {{ itemName(item.itemId) }} ×{{ item.qty }}</li>
+                }
+                @if (data.bossDrop; as drop) {
+                <li>👑 Boss drop: {{ itemName(drop.itemId) }} ×{{ drop.qty }}</li>
                 }
                 @if (data.moneyLost > 0) {
                 <li class="loss">💸 Lost {{ data.moneyLost }} carried Poké</li>

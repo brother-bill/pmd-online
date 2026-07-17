@@ -31,6 +31,7 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 export {
     getPMDSpriteInfo,
     getPMDSpecies,
+    rollGender,
     searchPMDSpecies,
     getAllPMDSpecies,
 } from './pmd-species-adapter';

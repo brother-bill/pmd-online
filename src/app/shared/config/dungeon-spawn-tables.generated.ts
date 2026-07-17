@@ -5,7 +5,7 @@ import type { SpawnEntry } from './dungeon-registry';
 export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     "tiny-woods": [
         {
-            "species": "Bounsweet",
+            "species": "Fomantis",
             "weight": 10
         },
         {
@@ -17,11 +17,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Morelull",
+            "species": "Cutiefly",
             "weight": 10
         },
         {
-            "species": "Sprigatito",
+            "species": "Wooloo",
             "weight": 10
         },
         {
@@ -29,11 +29,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Lechonk",
+            "species": "Applin",
             "weight": 10
         },
         {
-            "species": "Fletchling",
+            "species": "Chespin",
             "weight": 10
         },
         {
@@ -45,39 +45,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Phantump",
+            "species": "Skiddo",
             "weight": 1
         },
         {
-            "species": "Rowlet",
+            "species": "Pumpkaboo",
             "weight": 1
         },
         {
-            "species": "Bulbasaur",
-            "weight": 1
-        },
-        {
-            "species": "Exeggcute",
-            "weight": 1
-        },
-        {
-            "species": "Chikorita",
-            "weight": 1
-        },
-        {
-            "species": "Aipom",
-            "weight": 1
-        },
-        {
-            "species": "Dunsparce",
-            "weight": 1
-        },
-        {
-            "species": "Zigzagoon",
-            "weight": 1
-        },
-        {
-            "species": "Cacnea",
+            "species": "Tangela",
             "weight": 1
         },
         {
@@ -85,11 +61,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Sewaddle",
+            "species": "Minccino",
             "weight": 1
         },
         {
-            "species": "Chespin",
+            "species": "Bunnelby",
             "weight": 1
         },
         {
@@ -97,17 +73,29 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Wooloo",
+            "species": "Grookey",
+            "weight": 1
+        },
+        {
+            "species": "Gossifleur",
+            "weight": 1
+        },
+        {
+            "species": "Tarountula",
             "weight": 1
         }
     ],
     "frosty-forest": [
         {
-            "species": "Helioptile",
+            "species": "Litleo",
             "weight": 10
         },
         {
-            "species": "Smoliv",
+            "species": "Snom",
+            "weight": 10
+        },
+        {
+            "species": "Capsakid",
             "weight": 10
         },
         {
@@ -119,71 +107,43 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Rufflet",
+            "species": "Ferroseed",
             "weight": 10
         },
         {
-            "species": "Fomantis",
+            "species": "Pikipek",
             "weight": 10
         },
         {
-            "species": "Foongus",
+            "species": "Deerling",
             "weight": 10
         },
         {
             "species": "Caterpie",
-            "weight": 10
+            "weight": 5
         },
         {
-            "species": "Cetoddle",
+            "species": "Nymble",
             "weight": 5
         },
         {
             "species": "Spinarak",
-            "weight": 5
+            "weight": 1
         },
         {
             "species": "Woobat",
             "weight": 1
         },
         {
-            "species": "Fletchling",
+            "species": "Surskit",
             "weight": 1
         },
         {
-            "species": "Pidgey",
+            "species": "Sewaddle",
             "weight": 1
         },
         {
-            "species": "Lickitung",
-            "weight": 1
-        },
-        {
-            "species": "Sentret",
-            "weight": 1
-        },
-        {
-            "species": "Sunkern",
-            "weight": 1
-        },
-        {
-            "species": "Teddiursa",
-            "weight": 1
-        },
-        {
-            "species": "Seedot",
-            "weight": 1
-        },
-        {
-            "species": "Turtwig",
-            "weight": 1
-        },
-        {
-            "species": "Glameow",
-            "weight": 1
-        },
-        {
-            "species": "Cottonee",
+            "species": "Karrablast",
             "weight": 1
         },
         {
@@ -191,11 +151,19 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Cutiefly",
+            "species": "Morelull",
             "weight": 1
         },
         {
-            "species": "Nymble",
+            "species": "Skwovet",
+            "weight": 1
+        },
+        {
+            "species": "Sprigatito",
+            "weight": 1
+        },
+        {
+            "species": "Tandemaus",
             "weight": 1
         }
     ],
@@ -205,7 +173,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Helioptile",
+            "species": "Binacle",
             "weight": 10
         },
         {
@@ -233,11 +201,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Binacle",
+            "species": "Pancham",
             "weight": 5
         },
         {
-            "species": "Rufflet",
+            "species": "Golett",
             "weight": 5
         },
         {
@@ -249,23 +217,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Spearow",
-            "weight": 1
-        },
-        {
-            "species": "Voltorb",
-            "weight": 1
-        },
-        {
-            "species": "Chinchou",
-            "weight": 1
-        },
-        {
-            "species": "Mareep",
-            "weight": 1
-        },
-        {
-            "species": "Shinx",
+            "species": "Diglett",
             "weight": 1
         },
         {
@@ -274,6 +226,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Tynamo",
+            "weight": 1
+        },
+        {
+            "species": "Helioptile",
+            "weight": 1
+        },
+        {
+            "species": "Yamper",
             "weight": 1
         },
         {
@@ -295,7 +255,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Silicobra",
+            "species": "Scorbunny",
             "weight": 10
         },
         {
@@ -303,7 +263,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Clobbopus",
+            "species": "Silicobra",
             "weight": 10
         },
         {
@@ -331,23 +291,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Crabrawler",
-            "weight": 1
-        },
-        {
-            "species": "Charmander",
+            "species": "Litten",
             "weight": 1
         },
         {
             "species": "Vulpix",
-            "weight": 1
-        },
-        {
-            "species": "Cyndaquil",
-            "weight": 1
-        },
-        {
-            "species": "Torchic",
             "weight": 1
         },
         {
@@ -359,15 +307,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Larvesta",
+            "species": "Fennekin",
             "weight": 1
         },
         {
-            "species": "Litleo",
+            "species": "Clobbopus",
             "weight": 1
         },
         {
-            "species": "Fuecoco",
+            "species": "Charcadet",
             "weight": 1
         }
     ],
@@ -421,27 +369,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Nidoran-F",
+            "species": "Nidoran-M",
             "weight": 1
         },
         {
-            "species": "Houndour",
+            "species": "Trubbish",
             "weight": 1
         },
         {
-            "species": "Shieldon",
-            "weight": 1
-        },
-        {
-            "species": "Hippopotas",
-            "weight": 1
-        },
-        {
-            "species": "Venipede",
-            "weight": 1
-        },
-        {
-            "species": "Tyrunt",
+            "species": "Pawniard",
             "weight": 1
         },
         {
@@ -451,7 +387,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "buried-relic": [
         {
+            "species": "Gimmighoul",
+            "weight": 10
+        },
+        {
             "species": "Slowpoke",
+            "weight": 10
+        },
+        {
+            "species": "Poltchageist",
             "weight": 10
         },
         {
@@ -459,7 +403,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Duraludon",
+            "species": "Hatenna",
             "weight": 10
         },
         {
@@ -471,31 +415,23 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Varoom",
+            "species": "Tinkatink",
             "weight": 10
         },
         {
             "species": "Larvitar",
-            "weight": 10
+            "weight": 5
+        },
+        {
+            "species": "Honedge",
+            "weight": 5
         },
         {
             "species": "Inkay",
-            "weight": 10
-        },
-        {
-            "species": "Binacle",
-            "weight": 5
-        },
-        {
-            "species": "Baltoy",
-            "weight": 5
-        },
-        {
-            "species": "Nacli",
             "weight": 1
         },
         {
-            "species": "Geodude",
+            "species": "Baltoy",
             "weight": 1
         },
         {
@@ -503,31 +439,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Drowzee",
-            "weight": 1
-        },
-        {
-            "species": "Girafarig",
-            "weight": 1
-        },
-        {
-            "species": "Ralts",
-            "weight": 1
-        },
-        {
-            "species": "Spoink",
-            "weight": 1
-        },
-        {
-            "species": "Shuppet",
-            "weight": 1
-        },
-        {
             "species": "Duskull",
-            "weight": 1
-        },
-        {
-            "species": "Wynaut",
             "weight": 1
         },
         {
@@ -563,19 +475,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Hatenna",
-            "weight": 1
-        },
-        {
             "species": "Flittle",
             "weight": 1
         },
         {
             "species": "Greavard",
-            "weight": 1
-        },
-        {
-            "species": "Gimmighoul",
             "weight": 1
         }
     ],
@@ -585,11 +489,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Yamper",
+            "species": "Rookidee",
             "weight": 10
         },
         {
-            "species": "Wattrel",
+            "species": "Fidough",
             "weight": 10
         },
         {
@@ -621,47 +525,23 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Tinkatink",
+            "species": "Wattrel",
             "weight": 1
         },
         {
-            "species": "Stufful",
+            "species": "Fomantis",
             "weight": 1
         },
         {
-            "species": "Rattata",
+            "species": "Togepi",
             "weight": 1
         },
         {
-            "species": "Tangela",
+            "species": "Cottonee",
             "weight": 1
         },
         {
-            "species": "Pichu",
-            "weight": 1
-        },
-        {
-            "species": "Cleffa",
-            "weight": 1
-        },
-        {
-            "species": "Snubbull",
-            "weight": 1
-        },
-        {
-            "species": "Shroomish",
-            "weight": 1
-        },
-        {
-            "species": "Bidoof",
-            "weight": 1
-        },
-        {
-            "species": "Mime Jr.",
-            "weight": 1
-        },
-        {
-            "species": "Petilil",
+            "species": "Rufflet",
             "weight": 1
         },
         {
@@ -673,11 +553,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
+            "species": "Swirlix",
+            "weight": 1
+        },
+        {
             "species": "Milcery",
             "weight": 1
         },
         {
-            "species": "Fidough",
+            "species": "Smoliv",
             "weight": 1
         }
     ],
@@ -731,19 +615,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Nidoran-M",
-            "weight": 1
-        },
-        {
-            "species": "Ponyta",
-            "weight": 1
-        },
-        {
-            "species": "Magby",
-            "weight": 1
-        },
-        {
-            "species": "Chimchar",
+            "species": "Grimer",
             "weight": 1
         },
         {
@@ -755,21 +627,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Fennekin",
+            "species": "Impidimp",
             "weight": 1
         },
         {
-            "species": "Scorbunny",
-            "weight": 1
-        },
-        {
-            "species": "Charcadet",
+            "species": "Fuecoco",
             "weight": 1
         }
     ],
     "northwind-field": [
         {
-            "species": "Bunnelby",
+            "species": "Froakie",
             "weight": 10
         },
         {
@@ -781,7 +649,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Arrokuda",
+            "species": "Wooloo",
             "weight": 10
         },
         {
@@ -797,11 +665,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Impidimp",
+            "species": "Chewtle",
             "weight": 10
         },
         {
-            "species": "Gossifleur",
+            "species": "Sobble",
             "weight": 5
         },
         {
@@ -821,7 +689,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Krabby",
+            "species": "Goldeen",
             "weight": 1
         },
         {
@@ -829,125 +697,1270 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Togepi",
+            "species": "Piplup",
             "weight": 1
         },
         {
-            "species": "Stantler",
+            "species": "Oshawott",
             "weight": 1
         },
         {
-            "species": "Azurill",
+            "species": "Tympole",
             "weight": 1
         },
         {
-            "species": "Cherubi",
-            "weight": 1
-        },
-        {
-            "species": "Happiny",
-            "weight": 1
-        },
-        {
-            "species": "Minccino",
-            "weight": 1
-        },
-        {
-            "species": "Skiddo",
-            "weight": 1
-        },
-        {
-            "species": "Swirlix",
-            "weight": 1
-        },
-        {
-            "species": "Tandemaus",
+            "species": "Quaxly",
             "weight": 1
         }
     ],
     "surrounded-sea": [
         {
-            "species": "Carvanha",
-            "weight": 10
+            "species": "Tentacruel",
+            "weight": 8,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Shellos",
-            "weight": 10
+            "species": "Slowbro",
+            "weight": 8,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Wooper",
-            "weight": 10
+            "species": "Shellder",
+            "weight": 2,
+            "level": 1,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Finizen",
-            "weight": 10
+            "species": "Horsea",
+            "weight": 2,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Finneon",
-            "weight": 10
+            "species": "Seadra",
+            "weight": 8,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Mudkip",
-            "weight": 10
+            "species": "Starmie",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Feebas",
-            "weight": 10
+            "species": "Slowking",
+            "weight": 8,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Corphish",
-            "weight": 10
-        },
-        {
-            "species": "Buizel",
-            "weight": 5
-        },
-        {
-            "species": "Clauncher",
-            "weight": 5
-        },
-        {
-            "species": "Tentacool",
-            "weight": 1
-        },
-        {
-            "species": "Piplup",
-            "weight": 1
-        },
-        {
-            "species": "Seel",
-            "weight": 1
-        },
-        {
-            "species": "Goldeen",
-            "weight": 1
+            "species": "Qwilfish",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Remoraid",
-            "weight": 1
+            "weight": 2,
+            "level": 26,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 8,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 15,
+            "level": 44,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Wailmer",
+            "weight": 2,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 17,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 27,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 17,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 27,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 18,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 28,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 18,
+            "level": 46,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 17,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 28,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 18,
+            "level": 45,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 17,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 29,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 18,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 29,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 19,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Wailord",
+            "weight": 2,
+            "level": 46,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 3,
+            "level": 29,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 19,
+            "level": 46,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 3,
+            "level": 29,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 19,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lugia",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 3,
+            "level": 29,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 19,
+            "level": 46,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                19,
+                19
+            ]
+        },
+        {
+            "species": "Shellos",
             "weight": 1
         },
         {
-            "species": "Panpour",
-            "weight": 1
-        },
-        {
-            "species": "Froakie",
-            "weight": 1
-        },
-        {
-            "species": "Wimpod",
-            "weight": 1
-        },
-        {
-            "species": "Chewtle",
+            "species": "Wooper",
             "weight": 1
         },
         {
             "species": "Wiglett",
+            "weight": 1
+        },
+        {
+            "species": "Mudkip",
             "weight": 1
         }
     ],
@@ -961,7 +1974,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Stufful",
+            "species": "Crabrawler",
             "weight": 10
         },
         {
@@ -973,7 +1986,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Clobbopus",
+            "species": "Sandygast",
             "weight": 10
         },
         {
@@ -981,7 +1994,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Sandygast",
+            "species": "Rockruff",
             "weight": 10
         },
         {
@@ -1001,19 +2014,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Diglett",
-            "weight": 1
-        },
-        {
-            "species": "Ledyba",
-            "weight": 1
-        },
-        {
             "species": "Makuhita",
-            "weight": 1
-        },
-        {
-            "species": "Mantyke",
             "weight": 1
         },
         {
@@ -1021,11 +2022,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Pancham",
+            "species": "Cubchoo",
             "weight": 1
         },
         {
-            "species": "Rookidee",
+            "species": "Bergmite",
+            "weight": 1
+        },
+        {
+            "species": "Cetoddle",
             "weight": 1
         }
     ],
@@ -1055,11 +2060,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Applin",
+            "species": "Rookidee",
             "weight": 10
         },
         {
-            "species": "Blipbug",
+            "species": "Wimpod",
             "weight": 10
         },
         {
@@ -1075,55 +2080,39 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Stufful",
+            "species": "Dewpider",
             "weight": 1
         },
         {
-            "species": "Paras",
+            "species": "Azurill",
             "weight": 1
         },
         {
-            "species": "Eevee",
+            "species": "Petilil",
             "weight": 1
         },
         {
-            "species": "Igglybuff",
+            "species": "Larvesta",
             "weight": 1
         },
         {
-            "species": "Pineco",
+            "species": "Phantump",
             "weight": 1
         },
         {
-            "species": "Treecko",
+            "species": "Bounsweet",
             "weight": 1
         },
         {
-            "species": "Skitty",
+            "species": "Blipbug",
             "weight": 1
         },
         {
-            "species": "Kricketot",
+            "species": "Lechonk",
             "weight": 1
         },
         {
-            "species": "Munchlax",
-            "weight": 1
-        },
-        {
-            "species": "Deerling",
-            "weight": 1
-        },
-        {
-            "species": "Pumpkaboo",
-            "weight": 1
-        },
-        {
-            "species": "Grookey",
-            "weight": 1
-        },
-        {
-            "species": "Capsakid",
+            "species": "Rellor",
             "weight": 1
         }
     ],
@@ -1177,31 +2166,19 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Grimer",
-            "weight": 1
-        },
-        {
-            "species": "Poochyena",
-            "weight": 1
-        },
-        {
-            "species": "Stunky",
-            "weight": 1
-        },
-        {
             "species": "Drilbur",
             "weight": 1
         },
         {
-            "species": "Trubbish",
+            "species": "Foongus",
             "weight": 1
         },
         {
-            "species": "Amaura",
+            "species": "Tyrunt",
             "weight": 1
         },
         {
-            "species": "Toedscool",
+            "species": "Varoom",
             "weight": 1
         }
     ],
@@ -1219,7 +2196,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Mudbray",
+            "species": "Mareanie",
             "weight": 10
         },
         {
@@ -1255,31 +2232,23 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Swinub",
-            "weight": 1
-        },
-        {
-            "species": "Smoochum",
-            "weight": 1
-        },
-        {
-            "species": "Spheal",
-            "weight": 1
-        },
-        {
             "species": "Snover",
             "weight": 1
         },
         {
-            "species": "Cubchoo",
+            "species": "Vanillish",
             "weight": 1
         },
         {
-            "species": "Rockruff",
+            "species": "Amaura",
             "weight": 1
         },
         {
-            "species": "Snom",
+            "species": "Glimmet",
+            "weight": 1
+        },
+        {
+            "species": "Frigibax",
             "weight": 1
         }
     ],
@@ -1289,7 +2258,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Tinkatink",
+            "species": "Naclstack",
             "weight": 10
         },
         {
@@ -1309,7 +2278,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Tinkatuff",
+            "species": "Toedscool",
             "weight": 10
         },
         {
@@ -1321,7 +2290,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Skrelp",
+            "species": "Inkay",
             "weight": 5
         },
         {
@@ -1329,41 +2298,25 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Pawniard",
+            "species": "Klang",
             "weight": 1
         },
         {
-            "species": "Magnemite",
+            "species": "Venipede",
             "weight": 1
         },
         {
-            "species": "Nincada",
+            "species": "Klink",
             "weight": 1
         },
         {
-            "species": "Beldum",
-            "weight": 1
-        },
-        {
-            "species": "Bronzor",
-            "weight": 1
-        },
-        {
-            "species": "Ferroseed",
-            "weight": 1
-        },
-        {
-            "species": "Honedge",
-            "weight": 1
-        },
-        {
-            "species": "Glimmet",
+            "species": "Mudbray",
             "weight": 1
         }
     ],
     "pitfall-valley": [
         {
-            "species": "Zweilous",
+            "species": "Deino",
             "weight": 10
         },
         {
@@ -1371,7 +2324,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Frigibax",
+            "species": "Dipplin",
+            "weight": 10
+        },
+        {
+            "species": "Drakloak",
             "weight": 10
         },
         {
@@ -1379,7 +2336,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Fletchling",
+            "species": "Zweilous",
             "weight": 10
         },
         {
@@ -1387,39 +2344,23 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Dartrix",
+            "species": "Rowlet",
             "weight": 10
         },
         {
             "species": "Vibrava",
-            "weight": 10
-        },
-        {
-            "species": "Noibat",
             "weight": 5
         },
         {
-            "species": "Dreepy",
+            "species": "Sliggoo",
             "weight": 5
+        },
+        {
+            "species": "Applin",
+            "weight": 1
         },
         {
             "species": "Shelgon",
-            "weight": 1
-        },
-        {
-            "species": "Gabite",
-            "weight": 1
-        },
-        {
-            "species": "Doduo",
-            "weight": 1
-        },
-        {
-            "species": "Natu",
-            "weight": 1
-        },
-        {
-            "species": "Bagon",
             "weight": 1
         },
         {
@@ -1427,17 +2368,29 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Deino",
+            "species": "Axew",
             "weight": 1
         },
         {
-            "species": "Goomy",
+            "species": "Fletchling",
+            "weight": 1
+        },
+        {
+            "species": "Noibat",
+            "weight": 1
+        },
+        {
+            "species": "Jangmo-o",
             "weight": 1
         }
     ],
     "northern-range": [
         {
             "species": "Taillow",
+            "weight": 10
+        },
+        {
+            "species": "Dipplin",
             "weight": 10
         },
         {
@@ -1453,7 +2406,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Drakloak",
+            "species": "Duraludon",
             "weight": 10
         },
         {
@@ -1461,43 +2414,27 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Rufflet",
+            "species": "Golett",
             "weight": 10
         },
         {
             "species": "Cranidos",
-            "weight": 10
+            "weight": 5
         },
         {
             "species": "Bonsly",
             "weight": 5
         },
         {
-            "species": "Stufful",
-            "weight": 5
+            "species": "Rockruff",
+            "weight": 1
         },
         {
             "species": "Archen",
             "weight": 1
         },
         {
-            "species": "Trapinch",
-            "weight": 1
-        },
-        {
-            "species": "Scyther",
-            "weight": 1
-        },
-        {
-            "species": "Tyrogue",
-            "weight": 1
-        },
-        {
-            "species": "Riolu",
-            "weight": 1
-        },
-        {
-            "species": "Axew",
+            "species": "Ducklett",
             "weight": 1
         },
         {
@@ -1505,7 +2442,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Jangmo-o",
+            "species": "Goomy",
+            "weight": 1
+        },
+        {
+            "species": "Stufful",
+            "weight": 1
+        },
+        {
+            "species": "Dreepy",
             "weight": 1
         }
     ],
@@ -1519,11 +2464,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Mareanie",
+            "species": "Wishiwashi",
             "weight": 10
         },
         {
-            "species": "Popplio",
+            "species": "Clauncher",
             "weight": 10
         },
         {
@@ -1531,7 +2476,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Frogadier",
+            "species": "Froakie",
             "weight": 10
         },
         {
@@ -1547,7 +2492,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Brionne",
+            "species": "Popplio",
             "weight": 5
         },
         {
@@ -1559,7 +2504,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Shellder",
+            "species": "Seel",
             "weight": 1
         },
         {
@@ -1567,27 +2512,23 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Surskit",
+            "species": "Corphish",
             "weight": 1
         },
         {
-            "species": "Oshawott",
+            "species": "Buizel",
             "weight": 1
         },
         {
-            "species": "Tympole",
+            "species": "Panpour",
             "weight": 1
         },
         {
-            "species": "Dewpider",
+            "species": "Arrokuda",
             "weight": 1
         },
         {
-            "species": "Sobble",
-            "weight": 1
-        },
-        {
-            "species": "Quaxly",
+            "species": "Finizen",
             "weight": 1
         }
     ],
@@ -1641,7 +2582,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Quilava",
+            "species": "Whirlipede",
             "weight": 1
         }
     ],
@@ -1743,15 +2684,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Ivysaur",
             "weight": 1
-        },
-        {
-            "species": "Whirlipede",
-            "weight": 1
         }
     ],
     "meteor-cave": [
         {
-            "species": "Bisharp",
+            "species": "Fraxure",
             "weight": 10
         },
         {
@@ -1783,7 +2720,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Tinkatuff",
+            "species": "Naclstack",
             "weight": 5
         },
         {
@@ -1791,273 +2728,3957 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Hakamo-o",
+            "species": "Togedemaru",
             "weight": 1
         },
         {
             "species": "Gabite",
             "weight": 1
+        },
+        {
+            "species": "Hattrem",
+            "weight": 1
         }
     ],
     "foggy-forest": [
         {
+            "species": "Hoothoot",
+            "weight": 16,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 10,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Dunsparce",
+            "weight": 8,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Smeargle",
+            "weight": 12,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Zigzagoon",
+            "weight": 16,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Pachirisu",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Cherubi",
+            "weight": 16,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Noctowl",
+            "weight": 16,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 10,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Stantler",
+            "weight": 16,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Zigzagoon",
+            "weight": 16,
+            "level": 15,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Pachirisu",
+            "weight": 20,
+            "level": 15,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Buneary",
+            "weight": 24,
+            "level": 15,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Pinsir",
+            "weight": 12,
+            "level": 15,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Noctowl",
+            "weight": 12,
+            "level": 14,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 7,
+            "level": 14,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Stantler",
+            "weight": 12,
+            "level": 14,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Zigzagoon",
+            "weight": 12,
+            "level": 15,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Breloom",
+            "weight": 12,
+            "level": 15,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Pachirisu",
+            "weight": 15,
+            "level": 15,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Buneary",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Pinsir",
+            "weight": 12,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Noctowl",
+            "weight": 12,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 7,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Stantler",
+            "weight": 12,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Zigzagoon",
+            "weight": 12,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Breloom",
+            "weight": 12,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Pachirisu",
+            "weight": 15,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Buneary",
+            "weight": 18,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
             "species": "Lombre",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Chatot",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Spewpa",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Lampent",
-            "weight": 10
-        },
-        {
-            "species": "Zweilous",
-            "weight": 10
-        },
-        {
-            "species": "Ursaring",
-            "weight": 10
-        },
-        {
-            "species": "Staravia",
-            "weight": 10
-        },
-        {
-            "species": "Ditto",
-            "weight": 10
-        },
-        {
-            "species": "Audino",
-            "weight": 5
-        },
-        {
-            "species": "Togetic",
-            "weight": 5
-        },
-        {
-            "species": "Loudred",
-            "weight": 1
-        },
-        {
-            "species": "Herdier",
-            "weight": 1
-        },
-        {
-            "species": "Jigglypuff",
-            "weight": 1
-        },
-        {
-            "species": "Vigoroth",
-            "weight": 1
-        },
-        {
-            "species": "Charjabug",
             "weight": 1
         }
     ],
     "quicksand-cave": [
         {
+            "species": "Sandslash",
+            "weight": 32,
+            "level": 23,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Pupitar",
+            "weight": 17,
+            "level": 23,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Nincada",
+            "weight": 17,
+            "level": 23,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Vibrava",
+            "weight": 17,
+            "level": 27,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 17,
+            "level": 24,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 32,
+            "level": 24,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Pupitar",
+            "weight": 17,
+            "level": 24,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Nincada",
+            "weight": 17,
+            "level": 24,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Vibrava",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 29,
+            "level": 24,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Pupitar",
+            "weight": 16,
+            "level": 24,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 24,
+            "level": 24,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Vibrava",
+            "weight": 16,
+            "level": 28,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 16,
+            "level": 25,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 27,
+            "level": 24,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pupitar",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 22,
+            "level": 24,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Vibrava",
+            "weight": 15,
+            "level": 28,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 22,
+            "level": 25,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 32,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pupitar",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 26,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 26,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 32,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 26,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 26,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 27,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 15,
+            "level": 28,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 22,
+            "level": 25,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 15,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 22,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 22,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 12,
+            "level": 29,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ninjask",
+            "weight": 18,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 18,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 12,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 18,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 35,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 19,
+            "level": 29,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ninjask",
+            "weight": 28,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 19,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 35,
+            "level": 27,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 19,
+            "level": 30,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ninjask",
+            "weight": 28,
+            "level": 28,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mesprit",
+            "weight": 50,
+            "level": 52,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Azelf",
+            "weight": 50,
+            "level": 52,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
             "species": "Corsola",
-            "weight": 10
-        },
-        {
-            "species": "Qwilfish",
-            "weight": 10
-        },
-        {
-            "species": "Nidorino",
-            "weight": 10
-        },
-        {
-            "species": "Rhydon",
-            "weight": 10
-        },
-        {
-            "species": "Morpeko",
-            "weight": 10
-        },
-        {
-            "species": "Roselia",
-            "weight": 10
-        },
-        {
-            "species": "Nuzleaf",
-            "weight": 10
-        },
-        {
-            "species": "Bisharp",
-            "weight": 10
-        },
-        {
-            "species": "Golbat",
-            "weight": 5
-        },
-        {
-            "species": "Krokorok",
-            "weight": 5
-        },
-        {
-            "species": "Naclstack",
             "weight": 1
         },
         {
-            "species": "Haunter",
+            "species": "Qwilfish",
+            "weight": 1
+        },
+        {
+            "species": "Nidorino",
+            "weight": 1
+        },
+        {
+            "species": "Rhydon",
             "weight": 1
         }
     ],
     "crystal-crossing": [
         {
+            "species": "Bagon",
+            "weight": 29,
+            "level": 28,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Wormadam-Sandy",
+            "weight": 29,
+            "level": 26,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Floatzel",
+            "weight": 43,
+            "level": 28,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Bagon",
+            "weight": 29,
+            "level": 29,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Wormadam-Sandy",
+            "weight": 29,
+            "level": 27,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Floatzel",
+            "weight": 43,
+            "level": 29,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Bagon",
+            "weight": 20,
+            "level": 29,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Wormadam-Sandy",
+            "weight": 20,
+            "level": 27,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Floatzel",
+            "weight": 30,
+            "level": 29,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 30,
+            "level": 29,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Absol",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Glalie",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Wormadam-Sandy",
+            "weight": 22,
+            "level": 27,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 33,
+            "level": 29,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Absol",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Glalie",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 33,
+            "level": 29,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Froslass",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Absol",
+            "weight": 22,
+            "level": 30,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Glalie",
+            "weight": 22,
+            "level": 30,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 33,
+            "level": 30,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Froslass",
+            "weight": 22,
+            "level": 30,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
             "species": "Kadabra",
-            "weight": 10
-        },
-        {
-            "species": "Pupitar",
-            "weight": 10
-        },
-        {
-            "species": "Morgrem",
-            "weight": 10
-        },
-        {
-            "species": "Naclstack",
-            "weight": 10
-        },
-        {
-            "species": "Tinkatuff",
-            "weight": 10
-        },
-        {
-            "species": "Togetic",
-            "weight": 10
-        },
-        {
-            "species": "Dedenne",
-            "weight": 10
-        },
-        {
-            "species": "Marill",
-            "weight": 10
-        },
-        {
-            "species": "Duosion",
-            "weight": 5
-        },
-        {
-            "species": "Clefairy",
-            "weight": 5
-        },
-        {
-            "species": "Gothorita",
             "weight": 1
         },
         {
-            "species": "Hattrem",
+            "species": "Pupitar",
+            "weight": 1
+        },
+        {
+            "species": "Morgrem",
+            "weight": 1
+        },
+        {
+            "species": "Naclstack",
             "weight": 1
         }
     ],
     "temporal-tower": [
         {
-            "species": "Doublade",
-            "weight": 10
+            "species": "Porygon",
+            "weight": 27,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Shelgon",
-            "weight": 10
+            "species": "Lunatone",
+            "weight": 20,
+            "level": 39,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Togedemaru",
-            "weight": 10
+            "species": "Solrock",
+            "weight": 20,
+            "level": 39,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Hakamo-o",
-            "weight": 10
+            "species": "Bronzor",
+            "weight": 33,
+            "level": 38,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Haunter",
-            "weight": 10
+            "species": "Porygon",
+            "weight": 27,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
         },
         {
-            "species": "Lampent",
-            "weight": 10
+            "species": "Lunatone",
+            "weight": 20,
+            "level": 40,
+            "floors": [
+                6,
+                9
+            ]
         },
         {
-            "species": "Sliggoo",
-            "weight": 10
+            "species": "Solrock",
+            "weight": 20,
+            "level": 40,
+            "floors": [
+                6,
+                9
+            ]
         },
         {
-            "species": "Arctibax",
-            "weight": 10
+            "species": "Bronzor",
+            "weight": 33,
+            "level": 39,
+            "floors": [
+                6,
+                9
+            ]
         },
         {
-            "species": "Gothorita",
-            "weight": 5
+            "species": "Porygon",
+            "weight": 27,
+            "level": 42,
+            "floors": [
+                10,
+                13
+            ]
         },
         {
-            "species": "Pupitar",
-            "weight": 5
+            "species": "Lunatone",
+            "weight": 20,
+            "level": 41,
+            "floors": [
+                10,
+                13
+            ]
         },
         {
-            "species": "Rhydon",
+            "species": "Solrock",
+            "weight": 20,
+            "level": 41,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 33,
+            "level": 40,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 24,
+            "level": 42,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 24,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 29,
+            "level": 44,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon-Z",
+            "weight": 24,
+            "level": 43,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 24,
+            "level": 43,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 24,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 29,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon-Z",
+            "weight": 24,
+            "level": 44,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Metagross",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Attack",
+            "weight": 12,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Defense",
+            "weight": 12,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Speed",
+            "weight": 12,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon-Z",
+            "weight": 12,
+            "level": 44,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 12,
+            "level": 44,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 12,
+            "level": 47,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Metagross",
+            "weight": 12,
+            "level": 47,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Attack",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Defense",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Speed",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon-Z",
+            "weight": 12,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 14,
+            "level": 44,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Metagross",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Attack",
+            "weight": 14,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Defense",
+            "weight": 14,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Deoxys-Speed",
+            "weight": 14,
+            "level": 46,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Porygon-Z",
+            "weight": 14,
+            "level": 45,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Dialga",
+            "weight": 50,
+            "level": 49,
+            "floors": [
+                10,
+                13
+            ]
+        },
+        {
+            "species": "Zubat",
+            "weight": 15,
+            "level": 31,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Magnemite",
+            "weight": 15,
+            "level": 38,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 8,
+            "level": 33,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Drowzee",
+            "weight": 15,
+            "level": 35,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 31,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 9,
+            "level": 33,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 34,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                1,
+                6
+            ]
+        },
+        {
+            "species": "Golbat",
+            "weight": 15,
+            "level": 37,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magnemite",
+            "weight": 15,
+            "level": 38,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 8,
+            "level": 33,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Drowzee",
+            "weight": 15,
+            "level": 35,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 31,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 9,
+            "level": 33,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Golbat",
+            "weight": 15,
+            "level": 37,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 15,
+            "level": 38,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 15,
+            "level": 41,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 8,
+            "level": 33,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 31,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 9,
+            "level": 33,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Golbat",
+            "weight": 15,
+            "level": 38,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 8,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 15,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 32,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 9,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 35,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Golbat",
+            "weight": 13,
+            "level": 38,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 13,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 13,
+            "level": 42,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 7,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 13,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 3,
+            "level": 32,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 13,
+            "level": 41,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 8,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 3,
+            "level": 35,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 13,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 15,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 8,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 15,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 32,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 15,
+            "level": 41,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 9,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 35,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 15,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 13,
+            "level": 39,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 13,
+            "level": 42,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 7,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 13,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 3,
+            "level": 32,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Crobat",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Porygon2",
+            "weight": 13,
+            "level": 41,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 8,
+            "level": 34,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 3,
+            "level": 35,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Bronzong",
+            "weight": 13,
+            "level": 40,
+            "floors": [
+                7,
+                10
+            ]
+        },
+        {
+            "species": "Zweilous",
             "weight": 1
         },
         {
-            "species": "Corsola",
+            "species": "Shelgon",
+            "weight": 1
+        },
+        {
+            "species": "Sliggoo",
+            "weight": 1
+        },
+        {
+            "species": "Dipplin",
             "weight": 1
         }
     ],
     "spacial-rift": [
         {
+            "species": "Charizard",
+            "weight": 14,
+            "level": 49,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Chatot",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 3,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 2,
+            "level": 10,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Chatot",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 3,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 12,
+            "level": 49,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 12,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 12,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 2,
+            "level": 10,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Chatot",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 2,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 12,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 7,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 11,
+            "level": 50,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 6,
+            "level": 50,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 6,
+            "level": 50,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Chatot",
+            "weight": 6,
+            "level": 50,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 2,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 11,
+            "level": 50,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 6,
+            "level": 50,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 6,
+            "level": 50,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 2,
+            "level": 11,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Gallade",
+            "weight": 7,
+            "level": 49,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 17,
+            "level": 51,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 17,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 17,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Latias",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 2,
+            "level": 8,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 17,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 14,
+            "level": 51,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 14,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 14,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 2,
+            "level": 8,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 14,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 51,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 4,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Bronzor",
+            "weight": 2,
+            "level": 8,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 51,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 4,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 51,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 3,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Dusknoir",
+            "weight": 2,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Darkrai",
+            "weight": 2,
+            "level": 53,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Drowzee",
+            "weight": 6,
+            "level": 15,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 6,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 3,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 6,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Spiritomb",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 6,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 6,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Dusknoir",
+            "weight": 2,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Drowzee",
+            "weight": 7,
+            "level": 15,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 3,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Spiritomb",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Dusknoir",
+            "weight": 2,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Drowzee",
+            "weight": 7,
+            "level": 15,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Porygon",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Spiritomb",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 12,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Dusknoir",
+            "weight": 2,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 17,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Porygon",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 9,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 17,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 9,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Latios",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Spiritomb",
+            "weight": 9,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 9,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 17,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 9,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 13,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Porygon",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 13,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lunatone",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 14,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Hypno",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Jolteon",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gligar",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 14,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lunatone",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Chimecho",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 14,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 21,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 11,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 21,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lunatone",
+            "weight": 3,
+            "level": 15,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 11,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 21,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electivire",
+            "weight": 11,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Palkia",
+            "weight": 1,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
             "species": "Gothorita",
-            "weight": 10
-        },
-        {
-            "species": "Dragonair",
-            "weight": 10
-        },
-        {
-            "species": "Doublade",
-            "weight": 10
-        },
-        {
-            "species": "Tinkatuff",
-            "weight": 10
-        },
-        {
-            "species": "Magneton",
-            "weight": 10
-        },
-        {
-            "species": "Drakloak",
-            "weight": 10
-        },
-        {
-            "species": "Togedemaru",
-            "weight": 10
-        },
-        {
-            "species": "Dipplin",
-            "weight": 10
-        },
-        {
-            "species": "Hakamo-o",
-            "weight": 5
-        },
-        {
-            "species": "Lairon",
-            "weight": 5
-        },
-        {
-            "species": "Mawile",
             "weight": 1
         },
         {
-            "species": "Hattrem",
+            "species": "Dragonair",
+            "weight": 1
+        },
+        {
+            "species": "Zweilous",
+            "weight": 1
+        },
+        {
+            "species": "Drakloak",
             "weight": 1
         }
     ],
@@ -2117,205 +6738,6094 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "concealed-ruins": [
         {
+            "species": "Pidgey",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 16,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 4,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 31,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 16,
+            "level": 45,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 4,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 4,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 4,
+            "level": 16,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 16,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 16,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 4,
+            "level": 14,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 31,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 16,
+            "level": 46,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 4,
+            "level": 23,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 4,
+            "level": 16,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 16,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 3,
+            "level": 43,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 23,
+            "level": 43,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 23,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 23,
+            "level": 43,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 3,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 23,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 24,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 23,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 21,
+            "level": 44,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 24,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 21,
+            "level": 44,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 44,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 15,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 44,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 24,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 24,
+            "level": 44,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                12,
+                14
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 25,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 19,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 24,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 19,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 2,
+            "level": 25,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Shuppet",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 21,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 26,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 21,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 26,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 21,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 50,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 27,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 11,
+            "level": 50,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
             "species": "Kirlia",
-            "weight": 10
-        },
-        {
-            "species": "Morpeko",
-            "weight": 10
-        },
-        {
-            "species": "Corsola",
-            "weight": 10
-        },
-        {
-            "species": "Rotom",
-            "weight": 10
-        },
-        {
-            "species": "Unown",
-            "weight": 10
-        },
-        {
-            "species": "Togedemaru",
-            "weight": 10
-        },
-        {
-            "species": "Metang",
-            "weight": 10
-        },
-        {
-            "species": "Kadabra",
-            "weight": 10
-        },
-        {
-            "species": "Krokorok",
-            "weight": 5
-        },
-        {
-            "species": "Naclstack",
-            "weight": 5
-        },
-        {
-            "species": "Mawile",
             "weight": 1
-        },
-        {
-            "species": "Nuzleaf",
-            "weight": 1
-        }
-    ],
-    "world-abyss": [
-        {
-            "species": "Roselia",
-            "weight": 10
-        },
-        {
-            "species": "Golbat",
-            "weight": 10
-        },
-        {
-            "species": "Nidorina",
-            "weight": 10
-        },
-        {
-            "species": "Kakuna",
-            "weight": 10
-        },
-        {
-            "species": "Sableye",
-            "weight": 10
-        },
-        {
-            "species": "Gloom",
-            "weight": 10
-        },
-        {
-            "species": "Vibrava",
-            "weight": 10
-        },
-        {
-            "species": "Boldore",
-            "weight": 10
-        },
-        {
-            "species": "Palpitoad",
-            "weight": 5
-        },
-        {
-            "species": "Pupitar",
-            "weight": 5
         },
         {
             "species": "Morgrem",
             "weight": 1
         },
         {
+            "species": "Corsola",
+            "weight": 1
+        },
+        {
             "species": "Rotom",
+            "weight": 1
+        }
+    ],
+    "world-abyss": [
+        {
+            "species": "Pidgey",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 6,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 4,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 15,
+            "level": 45,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 4,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 4,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 4,
+            "level": 16,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 15,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 6,
+            "level": 44,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 4,
+            "level": 14,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 15,
+            "level": 46,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 4,
+            "level": 23,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 4,
+            "level": 16,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 15,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 3,
+            "level": 43,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Taillow",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 3,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 12,
+            "level": 46,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 12,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 12,
+            "level": 47,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pidgey",
+            "weight": 3,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 11,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 24,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 11,
+            "level": 15,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 3,
+            "level": 24,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 11,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Voltorb",
+            "weight": 11,
+            "level": 16,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Poochyena",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Loudred",
+            "weight": 11,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Delcatty",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 13,
+            "level": 48,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                16,
+                19
+            ]
+        },
+        {
+            "species": "Pidgeotto",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                21,
+                24
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 13,
+            "level": 50,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 13,
+            "level": 47,
+            "floors": [
+                25,
+                27
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 14,
+            "level": 50,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 14,
+            "level": 50,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 14,
+            "level": 47,
+            "floors": [
+                28,
+                29
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 1
+        },
+        {
+            "species": "Golbat",
+            "weight": 1
+        },
+        {
+            "species": "Nidorina",
+            "weight": 1
+        },
+        {
+            "species": "Kakuna",
             "weight": 1
         }
     ],
     "the-nightmare": [
         {
-            "species": "Tinkatuff",
-            "weight": 10
+            "species": "Clefairy",
+            "weight": 11,
+            "level": 42,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Rotom",
-            "weight": 10
+            "species": "Jigglypuff",
+            "weight": 11,
+            "level": 5,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Arctibax",
-            "weight": 10
+            "species": "Meowth",
+            "weight": 2,
+            "level": 5,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Shelgon",
-            "weight": 10
+            "species": "Lickitung",
+            "weight": 2,
+            "level": 48,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Mawile",
-            "weight": 10
+            "species": "Cleffa",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Krokorok",
-            "weight": 10
+            "species": "Espeon",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Morpeko",
-            "weight": 10
+            "species": "Wobbuffet",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Hattrem",
-            "weight": 10
+            "species": "Miltank",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Doublade",
-            "weight": 5
+            "species": "Blissey",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Hakamo-o",
-            "weight": 5
+            "species": "Whismur",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Unown",
+            "species": "Skitty",
+            "weight": 2,
+            "level": 5,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 11,
+            "level": 47,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Spoink",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 11,
+            "level": 48,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Wynaut",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Mime Jr.",
+            "weight": 2,
+            "level": 14,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 2,
+            "level": 47,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Clefairy",
+            "weight": 10,
+            "level": 42,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Jigglypuff",
+            "weight": 10,
+            "level": 5,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Meowth",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Cleffa",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Spoink",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Wynaut",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Mime Jr.",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 47,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Clefairy",
+            "weight": 9,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Jigglypuff",
+            "weight": 9,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Meowth",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 49,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Cleffa",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 9,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Spoink",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Wynaut",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Mime Jr.",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 48,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Clefairy",
+            "weight": 8,
+            "level": 44,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Jigglypuff",
+            "weight": 8,
+            "level": 7,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Meowth",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Cleffa",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Spoink",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Wynaut",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Mime Jr.",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Clefairy",
+            "weight": 8,
+            "level": 44,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Jigglypuff",
+            "weight": 8,
+            "level": 7,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Cleffa",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Wynaut",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Happiny",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Wigglytuff",
+            "weight": 8,
+            "level": 44,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 15,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Spinda",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Happiny",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Wigglytuff",
+            "weight": 8,
+            "level": 44,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 15,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Happiny",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Wigglytuff",
+            "weight": 8,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 16,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 9,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 9,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Happiny",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Wigglytuff",
+            "weight": 8,
+            "level": 45,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Persian",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 1,
+            "level": 51,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Chansey",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Igglybuff",
+            "weight": 8,
+            "level": 16,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Espeon",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Wobbuffet",
+            "weight": 8,
+            "level": 51,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Miltank",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Blissey",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Whismur",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Skitty",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Swalot",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 8,
+            "level": 51,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Happiny",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Croagunk",
+            "weight": 1,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Lickilicky",
+            "weight": 8,
+            "level": 50,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Drakloak",
             "weight": 1
         },
         {
-            "species": "Fraxure",
+            "species": "Rotom",
+            "weight": 1
+        },
+        {
+            "species": "Tinkatuff",
+            "weight": 1
+        },
+        {
+            "species": "Shelgon",
             "weight": 1
         }
     ],
     "miracle-sea": [
         {
-            "species": "Brionne",
-            "weight": 10
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Frogadier",
-            "weight": 10
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Poliwhirl",
-            "weight": 10
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Lombre",
-            "weight": 10
-        },
-        {
-            "species": "Pyukumuku",
-            "weight": 10
-        },
-        {
-            "species": "Wishiwashi",
-            "weight": 10
-        },
-        {
-            "species": "Dewott",
-            "weight": 10
-        },
-        {
-            "species": "Marshtomp",
-            "weight": 10
-        },
-        {
-            "species": "Prinplup",
-            "weight": 5
-        },
-        {
-            "species": "Drizzile",
-            "weight": 5
-        },
-        {
-            "species": "Qwilfish",
-            "weight": 1
-        },
-        {
-            "species": "Sealeo",
-            "weight": 1
+            "species": "Horsea",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
             "species": "Seadra",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 26,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 42,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Shellos",
+            "weight": 1,
+            "level": 2,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 26,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 42,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Shellos",
+            "weight": 1,
+            "level": 2,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Darkrai",
+            "weight": 1,
+            "level": 53,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 26,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 42,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Shellos",
+            "weight": 1,
+            "level": 2,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 27,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 27,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                7,
+                9
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 28,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 28,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 29,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                15,
+                17
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 29,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 30,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 30,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 4,
+            "level": 19,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 26,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 14,
+            "level": 48,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Gyarados",
+            "weight": 100,
+            "level": 46,
+            "floors": [
+                18,
+                18
+            ]
+        },
+        {
+            "species": "Brionne",
+            "weight": 1
+        },
+        {
+            "species": "Frogadier",
+            "weight": 1
+        },
+        {
+            "species": "Poliwhirl",
+            "weight": 1
+        },
+        {
+            "species": "Lombre",
             "weight": 1
         }
     ],
@@ -2365,57 +12875,1978 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Brionne",
+            "species": "Quaxwell",
             "weight": 1
         }
     ],
     "dark-crater": [
         {
-            "species": "Lampent",
-            "weight": 10
-        },
-        {
-            "species": "Braixen",
-            "weight": 10
-        },
-        {
-            "species": "Raboot",
-            "weight": 10
-        },
-        {
-            "species": "Zweilous",
-            "weight": 10
-        },
-        {
-            "species": "Pignite",
-            "weight": 10
-        },
-        {
-            "species": "Combusken",
-            "weight": 10
-        },
-        {
-            "species": "Rotom",
-            "weight": 10
+            "species": "Charmander",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
             "species": "Charmeleon",
-            "weight": 10
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Fletchinder",
-            "weight": 5
+            "species": "Growlithe",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Nuzleaf",
-            "weight": 5
+            "species": "Ponyta",
+            "weight": 5,
+            "level": 17,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Magmar",
+            "species": "Flareon",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Cyndaquil",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 5,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 24,
+            "level": 45,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Chimchar",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 13,
+            "level": 43,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 10,
+            "level": 33,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Charmander",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 11,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 11,
+            "level": 49,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Cyndaquil",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 4,
+            "level": 15,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 21,
+            "level": 45,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 11,
+            "level": 46,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Chimchar",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 11,
+            "level": 43,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 8,
+            "level": 33,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Charmander",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 10,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Cyndaquil",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 4,
+            "level": 15,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 19,
+            "level": 45,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 3,
+            "level": 14,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Chimchar",
+            "weight": 3,
+            "level": 5,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 10,
+            "level": 43,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 8,
+            "level": 33,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Charmander",
+            "weight": 2,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 2,
+            "level": 17,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 3,
+            "level": 18,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 9,
+            "level": 49,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Cyndaquil",
+            "weight": 2,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 3,
+            "level": 16,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 17,
+            "level": 46,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 2,
+            "level": 15,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 9,
+            "level": 47,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Chimchar",
+            "weight": 2,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 7,
+            "level": 34,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Charmander",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 3,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 9,
+            "level": 51,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Cyndaquil",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 3,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 17,
+            "level": 47,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Chimchar",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 7,
+            "level": 35,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 4,
+            "level": 19,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 18,
+            "level": 47,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 4,
+            "level": 19,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 4,
+            "level": 17,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 19,
+            "level": 47,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Growlithe",
+            "weight": 2,
+            "level": 18,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Ponyta",
+            "weight": 3,
+            "level": 19,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 9,
+            "level": 51,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 9,
+            "level": 50,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 9,
+            "level": 51,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 17,
+            "level": 47,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 9,
+            "level": 48,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 10,
+            "level": 50,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Torchic",
+            "weight": 2,
+            "level": 7,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 19,
+            "level": 47,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                14,
+                14
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 10,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 10,
+            "level": 51,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 10,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 19,
+            "level": 48,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charmeleon",
+            "weight": 7,
+            "level": 47,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Quilava",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 14,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Monferno",
+            "weight": 7,
+            "level": 47,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 14,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 14,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Typhlosion",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 14,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 7,
+            "level": 50,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 7,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 14,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 14,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Typhlosion",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Combusken",
+            "weight": 12,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Torkoal",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 12,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Typhlosion",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Blaziken",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Torkoal",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 6,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 12,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 12,
+            "level": 52,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 9,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Blaziken",
+            "weight": 9,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 9,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Torkoal",
+            "weight": 9,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 9,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 18,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 18,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 18,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Typhlosion",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Blaziken",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Torkoal",
+            "weight": 6,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 6,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 12,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 12,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 12,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Charizard",
+            "weight": 7,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arcanine",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rapidash",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Flareon",
+            "weight": 7,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Typhlosion",
+            "weight": 7,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Blaziken",
+            "weight": 7,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Torkoal",
+            "weight": 7,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Infernape",
+            "weight": 7,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 13,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 13,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 13,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Arbok",
+            "weight": 14,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magcargo",
+            "weight": 14,
+            "level": 55,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 14,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 14,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 14,
+            "level": 55,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 14,
+            "level": 54,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Darkrai",
+            "weight": 14,
+            "level": 53,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lampent",
             "weight": 1
         },
         {
-            "species": "Dusclops",
+            "species": "Braixen",
+            "weight": 1
+        },
+        {
+            "species": "Raboot",
+            "weight": 1
+        },
+        {
+            "species": "Zweilous",
             "weight": 1
         }
     ],
@@ -2471,51 +14902,442 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "hidden-land": [
         {
-            "species": "Sliggoo",
-            "weight": 10
+            "species": "Dragonite",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Duosion",
-            "weight": 10
+            "species": "Manectric",
+            "weight": 11,
+            "level": 28,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Delibird",
-            "weight": 10
+            "species": "Tropius",
+            "weight": 11,
+            "level": 35,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Bisharp",
-            "weight": 10
+            "species": "Rampardos",
+            "weight": 16,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Staravia",
-            "weight": 10
+            "species": "Bastiodon",
+            "weight": 16,
+            "level": 35,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Chatot",
-            "weight": 10
+            "species": "Purugly",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Fraxure",
-            "weight": 10
+            "species": "Garchomp",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Pupitar",
-            "weight": 10
+            "species": "Abomasnow",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Dottler",
-            "weight": 5
+            "species": "Magmortar",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Golbat",
-            "weight": 5
+            "species": "Dragonite",
+            "weight": 11,
+            "level": 38,
+            "floors": [
+                6,
+                9
+            ]
         },
         {
-            "species": "Arctibax",
+            "species": "Manectric",
+            "weight": 11,
+            "level": 29,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Rampardos",
+            "weight": 16,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Bastiodon",
+            "weight": 16,
+            "level": 36,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Purugly",
+            "weight": 11,
+            "level": 38,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Garchomp",
+            "weight": 11,
+            "level": 38,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Abomasnow",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Dragonite",
+            "weight": 11,
+            "level": 39,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Manectric",
+            "weight": 11,
+            "level": 30,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Rampardos",
+            "weight": 16,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bastiodon",
+            "weight": 16,
+            "level": 37,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Purugly",
+            "weight": 11,
+            "level": 39,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Garchomp",
+            "weight": 11,
+            "level": 39,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Abomasnow",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 11,
+            "level": 38,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Dragonite",
+            "weight": 11,
+            "level": 40,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Manectric",
+            "weight": 11,
+            "level": 31,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 11,
+            "level": 38,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rampardos",
+            "weight": 16,
+            "level": 43,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Bastiodon",
+            "weight": 16,
+            "level": 38,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Purugly",
+            "weight": 11,
+            "level": 40,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Garchomp",
+            "weight": 11,
+            "level": 40,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Abomasnow",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 11,
+            "level": 39,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Dragonite",
+            "weight": 11,
+            "level": 41,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Manectric",
+            "weight": 11,
+            "level": 32,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tropius",
+            "weight": 11,
+            "level": 39,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rampardos",
+            "weight": 16,
+            "level": 44,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Bastiodon",
+            "weight": 16,
+            "level": 39,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Purugly",
+            "weight": 11,
+            "level": 41,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Garchomp",
+            "weight": 11,
+            "level": 41,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Abomasnow",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Magmortar",
+            "weight": 11,
+            "level": 40,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sableye",
+            "weight": 50,
+            "level": 40,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Dusknoir",
+            "weight": 50,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Doublade",
             "weight": 1
         },
         {
-            "species": "Mawile",
+            "species": "Duosion",
+            "weight": 1
+        },
+        {
+            "species": "Delibird",
+            "weight": 1
+        },
+        {
+            "species": "Fraxure",
             "weight": 1
         }
     ],
@@ -2545,11 +15367,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Lampent",
+            "species": "Klang",
             "weight": 10
         },
         {
-            "species": "Doublade",
+            "species": "Zweilous",
             "weight": 10
         },
         {
@@ -2561,11 +15383,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Zweilous",
+            "species": "Bisharp",
             "weight": 1
         },
         {
-            "species": "Hattrem",
+            "species": "Dottler",
             "weight": 1
         }
     ],
@@ -2615,7 +15437,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Corvisquire",
+            "species": "Hakamo-o",
             "weight": 1
         }
     ],
@@ -2671,59 +15493,127 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "lush-prairie": [
         {
+            "species": "Exeggcute",
+            "weight": 17,
+            "level": 17,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Yanma",
+            "weight": 17,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 7,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 7,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 17,
+            "level": 18,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Skiploom",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Yanma",
+            "weight": 17,
+            "level": 16,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 7,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 7,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
             "species": "Corvisquire",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Staravia",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Kirlia",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Emolga",
-            "weight": 10
-        },
-        {
-            "species": "Illumise",
-            "weight": 10
-        },
-        {
-            "species": "Dolliv",
-            "weight": 10
-        },
-        {
-            "species": "Floragato",
-            "weight": 10
-        },
-        {
-            "species": "Dartrix",
-            "weight": 10
-        },
-        {
-            "species": "Metapod",
-            "weight": 5
-        },
-        {
-            "species": "Ursaring",
-            "weight": 5
-        },
-        {
-            "species": "Grovyle",
-            "weight": 1
-        },
-        {
-            "species": "Loudred",
-            "weight": 1
-        },
-        {
-            "species": "Chansey",
-            "weight": 1
-        },
-        {
-            "species": "Grotle",
             "weight": 1
         },
         {
@@ -2783,63 +15673,802 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "amp-plains": [
         {
-            "species": "Floragato",
-            "weight": 10
+            "species": "Mareep",
+            "weight": 24,
+            "level": 17,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Floette",
-            "weight": 10
+            "species": "Phanpy",
+            "weight": 24,
+            "level": 17,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Roselia",
-            "weight": 10
+            "species": "Elekid",
+            "weight": 24,
+            "level": 14,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Dolliv",
-            "weight": 10
+            "species": "Plusle",
+            "weight": 15,
+            "level": 19,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Dedenne",
-            "weight": 10
+            "species": "Minun",
+            "weight": 15,
+            "level": 19,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Togetic",
-            "weight": 10
+            "species": "Mareep",
+            "weight": 19,
+            "level": 17,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Dipplin",
-            "weight": 10
+            "species": "Phanpy",
+            "weight": 19,
+            "level": 17,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Pachirisu",
-            "weight": 10
+            "species": "Elekid",
+            "weight": 19,
+            "level": 14,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Pawmo",
-            "weight": 5
+            "species": "Plusle",
+            "weight": 12,
+            "level": 19,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Swadloon",
-            "weight": 5
+            "species": "Minun",
+            "weight": 12,
+            "level": 19,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Loudred",
-            "weight": 1
+            "species": "Shinx",
+            "weight": 19,
+            "level": 16,
+            "floors": [
+                4,
+                4
+            ]
         },
         {
-            "species": "Fletchinder",
-            "weight": 1
+            "species": "Mareep",
+            "weight": 16,
+            "level": 17,
+            "floors": [
+                5,
+                5
+            ]
         },
         {
-            "species": "Pikachu",
-            "weight": 1
+            "species": "Girafarig",
+            "weight": 16,
+            "level": 17,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Phanpy",
+            "weight": 16,
+            "level": 17,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Elekid",
+            "weight": 16,
+            "level": 14,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Plusle",
+            "weight": 10,
+            "level": 19,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Minun",
+            "weight": 10,
+            "level": 19,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 16,
+            "level": 16,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Mareep",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Phanpy",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Elekid",
+            "weight": 20,
+            "level": 15,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 20,
+            "level": 17,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Zapdos",
+            "weight": 2,
+            "level": 49,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Mareep",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Phanpy",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Elekid",
+            "weight": 20,
+            "level": 15,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 20,
+            "level": 17,
+            "floors": [
+                7,
+                7
+            ]
         },
         {
             "species": "Flaaffy",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Phanpy",
+            "weight": 20,
+            "level": 18,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Elekid",
+            "weight": 20,
+            "level": 15,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 20,
+            "level": 17,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Pikachu",
+            "weight": 21,
+            "level": 36,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pichu",
+            "weight": 3,
+            "level": 12,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 21,
+            "level": 18,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 21,
+            "level": 18,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 21,
+            "level": 17,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Yanmega",
+            "weight": 15,
+            "level": 19,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pikachu",
+            "weight": 18,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 13,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pichu",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 18,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 18,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 18,
+            "level": 18,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Yanmega",
+            "weight": 13,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pikachu",
+            "weight": 16,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 12,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tauros",
+            "weight": 10,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pichu",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 16,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 16,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Shinx",
+            "weight": 16,
+            "level": 18,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Yanmega",
+            "weight": 12,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pikachu",
+            "weight": 16,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 16,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 12,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tauros",
+            "weight": 10,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pichu",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 16,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Girafarig",
+            "weight": 16,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Yanmega",
+            "weight": 12,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pikachu",
+            "weight": 16,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 16,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 12,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tauros",
+            "weight": 10,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pichu",
+            "weight": 2,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 16,
+            "level": 19,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electrike",
+            "weight": 16,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Yanmega",
+            "weight": 12,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 16,
+            "level": 23,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 12,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tauros",
+            "weight": 10,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flaaffy",
+            "weight": 16,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electrike",
+            "weight": 16,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Luxio",
+            "weight": 16,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Luxray",
+            "weight": 16,
+            "level": 43,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 16,
+            "level": 23,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electabuzz",
+            "weight": 12,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Tauros",
+            "weight": 10,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ampharos",
+            "weight": 16,
+            "level": 20,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electrike",
+            "weight": 16,
+            "level": 21,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Luxio",
+            "weight": 16,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Luxray",
+            "weight": 16,
+            "level": 43,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Electrike",
+            "weight": 50,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Manectric",
+            "weight": 50,
+            "level": 32,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Floragato",
             "weight": 1
         },
         {
-            "species": "Eelektrik",
+            "species": "Floette",
+            "weight": 1
+        },
+        {
+            "species": "Roselia",
+            "weight": 1
+        },
+        {
+            "species": "Dolliv",
             "weight": 1
         }
     ],
@@ -2943,119 +16572,559 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Bayleef",
+            "species": "Vigoroth",
             "weight": 1
         },
         {
-            "species": "Luxio",
+            "species": "Servine",
+            "weight": 1
+        },
+        {
+            "species": "Herdier",
+            "weight": 1
+        },
+        {
+            "species": "Quilladin",
             "weight": 1
         }
     ],
     "northern-desert": [
         {
-            "species": "Vibrava",
-            "weight": 10
+            "species": "Sandshrew",
+            "weight": 25,
+            "level": 20,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Houndoom",
-            "weight": 10
+            "species": "Cubone",
+            "weight": 14,
+            "level": 20,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Morpeko",
-            "weight": 10
+            "species": "Larvitar",
+            "weight": 14,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Aron",
+            "weight": 14,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 7,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Cacnea",
+            "weight": 14,
+            "level": 22,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Baltoy",
+            "weight": 14,
+            "level": 23,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Sandshrew",
+            "weight": 25,
+            "level": 21,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cubone",
+            "weight": 14,
+            "level": 21,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Larvitar",
+            "weight": 14,
+            "level": 23,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Aron",
+            "weight": 14,
+            "level": 23,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 7,
+            "level": 23,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cacnea",
+            "weight": 14,
+            "level": 23,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Baltoy",
+            "weight": 14,
+            "level": 24,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Sandshrew",
+            "weight": 22,
+            "level": 21,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Cubone",
+            "weight": 12,
+            "level": 21,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Larvitar",
+            "weight": 12,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Aron",
+            "weight": 12,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 6,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Cacnea",
+            "weight": 12,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Baltoy",
+            "weight": 12,
+            "level": 24,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Carnivine",
+            "weight": 14,
+            "level": 24,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Sandshrew",
+            "weight": 25,
+            "level": 21,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Rhyhorn",
+            "weight": 13,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Larvitar",
+            "weight": 13,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Aron",
+            "weight": 13,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 7,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Cacnea",
+            "weight": 13,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Carnivine",
+            "weight": 16,
+            "level": 24,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Sandshrew",
+            "weight": 28,
+            "level": 21,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Rhyhorn",
+            "weight": 15,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Lairon",
+            "weight": 15,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 8,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
         },
         {
             "species": "Cacturne",
-            "weight": 10
+            "weight": 15,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
         },
         {
-            "species": "Grimmsnarl",
-            "weight": 10
+            "species": "Carnivine",
+            "weight": 19,
+            "level": 24,
+            "floors": [
+                9,
+                9
+            ]
         },
         {
-            "species": "Whiscash",
-            "weight": 10
+            "species": "Sandshrew",
+            "weight": 28,
+            "level": 22,
+            "floors": [
+                10,
+                14
+            ]
         },
         {
-            "species": "Overqwil",
-            "weight": 10
+            "species": "Rhyhorn",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                10,
+                14
+            ]
         },
         {
-            "species": "Piloswine",
-            "weight": 10
+            "species": "Lairon",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                10,
+                14
+            ]
         },
         {
-            "species": "Sandaconda",
-            "weight": 5
+            "species": "Trapinch",
+            "weight": 8,
+            "level": 24,
+            "floors": [
+                10,
+                14
+            ]
         },
         {
-            "species": "Spiritomb",
-            "weight": 5
+            "species": "Cacturne",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                10,
+                14
+            ]
         },
         {
-            "species": "Obstagoon",
+            "species": "Carnivine",
+            "weight": 19,
+            "level": 25,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Sandshrew",
+            "weight": 28,
+            "level": 23,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Rhyhorn",
+            "weight": 15,
+            "level": 25,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Lairon",
+            "weight": 15,
+            "level": 25,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Trapinch",
+            "weight": 8,
+            "level": 25,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Cacturne",
+            "weight": 15,
+            "level": 25,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Carnivine",
+            "weight": 19,
+            "level": 26,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Vibrava",
             "weight": 1
         },
         {
-            "species": "Omastar",
+            "species": "Houndoom",
             "weight": 1
         },
         {
-            "species": "Swampert",
+            "species": "Stonjourner",
+            "weight": 1
+        },
+        {
+            "species": "Morgrem",
             "weight": 1
         }
     ],
     "vast-ice-mountain": [
         {
+            "species": "Gengar",
+            "weight": 6,
+            "level": 43,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 13,
+            "level": 42,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Smoochum",
+            "weight": 13,
+            "level": 41,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 3,
+            "level": 46,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Dusclops",
+            "weight": 13,
+            "level": 40,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Absol",
+            "weight": 13,
+            "level": 42,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Metagross",
+            "weight": 13,
+            "level": 45,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Magnezone",
+            "weight": 13,
+            "level": 44,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 13,
+            "level": 42,
+            "floors": [
+                1,
+                9
+            ]
+        },
+        {
             "species": "Sudowoodo",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Omastar",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Altaria",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Chatot",
-            "weight": 10
-        },
-        {
-            "species": "Corviknight",
-            "weight": 10
-        },
-        {
-            "species": "Solrock",
-            "weight": 10
-        },
-        {
-            "species": "Sirfetch’d",
-            "weight": 10
-        },
-        {
-            "species": "Pidgeot",
-            "weight": 10
-        },
-        {
-            "species": "Camerupt",
-            "weight": 5
-        },
-        {
-            "species": "Tropius",
-            "weight": 5
-        },
-        {
-            "species": "Seismitoad",
-            "weight": 1
-        },
-        {
-            "species": "Kabutops",
-            "weight": 1
-        },
-        {
-            "species": "Poliwrath",
             "weight": 1
         },
         {
@@ -3063,69 +17132,119 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Vanillish",
+            "species": "Grapploct",
             "weight": 1
         }
     ],
     "craggy-coast": [
         {
-            "species": "Camerupt",
-            "weight": 10
+            "species": "Krabby",
+            "weight": 21,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Tatsugiri",
-            "weight": 10
+            "species": "Dratini",
+            "weight": 11,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Wingull",
+            "weight": 21,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Spheal",
+            "weight": 21,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Gastrodon",
+            "weight": 26,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Krabby",
+            "weight": 21,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Dratini",
+            "weight": 11,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Wingull",
+            "weight": 21,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Sealeo",
+            "weight": 21,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Gastrodon",
+            "weight": 26,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Camerupt",
+            "weight": 1
+        },
+        {
+            "species": "Wugtrio",
+            "weight": 1
         },
         {
             "species": "Gabite",
-            "weight": 10
-        },
-        {
-            "species": "Wishiwashi",
-            "weight": 10
-        },
-        {
-            "species": "Corsola",
-            "weight": 10
-        },
-        {
-            "species": "Mudsdale",
-            "weight": 10
-        },
-        {
-            "species": "Wailord",
-            "weight": 10
-        },
-        {
-            "species": "Wartortle",
-            "weight": 10
-        },
-        {
-            "species": "Piloswine",
-            "weight": 5
-        },
-        {
-            "species": "Naclstack",
-            "weight": 5
-        },
-        {
-            "species": "Azumarill",
             "weight": 1
         },
         {
-            "species": "Luvdisc",
+            "species": "Primarina",
             "weight": 1
         },
         {
-            "species": "Golduck",
-            "weight": 1
-        },
-        {
-            "species": "Kingler",
-            "weight": 1
-        },
-        {
-            "species": "Politoed",
+            "species": "Feraligatr",
             "weight": 1
         },
         {
@@ -3133,87 +17252,2032 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Gorebyss",
-            "weight": 1
-        },
-        {
-            "species": "Lumineon",
-            "weight": 1
-        },
-        {
             "species": "Basculin",
             "weight": 1
         },
         {
-            "species": "Palafin",
+            "species": "Clawitzer",
+            "weight": 1
+        },
+        {
+            "species": "Dondozo",
             "weight": 1
         }
     ],
     "mystifying-forest": [
         {
-            "species": "Cascoon",
-            "weight": 10
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Aerodactyl",
-            "weight": 10
+            "species": "Ivysaur",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Noivern",
-            "weight": 10
+            "species": "Metapod",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
-            "species": "Vileplume",
-            "weight": 10
-        },
-        {
-            "species": "Golbat",
-            "weight": 10
-        },
-        {
-            "species": "Farfetch’d",
-            "weight": 10
-        },
-        {
-            "species": "Staravia",
-            "weight": 10
-        },
-        {
-            "species": "Lilligant",
-            "weight": 10
-        },
-        {
-            "species": "Durant",
-            "weight": 5
-        },
-        {
-            "species": "Kilowattrel",
-            "weight": 5
-        },
-        {
-            "species": "Roselia",
-            "weight": 1
-        },
-        {
-            "species": "Ledian",
-            "weight": 1
+            "species": "Rattata",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                2
+            ]
         },
         {
             "species": "Raticate",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 7,
+            "level": 38,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 7,
+            "level": 11,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 38,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 6,
+            "level": 38,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 6,
+            "level": 11,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 38,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Kricketot",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                3,
+                5
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 6,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 43,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 6,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 21,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 6,
+            "level": 39,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 6,
+            "level": 12,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 6,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 39,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 6,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Kricketot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 6,
+            "level": 41,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 43,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 21,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 7,
+            "level": 39,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 7,
+            "level": 12,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 39,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 22,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Celebi",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 7,
+            "level": 13,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 44,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 22,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 7,
+            "level": 13,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                11,
+                12
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 6,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 44,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 6,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 22,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 6,
+            "level": 40,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 6,
+            "level": 13,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 6,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 40,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 6,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 6,
+            "level": 42,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Darkrai",
+            "weight": 1,
+            "level": 53,
+            "floors": [
+                13,
+                13
+            ]
+        },
+        {
+            "species": "Cascoon",
             "weight": 1
         },
         {
-            "species": "Servine",
+            "species": "Aerodactyl",
+            "weight": 1
+        },
+        {
+            "species": "Trevenant",
+            "weight": 1
+        },
+        {
+            "species": "Vileplume",
             "weight": 1
         }
     ],
     "darknight-relic": [
         {
-            "species": "Orbeetle",
+            "species": "Corviknight",
             "weight": 10
         },
         {
-            "species": "Beheeyem",
+            "species": "Klang",
             "weight": 10
         },
         {
@@ -3225,7 +19289,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Runerigus",
+            "species": "Obstagoon",
             "weight": 10
         },
         {
@@ -3249,15 +19313,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Dhelmise",
+            "species": "Mimikyu",
             "weight": 1
         },
         {
-            "species": "Veluza",
+            "species": "Orthworm",
             "weight": 1
         },
         {
-            "species": "Slowking",
+            "species": "Musharna",
             "weight": 1
         },
         {
@@ -3267,131 +19331,478 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "treeshroud-forest": [
         {
-            "species": "Xatu",
-            "weight": 10
+            "species": "Kadabra",
+            "weight": 28,
+            "level": 35,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Indeedee",
-            "weight": 10
+            "species": "Houndoom",
+            "weight": 28,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Ralts",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Cherrim",
+            "weight": 28,
+            "level": 35,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Kadabra",
+            "weight": 28,
+            "level": 36,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Houndoom",
+            "weight": 28,
+            "level": 31,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Ralts",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Cherrim",
+            "weight": 28,
+            "level": 36,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 23,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Houndoom",
+            "weight": 23,
+            "level": 32,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Kirlia",
+            "weight": 14,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 23,
+            "level": 33,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 30,
+            "level": 37,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Kirlia",
+            "weight": 19,
+            "level": 37,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 30,
+            "level": 33,
+            "floors": [
+                11,
+                14
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 30,
+            "level": 38,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Kirlia",
+            "weight": 19,
+            "level": 38,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 30,
+            "level": 34,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Alakazam",
+            "weight": 30,
+            "level": 39,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Kirlia",
+            "weight": 19,
+            "level": 39,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 30,
+            "level": 35,
+            "floors": [
+                20,
+                20
+            ]
+        },
+        {
+            "species": "Xatu",
+            "weight": 1
+        },
+        {
+            "species": "Appletun",
+            "weight": 1
         },
         {
             "species": "Maractus",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Yanmega",
-            "weight": 10
-        },
-        {
-            "species": "Tropius",
-            "weight": 10
-        },
-        {
-            "species": "Swadloon",
-            "weight": 10
-        },
-        {
-            "species": "Swanna",
-            "weight": 10
-        },
-        {
-            "species": "Breloom",
-            "weight": 10
-        },
-        {
-            "species": "Silcoon",
-            "weight": 5
-        },
-        {
-            "species": "Tsareena",
-            "weight": 5
-        },
-        {
-            "species": "Lilligant",
-            "weight": 1
-        },
-        {
-            "species": "Carnivine",
-            "weight": 1
-        },
-        {
-            "species": "Kangaskhan",
-            "weight": 1
-        },
-        {
-            "species": "Quilladin",
             "weight": 1
         }
     ],
     "dark-wasteland": [
         {
-            "species": "Polteageist",
-            "weight": 10
+            "species": "Gastly",
+            "weight": 9,
+            "level": 31,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Shiftry",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 17,
+            "level": 34,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 9,
+            "level": 32,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Shiftry",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 17,
+            "level": 35,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                4,
+                7
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 11,
+            "level": 32,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 21,
+            "level": 30,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 21,
+            "level": 32,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 21,
+            "level": 35,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 21,
+            "level": 32,
+            "floors": [
+                8,
+                13
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 11,
+            "level": 33,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 21,
+            "level": 31,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 21,
+            "level": 33,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Solrock",
+            "weight": 21,
+            "level": 36,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Drapion",
+            "weight": 21,
+            "level": 33,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Sandaconda",
+            "weight": 1
         },
         {
             "species": "Omastar",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Probopass",
-            "weight": 10
-        },
-        {
-            "species": "Obstagoon",
-            "weight": 10
-        },
-        {
-            "species": "Lampent",
-            "weight": 10
-        },
-        {
-            "species": "Hippowdon",
-            "weight": 10
-        },
-        {
-            "species": "Graveler",
-            "weight": 10
-        },
-        {
-            "species": "Bastiodon",
-            "weight": 10
-        },
-        {
-            "species": "Excadrill",
-            "weight": 5
-        },
-        {
-            "species": "Whiscash",
-            "weight": 5
-        },
-        {
-            "species": "Glimmora",
             "weight": 1
         },
         {
-            "species": "Absol",
-            "weight": 1
-        },
-        {
-            "species": "Lunatone",
-            "weight": 1
-        },
-        {
-            "species": "Basculegion",
+            "species": "Grimmsnarl",
             "weight": 1
         }
     ],
     "southern-cavern": [
         {
+            "species": "Clodsire",
+            "weight": 10
+        },
+        {
             "species": "Gastrodon",
             "weight": 10
         },
         {
-            "species": "Pangoro",
+            "species": "Diggersby",
             "weight": 10
         },
         {
-            "species": "Aurorus",
+            "species": "Tyrantrum",
             "weight": 10
         },
         {
@@ -3412,7 +19823,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Drapion",
-            "weight": 10
+            "weight": 5
         },
         {
             "species": "Camerupt",
@@ -3420,76 +19831,356 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Cradily",
-            "weight": 5
+            "weight": 1
         },
         {
             "species": "Crobat",
             "weight": 1
         },
         {
-            "species": "Marshtomp",
-            "weight": 1
-        },
-        {
-            "species": "Garbodor",
+            "species": "Incineroar",
             "weight": 1
         }
     ],
     "crystal-cave": [
         {
-            "species": "Seviper",
-            "weight": 10
+            "species": "Graveler",
+            "weight": 29,
+            "level": 24,
+            "floors": [
+                1,
+                3
+            ]
         },
         {
-            "species": "Glimmora",
-            "weight": 10
+            "species": "Seviper",
+            "weight": 29,
+            "level": 24,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 29,
+            "level": 22,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Graveler",
+            "weight": 25,
+            "level": 24,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 25,
+            "level": 24,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 25,
+            "level": 22,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Riolu",
+            "weight": 13,
+            "level": 26,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Graveler",
+            "weight": 20,
+            "level": 24,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 20,
+            "level": 24,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 20,
+            "level": 22,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Cranidos",
+            "weight": 20,
+            "level": 25,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Riolu",
+            "weight": 10,
+            "level": 26,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Graveler",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Donphan",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 17,
+            "level": 23,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cranidos",
+            "weight": 17,
+            "level": 26,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Riolu",
+            "weight": 8,
+            "level": 27,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Donphan",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 17,
+            "level": 25,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 17,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Cranidos",
+            "weight": 17,
+            "level": 26,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Shieldon",
+            "weight": 17,
+            "level": 26,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Riolu",
+            "weight": 8,
+            "level": 27,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Golem",
+            "weight": 20,
+            "level": 27,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Donphan",
+            "weight": 20,
+            "level": 25,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Cranidos",
+            "weight": 20,
+            "level": 26,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Shieldon",
+            "weight": 20,
+            "level": 26,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Riolu",
+            "weight": 10,
+            "level": 27,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Golem",
+            "weight": 22,
+            "level": 27,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Donphan",
+            "weight": 22,
+            "level": 25,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Cranidos",
+            "weight": 22,
+            "level": 26,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Shieldon",
+            "weight": 22,
+            "level": 26,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Golem",
+            "weight": 29,
+            "level": 28,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Donphan",
+            "weight": 29,
+            "level": 26,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Shieldon",
+            "weight": 29,
+            "level": 27,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Tinkatuff",
+            "weight": 1
         },
         {
             "species": "Greninja",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Ariados",
-            "weight": 10
-        },
-        {
-            "species": "Dottler",
-            "weight": 10
-        },
-        {
-            "species": "Armarouge",
-            "weight": 10
-        },
-        {
-            "species": "Relicanth",
-            "weight": 10
-        },
-        {
-            "species": "Malamar",
-            "weight": 10
-        },
-        {
-            "species": "Mr. Mime",
-            "weight": 5
-        },
-        {
-            "species": "Venomoth",
-            "weight": 5
-        },
-        {
-            "species": "Obstagoon",
             "weight": 1
         },
         {
-            "species": "Alakazam",
-            "weight": 1
-        },
-        {
-            "species": "Granbull",
-            "weight": 1
-        },
-        {
-            "species": "Aromatisse",
+            "species": "Mimikyu",
             "weight": 1
         }
     ],
@@ -3499,19 +20190,19 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Veluza",
+            "species": "Orthworm",
             "weight": 10
         },
         {
-            "species": "Durant",
+            "species": "Bisharp",
             "weight": 10
         },
         {
-            "species": "Tyrantrum",
+            "species": "Malamar",
             "weight": 10
         },
         {
-            "species": "Glimmora",
+            "species": "Tinkaton",
             "weight": 10
         },
         {
@@ -3519,31 +20210,31 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Drednaw",
+            "species": "Sinistcha",
+            "weight": 10
+        },
+        {
+            "species": "Orbeetle",
             "weight": 10
         },
         {
             "species": "Magcargo",
-            "weight": 10
+            "weight": 5
         },
         {
-            "species": "Incineroar",
+            "species": "Gourgeist",
             "weight": 5
         },
         {
             "species": "Espeon",
-            "weight": 5
-        },
-        {
-            "species": "Barbaracle",
             "weight": 1
         },
         {
-            "species": "Golurk",
+            "species": "Aegislash",
             "weight": 1
         },
         {
-            "species": "Medicham",
+            "species": "Beheeyem",
             "weight": 1
         },
         {
@@ -3553,67 +20244,370 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "steam-cave": [
         {
-            "species": "Roserade",
-            "weight": 10
+            "species": "Farfetch’d",
+            "weight": 6,
+            "level": 16,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Lycanroc",
-            "weight": 10
+            "species": "Yanma",
+            "weight": 10,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Snubbull",
+            "weight": 15,
+            "level": 16,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 15,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Magby",
+            "weight": 15,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 15,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Kricketune",
+            "weight": 23,
+            "level": 16,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Farfetch’d",
+            "weight": 6,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Yanma",
+            "weight": 10,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Snubbull",
+            "weight": 15,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Slugma",
+            "weight": 15,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Magby",
+            "weight": 15,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Numel",
+            "weight": 15,
+            "level": 14,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Kricketune",
+            "weight": 23,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Farfetch’d",
+            "weight": 6,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Yanma",
+            "weight": 10,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Granbull",
+            "weight": 17,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shuckle",
+            "weight": 8,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Volbeat",
+            "weight": 17,
+            "level": 16,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Illumise",
+            "weight": 17,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Kricketune",
+            "weight": 25,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Magmar",
+            "weight": 17,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Granbull",
+            "weight": 17,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shuckle",
+            "weight": 8,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Volbeat",
+            "weight": 17,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Illumise",
+            "weight": 17,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Kricketune",
+            "weight": 25,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Magmar",
+            "weight": 22,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Granbull",
+            "weight": 22,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shuckle",
+            "weight": 11,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Volbeat",
+            "weight": 22,
+            "level": 17,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Illumise",
+            "weight": 22,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Magmar",
+            "weight": 22,
+            "level": 19,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Granbull",
+            "weight": 22,
+            "level": 19,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shuckle",
+            "weight": 11,
+            "level": 19,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Volbeat",
+            "weight": 22,
+            "level": 18,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Illumise",
+            "weight": 22,
+            "level": 19,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Groudon",
+            "weight": 50,
+            "level": 51,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Uxie",
+            "weight": 50,
+            "level": 51,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 1
+        },
+        {
+            "species": "Oricorio",
+            "weight": 1
         },
         {
             "species": "Golurk",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Stunfisk",
-            "weight": 10
-        },
-        {
-            "species": "Beedrill",
-            "weight": 10
-        },
-        {
-            "species": "Piloswine",
-            "weight": 10
-        },
-        {
-            "species": "Malamar",
-            "weight": 10
-        },
-        {
-            "species": "Whiscash",
-            "weight": 10
-        },
-        {
-            "species": "Revavroom",
-            "weight": 5
-        },
-        {
-            "species": "Gliscor",
-            "weight": 5
-        },
-        {
-            "species": "Rhyperior",
-            "weight": 1
-        },
-        {
-            "species": "Liepard",
-            "weight": 1
-        },
-        {
-            "species": "Ninetales",
-            "weight": 1
-        },
-        {
-            "species": "Flareon",
-            "weight": 1
-        },
-        {
-            "species": "Torkoal",
-            "weight": 1
-        },
-        {
-            "species": "Darmanitan",
             "weight": 1
         }
     ],
@@ -3627,7 +20621,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Pincurchin",
+            "species": "Toxtricity",
+            "weight": 10
+        },
+        {
+            "species": "Kilowattrel",
             "weight": 10
         },
         {
@@ -3639,7 +20637,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Bellibolt",
+            "species": "Pawmot",
             "weight": 10
         },
         {
@@ -3648,7 +20646,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Ampharos",
-            "weight": 10
+            "weight": 5
         },
         {
             "species": "Rotom",
@@ -3656,14 +20654,10 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Togedemaru",
-            "weight": 5
-        },
-        {
-            "species": "Electabuzz",
             "weight": 1
         },
         {
-            "species": "Magnezone",
+            "species": "Electabuzz",
             "weight": 1
         },
         {
@@ -3671,7 +20665,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Electivire",
+            "species": "Eelektrik",
+            "weight": 1
+        },
+        {
+            "species": "Charjabug",
             "weight": 1
         }
     ],
@@ -3689,7 +20687,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Pyroar",
+            "species": "Talonflame",
             "weight": 10
         },
         {
@@ -3701,7 +20699,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Furfrou",
+            "species": "Pyroar",
             "weight": 10
         },
         {
@@ -3709,27 +20707,27 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
+            "species": "Farigiraf",
+            "weight": 5
+        },
+        {
             "species": "Xatu",
             "weight": 5
         },
         {
             "species": "Exeggutor",
-            "weight": 5
-        },
-        {
-            "species": "Tinkaton",
             "weight": 1
         },
         {
-            "species": "Crobat",
+            "species": "Spidops",
             "weight": 1
         },
         {
-            "species": "Pinsir",
+            "species": "Braviary",
             "weight": 1
         },
         {
-            "species": "Gogoat",
+            "species": "Dubwool",
             "weight": 1
         }
     ],
@@ -3739,7 +20737,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Cyclizar",
+            "species": "Meowscarada",
+            "weight": 10
+        },
+        {
+            "species": "Hydrapple",
             "weight": 10
         },
         {
@@ -3747,7 +20749,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Spidops",
+            "species": "Frosmoth",
             "weight": 10
         },
         {
@@ -3759,12 +20761,12 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Araquanid",
+            "species": "Vikavolt",
             "weight": 10
         },
         {
-            "species": "Gourgeist",
-            "weight": 10
+            "species": "Heliolisk",
+            "weight": 5
         },
         {
             "species": "Dustox",
@@ -3772,22 +20774,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Armaldo",
-            "weight": 5
-        },
-        {
-            "species": "Wyrdeer",
             "weight": 1
         },
         {
-            "species": "Torterra",
+            "species": "Appletun",
             "weight": 1
         },
         {
-            "species": "Furret",
+            "species": "Araquanid",
             "weight": 1
         },
         {
-            "species": "Toucannon",
+            "species": "Oinkologne",
             "weight": 1
         }
     ],
@@ -3805,7 +20803,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Cramorant",
+            "species": "Inteleon",
             "weight": 10
         },
         {
@@ -3829,35 +20827,27 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Veluza",
+            "species": "Wugtrio",
             "weight": 5
         },
         {
-            "species": "Clawitzer",
+            "species": "Barbaracle",
             "weight": 1
         },
         {
-            "species": "Inteleon",
+            "species": "Pyukumuku",
             "weight": 1
         },
         {
-            "species": "Dewgong",
+            "species": "Golduck",
             "weight": 1
         },
         {
-            "species": "Feraligatr",
+            "species": "Kingler",
             "weight": 1
         },
         {
-            "species": "Octillery",
-            "weight": 1
-        },
-        {
-            "species": "Huntail",
-            "weight": 1
-        },
-        {
-            "species": "Floatzel",
+            "species": "Politoed",
             "weight": 1
         },
         {
@@ -3865,13 +20855,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Wugtrio",
+            "species": "Alomomola",
+            "weight": 1
+        },
+        {
+            "species": "Palafin",
             "weight": 1
         }
     ],
     "sky-peak-7th-pass": [
         {
-            "species": "Talonflame",
+            "species": "Chesnaught",
             "weight": 10
         },
         {
@@ -3879,7 +20873,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Vivillon",
+            "species": "Diggersby",
             "weight": 10
         },
         {
@@ -3887,7 +20881,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Aurorus",
+            "species": "Dragalge",
             "weight": 10
         },
         {
@@ -3895,11 +20889,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Oricorio",
+            "species": "Toucannon",
             "weight": 10
         },
         {
-            "species": "Noivern",
+            "species": "Hawlucha",
             "weight": 10
         },
         {
@@ -3915,77 +20909,108 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Palossand",
+            "species": "Bewear",
             "weight": 1
         },
         {
-            "species": "Machamp",
+            "species": "Poliwrath",
             "weight": 1
         },
         {
             "species": "Conkeldurr",
             "weight": 1
-        },
-        {
-            "species": "Dracovish",
-            "weight": 1
         }
     ],
     "spacial-cliffs": [
         {
-            "species": "Gothitelle",
-            "weight": 10
+            "species": "Haunter",
+            "weight": 10,
+            "level": 34,
+            "floors": [
+                1,
+                10
+            ]
         },
         {
-            "species": "Hydrapple",
-            "weight": 10
+            "species": "Koffing",
+            "weight": 20,
+            "level": 32,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 20,
+            "level": 34,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Banette",
+            "weight": 20,
+            "level": 34,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Beldum",
+            "weight": 20,
+            "level": 37,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 5,
+            "level": 35,
+            "floors": [
+                1,
+                10
+            ]
+        },
+        {
+            "species": "Gothitelle",
+            "weight": 1
+        },
+        {
+            "species": "Tatsugiri",
+            "weight": 1
         },
         {
             "species": "Flygon",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Bastiodon",
-            "weight": 10
-        },
-        {
-            "species": "Empoleon",
-            "weight": 10
-        },
-        {
-            "species": "Flapple",
-            "weight": 10
-        },
-        {
-            "species": "Aegislash",
-            "weight": 10
-        },
-        {
-            "species": "Unown",
-            "weight": 10
-        },
-        {
-            "species": "Starmie",
-            "weight": 5
-        },
-        {
-            "species": "Claydol",
-            "weight": 5
-        },
-        {
-            "species": "Gardevoir",
             "weight": 1
         },
         {
-            "species": "Dracozolt",
+            "species": "Lucario",
             "weight": 1
         },
         {
-            "species": "Kingdra",
+            "species": "Haxorus",
             "weight": 1
         },
         {
-            "species": "Druddigon",
+            "species": "Turtonator",
             "weight": 1
         }
     ],
@@ -4003,19 +21028,19 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Mandibuzz",
+            "species": "Golurk",
             "weight": 10
         },
         {
-            "species": "Turtonator",
+            "species": "Salazzle",
             "weight": 10
         },
         {
-            "species": "Grimmsnarl",
+            "species": "Sandaconda",
             "weight": 10
         },
         {
-            "species": "Beheeyem",
+            "species": "Klinklang",
             "weight": 10
         },
         {
@@ -4039,21 +21064,25 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Grumpig",
+            "species": "Druddigon",
             "weight": 1
         },
         {
-            "species": "Drampa",
+            "species": "Dracozolt",
             "weight": 1
         }
     ],
     "moonlit-courtyard": [
         {
-            "species": "Ceruledge",
+            "species": "Sinistcha",
             "weight": 10
         },
         {
-            "species": "Copperajah",
+            "species": "Garganacl",
+            "weight": 10
+        },
+        {
+            "species": "Stonjourner",
             "weight": 10
         },
         {
@@ -4061,11 +21090,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Farigiraf",
+            "species": "Tatsugiri",
             "weight": 10
         },
         {
-            "species": "Skeledirge",
+            "species": "Kleavor",
             "weight": 10
         },
         {
@@ -4073,12 +21102,12 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Orthworm",
+            "species": "Revavroom",
             "weight": 10
         },
         {
-            "species": "Gourgeist",
-            "weight": 10
+            "species": "Trevenant",
+            "weight": 5
         },
         {
             "species": "Gigalith",
@@ -4086,22 +21115,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Solrock",
-            "weight": 5
-        },
-        {
-            "species": "Minior",
             "weight": 1
         },
         {
-            "species": "Hydrapple",
+            "species": "Palossand",
             "weight": 1
         },
         {
-            "species": "Chimecho",
+            "species": "Chandelure",
             "weight": 1
         },
         {
-            "species": "Appletun",
+            "species": "Skeledirge",
             "weight": 1
         }
     ],
@@ -4119,7 +21144,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Revavroom",
+            "species": "Spidops",
             "weight": 10
         },
         {
@@ -4135,7 +21160,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Vivillon",
+            "species": "Durant",
             "weight": 10
         },
         {
@@ -4155,123 +21180,2986 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Ribombee",
+            "species": "Golisopod",
             "weight": 1
         }
     ],
     "southern-jungle": [
         {
+            "species": "Dodrio",
+            "weight": 14,
+            "level": 20,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 29,
+            "level": 33,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 29,
+            "level": 23,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 29,
+            "level": 24,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 8,
+            "level": 20,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Muk",
+            "weight": 15,
+            "level": 30,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 15,
+            "level": 30,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 15,
+            "level": 23,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 15,
+            "level": 24,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 7,
+            "level": 20,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Muk",
+            "weight": 13,
+            "level": 30,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 13,
+            "level": 33,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 13,
+            "level": 30,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 13,
+            "level": 23,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 13,
+            "level": 24,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 13,
+            "level": 24,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 13,
+            "level": 26,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 6,
+            "level": 20,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Muk",
+            "weight": 12,
+            "level": 30,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 12,
+            "level": 33,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 12,
+            "level": 30,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 12,
+            "level": 23,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Seviper",
+            "weight": 12,
+            "level": 24,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 12,
+            "level": 24,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 12,
+            "level": 28,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 12,
+            "level": 26,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Dodrio",
+            "weight": 7,
+            "level": 21,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 14,
+            "level": 34,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 14,
+            "level": 31,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 14,
+            "level": 24,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 14,
+            "level": 25,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 7,
+            "level": 36,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 14,
+            "level": 29,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Hippopotas",
+            "weight": 14,
+            "level": 27,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 22,
+            "level": 34,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 22,
+            "level": 23,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 22,
+            "level": 25,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 22,
+            "level": 29,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 18,
+            "level": 34,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 18,
+            "level": 23,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 18,
+            "level": 25,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 9,
+            "level": 36,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Cherrim",
+            "weight": 9,
+            "level": 36,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 18,
+            "level": 29,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 22,
+            "level": 34,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 22,
+            "level": 23,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 22,
+            "level": 25,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Cherrim",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 22,
+            "level": 35,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Murkrow",
+            "weight": 22,
+            "level": 24,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 22,
+            "level": 26,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Vespiquen",
+            "weight": 11,
+            "level": 36,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Cherrim",
+            "weight": 11,
+            "level": 37,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
             "species": "Volbeat",
-            "weight": 10
-        },
-        {
-            "species": "Annihilape",
-            "weight": 10
-        },
-        {
-            "species": "Scolipede",
-            "weight": 10
-        },
-        {
-            "species": "Heracross",
-            "weight": 10
-        },
-        {
-            "species": "Meowscarada",
-            "weight": 10
-        },
-        {
-            "species": "Shiftry",
-            "weight": 10
-        },
-        {
-            "species": "Cacturne",
-            "weight": 10
-        },
-        {
-            "species": "Sneasler",
-            "weight": 10
-        },
-        {
-            "species": "Hariyama",
-            "weight": 5
-        },
-        {
-            "species": "Toxicroak",
-            "weight": 5
-        },
-        {
-            "species": "Yanmega",
             "weight": 1
         },
         {
-            "species": "Leafeon",
+            "species": "Arboliva",
             "weight": 1
         },
         {
-            "species": "Hitmonchan",
+            "species": "Revavroom",
             "weight": 1
         },
         {
-            "species": "Mienshao",
+            "species": "Leavanny",
             "weight": 1
         }
     ],
     "mystery-jungle": [
         {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
             "species": "Victreebel",
-            "weight": 10
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Butterfree",
-            "weight": 10
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Araquanid",
-            "weight": 10
+            "species": "Koffing",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Dragalge",
-            "weight": 10
+            "species": "Scyther",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Kricketune",
-            "weight": 10
+            "species": "Eevee",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Pawmot",
-            "weight": 10
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Simisage",
-            "weight": 10
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Vikavolt",
-            "weight": 10
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 38,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Crabominable",
-            "weight": 5
+            "species": "Meganium",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Volbeat",
-            "weight": 5
+            "species": "Aipom",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Breloom",
-            "weight": 1
-        },
-        {
-            "species": "Vespiquen",
-            "weight": 1
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Sunflora",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 38,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 38,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 5,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Victreebel",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 21,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 39,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Meganium",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Sunflora",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 12,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 39,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 39,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Victreebel",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 22,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Meganium",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Sunflora",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 13,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 40,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 7,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Victreebel",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 23,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Meganium",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 21,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Sunflora",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 49,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 14,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 41,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 8,
+            "floors": [
+                15,
+                19
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Victreebel",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 24,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Meganium",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 22,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Sunflora",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 50,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 15,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 46,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 42,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 44,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                20,
+                24
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Venusaur",
+            "weight": 4,
+            "level": 48,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Vileplume",
+            "weight": 2,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Victreebel",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 25,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Snorlax",
+            "weight": 2,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Meganium",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 19,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Sunkern",
+            "weight": 1,
+            "level": 23,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Sunflora",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Treecko",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Grovyle",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Sceptile",
+            "weight": 4,
+            "level": 51,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 20,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Silcoon",
+            "weight": 2,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 2,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 4,
+            "level": 16,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Roserade",
+            "weight": 4,
+            "level": 47,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Lopunny",
+            "weight": 4,
+            "level": 43,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 18,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 4,
+            "level": 45,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                25,
+                29
+            ]
+        },
+        {
+            "species": "Butterfree",
             "weight": 1
         },
         {
-            "species": "Bewear",
+            "species": "Crabominable",
+            "weight": 1
+        },
+        {
+            "species": "Gogoat",
+            "weight": 1
+        },
+        {
+            "species": "Kricketune",
             "weight": 1
         }
     ],
@@ -4293,11 +24181,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Lycanroc",
+            "species": "Vikavolt",
             "weight": 10
         },
         {
-            "species": "Pawmot",
+            "species": "Overqwil",
             "weight": 10
         },
         {
@@ -4309,7 +24197,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Pangoro",
+            "species": "Diggersby",
             "weight": 5
         },
         {
@@ -4317,7 +24205,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Lokix",
+            "species": "Sneasler",
             "weight": 1
         },
         {
@@ -4325,21 +24213,25 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Electrode",
+            "species": "Dedenne",
             "weight": 1
         },
         {
-            "species": "Arctozolt",
+            "species": "Boltund",
+            "weight": 1
+        },
+        {
+            "species": "Pincurchin",
             "weight": 1
         }
     ],
     "hidden-highland": [
         {
-            "species": "Dracozolt",
+            "species": "Grimmsnarl",
             "weight": 10
         },
         {
-            "species": "Mimikyu",
+            "species": "Komala",
             "weight": 10
         },
         {
@@ -4347,7 +24239,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Comfey",
+            "species": "Tsareena",
             "weight": 10
         },
         {
@@ -4363,8 +24255,12 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Farigiraf",
+            "species": "Arboliva",
             "weight": 10
+        },
+        {
+            "species": "Sinistcha",
+            "weight": 5
         },
         {
             "species": "Whimsicott",
@@ -4372,22 +24268,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         },
         {
             "species": "Ditto",
-            "weight": 5
+            "weight": 1
         },
         {
             "species": "Mr. Mime",
             "weight": 1
         },
         {
-            "species": "Hydrapple",
+            "species": "Aromatisse",
             "weight": 1
         },
         {
-            "species": "Noctowl",
-            "weight": 1
-        },
-        {
-            "species": "Slurpuff",
+            "species": "Alcremie",
             "weight": 1
         }
     ],
@@ -4413,15 +24305,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Lurantis",
+            "species": "Ribombee",
             "weight": 10
         },
         {
-            "species": "Lokix",
+            "species": "Indeedee",
             "weight": 10
         },
         {
-            "species": "Oricorio",
+            "species": "Toucannon",
             "weight": 10
         },
         {
@@ -4437,21 +24329,21 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Kricketune",
+            "species": "Sinistcha",
             "weight": 1
         },
         {
-            "species": "Sceptile",
+            "species": "Noivern",
             "weight": 1
         },
         {
-            "species": "Scovillain",
+            "species": "Maushold",
             "weight": 1
         }
     ],
     "murky-cave": [
         {
-            "species": "Toxtricity",
+            "species": "Thievul",
             "weight": 10
         },
         {
@@ -4495,69 +24387,389 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Obstagoon",
+            "species": "Toxtricity",
             "weight": 1
         },
         {
-            "species": "Golisopod",
+            "species": "Mudsdale",
             "weight": 1
         }
     ],
     "dark-hill": [
         {
-            "species": "Drifblim",
-            "weight": 10
+            "species": "Gastly",
+            "weight": 24,
+            "level": 30,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Mimikyu",
-            "weight": 10
+            "species": "Misdreavus",
+            "weight": 18,
+            "level": 30,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Drapion",
-            "weight": 10
+            "species": "Banette",
+            "weight": 24,
+            "level": 30,
+            "floors": [
+                1,
+                4
+            ]
         },
         {
-            "species": "Cursola",
-            "weight": 10
+            "species": "Gliscor",
+            "weight": 35,
+            "level": 28,
+            "floors": [
+                1,
+                4
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 13,
+            "level": 30,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 26,
+            "level": 30,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Banette",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 26,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Gastly",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 13,
+            "level": 31,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 26,
+            "level": 31,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Banette",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 26,
+            "level": 29,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 13,
+            "level": 31,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 26,
+            "level": 31,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Banette",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 26,
+            "level": 29,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 16,
+            "level": 31,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Misdreavus",
+            "weight": 12,
+            "level": 31,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 24,
+            "level": 31,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Dusclops",
+            "weight": 24,
+            "level": 31,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 24,
+            "level": 29,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 18,
+            "level": 31,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 27,
+            "level": 31,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Dusclops",
+            "weight": 27,
+            "level": 31,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 27,
+            "level": 29,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 18,
+            "level": 32,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 27,
+            "level": 32,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Dusclops",
+            "weight": 27,
+            "level": 32,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 27,
+            "level": 30,
+            "floors": [
+                10,
+                11
+            ]
         },
         {
             "species": "Gengar",
-            "weight": 10
+            "weight": 14,
+            "level": 32,
+            "floors": [
+                12,
+                14
+            ]
         },
         {
-            "species": "Annihilape",
-            "weight": 10
+            "species": "Claydol",
+            "weight": 29,
+            "level": 32,
+            "floors": [
+                12,
+                14
+            ]
         },
         {
-            "species": "Pangoro",
-            "weight": 10
+            "species": "Dusclops",
+            "weight": 29,
+            "level": 32,
+            "floors": [
+                12,
+                14
+            ]
         },
         {
-            "species": "Houndoom",
-            "weight": 10
+            "species": "Gliscor",
+            "weight": 29,
+            "level": 30,
+            "floors": [
+                12,
+                14
+            ]
         },
         {
-            "species": "Meowscarada",
-            "weight": 5
+            "species": "Gengar",
+            "weight": 14,
+            "level": 33,
+            "floors": [
+                15,
+                15
+            ]
         },
         {
-            "species": "Incineroar",
-            "weight": 5
+            "species": "Claydol",
+            "weight": 29,
+            "level": 33,
+            "floors": [
+                15,
+                15
+            ]
         },
         {
-            "species": "Runerigus",
+            "species": "Dusclops",
+            "weight": 29,
+            "level": 33,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Gliscor",
+            "weight": 29,
+            "level": 31,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Drifblim",
             "weight": 1
         },
         {
-            "species": "Dhelmise",
+            "species": "Mimikyu",
             "weight": 1
         },
         {
-            "species": "Mismagius",
+            "species": "Drapion",
             "weight": 1
         },
         {
-            "species": "Houndstone",
+            "species": "Cursola",
             "weight": 1
         }
     ],
@@ -4575,15 +24787,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Carbink",
+            "species": "Aurorus",
             "weight": 10
         },
         {
-            "species": "Indeedee",
+            "species": "Runerigus",
             "weight": 10
         },
         {
-            "species": "Annihilape",
+            "species": "Houndstone",
             "weight": 10
         },
         {
@@ -4603,7 +24815,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Orthworm",
+            "species": "Tinkaton",
             "weight": 1
         },
         {
@@ -4611,119 +24823,488 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Lucario",
+            "species": "Klefki",
+            "weight": 1
+        },
+        {
+            "species": "Armarouge",
             "weight": 1
         }
     ],
     "murky-forest": [
         {
-            "species": "Farigiraf",
-            "weight": 10
+            "species": "Exeggcute",
+            "weight": 29,
+            "level": 10,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Hoothoot",
+            "weight": 43,
+            "level": 10,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 29,
+            "level": 11,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Doduo",
+            "weight": 18,
+            "level": 7,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 24,
+            "level": 10,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Hoothoot",
+            "weight": 35,
+            "level": 10,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 24,
+            "level": 11,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 17,
+            "level": 11,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Doduo",
+            "weight": 10,
+            "level": 7,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 14,
+            "level": 10,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Hoothoot",
+            "weight": 21,
+            "level": 10,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Spinarak",
+            "weight": 5,
+            "level": 7,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 14,
+            "level": 11,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 5,
+            "level": 15,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 26,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Doduo",
+            "weight": 16,
+            "level": 7,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Spinarak",
+            "weight": 8,
+            "level": 7,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 21,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 8,
+            "level": 15,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 31,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Spinarak",
+            "weight": 9,
+            "level": 7,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 25,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 9,
+            "level": 15,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 31,
+            "level": 12,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Spinarak",
+            "weight": 9,
+            "level": 8,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 25,
+            "level": 12,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 9,
+            "level": 16,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Arboliva",
+            "weight": 1
         },
         {
             "species": "Honchkrow",
-            "weight": 10
-        },
-        {
-            "species": "Decidueye",
-            "weight": 10
-        },
-        {
-            "species": "Talonflame",
-            "weight": 10
-        },
-        {
-            "species": "Umbreon",
-            "weight": 10
-        },
-        {
-            "species": "Shuckle",
-            "weight": 10
-        },
-        {
-            "species": "Drifblim",
-            "weight": 10
-        },
-        {
-            "species": "Banette",
-            "weight": 10
-        },
-        {
-            "species": "Furfrou",
-            "weight": 5
-        },
-        {
-            "species": "Xatu",
-            "weight": 5
-        },
-        {
-            "species": "Blissey",
             "weight": 1
         },
         {
-            "species": "Cofagrigus",
+            "species": "Gourgeist",
             "weight": 1
         },
         {
-            "species": "Linoone",
-            "weight": 1
-        },
-        {
-            "species": "Dudunsparce",
+            "species": "Greninja",
             "weight": 1
         }
     ],
     "chasm-cave": [
         {
+            "species": "Magnemite",
+            "weight": 23,
+            "level": 28,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 9,
+            "level": 28,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Skarmory",
+            "weight": 23,
+            "level": 28,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 23,
+            "level": 26,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Drifloon",
+            "weight": 23,
+            "level": 28,
+            "floors": [
+                1,
+                2
+            ]
+        },
+        {
+            "species": "Magnemite",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 7,
+            "level": 28,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Skarmory",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 19,
+            "level": 26,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Drifloon",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Magnemite",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 7,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Skarmory",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 19,
+            "level": 26,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Drifblim",
+            "weight": 19,
+            "level": 28,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Magneton",
+            "weight": 23,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 23,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 9,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Grumpig",
+            "weight": 23,
+            "level": 27,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Drifblim",
+            "weight": 23,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
             "species": "Arbok",
-            "weight": 10
+            "weight": 1
+        },
+        {
+            "species": "Revavroom",
+            "weight": 1
         },
         {
             "species": "Sharpedo",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Nidoking",
-            "weight": 10
-        },
-        {
-            "species": "Wormadam",
-            "weight": 10
-        },
-        {
-            "species": "Heracross",
-            "weight": 10
-        },
-        {
-            "species": "Gengar",
-            "weight": 10
-        },
-        {
-            "species": "Armaldo",
-            "weight": 10
-        },
-        {
-            "species": "Dragalge",
-            "weight": 10
-        },
-        {
-            "species": "Venusaur",
-            "weight": 5
-        },
-        {
-            "species": "Illumise",
-            "weight": 5
-        },
-        {
-            "species": "Shedinja",
-            "weight": 1
-        },
-        {
-            "species": "Galvantula",
-            "weight": 1
-        },
-        {
-            "species": "Stonjourner",
             "weight": 1
         }
     ],
@@ -4749,7 +25330,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Obstagoon",
+            "species": "Toxtricity",
             "weight": 10
         },
         {
@@ -4765,7 +25346,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Glimmora",
+            "species": "Lokix",
             "weight": 5
         },
         {
@@ -4777,13 +25358,13 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Clodsire",
+            "species": "Grafaiai",
             "weight": 1
         }
     ],
     "rock-maze": [
         {
-            "species": "Glimmora",
+            "species": "Garganacl",
             "weight": 10
         },
         {
@@ -4811,7 +25392,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Carbink",
+            "species": "Aurorus",
             "weight": 10
         },
         {
@@ -4881,7 +25462,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Dusknoir",
+            "species": "Basculegion",
+            "weight": 1
+        },
+        {
+            "species": "Ceruledge",
             "weight": 1
         }
     ],
@@ -4891,7 +25476,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Kilowattrel",
+            "species": "Pawmot",
             "weight": 10
         },
         {
@@ -4899,7 +25484,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Chesnaught",
+            "species": "Mandibuzz",
             "weight": 10
         },
         {
@@ -4919,7 +25504,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Morpeko",
+            "species": "Falinks",
             "weight": 5
         },
         {
@@ -4935,21 +25520,25 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Jolteon",
+            "species": "Machamp",
             "weight": 1
         },
         {
-            "species": "Grapploct",
+            "species": "Sawk",
+            "weight": 1
+        },
+        {
+            "species": "Bellibolt",
             "weight": 1
         }
     ],
     "mt-steel": [
         {
-            "species": "Copperajah",
+            "species": "Sirfetch’d",
             "weight": 10
         },
         {
-            "species": "Vivillon",
+            "species": "Chesnaught",
             "weight": 10
         },
         {
@@ -4969,7 +25558,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Drednaw",
+            "species": "Minior",
             "weight": 10
         },
         {
@@ -4997,17 +25586,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Quaquaval",
+            "species": "Mienshao",
             "weight": 1
         }
     ],
     "deep-boulder-quarry": [
         {
-            "species": "Copperajah",
+            "species": "Perrserker",
             "weight": 10
         },
         {
-            "species": "Aurorus",
+            "species": "Barbaracle",
             "weight": 10
         },
         {
@@ -5023,31 +25612,35 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Klefki",
+            "species": "Aurorus",
             "weight": 10
         },
         {
-            "species": "Palossand",
+            "species": "Lycanroc",
             "weight": 10
         },
         {
-            "species": "Stunfisk",
+            "species": "Klinklang",
             "weight": 10
+        },
+        {
+            "species": "Orthworm",
+            "weight": 5
         },
         {
             "species": "Flygon",
             "weight": 5
         },
         {
-            "species": "Glimmora",
-            "weight": 5
+            "species": "Tinkaton",
+            "weight": 1
         },
         {
             "species": "Forretress",
             "weight": 1
         },
         {
-            "species": "Magnezone",
+            "species": "Copperajah",
             "weight": 1
         }
     ],
@@ -5061,7 +25654,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Orbeetle",
+            "species": "Dhelmise",
             "weight": 10
         },
         {
@@ -5073,7 +25666,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Hawlucha",
+            "species": "Furfrou",
             "weight": 10
         },
         {
@@ -5093,7 +25686,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Eldegoss",
+            "species": "Rillaboom",
             "weight": 1
         },
         {
@@ -5101,7 +25694,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Pelipper",
+            "species": "Lurantis",
+            "weight": 1
+        },
+        {
+            "species": "Scovillain",
             "weight": 1
         }
     ],
@@ -5131,7 +25728,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Malamar",
+            "species": "Furfrou",
             "weight": 10
         },
         {
@@ -5143,195 +25740,2251 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Beedrill",
+            "species": "Kingambit",
             "weight": 5
+        },
+        {
+            "species": "Beedrill",
+            "weight": 1
         },
         {
             "species": "Carnivine",
             "weight": 1
         },
         {
-            "species": "Spinda",
+            "species": "Hydreigon",
             "weight": 1
         },
         {
-            "species": "Dragonite",
+            "species": "Cyclizar",
             "weight": 1
         },
         {
-            "species": "Dragapult",
+            "species": "Gholdengo",
             "weight": 1
         }
     ],
     "barren-valley": [
         {
-            "species": "Excadrill",
-            "weight": 10
+            "species": "Jumpluff",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Gigalith",
-            "weight": 10
+            "species": "Flygon",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Carbink",
-            "weight": 10
+            "species": "Lunatone",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shuppet",
+            "weight": 15,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 8,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 15,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Toxicroak",
-            "weight": 10
+            "weight": 15,
+            "level": 32,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 13,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shiftry",
+            "weight": 13,
+            "level": 28,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 13,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Lunatone",
+            "weight": 13,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shuppet",
+            "weight": 13,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 7,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 13,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 13,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 18,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Lunatone",
+            "weight": 18,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shuppet",
+            "weight": 18,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Honchkrow",
+            "weight": 9,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Glameow",
+            "weight": 18,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Toxicroak",
+            "weight": 18,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Mamoswine",
+            "weight": 2,
+            "level": 36,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Excadrill",
+            "weight": 1
+        },
+        {
+            "species": "Gigalith",
+            "weight": 1
+        },
+        {
+            "species": "Tyrantrum",
+            "weight": 1
         },
         {
             "species": "Golem",
-            "weight": 10
-        },
-        {
-            "species": "Frosmoth",
-            "weight": 10
-        },
-        {
-            "species": "Parasect",
-            "weight": 10
-        },
-        {
-            "species": "Kabutops",
-            "weight": 10
-        },
-        {
-            "species": "Aurorus",
-            "weight": 5
-        },
-        {
-            "species": "Shuckle",
-            "weight": 5
-        },
-        {
-            "species": "Yanmega",
-            "weight": 1
-        },
-        {
-            "species": "Beautifly",
-            "weight": 1
-        },
-        {
-            "species": "Garchomp",
             "weight": 1
         }
     ],
     "mt-travail": [
         {
-            "species": "Staraptor",
-            "weight": 10
+            "species": "Fearow",
+            "weight": 10,
+            "level": 45,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Marowak",
-            "weight": 10
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Pangoro",
-            "weight": 10
+            "species": "Hitmonchan",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 42,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 5,
+            "level": 46,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                6,
+                7
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 46,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 1,
+            "level": 29,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 5,
+            "level": 47,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 47,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Onix",
+            "weight": 1,
+            "level": 30,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 5,
+            "level": 48,
+            "floors": [
+                10,
+                14
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 5,
+            "level": 49,
+            "floors": [
+                15,
+                15
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 6,
+            "level": 45,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                16,
+                16
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 6,
+            "level": 45,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Darkrai",
+            "weight": 1,
+            "level": 53,
+            "floors": [
+                17,
+                17
+            ]
+        },
+        {
+            "species": "Fearow",
+            "weight": 10,
+            "level": 48,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Mankey",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Primeape",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Marowak",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Hitmonchan",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Kangaskhan",
+            "weight": 10,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Mr. Mime",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Sentret",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Furret",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Ledyba",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Ledian",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Scizor",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Heracross",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Ursaring",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Tyrogue",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Shedinja",
+            "weight": 6,
+            "level": 45,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Meditite",
+            "weight": 1,
+            "level": 17,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Medicham",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Bibarel",
+            "weight": 6,
+            "level": 49,
+            "floors": [
+                18,
+                19
+            ]
+        },
+        {
+            "species": "Staraptor",
+            "weight": 1
+        },
+        {
+            "species": "Talonflame",
+            "weight": 1
         },
         {
             "species": "Quagsire",
-            "weight": 10
-        },
-        {
-            "species": "Sirfetch’d",
-            "weight": 10
-        },
-        {
-            "species": "Excadrill",
-            "weight": 10
-        },
-        {
-            "species": "Corviknight",
-            "weight": 10
-        },
-        {
-            "species": "Jumpluff",
-            "weight": 10
-        },
-        {
-            "species": "Bastiodon",
-            "weight": 5
-        },
-        {
-            "species": "Ursaluna",
-            "weight": 5
-        },
-        {
-            "species": "Camerupt",
             "weight": 1
         },
         {
-            "species": "Donphan",
-            "weight": 1
-        },
-        {
-            "species": "Blaziken",
-            "weight": 1
-        },
-        {
-            "species": "Kommo-o",
+            "species": "Cramorant",
             "weight": 1
         }
     ],
     "mt-horn": [
         {
-            "species": "Sigilyph",
-            "weight": 10
+            "species": "Parasect",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                1,
+                1
+            ]
         },
         {
-            "species": "Skarmory",
-            "weight": 10
+            "species": "Ariados",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Shroomish",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                1,
+                1
+            ]
+        },
+        {
+            "species": "Parasect",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Ariados",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Shroomish",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                2,
+                2
+            ]
+        },
+        {
+            "species": "Parasect",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Ariados",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Shroomish",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                3,
+                3
+            ]
+        },
+        {
+            "species": "Parasect",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Ariados",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Shroomish",
+            "weight": 20,
+            "level": 13,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Parasect",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Ariados",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Shroomish",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Parasect",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Ariados",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Natu",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 20,
+            "level": 14,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 11,
+            "level": 14,
+            "floors": [
+                8,
+                8
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 22,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 11,
+            "level": 14,
+            "floors": [
+                9,
+                9
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 9,
+            "level": 15,
+            "floors": [
+                10,
+                10
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 11,
+            "level": 15,
+            "floors": [
+                11,
+                11
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 22,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 11,
+            "level": 15,
+            "floors": [
+                12,
+                12
+            ]
+        },
+        {
+            "species": "Venomoth",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Aerodactyl",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Pineco",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Beautifly",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Cascoon",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
+        },
+        {
+            "species": "Bonsly",
+            "weight": 9,
+            "level": 15,
+            "floors": [
+                13,
+                14
+            ]
         },
         {
             "species": "Scrafty",
-            "weight": 10
+            "weight": 1
+        },
+        {
+            "species": "Skarmory",
+            "weight": 1
+        },
+        {
+            "species": "Krookodile",
+            "weight": 1
         },
         {
             "species": "Sudowoodo",
-            "weight": 10
-        },
-        {
-            "species": "Stunfisk",
-            "weight": 10
-        },
-        {
-            "species": "Swoobat",
-            "weight": 10
-        },
-        {
-            "species": "Passimian",
-            "weight": 10
-        },
-        {
-            "species": "Donphan",
-            "weight": 10
-        },
-        {
-            "species": "Cradily",
-            "weight": 5
-        },
-        {
-            "species": "Tyranitar",
-            "weight": 5
-        },
-        {
-            "species": "Corviknight",
-            "weight": 1
-        },
-        {
-            "species": "Hawlucha",
-            "weight": 1
-        },
-        {
-            "species": "Togekiss",
             "weight": 1
         }
     ],
     "mystery-jungle-depths": [
         {
-            "species": "Vikavolt",
+            "species": "Gourgeist",
+            "weight": 10
+        },
+        {
+            "species": "Glimmora",
             "weight": 10
         },
         {
@@ -5339,7 +27992,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Toxtricity",
+            "species": "Eldegoss",
             "weight": 10
         },
         {
@@ -5347,11 +28000,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Falinks",
+            "species": "Centiskorch",
             "weight": 10
         },
         {
-            "species": "Gourgeist",
+            "species": "Hawlucha",
             "weight": 10
         },
         {
@@ -5359,89 +28012,216 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Salazzle",
-            "weight": 10
+            "species": "Toxapex",
+            "weight": 5
         },
         {
-            "species": "Pawmot",
+            "species": "Quaquaval",
             "weight": 5
         },
         {
             "species": "Simisage",
-            "weight": 5
+            "weight": 1
         },
         {
             "species": "Drapion",
             "weight": 1
         },
         {
-            "species": "Scizor",
+            "species": "Hariyama",
             "weight": 1
         },
         {
-            "species": "Tangrowth",
+            "species": "Passimian",
             "weight": 1
         }
     ],
     "sealed-ruin": [
         {
-            "species": "Kleavor",
-            "weight": 10
+            "species": "Muk",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Kingambit",
-            "weight": 10
+            "species": "Forretress",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Shelgon",
+            "weight": 17,
+            "level": 27,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Metang",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Tangrowth",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Probopass",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Muk",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shelgon",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Metang",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Tangrowth",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Probopass",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Muk",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Forretress",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Shelgon",
+            "weight": 17,
+            "level": 29,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Metang",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Tangrowth",
+            "weight": 17,
+            "level": 30,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Probopass",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Spiritomb",
+            "weight": 100,
+            "level": 51,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Arctozolt",
+            "weight": 1
+        },
+        {
+            "species": "Veluza",
+            "weight": 1
         },
         {
             "species": "Rotom",
-            "weight": 10
-        },
-        {
-            "species": "Barbaracle",
-            "weight": 10
-        },
-        {
-            "species": "Slowbro",
-            "weight": 10
-        },
-        {
-            "species": "Scizor",
-            "weight": 10
-        },
-        {
-            "species": "Swoobat",
-            "weight": 10
-        },
-        {
-            "species": "Hypno",
-            "weight": 10
-        },
-        {
-            "species": "Alakazam",
-            "weight": 5
-        },
-        {
-            "species": "Lanturn",
-            "weight": 5
-        },
-        {
-            "species": "Gholdengo",
             "weight": 1
         },
         {
-            "species": "Beheeyem",
-            "weight": 1
-        },
-        {
-            "species": "Minun",
-            "weight": 1
-        },
-        {
-            "species": "Archaludon",
-            "weight": 1
-        },
-        {
-            "species": "Raging Bolt",
+            "species": "Malamar",
             "weight": 1
         }
     ],
@@ -5451,11 +28231,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Obstagoon",
+            "species": "Toxtricity",
             "weight": 10
         },
         {
-            "species": "Malamar",
+            "species": "Pangoro",
             "weight": 10
         },
         {
@@ -5471,7 +28251,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Dragalge",
+            "species": "Barbaracle",
             "weight": 10
         },
         {
@@ -5487,7 +28267,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Aurorus",
+            "species": "Tyrantrum",
             "weight": 1
         },
         {
@@ -5505,7 +28285,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Arctovish",
+            "species": "Arctozolt",
             "weight": 10
         },
         {
@@ -5513,11 +28293,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Cetitan",
+            "species": "Arctovish",
             "weight": 10
         },
         {
-            "species": "Baxcalibur",
+            "species": "Cetitan",
             "weight": 10
         },
         {
@@ -5533,239 +28313,960 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Weavile",
+            "species": "Baxcalibur",
             "weight": 5
+        },
+        {
+            "species": "Weavile",
+            "weight": 1
         },
         {
             "species": "Walrein",
             "weight": 1
         },
         {
-            "species": "Lapras",
+            "species": "Dewgong",
             "weight": 1
         },
         {
-            "species": "Beartic",
+            "species": "Cryogonal",
             "weight": 1
         }
     ],
     "dusk-forest": [
         {
-            "species": "Grimmsnarl",
-            "weight": 10
-        },
-        {
-            "species": "Zangoose",
-            "weight": 10
-        },
-        {
-            "species": "Spidops",
-            "weight": 10
+            "species": "Jumpluff",
+            "weight": 25,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Mothim",
-            "weight": 10
+            "weight": 25,
+            "level": 30,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 25,
+            "level": 31,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Gabite",
+            "weight": 25,
+            "level": 33,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 25,
+            "level": 34,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Mothim",
+            "weight": 25,
+            "level": 31,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 25,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Gabite",
+            "weight": 25,
+            "level": 34,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 9,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 18,
+            "level": 37,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Ditto",
-            "weight": 10
+            "weight": 4,
+            "level": 32,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Altaria",
-            "weight": 10
+            "species": "Claydol",
+            "weight": 11,
+            "level": 34,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Porygon-Z",
-            "weight": 10
+            "species": "Salamence",
+            "weight": 18,
+            "level": 45,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Scolipede",
-            "weight": 10
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 35,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 18,
+            "level": 32,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 18,
+            "level": 40,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Haunter",
+            "weight": 8,
+            "level": 34,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Lickitung",
+            "weight": 16,
+            "level": 37,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Ditto",
+            "weight": 4,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Claydol",
+            "weight": 10,
+            "level": 34,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Salamence",
+            "weight": 16,
+            "level": 45,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Drifloon",
+            "weight": 8,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Mismagius",
+            "weight": 4,
+            "level": 35,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 16,
+            "level": 32,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Rhyperior",
+            "weight": 16,
+            "level": 40,
+            "floors": [
+                6,
+                8
+            ]
+        },
+        {
+            "species": "Flapple",
+            "weight": 1
+        },
+        {
+            "species": "Zangoose",
+            "weight": 1
         },
         {
             "species": "Ursaluna",
-            "weight": 5
-        },
-        {
-            "species": "Swanna",
-            "weight": 5
-        },
-        {
-            "species": "Leavanny",
             "weight": 1
         },
         {
-            "species": "Corviknight",
-            "weight": 1
-        },
-        {
-            "species": "Slaking",
+            "species": "Altaria",
             "weight": 1
         }
     ],
     "apple-woods": [
         {
+            "species": "Caterpie",
+            "weight": 14,
+            "level": 10,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Butterfree",
+            "weight": 14,
+            "level": 14,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Oddish",
+            "weight": 14,
+            "level": 11,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 14,
+            "level": 11,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 14,
+            "level": 11,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Budew",
+            "weight": 14,
+            "level": 11,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Caterpie",
+            "weight": 12,
+            "level": 10,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Butterfree",
+            "weight": 12,
+            "level": 14,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 6,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Oddish",
+            "weight": 12,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 12,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 12,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 12,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Budew",
+            "weight": 12,
+            "level": 11,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Butterfree",
+            "weight": 13,
+            "level": 14,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 7,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Oddish",
+            "weight": 13,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 13,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 13,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Hoppip",
+            "weight": 13,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Budew",
+            "weight": 13,
+            "level": 11,
+            "floors": [
+                5,
+                5
+            ]
+        },
+        {
+            "species": "Butterfree",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 9,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Oddish",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Combee",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                6,
+                6
+            ]
+        },
+        {
+            "species": "Butterfree",
+            "weight": 18,
+            "level": 15,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 9,
+            "level": 12,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Gloom",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Combee",
+            "weight": 18,
+            "level": 12,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Weedle",
+            "weight": 8,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Kakuna",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Beedrill",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Gloom",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Combee",
+            "weight": 15,
+            "level": 12,
+            "floors": [
+                8,
+                9
+            ]
+        },
+        {
+            "species": "Kakuna",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Beedrill",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Gloom",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Paras",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Exeggutor",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Combee",
+            "weight": 17,
+            "level": 13,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
             "species": "Simisage",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Purugly",
-            "weight": 10
+            "weight": 1
         },
         {
-            "species": "Lokix",
-            "weight": 10
+            "species": "Wyrdeer",
+            "weight": 1
         },
         {
             "species": "Spinda",
-            "weight": 10
-        },
-        {
-            "species": "Venomoth",
-            "weight": 10
-        },
-        {
-            "species": "Oricorio",
-            "weight": 10
-        },
-        {
-            "species": "Parasect",
-            "weight": 10
-        },
-        {
-            "species": "Shiftry",
-            "weight": 10
-        },
-        {
-            "species": "Victreebel",
-            "weight": 5
-        },
-        {
-            "species": "Drifblim",
-            "weight": 5
-        },
-        {
-            "species": "Cyclizar",
-            "weight": 1
-        },
-        {
-            "species": "Gyarados",
-            "weight": 1
-        },
-        {
-            "species": "Exploud",
             "weight": 1
         }
     ],
     "tiny-meadow": [
         {
+            "species": "Skiploom",
+            "weight": 29,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Breloom",
+            "weight": 29,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Staravia",
+            "weight": 43,
+            "level": 20,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
             "species": "Pidgeot",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Beautifly",
-            "weight": 10
+            "weight": 1
         },
         {
-            "species": "Dhelmise",
-            "weight": 10
+            "species": "Mimikyu",
+            "weight": 1
         },
         {
-            "species": "Maushold",
-            "weight": 10
+            "species": "Indeedee",
+            "weight": 1
+        },
+        {
+            "species": "Pelipper",
+            "weight": 1
         },
         {
             "species": "Castform",
-            "weight": 10
-        },
-        {
-            "species": "Zangoose",
-            "weight": 10
-        },
-        {
-            "species": "Rillaboom",
-            "weight": 10
-        },
-        {
-            "species": "Talonflame",
-            "weight": 10
-        },
-        {
-            "species": "Primarina",
-            "weight": 5
-        },
-        {
-            "species": "Alcremie",
-            "weight": 5
-        },
-        {
-            "species": "Staraptor",
             "weight": 1
         },
         {
-            "species": "Purugly",
+            "species": "Ambipom",
             "weight": 1
         },
         {
-            "species": "Kecleon",
+            "species": "Serperior",
+            "weight": 1
+        },
+        {
+            "species": "Lilligant",
             "weight": 1
         },
         {
             "species": "Florges",
             "weight": 1
+        },
+        {
+            "species": "Dachsbun",
+            "weight": 1
         }
     ],
     "deep-dusk-forest": [
         {
+            "species": "Rhydon",
+            "weight": 29,
+            "level": 30,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Steelix",
+            "weight": 29,
+            "level": 30,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 19,
+            "level": 31,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Leafeon",
+            "weight": 24,
+            "level": 30,
+            "floors": [
+                1,
+                3
+            ]
+        },
+        {
+            "species": "Rhydon",
+            "weight": 26,
+            "level": 30,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Steelix",
+            "weight": 26,
+            "level": 30,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 17,
+            "level": 31,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 9,
+            "level": 28,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Leafeon",
+            "weight": 22,
+            "level": 30,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Rhydon",
+            "weight": 26,
+            "level": 31,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Steelix",
+            "weight": 26,
+            "level": 31,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 17,
+            "level": 32,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 9,
+            "level": 29,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Leafeon",
+            "weight": 22,
+            "level": 31,
+            "floors": [
+                6,
+                9
+            ]
+        },
+        {
+            "species": "Rhydon",
+            "weight": 26,
+            "level": 32,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Steelix",
+            "weight": 26,
+            "level": 32,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Aggron",
+            "weight": 17,
+            "level": 33,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Hippowdon",
+            "weight": 9,
+            "level": 30,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
+            "species": "Leafeon",
+            "weight": 22,
+            "level": 32,
+            "floors": [
+                10,
+                12
+            ]
+        },
+        {
             "species": "Delcatty",
-            "weight": 10
+            "weight": 1
         },
         {
             "species": "Beedrill",
-            "weight": 10
+            "weight": 1
         },
         {
-            "species": "Oricorio",
-            "weight": 10
+            "species": "Toucannon",
+            "weight": 1
         },
         {
             "species": "Mantine",
-            "weight": 10
-        },
-        {
-            "species": "Lickilicky",
-            "weight": 10
-        },
-        {
-            "species": "Obstagoon",
-            "weight": 10
-        },
-        {
-            "species": "Sableye",
-            "weight": 10
-        },
-        {
-            "species": "Watchog",
-            "weight": 10
-        },
-        {
-            "species": "Heliolisk",
-            "weight": 5
-        },
-        {
-            "species": "Durant",
-            "weight": 5
-        },
-        {
-            "species": "Persian",
-            "weight": 1
-        },
-        {
-            "species": "Hydreigon",
-            "weight": 1
-        },
-        {
-            "species": "Bibarel",
             "weight": 1
         }
     ],
@@ -5795,11 +29296,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Baxcalibur",
+            "species": "Cetitan",
             "weight": 10
         },
         {
-            "species": "Eiscue",
+            "species": "Frosmoth",
             "weight": 10
         },
         {
@@ -5807,11 +29308,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Cetitan",
+            "species": "Arctovish",
             "weight": 5
         },
         {
-            "species": "Crabominable",
+            "species": "Avalugg",
             "weight": 1
         },
         {
@@ -5819,13 +29320,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Cryogonal",
+            "species": "Beartic",
+            "weight": 1
+        },
+        {
+            "species": "Eiscue",
             "weight": 1
         }
     ],
     "desert-region": [
         {
-            "species": "Minior",
+            "species": "Palossand",
             "weight": 10
         },
         {
@@ -5833,7 +29338,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Kingambit",
+            "species": "Clodsire",
             "weight": 10
         },
         {
@@ -5841,7 +29346,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Runerigus",
+            "species": "Obstagoon",
             "weight": 10
         },
         {
@@ -5869,13 +29374,13 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Morpeko",
+            "species": "Stonjourner",
             "weight": 1
         }
     ],
     "golden-chamber": [
         {
-            "species": "Incineroar",
+            "species": "Decidueye",
             "weight": 10
         },
         {
@@ -5887,15 +29392,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Indeedee",
+            "species": "Runerigus",
             "weight": 10
         },
         {
-            "species": "Heatmor",
+            "species": "Golurk",
             "weight": 10
         },
         {
-            "species": "Volcarona",
+            "species": "Durant",
             "weight": 10
         },
         {
@@ -5915,7 +29420,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Gourgeist",
+            "species": "Trevenant",
             "weight": 1
         },
         {
@@ -5923,15 +29428,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Arcanine",
+            "species": "Ninetales",
             "weight": 1
         },
         {
-            "species": "Typhlosion",
+            "species": "Darmanitan",
             "weight": 1
         },
         {
-            "species": "Magmortar",
+            "species": "Heatmor",
             "weight": 1
         },
         {
@@ -5941,7 +29446,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
     ],
     "deep-limestone-cavern": [
         {
-            "species": "Sylveon",
+            "species": "Aurorus",
             "weight": 10
         },
         {
@@ -5949,7 +29454,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Mimikyu",
+            "species": "Palossand",
             "weight": 10
         },
         {
@@ -5977,7 +29482,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Toxtricity",
+            "species": "Drednaw",
             "weight": 5
         },
         {
@@ -5989,11 +29494,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Musharna",
-            "weight": 1
-        },
-        {
-            "species": "Dachsbun",
+            "species": "Slurpuff",
             "weight": 1
         }
     ],
@@ -6003,7 +29504,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Armarouge",
+            "species": "Kleavor",
             "weight": 10
         },
         {
@@ -6011,7 +29512,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Aegislash",
+            "species": "Meowstic",
             "weight": 10
         },
         {
@@ -6019,7 +29520,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Wyrdeer",
+            "species": "Dracovish",
             "weight": 10
         },
         {
@@ -6027,7 +29528,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Gouging Fire",
+            "species": "Archaludon",
             "weight": 10
         },
         {
@@ -6035,7 +29536,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5
         },
         {
-            "species": "Meowstic",
+            "species": "Delphox",
             "weight": 5
         },
         {
@@ -6047,175 +29548,247 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Haxorus",
+            "species": "Goodra",
             "weight": 1
         },
         {
-            "species": "Goodra",
+            "species": "Kommo-o",
+            "weight": 1
+        },
+        {
+            "species": "Gouging Fire",
+            "weight": 1
+        },
+        {
+            "species": "Raging Bolt",
             "weight": 1
         }
     ],
     "rock-path": [
         {
-            "species": "Araquanid",
-            "weight": 10
+            "species": "Natu",
+            "weight": 33,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Shedinja",
-            "weight": 10
+            "species": "Shroomish",
+            "weight": 33,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Vileplume",
-            "weight": 10
+            "species": "Bonsly",
+            "weight": 33,
+            "level": 13,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
             "species": "Lycanroc",
-            "weight": 10
-        },
-        {
-            "species": "Beedrill",
-            "weight": 10
-        },
-        {
-            "species": "Leavanny",
-            "weight": 10
-        },
-        {
-            "species": "Dragalge",
-            "weight": 10
-        },
-        {
-            "species": "Garganacl",
-            "weight": 10
-        },
-        {
-            "species": "Gengar",
-            "weight": 5
-        },
-        {
-            "species": "Kricketune",
-            "weight": 5
-        },
-        {
-            "species": "Revavroom",
             "weight": 1
         },
         {
-            "species": "Gastrodon",
+            "species": "Shedinja",
+            "weight": 1
+        },
+        {
+            "species": "Vileplume",
+            "weight": 1
+        },
+        {
+            "species": "Vikavolt",
+            "weight": 1
+        },
+        {
+            "species": "Swampert",
+            "weight": 1
+        },
+        {
+            "species": "Garbodor",
+            "weight": 1
+        },
+        {
+            "species": "Accelgor",
+            "weight": 1
+        },
+        {
+            "species": "Volcarona",
+            "weight": 1
+        },
+        {
+            "species": "Vivillon",
             "weight": 1
         }
     ],
     "side-path": [
         {
-            "species": "Emolga",
-            "weight": 10
+            "species": "Wingull",
+            "weight": 31,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Trevenant",
-            "weight": 10
+            "species": "Spheal",
+            "weight": 31,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Gastrodon",
+            "weight": 38,
+            "level": 11,
+            "floors": [
+                1,
+                5
+            ]
+        },
+        {
+            "species": "Emolga",
+            "weight": 1
+        },
+        {
+            "species": "Carbink",
+            "weight": 1
         },
         {
             "species": "Tauros",
-            "weight": 10
+            "weight": 1
         },
         {
-            "species": "Vikavolt",
-            "weight": 10
+            "species": "Primarina",
+            "weight": 1
         },
         {
-            "species": "Jumpluff",
-            "weight": 10
+            "species": "Slaking",
+            "weight": 1
         },
         {
-            "species": "Cherrim",
-            "weight": 10
+            "species": "Kecleon",
+            "weight": 1
         },
         {
-            "species": "Stoutland",
-            "weight": 10
+            "species": "Togekiss",
+            "weight": 1
         },
         {
             "species": "Watchog",
-            "weight": 10
-        },
-        {
-            "species": "Ninjask",
-            "weight": 5
-        },
-        {
-            "species": "Mandibuzz",
-            "weight": 5
-        },
-        {
-            "species": "Venusaur",
             "weight": 1
         },
         {
-            "species": "Armaldo",
+            "species": "Swanna",
             "weight": 1
         },
         {
-            "species": "Ambipom",
+            "species": "Sylveon",
+            "weight": 1
+        },
+        {
+            "species": "Dudunsparce",
             "weight": 1
         }
     ],
     "forest-path": [
         {
-            "species": "Corviknight",
-            "weight": 10
+            "species": "Pinsir",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Shuckle",
-            "weight": 10
+            "species": "Dunsparce",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Jumpluff",
-            "weight": 10
+            "species": "Swinub",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Simisage",
-            "weight": 10
+            "species": "Houndour",
+            "weight": 17,
+            "level": 14,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Lokix",
-            "weight": 10
+            "species": "Linoone",
+            "weight": 17,
+            "level": 15,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Porygon-Z",
-            "weight": 10
+            "species": "Kricketot",
+            "weight": 17,
+            "level": 12,
+            "floors": [
+                1,
+                5
+            ]
         },
         {
-            "species": "Serperior",
-            "weight": 10
-        },
-        {
-            "species": "Purugly",
-            "weight": 10
-        },
-        {
-            "species": "Heliolisk",
-            "weight": 5
-        },
-        {
-            "species": "Emolga",
-            "weight": 5
-        },
-        {
-            "species": "Snorlax",
+            "species": "Komala",
             "weight": 1
         },
         {
-            "species": "Wigglytuff",
+            "species": "Shuckle",
+            "weight": 1
+        },
+        {
+            "species": "Jumpluff",
+            "weight": 1
+        },
+        {
+            "species": "Simisage",
+            "weight": 1
+        },
+        {
+            "species": "Swoobat",
             "weight": 1
         },
         {
             "species": "Sawsbuck",
             "weight": 1
+        },
+        {
+            "species": "Drampa",
+            "weight": 1
         }
     ],
     "uproar-forest": [
         {
-            "species": "Eldegoss",
+            "species": "Rillaboom",
             "weight": 10
         },
         {
@@ -6223,7 +29796,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Vikavolt",
+            "species": "Decidueye",
             "weight": 10
         },
         {
@@ -6243,7 +29816,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Araquanid",
+            "species": "Oricorio",
             "weight": 10
         },
         {
@@ -6263,7 +29836,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Braviary",
+            "species": "Greedent",
             "weight": 1
         }
     ],
@@ -6293,11 +29866,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Tyrantrum",
+            "species": "Dragalge",
             "weight": 10
         },
         {
-            "species": "Ursaluna",
+            "species": "Wyrdeer",
             "weight": 10
         },
         {
@@ -6317,7 +29890,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Delphox",
+            "species": "Comfey",
             "weight": 1
         }
     ],
@@ -6331,15 +29904,15 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Grimmsnarl",
-            "weight": 10
-        },
-        {
-            "species": "Kingambit",
-            "weight": 10
-        },
-        {
             "species": "Centiskorch",
+            "weight": 10
+        },
+        {
+            "species": "Houndstone",
+            "weight": 10
+        },
+        {
+            "species": "Thievul",
             "weight": 10
         },
         {
@@ -6351,7 +29924,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10
         },
         {
-            "species": "Meowscarada",
+            "species": "Sneasler",
             "weight": 10
         },
         {
@@ -6371,7 +29944,11 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1
         },
         {
-            "species": "Chandelure",
+            "species": "Dragapult",
+            "weight": 1
+        },
+        {
+            "species": "Annihilape",
             "weight": 1
         }
     ]

@@ -8,6 +8,13 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
+import {
+    iqHealMultiplier,
+    iqSurvivalist,
+    iqThrowDamageMultiplier,
+    iqPierceHurler,
+    iqGapProber,
+} from './iq-skills';
 import { gameplayRng } from '../rng';
 
 const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
@@ -90,7 +97,10 @@ export class ItemUseHandler {
         if (!offset) return false;
 
         const itemName = def.name;
-        const pierce = def.throwable?.pierce ?? false;
+        // Pierce Hurler IQ forces a pierce even on non-piercing throwables.
+        const pierce = (def.throwable?.pierce ?? false) || iqPierceHurler(entity);
+        // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
+        const gapProber = iqGapProber(entity);
         const arc = def.throwable?.arc ?? false;
         // Flight distance is per-item (doc 06 §3.6): spikes carry far,
         // lobbed rocks drop short
@@ -111,6 +121,8 @@ export class ItemUseHandler {
             landing = pos;
             const target = context.getEntityAt(pos);
             if (target && target.id !== entity.id) {
+                // Gap Prober: sail over the thrower's own side toward the foe.
+                if (gapProber && (target.isAlly || target.isPlayer)) continue;
                 targets.push(target);
                 if (!pierce) break;
             }
@@ -140,7 +152,9 @@ export class ItemUseHandler {
 
         for (const target of targets) {
             if (def.throwable?.damage) {
-                this.dealDamage(target, def.throwable.damage, entity, context);
+                // Power Pitcher IQ boosts thrown-item damage.
+                const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
+                this.dealDamage(target, dmg, entity, context);
             }
             if (def.throwable?.applyEffectOnHit) {
                 await this.execute(def.effect, def, entity, target, context);
@@ -191,7 +205,9 @@ export class ItemUseHandler {
         const name = def.name;
         switch (effect.kind) {
             case 'heal-hp': {
-                const healed = Math.min(effect.amount, target.stats.maxHp - target.stats.hp);
+                // Wise Healer IQ skill boosts healing by 15%.
+                const amount = Math.round(effect.amount * iqHealMultiplier(target));
+                const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 context.addMessage(
                     `${target.speciesName} ate the ${name}! Restored ${healed} HP.`,
@@ -204,9 +220,14 @@ export class ItemUseHandler {
                 context.addMessage(
                     `${target.speciesName} ate the ${name}! Belly restored by ${effect.amount}.`,
                 );
+                // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
+                // The resist roll is drawn only when the risk would have fired
+                // AND the eater has the skill, so non-holders keep the stream.
                 if (effect.grimyRisk && gameplayRng() < GRIMY_STATUS_CHANCE) {
-                    const status = gameplayRng() < 0.5 ? 'poison' : 'sleep';
-                    this.statusEngine?.apply(target, status, m => context.addMessage(m));
+                    if (!(iqSurvivalist(target) && gameplayRng() < 0.5)) {
+                        const status = gameplayRng() < 0.5 ? 'poison' : 'sleep';
+                        this.statusEngine?.apply(target, status, m => context.addMessage(m));
+                    }
                 }
                 return true;
             }
@@ -290,6 +311,13 @@ export class ItemUseHandler {
                 } else {
                     target.stats[effect.stat] += effect.amount;
                 }
+                // Scene persists the boost to the eater's roster entry so it
+                // outlives the run (doc 06 §4) — enemies/wilds are ignored.
+                EventBus.emit(AppEvents.ITEM_STAT_BOOST, {
+                    entityId: target.id,
+                    stat: effect.stat,
+                    amount: effect.amount,
+                });
                 context.addMessage(`${target.speciesName} drank the ${name}! Its power grew!`);
                 return true;
             }
@@ -333,12 +361,16 @@ export class ItemUseHandler {
                 return this.teachMove(effect.move, def, target, context);
 
             case 'iq-gain':
-                // Gummis are edible in a dungeon (fill the belly); feeding them
-                // for IQ is a deliberate base action (team menu → Feed), where
-                // the gain persists to the roster.
+                // Gummis fill the belly AND raise IQ in-dungeon (doc 16) —
+                // the scene persists the type-derived gain to the eater's
+                // roster entry (team-menu Feed at base does the same math).
                 this.store.restoreBelly(20);
+                EventBus.emit(AppEvents.ITEM_IQ_GAIN, {
+                    entityId: target.id,
+                    itemKey: def.id,
+                });
                 context.addMessage(
-                    `${target.speciesName} ate the ${name}. (Feed Gummis at base to raise IQ.)`,
+                    `${target.speciesName} ate the ${name}! Belly restored a little.`,
                 );
                 return true;
 

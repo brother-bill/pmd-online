@@ -1,8 +1,10 @@
 import { EventBus, AppEvents } from '../../../events';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import type { DungeonStateManager } from '../dungeon-state';
+import { gameplayRng } from '../rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import { iqTrapSeer, iqTrapBuster, TRAP_BUSTER_CHANCE } from './iq-skills';
 
 export enum TrapType {
     Warp = 'Warp',
@@ -78,8 +80,21 @@ export class TileInteractionHandler {
 
         // Priority 3: Trap
         if (tileState.hasTrap && !tileState.hasTrap.revealed) {
+            // Trap Seer IQ: sense the hidden trap and step over it — reveal it
+            // (so it stays visible) without setting it off.
+            if (iqTrapSeer(entity)) {
+                this.dungeonState.revealTrap(pos.x, pos.y);
+                context.addMessage(`${entity.speciesName} sensed a hidden trap and avoided it!`);
+                return { type: 'none' };
+            }
             const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
             if (trapType) {
+                // Trap Buster IQ: a chance to smash the trap before it fires. The
+                // roll is gated behind the skill so non-holders draw no RNG.
+                if (iqTrapBuster(entity) && gameplayRng() < TRAP_BUSTER_CHANCE) {
+                    context.addMessage(`${entity.speciesName} smashed the ${trapType} Trap!`);
+                    return { type: 'none' };
+                }
                 context.addMessage(`Oh no! It's a ${trapType} Trap!`);
                 EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
                 return { type: 'trap', trapType };

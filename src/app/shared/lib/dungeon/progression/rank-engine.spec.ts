@@ -1,4 +1,5 @@
 import {
+    bossDropItem,
     firstClearItem,
     firstClearRp,
     rankForRp,
@@ -6,6 +7,7 @@ import {
     tiersCrossed,
 } from './rank-engine';
 import { RANK_TIERS } from '../../../config/rank.config';
+import { getItemDef } from '../../../config/item-registry';
 
 describe('rank engine (doc 04)', () => {
     it('maps RP to the canon tier thresholds', () => {
@@ -52,5 +54,29 @@ describe('rank engine (doc 04)', () => {
         const crossed = tiersCrossed(90, 350);
         expect(crossed.map(t => t.name)).toEqual(['Bronze', 'Silver']);
         expect(tiersCrossed(100, 100)).toEqual([]);
+    });
+
+    it('boss drops pay a valid registry consumable at every DL and roll (doc 03 §1)', () => {
+        for (const dl of [1, 24, 25, 54, 55, 80, 120]) {
+            for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) {
+                const drop = bossDropItem(dl, roll);
+                expect(drop.qty).toBeGreaterThan(0);
+                const def = getItemDef(drop.itemId);
+                expect(def, `${drop.itemId} (dl ${dl}, roll ${roll}) must exist`).toBeTruthy();
+                // Consumables only — a repeatable drop must never hand out
+                // held items, TMs, or evolution gear
+                expect(['held', 'tm']).not.toContain(def!.category);
+            }
+        }
+    });
+
+    it('boss drop tiers scale with dungeon level', () => {
+        // roll 0 picks the first pool entry of each tier deterministically
+        expect(bossDropItem(5, 0).itemId).toBe('oran_berry');
+        expect(bossDropItem(40, 0).itemId).toBe('sitrus_berry');
+        expect(bossDropItem(90, 0).itemId).toBe('reviver_seed');
+        // out-of-range rolls clamp instead of exploding
+        expect(bossDropItem(5, 1.5).itemId).toBe('escape_orb');
+        expect(bossDropItem(5, -1).itemId).toBe('oran_berry');
     });
 });

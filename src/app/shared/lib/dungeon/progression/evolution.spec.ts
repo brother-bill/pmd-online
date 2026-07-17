@@ -10,19 +10,28 @@ describe('evolution engine (doc 12)', () => {
         expect(at16[0].toDexNo).toBe(5);
     });
 
-    it('non-level conditions (stones, trade, friendship) need a Luminous Ribbon', () => {
-        // Eevee: all stone/friendship/location branches
-        expect(evolutionOptionsFor('Eevee', 50, 0)).toEqual([]);
-        const branches = evolutionOptionsFor('Eevee', 5, 1);
-        expect(branches.length).toBeGreaterThanOrEqual(8);
-        expect(branches.every(o => o.condition === 'ribbon')).toBe(true);
-        expect(branches.map(o => o.toSpecies)).toContain('Vaporeon');
-        expect(branches.map(o => o.toSpecies)).toContain('Sylveon');
+    it('Eevee branches map to their specific EoS methods (stones / IQ)', () => {
+        // No items/IQ → only the gen-6 Sylveon (not in EoS) via generic ribbon.
+        const bare = evolutionOptionsFor('Eevee', 30, 1);
+        expect(bare.map(o => o.toSpecies)).toEqual(['Sylveon']);
+        expect(bare[0].condition).toBe('ribbon');
+        // Stones → the elemental eeveelutions as item evos.
+        const stones = evolutionOptionsFor('Eevee', 30, 0, 0, ['water_stone', 'fire_stone']);
+        expect(stones.map(o => o.toSpecies)).toEqual(
+            expect.arrayContaining(['Vaporeon', 'Flareon']),
+        );
+        expect(stones.every(o => o.condition === 'item')).toBe(true);
+        // IQ + ribbon → Espeon / Umbreon.
+        const iq = evolutionOptionsFor('Eevee', 30, 2, 100);
+        expect(iq.map(o => o.toSpecies)).toEqual(expect.arrayContaining(['Espeon', 'Umbreon']));
+    });
 
-        // Kadabra → Alakazam is a trade evolution
-        const kadabra = evolutionOptionsFor('Kadabra', 40, 1);
-        expect(kadabra.map(o => o.toSpecies)).toEqual(['Alakazam']);
-        expect(kadabra[0].condition).toBe('ribbon');
+    it('Kadabra → Alakazam is a Link Cable evolution (PMD trade → Link Cable)', () => {
+        expect(evolutionOptionsFor('Kadabra', 40, 1)).toEqual([]); // no Link Cable
+        const evo = evolutionOptionsFor('Kadabra', 40, 0, 0, ['link_cable']);
+        expect(evo.map(o => o.toSpecies)).toEqual(['Alakazam']);
+        expect(evo[0].condition).toBe('item');
+        expect(evo[0].evoItem).toBe('link_cable');
     });
 
     it('final stages and unknown species have no options', () => {
@@ -33,6 +42,57 @@ describe('evolution engine (doc 12)', () => {
     it('past-gen species evolve too (all-gens support)', () => {
         const rattata = evolutionOptionsFor('Rattata', 20, 0);
         expect(rattata.map(o => o.toSpecies)).toEqual(['Raticate']);
+    });
+
+    it('gender evolution: Burmy → Wormadam (Female) / Mothim (Male) at level 20', () => {
+        expect(evolutionOptionsFor('Burmy', 20, 0, 0, [], [], 'F').map(o => o.toSpecies)).toEqual([
+            'Wormadam',
+        ]);
+        expect(evolutionOptionsFor('Burmy', 20, 0, 0, [], [], 'M').map(o => o.toSpecies)).toEqual([
+            'Mothim',
+        ]);
+        expect(evolutionOptionsFor('Burmy', 19, 0, 0, [], [], 'F')).toEqual([]); // below level
+        expect(evolutionOptionsFor('Burmy', 20, 0, 0, [], [], undefined)).toEqual([]); // no gender
+    });
+
+    it('move evolution: Lickitung → Lickilicky needs Rollout known', () => {
+        expect(evolutionOptionsFor('Lickitung', 40, 0, 0, [], [])).toEqual([]); // doesn't know it
+        expect(
+            evolutionOptionsFor('Lickitung', 40, 0, 0, [], ['Rollout']).map(o => o.toSpecies),
+        ).toEqual(['Lickilicky']);
+    });
+
+    it('PMD item evolution: Pikachu → Raichu needs a Thunderstone in the bag', () => {
+        expect(evolutionOptionsFor('Pikachu', 20, 5, 0, [])).toEqual([]); // no stone
+        const evo = evolutionOptionsFor('Pikachu', 20, 0, 0, ['thunderstone']);
+        expect(evo.map(o => o.toSpecies)).toEqual(['Raichu']);
+        expect(evo[0].condition).toBe('item');
+        expect(evo[0].evoItem).toBe('thunderstone');
+        expect(evo[0].evoItemName).toBe('Thunderstone');
+    });
+
+    it('item evolution needing a Link Cable (Machoke → Machamp)', () => {
+        expect(evolutionOptionsFor('Machoke', 40, 5, 0, [])).toEqual([]);
+        expect(
+            evolutionOptionsFor('Machoke', 40, 0, 0, ['link_cable']).map(o => o.toSpecies),
+        ).toEqual(['Machamp']);
+    });
+
+    it('PMD IQ evolution: Golbat → Crobat needs 200 IQ (the Gummi payoff)', () => {
+        // Below the threshold → no option (even with ribbons in the bag).
+        expect(evolutionOptionsFor('Golbat', 40, 5, 199)).toEqual([]);
+        const evo = evolutionOptionsFor('Golbat', 40, 5, 200);
+        expect(evo.map(o => o.toSpecies)).toEqual(['Crobat']);
+        expect(evo[0].condition).toBe('iq');
+        expect(evo[0].iqReq).toBe(200);
+    });
+
+    it('IQ evolution needing a ribbon (Riolu → Lucario: 100 IQ + Sun Ribbon)', () => {
+        // Enough IQ but no ribbon → not offered
+        expect(evolutionOptionsFor('Riolu', 20, 0, 100)).toEqual([]);
+        const evo = evolutionOptionsFor('Riolu', 20, 1, 100);
+        expect(evo.map(o => o.toSpecies)).toEqual(['Lucario']);
+        expect(evo[0].condition).toBe('ribbon'); // consumes the ribbon
     });
 
     it('PMD level table wins: Zubat → Golbat is level-gated at 22, not a ribbon', () => {

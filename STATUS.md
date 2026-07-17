@@ -65,6 +65,31 @@ DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
   bossScript variants (flee-and-chase / add-waves), run quicksave + rescue jobs,
   MP enemy lifecycle replication, hub Tiled anchoring, canvas e2e
 
+## Completed (item-system fix campaign, 2026-07-17)
+
+A code-level item audit surfaced four defects; all closed (329 unit tests green,
+api-time pmd 40 green, lint clean, 72 item textures CDN-verified):
+
+- **Vitamin persistence** — Protein/Iron/Calcium/Zinc boosts now persist:
+  roster `statBoosts` (RxDB roster v5 + contracts schema), written back via
+  `ITEM_STAT_BOOST` event, re-applied by `applyPermanentBoosts` on every
+  dungeon entry (before multiplicative IQ skills).
+- **Level-up bonus wipe** — `applyLevelUps` now grows stats by the species
+  curve DELTA instead of recomputing from base, so vitamin / held-item /
+  Brick Tough bonuses survive mid-run level-ups (identical output for
+  unboosted entities; goldens unchanged).
+- **Gummis** — eating one in-dungeon now raises IQ (persisted via
+  `ITEM_IQ_GAIN` → `applyGummiIq`, bag untouched — run inventory already
+  consumed it) on top of the belly restore; all 18 type gummis wear their
+  canonical PMD color texture (was one shared gold sprite).
+- **Boss drops** — every boss defeat now pays a DL-tiered consumable
+  (`bossDropItem`, doc 03 §1), credited in the expedition results dialog;
+  first-clear rewards unchanged.
+- **Save-sync stripping** — the contracts `PmdRosterEntrySchema` was missing
+  `iq`/`shiny`/`gender`, so `PmdSaveBlobSchema.parse()` silently dropped them
+  from every snapshot; added (with `statBoosts`) as optional fields.
+  ⚠ Redeploy api-time so the server stops stripping them on its side.
+
 ## Completed (roadmap-audit fix campaign, 2026-07-05)
 
 A 4-agent audit of docs 01–11 against the code surfaced ~20 gaps; all closed:
@@ -140,8 +165,11 @@ mount are vestigial and can be removed from `infra/tahatime/` at leisure.
   debugging checklist: [`docs/asset-cdn.md`](docs/asset-cdn.md).
 - **Run the canvas e2e** once CORS is fixed: `pnpm test:e2e` — dungeon-run,
   quiz, and status suites currently self-skip when the CDN probe fails.
-- **6 bosses render as Substitute** (see `sprite-coverage.ts`) — real stats,
-  placeholder sprite. Upload CDN sprites when available; validation warns.
+- **5 bosses render as Substitute** (see `sprite-coverage.ts`) — real stats,
+  placeholder sprite (893, 896, 1001, 1002, 1014; 0889 Zamazenta fixed by the
+  2026-07-16 SpriteCollab update → 980/1025 coverage). The remaining five are
+  not yet sprited upstream; re-check with the pipeline runbook
+  ([`docs/asset-pipeline.md`](docs/asset-pipeline.md)).
 - **Tiled map annotation (optional)** — add a `Stations` object layer to
   `pokemon-square-final.json` to position hub NPCs map-side.
 - Done: googleClientId filled in both environments (2026-07-05); api-time
@@ -172,6 +200,12 @@ STATUS.md.
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
 - Protect/counter move family unsupported (falls back per doc 07 §3)
 - Audio: menu/fanfare SFX only — no dungeon music, no per-move SFX
-- Poké floor-pickup + 'money'/'key' item categories wait on a coin texture
-  reaching the CDN
+- Poké floor-pickup + 'money'/'key' item categories: UNBLOCKED 2026-07-16 —
+  coin/key textures are now on the CDN (`item/Money_Yellow.None.png`,
+  `Money_Gray`, `Key_Brown`, `Key_White`; all 287 PMDO item PNGs verified
+  present). Game-side implementation still pending.
+- Weather overlays + status icons: `bg/` (25 backdrops: Haze, Leaf_Storm,
+  Fog, Sandstorm…) and `icon/` (109 glyphs) are uploaded but nothing loads
+  them — the M5 weather engine is invisible. Design + asset map:
+  [`docs/design/17-weather-overlays.md`](docs/design/17-weather-overlays.md)
 - Storage/team/party dialogs are functional but minimal (user OK'd menu-only)

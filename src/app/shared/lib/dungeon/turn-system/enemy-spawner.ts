@@ -72,7 +72,9 @@ export class EnemySpawner {
             .map((pos, i) => {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
-                const level = rollLevel(options);
+                // Unified format (doc 16): an EoS band entry fixes its own level;
+                // otherwise roll the per-floor formula range.
+                const level = (species as { level?: number }).level ?? rollLevel(options);
                 const shiny = gameplayRng() < BALANCE.shinySpawnChance;
                 return { pos, species, level, shiny, index: i };
             })

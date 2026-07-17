@@ -9,6 +9,7 @@ export {
     rankProgress,
     firstClearItem,
     firstClearRp,
+    bossDropItem,
     tiersCrossed,
 } from './rank-engine';
 export type { RankProgress } from './rank-engine';

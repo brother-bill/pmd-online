@@ -1,5 +1,6 @@
+import type { TypeName } from '@pkmn/data';
 import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
-import { hasIqSkill } from '../../pokemon-data';
+import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -13,9 +14,31 @@ import { hasIqSkill } from '../../pokemon-data';
  * owner's own resolution path, exactly like the ability contact effects, and
  * needs no protocol event. Wild enemies carry no IQ.
  *
- * Currently WIRED: Brick Tough (+10 max HP), Nonsleeper (sleep immunity).
- * The remaining ~60 skills are unlocked + displayed (Phase B) but not yet
- * mechanised; add them here against the same `active()` gate.
+ * WIRED (50/62). Build-time stat skills (Brick Tough, All-Terrain Hiker,
+ * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
+ * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
+ * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
+ * Type-Advantage Master, Hit-and-Runner, Counter Basher/Hitter, Intimidator,
+ * Practice Swinger, Erratic Player, Cheerleader — adjacency aura at damage time);
+ * turn-loop (Extra/Quick Striker); resource/reward (PP Saver, Exp. Elite,
+ * Wise/Quick Healer, Self-Curer, Coin Watcher, Energy Saver, Survivalist, Fast
+ * Friend, Multitalent); status (Nonsleeper); exploration in turn-engine (Map
+ * Surveyor, Stair Sensor, Acute Sniffer) + tile-interaction (Trap Seer, Trap
+ * Buster); ally-AI in enemy-ai (Efficiency Expert, Exp. Go-Getter, Weak-Type
+ * Picker, Trap Avoider + Lava Evader — movement-only hazard-avoid overlay);
+ * throwing in item-use-handler (Power Pitcher, Pierce Hurler, Gap Prober).
+ * Predicates below; each is `active()`-gated so a no-IQ entity (all wild
+ * enemies) is unaffected and draws no RNG (golden combat stays stable).
+ *
+ * DELIBERATELY NOT WIRED (12) — no subsystem in this game, no effect, or a poor
+ * fit: Escapist (FAQ: "no real effect"); Collector (no deposit-box drops);
+ * No-Charger (no 2-turn charge-move system); House Avoider (Monster Houses aren't
+ * marked at runtime); Item Master/Item Catcher (ally-item AI / throw-intercept);
+ * Nontraitor (confusion-retarget); Bodyguard (attack-redirect); Dedicated
+ * Traveler + Wary Fighter (fight the one-action-per-turn model and weaken allies);
+ * Course Checker/Exclusive Move-User/Status Checker (EnemyAI heuristics already
+ * approximate these). iqHouseAvoider/iqNatureGifter predicates kept for a future
+ * home (Monster-House marking / party-wide seed effects).
  */
 
 /** Whether `entity` currently has `skillName` active (unlocked for its group). */
@@ -41,6 +64,197 @@ export function applyIqStatSkills(stats: EntityStats): void {
         stats.maxHp += 10;
         stats.hp += 10;
     }
+    // All-Terrain Hiker: cross water/lava (never walls). Traversal is derived
+    // from types/ability at build; flip the terrain flags on once here.
+    if (activeStats(stats, 'All-Terrain Hiker') && stats.traversal) {
+        stats.traversal = { ...stats.traversal, water: true, lava: true };
+    }
+    // Absolute Mover: phase through walls (the same traversal flag Ghost types
+    // already use — movement + rendering handle it, and the map-edge OOB guard
+    // still blocks leaving the floor). No tile mutation, so nothing to sync.
+    if (activeStats(stats, 'Absolute Mover') && stats.traversal) {
+        stats.traversal = { ...stats.traversal, walls: true };
+    }
+    // Aggressor / Defender: trade offense for defense (or vice versa) ±20%.
+    if (activeStats(stats, 'Aggressor')) {
+        stats.atk = Math.round(stats.atk * 1.2);
+        stats.spAtk = Math.round(stats.spAtk * 1.2);
+        stats.def = Math.round(stats.def * 0.8);
+        stats.spDef = Math.round(stats.spDef * 0.8);
+    }
+    if (activeStats(stats, 'Defender')) {
+        stats.def = Math.round(stats.def * 1.2);
+        stats.spDef = Math.round(stats.spDef * 1.2);
+        stats.atk = Math.round(stats.atk * 0.8);
+        stats.spAtk = Math.round(stats.spAtk * 0.8);
+    }
+    // Time Tripper: a permanent +1 movement-speed level (cap 4).
+    if (activeStats(stats, 'Time Tripper')) {
+        stats.travelSpeed = Math.min(4, (stats.travelSpeed ?? 1) + 1);
+    }
+}
+
+/** Critical Dodger — the holder can't be struck by a critical hit. */
+export function iqBlocksCrit(defender: DungeonEntity): boolean {
+    return active(defender, 'Critical Dodger');
+}
+
+/**
+ * Additive attacker crit-rate bonus: Sharp Shooter (+15% flat) and Type-Advantage
+ * Master (+15% when the hit is super-effective, computed off the PMD type chart).
+ * The caller still draws exactly one crit roll — only the THRESHOLD shifts — so a
+ * bonus-less attacker leaves the seeded stream unperturbed. The effectiveness
+ * lookup runs only when the holder actually has Type-Advantage Master.
+ */
+export function iqCritBonus(
+    attacker: DungeonEntity,
+    moveType?: TypeName,
+    defenderTypes?: readonly TypeName[],
+): number {
+    let bonus = active(attacker, 'Sharp Shooter') ? 0.15 : 0;
+    if (active(attacker, 'Type-Advantage Master') && moveType && defenderTypes?.length) {
+        const eff = calcPMDTypeEffectiveness(moveType, [...defenderTypes], pmdGenerations.get(9));
+        if (eff > 1) bonus += 0.15;
+    }
+    return bonus;
+}
+
+/**
+ * Hit-and-Runner — a chance the holder's attack ignores the foe's on-hit
+ * reaction (contact abilities AND the Counter IQ skills). The caller rolls
+ * HIT_AND_RUNNER_CHANCE only when this returns true, so a non-holder draws no RNG.
+ */
+export const HIT_AND_RUNNER_CHANCE = 0.33;
+export function iqHitAndRunner(attacker: DungeonEntity): boolean {
+    return active(attacker, 'Hit-and-Runner');
+}
+
+/** Concentrator (attacker side) — the holder's own attacks are more accurate. */
+export const CONCENTRATOR_ACC_MULT = 1.25;
+export function iqAccuracyMultiplier(attacker: DungeonEntity): number {
+    return active(attacker, 'Concentrator') ? CONCENTRATOR_ACC_MULT : 1;
+}
+
+/**
+ * Incoming-accuracy multiplier from the defender's evasion IQ skills:
+ *  - Quick Dodger — a flat 10% harder to hit (×0.9).
+ *  - Clutch Performer — evasion up two stages when cornered (HP ≤ 25% max),
+ *    modelled as an extra ×0.6 (two mainline evasion stages) on top.
+ *  - Concentrator — evasion DOWN (the holder is easier to hit), ×1.15.
+ * All stack multiplicatively; a full-HP holder with none of them is ×1.
+ */
+export const CONCENTRATOR_EVA_MULT = 1.15;
+export function iqAccuracyPenalty(defender: DungeonEntity): number {
+    let mult = 1;
+    if (active(defender, 'Quick Dodger')) mult *= 0.9;
+    const { hp, maxHp } = defender.stats;
+    if (active(defender, 'Clutch Performer') && hp <= Math.ceil(maxHp * 0.25)) {
+        mult *= 0.6;
+    }
+    if (active(defender, 'Concentrator')) mult *= CONCENTRATOR_EVA_MULT;
+    return mult;
+}
+
+/** PP Saver — the holder has a chance for a move to cost no PP. */
+export const PP_SAVER_CHANCE = 0.08;
+export function iqPpSaver(entity: DungeonEntity): boolean {
+    return active(entity, 'PP Saver');
+}
+
+/**
+ * Counter IQ skills (Counter Basher: 12% → full damage back; Counter Hitter:
+ * 12% → quarter damage back) on being struck by a PHYSICAL hit. Mirrors the
+ * ability on-hit hook — same seeded-RNG + dealRecoil contract.
+ *
+ * NETCODE: unlike the other IQ skills this is REACTIVE (fires on the holder's
+ * defense, not their own action), so it recoils an ENEMY's HP from a defense
+ * path. It rides the same authority as the ability contact hooks: only the
+ * client running the full `CombatResolver.resolve` for the enemy's attack calls
+ * this — the HOST in its enemy phase. Puppets replay via the lean
+ * `applyReplicatedHit` (no hooks), so they never double-apply; the recoil
+ * reaches them as the host's authoritative enemyHpSet. It therefore fires for
+ * the host-resolved defender and no-ops (fail-safe, no desync) for a remote
+ * player whose iq/iqGroup the host doesn't carry — consistent with IQ being
+ * owner-local. `active()` is checked before `hooks.rng()`, so a defender
+ * WITHOUT a Counter skill consumes no RNG and the seeded stream is unperturbed.
+ */
+export function resolveIqCounter(
+    defender: DungeonEntity,
+    isPhysical: boolean,
+    damageDealt: number,
+    hooks: { rng(): number; dealRecoil(entity: DungeonEntity, amount: number): void; addMessage(m: string): void },
+    attacker: DungeonEntity,
+): void {
+    if (!isPhysical || damageDealt <= 0 || attacker.stats.hp <= 0 || attacker.id === defender.id) {
+        return;
+    }
+    if (active(defender, 'Counter Basher') && hooks.rng() < 0.12) {
+        hooks.dealRecoil(attacker, damageDealt);
+        hooks.addMessage(`${defender.speciesName} countered with full force!`);
+    } else if (active(defender, 'Counter Hitter') && hooks.rng() < 0.12) {
+        hooks.dealRecoil(attacker, Math.max(1, Math.round(damageDealt / 4)));
+        hooks.addMessage(`${defender.speciesName} struck back!`);
+    }
+}
+
+/**
+ * Intimidator — a chance to completely stop an incoming CLOSE-UP (melee,
+ * range 'front-1') attack. The caller rolls INTIMIDATOR_CHANCE on the seeded
+ * stream ONLY when this returns true, so a defender without the skill perturbs
+ * no RNG. Host-authoritative in MP (fires wherever the enemy's attack resolves).
+ */
+export const INTIMIDATOR_CHANCE = 0.33;
+export function iqIntimidator(defender: DungeonEntity): boolean {
+    return active(defender, 'Intimidator');
+}
+
+/**
+ * Extra/Quick Striker — a bonus regular attack in the same turn. Quick Striker
+ * (always, ×1.0) supersedes Extra Striker (33%). Returns the proc chance so the
+ * caller can `chance > 0 && rng() < chance` — gating the RNG behind the skill so
+ * a holder-less party leaves the seeded stream untouched.
+ */
+export function iqExtraStrikeChance(attacker: DungeonEntity): number {
+    if (active(attacker, 'Quick Striker')) return 1;
+    if (active(attacker, 'Extra Striker')) return 0.33;
+    return 0;
+}
+
+/**
+ * Practice Swinger — on a MISS, the holder's Attack & Sp. Atk rise one stage for
+ * a short window (its next turn). Modelled as a bounded, self-undoing stage
+ * delta stored on stats.practiceSwinger; owner-local (feeds only the holder's
+ * own damage). Idempotent while a boost is already active (no stacking).
+ */
+const PRACTICE_SWINGER_TURNS = 2;
+export function applyPracticeSwingerOnMiss(attacker: DungeonEntity): void {
+    if (!active(attacker, 'Practice Swinger') || attacker.stats.practiceSwinger) return;
+    const ss = attacker.stats.statStages;
+    if (!ss) return;
+    const atkBefore = ss.atk;
+    const spBefore = ss.spAtk;
+    ss.atk = Math.min(20, ss.atk + 1);
+    ss.spAtk = Math.min(20, ss.spAtk + 1);
+    attacker.stats.practiceSwinger = {
+        atk: ss.atk - atkBefore,
+        spAtk: ss.spAtk - spBefore,
+        turns: PRACTICE_SWINGER_TURNS,
+    };
+}
+
+/** End-turn countdown for the Practice Swinger boost; undoes it exactly once. */
+export function tickPracticeSwinger(entity: DungeonEntity): void {
+    const buff = entity.stats.practiceSwinger;
+    if (!buff) return;
+    buff.turns -= 1;
+    if (buff.turns <= 0) {
+        const ss = entity.stats.statStages;
+        if (ss) {
+            ss.atk = Math.max(0, ss.atk - buff.atk);
+            ss.spAtk = Math.max(0, ss.spAtk - buff.spAtk);
+        }
+        entity.stats.practiceSwinger = undefined;
+    }
 }
 
 /** IQ skills that grant status immunity (Nonsleeper → sleep/yawn). */
@@ -60,4 +274,176 @@ export function iqSureHit(attacker: DungeonEntity): boolean {
  */
 export function iqXpMultiplier(entity: DungeonEntity): number {
     return active(entity, 'Exp. Elite') ? 1.1 : 1;
+}
+
+/** Self-Curer — bad status ends sooner: extra turns removed per tick (0 or 1). */
+export function iqStatusDurationBonus(entity: DungeonEntity): number {
+    return active(entity, 'Self-Curer') ? 1 : 0;
+}
+
+/** Wise Healer — +15% healing from moves/items/effects. */
+export function iqHealMultiplier(entity: DungeonEntity): number {
+    return active(entity, 'Wise Healer') ? 1.15 : 1;
+}
+
+/** Quick Healer — natural HP recovery doubled (regen interval halved). */
+export function iqQuickHealer(entity: DungeonEntity): boolean {
+    return active(entity, 'Quick Healer');
+}
+
+/** Coin Watcher — +20% money picked up. */
+export function iqMoneyMultiplier(entity: DungeonEntity): number {
+    return active(entity, 'Coin Watcher') ? 1.2 : 1;
+}
+
+// ── Resource / economy skills (leader-scoped) ──────────────────────────────
+
+/** Energy Saver [Leader] — belly depletes every 4 turns instead of 3. */
+export function iqBellyDepleteInterval(leader: DungeonEntity): number {
+    return active(leader, 'Energy Saver') ? 4 : 3;
+}
+
+/** Survivalist [Leader] — +10% max belly (applied once at run start). */
+export function iqBellyCapMultiplier(leader: DungeonEntity): number {
+    return active(leader, 'Survivalist') ? 1.1 : 1;
+}
+
+/** Survivalist — 50% chance to shrug off Grimy Food's bad-status risk. */
+export function iqSurvivalist(entity: DungeonEntity): boolean {
+    return active(entity, 'Survivalist');
+}
+
+/** Fast Friend [Leader] — +5% wild/boss recruit chance (folded into iqBonus). */
+export function iqFastFriendBonus(leader: DungeonEntity): number {
+    return active(leader, 'Fast Friend') ? 0.05 : 0;
+}
+
+/** Haggler [Leader] — 20% cheaper Kecleon prices in dungeons. */
+export function iqHagglerDiscount(leader: DungeonEntity): number {
+    return active(leader, 'Haggler') ? 0.2 : 0;
+}
+
+/** Nature Gifter [Leader] — thrown/eaten Seeds & Berries reach the whole party. */
+export function iqNatureGifter(leader: DungeonEntity): boolean {
+    return active(leader, 'Nature Gifter');
+}
+
+// ── Trap / map / exploration skills ────────────────────────────────────────
+
+/** Trap Seer — an unseen trap reveals instead of triggering (the holder senses it). */
+export function iqTrapSeer(entity: DungeonEntity): boolean {
+    return active(entity, 'Trap Seer');
+}
+
+/** Trap Buster — a chance to smash a triggered trap before it fires. */
+export const TRAP_BUSTER_CHANCE = 0.33;
+export function iqTrapBuster(entity: DungeonEntity): boolean {
+    return active(entity, 'Trap Buster');
+}
+
+/** Map Surveyor — the whole floor layout is known on entry. */
+export function iqMapSurveyor(entity: DungeonEntity): boolean {
+    return active(entity, 'Map Surveyor');
+}
+
+/** Stair Sensor — the stairs' location is flagged on entry. */
+export function iqStairSensor(entity: DungeonEntity): boolean {
+    return active(entity, 'Stair Sensor');
+}
+
+/** Acute Sniffer — the number of items on the floor is known on entry. */
+export function iqAcuteSniffer(entity: DungeonEntity): boolean {
+    return active(entity, 'Acute Sniffer');
+}
+
+// ── PP skills (build/floor-entry) ──────────────────────────────────────────
+
+/** Multitalent — +5 to every move's max PP (applied at PP init). */
+export function iqMultitalentBonus(entity: DungeonEntity): number {
+    return active(entity, 'Multitalent') ? 5 : 0;
+}
+
+/** Deep Breather — on floor entry, +1 to a random move's current PP. */
+export function iqDeepBreather(entity: DungeonEntity): boolean {
+    return active(entity, 'Deep Breather');
+}
+
+// ── Movement skills ────────────────────────────────────────────────────────
+
+/** Time Tripper — a permanent +1 travel-speed level (applied once at build). */
+export function iqTimeTripper(entity: DungeonEntity): boolean {
+    return active(entity, 'Time Tripper');
+}
+
+/** Absolute Mover — the holder can walk through (break) walls. */
+export function iqAbsoluteMover(entity: DungeonEntity): boolean {
+    return active(entity, 'Absolute Mover');
+}
+
+// ── Ally-AI behavior skills (consumed by EnemyAI, which also drives allies) ──
+
+/** Efficiency Expert [Ally] — prefer the lowest-HP hostile as the AI target. */
+export function iqEfficiencyExpert(entity: DungeonEntity): boolean {
+    return active(entity, 'Efficiency Expert');
+}
+
+/** Exp. Go-Getter [Ally] — prefer the highest-level (most EXP) hostile. */
+export function iqExpGoGetter(entity: DungeonEntity): boolean {
+    return active(entity, 'Exp. Go-Getter');
+}
+
+/** Weak-Type Picker [Ally] — weight super-effective moves much more heavily. */
+export function iqWeakTypePicker(entity: DungeonEntity): boolean {
+    return active(entity, 'Weak-Type Picker');
+}
+
+/** Erratic Player — pushes type match-ups to the extremes (damage + AI scoring). */
+export function iqErraticPlayer(entity: DungeonEntity): boolean {
+    return active(entity, 'Erratic Player');
+}
+
+// ── Throwing skills ────────────────────────────────────────────────────────
+
+/** Power Pitcher — thrown items hit ~50% harder. */
+export function iqThrowDamageMultiplier(entity: DungeonEntity): number {
+    return active(entity, 'Power Pitcher') ? 1.5 : 1;
+}
+
+/** Pierce Hurler — the holder's thrown items fly through everything. */
+export function iqPierceHurler(entity: DungeonEntity): boolean {
+    return active(entity, 'Pierce Hurler');
+}
+
+/** Gap Prober — the holder's thrown items pass over allies to reach foes. */
+export function iqGapProber(entity: DungeonEntity): boolean {
+    return active(entity, 'Gap Prober');
+}
+
+// ── Ally pathfinder-avoidance skills ───────────────────────────────────────
+
+/** Trap Avoider [Ally] — the ally paths around trap tiles. */
+export function iqTrapAvoider(entity: DungeonEntity): boolean {
+    return active(entity, 'Trap Avoider');
+}
+
+/** Lava Evader [Ally] — the ally paths around lava tiles. */
+export function iqLavaEvader(entity: DungeonEntity): boolean {
+    return active(entity, 'Lava Evader');
+}
+
+/** House Avoider [Ally] — won't enter a Monster House (no runtime marking yet). */
+export function iqHouseAvoider(entity: DungeonEntity): boolean {
+    return active(entity, 'House Avoider');
+}
+
+// ── Aura skills ────────────────────────────────────────────────────────────
+
+/**
+ * Cheerleader — the holder raises the Attack & Sp. Atk of ADJACENT allies (not
+ * itself). Applied at damage time as a stage bonus, so it tracks positions with
+ * no transient bookkeeping; the caller supplies the adjacency check.
+ */
+export const CHEERLEADER_ATK_STAGES = 2;
+export function iqCheerleader(entity: DungeonEntity): boolean {
+    return active(entity, 'Cheerleader');
 }

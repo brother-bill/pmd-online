@@ -17,7 +17,7 @@ to the CDN, and keep the game's registries in sync.
 | `tilesets/` | PMDODump `RawAsset/TileDtef/` | RawAsset submodule updated | `genAtlasV2.js`: slices 24px tiles, dedupes, 1px extrude, packs `dungeon-atlas.{png,json}` |
 | `particle/` | PMDODump `RawAsset/Particle/` | RawAsset updated | `particle.py`: slices direction-suffixed sheets into Phaser atlases + combined manifest |
 | `item/`, `icon/`, `bg/` | PMDODump `RawAsset/{Item,Icon,BG}/` | RawAsset updated | straight copy (no processing) |
-| `objects/` | PMDODump `DumpAsset/Content/Object/*.dir` | — | **manual**: packed binary, no extractor; existing CDN objects were hand-extracted |
+| `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | straight copy (89 PNGs; was mistakenly thought manual — the PNGs had been locally git-deleted, restored 2026-07-17) |
 | `sound/` | `local-assets/sound/` (this repo) | — | managed by hand + `sound/manifest.json` |
 | `feature/`, `ui/` | hand-made art | — | managed by hand |
 
@@ -87,9 +87,14 @@ Notes:
 
 ## Known state (2026-07-16)
 
-- Sources baseline: PMDODump `6fdf9e26` (2025-08-23), SpriteCollab updated to
-  `89cf6e71` (2026-07-16). `PMDODump/RawAsset` working tree is dirty — review
-  `git -C ~/pokemon-assets/PMDODump/RawAsset status` before the next pull.
+- Sources baseline: PMDODump `6fdf9e26` (2025-08-23), SpriteCollab `89cf6e71`
+  (2026-07-16, sprites/portraits uploaded → 980/1025 coverage).
+  `PMDODump/RawAsset` is clean again (the dirty state was 89 locally
+  git-deleted `Object/*.png`, restored 2026-07-17).
+- Upstream check 2026-07-17: RawAsset master has NO TileDtef changes since our
+  clone (only 4 `Tile/ForestCamp*` files, unused by the game) — the 104 CDN
+  dungeon atlases are current. PMDODump main-repo updates (through 2026-04)
+  touch engine/data only, irrelevant to CDN assets.
 - 45 dex numbers remain unsprited upstream (nobody has made them yet) — they
   stay in `MISSING_SPRITE_DEX_NOS` until SpriteCollab grows them.
 - `icon/` (109 files) uploaded 2026-07-16; no game code loads `icon/` or `bg/`

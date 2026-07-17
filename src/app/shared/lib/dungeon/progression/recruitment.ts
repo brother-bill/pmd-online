@@ -31,6 +31,8 @@ export interface RecruitModifiers {
     friendBowBonus?: number;
     /** Held recruit-item bonus — Amber Tear +0.15, Golden Mask +0.201, type Treasure +0.20. */
     itemBonus?: number;
+    /** Leader IQ recruit bonus — Fast Friend +0.05 (doc 16). */
+    iqBonus?: number;
 }
 
 /**
@@ -89,11 +91,19 @@ export function wildRecruitChance(
         recruitLevelBand(leaderLevel) +
         (mods.rankBonus ?? 0) +
         (mods.friendBowBonus ?? 0) +
-        (mods.itemBonus ?? 0);
+        (mods.itemBonus ?? 0) +
+        (mods.iqBonus ?? 0);
     return Math.max(0, Math.min(1, chance));
 }
 
 /** Boss recruitment on revisit (doc 03 §2): 20% base, hard cap 40%. */
 export function bossRecruitChance(mods: RecruitModifiers = {}): number {
-    return Math.min(0.4, 0.2 + (mods.rankBonus ?? 0) + (mods.friendBowBonus ?? 0) + (mods.itemBonus ?? 0));
+    return Math.min(
+        0.4,
+        0.2 +
+            (mods.rankBonus ?? 0) +
+            (mods.friendBowBonus ?? 0) +
+            (mods.itemBonus ?? 0) +
+            (mods.iqBonus ?? 0),
+    );
 }

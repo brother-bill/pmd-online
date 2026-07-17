@@ -38,6 +38,7 @@ import {
     EnemyEntity,
     RemotePeerEntity,
     createEntityStats,
+    applyPermanentBoosts,
     getBossMoveset,
     getDefaultMoveset,
     canEnterTile,
@@ -56,7 +57,7 @@ import { STATUS_META } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { floorSeedFrom, gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -108,11 +109,12 @@ import {
     getPMDMove,
     getPMDSpecies,
     iqGroupFor,
+    clampIq,
     DEFAULT_PMD_STAT_STAGES,
     resolveMega,
     megaEligibility,
 } from '../../../shared/lib/pokemon-data';
-import { applyIqStatSkills } from '../../../shared/lib/dungeon/turn-system/iq-skills';
+import { applyIqStatSkills, iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
@@ -1191,7 +1193,12 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.dexNo ?? 0,
             getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
         );
-        if (freshEntry) applyIqStatSkills(this.playerAdapter.stats);
+        if (freshEntry) {
+            // Vitamin boosts persist on the roster (doc 06 §4) — applied on
+            // top of the computed stats, BEFORE the multiplicative IQ skills.
+            applyPermanentBoosts(this.playerAdapter.stats, this.leaderEntry?.statBoosts);
+            applyIqStatSkills(this.playerAdapter.stats);
+        }
 
         this.playerAdapter.wireEntityGrid(this.entityGrid);
         this.entityGrid.add(this.playerAdapter);
@@ -1207,7 +1214,7 @@ export class DungeonScene extends BaseScene {
         // Registry-driven pool + per-floor level; debug pool in free-roam mode
         const runActive = this.run.isActive();
         const enemyPool = runActive
-            ? this.run.buildEnemyPool()
+            ? this.run.buildEnemyPool(this.dungeonTurnStore.floorNumber())
             : availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
         const floorLevel = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber());
         const spawnOptions = runActive
@@ -2061,6 +2068,39 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Vitamins persist their permanent boost to the roster (doc 06 §4),
+        // like held-item equips above — enemies/wilds resolve to nothing
+        EventBus.on(AppEvents.ITEM_STAT_BOOST, data => {
+            const rosterId = this.rosterIdFor(data.entityId);
+            if (!rosterId) return;
+            void this.saveService.applyStatBoost(rosterId, data.stat, data.amount);
+        });
+
+        // Gummis eaten mid-run raise IQ too (doc 16): persist the
+        // type-derived gain and reflect it on the live entity so IQ-skill
+        // thresholds crossed mid-run take effect immediately
+        EventBus.on(AppEvents.ITEM_IQ_GAIN, async data => {
+            const rosterId = this.rosterIdFor(data.entityId);
+            if (!rosterId) return;
+            const gain = await this.saveService.applyGummiIq(rosterId, data.itemKey);
+            if (gain <= 0) return;
+            const entity =
+                data.entityId === 'player'
+                    ? this.playerAdapter
+                    : this.entityGrid?.getById(data.entityId);
+            if (entity) {
+                entity.stats.iq = clampIq((entity.stats.iq ?? 0) + gain);
+                this.dungeonTurnStore.addMessage(`${entity.speciesName}'s IQ rose by ${gain}!`);
+            }
+            if (data.entityId === 'player' && this.leaderEntry) {
+                // RxDB docs are frozen — clone, never mutate in place
+                this.leaderEntry = {
+                    ...this.leaderEntry,
+                    iq: clampIq((this.leaderEntry.iq ?? 0) + gain),
+                };
+            }
+        });
+
         // Full-bag swap dropped a stack — re-render the floor's items
         EventBus.on(AppEvents.ITEM_DROPPED, () => {
             this.itemManager?.clear();
@@ -2132,6 +2172,13 @@ export class DungeonScene extends BaseScene {
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 results.moneyEarned = 50 + this.run.dl() * 25;
                 void this.saveService.earnMoney(results.moneyEarned);
+                // Boss drop (doc 03 §1): EVERY boss defeat pays out a
+                // consumable — repeatable, unlike the first-clear item
+                if (!this.run.isPit()) {
+                    const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
+                    results.bossDrop = bossDrop;
+                    void this.saveService.addToBag(bossDrop.itemId, bossDrop.qty);
+                }
                 if (!revisit) {
                     results.firstClear = true;
                     // First clear grants a little RP (doc 04) — ceremony in the hub
@@ -2710,7 +2757,11 @@ export class DungeonScene extends BaseScene {
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
-        if (!carry) applyIqStatSkills(stats);
+        if (!carry) {
+            // Vitamin boosts before multiplicative IQ skills (mirrors leader)
+            applyPermanentBoosts(stats, entry.statBoosts);
+            applyIqStatSkills(stats);
+        }
         const moves = carry
             ? [...carry.moves]
             : entry.moves.length > 0
@@ -2736,6 +2787,13 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.add(ally);
         this.allyRoster.set(entry.id, entry);
         return true;
+    }
+
+    /** Map an in-dungeon entity id to its roster id: the leader entity is
+     *  'player'; allies carry their roster id. Enemies/wilds → undefined. */
+    private rosterIdFor(entityId: string): string | undefined {
+        if (entityId === 'player') return this.leaderEntry?.id;
+        return this.allyRoster.has(entityId) ? entityId : undefined;
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
@@ -3987,7 +4045,12 @@ export class DungeonScene extends BaseScene {
             placeGoldenChest: pos => this.placeGoldenChest(pos),
             // Chest money is run-locked (doc 03): profile-credited only on
             // a successful exit — parking mid-run can't bank it early
-            awardMoney: amount => this.dungeonTurnStore.earnRunMoney(amount),
+            awardMoney: amount =>
+                this.dungeonTurnStore.earnRunMoney(
+                    Math.round(
+                        amount * (this.playerAdapter ? iqMoneyMultiplier(this.playerAdapter) : 1),
+                    ),
+                ),
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,
@@ -4348,6 +4411,8 @@ export class DungeonScene extends BaseScene {
         EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED);
         EventBus.removeAllListeners(AppEvents.ITEM_PICKED_UP);
         EventBus.removeAllListeners(AppEvents.ITEM_GIVEN);
+        EventBus.removeAllListeners(AppEvents.ITEM_STAT_BOOST);
+        EventBus.removeAllListeners(AppEvents.ITEM_IQ_GAIN);
         EventBus.removeAllListeners(AppEvents.PLAY_BATTLE_SFX);
         EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
         EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);

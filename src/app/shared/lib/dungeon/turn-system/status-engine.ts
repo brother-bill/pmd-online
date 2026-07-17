@@ -1,8 +1,8 @@
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
-import { abilityBlocksStatus } from './ability-engine';
-import { iqBlocksStatus } from './iq-skills';
+import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
+import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
 
 type AddMessage = (msg: string) => void;
@@ -121,6 +121,16 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: n => `${n} was petrified!`,
         expireMsg: n => `${n} is no longer petrified.`,
     },
+    immobilized: {
+        label: 'Immobilized',
+        glyph: '🕸️',
+        major: false,
+        duration: [2, 4],
+        immuneTypes: [],
+        bossBlocked: true,
+        applyMsg: n => `${n} was immobilized!`,
+        expireMsg: n => `${n} broke free!`,
+    },
 };
 
 /** Damage-over-time cadence: deal `damage` every `everyTurns` world ticks. */
@@ -220,6 +230,17 @@ export class StatusEngine {
         const statuses = entity.statuses;
         if (!statuses || statuses.length === 0) return { damage: 0 };
 
+        // Shed Skin ability: end-of-turn chance to clear ALL status conditions.
+        // Owner-local roll on the seeded stream (this.rng) — netcode-safe: each
+        // client ticks its own entities, host ticks enemies.
+        const cureChance = abilityEndTurnCureChance(entity);
+        if (cureChance > 0 && this.rng() < cureChance) {
+            for (const s of [...statuses]) this.remove(entity, s.type);
+            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            addMessage?.(`${entity.speciesName} shed its status with ${entity.stats.ability}!`);
+            return { damage: 0 };
+        }
+
         let damage = 0;
         const expired: StatusType[] = [];
 
@@ -238,7 +259,8 @@ export class StatusEngine {
             }
 
             if (status.turnsLeft > 0) {
-                status.turnsLeft--;
+                // Self-Curer IQ skill removes an extra turn per tick (ends sooner).
+                status.turnsLeft = Math.max(0, status.turnsLeft - 1 - iqStatusDurationBonus(entity));
                 if (status.turnsLeft === 0) {
                     expired.push(status.type);
                 }
@@ -278,6 +300,10 @@ export class StatusEngine {
         }
         if (hasStatus(entity, 'freeze')) {
             addMessage?.(`${entity.speciesName} is frozen solid!`);
+            return false;
+        }
+        if (hasStatus(entity, 'immobilized')) {
+            addMessage?.(`${entity.speciesName} is immobilized and can't move!`);
             return false;
         }
         if (hasStatus(entity, 'petrified')) {

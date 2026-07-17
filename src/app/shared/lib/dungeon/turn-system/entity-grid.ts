@@ -12,6 +12,10 @@ export class EntityGrid {
         return this.grid.get(posKey(pos));
     }
 
+    getById(id: string): DungeonEntity | undefined {
+        return this.entities.get(id);
+    }
+
     add(entity: DungeonEntity): void {
         this.entities.set(entity.id, entity);
         this.grid.set(posKey(entity.position), entity);

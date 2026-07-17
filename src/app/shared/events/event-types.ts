@@ -15,6 +15,8 @@ export const AppEvents = {
     ITEM_THROWN: 'item-thrown',
     ITEM_GIVEN: 'item-given',
     ITEM_DROPPED: 'item-dropped',
+    ITEM_STAT_BOOST: 'item-stat-boost',
+    ITEM_IQ_GAIN: 'item-iq-gain',
     TRAP_TRIGGERED: 'trap-triggered',
     FLOOR_ADVANCED: 'floor-advanced',
     BELLY_EMPTY: 'belly-empty',
@@ -88,6 +90,16 @@ export interface EventMap {
     };
     /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
     [AppEvents.ITEM_DROPPED]: { x: number; y: number; itemKey: string };
+    /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
+     *  to the eater's roster entry so it survives the run. */
+    [AppEvents.ITEM_STAT_BOOST]: {
+        entityId: string;
+        stat: 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp';
+        amount: number;
+    };
+    /** A Gummi was eaten in-dungeon (doc 16); scene persists the
+     *  type-derived IQ gain to the eater's roster entry. */
+    [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     [AppEvents.BELLY_EMPTY]: Record<string, never>;

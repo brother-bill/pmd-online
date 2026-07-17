@@ -98,6 +98,8 @@ export interface ItemDef {
      * item id via `megaFormeForStone` — this is just the "is a stone" marker.
      */
     megaStone?: boolean;
+    /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
+    evolutionItem?: boolean;
 }
 
 function def(item: ItemDef): ItemDef {
@@ -106,20 +108,28 @@ function def(item: ItemDef): ItemDef {
 
 // ─── gummis (IQ, doc 16) ───
 // One per type + the two flat specials. The IQ gain is type-derived at feed
-// time (pmd-gummi.ts), so these carry only the Gummi's type. Textures reuse the
-// single CDN gummi sprite for now (per-type tints are a later polish).
+// time (pmd-gummi.ts), so these carry only the Gummi's type. Each type wears
+// its canonical PMD gummi color (all 19 Gummi_* sprites are CDN-verified).
 const GUMMI_TYPE_LIST = [
     'Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison',
     'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark',
     'Steel', 'Fairy',
 ] as const;
+/** Canonical PMD gummi color per type (RawAsset/Item Gummi_* sprites). */
+const GUMMI_COLOR: Record<(typeof GUMMI_TYPE_LIST)[number], string> = {
+    Normal: 'White', Fire: 'Red', Water: 'Blue', Electric: 'Yellow',
+    Grass: 'Grass', Ice: 'Clear', Fighting: 'Orange', Poison: 'Pink',
+    Ground: 'Brown', Flying: 'Sky', Psychic: 'Gold', Bug: 'Green',
+    Rock: 'Gray', Ghost: 'Purple', Dragon: 'Royal', Dark: 'Black',
+    Steel: 'Silver', Fairy: 'Magenta',
+};
 const GUMMI_DEFS: ItemDef[] = [
     ...GUMMI_TYPE_LIST.map(t =>
         def({
             id: `${t.toLowerCase()}_gummi`,
             name: `${t} Gummi`,
             category: 'food',
-            texture: 'Gummi_Gold.None',
+            texture: `Gummi_${GUMMI_COLOR[t]}.None`,
             buyPrice: 80,
             sellPrice: 20,
             effect: { kind: 'iq-gain', gummiType: t },
@@ -128,13 +138,62 @@ const GUMMI_DEFS: ItemDef[] = [
             stackable: true,
         }),
     ),
-    def({ id: 'wonder_gummi', name: 'Wonder Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'iq-gain', flat: 15 }, shopWeight: 1, floorLoot: true, stackable: true }),
+    def({ id: 'wonder_gummi', name: 'Wonder Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'iq-gain', flat: 15 }, shopWeight: 1, floorLoot: true, stackable: true }),
     def({ id: 'nectar', name: 'Nectar', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'iq-gain', flat: 10 }, shopWeight: 1, floorLoot: true, stackable: true }),
 ];
+
+// ─── evolution items (doc 16) ───
+// The specific EoS evolution items (stones, Link Cable, Ribbons…) — used at the
+// Luminous Spring for item-gated evolutions. Ids match pmd-evolution.generated
+// (PMD_ITEM_EVOLUTION). Textures reuse CDN-verified Stone/Bow/Rock/Scarf/Band art.
+const EVO_ITEM: Record<string, { name: string; texture: string }> = {
+    fire_stone: { name: 'Fire Stone', texture: 'Stone_Red.None' },
+    water_stone: { name: 'Water Stone', texture: 'Stone_Blue.None' },
+    leaf_stone: { name: 'Leaf Stone', texture: 'Stone_Green.None' },
+    thunderstone: { name: 'Thunderstone', texture: 'Stone_Yellow.None' },
+    moon_stone: { name: 'Moon Stone', texture: 'Stone_White.None' },
+    sun_stone: { name: 'Sun Stone', texture: 'Stone_Orange.None' },
+    shiny_stone: { name: 'Shiny Stone', texture: 'Stone_White.None' },
+    dusk_stone: { name: 'Dusk Stone', texture: 'Stone_Black.None' },
+    dawn_stone: { name: 'Dawn Stone', texture: 'Stone_Purple.None' },
+    oval_stone: { name: 'Oval Stone', texture: 'Stone_White.None' },
+    sun_ribbon: { name: 'Sun Ribbon', texture: 'Bow_Pink.None' },
+    lunar_ribbon: { name: 'Lunar Ribbon', texture: 'Bow_Silver.None' },
+    link_cable: { name: 'Link Cable', texture: 'Stone_Purple.None' },
+    kings_rock: { name: "King's Rock", texture: 'Rock_Brown.None' },
+    metal_coat: { name: 'Metal Coat', texture: 'Stone_Brown.None' },
+    deepseatooth: { name: 'DeepSeaTooth', texture: 'Stone_Blue.None' },
+    deepseascale: { name: 'DeepSeaScale', texture: 'Stone_Blue.None' },
+    electrizer: { name: 'Electirizer', texture: 'Stone_Yellow.None' },
+    magmarizer: { name: 'Magmarizer', texture: 'Stone_Red.None' },
+    protector: { name: 'Protector', texture: 'Rock_Brown.None' },
+    razor_claw: { name: 'Razor Claw', texture: 'Band_Gray.None' },
+    razor_fang: { name: 'Razor Fang', texture: 'Band_Gray.None' },
+    reaper_cloth: { name: 'Reaper Cloth', texture: 'Scarf_Green.None' },
+    beauty_scarf: { name: 'Beauty Scarf', texture: 'Scarf_Pink.None' },
+    dragon_scale: { name: 'Dragon Scale', texture: 'Scarf_Green.None' },
+    coronet_rock: { name: 'Coronet Rock', texture: 'Rock_Brown.None' },
+    mossy_rock: { name: 'Mossy Rock', texture: 'Rock_Purple.None' },
+    frozen_rock: { name: 'Frozen Rock', texture: 'Rock_Purple.None' },
+};
+const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }]) =>
+    def({
+        id,
+        name,
+        category: 'held',
+        texture,
+        buyPrice: 3000,
+        sellPrice: 800,
+        effect: { kind: 'none' },
+        shopWeight: 0,
+        evolutionItem: true,
+    }),
+);
 
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
+        ...EVO_DEFS,
         // ─── food ───
         def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),

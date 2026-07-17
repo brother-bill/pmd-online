@@ -121,8 +121,24 @@ Two invariants govern all integration:
 
 **Tier 3 — large / opt-in:**
 - **PMD-native stat + damage system** (balance-breaking migration).
-- **Hardcoded EoS dungeons** (nostalgia track).
 - **Shareable Wondermail-style codes** (multiplayer social; our own encoding).
+
+## Unified dungeon format (done — the "ideal global format" + A/B blend)
+
+`SpawnEntry` now carries optional `level` (EoS-authentic fixed spawn level; absent →
+the per-floor `enemyLevelForFloor` formula) and `floors: [min,max]` (the floor band an
+entry spawns on; absent → whole dungeon). Backward-compatible: existing `{species,weight}`
+entries behave exactly as before. `buildEnemyPool(floor)` filters by band; the enemy
+spawner uses `entry.level ?? rollLevel(options)`.
+
+`generate-spawn-tables.ts` populates it: the 39 of our 104 dungeons whose names match an
+Explorers-of-Sky dungeon get that dungeon's **faithful per-floor bands** (species + level +
+%→weight) as the CORE (A), plus a small type-matched **newer-gen tail** (floorless, weight 1)
+for gen 5+ coverage (B). The other 65 dungeons stay procedural. Storylines/playthroughs layer
+on top via the existing story system (dungeons are data the story references).
+
+Netcode: spawn data is a build-time generated constant; `%`→weight and band filtering are
+deterministic, so all peers build identical floors from the shared seed.
 
 Each Tier ≥1 item follows the established pipeline: capture data → `generate-*.ts`
 parser (name→`@pkmn` id) → `.generated.ts` → wire into the system → id-validation spec

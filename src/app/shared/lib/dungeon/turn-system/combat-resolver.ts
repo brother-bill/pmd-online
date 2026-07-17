@@ -18,7 +18,23 @@ import {
     abilitySurvivesOHKO,
     abilityAccuracyStageBonus,
 } from './ability-engine';
-import { iqSureHit } from './iq-skills';
+import {
+    iqSureHit,
+    iqHealMultiplier,
+    iqBlocksCrit,
+    iqAccuracyPenalty,
+    iqAccuracyMultiplier,
+    iqCritBonus,
+    iqHitAndRunner,
+    HIT_AND_RUNNER_CHANCE,
+    resolveIqCounter,
+    iqIntimidator,
+    INTIMIDATOR_CHANCE,
+    applyPracticeSwingerOnMiss,
+    iqErraticPlayer,
+    iqCheerleader,
+    CHEERLEADER_ATK_STAGES,
+} from './iq-skills';
 import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
 
@@ -309,6 +325,44 @@ export class CombatResolver {
     /**
      * Resolve damage against a single target.
      */
+    /**
+     * The attacker's stat stages, raised for the Cheerleader IQ aura: if a
+     * living SAME-SIDE ally on one of the 8 neighbouring tiles holds Cheerleader,
+     * Attack & Sp. Atk go up CHEERLEADER_ATK_STAGES. Returns the original object
+     * when there's no boost (no clone, so the common path is allocation-free and
+     * a Cheerleader-less fight — e.g. the combat goldens — is byte-identical).
+     */
+    private static cheerleaderAdjustedStages(
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+    ): DungeonEntity['stats']['statStages'] {
+        const stages = attacker.stats.statStages;
+        const attackerIsTeam = attacker.isPlayer || attacker.isAlly;
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const ally = context.getEntityAt({
+                    x: attacker.position.x + dx,
+                    y: attacker.position.y + dy,
+                });
+                if (
+                    ally &&
+                    ally.id !== attacker.id &&
+                    ally.stats.hp > 0 &&
+                    (ally.isPlayer || ally.isAlly) === attackerIsTeam &&
+                    iqCheerleader(ally)
+                ) {
+                    return {
+                        ...stages,
+                        atk: Math.min(20, stages.atk + CHEERLEADER_ATK_STAGES),
+                        spAtk: Math.min(20, stages.spAtk + CHEERLEADER_ATK_STAGES),
+                    };
+                }
+            }
+        }
+        return stages;
+    }
+
     private static resolveSingleTarget(
         attacker: DungeonEntity,
         target: DungeonEntity,
@@ -329,6 +383,8 @@ export class CombatResolver {
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
             const missMsg = `${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`;
             context.addMessage(missMsg);
+            // Practice Swinger IQ: a whiff pumps the holder's offenses briefly.
+            applyPracticeSwingerOnMiss(attacker);
             return {
                 hit: false,
                 damage: 0,
@@ -347,9 +403,36 @@ export class CombatResolver {
             return this.resolveStatusEffect(attacker, target, moveName, move, context);
         }
 
+        // Intimidator IQ: a chance to fully stop an incoming close-up (melee,
+        // front-1) attack. `iqIntimidator` gates the RNG so non-holders draw
+        // none; runs wherever the attack resolves (host-authoritative in MP).
+        if (
+            (move?.range ?? 'front-1') === 'front-1' &&
+            iqIntimidator(target) &&
+            gameplayRng() < INTIMIDATOR_CHANCE
+        ) {
+            const blockMsg = `${target.speciesName} intercepted the attack!`;
+            context.addMessage(blockMsg);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blockMsg],
+                targetDefeated: false,
+                targetId: target.id,
+                particleKey: move?.particleKey,
+                animationType: move?.animationType,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         // Roll for crit — always consume the RNG (keeps the seeded stream
-        // stable), but Battle/Shell Armor force the outcome to false.
-        const isCritical = gameplayRng() < CRIT_RATE && !abilityBlocksCrit(target);
+        // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
+        // force the outcome to false. Sharp Shooter / Type-Advantage Master
+        // raise the attacker's crit THRESHOLD (no extra draw → stream stable).
+        const critRate = CRIT_RATE + iqCritBonus(attacker, move?.type, target.stats.types);
+        const isCritical =
+            gameplayRng() < critRate && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
@@ -357,13 +440,16 @@ export class CombatResolver {
             damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
                 attackerLevel: attacker.stats.level,
                 defenderLevel: target.stats.level,
-                attackerStatStages: attacker.stats.statStages,
+                // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
+                attackerStatStages: this.cheerleaderAdjustedStages(attacker, context),
                 defenderStatStages: target.stats.statStages,
                 attackerAbility: attacker.stats.ability,
                 defenderAbility: target.stats.ability,
                 isCritical,
                 isTeamMember: attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
+                // Erratic Player IQ sharpens type match-ups in the damage roll.
+                iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
             });
         } catch {
             damageResult = {
@@ -540,13 +626,14 @@ export class CombatResolver {
             context.notifyEntityDamaged?.(target, move?.type);
             // Secondary effects straight from dex data (Thunderbolt's 10% par, etc.)
             secondaries = this.applySecondaryEffects(attacker, target, moveName, context);
-            // PMD ability on-hit reactions land on the ATTACKER (Static /
-            // Poison Point / Flame Body / Effect Spore contact status, Rough
-            // Skin recoil). Host-authoritative, on the seeded gameplay RNG.
-            resolveDefenderOnHit(attacker, target, move, finalDamage, {
+            // On-hit reactions landing on the ATTACKER — PMD abilities (Static /
+            // Poison Point / Flame Body / Effect Spore contact status, Rough Skin
+            // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
+            const onHitHooks = {
                 rng: gameplayRng,
-                applyStatus: (e, s) => context.applyStatusToEntity?.(e, s) ?? false,
-                dealRecoil: (e, amount) => {
+                applyStatus: (e: DungeonEntity, s: StatusType) =>
+                    context.applyStatusToEntity?.(e, s) ?? false,
+                dealRecoil: (e: DungeonEntity, amount: number) => {
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
                     EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                         entityId: e.id,
@@ -561,8 +648,23 @@ export class CombatResolver {
                         });
                     }
                 },
-                addMessage: m => context.addMessage(m),
-            });
+                addMessage: (m: string) => context.addMessage(m),
+            };
+            // Hit-and-Runner IQ: a chance the attacker slips away before the
+            // foe reacts, skipping BOTH the contact abilities and Counter. The
+            // roll is gated behind the skill so non-holders draw no RNG.
+            const skipReaction =
+                iqHitAndRunner(attacker) && gameplayRng() < HIT_AND_RUNNER_CHANCE;
+            if (!skipReaction) {
+                resolveDefenderOnHit(attacker, target, move, finalDamage, onHitHooks);
+                resolveIqCounter(
+                    target,
+                    move?.category === 'Physical',
+                    finalDamage,
+                    onHitHooks,
+                    attacker,
+                );
+            }
         }
 
         return {
@@ -631,9 +733,10 @@ export class CombatResolver {
             attempted = true;
             const [num, den] = moveData.heal;
             const missing = target.stats.maxHp - target.stats.hp;
+            // Wise Healer IQ skill boosts self-heal moves by 15%.
             const healAmount = Math.min(
                 missing,
-                Math.max(1, Math.floor((target.stats.maxHp * num) / den)),
+                Math.max(1, Math.floor(((target.stats.maxHp * num) / den) * iqHealMultiplier(target))),
             );
             if (healAmount > 0) {
                 target.stats.hp += healAmount;
@@ -799,8 +902,13 @@ export class CombatResolver {
         const accMultiplier = stageToMultiplier(accStage);
         const evaMultiplier = stageToMultiplier(evaStage);
 
-        // PMD accuracy: moveAcc * (accMultiplier / evaMultiplier) / 100
-        const hitChance = (moveAccuracy * accMultiplier) / evaMultiplier / 100;
+        // PMD accuracy: moveAcc * (accMultiplier / evaMultiplier) / 100, then
+        // the attacker's Concentrator raises it and the target's evasion IQ
+        // skills (Quick Dodger / Clutch Performer / Concentrator) adjust it.
+        const hitChance =
+            ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
+            iqAccuracyMultiplier(attacker) *
+            iqAccuracyPenalty(target);
         return gameplayRng() < hitChance;
     }
 }

@@ -37,6 +37,17 @@ export interface SpawnEntry {
     species: string;
     /** Relative weight within the dungeon's pool. */
     weight: number;
+    /**
+     * Unified dungeon format (doc 16): EoS-authentic explicit spawn level.
+     * Absent → the per-floor formula level (enemyLevelForFloor). Lets faithful
+     * EoS dungeon bands coexist with procedural, formula-levelled pools.
+     */
+    level?: number;
+    /**
+     * Inclusive floor range [min, max] this entry spawns on (EoS per-floor
+     * bands). Absent → the whole dungeon. Procedural entries stay floorless.
+     */
+    floors?: readonly [number, number];
 }
 
 /**
