@@ -347,3 +347,54 @@ describe('ItemUseHandler — missed throws land as floor items (doc 06 §3.6)', 
         expect(messages.join('\n')).toContain('vanished');
     });
 });
+
+describe('ItemUseHandler — thrown-item kills run the full defeat pipeline', () => {
+    it('a lethal thrown Gravelerock calls context.defeatEntity (boss-hang fix)', async () => {
+        const store = makeStore(['gravelerock']);
+        const handler = new ItemUseHandler(store);
+        const messages: string[] = [];
+        const enemy = {
+            id: 'boss-1',
+            speciesName: 'Mew',
+            pokemonId: '0151',
+            position: { x: 5, y: 6 },
+            direction: 'up',
+            isPlayer: false,
+            isAlly: false,
+            isBoss: true,
+            moves: ['Ancient Power'],
+            stats: {
+                hp: 5,
+                maxHp: 50,
+                level: 30,
+                types: ['Psychic'],
+                statStages: { atk: 10, def: 10, spAtk: 10, spDef: 10, speed: 10, accuracy: 10, evasion: 10 },
+                travelSpeed: 1,
+            },
+            destroy: () => undefined,
+            playFaint: () => Promise.resolve(),
+        } as unknown as DungeonEntity;
+
+        const defeated: string[] = [];
+        const context = {
+            ...makeContext(messages),
+            getEntityAt: (p: { x: number; y: number }) =>
+                p.x === enemy.position.x && p.y === enemy.position.y ? enemy : undefined,
+            defeatEntity: (d: DungeonEntity) => {
+                defeated.push(d.id);
+                return Promise.resolve();
+            },
+        } as unknown as TurnEngineContext;
+
+        const thrower = makeEntity();
+        thrower.position = { x: 5, y: 5 };
+        thrower.direction = 'down'; // throws toward the enemy at (5,6)
+
+        await handler.throwItem('gravelerock', thrower, context);
+
+        // The 10-damage rock kills the 5-HP boss → the defeat pipeline runs,
+        // which removes it and fires the annihilation victory (was the hang).
+        expect(defeated).toContain('boss-1');
+        expect(enemy.stats.hp).toBe(0);
+    });
+});

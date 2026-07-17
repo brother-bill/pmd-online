@@ -43,6 +43,7 @@ import {
     iqMapSurveyor,
     iqStairSensor,
     iqAcuteSniffer,
+    iqNontraitor,
 } from './iq-skills';
 import { mplog } from '../../multiplayer/mp-debug';
 import type { ReplicatedHit } from '../../multiplayer/protocol';
@@ -548,7 +549,8 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('enemy');
             const enemies = this.getSortedEnemies();
 
-            // Remove dead enemies first
+            // Remove dead enemies first (recoil/DoT kills that lingered at 0 HP)
+            let sweptEnemy = false;
             for (let i = enemies.length - 1; i >= 0; i--) {
                 const enemy = enemies[i];
                 if (enemy.stats.hp <= 0) {
@@ -557,8 +559,12 @@ export class TurnEngine implements TurnEngineContext {
                     this.ppTracker.removeEntity(enemy.id);
                     this.enemies = this.enemies.filter(e => e.id !== enemy.id);
                     enemies.splice(i, 1);
+                    sweptEnemy = true;
                 }
             }
+            // A last enemy felled off the combat path (Counter/Aftermath/DoT)
+            // still has to end the boss floor.
+            if (sweptEnemy) this.checkAnnihilationVictory();
 
             if (this.isPuppet()) {
                 // MP non-host: enemies are replayed from host events — only
@@ -1577,7 +1583,18 @@ export class TurnEngine implements TurnEngineContext {
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         entity.destroy();
+        this.checkAnnihilationVictory();
+    }
 
+    /**
+     * Fire the boss annihilation-victory once the last enemy leaves the board.
+     * Called from removeEntity AND the enemy-phase dead-sweep, so EVERY kill
+     * path ends the run — not just the combat/thrown-item ones that route
+     * through removeEntity. (A boss felled by Counter/Aftermath recoil or a
+     * status/weather DoT is cleared by the sweep, which used to skip this check
+     * and leave the run hanging in an empty boss room.)
+     */
+    private checkAnnihilationVictory(): void {
         if (this.annihilationVictory && this.running && this.enemies.length === 0) {
             // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
@@ -1950,6 +1967,26 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(`${entity.speciesName} is confused!`);
 
         if (action.type === 'attack') {
+            // Nontraitor IQ: a confused holder won't swing at its own side. Pick
+            // only from directions with no living ally; if fully boxed in by
+            // allies, hold rather than commit friendly fire.
+            if (iqNontraitor(entity)) {
+                const entityIsTeam = entity.isPlayer || entity.isAlly;
+                const safeDirs = dirs.filter(d => {
+                    const off = DIRECTION_OFFSETS[d];
+                    const occ = this.getEntityAt({
+                        x: entity.position.x + off.x,
+                        y: entity.position.y + off.y,
+                    });
+                    return (
+                        !occ || occ.stats.hp <= 0 || (occ.isPlayer || occ.isAlly) !== entityIsTeam
+                    );
+                });
+                if (safeDirs.length === 0) return { type: 'wait' };
+                const safeDir = safeDirs[Math.floor(gameplayRng() * safeDirs.length)];
+                entity.direction = safeDir;
+                return { ...action, direction: safeDir };
+            }
             entity.direction = dir;
             return { ...action, direction: dir };
         }
@@ -2301,37 +2338,53 @@ export class TurnEngine implements TurnEngineContext {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            // Remote-peer mirrors never die locally — the owning client is
-            // authoritative for its own faint (doc 10 §5)
-            if (defeated.isRemotePeer) continue;
+            await this.defeatEntity(defeated, killer);
+        }
+    }
 
-            if (killer && (killer.isPlayer || killer.isAlly)) {
-                await this.awardExperience(killer, defeated);
-            }
+    /**
+     * The full single-entity defeat pipeline: XP, Aftermath, faint animation,
+     * removal (which triggers the annihilation-victory check), then leader-KO
+     * recruitment. Shared by combat (handleDefeatedEntities) AND thrown-item
+     * kills (item-use-handler) so a boss felled by a Gravelrock ends the run
+     * exactly like one felled by a move — the earlier gap that left a 0-HP boss
+     * lingering in `this.enemies`, so the victory never fired and the room hung.
+     */
+    async defeatEntity(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void> {
+        // Remote-peer mirrors never die locally — the owning client is
+        // authoritative for its own faint (doc 10 §5)
+        if (defeated.isRemotePeer) return;
+        // Double-defeat guard: an enemy already removed from the board is done
+        // (e.g. a thrown-item kill landing after combat already felled it).
+        const isEnemy = !defeated.isPlayer && !defeated.isAlly;
+        if (isEnemy && !this.enemies.includes(defeated)) return;
 
-            const recruitCandidate = {
-                species: defeated.speciesName,
-                level: defeated.stats.level,
-                moves: [...defeated.moves],
-                position: { ...defeated.position },
-                isBoss: !!defeated.isBoss,
-                isEnemy: !defeated.isPlayer && !defeated.isAlly,
-                shiny: defeated.isShiny === true,
-            };
+        if (killer && (killer.isPlayer || killer.isAlly)) {
+            await this.awardExperience(killer, defeated);
+        }
 
-            // Aftermath explodes on the fallen holder before it's removed.
-            this.applyAftermath(defeated);
+        const recruitCandidate = {
+            species: defeated.speciesName,
+            level: defeated.stats.level,
+            moves: [...defeated.moves],
+            position: { ...defeated.position },
+            isBoss: !!defeated.isBoss,
+            isEnemy: !defeated.isPlayer && !defeated.isAlly,
+            shiny: defeated.isShiny === true,
+        };
 
-            if (defeated.playFaint) {
-                await defeated.playFaint();
-            }
-            this.removeEntity(defeated);
+        // Aftermath explodes on the fallen holder before it's removed.
+        this.applyAftermath(defeated);
 
-            // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
-            // rolled after removal so the recruit can take the fallen tile
-            if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
-                await this.tryWildRecruit(recruitCandidate);
-            }
+        if (defeated.playFaint) {
+            await defeated.playFaint();
+        }
+        this.removeEntity(defeated);
+
+        // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
+        // rolled after removal so the recruit can take the fallen tile
+        if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
+            await this.tryWildRecruit(recruitCandidate);
         }
     }
 

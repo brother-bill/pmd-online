@@ -15,16 +15,19 @@ import { InjectableService } from '../../services/injectable/injectable.service'
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../services/asset.service';
 import { AudioSettingsService } from '../../services/audio-settings/audio-settings.service';
+import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
+import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 
 @Component({
     selector: 'app-phaser-game',
     templateUrl: 'phaser-game.component.html',
     styleUrls: ['./phaser-game.component.scss'],
     standalone: true,
-    imports: [CommonModule, BaseUiOverlayComponent],
+    imports: [CommonModule, BaseUiOverlayComponent, TouchControlsComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit {
+    protected readonly touchDevice = inject(TouchDeviceService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);
@@ -54,7 +57,9 @@ export class PhaserGameComponent implements OnInit {
             keyboard: true,
             mouse: true,
             touch: true,
-            activePointers: 1,
+            // 3 = two simultaneous touch points (pinch zoom) + one spare;
+            // Phaser's docs recommend one more than you actually need
+            activePointers: 3,
         },
         backgroundColor: '#000000',
         render: {

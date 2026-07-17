@@ -105,21 +105,35 @@ Two invariants govern all integration:
 ## Priority tiers
 
 **Tier 0 — netcode correctness (do first):**
-- Fix `tryWildRecruit` host-authority + add a `recruited` protocol event. Real MP
-  desync bug in existing code; blocks safe recruitment depth.
+- ✅ **RESOLVED by redesign, not the fix above**: recruitment is now
+  **owner-authoritative** (see the NETCODE header in `progression/recruitment.ts`) —
+  `tryWildRecruit` only runs for the LOCAL player's KO and mutates that client's
+  private roster, so no `recruited` protocol event is needed (broadcasting a
+  private-roster mutation would be wrong). Puppets never roll: enemy combat is
+  host-resolved and replicated, so the local RNG draw can't desync shared state.
 
 **Tier 1 — high value, gen-safe, mostly unblocked:**
 - ✅ **Movelist description re-import** (done — 464/465 moves now have PMD text).
-- **Recruit-rate data + EoS formula** (pairs with Tier 0).
-- **Gummi → IQ system** (type-derivable = all gens free; adds IQ value + gummi items).
-- **Learnset import** (proper PMD movesets; `@pkmn` fallback).
+- ✅ **Recruit-rate data + EoS formula** (`pmd-recruit-data.generated.ts` +
+  `wildRecruitChance` with level bands, held-item mods, Fast Friend IQ; BST/prevo
+  fallback for gen 5+).
+- ✅ **Gummi → IQ system** (`pokemon-data/pmd-gummi.ts`, type-keyed; in-dungeon
+  belly+IQ wired in `item-use-handler.ts`).
+- ✅ **Learnset import** (`pmd-learnset.generated.ts`; consumed by
+  `entity-stats-factory.ts` movesets + `progression/move-learn.ts` level-ups).
 
 **Tier 2 — medium:**
-- **Evolution data table** (EoS methods + `@pkmn` fallback; upgrade Luminous Spring).
-- **IQ skills** (62 skills; netcode-careful — host-authoritative procs).
-- **Bulletin mission-type variety** (escort/arrest/delivery/impostor).
+- ✅ **Evolution data table** (`progression/pmd-evolution.generated.ts`; Luminous
+  Spring dialog reads it).
+- 🔶 **IQ skills** — 54/62 wired (see the WIRED ledger atop `iq-skills.ts`; all
+  owner-side resolution, no protocol events). Remaining 8 are deliberate skips
+  (no subsystem / no effect / AI already covers the spirit); House Avoider +
+  Nature Gifter predicates parked awaiting Monster-House marking / party-seed
+  effects.
+- ✅ **Bulletin mission-type variety** (escort / deliver-item / defeat-outlaw on
+  the board).
 
-**Tier 3 — large / opt-in:**
+**Tier 3 — large / opt-in (not started, unchanged):**
 - **PMD-native stat + damage system** (balance-breaking migration).
 - **Shareable Wondermail-style codes** (multiplayer social; our own encoding).
 

@@ -12,6 +12,7 @@ import {
     iqErraticPlayer,
     iqTrapAvoider,
     iqLavaEvader,
+    iqDedicatedTraveler,
 } from './iq-skills';
 
 /**
@@ -123,6 +124,16 @@ export class EnemyAI {
         // Try to detect the nearest hostile target
         const player = this.findTarget(entity, context, isWalkable, sightRange);
 
+        // Wary Fighter IQ: a fresh miss makes the holder back off a square this
+        // turn (once) instead of pressing the attack. Flag is set in combat.
+        if (entity.stats.waryRetreat) {
+            entity.stats.waryRetreat = false;
+            if (player && !movementOnly) {
+                const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                if (away) return away;
+            }
+        }
+
         if (player) {
             // Update memory — we can see the player right now
             this.updateMemory(entity, player.position, true);
@@ -130,6 +141,11 @@ export class EnemyAI {
             const dist = this.chebyshevDist(entity.position, player.position);
 
             if (!movementOnly) {
+                // Dedicated Traveler [Ally] closes the gap rather than sniping —
+                // it "moves before attacking" when not already adjacent.
+                if (entity.isAlly && dist > 1 && iqDedicatedTraveler(entity)) {
+                    return this.pursueTarget(entity, player.position, context, moveWalkable);
+                }
                 // 1. Try ranged attack
                 const rangedAttack = this.tryRangedAttack(entity, player, context);
                 if (rangedAttack) {
@@ -555,6 +571,41 @@ export class EnemyAI {
      * Move toward a target using A* pathfinding.
      * PMD preference: diagonal movement before orthogonal when pursuing.
      */
+    /**
+     * Step one square directly away from `threat` (Wary Fighter). Tries the
+     * straight-back tile first, then its two diagonal neighbours; returns null
+     * (→ caller falls through to normal behaviour) if the holder is cornered.
+     */
+    private static retreatStep(
+        entity: DungeonEntity,
+        threat: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const bx = Math.sign(entity.position.x - threat.x);
+        const by = Math.sign(entity.position.y - threat.y);
+        if (bx === 0 && by === 0) return null;
+        const candidates: GridPosition[] = [
+            { x: entity.position.x + bx, y: entity.position.y + by },
+            { x: entity.position.x + bx, y: entity.position.y },
+            { x: entity.position.x, y: entity.position.y + by },
+        ];
+        for (const pos of candidates) {
+            if (
+                (pos.x !== entity.position.x || pos.y !== entity.position.y) &&
+                isWalkable(pos) &&
+                context.canMoveTo(entity, pos)
+            ) {
+                return {
+                    type: 'move',
+                    direction: directionFromOffset(pos.x - entity.position.x, pos.y - entity.position.y),
+                    targetPosition: pos,
+                };
+            }
+        }
+        return null;
+    }
+
     private static pursueTarget(
         entity: DungeonEntity,
         target: GridPosition,

@@ -62,3 +62,32 @@ describe('EnemyAI — Trap Avoider ally pathing', () => {
         expect(action.targetPosition).toEqual({ x: 1, y: 0 });
     });
 });
+
+describe('EnemyAI — Wary Fighter retreat', () => {
+    it('an ally flagged waryRetreat steps directly away from the nearest foe, once', () => {
+        const ally = makeAlly(180, 'E'); // Wary Fighter group EFHJ, req 180
+        ally.position = { x: 5, y: 5 };
+        ally.stats.waryRetreat = true;
+        const foe = {
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 5, y: 4 }, // directly above the ally
+            isPlayer: false,
+            isAlly: false,
+            stats: { hp: 20, maxHp: 20, level: 5, types: ['Normal'] },
+        } as unknown as DungeonEntity;
+        const ctx = {
+            isWalkable: () => true,
+            isWalkableFor: () => true,
+            getEntityAt: (p: { x: number; y: number }) =>
+                p.x === foe.position.x && p.y === foe.position.y ? foe : undefined,
+            getEntitiesById: () => undefined,
+            canMoveTo: () => true,
+        } as unknown as TurnEngineContext;
+
+        const action = EnemyAI.decide(ally, ctx);
+        expect(action.type).toBe('move');
+        expect(action.targetPosition).toEqual({ x: 5, y: 6 }); // away from (5,4)
+        expect(ally.stats.waryRetreat).toBe(false); // consumed
+    });
+});

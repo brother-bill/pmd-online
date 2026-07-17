@@ -435,6 +435,26 @@ export class DungeonScene extends BaseScene {
             cam.setZoom(z);
         });
 
+        // Pinch zoom — the touch counterpart of the wheel (same 1–10 clamp,
+        // but continuous). Reads the two touch pointers each frame; the DOM
+        // touch controls sit above the canvas and swallow their own touches,
+        // so only fingers on open canvas ever reach these pointers.
+        let pinchPrevDist = 0;
+        this.events.on('update', () => {
+            const p1 = this.input.pointer1;
+            const p2 = this.input.pointer2;
+            if (!p1?.isDown || !p2?.isDown) {
+                pinchPrevDist = 0;
+                return;
+            }
+            const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
+            if (pinchPrevDist > 0 && dist > 0) {
+                const cam = this.cameras.main;
+                cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dist / pinchPrevDist), 1, 10));
+            }
+            pinchPrevDist = dist;
+        });
+
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
 
@@ -2525,11 +2545,11 @@ export class DungeonScene extends BaseScene {
                     // NEW: pass dungeon props
                     currentMapName: this.currentMapName,
                 },
-                width: '900px',
-                height: '650px',
+                // No pane size — the dialog root sizes itself (full screen by
+                // default, user-resizable with the size persisted)
             },
-            // Legacy screen-space dialog: sized in real px, pre-dates the
-            // canvas-follow zoom — scaling pushes it off-screen
+            // Screen-space dialog: sized in real px, opts out of the
+            // canvas-follow zoom (--ui-dialog-zoom) which would push it off
             { scaled: false },
         );
     }

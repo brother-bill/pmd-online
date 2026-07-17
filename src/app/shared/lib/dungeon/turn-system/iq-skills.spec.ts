@@ -41,6 +41,10 @@ import {
     iqHouseAvoider,
     iqCheerleader,
     iqAbsoluteMover,
+    iqBodyguard,
+    iqNontraitor,
+    iqDedicatedTraveler,
+    iqWaryFighter,
 } from './iq-skills';
 import type { DungeonEntity, EntityStats } from './entity-types';
 
@@ -280,6 +284,14 @@ describe('iq-skills — wired effects', () => {
         expect(iqCheerleader(ent(999, 'A'))).toBe(false); // A not in BE
         expect(iqAbsoluteMover(ent(990, 'J'))).toBe(true);
         expect(iqAbsoluteMover(ent(999, 'A'))).toBe(false); // A not in J
+        // Protection/behaviour: Bodyguard (BEH, 65), Nontraitor (all, 40),
+        // Dedicated Traveler (ABD, 1), Wary Fighter (EFHJ, 180).
+        expect(iqBodyguard(ent(65, 'B'))).toBe(true);
+        expect(iqBodyguard(ent(999, 'A'))).toBe(false); // A not in BEH
+        expect(iqNontraitor(ent(40, 'F'))).toBe(true);
+        expect(iqDedicatedTraveler(ent(1, 'D'))).toBe(true);
+        expect(iqWaryFighter(ent(180, 'E'))).toBe(true);
+        expect(iqWaryFighter(ent(999, 'A'))).toBe(false); // A not in EFHJ
     });
 
     it('Time Tripper (I, 950) grants a permanent +1 travel-speed level at build', () => {

@@ -34,6 +34,9 @@ import {
     iqErraticPlayer,
     iqCheerleader,
     CHEERLEADER_ATK_STAGES,
+    iqBodyguard,
+    BODYGUARD_HP_FRACTION,
+    iqWaryFighter,
 } from './iq-skills';
 import { gameplayRng } from '../rng';
 import { RangeResolver } from './range-resolver';
@@ -131,8 +134,12 @@ export class CombatResolver {
             return [this.resolveStatusEffect(attacker, attacker, moveName, moveData, context)];
         }
 
-        // Find all valid targets using RangeResolver
-        const targets = RangeResolver.findTargetsInRange(attacker, moveName, context);
+        // Find all valid targets using RangeResolver. Bodyguard IQ then swaps a
+        // low-HP victim for an adjacent ally shielding it (host-authoritative in
+        // MP, like the other on-hit IQ reactions).
+        const targets = RangeResolver.findTargetsInRange(attacker, moveName, context).map(t =>
+            this.redirectBodyguard(t, attacker, context),
+        );
 
         console.debug(
             `[Combat] ${attacker.speciesName} used ${moveName} (${
@@ -363,6 +370,44 @@ export class CombatResolver {
         return stages;
     }
 
+    /**
+     * Bodyguard IQ: if `target` is a cornered ally (HP ≤ BODYGUARD_HP_FRACTION of
+     * max) and a living SAME-SIDE ally on an adjacent tile holds Bodyguard, that
+     * ally intercepts the hit. The attacker's own side never triggers it (a foe
+     * can't bodyguard your target). Returns the interceptor, else the original.
+     */
+    private static redirectBodyguard(
+        target: DungeonEntity,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+    ): DungeonEntity {
+        if (target.stats.hp > Math.ceil(target.stats.maxHp * BODYGUARD_HP_FRACTION)) return target;
+        const targetIsTeam = target.isPlayer || target.isAlly;
+        // A foe attacking one of your side can be intercepted; a same-side hit
+        // (confused friendly fire aside) isn't the Bodyguard case.
+        if ((attacker.isPlayer || attacker.isAlly) === targetIsTeam) return target;
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const guard = context.getEntityAt({
+                    x: target.position.x + dx,
+                    y: target.position.y + dy,
+                });
+                if (
+                    guard &&
+                    guard.id !== target.id &&
+                    guard.stats.hp > 0 &&
+                    (guard.isPlayer || guard.isAlly) === targetIsTeam &&
+                    iqBodyguard(guard)
+                ) {
+                    context.addMessage(`${guard.speciesName} shielded ${target.speciesName}!`);
+                    return guard;
+                }
+            }
+        }
+        return target;
+    }
+
     private static resolveSingleTarget(
         attacker: DungeonEntity,
         target: DungeonEntity,
@@ -385,6 +430,8 @@ export class CombatResolver {
             context.addMessage(missMsg);
             // Practice Swinger IQ: a whiff pumps the holder's offenses briefly.
             applyPracticeSwingerOnMiss(attacker);
+            // Wary Fighter IQ: flag the miss so the AI backs off next turn.
+            if (iqWaryFighter(attacker)) attacker.stats.waryRetreat = true;
             return {
                 hit: false,
                 damage: 0,

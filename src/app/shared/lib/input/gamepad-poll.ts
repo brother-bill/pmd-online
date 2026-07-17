@@ -14,15 +14,20 @@
  * Button indices follow the W3C "standard" mapping (LibGamepadButton).
  */
 
-/** The first connected pad, straight from the browser. */
+import { virtualGamepad } from './virtual-pad';
+
+/**
+ * The first connected pad, straight from the browser — falling back to the
+ * on-screen touch pad when no hardware is plugged in, so mobile players
+ * flow through the exact same code paths as controller players.
+ */
 export function activeGamepad(): Gamepad | null {
-    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
-        return null;
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        for (const pad of navigator.getGamepads()) {
+            if (pad && pad.connected) return pad;
+        }
     }
-    for (const pad of navigator.getGamepads()) {
-        if (pad && pad.connected) return pad;
-    }
-    return null;
+    return virtualGamepad();
 }
 
 export function padButtonPressed(pad: Gamepad | null, index: number): boolean {
@@ -52,4 +57,25 @@ export function padDirection(pad: Gamepad | null, deadzone = 0.3): { dx: number;
     if (padButtonPressed(pad, 12)) dy = -1;
     if (padButtonPressed(pad, 13)) dy = 1;
     return { dx, dy };
+}
+
+/**
+ * Continuous (analog) left-stick vector with deadzone, d-pad fallback as
+ * ±1 steps. Hub movement wants the full fidelity, not the 8-way snap —
+ * dungeon movement stays on padDirection() because it's grid-locked.
+ */
+export function padVector(pad: Gamepad | null, deadzone = 0.15): { x: number; y: number } {
+    if (!pad) return { x: 0, y: 0 };
+
+    const lx = pad.axes[0] ?? 0;
+    const ly = pad.axes[1] ?? 0;
+    if (Math.hypot(lx, ly) > deadzone) return { x: lx, y: ly };
+
+    let x = 0;
+    let y = 0;
+    if (padButtonPressed(pad, 14)) x = -1;
+    if (padButtonPressed(pad, 15)) x = 1;
+    if (padButtonPressed(pad, 12)) y = -1;
+    if (padButtonPressed(pad, 13)) y = 1;
+    return { x, y };
 }

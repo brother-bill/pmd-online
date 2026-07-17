@@ -5,7 +5,7 @@ import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-spri
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDMove } from '../lib/pokemon-data';
-import { activeGamepad, padButtonPressed, padDirection } from '../lib/input/gamepad-poll';
+import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -160,23 +160,25 @@ export class HubWorldPlayer {
         if (this.cursors?.up.isDown || this.wasd?.w.isDown) this.velocity.y = -1;
         else if (this.cursors?.down.isDown || this.wasd?.s.isDown) this.velocity.y = 1;
 
-        // Gamepad: left stick (analog) with d-pad fallback; A = attack
-        if (gamepad) {
-            if (this.velocity.x === 0 && this.velocity.y === 0) {
-                const pad = padDirection(gamepad);
-                this.velocity.x = pad.dx;
-                this.velocity.y = pad.dy;
-            }
-
-            const aPressed = padButtonPressed(gamepad, 0);
-            if (aPressed && !this.prevGamepadA) this.playAttack();
-            this.prevGamepadA = aPressed;
+        // Gamepad / touch stick: full analog fidelity in the hub (the
+        // dungeon snaps 8-way because it's grid-locked; here half-tilt
+        // means half speed). Helpers are null-safe when no pad exists.
+        if (this.velocity.x === 0 && this.velocity.y === 0) {
+            const stick = padVector(gamepad);
+            this.velocity.x = stick.x;
+            this.velocity.y = stick.y;
         }
 
-        // Normalize diagonal movement
-        if (this.velocity.x !== 0 && this.velocity.y !== 0) {
-            this.velocity.x *= 0.707;
-            this.velocity.y *= 0.707;
+        const aPressed = padButtonPressed(gamepad, 0);
+        if (aPressed && !this.prevGamepadA) this.playAttack();
+        this.prevGamepadA = aPressed;
+
+        // Clamp to unit length: keyboard diagonals (1,1) normalize as
+        // before, analog magnitudes below 1 pass through untouched
+        const magnitude = Math.hypot(this.velocity.x, this.velocity.y);
+        if (magnitude > 1) {
+            this.velocity.x /= magnitude;
+            this.velocity.y /= magnitude;
         }
 
         // Apply velocity
@@ -304,10 +306,14 @@ export class HubWorldPlayer {
     public destroy() {
         this.scene.events.off('update', this.update, this);
         this.scene.events.off('postupdate', this.syncShadow, this);
-        this.sprite.off('animationcomplete', this.onAnimationComplete, this);
-        this.sprite.destroy();
-        this.shadow.destroy();
-        this.pokemonManager.destroy();
+        // A fast hub exit can outrun the async sprite init (CDN sheets still
+        // loading) — destroy() runs inside Phaser's scene-transition step, so
+        // a throw here aborts the hub→dungeon handoff and wedges the run
+        // (dungeon scene starts but never activates; hit on mobile first).
+        this.sprite?.off('animationcomplete', this.onAnimationComplete, this);
+        this.sprite?.destroy();
+        this.shadow?.destroy();
+        this.pokemonManager?.destroy();
     }
 }
 

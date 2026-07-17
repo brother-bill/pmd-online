@@ -21,6 +21,15 @@ targets and the shared infrastructure.
   scene state so e2e can assert game state instead of pixel-guessing;
   Phaser canvas interactions driven by keyboard events (game is fully
   keyboard-playable by a11y requirement — the test suite leans on that).
+- **Touch (mobile virtual pad):** emulate a phone context
+  (`devices['Pixel 7']` — Playwright's `hasTouch`/`isMobile` flip the
+  `(hover: none) and (pointer: coarse)` gate the controls mount on) and
+  drive with **trusted** touch via CDP `Input.dispatchTouchEvent` (JS-
+  synthesized PointerEvents can't hold pointer capture). Gotchas: the
+  `app-touch-controls` host is zero-size in landscape (children are fixed)
+  — wait on `.stick-base`, never the host; the virtual pad feeds the same
+  `activeGamepad()` + `LibGamepadService` paths as hardware, so
+  `__pmdTestApi.playerPos()` movement asserts cover it.
 
 ## §2 Unit test targets by system
 

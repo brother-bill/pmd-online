@@ -1079,5 +1079,15 @@
         "bidoof": "Bidoof",
         "mewtwo": "Mewtwo",
         "lugia": "Lugia"
+    },
+    "touch_controls": {
+        "move": "Move",
+        "a": "A button: attack or confirm",
+        "b": "B button: hold to run, or cancel",
+        "x": "X button: interact or open menu",
+        "y": "Y button: hold to aim without moving",
+        "l": "L button: hold to open the move wheel",
+        "r": "R button: hold to open the move wheel",
+        "start": "Start button: toggle menu"
     }
 }

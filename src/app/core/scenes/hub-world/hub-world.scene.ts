@@ -254,8 +254,11 @@ export class HubWorldScene extends BaseScene {
             leaderDexId,
         ]);
 
-        // Wait for player to be fully initialized
+        // Wait for player to be fully initialized. A fast dungeon entry can
+        // shut this scene down mid-wait — everything below touches torn-down
+        // Phaser systems (physics is null post-shutdown), so bail out.
         await this.waitForPlayerInitialization();
+        if (!this.scene.isActive()) return;
 
         // Handle collisions (needs player.sprite to exist)
         this.createColliders(map);
@@ -1318,11 +1321,15 @@ export class HubWorldScene extends BaseScene {
         let waited = 0;
 
         while (!this.player?.sprite && waited < maxWait) {
+            // Leaving the hub (fast dungeon entry) cancels the wait — the
+            // sprite is being torn down, not failing
+            if (!this.scene.isActive()) return;
             await new Promise(resolve => setTimeout(resolve, pollInterval));
             waited += pollInterval;
         }
 
         if (!this.player?.sprite) {
+            if (!this.scene.isActive()) return;
             throw new Error('Player sprite failed to initialize');
         }
     }

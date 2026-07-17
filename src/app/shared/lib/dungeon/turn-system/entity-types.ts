@@ -88,6 +88,8 @@ export interface EntityStats {
      * (feeds only the holder's own damage), so it never crosses the wire.
      */
     practiceSwinger?: { atk: number; spAtk: number; turns: number };
+    /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
+    waryRetreat?: boolean;
 }
 
 export interface DungeonEntity {
@@ -148,6 +150,9 @@ export interface TurnEngineContext {
     hasTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
     isLavaAt?(pos: GridPosition): boolean;
+    /** Run the full defeat pipeline (XP, Aftermath, faint, removal, recruit).
+     *  Lets thrown-item kills end combat exactly like a move kill. */
+    defeatEntity?(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void>;
     getTurnNumber(): number;
     getPhase(): TurnPhase;
     addMessage(msg: string): void;
