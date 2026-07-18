@@ -92,6 +92,43 @@ cdk-dialog-container {
 html,
 body {
     height: 100%;
+    // The app is a fixed-viewport game — never a scrolling document. Kills
+    // rubber-band scroll AND Chrome's pull-to-refresh (which was reloading
+    // mid-game on mobile when a swipe started on the canvas).
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+// Touch devices: stray taps must not select/highlight HUD text, pop the
+// long-press callout, or flash tap-highlights — the game (canvas, HUD
+// overlay, virtual pad) reacts to touches itself, the browser must not.
+// Form fields inside dialogs keep selection so text entry still works.
+@media (hover: none) and (pointer: coarse) {
+    body {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    // Browser gestures (scroll/double-tap-zoom) stay off the game surface;
+    // panes that genuinely scroll (dialog lists) re-enable panning below.
+    app-phaser-game {
+        touch-action: none;
+    }
+
+    input,
+    textarea,
+    select {
+        user-select: text;
+        -webkit-user-select: text;
+    }
+
+    // CDK dialogs live outside app-phaser-game (body-level overlay
+    // container) and keep native panning for their scrollable content.
+    .cdk-overlay-container {
+        touch-action: pan-x pan-y;
+    }
 }
 
 * {

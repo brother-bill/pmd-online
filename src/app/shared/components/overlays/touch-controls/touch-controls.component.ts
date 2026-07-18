@@ -158,12 +158,13 @@ import {
             .face-x { border-color: rgba(110, 160, 235, 0.6); }
             .face-y { border-color: rgba(235, 210, 110, 0.6); }
 
+            /* Nintendo layout: A on the right, B on the bottom */
             .diamond {
                 display: grid;
                 grid-template-areas:
                     '. y .'
-                    'x . b'
-                    '. a .';
+                    'x . a'
+                    '. b .';
                 gap: 2px;
             }
 
@@ -201,7 +202,7 @@ import {
                 .deck {
                     display: flex;
                     flex-direction: column;
-                    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+                    padding: 10px 16px calc(32px + env(safe-area-inset-bottom));
                     background: #16161c;
                 }
 
