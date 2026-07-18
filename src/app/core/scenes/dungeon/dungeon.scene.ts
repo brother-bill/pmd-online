@@ -252,7 +252,7 @@ export class DungeonScene extends BaseScene {
      */
     private waitingAtStairs = false;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
-    private allyCarry = new Map<string, { stats: EntityStats; moves: string[] }>();
+    private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
 
     private bossArena?: BossArena;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
@@ -273,7 +273,7 @@ export class DungeonScene extends BaseScene {
         { destroy(): void; warpAway?(): void }
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
-    private carryOver?: { stats: EntityStats; moves: string[] };
+    private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
@@ -1200,6 +1200,7 @@ export class DungeonScene extends BaseScene {
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
         this.applyHeldBonuses(this.playerAdapter);
+        let carriedPlayerPp: number[] | undefined;
         if (this.carryOver) {
             // Carry stats/XP/moves across the floor rebuild; stages reset per floor
             this.playerAdapter.stats = {
@@ -1208,6 +1209,7 @@ export class DungeonScene extends BaseScene {
             };
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
+            carriedPlayerPp = this.carryOver.pp;
             this.carryOver = undefined;
         } else if (this.leaderEntry && this.leaderEntry.moves.length > 0) {
             this.playerAdapter.moves = [...this.leaderEntry.moves];
@@ -1259,6 +1261,15 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter,
             this.dungeonState,
         );
+
+        // Floor-carried PP into the fresh engine's tracker (run() applies
+        // these over its full-PP init — the same hook resumes use)
+        if (carriedPlayerPp && this.playerAdapter) {
+            this.turnEngine.setPpRestore(this.playerAdapter.id, carriedPlayerPp);
+        }
+        for (const [allyId, carry] of this.allyCarry) {
+            if (carry.pp) this.turnEngine.setPpRestore(allyId, carry.pp);
+        }
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
@@ -2737,6 +2748,10 @@ export class DungeonScene extends BaseScene {
         this.carryOver = {
             stats: { ...this.playerAdapter.stats },
             moves: [...this.playerAdapter.moves],
+            // PP carries across floors — each floor builds a FRESH engine +
+            // PPTracker, and without this snapshot every floor advance
+            // silently refilled all PP (only statuses should reset)
+            pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
         };
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
@@ -2745,6 +2760,7 @@ export class DungeonScene extends BaseScene {
                 this.allyCarry.set(ally.id, {
                     stats: { ...ally.stats },
                     moves: [...ally.moves],
+                    pp: this.turnEngine?.getPpSnapshot(ally.id),
                 });
             }
         }
