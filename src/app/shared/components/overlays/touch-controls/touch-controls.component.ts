@@ -247,15 +247,17 @@ import {
                     display: contents;
                 }
 
+                /* The canvas fills the whole landscape screen now, so these
+                   sit over live game — ghost-faint until touched */
                 button,
                 .stick-base {
                     pointer-events: auto;
-                    opacity: 0.45;
+                    opacity: 0.22;
                 }
 
                 button:active,
                 .stick-base:active {
-                    opacity: 0.9;
+                    opacity: 0.8;
                 }
 
                 .stick-base {
@@ -380,7 +382,10 @@ export class TouchControlsComponent {
             x /= magnitude;
             y /= magnitude;
         }
-        const knobTravel = radius * 0.55;
+        // Full-radius travel: the knob's CENTER rides out to the base's rim
+        // (knob overhangs the rim by its own radius at full tilt), instead of
+        // stopping short where its edge met the rim — bigger visual throw
+        const knobTravel = radius;
         this.knob.set({ x: x * knobTravel, y: y * knobTravel });
         this.updateStick(x, y);
     }

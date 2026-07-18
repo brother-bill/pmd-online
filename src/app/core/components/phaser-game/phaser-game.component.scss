@@ -45,8 +45,9 @@
 /* Touch devices, portrait: canvas pinned to the top at full width, the
    virtual control deck (app-touch-controls) fills the space beneath it.
    Same media query as TOUCH_DEVICE_QUERY in touch-device.service.ts.
-   Landscape touch needs no layout change — the controls overlay the
-   canvas as fixed translucent elements. */
+   --pmd-game-aspect (set by phaser-game.component.ts on touch devices)
+   is the game's device-matched internal aspect — the container mirrors it
+   so Phaser FIT never letterboxes inside the container. */
 @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
     :host {
         flex-direction: column;
@@ -57,10 +58,23 @@
     #game-container {
         width: 100%;
         height: auto;
+        aspect-ratio: var(--pmd-game-aspect, calc(16 / 9));
     }
 
     app-touch-controls {
         flex: 1;
         min-height: 0;
+    }
+}
+
+/* Touch devices, landscape: the game aspect matches the device aspect, so
+   filling the viewport fills it with CANVAS — no letterbox bands. The
+   virtual controls float over the game (see touch-controls landscape
+   styles, extra-transparent). */
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+    #game-container {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
     }
 }

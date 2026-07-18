@@ -15,7 +15,10 @@
 .overlay-wrapper {
     position: absolute;
     top: 0;
-    left: 0;
+    /* Center the 16:9 design box when the container is wider (touch devices
+       run a device-matched game aspect — the HUD stays a centered safe zone
+       over the wider canvas). On 16:9 containers this computes to 0. */
+    left: max(0px, calc((100% - 1920px * var(--ui-scale, 1)) / 2));
     width: 1920px;
     height: 1080px;
     transform-origin: top left;
