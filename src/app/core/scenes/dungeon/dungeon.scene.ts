@@ -1,5 +1,6 @@
 import type { GameObjects } from 'phaser';
 import { AppEvents, EventBus } from '../../../shared/events';
+import type { EventMap } from '../../../shared/events';
 import {
     DungeonGenerator,
     floorGenerationProps,
@@ -2054,14 +2055,14 @@ export class DungeonScene extends BaseScene {
             });
         }
 
-        EventBus.on(AppEvents.DUNGEON_GENERATED, data => {
+        this.onBus(AppEvents.DUNGEON_GENERATED, data => {
             this.dungeonGenerationResult = data.dungeon;
             const steps = data.dungeon.generationSteps;
             const lastStep = this.last(steps)!;
             this.dungeonRenderer?.renderTiles(lastStep?.dungeon_data.list_tiles || []);
         });
 
-        EventBus.on(AppEvents.POKEMON_CHANGED, async data => {
+        this.onBus(AppEvents.POKEMON_CHANGED, async data => {
             await this.switchPokemon(data.pokemonId);
             if (data.variantId) {
                 const mgr = this.pokemonManagers.get(data.pokemonId);
@@ -2070,19 +2071,19 @@ export class DungeonScene extends BaseScene {
         });
 
         // NEW: dungeon switch requests from dialog
-        EventBus.on(AppEvents.DUNGEON_CHANGED, async (data: { mapName: string }) => {
+        this.onBus(AppEvents.DUNGEON_CHANGED, async (data: { mapName: string }) => {
             if (!data?.mapName || data.mapName === this.currentMapName) return;
             await this.switchDungeon(data.mapName);
         });
 
         // Dungeon mechanic events
-        EventBus.on(AppEvents.ITEM_PICKED_UP, data => {
+        this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             this.itemManager?.removeItem(data.x, data.y);
         });
 
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
         // they survive floor rebuilds and the trip home
-        EventBus.on(AppEvents.ITEM_GIVEN, data => {
+        this.onBus(AppEvents.ITEM_GIVEN, data => {
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
@@ -2102,7 +2103,7 @@ export class DungeonScene extends BaseScene {
 
         // Vitamins persist their permanent boost to the roster (doc 06 §4),
         // like held-item equips above — enemies/wilds resolve to nothing
-        EventBus.on(AppEvents.ITEM_STAT_BOOST, data => {
+        this.onBus(AppEvents.ITEM_STAT_BOOST, data => {
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             void this.saveService.applyStatBoost(rosterId, data.stat, data.amount);
@@ -2111,7 +2112,7 @@ export class DungeonScene extends BaseScene {
         // Gummis eaten mid-run raise IQ too (doc 16): persist the
         // type-derived gain and reflect it on the live entity so IQ-skill
         // thresholds crossed mid-run take effect immediately
-        EventBus.on(AppEvents.ITEM_IQ_GAIN, async data => {
+        this.onBus(AppEvents.ITEM_IQ_GAIN, async data => {
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             const gain = await this.saveService.applyGummiIq(rosterId, data.itemKey);
@@ -2134,27 +2135,27 @@ export class DungeonScene extends BaseScene {
         });
 
         // Full-bag swap dropped a stack — re-render the floor's items
-        EventBus.on(AppEvents.ITEM_DROPPED, () => {
+        this.onBus(AppEvents.ITEM_DROPPED, () => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
         });
 
         // Arc/pierce throw visual (doc 06 §3.6)
-        EventBus.on(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
+        this.onBus(AppEvents.ITEM_THROWN, data => this.playThrowTween(data));
 
         // Combat audio cues (sound/battle rip): move use + hit/miss outcome
-        EventBus.on(AppEvents.PLAY_BATTLE_SFX, data => {
+        this.onBus(AppEvents.PLAY_BATTLE_SFX, data => {
             if (data.kind === 'use' && data.moveName) this.battleSfx.playMove(data.moveName);
             else if (data.kind === 'hit') this.battleSfx.playHit(data.effectiveness);
             else if (data.kind === 'miss') this.battleSfx.playMiss();
         });
 
-        EventBus.on(AppEvents.TRAP_TRIGGERED, data => {
+        this.onBus(AppEvents.TRAP_TRIGGERED, data => {
             const trapKey = `trap_${data.trapType.toLowerCase()}`;
             this.objectManager?.createObjectFromConfig(data.x, data.y, trapKey);
         });
 
-        EventBus.on(AppEvents.FLOOR_ADVANCED, async () => {
+        this.onBus(AppEvents.FLOOR_ADVANCED, async () => {
             // In a party, stairs open a wait-for-party window first (doc 10 §3)
             if (this.maybeStartStairsVote()) return;
             await this.performFloorAdvance();
@@ -2163,7 +2164,7 @@ export class DungeonScene extends BaseScene {
         // Rest (doc 05 §4 extension): park the run on the expedition board
         // and head home. Loot stays IN the parked run (like an SOS freeze);
         // the next floor build on resume restores everything.
-        EventBus.on(AppEvents.SUSPEND_RUN, async () => {
+        this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
             void this.persistLeader();
             await this.quicksaveRun();
@@ -2174,7 +2175,7 @@ export class DungeonScene extends BaseScene {
             this.changeScene();
         });
 
-        EventBus.on(AppEvents.RETURN_TO_HUB, async () => {
+        this.onBus(AppEvents.RETURN_TO_HUB, async () => {
             void this.persistLeader();
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
@@ -2320,7 +2321,7 @@ export class DungeonScene extends BaseScene {
         // enemy-damage event is player-originated (attacks, throws — enemy
         // AI, status and weather ticks are host-side), so report it all for
         // the host to apply to the authoritative copy.
-        EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
+        this.onBus(AppEvents.ENTITY_DAMAGED, data => {
             this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
             if (
                 this.session.isActive() &&
@@ -2332,7 +2333,7 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        EventBus.on(AppEvents.ENTITY_DEFEATED, data => {
+        this.onBus(AppEvents.ENTITY_DEFEATED, data => {
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (
@@ -2355,7 +2356,7 @@ export class DungeonScene extends BaseScene {
             this.markMissionObjectiveDone(missionId);
         });
 
-        EventBus.on(AppEvents.MISSION_CLIENT_REACHED, data => {
+        this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
             if (!data.satisfied) return;
             const clientSprite = this.missionClientSprites.get(data.missionId);
             if (clientSprite?.warpAway) clientSprite.warpAway();
@@ -2373,7 +2374,7 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        EventBus.on(AppEvents.ITEM_PICKED_UP, data => {
+        this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             // MP first-claim arbitration (doc 10 §2): optimistic + rollback
             if (this.session.isActive()) {
                 this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey);
@@ -2388,7 +2389,7 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        EventBus.on(AppEvents.LEADER_CHANGED, async data => {
+        this.onBus(AppEvents.LEADER_CHANGED, async data => {
             // Faint cascade: the successor's roster doc now drives persistence
             const entry = this.allyRoster.get(data.rosterId);
             if (entry) {
@@ -2398,14 +2399,14 @@ export class DungeonScene extends BaseScene {
             await this.switchPokemon(data.pokemonId);
         });
 
-        EventBus.on(AppEvents.PLAY_ANIMATION, data => {
+        this.onBus(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
             if (data.direction)
                 (this.player as any).animationDriver?.setDirection?.(data.direction);
             this.player.useMove(data.animationName);
         });
 
-        EventBus.on(
+        this.onBus(
             AppEvents.PLAY_PARTICLE,
             async (data: {
                 key: string;
@@ -4115,6 +4116,19 @@ export class DungeonScene extends BaseScene {
     /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
     private graypatch?: GraypatchRoom;
 
+    /** Every EventBus event this scene subscribed to — shutdown removes
+     *  exactly this set, so registration and cleanup can never drift
+     *  again (the drift leaked one ENTITY_DAMAGED listener per dungeon:
+     *  stacking damage numbers, and re-reported MP enemy damage). */
+    private readonly busEvents = new Set<keyof EventMap>();
+
+    /** EventBus.on with automatic shutdown cleanup — ALWAYS use this
+     *  instead of EventBus.on inside the scene. */
+    private onBus<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): void {
+        this.busEvents.add(event);
+        EventBus.on(event, fn);
+    }
+
     /**
      * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
@@ -4511,22 +4525,12 @@ export class DungeonScene extends BaseScene {
         this.dungeonDebugger?.destroy();
         this.dungeonRenderer?.destroy();
         this.player?.destroy();
-        EventBus.removeAllListeners(AppEvents.DUNGEON_GENERATED);
-        EventBus.removeAllListeners(AppEvents.POKEMON_CHANGED);
-        EventBus.removeAllListeners(AppEvents.PLAY_ANIMATION);
-        EventBus.removeAllListeners(AppEvents.DUNGEON_CHANGED);
-        EventBus.removeAllListeners(AppEvents.ITEM_PICKED_UP);
-        EventBus.removeAllListeners(AppEvents.ITEM_GIVEN);
-        EventBus.removeAllListeners(AppEvents.ITEM_STAT_BOOST);
-        EventBus.removeAllListeners(AppEvents.ITEM_IQ_GAIN);
-        EventBus.removeAllListeners(AppEvents.PLAY_BATTLE_SFX);
-        EventBus.removeAllListeners(AppEvents.TRAP_TRIGGERED);
-        EventBus.removeAllListeners(AppEvents.FLOOR_ADVANCED);
-        EventBus.removeAllListeners(AppEvents.RETURN_TO_HUB);
-        EventBus.removeAllListeners(AppEvents.SUSPEND_RUN);
-        EventBus.removeAllListeners(AppEvents.LEADER_CHANGED);
-        EventBus.removeAllListeners(AppEvents.ENTITY_DEFEATED);
-        EventBus.removeAllListeners(AppEvents.MISSION_CLIENT_REACHED);
+        // Every listener registered through onBus() — the old
+        // hand-maintained list drifted (ENTITY_DAMAGED leaked one
+        // damage-number renderer per dungeon visit, and puppet clients
+        // re-REPORTED enemy damage once per leak)
+        for (const event of this.busEvents) EventBus.removeAllListeners(event);
+        this.busEvents.clear();
         // Free textures for current map (optional)
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }
