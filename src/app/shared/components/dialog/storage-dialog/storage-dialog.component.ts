@@ -105,7 +105,7 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             .panel {
                 width: 440px;
                 /* Fixed (not max-) height: pokemon/items tabs hold one frame size */
-                height: calc(80vh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);

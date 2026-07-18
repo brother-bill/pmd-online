@@ -219,7 +219,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
             /* Constant frame across tabs (short lists leave empty space
                instead of shrinking the dialog); long lists scroll inside */
             .tab-panel {
-                height: calc(50vh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 overflow-y: auto;
             }
 

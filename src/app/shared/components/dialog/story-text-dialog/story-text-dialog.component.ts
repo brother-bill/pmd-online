@@ -134,8 +134,12 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             }
 
             .story-box {
-                min-width: 420px;
-                max-width: 640px;
+                /* FIXED width: the box must not grow/shrink per line length
+                   (short lines jittered the frame). Always the full design
+                   width, clamped to the visible viewport minus edge padding
+                   (dvw × zoom-inv: zoom multiplies viewport units). */
+                width: 640px;
+                max-width: calc((100dvw - 24px) * var(--ui-dialog-zoom-inv, 0.3333));
                 background: rgba(16, 24, 48, 0.95);
                 border: 3px solid #f8f8f8;
                 border-radius: 8px;

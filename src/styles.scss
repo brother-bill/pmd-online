@@ -46,6 +46,28 @@
     zoom: var(--ui-dialog-zoom, 3);
 }
 
+// Notched/home-indicator devices: dialogs center inside the SAFE viewport,
+// not the physical one — the iPhone home bar was covering bottom buttons
+// ("Pick a partner" in landscape). env() is 0 everywhere else, so this is
+// inert on desktop.
+.cdk-global-overlay-wrapper {
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+// PMD convention: scripted dialogue boxes sit at the BOTTOM of the screen
+// (speaker portrait floating above the box). The overrides must be
+// !important — GlobalPositionStrategy sets centering as inline styles.
+.cdk-global-overlay-wrapper:has(app-story-text-dialog) {
+    justify-content: center !important;
+    align-items: flex-end !important;
+}
+
+.cdk-overlay-pane:has(app-story-text-dialog) {
+    margin-bottom: 12px;
+}
+
 // Dialog entry: the CDK global position strategy (and the zoom reflow)
 // can land a frame after first paint, flashing the pane at the top-left
 // before it snaps to center. A short fade+scale-in keeps those frames

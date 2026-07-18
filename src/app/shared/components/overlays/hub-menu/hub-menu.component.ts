@@ -168,7 +168,7 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
             }
 
             .menu-scroll {
-                max-height: calc(40vh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 overflow-y: auto;
             }
 

@@ -28,7 +28,15 @@ import {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="deck" (contextmenu)="$event.preventDefault()">
+        <!-- touchstart preventDefault: Safari ignores pointerdown's
+             preventDefault for compatibility mouse events — without this,
+             every tap ALSO fires mousedown/click ~300ms later, stealing
+             focus to these buttons (breaking the dialog A-confirm) and
+             double-firing on DOM menus. Chrome honors pointerdown alone. -->
+        <div
+            class="deck"
+            (contextmenu)="$event.preventDefault()"
+            (touchstart)="$event.preventDefault()">
             <div class="top-row">
             <button
                 type="button"
