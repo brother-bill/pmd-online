@@ -80,19 +80,20 @@ Beat-by-beat:
    Hero actor lies at the well (spawn with `setAlpha(0)`, fade in via tween;
    **dep: a `lieDown`/frame-hold nicety is optional — first frame can simply
    be the sleep sprite variant if available, else facing-down idle**).
-3. **Found.** Partner actor spawns at the square edge, `walkTo(well)`,
-   `exclaim()`, then kneels beside (faceToward + wait). `say()`:
-   `found.1–5` — the classic "are you okay? …you were *talking*. Humans
-   don't wash up out of wells" energy, register: worried, then deadpan.
-4. **Tone choice #1** (teaches the choice UI on a zero-stakes line):
-   prompt `found.6` ("…what do you remember?"), options
-   `first-words.name` / `first-words.where` / `first-words.nothing`.
-   The Partner's next line varies (`reply.name/where/nothing`), then
-   converges to `reply.join.1–2`.
-5. **Walk to town.** Partner `walkTo` a few tiles, turns, `emote('♪')`,
-   `say(walk.1–3)` — the "I'll show you everything" beat, the fall-in-love
-   job of Act 1 starting immediately. Camera `panTo` town center as they
-   walk (un-awaited walks, talk-over — Team Alakazam pattern).
+3. **The approach — SILENT** (revised 2026-07-18). No exclaim, no emote,
+   no greeting: the Partner notices the collapsed stranger, walks over,
+   and holds a beat of mutual staring (`wait(1100)`). The silence is the
+   setup.
+4. **The question** (choice #1, teaches the choice UI): exactly one line —
+   `anthony` ("Hey. Is your name Anthony?"), options `yes` / `no`
+   (choice id `awakening-anthony`).
+   - **No** → `reply.no.1` ("Best of luck.").
+   - **Yes** → `reply.yes.1` ("AKHTOOP.") — the spit lands, the hero gets
+     the `exclaim('!')` — then `reply.yes.2` ("Best of luck.").
+5. **The walk-off.** Either answer ends the same way: the Partner walks
+   toward the gate and fades out mid-walk — off into the distance.
+   (Mechanically they remain in the party; the walk-off is theater. The
+   town warms to morning around a hero who has learned nothing.)
 6. Fade to morning palette over 1.5s (same set, tint lerp), control returns
    to the player as the hero (leader unchanged mechanically — the scene
    never touched the roster). Music crossfades to the hub theme.

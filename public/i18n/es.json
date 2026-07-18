@@ -11,32 +11,19 @@
                     "1": "Please. Somebody—",
                     "2": "—anybody. Please wake u—"
                 },
-                "found": {
-                    "1": "…Hey. Hey!! Are you okay?!",
-                    "2": "You were lying by the well, talking in your sleep. LOUDLY. Full sentences.",
-                    "3": "Which would be normal-ish, except you kept saying you're a HUMAN. Pokémon don't usually say that.",
-                    "4": "…You're not hurt, are you? Nothing feels… missing?",
-                    "5": "Okay. Deep breath. Let's start small.",
-                    "6": "…What's the last thing you remember?",
-                    "6-opt": {
-                        "name": "My name. Just my name.",
-                        "where": "Falling. From somewhere far away.",
-                        "nothing": "…Nothing. It's all gray."
-                    }
+                "anthony": "Oye. ¿Te llamas Anthony?",
+                "anthony-opt": {
+                    "yes": "Sí.",
+                    "no": "No."
                 },
                 "reply": {
-                    "name": "That's a good start! Names are the one thing you should really keep.",
-                    "where": "Falling?! …I checked the sky. There wasn't anything up there. I'd remember.",
-                    "nothing": "Then we start from zero! Zero's easy. I know EVERYTHING about zero.",
-                    "join": {
-                        "1": "Listen — whatever you are, you woke up HERE. That makes you town business. And I'm town business too, so.",
-                        "2": "I'm {{partner}}! I live here. As of right now, so do you."
+                    "yes": {
+                        "1": "AJJTUP.",
+                        "2": "Buena suerte."
+                    },
+                    "no": {
+                        "1": "Buena suerte."
                     }
-                },
-                "walk": {
-                    "1": "Come on — I'll show you everything! The square, the board, the shop, the OTHER shop—",
-                    "2": "It's small. But everything in it is lit and fed and has a name. That's basically the whole job around here.",
-                    "3": "…You'll like it here. Come on!"
                 }
             },
             "alakazam": {

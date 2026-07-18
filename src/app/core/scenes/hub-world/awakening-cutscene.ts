@@ -27,15 +27,19 @@ export interface AwakeningContext {
     restoreCamera(): void;
 }
 
-/** The tone choice the scene records (doc 15 A1-1 beat 4). */
-export const AWAKENING_CHOICE_ID = 'awakening-first-words';
+/** The Anthony question the scene records (doc 15 A1-1 beat 4). */
+export const AWAKENING_CHOICE_ID = 'awakening-anthony';
 
 /**
  * Doc 15 A1-1 `awakening` — the game's first story scene. Dream cold open
- * (black screen, a child's voice cut off mid-wish), then the Partner finds
- * the hero collapsed by the well at night, the first tone choice, and the
- * walk into town as the palette warms to morning. The scene stages the
- * CAST (doc 13 §13) — the live party/leader is never touched.
+ * (black screen, a child's voice cut off mid-wish), then the Partner walks
+ * up to the collapsed hero IN SILENCE and asks exactly one question:
+ * "Hey. Is your name Anthony?" No → "Best of luck." and they walk off into
+ * the distance. Yes → they spit at the hero's feet (AKHTOOP.), "Best of
+ * luck.", and walk off anyway. Either way the town warms to morning around
+ * a hero who has learned nothing. The scene stages the CAST (doc 13 §13) —
+ * the live party/leader is never touched (the Partner is still in the
+ * party; the walk-off is pure theater).
  */
 export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTextResult> {
     const { scene, stage, director, script } = ctx;
@@ -102,21 +106,25 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     }
     await director.wait(400);
 
-    // ─── 3. Found ───
+    // ─── 3. The approach — SILENT ───
+    // No exclaim, no emote, no greeting. The Partner simply notices the
+    // collapsed stranger and walks over. The silence is the setup.
     const edge = ctx.waypoint('spawn', 130, 40);
     const partner = await stage.spawn(script.cast.partner.species, edge, { depth: 40 });
     if (!partner || !hero) {
         // Sprite load failed — the beat survives as dialog over the night set
         const picks = await ctx.say([
-            script.partner('story.act1.awakening.found.1', 'Surprised'),
-            script.partner('story.act1.awakening.found.3', 'Worried'),
-            script.choice(AWAKENING_CHOICE_ID, 'story.act1.awakening.found.6', [
-                'name',
-                'where',
-                'nothing',
-            ]),
-            script.partner('story.act1.awakening.reply.join.2', 'Happy'),
+            script.choice(AWAKENING_CHOICE_ID, 'story.act1.awakening.anthony', ['yes', 'no'], script.cast.partner),
         ]);
+        const saidYes = picks[AWAKENING_CHOICE_ID] === 'yes';
+        await ctx.say(
+            saidYes
+                ? [
+                      script.partner('story.act1.awakening.reply.yes.1'),
+                      script.partner('story.act1.awakening.reply.yes.2'),
+                  ]
+                : [script.partner('story.act1.awakening.reply.no.1')],
+        );
         night.destroy();
         stage.destroyAll();
         ctx.setPlayerVisible(true);
@@ -125,48 +133,46 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
         return picks;
     }
 
-    await director.exclaim(partner.sprite);
     await partner.walkTo({ x: well.x + 26, y: well.y + 8 });
     partner.faceToward(well);
-    await director.wait(350);
+    // A held beat of mutual staring before the one question
+    await director.wait(1100);
 
-    await ctx.say([
-        script.partner('story.act1.awakening.found.1', 'Surprised'),
-        script.partner('story.act1.awakening.found.2', 'Worried'),
-        script.partner('story.act1.awakening.found.3'),
-        script.partner('story.act1.awakening.found.4', 'Worried'),
-        script.partner('story.act1.awakening.found.5'),
-    ]);
-
-    // ─── 4. Tone choice #1 (teaches the choice UI on a zero-stakes line) ───
+    // ─── 4. The question ───
     const picks = await ctx.say([
         script.choice(
             AWAKENING_CHOICE_ID,
-            'story.act1.awakening.found.6',
-            ['name', 'where', 'nothing'],
+            'story.act1.awakening.anthony',
+            ['yes', 'no'],
             script.cast.partner,
         ),
     ]);
-    const tone = picks[AWAKENING_CHOICE_ID] ?? 'nothing';
-    await ctx.say([
-        script.partner(`story.act1.awakening.reply.${tone}`),
-        script.partner('story.act1.awakening.reply.join.1'),
-        script.partner('story.act1.awakening.reply.join.2', 'Happy'),
-    ]);
+    const saidYes = picks[AWAKENING_CHOICE_ID] === 'yes';
 
-    // ─── 5. Walk to town (talk over an un-awaited walk — house pattern) ───
-    const town = ctx.waypoint('spawn', 90, -30);
-    void director.panTo(town, 1400);
-    const walk = partner.walkTo({ x: town.x + 20, y: town.y + 10 });
-    await director.emote(partner.sprite, '♪');
-    await ctx.say([
-        script.partner('story.act1.awakening.walk.1', 'Happy'),
-        script.partner('story.act1.awakening.walk.2'),
-        script.partner('story.act1.awakening.walk.3', 'Happy'),
-    ]);
-    await walk;
+    if (saidYes) {
+        // ─── 5a. AKHTOOP ───
+        await director.wait(400);
+        await ctx.say([script.partner('story.act1.awakening.reply.yes.1', 'Angry')]);
+        // The spit lands; the hero gets the '!' (sfx rides the exclaim hook)
+        await director.exclaim(hero.sprite);
+        await director.wait(500);
+        await ctx.say([script.partner('story.act1.awakening.reply.yes.2')]);
+    } else {
+        // ─── 5b. Not Anthony ───
+        await director.wait(600);
+        await ctx.say([script.partner('story.act1.awakening.reply.no.1')]);
+    }
 
-    // ─── 6. Morning (tint lerp, control returns) ───
+    // ─── 6. The walk-off, into the distance ───
+    // Either answer ends the same way: the Partner leaves toward the gate
+    // and fades out. (Mechanically they're still in the party — theater.)
+    const gate = ctx.waypoint('gate', 0, 0);
+    const walkOff = partner.walkTo({ x: gate.x, y: gate.y });
+    await director.wait(900);
+    void scene.tweens.add({ targets: partner.sprite, alpha: 0, duration: 1600 });
+    await walkOff;
+
+    // ─── 7. Morning (tint lerp, control returns) ───
     ctx.crossfadeToHubTheme();
     await new Promise<void>(resolve => {
         scene.tweens.add({

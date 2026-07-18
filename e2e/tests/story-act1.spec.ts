@@ -27,7 +27,7 @@ async function assetsReachable(page: Page): Promise<boolean> {
 }
 
 test.describe('act 1 awakening scene', () => {
-    test('plays on first hub entry, records the tone choice, marks the beat', async ({
+    test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
         page,
     }) => {
         test.setTimeout(180_000);
@@ -44,7 +44,7 @@ test.describe('act 1 awakening scene', () => {
         const dialog = page.locator('app-story-text-dialog');
         await expect(dialog).toBeVisible({ timeout: 90_000 });
 
-        // Advance until the tone choice renders, pick the first option,
+        // Advance until the Anthony choice renders, pick the first option,
         // then keep advancing until the dialog is gone for good
         await expect(async () => {
             const option = page.locator('.choice-option').first();
@@ -69,7 +69,7 @@ test.describe('act 1 awakening scene', () => {
                 return (
                     record?.beats?.['spine.act1.awakening'] === true &&
                     flags?.['act1-awakening'] === true &&
-                    typeof record?.choices?.['spine.awakening-first-words'] === 'string'
+                    typeof record?.choices?.['spine.awakening-anthony'] === 'string'
                 );
             },
             { timeout: 30_000 },
