@@ -130,9 +130,31 @@
                 }
             },
             "mewtwo": {
+                "intro": {
+                    "1": "Alto. Ya estás bastante cerca.",
+                    "2": "Te sentí tres pisos más abajo. Una mente pequeña y ruidosa… que carga con algo que no es suyo.",
+                    "3": "…¿Algo que no es mío?",
+                    "4": "Ni siquiera sabes lo que cargas. …Interesante."
+                },
                 "hook": {
-                    "1": "…Called. Yes. That is the word for what you are, small one.",
-                    "2": "You are not the first to be called. Ask yourself who called you."
+                    "1": "…Llamado. Sí. Esa es la palabra para lo que eres, pequeño.",
+                    "2": "No eres el primero en ser llamado. Pregúntate quién te llamó."
+                },
+                "challenge": {
+                    "1": "Sin respuesta. Entonces pondré a prueba la respuesta que eres. En pie."
+                },
+                "outro": {
+                    "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
+                    "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
+                    "3": "Tú no posees nada. Quien te llamó se quedó tu memoria como precio. En alguna parte, la están gastando.",
+                    "4": "Ve al mar cuando el camino lo permita. Lo que canta allí guarda el registro más antiguo de nombres.",
+                    "5": "Cuando descubras quién te llamó — vuelve. Dime que valió la pena. Aquí estaré. Recordando."
+                },
+                "reward": {
+                    "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
+                },
+                "after": {
+                    "1": "…¿Nos acaba de dejar tarea?"
                 }
             },
             "lugia": {
@@ -148,10 +170,10 @@
                 "aftermath": {
                     "1": "…The song stopped. No. I stopped. How long was I…",
                     "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
-                    "3": "Singing holds the line. But singing alone… fails. I had begun to fail with it.",
+                    "3": "El canto sostiene la línea. Pero un canto solo, falla. Yo estaba fallando con él.",
                     "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
                     "5": "…Keep waking us, small answer. All hundred of us, if you must.",
-                    "6": "The water sounds different. …Louder. No — THERE."
+                    "6": "…Escucha. El agua suena distinta. Recordó el resto de la canción."
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"

@@ -130,9 +130,31 @@
                 }
             },
             "mewtwo": {
+                "intro": {
+                    "1": "止まれ。それ以上は近づくな。",
+                    "2": "三階も下からおまえを感じていた。小さくてうるさい心…自分のものではない何かを抱えている。",
+                    "3": "…ぼくのものじゃない、何か?",
+                    "4": "自分が何を抱えているかも知らないのか。…面白い。"
+                },
                 "hook": {
-                    "1": "…Called. Yes. That is the word for what you are, small one.",
-                    "2": "You are not the first to be called. Ask yourself who called you."
+                    "1": "…呼ばれた。そう、それがおまえというものの名だ、小さきものよ。",
+                    "2": "呼ばれたのはおまえが初めてではない。誰がおまえを呼んだのか、自分に問え。"
+                },
+                "challenge": {
+                    "1": "答えはないか。ならば、おまえという答えを試させてもらう。構えろ。"
+                },
+                "outro": {
+                    "1": "もういい。…おまえは、ここに残るつもりのものの戦い方をする。良い。",
+                    "2": "私は自分を造った者を覚えている。顔も、理由も、すべて。その記憶だけが私のものだ。",
+                    "3": "おまえには何もない。おまえを呼んだ者は、代価としておまえの記憶を取った。今もどこかで、使われている。",
+                    "4": "道が開けたら海へ行け。そこで歌うものが、最も古い名前の帳簿を守っている。",
+                    "5": "誰に呼ばれたのか分かったら—戻ってこい。呼ばれる価値があったと聞かせろ。私はここにいる。覚えたまま。"
+                },
+                "reward": {
+                    "1": "ばんにんの いたばしょに なにかが かがやいている… (1,000ポケ)"
+                },
+                "after": {
+                    "1": "…いま、しゅくだい出された?"
                 }
             },
             "lugia": {
@@ -148,10 +170,10 @@
                 "aftermath": {
                     "1": "…The song stopped. No. I stopped. How long was I…",
                     "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
-                    "3": "Singing holds the line. But singing alone… fails. I had begun to fail with it.",
+                    "3": "歌は境界を保つ。だが歌だけでは、いずれ敗れる。私は歌とともに敗れかけていた。",
                     "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
                     "5": "…Keep waking us, small answer. All hundred of us, if you must.",
-                    "6": "The water sounds different. …Louder. No — THERE."
+                    "6": "…聞いて。水の音がちがう。歌のつづきを思い出したんだ。"
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
