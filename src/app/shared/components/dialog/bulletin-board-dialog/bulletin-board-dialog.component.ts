@@ -24,6 +24,9 @@ import {
 } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { TranslationService } from '@singularity/ngx-utils';
 
 /**
  * Bulletin board (doc 08 §2). The daily tab renders the seeded shared
@@ -53,6 +56,12 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
             <!-- Fixed-height panel: switching tabs must not resize the frame -->
             <div class="tab-panel">
             @if (tab() === 'daily') {
+            @if (wrongnessNote(); as note) {
+            <div class="wrongness-note" role="note">
+                <span class="pin" aria-hidden="true">📌</span>
+                <span class="note-body">{{ note }}</span>
+            </div>
+            }
             <ul class="missions">
                 @for (mission of missions(); track mission.id) {
                 <li class="mission">
@@ -223,6 +232,23 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
                 overflow-y: auto;
             }
 
+            /* A1-8 wrongness posting: a pinned paper note, visibly NOT a
+               mission row (no accept button, warmer paper tone) */
+            .wrongness-note {
+                display: flex;
+                gap: 8px;
+                align-items: flex-start;
+                background: #f3e7c8;
+                color: #4a3b22;
+                border: 2px solid #c9b280;
+                border-radius: 4px;
+                padding: 8px 10px;
+                margin-bottom: 10px;
+                font-size: 12px;
+                line-height: 1.45;
+                white-space: pre-line;
+            }
+
             .missions {
                 list-style: none;
                 margin: 0;
@@ -336,9 +362,37 @@ export class BulletinBoardDialogComponent {
     protected readonly signedIn = this.auth.isSignedIn;
     protected readonly rescueJobs = signal<RescueJob[]>([]);
 
+    private readonly storyState = inject(StoryStateService);
+    private readonly progress = inject(ProgressService);
+    private readonly trans = inject(TranslationService);
+
+    /** A1-8 wrongness posting text (null = no note this open). */
+    protected readonly wrongnessNote = signal<string | null>(null);
+
     constructor() {
         void this.refresh();
         void this.loadRescues();
+        void this.initWrongness();
+    }
+
+    /**
+     * A1-8 (doc 15): the board learns to lie. After dungeon 6 unlocks, one
+     * board visit shows an escort-home request; the NEXT visit shows its
+     * cancellation ("the road isn't anywhere anymore"); then it's gone,
+     * unfulfilled — the request is a NOTE, never an acceptable mission.
+     * `act1.wrongness-1` records that the cancellation was DISPLAYED (the
+     * payoff needs the chance to have seen it, not proof it was read).
+     */
+    private async initWrongness(): Promise<void> {
+        if (this.progress.highestUnlockedIndex() < 6) return;
+        if (await this.storyState.hasBeat('act1.wrongness-1')) return;
+        if (await this.storyState.hasBeat('act1.wrongness-posted')) {
+            this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.cancel'));
+            await this.storyState.markBeat('act1.wrongness-1');
+        } else {
+            this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.post'));
+            await this.storyState.markBeat('act1.wrongness-posted');
+        }
     }
 
     /**

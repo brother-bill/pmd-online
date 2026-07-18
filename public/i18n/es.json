@@ -178,6 +178,13 @@
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
                 }
+            },
+            "graypatch": {
+                "1": "…Ahí atrás no dije nada. Tú tampoco. ¿Te diste cuenta?"
+            },
+            "wrongness1": {
+                "post": "SE BUSCA ESCOLTA — Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. — D.",
+                "cancel": "CANCELADO — Olvídenlo. El camino ya no está en ninguna parte. Perdón por las molestias. — D."
             }
         },
         "guardian": {

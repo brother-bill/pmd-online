@@ -1059,6 +1059,13 @@
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
                 }
+            },
+            "graypatch": {
+                "1": "…I didn't say anything just now. Neither did you. Did you notice that?"
+            },
+            "wrongness1": {
+                "post": "ESCORT WANTED — Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. — D.",
+                "cancel": "CANCELLED — Never mind. The road isn't anywhere anymore. Sorry for the trouble. — D."
             }
         },
         "guardian": {

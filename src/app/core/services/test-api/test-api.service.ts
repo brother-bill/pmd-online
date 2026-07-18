@@ -10,7 +10,7 @@ import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
@@ -184,6 +184,13 @@ export class TestApiService {
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
             resetProgress: () => this.progress.reset(),
+            /** Unlock-chain shortcut: mark dungeons 1..n cleared (unlocks n+1). */
+            clearDungeonsThrough: async (n: number) => {
+                for (let i = 1; i <= n; i++) {
+                    const def = getDungeonByIndex(i);
+                    if (def) await this.progress.markCleared(i, def.id);
+                }
+            },
             /** All roster members back to the starting level. */
             resetLevels: async (level = 5) => {
                 for (const entry of await this.save.getRoster()) {
