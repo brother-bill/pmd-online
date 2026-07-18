@@ -12,13 +12,20 @@ import type { TypeName } from '@pkmn/data';
  *      ability effect is bucket-1 deterministic off the seeded RNG, or
  *      bucket-3 when it inflicts status/damage that must stay host-authoritative).
  *
- * IMPORTANT — what is NOT modelled here:
- *   Many abilities are pure DAMAGE modifiers (Blaze, Torrent, Overgrow, Swarm,
- *   Thick Fat, Filter, Solid Rock, Tinted Lens, Huge Power, Pure Power, Guts,
- *   Marvel Scale, Hustle, Intimidate, Rivalry, Flower Gift, Download, Unaware).
- *   Those already flow through @smogon/calc (pmd-damage.ts passes the ability
- *   name straight to the calc), so their damage math is live already — we tag
- *   them `{ kind: 'smogonDamage' }` to document that and avoid double-applying.
+ * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
+ * pmd-damage.ts, via one of two routes:
+ *   - State-FREE modifiers (Thick Fat, Filter, Solid Rock, Tinted Lens,
+ *     Huge/Pure Power, Hustle, Flower Gift, Solar Power, Download, Unaware)
+ *     flow straight through @smogon/calc from the ability name.
+ *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
+ *     because the calc never sees live HP/status (the Torrent-never-fired
+ *     bug): pinch quartet (Blaze/Torrent/Overgrow/Swarm ×2 under 25% HP),
+ *     Guts (×2 physical while statused), Marvel Scale (÷1.5 physical while
+ *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
+ *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
+ *     Multiscale) work because combat-resolver now passes both HP fractions.
+ *   Rivalry is NOT modelled (kind 'none') — entities carry no gender.
+ *   Either way the tag means: damage path owns it, never re-apply here.
  *
  * Abilities absent from this table (e.g. Technician, No Guard, Sniper, Iron
  * Fist, Adaptability, Mold Breaker — gen-5+ or gen-4 mons not covered by the
@@ -367,7 +374,10 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Rivalry: {
         name: 'Rivalry',
         pmdDesc: 'Deals extra damage to Pokémon of the same gender and less to the opposite gender.',
-        mechanic: { kind: 'smogonDamage' },
+        // Entities don't model gender, so this can never resolve — 'none'
+        // keeps the table honest (was mistagged smogonDamage, which also
+        // does nothing: @smogon/calc defaults both sides genderless).
+        mechanic: { kind: 'none' },
     },
     'Rock Head': {
         name: 'Rock Head',

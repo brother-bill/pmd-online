@@ -8,6 +8,7 @@ import {
 } from '../../pokemon-data';
 import { BALANCE } from '../../../config/balance.config';
 import { traversalFor } from './terrain-traversal';
+import { filterImplementedMoves } from './move-support';
 import type { EntityStats } from './entity-types';
 
 /**
@@ -96,8 +97,13 @@ export async function getDefaultMoveset(
     genNum = 9,
 ): Promise<string[]> {
     // PMD-authentic starting moveset (gen 1-4) wins; null → @pkmn (gen 5+).
+    // Unimplemented moves (no-mislabel rule, move-support.ts) never get
+    // offered — an emptied set falls back to Tackle like a missing one.
     const eos = pmdDefaultMoveset(speciesName, level);
-    if (eos) return eos;
+    if (eos) {
+        const kept = filterImplementedMoves(eos, genNum);
+        return kept.length > 0 ? kept : ['Tackle'];
+    }
 
     const gen = gens.get(genNum);
 
@@ -125,11 +131,15 @@ export async function getDefaultMoveset(
             }
         }
 
-        if (levelMoves.length === 0) return ['Tackle'];
-
-        // Sort by learn level ascending, take last 4 (most recently learned)
+        // Sort by learn level ascending, take the last 4 IMPLEMENTED moves
+        // (most recently learned; unimplemented ones are never offered)
         levelMoves.sort((a, b) => a.learnLevel - b.learnLevel);
-        return levelMoves.slice(-4).map(m => m.name);
+        const implemented = filterImplementedMoves(
+            levelMoves.map(m => m.name),
+            genNum,
+        );
+        if (implemented.length === 0) return ['Tackle'];
+        return implemented.slice(-4);
     } catch {
         return ['Tackle'];
     }

@@ -80,6 +80,30 @@ export interface PMDDamageContext {
     isCritical: boolean;
     attackerAbility?: string;
     defenderAbility?: string;
+    /**
+     * Attacker's current HP as a fraction of max (0-1). Drives the PMD
+     * pinch abilities (Torrent/Blaze/Overgrow/Swarm: <25% HP → matching-
+     * type moves deal DOUBLE damage) and, for non-pinch abilities, flows
+     * into @smogon/calc so its HP-dependent abilities (Defeatist…) fire.
+     * Omitted = treated as full HP.
+     */
+    attackerHpFraction?: number;
+    /**
+     * Defender's current HP fraction (0-1) → @smogon/calc. Without it the
+     * engine assumes FULL HP, which turns full-HP-gated defensive abilities
+     * (Multiscale, Shadow Shield) permanently ON. Omitted = full HP.
+     */
+    defenderHpFraction?: number;
+    /**
+     * Any PMD status on the attacker/defender. Drives the PMD versions of
+     * Guts (attacker statused → physical damage ×1.5) and Marvel Scale
+     * (defender statused → physical damage ÷1.5). PMD statuses are NOT
+     * passed into @smogon/calc (mainline semantics like burn halving
+     * physical attack don't exist in PMD), so these explicit modifiers are
+     * the single source and cannot double-apply.
+     */
+    attackerHasStatus?: boolean;
+    defenderHasStatus?: boolean;
     attackerItem?: string;
     defenderItem?: string;
     attackerStatStages: PMDStatStages;

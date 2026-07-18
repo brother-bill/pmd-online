@@ -139,7 +139,9 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                    width, clamped to the visible viewport minus edge padding
                    (dvw × zoom-inv: zoom multiplies viewport units). */
                 width: 640px;
-                max-width: calc((100dvw - 24px) * var(--ui-dialog-zoom-inv, 0.3333));
+                /* 32px breathing room per side — full-bleed boxes read as
+                   touching the screen edges on phones */
+                max-width: calc((100dvw - 64px) * var(--ui-dialog-zoom-inv, 0.3333));
                 background: rgba(16, 24, 48, 0.95);
                 border: 3px solid #f8f8f8;
                 border-radius: 8px;
