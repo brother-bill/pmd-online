@@ -45,10 +45,12 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     const { scene, stage, director, script } = ctx;
     const camera = scene.cameras.main;
 
-    // ─── 1. The wish (dream format, Tier 1.5) ───
-    // Black screen, NO music — the game opens in silence on purpose (the
-    // Silence gets the first word). A bell SFX deliberately does NOT play
-    // here: the bell is silent for 100 dungeons; its absence is authored.
+    // ─── 1. Cold open (black → night) ───
+    // The dream-wish lines were cut 2026-07-18: a solemn child's-voice
+    // cold open undercut the Anthony bit that follows. The wish beat
+    // (the game's "called/answer" seed) should be RE-HOMED to a later
+    // dream — first night's sleep or the act's end — not deleted from
+    // canon. Silence + black fade-in stays: the game still opens quiet.
     ctx.stopMusic();
     ctx.setPlayerVisible(false);
     const black = scene.add
@@ -58,12 +60,7 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
         .setDepth(10000)
         .setAlpha(1);
     black.setPosition(camera.width / 2, camera.height / 2);
-    await director.wait(600);
-    await ctx.say([
-        script.narrator('story.act1.awakening.wish.1'),
-        script.narrator('story.act1.awakening.wish.2'),
-    ]);
-    await director.wait(900);
+    await director.wait(700);
 
     // ─── 2. Waking (night square) ───
     // Night palette = a cold blue wash over the live set (Tier 1: same map,

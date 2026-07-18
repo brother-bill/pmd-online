@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import {
@@ -16,19 +16,24 @@ import type { MenuOption } from '../menu-option.model';
     standalone: true,
     imports: [LibGameMenuComponent],
     template: `
-        <div class="menu-overlay" [style.--lib-game-menu-border-image]="borderImage()">
-            <lib-game-menu
-                class="menu-overlay-menu"
-                [options]="menuItems()"
-                [(activeIndex)]="activeIndex"
-                ariaLabel="Main menu"
-                [keyboardEnabled]="!dialogService.hasOpenDialogs()"
-                [gamepadEnabled]="!dialogService.hasOpenDialogs()"
-                (selected)="onSelected($event)"
-                (back)="onBack()" />
+        <div
+            class="menu-overlay"
+            [class.dock-above]="dock() === 'above-description'"
+            [style.--lib-game-menu-border-image]="borderImage()">
+            <div class="dock">
+                <lib-game-menu
+                    class="menu-overlay-menu"
+                    [options]="menuItems()"
+                    [(activeIndex)]="activeIndex"
+                    ariaLabel="Main menu"
+                    [keyboardEnabled]="!dialogService.hasOpenDialogs()"
+                    [gamepadEnabled]="!dialogService.hasOpenDialogs()"
+                    (selected)="onSelected($event)"
+                    (back)="onBack()" />
 
-            <div class="menu-overlay-description" aria-live="polite">
-                {{ activeDescription() }}
+                <div class="menu-overlay-description" aria-live="polite">
+                    {{ activeDescription() }}
+                </div>
             </div>
         </div>
     `,
@@ -36,6 +41,15 @@ import type { MenuOption } from '../menu-option.model';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MenuOverlayComponent {
+    /**
+     * 'top-left' (default): classic main-menu layout — options box in the
+     * canvas corner, description strip at the bottom.
+     * 'above-description': the options sit ON TOP of the description box,
+     * right-aligned — the same shape as a speaker portrait over dialog
+     * text (quiz: question in the box, answers above-right of it).
+     */
+    readonly dock = input<'top-left' | 'above-description'>('top-left');
+
     protected readonly menuController = inject(MenuControllerService);
     // A dialog on top (sign-in, audio) owns arrows/pad — mute the menu under it
     protected readonly dialogService = inject(DialogService);

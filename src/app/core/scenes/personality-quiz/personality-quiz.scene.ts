@@ -10,6 +10,9 @@ import type { MenuOption } from '../../../shared/components/menu/menu-option.mod
 import { QUIZ_CONFIG } from './game-config';
 import { MusicService } from '../../services/music/music.service';
 import { QUIZ_BGM } from '../../../shared/config/music-registry';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { PartnerSelectDialogComponent } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
@@ -147,6 +150,10 @@ export class PersonalityQuizScene extends BaseScene {
         const firstQuiz = !(await this.saveService.isQuizCompleted());
         await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
 
+        // The reveal: who the quiz made you — BEFORE the partner pick, so
+        // the player knows who they're choosing a partner FOR.
+        await this.revealStarter(dominantNature, matchedPokemon[0]);
+
         // First quiz only (doc 13 §2): pick the Partner — the second half of
         // the starter pair. Tent retakes skip this; the bond is already made.
         if (firstQuiz) {
@@ -154,6 +161,34 @@ export class PersonalityQuizScene extends BaseScene {
         }
 
         await this.changeScene();
+    }
+
+    /** The quiz verdict, with the starter's own portrait doing the talking. */
+    private async revealStarter(nature: string, species: string): Promise<void> {
+        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
+        const natureLabel = this.trans.instant(`natures.${nature}`) || nature;
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: {
+                    lines: [
+                        {
+                            text: this.trans.instant('personality_quiz.reveal.nature', {
+                                nature: natureLabel,
+                            }),
+                        },
+                        {
+                            text: this.trans.instant('personality_quiz.reveal.species', {
+                                species,
+                            }),
+                            speaker: { dexNo, name: species },
+                        },
+                    ],
+                },
+                disableClose: true,
+            },
+        );
+        await firstValueFrom(ref.closed);
     }
 
     /** One-time partner pick; the choice joins the party at level 5. */

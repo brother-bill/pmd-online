@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { EventBus, AppEvents } from '../../../events';
 
@@ -7,20 +7,17 @@ import { EventBus, AppEvents } from '../../../events';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="result-overlay" [class.fail]="isFail()" [class.clear]="!isFail()">
+        <!-- Clear: no interstitial — the expedition-results dialog opens
+             immediately (auto-fired below); only defeat keeps this screen -->
+        @if (isFail()) {
+        <div class="result-overlay fail">
             <div class="result-content">
-                @if (isFail()) {
                 <h2 class="result-title">You were defeated...</h2>
                 <p class="result-floor">Floor B{{ store.floorNumber() }}F</p>
-                } @else {
-                <h2 class="result-title">Dungeon Complete!</h2>
-                <p class="result-floor">Cleared B{{ store.floorNumber() }}F</p>
-                }
-                <button class="result-button" (click)="returnToHub()">
-                    {{ isFail() ? 'Return' : 'Continue' }}
-                </button>
+                <button class="result-button" (click)="returnToHub()">Return</button>
             </div>
         </div>
+        }
     `,
     styles: [
         `
@@ -106,6 +103,19 @@ import { EventBus, AppEvents } from '../../../events';
 })
 export class DungeonResultOverlayComponent {
     protected readonly store = inject(DungeonTurnStore);
+    private autoFired = false;
+
+    constructor() {
+        // A WIN goes straight to the rewards dialog — the "Dungeon
+        // Complete! [Continue]" interstitial was one click of nothing
+        effect(() => {
+            const reason = this.store.endReason();
+            if (reason && reason !== 'defeat' && !this.autoFired) {
+                this.autoFired = true;
+                queueMicrotask(() => this.returnToHub());
+            }
+        });
+    }
 
     protected isFail(): boolean {
         return this.store.endReason() === 'defeat';

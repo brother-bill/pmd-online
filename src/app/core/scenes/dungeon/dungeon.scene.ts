@@ -1353,6 +1353,25 @@ export class DungeonScene extends BaseScene {
                 .map(e => ({ x: e.position.x, y: e.position.y }));
         };
 
+        // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
+        // seed on a sacrificial Bidoof was a real economy grief
+        this.turnEngine.onConfirmAllyRevive = async ally => {
+            const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
+                ConfirmDialogComponent,
+                {
+                    data: {
+                        title: `${ally.speciesName} fainted!`,
+                        body: `Use a Reviver Seed to revive ${ally.speciesName}?`,
+                        confirmLabel: 'Use the seed',
+                        cancelLabel: 'Save it',
+                    },
+                    disableClose: true,
+                    ...STORY_DIALOG_BACKDROP,
+                },
+            );
+            return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+        };
+
         // Pit: recruitment off — a recruit would write the REAL roster from
         // inside a mode that must never touch pokemon progression
         this.turnEngine.onWildRecruit = this.run.isPit() ? undefined : async recruit => {
@@ -2198,6 +2217,9 @@ export class DungeonScene extends BaseScene {
                 rescuesCompleted: 0,
                 missionsCompleted: [],
             };
+            // "How the dungeon was cleared": party end-state, captured
+            // BEFORE cleanupTurnSystem tears the entities down
+            results.party = this.collectPartySummary();
             if (def && endReason === 'clear') {
                 // Revisit status must be read BEFORE the clear is recorded
                 const revisit = this.progress.isCleared(def.id);
@@ -4409,6 +4431,52 @@ export class DungeonScene extends BaseScene {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.resyncPlayerGrid(gridFrom);
         }
+    }
+
+    /**
+     * Party end-state for the results dialog: each member's stats, held
+     * item, and which stats are boosted (vitamins + held-item flats) so
+     * the dialog can highlight them.
+     */
+    private collectPartySummary(): NonNullable<ExpeditionResultsData['party']> {
+        const summarize = (
+            entity: { speciesName: string; stats: EntityStats; heldItem?: string | null },
+            statBoosts?: Partial<Record<string, number>>,
+        ) => {
+            const held = getItemDef(entity.heldItem ?? '')?.held;
+            const boosted = new Set<string>();
+            for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
+                if ((statBoosts?.[key] ?? 0) > 0) boosted.add(key);
+            }
+            if ((held?.atk ?? 0) > 0) boosted.add('atk');
+            if ((held?.def ?? 0) > 0) boosted.add('def');
+            if ((held?.spAtk ?? 0) > 0) boosted.add('spAtk');
+            if ((held?.spDef ?? 0) > 0) boosted.add('spDef');
+            return {
+                species: entity.speciesName,
+                level: entity.stats.level,
+                hp: Math.max(0, entity.stats.hp),
+                maxHp: entity.stats.maxHp,
+                heldItem: entity.heldItem ?? null,
+                stats: {
+                    atk: entity.stats.atk,
+                    spAtk: entity.stats.spAtk,
+                    def: entity.stats.def,
+                    spDef: entity.stats.spDef,
+                    speed: entity.stats.speed,
+                },
+                boostedKeys: [...boosted],
+            };
+        };
+
+        const party: NonNullable<ExpeditionResultsData['party']> = [];
+        if (this.playerAdapter) {
+            party.push(summarize(this.playerAdapter, this.leaderEntry?.statBoosts));
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            party.push(summarize(ally, this.allyRoster.get(ally.id)?.statBoosts));
+        }
+        return party;
     }
 
     /** Spine writes on guardian victories (doc 15 Act 1 scene index). */

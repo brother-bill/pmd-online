@@ -113,7 +113,12 @@ export class CombatResolver {
         action: EntityAction,
         context: TurnEngineContext,
     ): CombatResult[] {
-        const moveName = action.moveName ?? attacker.moves[0] ?? 'Tackle';
+        // No moveName = the REGULAR attack (spacebar/A): always plain
+        // Tackle, the PMD standard-attack analog. It used to fall back to
+        // moves[0] — a Shinx whose first move was Spark got free STAB Spark
+        // damage on every basic attack (no PP), out-damaging its own cast
+        // moves and reading as "Tackle the move is weaker than spacebar".
+        const moveName = action.moveName ?? 'Tackle';
 
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;

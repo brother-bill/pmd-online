@@ -122,7 +122,14 @@ export class EnemyAI {
         const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
 
         // Try to detect the nearest hostile target
-        const player = this.findTarget(entity, context, isWalkable, sightRange);
+        let player = this.findTarget(entity, context, isWalkable, sightRange);
+
+        // A target phased INTO a wall (Ghost traversal) is unattackable —
+        // EoS rule: nothing hits into walls. Treat it as not seen at all,
+        // or the AI parks beside the wall swinging at it forever.
+        if (player && !context.isWalkable(player.position)) {
+            player = undefined;
+        }
 
         // Wary Fighter IQ: a fresh miss makes the holder back off a square this
         // turn (once) instead of pressing the attack. Flag is set in combat.
@@ -139,6 +146,18 @@ export class EnemyAI {
             this.updateMemory(entity, player.position, true);
 
             const dist = this.chebyshevDist(entity.position, player.position);
+
+            // Party tactic 'fall back' (ground menu): allies retreat from
+            // visible foes instead of engaging — but a CORNERED ally (no
+            // retreat step available) falls through and fights normally.
+            if (
+                entity.isAlly &&
+                !movementOnly &&
+                context.getAllyTactic?.() === 'retreat'
+            ) {
+                const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                if (away) return away;
+            }
 
             if (!movementOnly) {
                 // Dedicated Traveler [Ally] closes the gap rather than sniping —

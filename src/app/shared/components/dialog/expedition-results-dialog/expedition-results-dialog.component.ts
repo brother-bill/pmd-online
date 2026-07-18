@@ -39,6 +39,18 @@ export interface ExpeditionResultsData {
     rescuesCompleted: number;
     /** Labels of missions completed this run (rewards wait at the board). */
     missionsCompleted: string[];
+    /** How the dungeon was cleared: the party, stats and held items.
+     *  boostedKeys marks stats enhanced by vitamins/held items (rendered
+     *  highlighted). */
+    party?: {
+        species: string;
+        level: number;
+        hp: number;
+        maxHp: number;
+        heldItem: string | null;
+        stats: { atk: number; spAtk: number; def: number; spDef: number; speed: number };
+        boostedKeys: string[];
+    }[];
 }
 
 /**
@@ -91,6 +103,30 @@ export interface ExpeditionResultsData {
                 <li>💖 Rescued {{ data.rescuesCompleted }} fallen team(s)!</li>
                 }
             </ul>
+            @if (data.party && data.party.length > 0) {
+            <div class="party">
+                <h3 class="party-title">The team</h3>
+                @for (member of data.party; track member.species) {
+                <div class="member">
+                    <span class="member-name">
+                        {{ member.species }} <small>Lv {{ member.level }}</small>
+                        <small class="member-hp">{{ member.hp }}/{{ member.maxHp }} HP</small>
+                    </span>
+                    <span class="member-stats">
+                        <span [class.boosted]="member.boostedKeys.includes('atk')">ATK {{ member.stats.atk }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('spAtk')">SP.A {{ member.stats.spAtk }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('def')">DEF {{ member.stats.def }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('spDef')">SP.D {{ member.stats.spDef }}</span>
+                        <span [class.boosted]="member.boostedKeys.includes('speed')">SPE {{ member.stats.speed }}</span>
+                    </span>
+                    @if (member.heldItem) {
+                    <span class="member-item">🎒 {{ itemName(member.heldItem) }}</span>
+                    }
+                </div>
+                }
+                <small class="boost-hint"><span class="boosted">Gold</span> = boosted by items/vitamins</small>
+            </div>
+            }
             <button type="button" class="action" (click)="dialogRef.close()">
                 Return to town
             </button>
@@ -131,6 +167,59 @@ export interface ExpeditionResultsData {
 
             .loss {
                 color: #ff8a80;
+            }
+
+            .party {
+                margin-top: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                padding-top: 8px;
+            }
+
+            .party-title {
+                margin: 0 0 6px;
+                font-size: 13px;
+                opacity: 0.85;
+            }
+
+            .member {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                padding: 5px 0;
+            }
+
+            .member-name {
+                font-size: 13px;
+            }
+
+            .member-hp {
+                opacity: 0.7;
+                margin-left: 6px;
+            }
+
+            .member-stats {
+                display: flex;
+                gap: 10px;
+                font-size: 11px;
+                opacity: 0.9;
+                flex-wrap: wrap;
+            }
+
+            .boosted {
+                color: #ffd54f;
+                text-shadow: 0 0 5px rgba(255, 213, 79, 0.4);
+            }
+
+            .member-item {
+                font-size: 11px;
+                opacity: 0.85;
+            }
+
+            .boost-hint {
+                display: block;
+                margin-top: 4px;
+                opacity: 0.6;
+                font-size: 10px;
             }
 
             .action {

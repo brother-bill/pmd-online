@@ -91,3 +91,39 @@ describe('EnemyAI — Wary Fighter retreat', () => {
         expect(ally.stats.waryRetreat).toBe(false); // consumed
     });
 });
+
+describe('wall-phased targets are invisible to the AI', () => {
+    it('does not attack or camp beside a ghost embedded in a wall', () => {
+        const enemy = {
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            pokemonId: '019',
+            position: { x: 2, y: 2 },
+            direction: 'right',
+            isPlayer: false,
+            isAlly: false,
+            moves: ['Tackle'],
+            stats: { hp: 20, maxHp: 20, level: 5, types: ['Normal'] },
+        } as unknown as DungeonEntity;
+        const ghost = {
+            id: 'player',
+            speciesName: 'Gastly',
+            position: { x: 3, y: 2 }, // adjacent — INSIDE a wall tile
+            isPlayer: true,
+            isAlly: false,
+            stats: { hp: 30, maxHp: 30, level: 5, types: ['Ghost'] },
+        } as unknown as DungeonEntity;
+        const wall = (p: { x: number; y: number }) => p.x === 3 && p.y === 2;
+        const ctx = {
+            isWalkable: (p: { x: number; y: number }) => !wall(p),
+            isWalkableFor: (_e: unknown, p: { x: number; y: number }) => !wall(p),
+            getEntityAt: (p: { x: number; y: number }) =>
+                p.x === ghost.position.x && p.y === ghost.position.y ? ghost : undefined,
+            getEntitiesById: () => undefined,
+            canMoveTo: () => true,
+        } as unknown as TurnEngineContext;
+
+        const action = EnemyAI.decide(enemy, ctx);
+        expect(action.type).not.toBe('attack');
+    });
+});

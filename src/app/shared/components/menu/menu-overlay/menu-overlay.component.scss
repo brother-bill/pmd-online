@@ -78,3 +78,36 @@
     align-items: center;
     justify-content: center;
 }
+
+// Default layout: the dock wrapper is transparent — children keep their
+// absolute positions against .menu-overlay exactly as before.
+.dock {
+    display: contents;
+}
+
+// dock="above-description": question box bottom-center as usual, answers
+// riding its top-right edge — the speaker-portrait-over-dialog shape.
+.menu-overlay.dock-above .dock {
+    display: block;
+    position: absolute;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    pointer-events: none;
+}
+
+.menu-overlay.dock-above .menu-overlay-menu {
+    position: absolute;
+    top: auto;
+    left: auto;
+    right: 0;
+    bottom: calc(100% + 12px);
+}
+
+.menu-overlay.dock-above .menu-overlay-description {
+    position: static;
+    width: auto;
+    transform: none;
+    pointer-events: auto;
+}

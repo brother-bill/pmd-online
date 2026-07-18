@@ -23,7 +23,7 @@ import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 
-type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target';
+type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target' | 'party';
 
 /**
  * Gamepad actions for the ground menu, registered on LibGamepadService.
@@ -90,11 +90,18 @@ const PAD_ACTIONS = {
                 (click)="openAudioSettings()">
                 Options
             </button>
-            @if (canRest()) {
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 5"
                 (mouseenter)="selectIndex(5)"
+                (click)="openParty()">
+                Party
+            </button>
+            @if (canRest()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 6"
+                (mouseenter)="selectIndex(6)"
                 (click)="doRest()">
                 Rest (save & leave)
             </button>
@@ -108,6 +115,22 @@ const PAD_ACTIONS = {
                 ⚡ Mega Evolve
             </button>
             }
+            } @case ('party') {
+            <div class="menu-title">Party Tactics</div>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 0"
+                (mouseenter)="selectIndex(0)"
+                (click)="setTactic('normal')">
+                {{ store.allyTactic() === 'normal' ? '▶ ' : '' }}Fight freely
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 1"
+                (mouseenter)="selectIndex(1)"
+                (click)="setTactic('retreat')">
+                {{ store.allyTactic() === 'retreat' ? '▶ ' : '' }}Fall back (fight if cornered)
+            </button>
             } @case ('moves') {
             <div class="menu-title">Moves</div>
             @for (slot of moveSlots(); track slot.name; let i = $index) {
@@ -313,7 +336,7 @@ export class DungeonGroundMenuComponent {
     });
     /** Menu index of the Mega Evolve entry (after Options / optional Rest). */
     protected megaIndex(): number {
-        return this.canRest() ? 6 : 5;
+        return this.canRest() ? 7 : 6;
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
@@ -542,6 +565,20 @@ export class DungeonGroundMenuComponent {
     }
 
     /** Audio sliders, reachable mid-run (doc 08: settings shouldn't need a trip home). */
+    protected openParty(): void {
+        this.pushMenu('party');
+    }
+
+    protected setTactic(tactic: 'normal' | 'retreat'): void {
+        this.store.setAllyTactic(tactic);
+        this.store.addMessage(
+            tactic === 'retreat'
+                ? 'The team will fall back from enemies! (They still fight when cornered.)'
+                : 'The team will fight freely!',
+        );
+        this.closeMenu();
+    }
+
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.open(AudioSettingsDialogComponent);
@@ -634,8 +671,12 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 2) this.openThrow();
                 else if (idx === 3) this.doWait();
                 else if (idx === 4) this.openAudioSettings();
-                else if (idx === 5 && this.canRest()) this.doRest();
+                else if (idx === 5) this.openParty();
+                else if (idx === 6 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
+                break;
+            case 'party':
+                this.setTactic(idx === 1 ? 'retreat' : 'normal');
                 break;
             case 'moves': {
                 const slots = this.moveSlots();
@@ -690,7 +731,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 6 : 5) + (this.canMega() ? 1 : 0);
+                return (this.canRest() ? 7 : 6) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length;
             case 'items':
@@ -698,6 +739,8 @@ export class DungeonGroundMenuComponent {
                 return this.inventoryItems().length;
             case 'item-action':
                 return 3;
+            case 'party':
+                return 2;
             case 'give-target':
                 return this.giveTargets().length;
             default:
