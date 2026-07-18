@@ -120,3 +120,34 @@ describe('RangeResolver targeting', () => {
         expect(piercing.map(t => t.id)).toEqual(['first', 'second']);
     });
 });
+
+describe('wall-embedded targets (Ghost phasing)', () => {
+    it('a grounded attacker cannot target a ghost inside a wall', () => {
+        const attacker = makeEntity('attacker', 1, 1, 'ally');
+        attacker.stats = { hp: 10, types: ['Electric'] } as DungeonEntity['stats'];
+        const ghost = makeEntity('ghost', 2, 1, 'enemy');
+        ghost.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const context = makeContext([attacker, ghost], { walls: [{ x: 2, y: 1 }] });
+        expect(RangeResolver.findTargetsInRange(attacker, 'Tackle', context)).toEqual([]);
+    });
+
+    it('even a ghost attacker cannot target into a wall (EoS rule)', () => {
+        const attacker = makeEntity('attacker', 1, 1, 'ally');
+        attacker.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const ghost = makeEntity('ghost', 2, 1, 'enemy');
+        ghost.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const context = makeContext([attacker, ghost], { walls: [{ x: 2, y: 1 }] });
+        expect(RangeResolver.findTargetsInRange(attacker, 'Tackle', context)).toEqual([]);
+    });
+
+    it('a ghost standing on open floor is targeted normally', () => {
+        const attacker = makeEntity('attacker', 1, 1, 'ally');
+        attacker.stats = { hp: 10, types: ['Electric'] } as DungeonEntity['stats'];
+        const ghost = makeEntity('ghost', 2, 1, 'enemy');
+        ghost.stats = { hp: 10, types: ['Ghost'] } as DungeonEntity['stats'];
+        const context = makeContext([attacker, ghost]);
+        expect(
+            RangeResolver.findTargetsInRange(attacker, 'Tackle', context).map(t => t.id),
+        ).toEqual(['ghost']);
+    });
+});

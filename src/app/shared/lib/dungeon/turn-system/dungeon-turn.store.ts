@@ -36,6 +36,9 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     endReason: DungeonEndReason | null;
     exploredTiles: string[];
+    /** Minimap POIs (engine-synced): stairs + uncollected floor items. */
+    minimapStairs: { x: number; y: number }[];
+    minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
     damageTraces: DamageTrace[];
@@ -44,6 +47,9 @@ export interface DungeonTurnState {
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
+    /** Ally AI tactic (ground menu Party option): fight freely, or fall
+     *  back from enemies (still fighting when cornered). */
+    allyTactic: 'normal' | 'retreat';
     /** True while the Q-hold move wheel is open — same input suppression. */
     moveWheelOpen: boolean;
     /** Accepted missions targeting THIS dungeon — the HUD job tracker. */
@@ -71,11 +77,14 @@ const initialState: DungeonTurnState = {
     weather: null,
     endReason: null,
     exploredTiles: [],
+    minimapStairs: [] as { x: number; y: number }[],
+    minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
     damageTraces: [],
     damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
+    allyTactic: 'normal' as 'normal' | 'retreat',
     moveWheelOpen: false,
     missionObjectives: [],
     runMoney: 0,
@@ -126,6 +135,8 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 endReason: null,
                 exploredTiles: [],
+    minimapStairs: [] as { x: number; y: number }[],
+    minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
                 damageTraces: [],
                 missionObjectives: [],
@@ -196,8 +207,14 @@ export const DungeonTurnStore = signalStore(
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
+        setMinimapPois(stairs: { x: number; y: number }[], items: { x: number; y: number }[]) {
+            patchState(store, { minimapStairs: stairs, minimapItems: items });
+        },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
+        },
+        setAllyTactic(tactic: 'normal' | 'retreat') {
+            patchState(store, { allyTactic: tactic });
         },
         /** False when a NEW item would exceed the bag's slot cap (doc 06 §3.1). */
         addToInventory(itemKey: string, count = 1): boolean {

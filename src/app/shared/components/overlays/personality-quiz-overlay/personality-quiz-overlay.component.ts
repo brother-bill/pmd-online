@@ -27,7 +27,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             </div>
 
             <div class="quiz-content">
-                <app-menu-overlay></app-menu-overlay>
+                <app-menu-overlay dock="above-description"></app-menu-overlay>
             </div>
         </div>
     `,

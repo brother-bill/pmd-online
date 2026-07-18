@@ -7,10 +7,6 @@
         },
         "act1": {
             "awakening": {
-                "wish": {
-                    "1": "Please. Somebody—",
-                    "2": "—anybody. Please wake u—"
-                },
                 "anthony": "Oye. ¿Te llamas Anthony?",
                 "anthony-opt": {
                     "yes": "Sí.",
@@ -224,5 +220,11 @@
         "l": "Botón L: mantener para abrir la rueda de movimientos",
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú"
+    },
+    "personality_quiz": {
+        "reveal": {
+            "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
+            "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
+        }
     }
 }

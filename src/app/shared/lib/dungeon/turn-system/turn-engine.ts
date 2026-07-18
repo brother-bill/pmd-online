@@ -126,6 +126,10 @@ export class TurnEngine implements TurnEngineContext {
      * owns the roster and ally sprite spawning. Returns where the recruit
      * landed, or null when recruitment is unavailable.
      */
+    /** Ask the player before spending a Reviver Seed on a fainted ALLY
+     *  (doc 06 §3.4 amendment): resolves true to revive. Unset = never. */
+    onConfirmAllyRevive?: (ally: DungeonEntity) => Promise<boolean>;
+
     onWildRecruit?: (recruit: {
         species: string;
         level: number;
@@ -1937,9 +1941,11 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
-    /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint. */
+    /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint.
+     *  LEADER-ONLY since 2026-07-18 — ally faints route through the async
+     *  defeat pipeline, which ASKS before spending a seed on an ally. */
     tryReviverIntercept(target: DungeonEntity): boolean {
-        if (!target.isPlayer && !target.isAlly) return false;
+        if (!target.isPlayer) return false;
         const hasSeed = this.store
             .inventory()
             .some(i => i.itemKey === 'reviver_seed' && i.count > 0);
@@ -2016,6 +2022,9 @@ export class TurnEngine implements TurnEngineContext {
         );
     }
 
+    /** Rooms already fully revealed this floor (avoid per-step rescans). */
+    private revealedRooms = new Set<number>();
+
     private markTilesAroundPlayer(pos?: GridPosition): void {
         pos = pos ?? this.playerAdapter.position;
         const explored: { x: number; y: number }[] = [];
@@ -2024,7 +2033,38 @@ export class TurnEngine implements TurnEngineContext {
                 explored.push({ x: pos.x + dx, y: pos.y + dy });
             }
         }
+
+        // Entering a ROOM reveals the whole room at once (PMD rule), plus
+        // its one-tile wall ring so the minimap can outline it.
+        const room = this.dataManager.getTileAt(pos.x, pos.y)?.roomIndex ?? 0xff;
+        if (room < 0xf0 && !this.revealedRooms.has(room)) {
+            this.revealedRooms.add(room);
+            const terrain = this.store.terrainData();
+            if (terrain) {
+                for (let x = 0; x < terrain.length; x++) {
+                    for (let y = 0; y < terrain[x].length; y++) {
+                        if ((this.dataManager.getTileAt(x, y)?.roomIndex ?? 0xff) !== room) {
+                            continue;
+                        }
+                        for (let dx = -1; dx <= 1; dx++) {
+                            for (let dy = -1; dy <= 1; dy++) {
+                                explored.push({ x: x + dx, y: y + dy });
+                            }
+                        }
+                    }
+                }
+            }
+        }
         this.store.markExplored(explored);
+        this.syncMinimapPois();
+    }
+
+    /** Stairs + live floor items for the minimap (cheap; runs per step). */
+    private syncMinimapPois(): void {
+        this.store.setMinimapPois(
+            this.dungeonState.getStairLocations().filter(s => !s.hidden),
+            this.dungeonState.getItemLocations(),
+        );
     }
 
     /**
@@ -2034,6 +2074,8 @@ export class TurnEngine implements TurnEngineContext {
      * revealed by the full-floor reveal).
      */
     private applyFloorEntryIqSkills(): void {
+        this.revealedRooms.clear();
+        this.syncMinimapPois();
         const leader = this.playerAdapter;
         if (iqMapSurveyor(leader)) {
             const terrain = this.store.terrainData();
@@ -2183,6 +2225,7 @@ export class TurnEngine implements TurnEngineContext {
             isRunning: () => this.isRunning(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
+            getAllyTactic: () => this.store.allyTactic(),
             addDamageTrace: trace => this.addDamageTrace(trace),
             applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
@@ -2354,6 +2397,28 @@ export class TurnEngine implements TurnEngineContext {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
         if (defeated.isRemotePeer) return;
+
+        // Ally faint + a Reviver Seed in the bag: ASK before spending it
+        // (the leader's own faint still auto-consumes, sync path). Solo-only
+        // by construction — party runs are leader-only (doc 10 §1).
+        if (
+            defeated.isAlly &&
+            defeated.stats.hp <= 0 &&
+            this.onConfirmAllyRevive &&
+            this.store.inventory().some(i => i.itemKey === 'reviver_seed' && i.count > 0)
+        ) {
+            const useIt = await this.onConfirmAllyRevive(defeated);
+            if (useIt) {
+                this.store.removeFromInventory('reviver_seed');
+                defeated.stats.hp = defeated.stats.maxHp;
+                this.statusEngine.clearAll(defeated);
+                this.addMessage(
+                    `The Reviver Seed activated! ${defeated.speciesName} was revived!`,
+                );
+                this.store.syncEntities(this.snapshotEntities());
+                return;
+            }
+        }
         // Double-defeat guard: an enemy already removed from the board is done
         // (e.g. a thrown-item kill landing after combat already felled it).
         const isEnemy = !defeated.isPlayer && !defeated.isAlly;
@@ -2520,9 +2585,9 @@ export class TurnEngine implements TurnEngineContext {
             const gained = Math.round(shareXp(total, member.id === killer.id) * iqXpMultiplier(member));
 
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
-            if (member.isPlayer) {
-                this.addMessage(`Got ${gained} EXP!`);
-            }
+            // Every party member's share lands in the log, not just the
+            // leader's — the 50% ally split was invisible before
+            this.addMessage(`${member.speciesName} got ${gained} EXP!`);
 
             const newLevel = levelForXp(member.stats.xp);
             if (newLevel > member.stats.level) {

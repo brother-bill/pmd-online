@@ -878,6 +878,10 @@
                     }
                 }
             }
+        },
+        "reveal": {
+            "nature": "The quiz has spoken... your nature is {{nature}}.",
+            "species": "And so, you wake as... {{species}}! This is who you are now."
         }
     },
     "story": {
@@ -888,10 +892,6 @@
         },
         "act1": {
             "awakening": {
-                "wish": {
-                    "1": "Please. Somebody—",
-                    "2": "—anybody. Please wake u—"
-                },
                 "anthony": "Hey. Is your name Anthony?",
                 "anthony-opt": {
                     "yes": "Yes.",

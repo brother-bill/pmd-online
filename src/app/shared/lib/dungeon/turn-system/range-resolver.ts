@@ -120,13 +120,18 @@ export class RangeResolver {
         // For 'floor' range, we can't enumerate all tiles — handled by caller
         // For other ranges, check each tile for entities
         const piercing = move.range.includes('piercing');
+        // A target INSIDE a wall (Ghost phasing) is unreachable — EoS rule:
+        // nobody attacks into a wall, and a phased ghost can't act either
+        // until it steps out. front-1 tile walks already stop at walls;
+        // this guards the piercing/room ranges that enumerate past them.
         const targets: DungeonEntity[] = [];
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (
                 entity &&
                 entity.id !== attacker.id &&
-                this.matchesTarget(attacker, entity, move.target)
+                this.matchesTarget(attacker, entity, move.target) &&
+                context.isWalkable(entity.position)
             ) {
                 targets.push(entity);
                 if (!piercing) break; // Non-piercing: stop at first target hit

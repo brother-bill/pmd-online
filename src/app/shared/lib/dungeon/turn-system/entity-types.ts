@@ -166,6 +166,8 @@ export interface TurnEngineContext {
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
     getDungeonLevel?(): number;
+    /** Ground-menu Party tactic: allies fall back from foes when 'retreat'. */
+    getAllyTactic?(): 'normal' | 'retreat';
     /** Dev-only: record a per-hit damage trace for the tuning overlay. */
     addDamageTrace?(trace: DamageTrace): void;
     /** Apply a status condition through the StatusEngine (immunities, messages). */

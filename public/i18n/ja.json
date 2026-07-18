@@ -7,10 +7,6 @@
         },
         "act1": {
             "awakening": {
-                "wish": {
-                    "1": "Please. Somebody—",
-                    "2": "—anybody. Please wake u—"
-                },
                 "anthony": "ねえ。きみ、なまえアンソニー?",
                 "anthony-opt": {
                     "yes": "はい。",
@@ -224,5 +220,11 @@
         "l": "Lボタン：おしっぱなしでわざホイール",
         "r": "Rボタン：おしっぱなしでわざホイール",
         "start": "スタートボタン：メニューの開閉"
+    },
+    "personality_quiz": {
+        "reveal": {
+            "nature": "しんだんの けっか... あなたの せいかくは {{nature}}。",
+            "species": "そして あなたは... {{species}} として めざめる! これが いまの あなた。"
+        }
     }
 }

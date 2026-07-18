@@ -96,7 +96,7 @@ export const BALANCE = {
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
      * damaging weather the entity isn't immune to, and attack turns.
      */
-    naturalRegenEveryTurns: 4,
+    naturalRegenEveryTurns: 6,
     /**
      * Shiny odds (DX-style rare encounters). Wild spawns roll per enemy;
      * story-dungeon bosses roll per floor from the run seed (identical on

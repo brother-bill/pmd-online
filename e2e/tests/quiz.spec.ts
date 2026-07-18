@@ -71,6 +71,16 @@ test.describe('personality quiz through the real scenes', () => {
             timeout: 15_000,
         });
 
+        // The starter reveal (nature + species, 2 lines) plays first —
+        // advance through it (each click completes typing, then advances)
+        const reveal = page.locator('app-story-text-dialog .story-box');
+        await expect(reveal).toBeVisible({ timeout: 15_000 });
+        for (let i = 0; i < 8; i++) {
+            if ((await reveal.count()) === 0) break;
+            await reveal.click({ timeout: 1500 }).catch(() => undefined);
+            await page.waitForTimeout(350);
+        }
+
         // First quiz continues into the one-time partner pick (doc 13 §2):
         // the starter can't be its own partner, and the choice is mandatory
         const partnerDialog = page.locator('app-partner-select-dialog');
