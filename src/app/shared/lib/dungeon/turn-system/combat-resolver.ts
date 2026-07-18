@@ -492,6 +492,17 @@ export class CombatResolver {
                 defenderStatStages: target.stats.statStages,
                 attackerAbility: attacker.stats.ability,
                 defenderAbility: target.stats.ability,
+                // Live HP + status state: pinch abilities (Torrent etc.),
+                // engine-side HP gates (Defeatist/Multiscale), and the PMD
+                // Guts/Marvel Scale modifiers all read these — the full-HP/
+                // no-status defaults kept them permanently inert (or, for
+                // Multiscale, permanently ON)
+                attackerHpFraction:
+                    attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
+                defenderHpFraction:
+                    target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
+                attackerHasStatus: (attacker.statuses?.length ?? 0) > 0,
+                defenderHasStatus: (target.statuses?.length ?? 0) > 0,
                 isCritical,
                 isTeamMember: attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
@@ -513,8 +524,14 @@ export class CombatResolver {
         const rollIndex = Math.floor(gameplayRng() * damageResult.damageRolls.length);
         let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
-        // Burned attackers deal reduced physical damage (any side)
-        if (move?.category === 'Physical' && hasStatus(attacker, 'burn')) {
+        // Burned attackers deal reduced physical damage (any side) — except
+        // Guts holders: "(The Burn stat drop is ignored.)" per its PMD text,
+        // and pmd-damage already applies their statused x2 boost.
+        if (
+            move?.category === 'Physical' &&
+            hasStatus(attacker, 'burn') &&
+            (attacker.stats.ability ?? '').toLowerCase() !== 'guts'
+        ) {
             rawDamage = Math.max(1, Math.floor(rawDamage * BURN_PHYSICAL_SCALAR));
         }
 
@@ -662,6 +679,43 @@ export class CombatResolver {
 
         for (const msg of messages) {
             context.addMessage(msg);
+        }
+
+        // Drain / recoil straight from dex data (no-mislabel rule: Absorb
+        // must heal, Take Down must recoil — both apply even on a KO, like
+        // the games). Recoil can faint the attacker; the turn engine's
+        // dead-sweep handles the 0-HP body like Counter/Aftermath recoil.
+        const dexMove = pmdGenerations.get(9).moves.get(moveName);
+        if (dexMove?.drain && finalDamage > 0 && attacker.stats.hp > 0) {
+            const drained = Math.min(
+                Math.max(1, Math.floor((finalDamage * dexMove.drain[0]) / dexMove.drain[1])),
+                attacker.stats.maxHp - attacker.stats.hp,
+            );
+            if (drained > 0) {
+                attacker.stats.hp += drained;
+                context.addMessage(`${attacker.speciesName} drained ${drained} HP!`);
+            }
+        }
+        if (dexMove?.recoil && finalDamage > 0 && attacker.stats.hp > 0) {
+            const recoil = Math.max(
+                1,
+                Math.floor((finalDamage * dexMove.recoil[0]) / dexMove.recoil[1]),
+            );
+            attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
+            context.addMessage(`${attacker.speciesName} is damaged by recoil!`);
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: recoil,
+                remainingHp: attacker.stats.hp,
+                visualDelayMs: 0,
+            });
+            if (attacker.stats.hp <= 0) {
+                context.addMessage(`${attacker.speciesName} fainted!`);
+                EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                    entityId: attacker.id,
+                    defeatedBy: attacker.id,
+                });
+            }
         }
 
         let secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {

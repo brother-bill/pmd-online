@@ -45,6 +45,20 @@ export function calculatePMDDamage(
         boosts: defenderBoosts,
     });
 
+    // Real HP flows into the engine so ITS HP-dependent abilities behave
+    // (Defeatist halves when hurt; Multiscale halves only at actual full
+    // HP instead of always). Pinch-ability users are the exception: their
+    // boost is PMD-authoritative below (2x under 25%) — giving the engine
+    // their real HP would stack its mainline 1.5x-under-1/3 on top.
+    const attackerIsPinch =
+        PINCH_ABILITY_TYPES[normalizeAbility(context.attackerAbility)] !== undefined;
+    if (!attackerIsPinch && context.attackerHpFraction != null) {
+        attacker.originalCurHP = scaledCurHP(attacker.maxHP(), context.attackerHpFraction);
+    }
+    if (context.defenderHpFraction != null) {
+        defender.originalCurHP = scaledCurHP(defender.maxHP(), context.defenderHpFraction);
+    }
+
     const move = new Move(gen, moveName, {
         isCrit: context.isCritical ?? false,
     });
@@ -85,7 +99,45 @@ export function calculatePMDDamage(
     // 2. Apply non-team penalty (Y divisor)
     const isTeamMember = context.isTeamMember ?? true;
     const teamPenalty = isTeamMember ? 1.0 : 340 / 256;
-    const penalizedDamage = adjustedDamage / teamPenalty;
+    let penalizedDamage = adjustedDamage / teamPenalty;
+
+    // 3. PMD pinch abilities: below 25% HP, matching-type moves deal DOUBLE
+    // damage (PMD rule — mainline is 1.5x below 1/3, which @smogon/calc
+    // can't apply anyway since we build the attacker without curHP; this
+    // explicit modifier is the single source of the pinch behavior).
+    const pinchType = PINCH_ABILITY_TYPES[normalizeAbility(context.attackerAbility)];
+    if (
+        pinchType === attackType &&
+        (context.attackerHpFraction ?? 1) < PINCH_HP_FRACTION
+    ) {
+        penalizedDamage *= PINCH_MULTIPLIER;
+    }
+
+    // 4. Status-gated abilities, PMD semantics. PMD statuses never reach
+    // @smogon/calc (its Guts/Marvel Scale key off mainline status codes we
+    // don't set), so these are the single application — no stacking.
+    const isPhysical = move.category === 'Physical';
+    if (
+        isPhysical &&
+        context.attackerHasStatus &&
+        normalizeAbility(context.attackerAbility) === 'guts'
+    ) {
+        penalizedDamage *= GUTS_MULTIPLIER;
+    }
+    if (
+        isPhysical &&
+        context.defenderHasStatus &&
+        normalizeAbility(context.defenderAbility) === 'marvelscale'
+    ) {
+        penalizedDamage /= MARVEL_SCALE_DEF_MULTIPLIER;
+    }
+
+    // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
+    // mainline on-entry Attack drop — which @smogon/calc, being a single-
+    // turn calculator, never applies at all).
+    if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
+        penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
+    }
 
     // 3. Generate PMD damage rolls with +/-12.5% variance (16 rolls)
     const rolls = generatePMDRolls(penalizedDamage);
@@ -117,6 +169,32 @@ export function calculatePMDDamage(
         isSTAB,
         description,
     };
+}
+
+/** PMD pinch abilities: <25% HP doubles matching-type move damage. */
+const PINCH_ABILITY_TYPES: Record<string, TypeName> = {
+    torrent: 'Water',
+    blaze: 'Fire',
+    overgrow: 'Grass',
+    swarm: 'Bug',
+};
+const PINCH_HP_FRACTION = 0.25;
+const PINCH_MULTIPLIER = 2;
+/** Guts (PMD text): statused attacker's Attack is DOUBLED. */
+const GUTS_MULTIPLIER = 2;
+/** Marvel Scale (PMD text): statused defender's Defense is 50% higher. */
+const MARVEL_SCALE_DEF_MULTIPLIER = 1.5;
+/** Intimidate (PMD text): physical attackers deal 80% damage to the holder. */
+const INTIMIDATE_PHYS_MULTIPLIER = 0.8;
+
+function normalizeAbility(ability?: string): string {
+    return (ability ?? '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+/** HP fraction → @smogon/calc curHP (clamped, at least 1). */
+function scaledCurHP(maxHP: number, fraction: number): number {
+    const clamped = Math.max(0, Math.min(1, fraction));
+    return Math.max(1, Math.round(maxHP * clamped));
 }
 
 /**
