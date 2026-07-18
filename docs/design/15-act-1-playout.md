@@ -42,10 +42,10 @@ _Status column updated 2026-07-12 (Sprint A implementation pass)._
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
-| A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | new (P1 deps) |
+| A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
 | A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template) |
-| A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | new (P1 dep) |
+| A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
 | A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch) |
 
 Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming

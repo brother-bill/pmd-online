@@ -80,6 +80,7 @@ import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
 import type { LugiaCutsceneContext } from './lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from './mewtwo-cutscene';
+import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -467,6 +468,13 @@ export class DungeonScene extends BaseScene {
 
         // Party presence sync + ghost reconciliation (throttled)
         this.events.on('update', () => this.syncPartyPresence());
+
+        // A1-5 graypatch room: cheap per-frame room-transition poll
+        this.events.on('update', () => {
+            if (this.graypatch && this.player) {
+                this.graypatch.update(this.player.currentGridPosition);
+            }
+        });
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -1312,6 +1320,9 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
+
+        // A1-5 first-graypatch (doc 15): d3 f3, once per profile
+        await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
 
         // Z-targeting: enemies the player can currently see — hostiles in the
         // same room, or (in a corridor) within enemy-AI corridor sight range
@@ -4100,6 +4111,74 @@ export class DungeonScene extends BaseScene {
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───
 
     private graypatchOverlay?: Phaser.GameObjects.Rectangle;
+
+    /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
+    private graypatch?: GraypatchRoom;
+
+    /**
+     * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
+     * Thunder B3F on a real run and the beat hasn't been seen. Purely local
+     * presentation + a local beat — party members each meet their own.
+     */
+    private async maybeArmGraypatch(bossFloor: boolean, spawn: GridPosition): Promise<void> {
+        this.graypatch?.destroy();
+        this.graypatch = undefined;
+        if (bossFloor || !this.run.isActive() || this.run.isPit()) return;
+        if (this.run.dungeon()?.id !== 'mt-thunder') return;
+        if (this.dungeonTurnStore.floorNumber() !== 3) return;
+        if (await this.storyState.hasBeat('act1.first-graypatch')) return;
+
+        const room = chooseGraypatchRoom(pos => this.roomIndexAt(pos), spawn, {
+            width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+        });
+        if (room === null) return;
+        console.debug(`[Graypatch] armed on room ${room} (A1-5)`);
+
+        this.graypatch = new GraypatchRoom(
+            {
+                scene: this,
+                roomIndexAt: pos => this.roomIndexAt(pos),
+                // The CUT is the point (doc 15): no fade
+                stopMusic: () => void this.musicService.stop(0),
+                resumeMusic: () => {
+                    const runDef = this.run.dungeon();
+                    if (runDef) {
+                        this.musicService.play(bgmForDungeon(runDef), { fadeInMs: 900 });
+                    }
+                },
+                emotePartner: () => {
+                    const ally = this.entityGrid?.getAllAllies()[0];
+                    if (!ally) return;
+                    const tile = DungeonConfig.TILE.TILE_SIZE;
+                    const director = new CutsceneDirector(this);
+                    void director.emote(
+                        {
+                            x: ally.position.x * tile + tile / 2,
+                            y: ally.position.y * tile + tile / 2,
+                        },
+                        '…',
+                        900,
+                    );
+                },
+                onExited: async () => {
+                    const script = await this.buildDungeonStoryScript();
+                    const ref = this.dialogService.open<
+                        StoryTextDialogComponent,
+                        StoryTextData
+                    >(StoryTextDialogComponent, {
+                        data: { lines: [script.partner('story.act1.graypatch.1')] },
+                        disableClose: true,
+                        ...STORY_DIALOG_BACKDROP,
+                    });
+                    await firstValueFrom(ref.closed);
+                    await this.storyState.markBeat('act1.first-graypatch');
+                    this.graypatch = undefined;
+                },
+            },
+            room,
+        );
+    }
 
     /** Whole-arena desaturation stand-in: a gray wash the heal lerps away. */
     private setGraypatch(on: boolean): void {
