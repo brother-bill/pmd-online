@@ -121,7 +121,7 @@ export interface KecleonShopDialogData {
             .panel {
                 width: 420px;
                 /* Fixed (not max-) height: buy/sell tabs hold one frame size */
-                height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);

@@ -103,8 +103,22 @@ export class DialogService {
                     break;
                 case PAD_ACTIONS.CONFIRM: {
                     const active = this.documentRef.activeElement as HTMLElement | null;
-                    if (active && this.topPane()?.contains(active)) active.click();
-                    else this.moveFocus(1);
+                    if (active && this.topPane()?.contains(active)) {
+                        active.click();
+                        break;
+                    }
+                    // Focus is outside the pane (touch: Safari's compat mouse
+                    // events focus the on-screen A button itself, so focus
+                    // NEVER lands in the pane on its own). A single-control
+                    // dialog (story text box) is unambiguous — activate it;
+                    // multi-control dialogs get focus walked as before.
+                    const items = this.focusablesIn(this.topPane());
+                    if (items.length === 1) {
+                        items[0].focus();
+                        items[0].click();
+                    } else {
+                        this.moveFocus(1);
+                    }
                     break;
                 }
                 case PAD_ACTIONS.CANCEL: {
@@ -189,13 +203,19 @@ export class DialogService {
         return true;
     }
 
+    /** Visible focusable controls inside a pane, in DOM order. */
+    private focusablesIn(pane: HTMLElement | null): HTMLElement[] {
+        if (!pane) return [];
+        return Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+            el => el.offsetParent !== null,
+        );
+    }
+
     /** Roving focus across the top dialog's controls, wrapping at the ends. */
     private moveFocus(direction: 1 | -1): void {
         const pane = this.topPane();
         if (!pane) return;
-        const items = Array.from(pane.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-            el => el.offsetParent !== null,
-        );
+        const items = this.focusablesIn(pane);
         if (items.length === 0) return;
         const active = this.documentRef.activeElement as HTMLElement | null;
         const index = active ? items.indexOf(active) : -1;

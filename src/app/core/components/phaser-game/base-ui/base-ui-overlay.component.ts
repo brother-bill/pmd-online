@@ -10,6 +10,7 @@ import { PersonalityQuizOverlayComponent } from '../../../../shared/components/o
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
+import { TouchDeviceService } from '../../../services/touch-device/touch-device.service';
 
 @Component({
     selector: 'app-ui-overlay',
@@ -28,6 +29,7 @@ import { DebugMenuComponent } from '../../../../shared/components/overlays/debug
 })
 export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
     private elementRef = inject(ElementRef);
+    private readonly touchDevice = inject(TouchDeviceService);
 
     // Expose Scenes to the template
     protected readonly Scenes = Scenes;
@@ -55,10 +57,19 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
                 // CDK dialog panes zoom by 3x the canvas scale — the same
                 // effective magnification as .overlay-wrapper (transform:
                 // scale(--ui-scale) with its local --ui-font-scale: 3).
-                root.style.setProperty('--ui-dialog-zoom', (scale * 3).toString());
+                // On touch devices the canvas-follow value drops below 1
+                // (portrait phone ≈ 0.6) — dialogs rendered SMALLER than
+                // authored and were unreadable. Floor the zoom there:
+                // dialog text never shrinks below ~1.3x author size (WCAG
+                // readability), while dvh/dvw caps (× zoom-inv) keep every
+                // pane inside the visible viewport regardless of the floor.
+                const zoom = this.touchDevice.isTouchDevice()
+                    ? Math.max(scale * 3, 1.3)
+                    : scale * 3;
+                root.style.setProperty('--ui-dialog-zoom', zoom.toString());
                 // Inside a zoomed pane vh/vw are multiplied by the zoom factor;
                 // viewport-relative caps multiply by this to undo that.
-                root.style.setProperty('--ui-dialog-zoom-inv', (1 / (scale * 3)).toString());
+                root.style.setProperty('--ui-dialog-zoom-inv', (1 / zoom).toString());
             }
         });
         this.resizeObserver.observe(this.elementRef.nativeElement);

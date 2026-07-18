@@ -75,7 +75,7 @@ interface PartnerCard {
                    (see pmd-ui-scaling) or the frame overflows the screen */
                 max-width: calc(92vw * var(--ui-dialog-zoom-inv, 0.3333));
                 /* Fixed height: the grid scrolls, the frame never jumps */
-                height: calc(72vh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(72dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 background: rgba(16, 24, 48, 0.97);
                 border: 3px solid #f8f8f8;
                 border-radius: 8px;
@@ -100,7 +100,9 @@ interface PartnerCard {
             .card-grid {
                 flex: 1;
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+                /* 3-up at the 440px design width (was 4-up at 92px minmax —
+                   too dense to tap on phones), bigger cards + portraits */
+                grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
                 gap: 8px;
                 overflow-y: auto;
                 padding: 2px;
@@ -130,8 +132,8 @@ interface PartnerCard {
             }
 
             .card-portrait {
-                width: 48px;
-                height: 48px;
+                width: 64px;
+                height: 64px;
                 image-rendering: pixelated;
                 border-radius: 4px;
             }
@@ -144,7 +146,7 @@ interface PartnerCard {
             }
 
             .card-name {
-                font-size: 10px;
+                font-size: 12px;
             }
 
             .confirm {

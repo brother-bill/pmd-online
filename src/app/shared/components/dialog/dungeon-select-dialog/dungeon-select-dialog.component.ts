@@ -135,7 +135,7 @@ interface DungeonRow {
 
             .select-panel {
                 width: 440px;
-                max-height: calc(70vh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 display: flex;
                 flex-direction: column;
                 background: rgba(16, 24, 48, 0.97);
