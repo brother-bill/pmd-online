@@ -79,6 +79,7 @@ import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-c
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
 import type { LugiaCutsceneContext } from './lugia-cutscene';
+import { playMewtwoIntro, playMewtwoOutro } from './mewtwo-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -4258,10 +4259,14 @@ export class DungeonScene extends BaseScene {
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.bossIntroActive = true;
         try {
-            // A1-9 (doc 15): Surrounded Sea plays the bespoke grieving-Keeper
-            // finale; every other guardian runs the shared template
+            // Story bosses REPLACE the shared template (never splice into
+            // it): A1-9 Surrounded Sea = grieving Lugia finale, A1-7
+            // Western Cave = Testing-mood Mewtwo. Everyone else runs the
+            // guardian comedy skeleton.
             if (ctx.dungeonId === 'surrounded-sea') {
                 await playLugiaIntro(this.lugiaCtx(ctx));
+            } else if (ctx.dungeonId === 'western-cave') {
+                await playMewtwoIntro(ctx);
             } else {
                 await playBossIntro(ctx);
             }
@@ -4295,6 +4300,8 @@ export class DungeonScene extends BaseScene {
         try {
             if (ctx.dungeonId === 'surrounded-sea') {
                 await playLugiaOutro(this.lugiaCtx(ctx));
+            } else if (ctx.dungeonId === 'western-cave') {
+                await playMewtwoOutro(ctx);
             } else {
                 const picks = await playBossOutro(ctx);
                 const savings = picks[BIDOOF_SAVINGS_CHOICE_ID];

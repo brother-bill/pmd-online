@@ -44,7 +44,7 @@ _Status column updated 2026-07-12 (Sprint A implementation pass)._
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | new (P1 deps) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
-| A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ hook lines + silent camera hold on the shared template (full mood template = Sprint B) |
+| A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template) |
 | A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | new (P1 dep) |
 | A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch) |
 
@@ -214,14 +214,23 @@ Line budget: ~9 keys + 3 variants. Deps: P0 only, plus the bell sprite.
 
 ## A1-7 `mewtwo` — dungeon 5 boss (H)
 
-Testing mood + the hook line. Until P1.4 (mood templates) lands, Mewtwo
-ships on the generic guardian cinematic — canon-safe, upgraded in Sprint B.
+✅ Built as a full Testing-mood replacement (`mewtwo-cutscene.ts`) — the
+guardian comedy template is fully replaced, never spliced (a solemn hook
+followed by "PREPARE TO DIE" read as a bug, and was).
 
-- **H-tier spec** (for when the template exists): Testing skeleton; extended
-  line table `story.act1.mewtwo.*` (~8 lines); the one custom beat is
-  **camera, not staging** — on the final pre-fight line the camera holds a
-  beat too long in silence (`wait(1200)` with music ducked) after:
-  *"You are not the first to be called. Ask yourself who called you."*
+- **Shape**: formal challenge intro (no panic beats, no roar, no rage snap
+  — the fight is an examination), the hook pair, then the one custom beat:
+  **camera, not staging** — the screen holds a breath too long in silence
+  (`wait(1200)`, music dead) after *"You are not the first to be called.
+  Ask yourself who called you."*
+- **Outro** ("most talkative after"): memory-as-currency stated plainly
+  ("Whoever called you kept your memory as the price"), the Lugia pointer
+  ("What sings there keeps the oldest ledger of names"), and the return
+  invitation that Uxie pays off at 23–25. Formal money grant — no
+  life-savings chest gag. Partner's dry-witness beat lands only after the
+  Keeper is gone.
+- Keys: `story.act1.mewtwo.*` (intro 4, hook 2, challenge 1, outro 5,
+  reward 1, after 1 — 14 total, all three locales).
 - writes: `spine.act1.mewtwo` on victory (Uxie reads this flag at 23–25:
   "So the proud one told you that much.").
 

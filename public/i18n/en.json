@@ -1011,9 +1011,31 @@
                 }
             },
             "mewtwo": {
+                "intro": {
+                    "1": "Stop. That is close enough.",
+                    "2": "I felt you three floors down. A small, loud mind — carrying something that is not yours.",
+                    "3": "…Something that isn't mine?",
+                    "4": "You do not even know what you carry. …Interesting."
+                },
                 "hook": {
                     "1": "…Called. Yes. That is the word for what you are, small one.",
                     "2": "You are not the first to be called. Ask yourself who called you."
+                },
+                "challenge": {
+                    "1": "No answer. Then I will test the answer you are. Stand."
+                },
+                "outro": {
+                    "1": "Enough. …You fight like something that intends to stay. Good.",
+                    "2": "I remember who made me. Every face. Every reason. That memory is the one thing I own.",
+                    "3": "You own nothing. Whoever called you kept your memory as the price. Somewhere, it is being spent.",
+                    "4": "Go to the sea when the road allows it. What sings there keeps the oldest ledger of names.",
+                    "5": "When you find who called you — return. Tell me it was worth the summons. I will be here. Remembering."
+                },
+                "reward": {
+                    "1": "Something glints where the Keeper stood… (1,000 Poké)"
+                },
+                "after": {
+                    "1": "…Did it just give us homework?"
                 }
             },
             "lugia": {
@@ -1029,10 +1051,10 @@
                 "aftermath": {
                     "1": "…The song stopped. No. I stopped. How long was I…",
                     "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
-                    "3": "Singing holds the line. But singing alone… fails. I had begun to fail with it.",
+                    "3": "The song holds the line. But a song alone fails. I was failing with it.",
                     "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
                     "5": "…Keep waking us, small answer. All hundred of us, if you must.",
-                    "6": "The water sounds different. …Louder. No — THERE."
+                    "6": "…Listen. The water sounds different. It remembered the rest of the song."
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"

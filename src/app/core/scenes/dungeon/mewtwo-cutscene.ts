@@ -1,0 +1,110 @@
+import type { BossCutsceneContext } from './boss-cutscene';
+import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import type { StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+
+/**
+ * Doc 15 A1-7 `mewtwo` — dungeon 5, the act's first H-tier boss, Testing
+ * mood (doc 13 §11: "challenges you formally; most talkative after"). This
+ * REPLACES the shared guardian template outright — the comedy skeleton
+ * (absurd menace, life-savings chest) is tonally wrong for the beat where
+ * the story first says the word "called".
+ *
+ * Testing grammar, distinct from the template on purpose:
+ *  - no panic "!" beats, no roar, no rage snap — Mewtwo never loses its
+ *    composure; the fight is an examination, not a tantrum
+ *  - the ONE custom beat (doc 15): after the hook line, the camera holds a
+ *    breath too long in silence before the challenge
+ *  - outro foreshadows Lugia (dungeon 10) and Uxie (23–25) — the act's
+ *    thread, spoken plainly once
+ */
+export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
+    const { director, music, sfx, player, script } = ctx;
+    const mewtwo = script.as({ ...ctx.boss, name: ctx.boss.species });
+
+    player.turnLocked = true;
+    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+
+    // The team walks in — same approach staging as every guardian, so the
+    // break from formula lands when the formula is expected
+    void ctx.walkAlliesTo(ctx.walkInTarget);
+    await player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72);
+    await director.wait(250);
+
+    // No flash, no exclaim: the music simply dies, and it is already there.
+    void music.stop(900);
+    await director.wait(900);
+    void sfx.play('EVT_CH01_Transition');
+    await director.fadeToWhite(500);
+    const lone = await ctx.spawnLoneBoss(ctx.bossTile);
+    await director.wait(600);
+    await director.fadeFromWhite(500);
+    player.face('up');
+
+    await ctx.say([
+        mewtwo('story.act1.mewtwo.intro.1'),
+        mewtwo('story.act1.mewtwo.intro.2'),
+        script.hero('story.act1.mewtwo.intro.3'),
+        mewtwo('story.act1.mewtwo.intro.4'),
+    ]);
+
+    await ctx.say([
+        mewtwo('story.act1.mewtwo.hook.1'),
+        mewtwo('story.act1.mewtwo.hook.2'),
+    ]);
+    // The custom beat (doc 15): silence held one breath too long
+    await director.wait(1200);
+
+    music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+    await ctx.say([mewtwo('story.act1.mewtwo.challenge.1')]);
+
+    await director.stripeWipe(650);
+    await director.fadeToWhite(450);
+    director.clearStripes();
+    lone?.destroy();
+    // Caller: spawn the real boss, then fadeFromWhite()
+}
+
+/** "Most talkative after": the ledger, the sea, and the door left open. */
+export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTextResult> {
+    const { director, music, sfx, player, script } = ctx;
+    const mewtwo = script.as({ ...ctx.boss, name: ctx.boss.species });
+
+    player.turnLocked = true;
+    await director.wait(600);
+    await director.fadeToWhite(700);
+
+    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 400 });
+    const lone = await ctx.spawnLoneBoss(ctx.bossTile);
+    player.face('up');
+    await director.wait(800);
+    await director.fadeFromWhite(700);
+
+    await ctx.say([
+        mewtwo('story.act1.mewtwo.outro.1'),
+        mewtwo('story.act1.mewtwo.outro.2'),
+        mewtwo('story.act1.mewtwo.outro.3'),
+    ]);
+
+    await ctx.say([
+        mewtwo('story.act1.mewtwo.outro.4'),
+        mewtwo('story.act1.mewtwo.outro.5'),
+    ]);
+
+    // A formal grant, not a comedy chest — the money appears where it
+    // stood, no transformation gag
+    void sfx.play('DUN_Money');
+    ctx.awardMoney(1000);
+    await ctx.say([script.narrator('story.act1.mewtwo.reward.1')]);
+
+    void sfx.play('EVT_CH01_Transition');
+    await director.fadeToWhite(500);
+    lone?.destroy();
+    await director.wait(400);
+    await director.fadeFromWhite(500);
+
+    // The dry witness gets the last word once the Keeper is gone
+    await ctx.say([script.partner('story.act1.mewtwo.after.1')]);
+
+    await music.stop(1200);
+    return {};
+}

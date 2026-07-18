@@ -63,8 +63,10 @@ const ELLIPSIS = '..............................';
  *
  * Template lines are keyed under `story.guardian.*` — they belong to every
  * guardian, so they do NOT live in an act namespace (doc 13 §13 rule 4:
- * boss templates stay party-agnostic). Act-specific beats (Mewtwo's hook)
- * branch on `dungeonId` inside the shared script.
+ * boss templates stay party-agnostic). Story bosses do NOT splice into this
+ * template — they replace it wholesale (mewtwo-cutscene.ts,
+ * lugia-cutscene.ts; dispatched by dungeonId in dungeon.scene.ts), so a
+ * solemn beat is never followed by the comedy skeleton.
  *
  * Intro resolves while the screen is still WHITE with the fight music
  * running — the caller swaps the lone guardian for the real spawn(s) and
@@ -112,17 +114,6 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
         { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
         { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
     ]);
-
-    // A1-7 (doc 15): Mewtwo tests instead of raging — the hook line, then
-    // the camera holds ONE beat too long in silence before the snap.
-    if (ctx.dungeonId === 'western-cave') {
-        await ctx.say([
-            boss('story.act1.mewtwo.hook.1'),
-            boss('story.act1.mewtwo.hook.2'),
-        ]);
-        void music.stop(200);
-        await director.wait(1200);
-    }
 
     // The guardian snaps — battle music in
     music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
