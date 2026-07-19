@@ -526,6 +526,10 @@ export class TurnEngine implements TurnEngineContext {
             for (const ally of allies) {
                 if (!this.running) break;
                 if (ally.isRemotePeer) continue; // mirrors don't take turns
+                // Slowed allies act every other turn (same rule enemies get)
+                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
+                    continue;
+                }
                 await this.processEntity(ally);
             }
 
@@ -2077,17 +2081,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
+        // Only moves WITHOUT spe boost data belong here — Agility/Rock
+        // Polish/Autotomize (and every slow like String Shot) carry spe
+        // boosts and flow through combat-resolver's speed-level handling.
+        // Listing one in both places would double-step its speed level.
         const SPEED_MOVES: Record<string, number> = {
-            Agility: 2,
-            'Rock Polish': 2,
-            Autotomize: 2,
             Tailwind: 2,
             'Double Team': 2,
-        };
-        const SLOW_MOVES: Record<string, number> = {
-            'Scary Face': 0.5,
-            'Cotton Spore': 0.5,
-            'String Shot': 0.5,
         };
 
         const newSpeed = SPEED_MOVES[moveName];
@@ -2098,14 +2098,6 @@ export class TurnEngine implements TurnEngineContext {
             if (entity.playSpeedUpAnim) {
                 await entity.playSpeedUpAnim();
             }
-        }
-
-        // For targeting moves, apply to the target (not the user)
-        // This is a simplified implementation — a full status system would handle this
-        const slowSpeed = SLOW_MOVES[moveName];
-        if (slowSpeed) {
-            // Apply to nearest visible enemy (simplified)
-            this.addMessage(`The target was slowed!`);
         }
     }
 

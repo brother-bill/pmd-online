@@ -956,6 +956,43 @@ export class CombatResolver {
             const stageKey = STAGE_KEY_MAP[stat];
             if (!stageKey || !change) continue;
 
+            // Speed is NOT a 0–20 damage stage in PMD — it's the movement
+            // LEVEL the turn engine reads (0.5 = slowed, acts every other
+            // turn; 2–4 = extra movement sub-rounds). Route spe boosts
+            // there, one level per cast regardless of mainline magnitude:
+            // String Shot really costs the target actions now (it used to
+            // print "slowed!" and change nothing).
+            if (stat === 'spe') {
+                const level = target.stats.travelSpeed ?? 1;
+                const next =
+                    change < 0
+                        ? level > 1
+                            ? level - 1
+                            : 0.5
+                        : level < 1
+                          ? 1
+                          : Math.min(4, level + 1);
+                if (next === level) {
+                    messages.push(
+                        change < 0
+                            ? `${target.speciesName} can't get any slower!`
+                            : `${target.speciesName} can't get any faster!`,
+                    );
+                } else {
+                    target.stats.travelSpeed = next;
+                    applied['speed'] = next < level ? -1 : 1;
+                    if (next > level) void target.playSpeedUpAnim?.();
+                    messages.push(
+                        next === 0.5
+                            ? `${target.speciesName} slowed down! It can only act every other turn!`
+                            : next < level
+                              ? `${target.speciesName} slowed down!`
+                              : `${target.speciesName} sped up!`,
+                    );
+                }
+                continue;
+            }
+
             const pmdChange = change * BALANCE.pmdStagesPerMainlineStage;
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));

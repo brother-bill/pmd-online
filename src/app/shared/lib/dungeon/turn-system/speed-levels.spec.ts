@@ -1,0 +1,149 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter; importing the real phaser bundle
+// crashes under jsdom (no canvas 2d context), so stub the package.
+vi.mock('phaser', () => ({
+    Events: {
+        EventEmitter: class {
+            emit(): boolean {
+                return true;
+            }
+            on(): this {
+                return this;
+            }
+            off(): this {
+                return this;
+            }
+        },
+    },
+}));
+
+import { CombatResolver } from './combat-resolver';
+import { resetGameplayRng, setGameplayRng } from '../rng';
+import { createEntityStats } from './entity-stats-factory';
+import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
+
+function makeEntity(
+    overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
+): DungeonEntity {
+    return {
+        pokemonId: '0000',
+        position: { x: 1, y: 1 },
+        direction: 'right',
+        stats: createEntityStats(overrides.speciesName, 5),
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+        ...overrides,
+    };
+}
+
+function makeContext(entities: DungeonEntity[]) {
+    const messages: string[] = [];
+    const traces: DamageTrace[] = [];
+    const context: TurnEngineContext = {
+        getEntityAt: pos =>
+            entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'enemy',
+        addMessage: msg => void messages.push(msg),
+        removeEntity: () => undefined,
+        addDamageTrace: trace => void traces.push(trace),
+        applyStatusToEntity: () => true,
+    };
+    return { context, messages };
+}
+
+/** String Shot at point-blank: attacker faces the target one tile right. */
+function castStringShot(attacker: DungeonEntity, context: TurnEngineContext) {
+    return CombatResolver.resolve(
+        attacker,
+        { type: 'attack', moveName: 'String Shot' },
+        context,
+    );
+}
+
+describe('speed levels (slows really cost actions per turn)', () => {
+    beforeEach(() => {
+        // Pin all rolls mid-range: accuracy checks pass, no crits
+        setGameplayRng(() => 0.5);
+    });
+
+    afterEach(() => {
+        resetGameplayRng();
+    });
+
+    it('String Shot drops the target to half speed (travelSpeed 0.5)', () => {
+        const silcoon = makeEntity({ id: 'p', speciesName: 'Silcoon', isPlayer: true });
+        const raikou = makeEntity({
+            id: 'e',
+            speciesName: 'Raikou',
+            position: { x: 2, y: 1 },
+        });
+        const { context, messages } = makeContext([silcoon, raikou]);
+
+        castStringShot(silcoon, context);
+
+        expect(raikou.stats.travelSpeed).toBe(0.5);
+        expect(messages.join(' ')).toMatch(/slowed down/i);
+    });
+
+    it('repeat slows floor at 0.5 and say so instead of stacking', () => {
+        const silcoon = makeEntity({ id: 'p', speciesName: 'Silcoon', isPlayer: true });
+        const raikou = makeEntity({
+            id: 'e',
+            speciesName: 'Raikou',
+            position: { x: 2, y: 1 },
+        });
+        const { context, messages } = makeContext([silcoon, raikou]);
+
+        castStringShot(silcoon, context);
+        castStringShot(silcoon, context);
+
+        expect(raikou.stats.travelSpeed).toBe(0.5);
+        expect(messages.join(' ')).toMatch(/can't get any slower/i);
+    });
+
+    it('a slow strips a speed boost one level at a time (2 → 1 → 0.5)', () => {
+        const silcoon = makeEntity({ id: 'p', speciesName: 'Silcoon', isPlayer: true });
+        const raikou = makeEntity({
+            id: 'e',
+            speciesName: 'Raikou',
+            position: { x: 2, y: 1 },
+        });
+        raikou.stats.travelSpeed = 2; // pre-boosted (Agility)
+        const { context } = makeContext([silcoon, raikou]);
+
+        castStringShot(silcoon, context);
+        expect(raikou.stats.travelSpeed).toBe(1);
+        castStringShot(silcoon, context);
+        expect(raikou.stats.travelSpeed).toBe(0.5);
+    });
+
+    it('Agility raises the caster one level per cast, capped at 4', () => {
+        const pikachu = makeEntity({ id: 'p', speciesName: 'Pikachu', isPlayer: true });
+        const { context, messages } = makeContext([pikachu]);
+
+        for (let i = 0; i < 5; i++) {
+            CombatResolver.resolve(pikachu, { type: 'attack', moveName: 'Agility' }, context);
+        }
+
+        expect(pikachu.stats.travelSpeed).toBe(4);
+        expect(messages.join(' ')).toMatch(/can't get any faster/i);
+    });
+
+    it('a speed-up lifts a slowed target back to normal first (0.5 → 1)', () => {
+        const pikachu = makeEntity({ id: 'p', speciesName: 'Pikachu', isPlayer: true });
+        pikachu.stats.travelSpeed = 0.5;
+        const { context } = makeContext([pikachu]);
+
+        CombatResolver.resolve(pikachu, { type: 'attack', moveName: 'Agility' }, context);
+
+        expect(pikachu.stats.travelSpeed).toBe(1);
+    });
+});

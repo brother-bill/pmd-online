@@ -1205,6 +1205,9 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.stats = {
                 ...this.carryOver.stats,
                 statStages: { ...DEFAULT_PMD_STAT_STAGES },
+                // Speed effects (Agility, String Shot, All-Mach Orb) are
+                // floor-scoped in PMD — never carry them up the stairs
+                travelSpeed: 1,
             };
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
@@ -2820,7 +2823,7 @@ export class DungeonScene extends BaseScene {
 
         const carry = this.allyCarry.get(entry.id);
         const stats = carry
-            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES } }
+            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1 }
             : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
         if (!carry && entry.xp > 0) {
             stats.xp = entry.xp;
@@ -3556,7 +3559,7 @@ export class DungeonScene extends BaseScene {
                 this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2,
             );
             const stats = carried
-                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES } }
+                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1 }
                 : createEntityStats(mission.client, level);
             const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
 
