@@ -1,7 +1,6 @@
 import type { GameObjects } from 'phaser';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
-import type { EventMap } from '../../../shared/events';
 import {
     DungeonGenerator,
     floorGenerationProps,
@@ -3467,7 +3466,6 @@ export class DungeonScene extends BaseScene {
             const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
             if (manager) {
                 const driver = new PMDAnimationDriver(this, manager);
-                const TILE = DungeonConfig.TILE.TILE_SIZE;
                 const sprites = driver.initSprites(tileToWorld(pos.x), tileToWorld(pos.y));
                 driver.ensureAnimations();
                 driver.setIdle('down');
