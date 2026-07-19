@@ -162,3 +162,52 @@ describe('PMD pinch abilities', () => {
         }
     });
 });
+
+/**
+ * Weather → damage regression: the store's lowercase tokens must map to
+ * @smogon/calc's case-sensitive Weather union. The bug this pins: `weather:
+ * context.weather as any` passed 'sunny' straight through, the calc ignored
+ * the unknown string, and weather NEVER changed damage.
+ */
+describe('weather damage modifiers', () => {
+    const base = {
+        attackerLevel: 20,
+        defenderLevel: 20,
+        isCritical: false,
+        isTeamMember: true,
+    } as const;
+
+    it('sunny boosts Fire damage and weakens Water', () => {
+        const clearFire = calculatePMDDamage('Charmander', 'Zubat', 'Ember', { ...base });
+        const sunnyFire = calculatePMDDamage('Charmander', 'Zubat', 'Ember', {
+            ...base,
+            weather: 'sunny',
+        });
+        expect(sunnyFire.damage[1]).toBeGreaterThan(clearFire.damage[1]);
+
+        const clearWater = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', { ...base });
+        const sunnyWater = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', {
+            ...base,
+            weather: 'sunny',
+        });
+        expect(sunnyWater.damage[1]).toBeLessThan(clearWater.damage[1]);
+    });
+
+    it('rain boosts Water damage', () => {
+        const clear = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', { ...base });
+        const rain = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', {
+            ...base,
+            weather: 'rain',
+        });
+        expect(rain.damage[1]).toBeGreaterThan(clear.damage[1]);
+    });
+
+    it('fog (unmapped) leaves damage unchanged', () => {
+        const clear = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', { ...base });
+        const fog = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', {
+            ...base,
+            weather: 'fog',
+        });
+        expect(fog.damage).toEqual(clear.damage);
+    });
+});

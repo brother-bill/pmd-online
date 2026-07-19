@@ -1,6 +1,6 @@
 import { EventBus, AppEvents } from '../../../events';
 import { isEnemy } from './entity-queries';
-import { chebyshev } from '../grid-util';
+import { chebyshev, dirToDelta } from '../grid-util';
 import {
     calculatePMDDamage,
     getPMDMove,
@@ -17,6 +17,7 @@ import {
     resolveDefenderOnHit,
     abilityAbsorbs,
     abilityBlocksCrit,
+    abilityBlocksStatDrop,
     abilitySurvivesOHKO,
     abilityAccuracyStageBonus,
 } from './ability-engine';
@@ -124,6 +125,41 @@ export class CombatResolver {
 
         const rangeStr = moveData?.range ?? 'front-1';
 
+        // Two-turn charge moves (Solar Beam, Fly, Dig…): the first use only
+        // charges — the turn engine auto-fires the stored move next turn
+        // with chargedRelease set. Attacker-local state: in MP the release
+        // turn replicates like any attack, the charge turn replicates as a
+        // no-damage action.
+        const dexEarly = pmdGenerations.get(9).moves.get(moveName);
+        if (dexEarly?.flags.charge && !action.chargedRelease) {
+            // PMD/mainline sun rule: Solar Beam skips its charge in sunshine
+            const sunnySkip = moveName === 'Solar Beam' && context.getWeather?.() === 'sunny';
+            if (!sunnySkip) {
+                attacker.stats.charging = {
+                    moveName,
+                    direction: action.direction ?? attacker.direction,
+                };
+                const chargeMsg = `${attacker.speciesName} began charging power!`;
+                context.addMessage(chargeMsg);
+                return [
+                    {
+                        hit: false,
+                        damage: 0,
+                        messages: [chargeMsg],
+                        targetDefeated: false,
+                        attackerPosition: { ...attacker.position },
+                    },
+                ];
+            }
+        }
+
+        // Counter / Mirror Coat: fixed payback damage (2× the last hit of
+        // the matching category), never through the smogon bp-0 path (which
+        // floored them to ~1)
+        if (moveName === 'Counter' || moveName === 'Mirror Coat') {
+            return [this.resolveCounterMove(attacker, moveName, action, context)];
+        }
+
         // Self-targeting moves (Recover, Swords Dance…) never enter range
         // resolution — findTargetsInRange excludes the attacker itself.
         if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
@@ -180,6 +216,34 @@ export class CombatResolver {
         const results: CombatResult[] = [];
         for (const target of targets) {
             results.push(this.resolveSingleTarget(attacker, target, moveName, context));
+        }
+
+        // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
+        // like cringe by the status engine's canAct)
+        if (
+            dexEarly?.self?.volatileStatus === 'mustrecharge' &&
+            results.some(r => r.hit && r.damage > 0)
+        ) {
+            context.applyStatusToEntity?.(attacker, 'recharging');
+        }
+
+        // Explosion / Self-Destruct: the user faints, hit or miss (mainline
+        // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
+        // handlePlayerDown pick it up from 0 HP)
+        if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
+            attacker.stats.hp = 0;
+            context.addMessage(`${attacker.speciesName} blew itself up!`);
+            context.addMessage(`${attacker.speciesName} fainted!`);
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: attacker.stats.maxHp,
+                remainingHp: 0,
+                visualDelayMs: 0,
+            });
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: attacker.id,
+            });
         }
 
         return results;
@@ -249,6 +313,12 @@ export class CombatResolver {
         let targetDefeated = false;
         if (hit.damage > 0) {
             target.stats.hp -= hit.damage;
+            if (real && (move?.category === 'Physical' || move?.category === 'Special')) {
+                target.stats.lastDamageTaken = {
+                    ...target.stats.lastDamageTaken,
+                    [move.category === 'Physical' ? 'physical' : 'special']: hit.damage,
+                };
+            }
             messages.push(
                 `${target.speciesName} took ${hit.damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`,
             );
@@ -307,6 +377,48 @@ export class CombatResolver {
         };
     }
 
+    /**
+     * Move an entity one speed LEVEL (the turn engine's actions-per-turn
+     * scale: 0.5 slowed / 1 / 2 / 3 / 4). The ONE implementation — both
+     * local resolution and MP replication step through here, otherwise a
+     * peer's String Shot slows the enemy on their screen but not on the
+     * host's, where enemy turn-skipping is actually decided.
+     * Returns the applied level delta sign (0 when already at the bound).
+     */
+    private static stepTravelSpeed(
+        target: DungeonEntity,
+        direction: -1 | 1,
+        messages: string[],
+    ): number {
+        const level = target.stats.travelSpeed ?? 1;
+        const next =
+            direction < 0
+                ? level > 1
+                    ? level - 1
+                    : 0.5
+                : level < 1
+                  ? 1
+                  : Math.min(4, level + 1);
+        if (next === level) {
+            messages.push(
+                direction < 0
+                    ? `${target.speciesName} can't get any slower!`
+                    : `${target.speciesName} can't get any faster!`,
+            );
+            return 0;
+        }
+        target.stats.travelSpeed = next;
+        if (next > level) void target.playSpeedUpAnim?.();
+        messages.push(
+            next === 0.5
+                ? `${target.speciesName} slowed down! It can only act every other turn!`
+                : next < level
+                  ? `${target.speciesName} slowed down!`
+                  : `${target.speciesName} sped up!`,
+        );
+        return next < level ? -1 : 1;
+    }
+
     /** Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host). */
     static applyStatStageDeltas(
         target: DungeonEntity,
@@ -314,6 +426,13 @@ export class CombatResolver {
         messages: string[],
     ): void {
         for (const [key, delta] of Object.entries(deltas)) {
+            // Speed replicates as a LEVEL step, not a 0–20 stage (see
+            // stepTravelSpeed) — the old stage write here was exactly the
+            // "slows work on my screen only" MP bug.
+            if (key === 'speed') {
+                this.stepTravelSpeed(target, delta < 0 ? -1 : 1, messages);
+                continue;
+            }
             const stageKey = key as keyof DungeonEntity['stats']['statStages'];
             const oldStage = target.stats.statStages[stageKey];
             if (oldStage === undefined) continue;
@@ -478,10 +597,18 @@ export class CombatResolver {
         const isCritical =
             chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
+        // Multi-hit moves (Fury Attack, Double Slap…): roll the strike
+        // count per cast — smogon otherwise folds a fixed 3 strikes into
+        // one total and the 2-5 spread (and per-strike variance) never
+        // happens. Non-multihit moves draw NO extra RNG (stream-stable).
+        const dexMove = pmdGenerations.get(9).moves.get(moveName);
+        const hitCount = this.rollMultihitCount(dexMove?.multihit as number | number[] | undefined);
+
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
         try {
             damageResult = calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
+                hitsOverride: hitCount > 1 ? 1 : undefined,
                 attackerLevel: attacker.stats.level,
                 defenderLevel: target.stats.level,
                 // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
@@ -503,6 +630,8 @@ export class CombatResolver {
                 isCritical,
                 isTeamMember: attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
+                attackerCombatBonuses: attacker.stats.combatBonuses,
+                defenderCombatBonuses: target.stats.combatBonuses,
                 // Erratic Player IQ sharpens type match-ups in the damage roll.
                 iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
             });
@@ -517,9 +646,14 @@ export class CombatResolver {
             };
         }
 
-        // Pick a random roll from the 16 damage rolls
-        const rollIndex = randInt(damageResult.damageRolls.length);
-        let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
+        // Pick a random roll from the 16 damage rolls — one roll PER
+        // STRIKE for multi-hit moves, summed into the single replicated
+        // total (MP: puppets apply totals, never re-roll)
+        let rawDamage = 0;
+        for (let strike = 0; strike < hitCount; strike++) {
+            const rollIndex = randInt(damageResult.damageRolls.length);
+            rawDamage += Math.max(1, damageResult.damageRolls[rollIndex]);
+        }
 
         // Burned attackers deal reduced physical damage (any side) — except
         // Guts holders: "(The Burn stat drop is ignored.)" per its PMD text,
@@ -617,9 +751,17 @@ export class CombatResolver {
 
         // Apply damage
         target.stats.hp -= finalDamage;
+        // Counter/Mirror Coat memory: remember the freshest hit by category
+        if (finalDamage > 0 && (move?.category === 'Physical' || move?.category === 'Special')) {
+            target.stats.lastDamageTaken = {
+                ...target.stats.lastDamageTaken,
+                [move.category === 'Physical' ? 'physical' : 'special']: finalDamage,
+            };
+        }
         messages.push(
             `${target.speciesName} took ${finalDamage} damage! (${target.stats.hp}/${target.stats.maxHp} HP)`,
         );
+        if (hitCount > 1) messages.push(`Hit ${hitCount} times!`);
         if (sturdyGuard) {
             messages.push(`${target.speciesName} endured the hit with ${target.stats.ability}!`);
         }
@@ -682,7 +824,6 @@ export class CombatResolver {
         // must heal, Take Down must recoil — both apply even on a KO, like
         // the games). Recoil can faint the attacker; the turn engine's
         // dead-sweep handles the 0-HP body like Counter/Aftermath recoil.
-        const dexMove = pmdGenerations.get(9).moves.get(moveName);
         if (dexMove?.drain && finalDamage > 0 && attacker.stats.hp > 0) {
             const drained = Math.min(
                 Math.max(1, Math.floor((finalDamage * dexMove.drain[0]) / dexMove.drain[1])),
@@ -715,15 +856,36 @@ export class CombatResolver {
             }
         }
 
-        let secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {
+        const secondaries: { statusApplied: string[]; boostDeltas: Record<string, number> } = {
             statusApplied: [],
             boostDeltas: {},
         };
         if (!targetDefeated) {
             // Wake/thaw/petrify-break rolls for the hit target
             context.notifyEntityDamaged?.(target, move?.type);
-            // Secondary effects straight from dex data (Thunderbolt's 10% par, etc.)
-            secondaries = this.applySecondaryEffects(attacker, target, moveName, context);
+            // Secondary effects straight from dex data (Thunderbolt's 10%
+            // par, etc.) — multi-hit moves roll the chance once PER STRIKE
+            for (let strike = 0; strike < hitCount; strike++) {
+                const roll = this.applySecondaryEffects(attacker, target, moveName, context);
+                secondaries.statusApplied.push(...roll.statusApplied);
+                for (const [key, delta] of Object.entries(roll.boostDeltas)) {
+                    secondaries.boostDeltas[key] = (secondaries.boostDeltas[key] ?? 0) + delta;
+                }
+            }
+            // TOP-LEVEL volatileStatus (Wrap/Bind's 'partiallytrapped' trap)
+            // — 100% on hit, never inside `secondaries` so the loop above
+            // can't see it. Skip when a secondary already landed the same
+            // status this resolve (no double-apply).
+            const topVolatile = dexMove?.volatileStatus
+                ? mapDexStatus(String(dexMove.volatileStatus))
+                : null;
+            if (
+                topVolatile &&
+                !secondaries.statusApplied.includes(topVolatile) &&
+                context.applyStatusToEntity?.(target, topVolatile)
+            ) {
+                secondaries.statusApplied.push(topVolatile);
+            }
             // On-hit reactions landing on the ATTACKER — PMD abilities (Static /
             // Poison Point / Flame Body / Effect Spore contact status, Rough Skin
             // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
@@ -808,7 +970,7 @@ export class CombatResolver {
 
         if (moveData?.boosts) {
             attempted = true;
-            boostDeltas = this.applyStatStages(target, moveData.boosts, messages);
+            boostDeltas = this.applyStatStages(target, moveData.boosts, messages, attacker);
         }
 
         if (moveData?.status) {
@@ -906,13 +1068,13 @@ export class CombatResolver {
                 }
             }
             if (secondary.boosts) {
-                const deltas = this.applyStatStages(target, secondary.boosts, messages);
+                const deltas = this.applyStatStages(target, secondary.boosts, messages, attacker);
                 for (const [key, delta] of Object.entries(deltas)) {
                     applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
                 }
             }
             if (secondary.self?.boosts) {
-                this.applyStatStages(attacker, secondary.self.boosts, messages);
+                this.applyStatStages(attacker, secondary.self.boosts, messages, attacker);
             }
         }
 
@@ -931,6 +1093,7 @@ export class CombatResolver {
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
         messages: string[],
+        source?: DungeonEntity,
     ): Record<string, number> {
         const STAT_NAMES: Record<string, string> = {
             atk: 'Attack',
@@ -956,6 +1119,20 @@ export class CombatResolver {
             const stageKey = STAGE_KEY_MAP[stat];
             if (!stageKey || !change) continue;
 
+            // Clear Body / White Smoke / Hyper Cutter / Keen Eye: opponent-
+            // inflicted drops bounce off. Self-drops (Overheat) still land.
+            if (
+                change < 0 &&
+                source &&
+                source.id !== target.id &&
+                abilityBlocksStatDrop(target, stageKey)
+            ) {
+                messages.push(
+                    `${target.speciesName}'s ${target.stats.ability} prevents stat loss!`,
+                );
+                continue;
+            }
+
             // Speed is NOT a 0–20 damage stage in PMD — it's the movement
             // LEVEL the turn engine reads (0.5 = slowed, acts every other
             // turn; 2–4 = extra movement sub-rounds). Route spe boosts
@@ -963,33 +1140,8 @@ export class CombatResolver {
             // String Shot really costs the target actions now (it used to
             // print "slowed!" and change nothing).
             if (stat === 'spe') {
-                const level = target.stats.travelSpeed ?? 1;
-                const next =
-                    change < 0
-                        ? level > 1
-                            ? level - 1
-                            : 0.5
-                        : level < 1
-                          ? 1
-                          : Math.min(4, level + 1);
-                if (next === level) {
-                    messages.push(
-                        change < 0
-                            ? `${target.speciesName} can't get any slower!`
-                            : `${target.speciesName} can't get any faster!`,
-                    );
-                } else {
-                    target.stats.travelSpeed = next;
-                    applied['speed'] = next < level ? -1 : 1;
-                    if (next > level) void target.playSpeedUpAnim?.();
-                    messages.push(
-                        next === 0.5
-                            ? `${target.speciesName} slowed down! It can only act every other turn!`
-                            : next < level
-                              ? `${target.speciesName} slowed down!`
-                              : `${target.speciesName} sped up!`,
-                    );
-                }
+                const delta = this.stepTravelSpeed(target, change < 0 ? -1 : 1, messages);
+                if (delta !== 0) applied['speed'] = delta;
                 continue;
             }
 
@@ -1015,6 +1167,104 @@ export class CombatResolver {
             }
         }
         return applied;
+    }
+
+    /**
+     * Counter (physical) / Mirror Coat (special): hit the front entity for
+     * 2× the last damage the user took of the matching category this
+     * floor. Mainline immunity only (Ghost ignores Counter, Dark ignores
+     * Mirror Coat); no smogon roll — fixed replicated total.
+     */
+    private static resolveCounterMove(
+        attacker: DungeonEntity,
+        moveName: string,
+        action: EntityAction,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const isPhysical = moveName === 'Counter';
+        const base: CombatResult = {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            attackerPosition: { ...attacker.position },
+        };
+        context.addMessage(
+            `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
+        );
+        const stored = isPhysical
+            ? attacker.stats.lastDamageTaken?.physical
+            : attacker.stats.lastDamageTaken?.special;
+        // The dex maps Counter's 'scripted' target to range 'self', so
+        // range resolution finds nobody - aim at the front tile directly
+        const delta = dirToDelta(action.direction ?? attacker.direction);
+        const target = context.getEntityAt({
+            x: attacker.position.x + delta.x,
+            y: attacker.position.y + delta.y,
+        });
+        if (!stored || !target) {
+            context.addMessage('...but it failed!');
+            return base;
+        }
+        const immuneType = isPhysical ? 'Ghost' : 'Dark';
+        if (target.stats.types.includes(immuneType)) {
+            context.addMessage(`It doesn't affect ${target.speciesName}...`);
+            return { ...base, hit: true, targetId: target.id };
+        }
+        const damage = stored * 2;
+        target.stats.hp -= damage;
+        const msg = `${target.speciesName} took ${damage} damage! (${Math.max(0, target.stats.hp)}/${target.stats.maxHp} HP)`;
+        context.addMessage(msg);
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: Math.max(0, target.stats.hp),
+            visualDelayMs: 0,
+        });
+        let targetDefeated = false;
+        if (
+            target.stats.hp <= 0 &&
+            (target.isPlayer || target.isAlly) &&
+            context.tryReviverIntercept?.(target)
+        ) {
+            targetDefeated = false;
+        } else if (target.stats.hp <= 0) {
+            target.stats.hp = 0;
+            targetDefeated = true;
+            context.addMessage(`${target.speciesName} fainted!`);
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                entityId: target.id,
+                defeatedBy: attacker.id,
+            });
+        }
+        return {
+            ...base,
+            hit: true,
+            damage,
+            messages: [msg],
+            targetDefeated,
+            targetId: target.id,
+            targetPosition: { ...target.position },
+        };
+    }
+
+    /**
+     * Strike count for a multi-hit move. Mainline [2,5] distribution:
+     * 2 or 3 strikes 35% each, 4 or 5 strikes 15% each; fixed counts stay
+     * fixed; other ranges roll uniform. Single draw (or none for 1-hit).
+     */
+    private static rollMultihitCount(multihit?: number | number[]): number {
+        if (!multihit) return 1;
+        if (typeof multihit === 'number') return multihit;
+        const [min, max] = multihit;
+        if (min === 2 && max === 5) {
+            const r = gameplayRng();
+            if (r < 0.35) return 2;
+            if (r < 0.7) return 3;
+            if (r < 0.85) return 4;
+            return 5;
+        }
+        return min + randInt(max - min + 1);
     }
 
     private static checkAccuracy(

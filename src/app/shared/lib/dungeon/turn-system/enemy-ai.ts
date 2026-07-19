@@ -14,6 +14,7 @@ import {
     iqErraticPlayer,
     iqTrapAvoider,
     iqLavaEvader,
+    iqHouseAvoider,
     iqDedicatedTraveler,
 } from './iq-skills';
 
@@ -305,9 +306,12 @@ export class EnemyAI {
     ): ((pos: GridPosition) => boolean) | null {
         const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
         const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
-        if (!avoidTraps && !avoidLava) return null;
+        const avoidHouse = iqHouseAvoider(entity) && !!context.isArmedMonsterHouseAt;
+        if (!avoidTraps && !avoidLava && !avoidHouse) return null;
         return (pos: GridPosition) =>
-            (avoidTraps && context.hasTrapAt!(pos)) || (avoidLava && context.isLavaAt!(pos));
+            (avoidTraps && context.hasTrapAt!(pos)) ||
+            (avoidLava && context.isLavaAt!(pos)) ||
+            (avoidHouse && context.isArmedMonsterHouseAt!(pos));
     }
 
     // ─── Detection ───

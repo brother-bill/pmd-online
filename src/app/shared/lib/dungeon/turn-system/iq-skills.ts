@@ -40,8 +40,9 @@ import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
  * Exclusive Move-User / Status Checker (the EnemyAI target/move heuristics already
  * implement the spirit — the AI only picks reachable targets, prefers real moves
  * over the basic attack, and skips status moves on already-statused targets).
- * (House Avoider has a predicate but no behaviour — Monster Houses aren't marked
- * at runtime yet; iqNatureGifter likewise awaits party-wide seed effects.)
+ * (iqNatureGifter has a predicate but awaits party-wide seed effects.)
+ * House Avoider IS wired (2026-07-19): armed-house tiles join the ally hazard
+ * avoider via context.isArmedMonsterHouseAt.
  */
 
 /** Whether `entity` currently has `skillName` active (unlocked for its group). */
@@ -433,7 +434,7 @@ export function iqLavaEvader(entity: DungeonEntity): boolean {
     return active(entity, 'Lava Evader');
 }
 
-/** House Avoider [Ally] — won't enter a Monster House (no runtime marking yet). */
+/** House Avoider [Ally] — routes around an armed Monster House room. */
 export function iqHouseAvoider(entity: DungeonEntity): boolean {
     return active(entity, 'House Avoider');
 }

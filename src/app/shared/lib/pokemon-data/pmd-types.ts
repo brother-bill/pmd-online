@@ -104,8 +104,18 @@ export interface PMDDamageContext {
      */
     attackerHasStatus?: boolean;
     defenderHasStatus?: boolean;
+    /**
+     * Force the smogon Move's hit count (multi-hit handling): the resolver
+     * passes 1 and applies per-strike rolls itself — otherwise the calc
+     * folds a fixed 3 strikes into one total and the 2-5 spread never runs.
+     */
+    hitsOverride?: number;
     attackerItem?: string;
     defenderItem?: string;
+    /** Flat raw-stat bonuses (vitamins/held bands) folded into the calc as
+     *  a ratio against its own species+level stats (0 → exactly ×1.0). */
+    attackerCombatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    defenderCombatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
     attackerStatStages: PMDStatStages;
     defenderStatStages: PMDStatStages;
     iqSkills: string[];

@@ -12,6 +12,7 @@ export const AppEvents = {
     ENTITY_DAMAGED: 'entity-damaged',
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
+    MONSTER_HOUSE_TRIGGERED: 'monster-house-triggered',
     ITEM_THROWN: 'item-thrown',
     ITEM_GIVEN: 'item-given',
     ITEM_DROPPED: 'item-dropped',
@@ -76,7 +77,8 @@ export interface EventMap {
         visualDelayMs?: number;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
-    [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string };
+    [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string; count: number };
+    [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
     [AppEvents.ITEM_THROWN]: {
         itemKey: string;

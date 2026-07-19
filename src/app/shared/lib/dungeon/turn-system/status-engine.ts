@@ -112,6 +112,15 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: n => `${n} cringed!`,
         expireMsg: () => '',
     },
+    recharging: {
+        label: 'Recharging',
+        glyph: '😮‍💨',
+        major: false,
+        duration: [1, 1],
+        immuneTypes: [],
+        applyMsg: n => `${n} must recharge!`,
+        expireMsg: () => '',
+    },
     petrified: {
         label: 'Petrified',
         glyph: '🗿',
@@ -289,6 +298,14 @@ export class StatusEngine {
             addMessage?.(`${entity.speciesName} flinched and couldn't act!`);
             return false;
         }
+        // Hyper Beam / Giga Impact aftermath — consumed like cringe (one
+        // skipped turn), applied by the resolver on a successful hit
+        if (hasStatus(entity, 'recharging')) {
+            this.remove(entity, 'recharging');
+            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            addMessage?.(`${entity.speciesName} must recharge!`);
+            return false;
+        }
         if (hasStatus(entity, 'sleep')) {
             addMessage?.(`${entity.speciesName} is fast asleep.`);
             return false;
@@ -396,6 +413,8 @@ export function mapDexStatus(id: string): StatusType | null {
             return 'confusion';
         case 'flinch':
             return 'cringe';
+        case 'partiallytrapped':
+            return 'immobilized';
         case 'yawn':
             return 'yawn';
         default:

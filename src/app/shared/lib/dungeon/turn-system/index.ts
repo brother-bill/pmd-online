@@ -50,6 +50,7 @@ export {
     applyPermanentBoosts,
     getDefaultMoveset,
     getBossMoveset,
+    addCombatBonus,
 } from './entity-stats-factory';
 export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';

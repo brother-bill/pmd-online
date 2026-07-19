@@ -16,6 +16,19 @@ import type { EntityStats } from './entity-types';
  * §4) on top of freshly-built stats. Runs once per dungeon entry — floor
  * carry-over stats already include them. maxHp boosts raise current HP too.
  */
+/** Track a flat combat-stat bonus so the damage calc can see it. */
+export function addCombatBonus(
+    stats: EntityStats,
+    key: 'atk' | 'def' | 'spAtk' | 'spDef',
+    amount: number,
+): void {
+    if (!amount) return;
+    stats.combatBonuses = {
+        ...stats.combatBonuses,
+        [key]: (stats.combatBonuses?.[key] ?? 0) + amount,
+    };
+}
+
 export function applyPermanentBoosts(
     stats: EntityStats,
     boosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>,
@@ -29,6 +42,7 @@ export function applyPermanentBoosts(
         } else {
             const key = stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed';
             stats[key] += amount;
+            if (key !== 'speed') addCombatBonus(stats, key, amount);
         }
     }
 }

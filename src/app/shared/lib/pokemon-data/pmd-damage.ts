@@ -61,10 +61,23 @@ export function calculatePMDDamage(
 
     const move = new Move(gen, moveName, {
         isCrit: context.isCritical ?? false,
+        ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
     });
 
+    // The store's weather tokens are lowercase app words; @smogon/calc
+    // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |
+    // 'Hail'). The old `as any` passthrough meant weather NEVER modified
+    // damage — sunny/rain floors and Sunny Day/Rain Dance were cosmetic.
+    // fog stays unmapped: it has no mainline damage effect (its PMD
+    // accuracy penalty is a separate, not-yet-implemented mechanic).
+    const SMOGON_WEATHER: Record<string, 'Sun' | 'Rain' | 'Sand' | 'Hail'> = {
+        sunny: 'Sun',
+        rain: 'Rain',
+        sandstorm: 'Sand',
+        hail: 'Hail',
+    };
     const field = new Field({
-        weather: context.weather as any,
+        weather: context.weather ? SMOGON_WEATHER[context.weather] : undefined,
     });
 
     // Get base calculation from @smogon/calc
@@ -137,6 +150,23 @@ export function calculatePMDDamage(
     // turn calculator, never applies at all).
     if (isPhysical && normalizeAbility(context.defenderAbility) === 'intimidate') {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
+    }
+
+    // 6. Raw-stat channel: vitamins and held bands mutate entity.stats,
+    // which this calc never sees (it rebuilds stats from species+level).
+    // Fold the tracked flat bonuses in as a ratio against the calc's own
+    // unboosted stats — a 0 bonus is exactly ×1.0, so unboosted damage is
+    // bit-identical (goldens untouched).
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const phys = move.category === 'Physical';
+        const atkStat = phys ? attacker.rawStats.atk : attacker.rawStats.spa;
+        const defStat = phys ? defender.rawStats.def : defender.rawStats.spd;
+        const atkBonus =
+            (phys ? context.attackerCombatBonuses?.atk : context.attackerCombatBonuses?.spAtk) ?? 0;
+        const defBonus =
+            (phys ? context.defenderCombatBonuses?.def : context.defenderCombatBonuses?.spDef) ?? 0;
+        if (atkBonus !== 0 && atkStat > 0) penalizedDamage *= (atkStat + atkBonus) / atkStat;
+        if (defBonus !== 0 && defStat > 0) penalizedDamage *= defStat / (defStat + defBonus);
     }
 
     // 3. Generate PMD damage rolls with +/-12.5% variance (16 rolls)

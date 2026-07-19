@@ -136,6 +136,8 @@ export const BALANCE = {
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
+    /** Extra enemies a sprung Monster House pours into its room. */
+    monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */
     corridorSight: 2,
     /** Sight range in rooms (large — simulates "whole room" visibility). */

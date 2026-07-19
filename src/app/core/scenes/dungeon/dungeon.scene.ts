@@ -40,6 +40,7 @@ import {
     RemotePeerEntity,
     createEntityStats,
     applyPermanentBoosts,
+    addCombatBonus,
     getBossMoveset,
     getDefaultMoveset,
     canEnterTile,
@@ -59,7 +60,7 @@ import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { floorSeedFrom, gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
@@ -880,6 +881,17 @@ export class DungeonScene extends BaseScene {
         reportedDir: Direction8 | undefined,
         reportedMv?: number,
     ): void {
+        // A TEAMMATE walking into the Monster House springs it too — every
+        // client marks + messages from its own ghost stream (deterministic
+        // room, cosmetic timing); only the host actually spawns the wave.
+        if (
+            this.dungeonState.monsterHouseArmed() &&
+            this.dungeonState.isMonsterHouseAt(tileX, tileY)
+        ) {
+            this.dungeonState.springMonsterHouse();
+            this.dungeonTurnStore.addMessage('It’s a monster house!');
+            if (this.floorSync.isHosting()) void this.springMonsterHouse();
+        }
         const targetX = tileToWorld(tileX);
         const targetY = tileToWorld(tileY);
         const dx = targetX - ghost.sprite.x;
@@ -1205,9 +1217,11 @@ export class DungeonScene extends BaseScene {
             this.playerAdapter.stats = {
                 ...this.carryOver.stats,
                 statStages: { ...DEFAULT_PMD_STAT_STAGES },
-                // Speed effects (Agility, String Shot, All-Mach Orb) are
-                // floor-scoped in PMD — never carry them up the stairs
+                // Speed effects (Agility, String Shot, All-Mach Orb) and
+                // mid-charge state are floor-scoped — never carry them up
                 travelSpeed: 1,
+                charging: undefined,
+                lastDamageTaken: undefined,
             };
             this.playerAdapter.moves = [...this.carryOver.moves];
             this.player.defaultMoveName = this.playerAdapter.moves[0] ?? 'Tackle';
@@ -1527,9 +1541,16 @@ export class DungeonScene extends BaseScene {
                 );
             }
             this.seedFloorSyncEnemies();
-            this.floorSync.onClaimRejected = (at, itemKey) => {
-                this.dungeonTurnStore.removeFromInventory(itemKey, 1);
-                this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
+            this.floorSync.onClaimRejected = (at, itemKey, count) => {
+                // Poké piles were banked into run money on pickup — refund
+                // the money, not the bag, or racing a pile duplicates it
+                if (itemKey === POKE_MONEY_ITEM_ID) {
+                    this.dungeonTurnStore.earnRunMoney(-count);
+                    this.dungeonTurnStore.addMessage('A teammate grabbed the Poké first!');
+                } else {
+                    this.dungeonTurnStore.removeFromInventory(itemKey, count);
+                    this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
+                }
             };
             // Optimistic-move rollback (doc 10 §4): our step lost the
             // same-tile race — snap back to the host's authoritative tile
@@ -2398,10 +2419,18 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
+            // Host/solo pours the wave; MP puppets receive the spawns via
+            // the enemyReinforced replication path instead
+            if (!this.session.isActive() || this.floorSync.isHosting()) {
+                void this.springMonsterHouse();
+            }
+        });
+
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             // MP first-claim arbitration (doc 10 §2): optimistic + rollback
             if (this.session.isActive()) {
-                this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey);
+                this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey, data.count);
             }
             for (const { mission } of this.activeMissions) {
                 if (mission.type === 'find-item' && mission.target === data.itemKey) {
@@ -2823,7 +2852,7 @@ export class DungeonScene extends BaseScene {
 
         const carry = this.allyCarry.get(entry.id);
         const stats = carry
-            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1 }
+            ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
             : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
         if (!carry && entry.xp > 0) {
             stats.xp = entry.xp;
@@ -2878,6 +2907,10 @@ export class DungeonScene extends BaseScene {
         entity.stats.def += held.def ?? 0;
         entity.stats.spAtk += held.spAtk ?? 0;
         entity.stats.spDef += held.spDef ?? 0;
+        addCombatBonus(entity.stats, 'atk', held.atk ?? 0);
+        addCombatBonus(entity.stats, 'def', held.def ?? 0);
+        addCombatBonus(entity.stats, 'spAtk', held.spAtk ?? 0);
+        addCombatBonus(entity.stats, 'spDef', held.spDef ?? 0);
     }
 
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
@@ -3100,6 +3133,15 @@ export class DungeonScene extends BaseScene {
                     dir: e.direction,
                 })),
         );
+    }
+
+    /** Pour the Monster House wave in (host/solo; engine replicates via reinforcement hook). */
+    private async springMonsterHouse(): Promise<void> {
+        if (!this.turnEngine) return;
+        await this.turnEngine.springMonsterHouseWave(this.dungeonState.getMonsterHouseTiles());
+        // Resync the scene's list (the engine owns the live array); MP
+        // registration already happened per-spawn via the reinforcement hook
+        this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
     }
 
     /** Host: broadcast authoritative HP for every enemy that changed this round. */
@@ -3559,7 +3601,7 @@ export class DungeonScene extends BaseScene {
                 this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2,
             );
             const stats = carried
-                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1 }
+                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
                 : createEntityStats(mission.client, level);
             const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
 

@@ -137,6 +137,29 @@ describe('speed levels (slows really cost actions per turn)', () => {
         expect(messages.join(' ')).toMatch(/can't get any faster/i);
     });
 
+    it('MP replication: a peer-inflicted speed delta steps travelSpeed on this client', () => {
+        // Non-host String Shot arrives as an enemyEffect boosts delta —
+        // it must move travelSpeed (what the host's turn loop reads),
+        // not the vestigial statStages.speed
+        const raikou = makeEntity({ id: 'e', speciesName: 'Raikou' });
+        const messages: string[] = [];
+
+        CombatResolver.applyStatStageDeltas(raikou, { speed: -1 }, messages);
+
+        expect(raikou.stats.travelSpeed).toBe(0.5);
+        expect(messages.join(' ')).toMatch(/slowed down/i);
+    });
+
+    it('MP replication: non-speed deltas still step the 0–20 stages', () => {
+        const raikou = makeEntity({ id: 'e', speciesName: 'Raikou' });
+        const before = raikou.stats.statStages.atk;
+
+        CombatResolver.applyStatStageDeltas(raikou, { atk: -2 }, []);
+
+        expect(raikou.stats.statStages.atk).toBe(before - 2);
+        expect(raikou.stats.travelSpeed).toBe(1);
+    });
+
     it('a speed-up lifts a slowed target back to normal first (0.5 → 1)', () => {
         const pikachu = makeEntity({ id: 'p', speciesName: 'Pikachu', isPlayer: true });
         pikachu.stats.travelSpeed = 0.5;

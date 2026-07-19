@@ -77,7 +77,7 @@ export class FloorSyncService {
      */
     private pendingSpends: number[] = [];
     /** Optimistic pickups awaiting an itemClaimed confirmation, by "x,y". */
-    private readonly pendingClaims = new Map<string, string>();
+    private readonly pendingClaims = new Map<string, { itemKey: string; count: number }>();
 
     private readonly _round = signal(0);
     private readonly _myTurn = signal(true);
@@ -97,7 +97,7 @@ export class FloorSyncService {
     readonly isSyncing = this._syncing.asReadonly();
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
-    onClaimRejected?: (at: GridPos, itemKey: string) => void;
+    onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
     /**
      * Scene callback: OUR optimistic move lost host arbitration — warp the
      * local player back to the authoritative tile (doc 10 §4 anti-drift).
@@ -290,9 +290,10 @@ export class FloorSyncService {
         }
     }
 
-    /** Optimistic pickup: remember it so a rival claim can roll it back. */
-    claimItem(at: GridPos, itemKey: string): void {
-        this.pendingClaims.set(`${at.x},${at.y}`, itemKey);
+    /** Optimistic pickup: remember it (with the FULL picked-up count —
+     *  a lost race must roll back the whole stack/pile, not one unit). */
+    claimItem(at: GridPos, itemKey: string, count = 1): void {
+        this.pendingClaims.set(`${at.x},${at.y}`, { itemKey, count });
         this.submitIntent({ kind: 'claimItem', at, itemKey });
     }
 
@@ -402,10 +403,10 @@ export class FloorSyncService {
         } else if (intent.kind === 'claimItem' && from === this.session.selfId) {
             // Our own optimistic claim was rejected (someone was first)
             const key = `${intent.at.x},${intent.at.y}`;
-            const itemKey = this.pendingClaims.get(key);
-            if (itemKey) {
+            const pending = this.pendingClaims.get(key);
+            if (pending) {
                 this.pendingClaims.delete(key);
-                this.onClaimRejected?.(intent.at, itemKey);
+                this.onClaimRejected?.(intent.at, pending.itemKey, pending.count);
             }
         }
     }
@@ -457,7 +458,7 @@ export class FloorSyncService {
                 this.pendingClaims.delete(key);
                 if (event.body.peerId !== this.session.selfId) {
                     // We picked it up optimistically but someone beat us
-                    this.onClaimRejected?.(event.body.at, pending);
+                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
                 }
             }
         }
