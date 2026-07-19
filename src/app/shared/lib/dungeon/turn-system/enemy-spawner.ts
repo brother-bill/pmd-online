@@ -130,6 +130,81 @@ export class EnemySpawner {
     }
 
     /**
+     * Monster House wave: pour enemies onto the house's own free tiles.
+     * Host/solo only — in MP each spawn is announced via the
+     * enemyReinforced replication path, so ids must be unique per wave.
+     */
+    static async spawnMonsterHouseWave(
+        scene: Scene,
+        houseTiles: GridPosition[],
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        options?: SpawnOptions,
+        waveSize = BALANCE.monsterHouseWaveSize,
+    ): Promise<EnemyEntity[]> {
+        // Free plain-floor tiles inside the house, shuffled with the
+        // gameplay stream (host-side rolls; puppets never run this)
+        const free = houseTiles.filter(pos => {
+            const tile = listTiles[pos.x]?.[pos.y];
+            return tile?.terrain_flags.terrain_type === 1 && !entityGrid.getAt(pos);
+        });
+        for (let i = free.length - 1; i > 0; i--) {
+            const j = randInt(i + 1);
+            [free[i], free[j]] = [free[j], free[i]];
+        }
+        const picks = free.slice(0, Math.min(waveSize, free.length));
+
+        const waveStamp = Date.now();
+        const spawnTasks = picks
+            .map((pos, i) => {
+                const species = pickSpecies(enemyPool);
+                if (!species) return null;
+                const level = (species as { level?: number }).level ?? rollLevel(options);
+                const shiny = chance(BALANCE.shinySpawnChance);
+                return { pos, species, level, shiny, index: i };
+            })
+            .filter((task): task is NonNullable<typeof task> => task !== null);
+
+        const results = await Promise.allSettled(
+            spawnTasks.map(async task => {
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    task.species.id,
+                    task.species.name,
+                    { shiny: task.shiny },
+                );
+                const moves = await getDefaultMoveset(task.species.name, task.level);
+                return { ...task, manager, moves };
+            }),
+        );
+
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled') continue;
+            const { pos, species, level, shiny, index, manager, moves } = result.value;
+            if (!manager) continue;
+            const stats = createEntityStats(species.name, level);
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-mh${index}-${waveStamp}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { ...pos },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+            enemy.isShiny = shiny;
+            entityGrid.add(enemy);
+            enemies.push(enemy);
+        }
+        return enemies;
+    }
+
+    /**
      * Spawn a single reinforcement enemy at a random walkable tile far from the player.
      */
     static async spawnSingleEnemy(

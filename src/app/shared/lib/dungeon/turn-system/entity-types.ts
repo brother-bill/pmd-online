@@ -19,6 +19,7 @@ export type StatusType =
     | 'confusion'
     | 'yawn'
     | 'cringe'
+    | 'recharging'
     | 'petrified'
     /** Arena Trap / Shadow Tag / Magnet Pull: briefly can't act (doc 16). */
     | 'immobilized';
@@ -49,6 +50,9 @@ export interface EntityAction {
     targetPosition?: GridPosition;
     moveName?: string;
     itemKey?: string;
+    /** Auto-fired release of a two-turn charge move — PP was paid on the
+     *  charge turn, so every PP check/deduction is skipped. */
+    chargedRelease?: boolean;
     /** giveItem: entity id of the receiving party member ('player' or ally id). */
     targetId?: string;
     /**
@@ -79,6 +83,16 @@ export interface EntityStats {
     statStages: PMDStatStages;
     /** PMD travel speed: 0.5=half, 1=normal, 2=double, 3=triple, 4=quad */
     travelSpeed: number;
+    /** Mid two-turn move (Solar Beam, Dig…): fires automatically next turn. */
+    charging?: { moveName: string; direction: Direction8 };
+    /** Most recent damage received this floor, by move category — the
+     *  Counter / Mirror Coat payback memory. */
+    lastDamageTaken?: { physical?: number; special?: number };
+    /** Flat combat-stat bonuses from vitamins + held bands. The damage calc
+     *  rebuilds base stats from species+level, so raw entity.stats
+     *  mutations are invisible to it — these tracked amounts are threaded
+     *  into the calc explicitly (pmd-damage raw-stat channel). */
+    combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;
@@ -150,6 +164,8 @@ export interface TurnEngineContext {
     hasTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
     isLavaAt?(pos: GridPosition): boolean;
+    /** An ARMED (unsprung) Monster House tile — House Avoider routes around it. */
+    isArmedMonsterHouseAt?(pos: GridPosition): boolean;
     /** Run the full defeat pipeline (XP, Aftermath, faint, removal, recruit).
      *  Lets thrown-item kills end combat exactly like a move kill. */
     defeatEntity?(defeated: DungeonEntity, killer?: DungeonEntity): Promise<void>;

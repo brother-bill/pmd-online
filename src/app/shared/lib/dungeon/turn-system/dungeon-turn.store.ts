@@ -149,8 +149,10 @@ export const DungeonTurnStore = signalStore(
         },
         /** Money found mid-run — run-locked until a successful exit. */
         earnRunMoney(amount: number) {
-            if (amount > 0) {
-                patchState(store, s => ({ runMoney: s.runMoney + amount }));
+            // Negative = refund (MP claim-race rollback of a Poké pile);
+            // clamp so a stale rollback can never go below zero
+            if (amount !== 0) {
+                patchState(store, s => ({ runMoney: Math.max(0, s.runMoney + amount) }));
             }
         },
         addDamageTrace(trace: DamageTrace) {

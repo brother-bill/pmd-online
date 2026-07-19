@@ -69,6 +69,18 @@ export function abilityAbsorbs(
 }
 
 /** Battle Armor / Shell Armor — the holder can never be crit. */
+/**
+ * Whether the holder's ability blocks an OPPONENT-inflicted drop of this
+ * stage key (Clear Body / White Smoke: all; Hyper Cutter: atk only;
+ * Keen Eye: accuracy only). Self-inflicted drops (Overheat) never blocked.
+ */
+export function abilityBlocksStatDrop(entity: DungeonEntity, stageKey: string): boolean {
+    const mechanic = getPMDAbilityMechanic(entity.stats.ability);
+    if (mechanic?.kind !== 'statDropImmunity') return false;
+    if (!mechanic.only) return true;
+    return mechanic.only === stageKey;
+}
+
 export function abilityBlocksCrit(defender: DungeonEntity): boolean {
     return getPMDAbilityMechanic(defender.stats.ability)?.kind === 'critImmunity';
 }

@@ -48,6 +48,19 @@ export class TileInteractionHandler {
         // Only player triggers tile interactions
         if (!entity.isPlayer) return { type: 'none' };
 
+        // Monster House ambush (doc 02): entering the marked room springs
+        // it once. Independent of the tile result below — house rooms also
+        // hold items/stairs. The scene listens and (host/solo) pours the
+        // wave in; in MP puppets get the spawns via enemyReinforced events.
+        if (
+            this.dungeonState.monsterHouseArmed() &&
+            this.dungeonState.isMonsterHouseAt(pos.x, pos.y)
+        ) {
+            this.dungeonState.springMonsterHouse();
+            context.addMessage('It’s a monster house!');
+            EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
+        }
+
         // Mission clients trigger from ADJACENCY (their own tile is solid),
         // so this runs even when the player's tile carries no state at all
         this.checkAdjacentMissionClients(pos, context);
@@ -73,7 +86,7 @@ export class TileInteractionHandler {
                 this.dungeonState.pickUpItem(pos.x, pos.y);
                 this.store.earnRunMoney(count);
                 context.addMessage(`Picked up ${count} Poké!`);
-                EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey });
+                EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
                 return { type: 'item', itemKey };
             }
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
@@ -83,7 +96,7 @@ export class TileInteractionHandler {
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage(`You picked up a ${itemName}!`);
-            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey });
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
             return { type: 'item', itemKey };
         }
 

@@ -48,6 +48,7 @@ import {
     iqAcuteSniffer,
     iqNontraitor,
 } from './iq-skills';
+import { addCombatBonus } from './entity-stats-factory';
 import { mplog } from '../../multiplayer/mp-debug';
 import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
@@ -383,6 +384,9 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction = { type: 'wait' };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
+            } else if (this.playerAdapter.stats.charging) {
+                // Mid two-turn move: the stored release consumes this turn
+                playerAction = this.chargedRelease(this.playerAdapter)!;
             } else {
                 playerAction = this.redirectIfConfused(
                     this.playerAdapter,
@@ -573,6 +577,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // Decide all enemy actions with position claiming to prevent overlap
             const enemyActions = await this.decideEnemyActions(activeEnemies);
+            // Charging enemies auto-fire their stored move instead
+            for (const ea of enemyActions) {
+                const release = this.chargedRelease(ea.enemy);
+                if (release) ea.action = release;
+            }
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
             const movers = enemyActions.filter(
@@ -616,7 +625,19 @@ export class TurnEngine implements TurnEngineContext {
 
                 const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
 
-                if (!this.ppTracker.hasAnyUsableMove(enemy.id)) {
+                if (action.chargedRelease) {
+                    // Two-turn release: PP was paid on the charge turn, so
+                    // no PP check/deduction — otherwise identical resolve
+                    const results = CombatResolver.resolve(enemy, action, this);
+                    this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                    this.emitParticleForCombat(
+                        results,
+                        moveName,
+                        action.direction ?? enemy.direction,
+                    );
+                    await this.playDamageFlashes(results);
+                    await this.handleDefeatedEntities(results, enemy);
+                } else if (!this.ppTracker.hasAnyUsableMove(enemy.id)) {
                     const struggleResults = this.applyStruggleDamage(enemy, action);
                     // Replicate AFTER resolution so the event carries the
                     // authoritative outcome (doc 10 §2) — puppets apply
@@ -722,6 +743,10 @@ export class TurnEngine implements TurnEngineContext {
         entity.stats.def += sign * (held.def ?? 0);
         entity.stats.spAtk += sign * (held.spAtk ?? 0);
         entity.stats.spDef += sign * (held.spDef ?? 0);
+        addCombatBonus(entity.stats, 'atk', sign * (held.atk ?? 0));
+        addCombatBonus(entity.stats, 'def', sign * (held.def ?? 0));
+        addCombatBonus(entity.stats, 'spAtk', sign * (held.spAtk ?? 0));
+        addCombatBonus(entity.stats, 'spDef', sign * (held.spDef ?? 0));
     }
 
     /**
@@ -922,6 +947,54 @@ export class TurnEngine implements TurnEngineContext {
         if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
     }
 
+    /**
+     * Spring the Monster House wave (host/solo only — the scene gates on
+     * authority). Spawns onto the house's own tiles from the spawner
+     * context; each new enemy fires onReinforcementSpawned so the scene's
+     * existing MP announcement (enemyReinforced) replicates it to puppets.
+     */
+    async springMonsterHouseWave(houseTiles: GridPosition[]): Promise<void> {
+        if (
+            this.isPuppet() ||
+            !this.spawnerScene ||
+            !this.spawnerTiles ||
+            !this.spawnerLoader ||
+            !this.spawnerPool
+        ) {
+            return;
+        }
+        const wave = await EnemySpawner.spawnMonsterHouseWave(
+            this.spawnerScene,
+            houseTiles,
+            this.spawnerTiles,
+            this.entityGrid,
+            this.spawnerLoader,
+            this.spawnerPool,
+            this.spawnerOptions,
+        );
+        for (const enemy of wave) {
+            this.addEnemy(enemy);
+            this.onReinforcementSpawned?.(enemy);
+        }
+    }
+
+    /**
+     * Consume a stored two-turn charge: clears the state and returns the
+     * auto-fired release action (PP-free — paid on the charge turn).
+     */
+    private chargedRelease(entity: DungeonEntity): EntityAction | null {
+        const charging = entity.stats.charging;
+        if (!charging) return null;
+        entity.stats.charging = undefined;
+        this.addMessage(`${entity.speciesName} unleashed ${charging.moveName}!`);
+        return {
+            type: 'attack',
+            moveName: charging.moveName,
+            direction: charging.direction,
+            chargedRelease: true,
+        };
+    }
+
     /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
     addEnemy(enemy: DungeonEntity): void {
         this.enemies.push(enemy);
@@ -1074,19 +1147,24 @@ export class TurnEngine implements TurnEngineContext {
             await this.applyBasicAttack(this.playerAdapter, playerAction);
         } else {
             const moveName = playerAction.moveName!;
-            if (!this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+            if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
                 this.addMessage(
                     `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
                 );
                 this.applyStruggleDamage(this.playerAdapter, playerAction);
-            } else if (!this.ppTracker.canUseMove(this.playerAdapter.id, moveName)) {
+            } else if (
+                !playerAction.chargedRelease &&
+                !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
+            ) {
                 this.addMessage(`${moveName} has no PP left!`);
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
                 // drawn when the skill is active (owner-local). Skipped entirely
-                // on a bonus strike, which never costs PP.
+                // on a bonus strike, which never costs PP. A charged release
+                // paid its PP on the charge turn.
                 if (
                     deductPp &&
+                    !playerAction.chargedRelease &&
                     (!iqPpSaver(this.playerAdapter) || gameplayRng() >= PP_SAVER_CHANCE)
                 ) {
                     this.ppTracker.deductPP(this.playerAdapter.id, moveName);
@@ -1108,6 +1186,13 @@ export class TurnEngine implements TurnEngineContext {
 
         // Wait for attack animation to finish if it hasn't already
         await this.awaitAnimation(animDone);
+
+        // Self-KO (Explosion, recoil): resolve the down NOW — the round
+        // loop's own checks only fire on enemy-inflicted faints, and a solo
+        // 0-HP player would otherwise idle forever
+        if (this.playerAdapter.stats.hp <= 0) {
+            await this.handlePlayerDown();
+        }
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -1342,7 +1427,8 @@ export class TurnEngine implements TurnEngineContext {
             console.error(`[TurnEngine] ${entity.speciesName} AI failed`, error);
             return;
         }
-        const action = this.redirectIfConfused(entity, decided);
+        const action =
+            this.chargedRelease(entity) ?? this.redirectIfConfused(entity, decided);
         const oldPos = { ...entity.position };
 
         if (action.type === 'attack') {
@@ -1520,6 +1606,11 @@ export class TurnEngine implements TurnEngineContext {
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+    }
+
+    /** Unsprung Monster House tile — drives the House Avoider IQ ally-pathing skill. */
+    isArmedMonsterHouseAt(pos: GridPosition): boolean {
+        return this.dungeonState.monsterHouseArmed() && this.dungeonState.isMonsterHouseAt(pos.x, pos.y);
     }
 
     /** This tile is lava — drives the Lava Evader IQ ally-pathing skill. */
@@ -2163,6 +2254,7 @@ export class TurnEngine implements TurnEngineContext {
             isWalkableFor: (entity, pos) => this.isWalkableFor(entity, pos),
             hasTrapAt: pos => this.hasTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
+            isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: msg => this.addMessage(msg),

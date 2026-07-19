@@ -39,10 +39,16 @@ export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
     private changes = new Set<string>(); // Track changed tiles
 
+    /** "x,y" tiles inside this floor's Monster House room (empty = none). */
+    private monsterHouseTiles = new Set<string>();
+    private monsterHouseSprung = false;
+
     // Process dungeon data once and extract all relevant information
     processGenerationResult(listTiles: Tile[][]) {
         this.tileStates.clear();
         this.changes.clear();
+        this.monsterHouseTiles.clear();
+        this.monsterHouseSprung = false;
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -88,6 +94,14 @@ export class DungeonStateManager {
                         trapType: 'unknown',
                         revealed: false,
                     };
+                }
+
+                // Monster House room (generator marks the whole room —
+                // monster_house_chance in floor props). The runtime used to
+                // ignore this flag entirely: houses generated but never
+                // sprang.
+                if (tile.terrain_flags.f_in_monster_house) {
+                    this.monsterHouseTiles.add(`${x},${y}`);
                 }
 
                 // Only store tiles that have features
@@ -157,6 +171,36 @@ export class DungeonStateManager {
 
     getTileStateAt(x: number, y: number): TileState | undefined {
         return this.tileStates.get(`${x},${y}`);
+    }
+
+    // ─── Monster House (doc 02) ───
+
+    hasMonsterHouse(): boolean {
+        return this.monsterHouseTiles.size > 0;
+    }
+
+    isMonsterHouseAt(x: number, y: number): boolean {
+        return this.monsterHouseTiles.has(`${x},${y}`);
+    }
+
+    /** True while the house exists and hasn't sprung — the ambush is armed. */
+    monsterHouseArmed(): boolean {
+        return this.monsterHouseTiles.size > 0 && !this.monsterHouseSprung;
+    }
+
+    /** Mark the ambush sprung (once per floor); returns false if it already was. */
+    springMonsterHouse(): boolean {
+        if (!this.monsterHouseArmed()) return false;
+        this.monsterHouseSprung = true;
+        return true;
+    }
+
+    /** The house's tiles, for wave placement. */
+    getMonsterHouseTiles(): { x: number; y: number }[] {
+        return [...this.monsterHouseTiles].map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        });
     }
 
     /** Per-floor salt for trap identities — set on every floor build. */
