@@ -1,6 +1,7 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
     CutsceneStage,
+    StageActor,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type {
@@ -31,6 +32,30 @@ export interface AwakeningContext {
 export const AWAKENING_CHOICE_ID = 'awakening-anthony';
 
 /**
+ * Whole pre-dialog theater budget. Generous for slow machines, but bounded:
+ * a wedged render loop must degrade the staging, never hang the story.
+ */
+const THEATER_DEADLINE_MS = 40_000;
+
+/** Per-fragment budget for post-dialog theater beats. */
+const BEAT_DEADLINE_MS = 8_000;
+
+/**
+ * Await a piece of Phaser theater, but never past `ms`. Tweens and
+ * delayedCalls only advance when the game loop steps — on a wedged or
+ * starved loop (software-GL CI runners, throttled tabs) they simply never
+ * resolve. The deadline is a DOM timer, which keeps firing regardless, so
+ * the scene can fall back to its dialog-only form (CDK dialogs are
+ * Angular-rendered and don't need the game loop at all).
+ */
+function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
+    return Promise.race([
+        work,
+        new Promise<undefined>(resolve => setTimeout(resolve, ms)),
+    ]);
+}
+
+/**
  * Doc 15 A1-1 `awakening` — the game's first story scene. Dream cold open
  * (black screen, a child's voice cut off mid-wish), then the Partner walks
  * up to the collapsed hero IN SILENCE and asks exactly one question:
@@ -40,6 +65,10 @@ export const AWAKENING_CHOICE_ID = 'awakening-anthony';
  * a hero who has learned nothing. The scene stages the CAST (doc 13 §13) —
  * the live party/leader is never touched (the Partner is still in the
  * party; the walk-off is pure theater).
+ *
+ * Failure posture: if sprites fail to load OR the render loop wedges (the
+ * staging runs under THEATER_DEADLINE_MS), the beat survives as pure
+ * dialog over the night set — the story never soft-locks on theater.
  */
 export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTextResult> {
     const { scene, stage, director, script } = ctx;
@@ -60,11 +89,9 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
         .setDepth(10000)
         .setAlpha(1);
     black.setPosition(camera.width / 2, camera.height / 2);
-    await director.wait(700);
 
-    // ─── 2. Waking (night square) ───
     // Night palette = a cold blue wash over the live set (Tier 1: same map,
-    // tinted). The well is staged beside the spawn point.
+    // tinted). Created under the black cover; visible once it fades.
     const night = scene.add
         .rectangle(0, 0, camera.width * 2, camera.height * 2, 0x14204a)
         .setOrigin(0.5)
@@ -77,41 +104,94 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     camera.stopFollow();
     camera.centerOn(well.x, well.y);
 
-    const hero = await stage.spawn(script.cast.hero.species, well, {
-        facing: 'down',
-        depth: 40,
-    });
-    hero?.setAlpha(0);
+    /** Restore the live scene no matter which path ran (idempotent). */
+    const finish = (): void => {
+        if (black.active) black.destroy();
+        if (night.active) night.destroy();
+        stage.destroyAll();
+        ctx.setPlayerVisible(true);
+        ctx.crossfadeToHubTheme();
+        ctx.restoreCamera();
+    };
 
-    ctx.playDuskTheme();
-    await new Promise<void>(resolve => {
-        scene.tweens.add({
-            targets: black,
-            alpha: 0,
-            duration: 1200,
-            onComplete: () => {
-                black.destroy();
-                resolve();
-            },
+    // ─── 2+3. Staged theater, under the deadline ───
+    // `cancelled` stops the theater cold if the deadline fired first — a
+    // late-unfreezing loop must not replay staging over the fallback.
+    let cancelled = false;
+    const theater = async (): Promise<{ hero: StageActor; partner: StageActor } | null> => {
+        await director.wait(700);
+        if (cancelled) return null;
+
+        // ─── Waking (night square) ───
+        const hero = await stage.spawn(script.cast.hero.species, well, {
+            facing: 'down',
+            depth: 40,
         });
-    });
-    if (hero) {
+        if (cancelled) return null;
+        hero?.setAlpha(0);
+
+        ctx.playDuskTheme();
         await new Promise<void>(resolve => {
-            scene.tweens.add({ targets: hero.sprite, alpha: 1, duration: 900, onComplete: () => resolve() });
+            scene.tweens.add({
+                targets: black,
+                alpha: 0,
+                duration: 1200,
+                onComplete: () => {
+                    black.destroy();
+                    resolve();
+                },
+            });
         });
-        hero.setAlpha(1);
-    }
-    await director.wait(400);
+        if (cancelled) return null;
+        if (hero) {
+            await new Promise<void>(resolve => {
+                scene.tweens.add({
+                    targets: hero.sprite,
+                    alpha: 1,
+                    duration: 900,
+                    onComplete: () => resolve(),
+                });
+            });
+            hero.setAlpha(1);
+        }
+        if (cancelled) return null;
+        await director.wait(400);
+        if (cancelled) return null;
 
-    // ─── 3. The approach — SILENT ───
-    // No exclaim, no emote, no greeting. The Partner simply notices the
-    // collapsed stranger and walks over. The silence is the setup.
-    const edge = ctx.waypoint('spawn', 130, 40);
-    const partner = await stage.spawn(script.cast.partner.species, edge, { depth: 40 });
-    if (!partner || !hero) {
-        // Sprite load failed — the beat survives as dialog over the night set
+        // ─── The approach — SILENT ───
+        // No exclaim, no emote, no greeting. The Partner simply notices the
+        // collapsed stranger and walks over. The silence is the setup.
+        const edge = ctx.waypoint('spawn', 130, 40);
+        const partner = await stage.spawn(script.cast.partner.species, edge, { depth: 40 });
+        if (cancelled || !partner || !hero) return null;
+
+        await partner.walkTo({ x: well.x + 26, y: well.y + 8 });
+        if (cancelled) return null;
+        partner.faceToward(well);
+        // A held beat of mutual staring before the one question
+        await director.wait(1100);
+        return cancelled ? null : { hero, partner };
+    };
+
+    const staged = await Promise.race([
+        theater(),
+        new Promise<'wedged'>(resolve =>
+            setTimeout(() => resolve('wedged'), THEATER_DEADLINE_MS),
+        ),
+    ]);
+    const actors = staged === 'wedged' ? null : staged;
+    if (staged === 'wedged') cancelled = true;
+
+    if (!actors) {
+        // Sprite load failed or the loop wedged — the beat survives as
+        // dialog over whatever the set currently shows
         const picks = await ctx.say([
-            script.choice(AWAKENING_CHOICE_ID, 'story.act1.awakening.anthony', ['yes', 'no'], script.cast.partner),
+            script.choice(
+                AWAKENING_CHOICE_ID,
+                'story.act1.awakening.anthony',
+                ['yes', 'no'],
+                script.cast.partner,
+            ),
         ]);
         const saidYes = picks[AWAKENING_CHOICE_ID] === 'yes';
         await ctx.say(
@@ -122,18 +202,10 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
                   ]
                 : [script.partner('story.act1.awakening.reply.no.1')],
         );
-        night.destroy();
-        stage.destroyAll();
-        ctx.setPlayerVisible(true);
-        ctx.crossfadeToHubTheme();
-        ctx.restoreCamera();
+        finish();
         return picks;
     }
-
-    await partner.walkTo({ x: well.x + 26, y: well.y + 8 });
-    partner.faceToward(well);
-    // A held beat of mutual staring before the one question
-    await director.wait(1100);
+    const { hero, partner } = actors;
 
     // ─── 4. The question ───
     const picks = await ctx.say([
@@ -148,15 +220,15 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
 
     if (saidYes) {
         // ─── 5a. AKHTOOP ───
-        await director.wait(400);
+        await bounded(director.wait(400));
         await ctx.say([script.partner('story.act1.awakening.reply.yes.1', 'Angry')]);
         // The spit lands; the hero gets the '!' (sfx rides the exclaim hook)
-        await director.exclaim(hero.sprite);
-        await director.wait(500);
+        await bounded(director.exclaim(hero.sprite));
+        await bounded(director.wait(500));
         await ctx.say([script.partner('story.act1.awakening.reply.yes.2')]);
     } else {
         // ─── 5b. Not Anthony ───
-        await director.wait(600);
+        await bounded(director.wait(600));
         await ctx.say([script.partner('story.act1.awakening.reply.no.1')]);
     }
 
@@ -165,25 +237,24 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
     // and fades out. (Mechanically they're still in the party — theater.)
     const gate = ctx.waypoint('gate', 0, 0);
     const walkOff = partner.walkTo({ x: gate.x, y: gate.y });
-    await director.wait(900);
+    await bounded(director.wait(900));
     void scene.tweens.add({ targets: partner.sprite, alpha: 0, duration: 1600 });
-    await walkOff;
+    await bounded(walkOff, BEAT_DEADLINE_MS + 4000);
 
     // ─── 7. Morning (tint lerp, control returns) ───
-    ctx.crossfadeToHubTheme();
-    await new Promise<void>(resolve => {
-        scene.tweens.add({
-            targets: night,
-            alpha: 0,
-            duration: 1500,
-            onComplete: () => {
-                night.destroy();
-                resolve();
-            },
-        });
-    });
-    stage.destroyAll();
-    ctx.setPlayerVisible(true);
-    ctx.restoreCamera();
+    await bounded(
+        new Promise<void>(resolve => {
+            scene.tweens.add({
+                targets: night,
+                alpha: 0,
+                duration: 1500,
+                onComplete: () => {
+                    night.destroy();
+                    resolve();
+                },
+            });
+        }),
+    );
+    finish();
     return picks;
 }
