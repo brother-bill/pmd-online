@@ -1,4 +1,5 @@
 import type { TypeName } from '@pkmn/data';
+import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
 import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 
@@ -228,7 +229,6 @@ export function iqExtraStrikeChance(attacker: DungeonEntity): number {
  * delta stored on stats.practiceSwinger; owner-local (feeds only the holder's
  * own damage). Idempotent while a boost is already active (no stacking).
  */
-const PRACTICE_SWINGER_TURNS = 2;
 export function applyPracticeSwingerOnMiss(attacker: DungeonEntity): void {
     if (!active(attacker, 'Practice Swinger') || attacker.stats.practiceSwinger) return;
     const ss = attacker.stats.statStages;
@@ -240,7 +240,7 @@ export function applyPracticeSwingerOnMiss(attacker: DungeonEntity): void {
     attacker.stats.practiceSwinger = {
         atk: ss.atk - atkBefore,
         spAtk: ss.spAtk - spBefore,
-        turns: PRACTICE_SWINGER_TURNS,
+        turns: BALANCE.practiceSwingerTurns,
     };
 }
 

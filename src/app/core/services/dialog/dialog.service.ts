@@ -4,7 +4,13 @@ import type { DialogRef, DialogConfig } from '@angular/cdk/dialog';
 import { Dialog } from '@angular/cdk/dialog';
 import type { ComponentType } from '@angular/cdk/overlay';
 import type { BasePortalOutlet } from '@angular/cdk/portal';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { firstValueFrom } from 'rxjs';
+import {
+    ConfirmDialogComponent,
+    type ConfirmData,
+} from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
 export interface PmdDialogOptions {
     /**
@@ -50,6 +56,7 @@ const PAD_ACTIONS = {
 export class DialogService {
     private dialog = inject(Dialog);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly soundFx = inject(LibSoundFxService);
     private readonly documentRef = inject(DOCUMENT);
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
@@ -164,6 +171,27 @@ export class DialogService {
     }
 
     /**
+     * PMD-styled yes/no; resolves the player's pick. The scenes used to
+     * each hand-wire ConfirmDialogComponent + closed-promise plumbing —
+     * this is the one copy.
+     */
+    async confirm(
+        data: ConfirmData,
+        config?: Omit<
+            DialogConfig<ConfirmData, DialogRef<ConfirmDialogComponent, any>, BasePortalOutlet>,
+            'data'
+        >,
+    ): Promise<boolean> {
+        const ref = this.open<ConfirmDialogComponent, ConfirmData>(ConfirmDialogComponent, {
+            disableClose: true,
+            ...config,
+            data,
+        });
+        // DialogService types closed as the component; it emits close(boolean)
+        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+    }
+
+    /**
      * Close every open dialog — scene handoffs (e.g. following a party
      * member into a dungeon) must not leave a stray dialog gating input
      * over the new scene.
@@ -223,6 +251,11 @@ export class DialogService {
             index < 0
                 ? items[direction === 1 ? 0 : items.length - 1]
                 : items[(index + direction + items.length) % items.length];
+        if (next !== active) {
+            // Same navigate blip the game menus play — dialog roving nav
+            // was silent, which read as "did my keypress even land?"
+            this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+        }
         next.focus();
     }
 

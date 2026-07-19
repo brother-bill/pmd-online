@@ -5,6 +5,7 @@ import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-spri
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDMove } from '../lib/pokemon-data';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
 
 export class HubWorldPlayer {
@@ -147,7 +148,7 @@ export class HubWorldPlayer {
         const gamepad = activeGamepad();
 
         // Check for running (keyboard SHIFT or gamepad B)
-        this.isRunning = (this.runKey?.isDown ?? false) || padButtonPressed(gamepad, 1);
+        this.isRunning = (this.runKey?.isDown ?? false) || padButtonPressed(gamepad, LibGamepadButton.B);
         const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
 
         // Calculate velocity based on input
@@ -169,7 +170,7 @@ export class HubWorldPlayer {
             this.velocity.y = stick.y;
         }
 
-        const aPressed = padButtonPressed(gamepad, 0);
+        const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
         if (aPressed && !this.prevGamepadA) this.playAttack();
         this.prevGamepadA = aPressed;
 

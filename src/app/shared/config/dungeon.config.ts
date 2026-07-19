@@ -31,6 +31,16 @@ export const DungeonConfig = {
     },
 } as const;
 
+/** Tile index → world px at the tile CENTER (sprites anchor mid-tile). */
+export function tileToWorld(t: number): number {
+    return (t + 0.5) * DungeonConfig.TILE.TILE_SIZE;
+}
+
+/** World px → containing tile index. */
+export function worldToTile(w: number): number {
+    return Math.floor(w / DungeonConfig.TILE.TILE_SIZE);
+}
+
 // Use this instead of separate config files
 export const PatchDungeonGeneration = false;
 export const DungeonTileConfig = PatchDungeonGeneration

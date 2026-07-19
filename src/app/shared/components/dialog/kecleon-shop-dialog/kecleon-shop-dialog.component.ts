@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
@@ -30,11 +31,12 @@ export interface KecleonShopDialogData {
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" [attr.aria-label]="title">
-            <h2 class="title">{{ title }}</h2>
-            <p class="money" role="status">💰 {{ money() }} Poké</p>
-            <div class="tabs" role="tablist">
+        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="title">
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+            <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
+            <div class="tabs" role="tablist" pmdDialogHeader>
                 <button
                     type="button"
                     role="tab"
@@ -67,7 +69,7 @@ export interface KecleonShopDialogData {
                     <span class="price">{{ entry.buyPrice }}P</span>
                     <button
                         type="button"
-                        class="action"
+                        class="pmd-button action"
                         [disabled]="entry.qty === 0"
                         [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
                         (mouseenter)="hovered.set(entry.itemKey)"
@@ -92,7 +94,7 @@ export interface KecleonShopDialogData {
                     <span class="price">{{ row.sellPrice }}P</span>
                     <button
                         type="button"
-                        class="action"
+                        class="pmd-button action"
                         [attr.aria-label]="'Sell ' + row.name + ' for ' + row.sellPrice"
                         (mouseenter)="hovered.set(row.itemId)"
                         (focus)="hovered.set(row.itemId)"
@@ -106,30 +108,25 @@ export interface KecleonShopDialogData {
             </ul>
             }
 
-            <!-- Fixed info pane (ground-menu pattern): what the highlighted
-                 item does, so nobody buys blind -->
-            <div class="info" role="note">{{ infoText() }}</div>
-
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
-            <button type="button" class="action close" (click)="dialogRef.close()">Leave</button>
-        </div>
+            <div class="footer" pmdDialogFooter>
+                <!-- Fixed info pane (ground-menu pattern): what the highlighted
+                     item does, so nobody buys blind -->
+                <div class="info" role="note">{{ infoText() }}</div>
+                @if (notice()) {
+                <p class="notice" role="status">{{ notice() }}</p>
+                }
+                <button type="button" class="pmd-button action close" (click)="dialogRef.close()">
+                    Leave
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 420px;
                 /* Fixed (not max-) height: buy/sell tabs hold one frame size */
                 height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -139,7 +136,7 @@ export interface KecleonShopDialogData {
 
             .money {
                 margin: 2px 0 10px;
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -168,9 +165,6 @@ export interface KecleonShopDialogData {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
-                flex: 1 1 auto;
-                min-height: 0;
             }
 
             .row {
@@ -196,11 +190,16 @@ export interface KecleonShopDialogData {
             }
 
             .price {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
             /* Fixed-height info pane: swapping descriptions must never
                resize the shop (a growing line shifted rows under the cursor) */
+            .footer {
+                display: flex;
+                flex-direction: column;
+            }
+
             .info {
                 flex: 0 0 auto;
                 margin-top: 8px;
@@ -214,23 +213,8 @@ export interface KecleonShopDialogData {
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 12px;
-                cursor: pointer;
-            }
-
-            .action:hover:not(:disabled) {
-                background: rgba(255, 255, 255, 0.25);
-            }
-
-            .action:disabled {
-                opacity: 0.4;
-                cursor: not-allowed;
             }
 
             .close {

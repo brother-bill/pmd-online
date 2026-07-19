@@ -268,30 +268,38 @@ import {
                     opacity: 0.8;
                 }
 
-                .stick-base {
+                /* One 24px edge gap + hardware inset per side; every fixed
+                   control derives from these (change the gap in ONE place) */
+                .stick-base,
+                .diamond,
+                .shoulder-l,
+                .shoulder-r {
                     position: fixed;
-                    left: calc(24px + env(safe-area-inset-left));
-                    bottom: calc(24px + env(safe-area-inset-bottom));
+                    --edge-l: calc(24px + env(safe-area-inset-left));
+                    --edge-r: calc(24px + env(safe-area-inset-right));
+                    --edge-b: calc(24px + env(safe-area-inset-bottom));
+                }
+
+                .stick-base {
+                    left: var(--edge-l);
+                    bottom: var(--edge-b);
                     --stick-size: clamp(110px, 22vh, 150px);
                 }
 
                 .diamond {
-                    position: fixed;
-                    right: calc(24px + env(safe-area-inset-right));
-                    bottom: calc(24px + env(safe-area-inset-bottom));
+                    right: var(--edge-r);
+                    bottom: var(--edge-b);
                     --face-size: clamp(48px, 10vh, 64px);
                 }
 
                 .shoulder-l {
-                    position: fixed;
-                    left: calc(24px + env(safe-area-inset-left));
-                    bottom: calc(24px + env(safe-area-inset-bottom) + clamp(110px, 22vh, 150px) + 18px);
+                    left: var(--edge-l);
+                    bottom: calc(var(--edge-b) + clamp(110px, 22vh, 150px) + 18px);
                 }
 
                 .shoulder-r {
-                    position: fixed;
-                    right: calc(24px + env(safe-area-inset-right));
-                    bottom: calc(24px + env(safe-area-inset-bottom) + 3 * clamp(48px, 10vh, 64px) + 22px);
+                    right: var(--edge-r);
+                    bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
                 }
 
                 .start {

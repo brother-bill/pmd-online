@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getItemDef } from '../../../config/item-registry';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** One-line credit for a mission completed during the run. */
 export function missionResultLabel(mission: Mission): string {
@@ -62,8 +63,9 @@ export interface ExpeditionResultsData {
     selector: 'app-expedition-results-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Expedition results">
+        <app-pmd-dialog-frame role="dialog" aria-label="Expedition results">
             <h2 class="title">{{ heading }}</h2>
             <p class="subtitle">{{ subheading }}</p>
             <ul class="lines">
@@ -127,21 +129,15 @@ export interface ExpeditionResultsData {
                 <small class="boost-hint"><span class="boosted">Gold</span> = boosted by items/vitamins</small>
             </div>
             }
-            <button type="button" class="action" (click)="dialogRef.close()">
+            <button type="button" class="action" pmdDialogFooter (click)="dialogRef.close()">
                 Return to town
             </button>
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 420px;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -206,7 +202,7 @@ export interface ExpeditionResultsData {
             }
 
             .boosted {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 text-shadow: 0 0 5px rgba(255, 213, 79, 0.4);
             }
 
@@ -224,9 +220,9 @@ export interface ExpeditionResultsData {
 
             .action {
                 background: rgba(255, 255, 255, 0.12);
-                border: 1px solid #ffd54f;
+                border: 1px solid var(--pmd-gold-bright);
                 border-radius: 4px;
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 padding: 4px 12px;

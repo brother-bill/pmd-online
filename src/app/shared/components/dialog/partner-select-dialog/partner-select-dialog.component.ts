@@ -6,6 +6,7 @@ import {
     signal,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -31,13 +32,11 @@ interface PartnerCard {
     selector: 'app-partner-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="partner-dialog">
-            <h2 class="title">Choose your partner!</h2>
-            <p class="subtitle">
-                A partner walks beside you through every dungeon. Choose well — this bond is
-                for the whole journey.
-            </p>
+        <app-pmd-dialog-frame
+            title="Choose your partner!"
+            subtitle="A partner walks beside you through every dungeon. Choose well — this bond is for the whole journey.">
             <div class="card-grid" role="listbox" aria-label="Partner candidates">
                 @for (card of cards(); track card.species) {
                     <button
@@ -55,10 +54,14 @@ interface PartnerCard {
                     </button>
                 }
             </div>
-            <button class="confirm" [disabled]="!selected()" (click)="confirm()">
+            <button
+                pmdDialogFooter
+                class="pmd-button pmd-button--primary confirm"
+                [disabled]="!selected()"
+                (click)="confirm()">
                 {{ selected() ? 'Team up with ' + selected() + '!' : 'Pick a partner…' }}
             </button>
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
@@ -66,9 +69,7 @@ interface PartnerCard {
                 display: block;
             }
 
-            .partner-dialog {
-                display: flex;
-                flex-direction: column;
+            app-pmd-dialog-frame {
                 width: 440px;
                 /* Screen-space pane: the canvas-follow zoom multiplies px
                    AND viewport units, so vh needs the zoom-inv correction
@@ -76,35 +77,14 @@ interface PartnerCard {
                 max-width: calc(92vw * var(--ui-dialog-zoom-inv, 0.3333));
                 /* Fixed height: the grid scrolls, the frame never jumps */
                 height: calc(72dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px 18px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
-                image-rendering: pixelated;
-            }
-
-            .title {
-                margin: 0 0 2px;
-                font-size: 18px;
-                font-weight: normal;
-            }
-
-            .subtitle {
-                margin: 0 0 10px;
-                font-size: 11px;
-                opacity: 0.75;
             }
 
             .card-grid {
-                flex: 1;
                 display: grid;
                 /* 3-up at the 440px design width (was 4-up at 92px minmax —
                    too dense to tap on phones), bigger cards + portraits */
                 grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
                 gap: 8px;
-                overflow-y: auto;
                 padding: 2px;
             }
 
@@ -118,7 +98,7 @@ interface PartnerCard {
                 border: 2px solid rgba(255, 255, 255, 0.25);
                 border-radius: 6px;
                 color: white;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: inherit;
                 cursor: pointer;
             }
 
@@ -127,7 +107,7 @@ interface PartnerCard {
             }
 
             .card.selected {
-                border-color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
                 background: rgba(255, 213, 79, 0.12);
             }
 
@@ -152,18 +132,7 @@ interface PartnerCard {
             .confirm {
                 margin-top: 10px;
                 padding: 10px;
-                background: #2d4373;
-                border: 2px solid #f8f8f8;
-                border-radius: 6px;
-                color: white;
-                font-family: 'Pokemon-MD', sans-serif;
                 font-size: 13px;
-                cursor: pointer;
-            }
-
-            .confirm:disabled {
-                opacity: 0.45;
-                cursor: not-allowed;
             }
         `,
     ],

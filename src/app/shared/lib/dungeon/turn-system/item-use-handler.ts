@@ -15,21 +15,10 @@ import {
     iqPierceHurler,
     iqGapProber,
 } from './iq-skills';
-import { gameplayRng } from '../rng';
+import { chance } from '../rng';
+import { chebyshev, DIRECTION_OFFSETS } from '../grid-util';
+import { BALANCE } from '../../../config/balance.config';
 
-const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    up: { x: 0, y: -1 },
-    'up-right': { x: 1, y: -1 },
-    right: { x: 1, y: 0 },
-    'down-right': { x: 1, y: 1 },
-    down: { x: 0, y: 1 },
-    'down-left': { x: -1, y: 1 },
-    left: { x: -1, y: 0 },
-    'up-left': { x: -1, y: -1 },
-};
-
-const THROW_RANGE = 10;
-const GRIMY_STATUS_CHANCE = 0.3;
 
 /**
  * Executes item effects from the data-driven registry (design doc 06 §4).
@@ -104,7 +93,7 @@ export class ItemUseHandler {
         const arc = def.throwable?.arc ?? false;
         // Flight distance is per-item (doc 06 §3.6): spikes carry far,
         // lobbed rocks drop short
-        const range = def.throwable?.range ?? THROW_RANGE;
+        const range = def.throwable?.range ?? BALANCE.throwRange;
         const targets: DungeonEntity[] = [];
         let landing = { ...entity.position };
         for (let i = 1; i <= range; i++) {
@@ -179,7 +168,7 @@ export class ItemUseHandler {
         context: TurnEngineContext,
     ): boolean {
         if (!this.dungeonState) return false;
-        const steps = Math.max(Math.abs(landing.x - from.x), Math.abs(landing.y - from.y));
+        const steps = chebyshev(landing, from);
         for (let i = steps; i >= 0; i--) {
             const pos = { x: from.x + offset.x * i, y: from.y + offset.y * i };
             // Arc items overflew walls — the backtrack must skip them
@@ -223,9 +212,9 @@ export class ItemUseHandler {
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired
                 // AND the eater has the skill, so non-holders keep the stream.
-                if (effect.grimyRisk && gameplayRng() < GRIMY_STATUS_CHANCE) {
-                    if (!(iqSurvivalist(target) && gameplayRng() < 0.5)) {
-                        const status = gameplayRng() < 0.5 ? 'poison' : 'sleep';
+                if (effect.grimyRisk && chance(BALANCE.grimyStatusChance)) {
+                    if (!(iqSurvivalist(target) && chance(0.5))) {
+                        const status = chance(0.5) ? 'poison' : 'sleep';
                         this.statusEngine?.apply(target, status, m => context.addMessage(m));
                     }
                 }

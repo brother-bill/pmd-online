@@ -35,10 +35,10 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
                (the old absolute top-left spot covered the status panel) */
             .tracker {
                 background: rgba(0, 0, 0, 0.6);
-                border: 2px solid rgba(255, 255, 255, 0.25);
+                border: var(--hud-panel-border);
                 border-radius: 4px;
                 padding: 6px 10px;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;

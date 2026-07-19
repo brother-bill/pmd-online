@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { getDungeonById } from '../../../config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
@@ -29,9 +30,10 @@ export type ExpeditionBoardResult =
     selector: 'app-expedition-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Expedition board">
-            <h2 class="title">Expeditions in progress</h2>
+        <app-pmd-dialog-frame role="dialog" aria-label="Expedition board">
+            <h2 class="title" pmdDialogHeader>Expeditions in progress</h2>
             <ul class="rows">
                 @for (row of data.rows; track row.state.id) {
                 <li class="row">
@@ -49,7 +51,7 @@ export type ExpeditionBoardResult =
                     <span class="actions">
                         <button
                             type="button"
-                            class="action resume"
+                            class="pmd-button action resume"
                             [disabled]="row.rescueStatus === 'waiting'"
                             [attr.aria-label]="'Resume ' + displayName(row.state)"
                             (click)="pick('resume', row.state)">
@@ -57,7 +59,7 @@ export type ExpeditionBoardResult =
                         </button>
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="
                                 (row.rescueStatus === 'waiting' ? 'Give up on ' : 'Abandon ') +
                                 displayName(row.state)
@@ -69,24 +71,20 @@ export type ExpeditionBoardResult =
                 </li>
                 }
             </ul>
-            <button type="button" class="action later" (click)="dialogRef.close(undefined)">
+            <button
+                pmdDialogFooter
+                type="button"
+                class="pmd-button action later"
+                (click)="dialogRef.close(undefined)">
                 Later
             </button>
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 440px;
                 max-height: calc(60dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -98,9 +96,6 @@ export type ExpeditionBoardResult =
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
-                flex: 1 1 auto;
-                min-height: 0;
             }
 
             .row {
@@ -132,24 +127,13 @@ export type ExpeditionBoardResult =
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 10px;
-                cursor: pointer;
-            }
-
-            .action:disabled {
-                opacity: 0.4;
-                cursor: not-allowed;
             }
 
             .action.resume {
-                border-color: #ffd54f;
-                color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
             }
 
             .action.later {

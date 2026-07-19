@@ -70,12 +70,12 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             }
 
             .status-panel {
-                background: rgba(0, 0, 0, 0.75);
-                border: 2px solid rgba(255, 255, 255, 0.3);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
                 border-radius: 4px;
                 padding: 8px 12px;
                 min-width: 200px;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 image-rendering: pixelated;
@@ -134,7 +134,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 text-align: center;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: calc(12px * var(--ui-font-scale, 1));
-                text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+                text-shadow: var(--hud-text-shadow);
             }
 
             .level-tag {

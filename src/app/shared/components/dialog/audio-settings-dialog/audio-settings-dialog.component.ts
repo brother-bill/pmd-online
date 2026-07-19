@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { LibSoundFxService } from '@singularity/ngx-ui';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
 /**
  * Main menu → Settings → Audio. Sliders apply live (music reacts while
@@ -11,8 +13,9 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="audio-panel" role="dialog" aria-label="Audio settings">
+        <app-pmd-dialog-frame role="dialog" aria-label="Audio settings">
             <h2 class="title">Audio</h2>
 
             <div class="row">
@@ -65,21 +68,15 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
                 <li><span class="ctrl">Message history</span><span class="desc">T</span></li>
             </ul>
 
-            <div class="actions">
-                <button type="button" class="action" (click)="dialogRef.close()">Done</button>
+            <div class="actions" pmdDialogFooter>
+                <button type="button" class="pmd-button" (click)="dialogRef.close()">Done</button>
             </div>
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .audio-panel {
+            app-pmd-dialog-frame {
                 width: 420px;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 16px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -108,7 +105,7 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
             }
 
             .controls .ctrl {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
             .controls .desc {
@@ -126,7 +123,7 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 
             input[type='range'] {
                 width: 100%;
-                accent-color: #ffd76a;
+                accent-color: var(--pmd-gold);
                 cursor: pointer;
             }
 
@@ -139,20 +136,6 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
                 display: flex;
                 justify-content: flex-end;
                 margin-top: 6px;
-            }
-
-            .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
-                padding: 6px 16px;
-                cursor: pointer;
-            }
-
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
             }
         `,
     ],
@@ -186,6 +169,6 @@ export class AudioSettingsDialogComponent {
 
     /** Audible preview at the new level (music previews itself live). */
     private blip(): void {
-        this.soundFx.play('menuSelect', { volume: 0.33 });
+        this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
 }

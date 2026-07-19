@@ -4,7 +4,8 @@ import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
 import { SaveService } from '../../../../core/services/save/save.service';
-import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRunState } from '../../../../core/services/database/database.service';
+import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
@@ -27,6 +28,8 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { TranslationService } from '@singularity/ngx-utils';
+import { AppEvents, EventBus } from '../../../events';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 /**
  * Bulletin board (doc 08 §2). The daily tab renders the seeded shared
@@ -37,10 +40,11 @@ import { TranslationService } from '@singularity/ngx-utils';
     selector: 'app-bulletin-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Bulletin board">
-            <h2 class="title">Bulletin Board</h2>
-            <div class="tabs" role="tablist">
+        <app-pmd-dialog-frame role="dialog" aria-label="Bulletin board">
+            <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
+            <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (t of tabs; track t.key) {
                 <button
                     type="button"
@@ -79,7 +83,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                         } @else {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Accept mission ' + missionTitle(mission)"
                             (click)="accept(mission)">
                             Accept
@@ -101,7 +105,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                     <span class="mission-actions">
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Accept quest ' + quest.title"
                             (click)="acceptStory(quest)">
                             Accept
@@ -127,7 +131,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                         @if (doc.status === 'completed') {
                         <button
                             type="button"
-                            class="action claim"
+                            class="pmd-button action claim"
                             [attr.aria-label]="'Claim reward for ' + missionTitle(asMission(doc))"
                             (click)="claim(doc)">
                             Claim
@@ -135,7 +139,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                         } @else {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Abandon ' + missionTitle(asMission(doc))"
                             (click)="abandon(doc)">
                             Abandon
@@ -145,6 +149,33 @@ import { TranslationService } from '@singularity/ngx-utils';
                 </li>
                 } @empty {
                 <li class="mission">You haven't accepted any missions.</li>
+                }
+            </ul>
+            } @else if (tab() === 'expeditions') {
+            <ul class="missions">
+                @for (state of runStates(); track state.id) {
+                <li class="mission">
+                    <span class="mission-title">
+                        {{ state.status === 'awaiting-rescue' ? '🆘' : '⛺' }}
+                        {{ expeditionName(state) }}
+                    </span>
+                    <span class="mission-detail">
+                        B{{ state.floorNumber }}F · Belly {{ state.belly }} ·
+                        {{ state.money ?? 0 }}P carried ·
+                        {{ state.status === 'awaiting-rescue' ? 'awaiting rescue' : 'resting (parked)' }}
+                    </span>
+                    <span class="mission-actions">
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Review expedition in ' + expeditionName(state)"
+                            (click)="reviewExpeditions()">
+                            Resume / review
+                        </button>
+                    </span>
+                </li>
+                } @empty {
+                <li class="mission">No expeditions in progress.</li>
                 }
             </ul>
             } @else { @if (!signedIn()) {
@@ -163,7 +194,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                     <span class="mission-actions">
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Claim rescue for ' + job.teamName"
                             (click)="claimRescue(job)">
                             Claim
@@ -181,21 +212,15 @@ import { TranslationService } from '@singularity/ngx-utils';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
-        </div>
+            <button type="button" class="pmd-button action close" pmdDialogFooter (click)="dialogRef.close()">
+                Close
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 420px;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
-                display: flex;
-                flex-direction: column;
             }
 
             .title {
@@ -284,24 +309,14 @@ import { TranslationService } from '@singularity/ngx-utils';
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 2px 10px;
-                cursor: pointer;
                 align-self: flex-start;
             }
 
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
-            }
-
             .action.claim {
-                border-color: #ffd54f;
-                color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
             }
 
             .notice {
@@ -321,13 +336,8 @@ import { TranslationService } from '@singularity/ngx-utils';
             .action.close {
                 margin-top: 10px;
                 align-self: flex-end;
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
                 font: inherit;
                 padding: 4px 14px;
-                cursor: pointer;
             }
         `,
     ],
@@ -342,8 +352,14 @@ export class BulletinBoardDialogComponent {
         { key: 'story' as const, label: 'Story' },
         { key: 'rescue' as const, label: 'Rescues' },
         { key: 'accepted' as const, label: 'Accepted' },
+        { key: 'expeditions' as const, label: 'Expeditions' },
     ];
-    protected readonly tab = signal<'daily' | 'story' | 'rescue' | 'accepted'>('daily');
+    protected readonly tab = signal<
+        'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
+    >('daily');
+
+    /** Parked/frozen runs (doc 05 §4) — visible again after hub entry. */
+    protected readonly runStates = signal<PmdRunState[]>([]);
     /** Same seeded board the server generates (doc 05 §2 offline fallback). */
     protected readonly missions = signal<Mission[]>(
         generateDailyBoard(new Date().toISOString().slice(0, 10)),
@@ -373,6 +389,19 @@ export class BulletinBoardDialogComponent {
         void this.refresh();
         void this.loadRescues();
         void this.initWrongness();
+        void this.db.listRunStates().then(states => this.runStates.set(states));
+    }
+
+    protected expeditionName(state: PmdRunState): string {
+        return state.dungeonId === PIT_ID
+            ? PIT_NAME
+            : (getDungeonById(state.dungeonId)?.displayName ?? state.dungeonId);
+    }
+
+    /** Close the board and reopen the frozen-run review (hub listens). */
+    protected reviewExpeditions(): void {
+        this.dialogRef.close();
+        EventBus.emit(AppEvents.OPEN_EXPEDITION_REVIEW, {});
     }
 
     /**

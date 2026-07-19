@@ -1,9 +1,12 @@
 import type { Scene } from 'phaser';
+import { tileToWorld } from '../../../config/dungeon.config';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { isEnemy } from './entity-queries';
 import type {
     DamageTrace,
     DungeonEntity,
@@ -15,7 +18,7 @@ import type {
     TurnPhase,
 } from './entity-types';
 import { StatusEngine, hasStatus } from './status-engine';
-import { gameplayRng } from '../rng';
+import { chance, gameplayRng, pick, randInt } from '../rng';
 import { getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import { abilitySpeedBoostInterval } from './ability-engine';
 import {
@@ -67,7 +70,6 @@ import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 
 const STRUGGLE_POWER = 1;
-const BASIC_ATTACK_BASE = 5;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
 const BELLY_WARNING_THRESHOLD_LOW = 10;
 const REINFORCEMENT_INTERVAL = 36;
@@ -81,25 +83,6 @@ const NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
     [-1, 0], [1, 0],
     [-1, 1], [0, 1], [1, 1],
 ];
-
-const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    up: { x: 0, y: -1 },
-    'up-right': { x: 1, y: -1 },
-    right: { x: 1, y: 0 },
-    'down-right': { x: 1, y: 1 },
-    down: { x: 0, y: 1 },
-    'down-left': { x: -1, y: 1 },
-    left: { x: -1, y: 0 },
-    'up-left': { x: -1, y: -1 },
-};
-
-function offsetToDirection(dx: number, dy: number): Direction8 {
-    const sx = Math.sign(dx);
-    const sy = Math.sign(dy);
-    if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
-    if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
-    return sx < 0 ? 'left' : 'right';
-}
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -500,7 +483,7 @@ export class TurnEngine implements TurnEngineContext {
                 // damage reconciles through the normal ENTITY_DAMAGED report.
                 if (this.isDamagingAttack(playerAction)) {
                     const strikeChance = iqExtraStrikeChance(this.playerAdapter);
-                    if (strikeChance > 0 && gameplayRng() < strikeChance) {
+                    if (strikeChance > 0 && chance(strikeChance)) {
                         this.addMessage(`${this.playerAdapter.speciesName} struck again!`);
                         await this.executeAttackStrike(playerAction, false);
                     }
@@ -750,7 +733,7 @@ export class TurnEngine implements TurnEngineContext {
             return occupant.executeAction(
                 {
                     type: 'move',
-                    direction: offsetToDirection(oldPos.x - target.x, oldPos.y - target.y),
+                    direction: deltaToDir(oldPos.x - target.x, oldPos.y - target.y),
                     targetPosition: oldPos,
                 },
                 this,
@@ -1221,18 +1204,7 @@ export class TurnEngine implements TurnEngineContext {
     private async applyBasicAttack(attacker: DungeonEntity, action: EntityAction): Promise<void> {
         if (!action.direction) return;
 
-        const dirOffsets: Record<string, GridPosition> = {
-            up: { x: 0, y: -1 },
-            'up-right': { x: 1, y: -1 },
-            right: { x: 1, y: 0 },
-            'down-right': { x: 1, y: 1 },
-            down: { x: 0, y: 1 },
-            'down-left': { x: -1, y: 1 },
-            left: { x: -1, y: 0 },
-            'up-left': { x: -1, y: -1 },
-        };
-
-        const offset = dirOffsets[action.direction];
+        const offset = (DIRECTION_OFFSETS as Record<string, GridPosition>)[action.direction];
         if (!offset) return;
 
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
@@ -1245,7 +1217,7 @@ export class TurnEngine implements TurnEngineContext {
         // PMD basic attack: base + (ATK - DEF), minimum 1
         const damage = Math.max(
             1,
-            BASIC_ATTACK_BASE + Math.floor(attacker.stats.atk - target.stats.def),
+            BALANCE.basicAttackBase + Math.floor(attacker.stats.atk - target.stats.def),
         );
         target.stats.hp = Math.max(0, target.stats.hp - damage);
         this.addMessage(
@@ -1282,18 +1254,7 @@ export class TurnEngine implements TurnEngineContext {
         // Struggle hits adjacent target in the facing direction
         if (!action.direction) return [];
 
-        const dirOffsets: Record<string, GridPosition> = {
-            up: { x: 0, y: -1 },
-            'up-right': { x: 1, y: -1 },
-            right: { x: 1, y: 0 },
-            'down-right': { x: 1, y: 1 },
-            down: { x: 0, y: 1 },
-            'down-left': { x: -1, y: 1 },
-            left: { x: -1, y: 0 },
-            'up-left': { x: -1, y: -1 },
-        };
-
-        const offset = dirOffsets[action.direction];
+        const offset = (DIRECTION_OFFSETS as Record<string, GridPosition>)[action.direction];
         if (!offset) return [];
 
         const targetPos = { x: attacker.position.x + offset.x, y: attacker.position.y + offset.y };
@@ -1348,8 +1309,8 @@ export class TurnEngine implements TurnEngineContext {
         const maxAttempts = 200;
 
         for (let i = 0; i < maxAttempts; i++) {
-            const x = Math.floor(gameplayRng() * width);
-            const y = Math.floor(gameplayRng() * height);
+            const x = randInt(width);
+            const y = randInt(height);
             const pos = { x, y };
             const standable = forEntity
                 ? this.isWalkableFor(forEntity, pos) &&
@@ -1411,11 +1372,7 @@ export class TurnEngine implements TurnEngineContext {
     private getSortedEnemies(): DungeonEntity[] {
         const playerPos = this.playerAdapter.position;
         return [...this.enemies].sort((a, b) => {
-            const distA =
-                Math.abs(a.position.x - playerPos.x) + Math.abs(a.position.y - playerPos.y);
-            const distB =
-                Math.abs(b.position.x - playerPos.x) + Math.abs(b.position.y - playerPos.y);
-            return distA - distB;
+            return manhattan(a.position, playerPos) - manhattan(b.position, playerPos);
         });
     }
 
@@ -1720,7 +1677,7 @@ export class TurnEngine implements TurnEngineContext {
         this.entityGrid.moveEntity(entity, oldPos, pos);
         // Warped enemies leave the enemy phase's replication path — announce
         // the displacement so puppet clients don't keep a stale position
-        if (!entity.isPlayer && !entity.isAlly && !this.isPuppet()) {
+        if (isEnemy(entity) && !this.isPuppet()) {
             this.onEnemyActed?.(entity, {
                 type: 'move',
                 direction: entity.direction,
@@ -1969,7 +1926,7 @@ export class TurnEngine implements TurnEngineContext {
         if (entity.isPlayer && action.type === 'move') return action;
 
         const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
-        const dir = dirs[Math.floor(gameplayRng() * dirs.length)];
+        const dir = pick(dirs);
         this.addMessage(`${entity.speciesName} is confused!`);
 
         if (action.type === 'attack') {
@@ -1989,7 +1946,7 @@ export class TurnEngine implements TurnEngineContext {
                     );
                 });
                 if (safeDirs.length === 0) return { type: 'wait' };
-                const safeDir = safeDirs[Math.floor(gameplayRng() * safeDirs.length)];
+                const safeDir = pick(safeDirs);
                 entity.direction = safeDir;
                 return { ...action, direction: safeDir };
             }
@@ -2258,8 +2215,8 @@ export class TurnEngine implements TurnEngineContext {
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'once' as const,
-                        worldX: (tgtPos.x + 0.5) * TILE_SIZE,
-                        worldY: (tgtPos.y + 0.5) * TILE_SIZE,
+                        worldX: tileToWorld(tgtPos.x),
+                        worldY: tileToWorld(tgtPos.y),
                     });
                     break;
                 }
@@ -2274,8 +2231,8 @@ export class TurnEngine implements TurnEngineContext {
                         EventBus.emit(AppEvents.PLAY_PARTICLE, {
                             key: result.particleKey,
                             mode: 'to' as const,
-                            worldX: (atkPos.x + 0.5) * TILE_SIZE,
-                            worldY: (atkPos.y + 0.5) * TILE_SIZE,
+                            worldX: tileToWorld(atkPos.x),
+                            worldY: tileToWorld(atkPos.y),
                             direction: attackerDir,
                             distanceTiles: 3,
                         });
@@ -2285,10 +2242,10 @@ export class TurnEngine implements TurnEngineContext {
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'to' as const,
-                        worldX: (atkPos.x + 0.5) * TILE_SIZE,
-                        worldY: (atkPos.y + 0.5) * TILE_SIZE,
-                        targetWorldX: (tgtPos.x + 0.5) * TILE_SIZE,
-                        targetWorldY: (tgtPos.y + 0.5) * TILE_SIZE,
+                        worldX: tileToWorld(atkPos.x),
+                        worldY: tileToWorld(atkPos.y),
+                        targetWorldX: tileToWorld(tgtPos.x),
+                        targetWorldY: tileToWorld(tgtPos.y),
                     });
                     break;
                 }
@@ -2299,8 +2256,8 @@ export class TurnEngine implements TurnEngineContext {
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'once' as const,
-                        worldX: (atkPos.x + 0.5) * TILE_SIZE,
-                        worldY: (atkPos.y + 0.5) * TILE_SIZE,
+                        worldX: tileToWorld(atkPos.x),
+                        worldY: tileToWorld(atkPos.y),
                     });
                     break;
                 }
@@ -2312,8 +2269,8 @@ export class TurnEngine implements TurnEngineContext {
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: result.particleKey,
                         mode: 'once' as const,
-                        worldX: (pos.x + 0.5) * TILE_SIZE,
-                        worldY: (pos.y + 0.5) * TILE_SIZE,
+                        worldX: tileToWorld(pos.x),
+                        worldY: tileToWorld(pos.y),
                     });
                     break;
                 }
@@ -2421,8 +2378,8 @@ export class TurnEngine implements TurnEngineContext {
         }
         // Double-defeat guard: an enemy already removed from the board is done
         // (e.g. a thrown-item kill landing after combat already felled it).
-        const isEnemy = !defeated.isPlayer && !defeated.isAlly;
-        if (isEnemy && !this.enemies.includes(defeated)) return;
+        const wasEnemy = isEnemy(defeated);
+        if (wasEnemy && !this.enemies.includes(defeated)) return;
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
             await this.awardExperience(killer, defeated);
@@ -2434,7 +2391,7 @@ export class TurnEngine implements TurnEngineContext {
             moves: [...defeated.moves],
             position: { ...defeated.position },
             isBoss: !!defeated.isBoss,
-            isEnemy: !defeated.isPlayer && !defeated.isAlly,
+            isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
         };
 

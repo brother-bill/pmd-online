@@ -22,6 +22,7 @@ import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
 type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target' | 'party';
 
@@ -211,73 +212,10 @@ const PAD_ACTIONS = {
         </div>
         }
     `,
+    styleUrls: ['../pmd-menu-panel.scss'],
     styles: [
         `
-            :host {
-                display: block;
-                pointer-events: none;
-            }
-
-            .ground-menu-backdrop {
-                position: fixed;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                pointer-events: auto;
-            }
-
-            .ground-menu {
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                background: rgba(0, 0, 0, 0.85);
-                border: 2px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px;
-                padding: 8px 0;
-                /* Fixed width: per-entry info text must never resize the menu */
-                width: 360px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
-                pointer-events: auto;
-            }
-
-            .menu-title {
-                font-size: calc(16px * var(--ui-font-scale, 1));
-                padding: 4px 16px 8px;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-                margin-bottom: 4px;
-            }
-
-            .menu-item {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                width: 100%;
-                padding: 6px 16px;
-                background: transparent;
-                color: white;
-                border: 0;
-                font-family: 'Pokemon-MD', sans-serif;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                cursor: pointer;
-                text-align: left;
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
-            }
-
-            .menu-item:disabled {
-                opacity: 0.4;
-                cursor: not-allowed;
-            }
-
-            .menu-item.selected {
-                background: rgba(255, 255, 255, 0.15);
-            }
-
+            /* Ground-menu-only additions over the shared pmd-menu-panel rules */
             .move-item {
                 gap: 16px;
             }
@@ -290,28 +228,6 @@ const PAD_ACTIONS = {
             .move-pp.empty {
                 color: #f44336;
                 opacity: 1;
-            }
-
-            .item-entry {
-                gap: 16px;
-            }
-
-            .item-count {
-                opacity: 0.7;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            .menu-info {
-                margin-top: 4px;
-                padding: 6px 16px 2px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                color: #80d8ff;
-                /* Reserve 4 lines: swapping descriptions must not change the
-                   menu height (see template comment) */
-                height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
-                overflow: hidden;
             }
         `,
     ],
@@ -754,13 +670,13 @@ export class DungeonGroundMenuComponent {
             if (!scene?.sound) return;
             switch (type) {
                 case 'menuSelect':
-                    scene.sound.play('menuSelect', { volume: 0.33 });
+                    scene.sound.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
                     break;
                 case 'menuConfirm':
-                    scene.sound.play('menuConfirm', { volume: 0.33 });
+                    scene.sound.play('menuConfirm', { volume: UI_SFX_VOLUME.menuNav });
                     break;
                 case 'menuCancel':
-                    scene.sound.play('menuCancel', { volume: 0.33 });
+                    scene.sound.play('menuCancel', { volume: UI_SFX_VOLUME.menuNav });
                     break;
             }
         } catch {

@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { manhattan } from '../grid-util';
 import type { Tile } from '../../dungeon-mystery';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
@@ -7,10 +8,9 @@ import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
-import { gameplayRng } from '../rng';
+import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 
-const MAX_ENEMIES_PER_FLOOR = 4;
 
 export interface SpawnOptions {
     /** Inclusive enemy level range (doc 02 §3: DL−2..DL+2 across floors). */
@@ -32,9 +32,9 @@ function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
 }
 
 function rollLevel(options?: SpawnOptions): number {
-    if (!options) return 2 + Math.floor(gameplayRng() * 5); // legacy debug range 2-6
+    if (!options) return 2 + randInt(5); // legacy debug range 2-6
     const span = options.levelMax - options.levelMin + 1;
-    return options.levelMin + Math.floor(gameplayRng() * span);
+    return options.levelMin + randInt(span);
 }
 
 export class EnemySpawner {
@@ -61,7 +61,7 @@ export class EnemySpawner {
         const spawnLocations = this.getMonsterSpawnLocations(listTiles);
 
         // Limit spawn count
-        const spawnCount = Math.min(spawnLocations.length, MAX_ENEMIES_PER_FLOOR);
+        const spawnCount = Math.min(spawnLocations.length, BALANCE.maxEnemiesPerFloor);
         const selectedLocations = spawnLocations.slice(0, spawnCount);
 
         // Prepare spawn tasks with pre-selected species and levels. Shiny
@@ -75,7 +75,7 @@ export class EnemySpawner {
                 // Unified format (doc 16): an EoS band entry fixes its own level;
                 // otherwise roll the per-floor formula range.
                 const level = (species as { level?: number }).level ?? rollLevel(options);
-                const shiny = gameplayRng() < BALANCE.shinySpawnChance;
+                const shiny = chance(BALANCE.shinySpawnChance);
                 return { pos, species, level, shiny, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
@@ -148,9 +148,9 @@ export class EnemySpawner {
         // Find a walkable tile far from the player (>10 tiles)
         const maxAttempts = 100;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
-            const x = Math.floor(gameplayRng() * listTiles.length);
+            const x = randInt(listTiles.length);
             if (!listTiles[x]) continue;
-            const y = Math.floor(gameplayRng() * listTiles[x].length);
+            const y = randInt(listTiles[x].length);
             if (!listTiles[x][y]) continue;
 
             const tile = listTiles[x][y];
@@ -160,7 +160,7 @@ export class EnemySpawner {
 
             const pos = { x, y };
             // Must be far from the player
-            const dist = Math.abs(pos.x - playerPos.x) + Math.abs(pos.y - playerPos.y);
+            const dist = manhattan(pos, playerPos);
             if (dist < 10) continue;
 
             // Must not be occupied
@@ -169,7 +169,7 @@ export class EnemySpawner {
             try {
                 // Host-only path in MP (reinforcements are announced) — the
                 // shiny flag rides the enemyReinforced event to the party
-                const shiny = gameplayRng() < BALANCE.shinySpawnChance;
+                const shiny = chance(BALANCE.shinySpawnChance);
                 const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
                     shiny,
                 });

@@ -3,6 +3,7 @@ import { inject, isDevMode } from '@angular/core';
 import { BaseScene } from '../index';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { Scenes } from '../../../shared/enums/scenes';
+import { AppEvents } from '../../../shared/events';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { DungeonScene } from '../index';
@@ -15,7 +16,6 @@ import { KecleonShopDialogComponent } from '../../../shared/components/dialog/ke
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
-import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
@@ -32,7 +32,6 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
-import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -196,6 +195,14 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate() {
+        // Bulletin board Expeditions tab → reopen the frozen-run review
+        // (resume/abandon). EventBus so BOTH open paths (station walk-up
+        // and the e2e test-api hook) reach the scene the same way.
+        this.onBus(AppEvents.OPEN_EXPEDITION_REVIEW, () => {
+            if (this.scene.isActive() && !this.run.isActive()) {
+                void this.resolveFrozenRun();
+            }
+        });
         // Hold the scene invisible until the square is fully staged: the
         // map otherwise renders at zoom 1 ("tiny") until setupCamera runs,
         // and NPCs pop in one by one after the leader. Camera alpha (not a
@@ -877,16 +884,6 @@ export class HubWorldScene extends BaseScene {
         this.hubGhostsLoading.clear();
     }
 
-    /** PMD-styled yes/no; resolves the player's pick. */
-    private async confirm(data: ConfirmData): Promise<boolean> {
-        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
-            ConfirmDialogComponent,
-            { data, disableClose: true },
-        );
-        // DialogService types closed as the component; it emits close(boolean)
-        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
-    }
-
     /**
      * Frozen-run resolution (doc 05 §4): a runState doc means the last run
      * didn't end cleanly — a mid-run refresh ('active') or an SOS awaiting
@@ -939,7 +936,7 @@ export class HubWorldScene extends BaseScene {
             if (result.state.status === 'awaiting-rescue') {
                 // Give up on the SOS: same cost as a natural expiry, so
                 // abandoning can't be used to dodge the collapse penalty
-                const giveUp = await this.confirm({
+                const giveUp = await this.dialogService.confirm({
                     title: 'Give up on the rescue?',
                     body: 'Your SOS will be withdrawn and the collapse penalty applies.',
                     confirmLabel: 'Give up',
@@ -1014,7 +1011,7 @@ export class HubWorldScene extends BaseScene {
         }
         // Expired (or deleted): the collapse lands now (§4 rule 5)
         await this.settleCollapse(state);
-        await this.confirm({
+        await this.dialogService.confirm({
             title: 'No rescue came…',
             body: 'The SOS expired. Your team was carried home — the collapse penalty applies.',
             confirmLabel: 'OK',
@@ -1292,25 +1289,19 @@ export class HubWorldScene extends BaseScene {
     /** Quiz tent (doc 08 §6): retakes add starters, never wipe progress. */
     private openQuizTent(): void {
         this.dialogBusy = true;
-        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
-            ConfirmDialogComponent,
+        // disableClose off: backing out of the tent must stay possible
+        void this.dialogService.confirm(
             {
-                data: {
-                    title: 'Quiz Tent',
-                    body: 'Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.',
-                    confirmLabel: 'Take the quiz',
-                    cancelLabel: 'Not now',
-                },
+                title: 'Quiz Tent',
+                body: 'Retake the personality quiz? The result joins your roster as a new starter — your progress is never reset.',
+                confirmLabel: 'Take the quiz',
+                cancelLabel: 'Not now',
             },
-        );
-        ref.closed.subscribe(async confirmed => {
+            { disableClose: false },
+        ).then(async confirmed => {
             this.dialogBusy = false;
             if (!confirmed) return;
-            const key = await this.addInjectableSceneIfNotExists(
-                Scenes.PersonalityQuiz,
-                PersonalityQuizScene,
-            );
-            this.scene.transition({ target: key, duration: 0, moveAbove: true, remove: false });
+            await this.transitionTo(Scenes.PersonalityQuiz, PersonalityQuizScene);
         });
     }
 
@@ -1535,7 +1526,7 @@ export class HubWorldScene extends BaseScene {
         );
         if (parked) {
             this.dialogService.closeAll();
-            const follow = await this.confirm({
+            const follow = await this.dialogService.confirm({
                 title: `Follow into ${dungeonName}?`,
                 body:
                     `You have a parked expedition there (B${parked.floorNumber}F). ` +
@@ -1639,12 +1630,6 @@ export class HubWorldScene extends BaseScene {
     }
 
     async changeScene() {
-        const nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Dungeon, DungeonScene);
-        this.scene.transition({
-            target: nextSceneKey,
-            duration: 0,
-            moveAbove: true,
-            remove: false,
-        });
+        await this.transitionTo(Scenes.Dungeon, DungeonScene);
     }
 }

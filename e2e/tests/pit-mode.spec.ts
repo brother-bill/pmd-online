@@ -56,7 +56,7 @@ test.describe('the pit (endless mode)', () => {
         expect(before.level).toBe(23);
 
         // Enter through the real gate: hub → Enter → pit row (no confirm)
-        await page.getByRole('menuitem', { name: /^play/i }).click();
+        await page.getByRole('option', { name: /^play/i }).click();
         const pitRow = page.getByRole('button', { name: /pit of \d+ trials/i });
         await expect(async () => {
             await page.keyboard.press('Enter');

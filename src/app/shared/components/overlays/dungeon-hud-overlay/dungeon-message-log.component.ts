@@ -68,7 +68,7 @@ let nextMsgId = 0;
 
             .message {
                 margin: 0;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 color: white;
                 text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(0, 0, 0, 0.9);
@@ -98,7 +98,7 @@ let nextMsgId = 0;
                 right: 0;
                 max-height: 40vh;
                 overflow-y: auto;
-                background: rgba(0, 0, 0, 0.75);
+                background: var(--hud-panel-bg);
                 border-radius: 4px;
                 padding: 8px;
                 margin-bottom: 8px;
@@ -110,10 +110,10 @@ let nextMsgId = 0;
 
             .preview-line {
                 margin: 0;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: rgba(255, 255, 255, 0.8);
-                text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+                text-shadow: var(--hud-text-shadow);
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
                 padding: 2px 4px;

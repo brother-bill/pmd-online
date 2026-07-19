@@ -49,7 +49,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
             }
 
             .trace-title {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 margin-bottom: 4px;
             }
 

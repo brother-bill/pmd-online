@@ -48,7 +48,7 @@ import { EventBus, AppEvents } from '../../../events';
 
             .result-content {
                 text-align: center;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
@@ -74,12 +74,12 @@ import { EventBus, AppEvents } from '../../../events';
             }
 
             .result-button {
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 padding: 8px 32px;
                 background: rgba(255, 255, 255, 0.15);
                 color: white;
-                border: 2px solid rgba(255, 255, 255, 0.3);
+                border: var(--hud-panel-border);
                 border-radius: 4px;
                 cursor: pointer;
                 image-rendering: pixelated;

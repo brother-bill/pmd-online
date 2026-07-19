@@ -223,16 +223,6 @@ export class PersonalityQuizScene extends BaseScene {
     public async changeScene(): Promise<void> {
         this.sound.stopAll();
         this.menuController.clear();
-        const nextSceneKey = await this.addInjectableSceneIfNotExists(
-            Scenes.HubWorld,
-            HubWorldScene,
-        );
-
-        this.scene.transition({
-            target: nextSceneKey,
-            duration: 0,
-            moveAbove: true,
-            remove: false,
-        });
+        await this.transitionTo(Scenes.HubWorld, HubWorldScene);
     }
 }

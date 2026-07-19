@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
@@ -49,20 +50,23 @@ interface MemberDetails {
     selector: 'app-team-management-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Team management">
-            <h2 class="title">Team</h2>
-            @if (rank(); as r) {
-            <p class="rank-card" role="status">
-                {{ r.tier.badge }} {{ r.tier.name }} Rank
-                @if (r.nextTier) {
-                <span class="rank-progress">
-                    · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for {{ r.nextTier.name }}
-                </span>
+        <app-pmd-dialog-frame role="dialog" aria-label="Team management">
+            <h2 class="title" pmdDialogHeader>Team</h2>
+            <div class="board-head" pmdDialogHeader>
+                @if (rank(); as r) {
+                <p class="rank-card" role="status">
+                    {{ r.tier.badge }} {{ r.tier.name }} Rank
+                    @if (r.nextTier) {
+                    <span class="rank-progress">
+                        · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for {{ r.nextTier.name }}
+                    </span>
+                    }
+                </p>
                 }
-            </p>
-            }
-            <p class="hint">Leader + up to 2 members enter dungeons together.</p>
+                <p class="hint">Leader + up to 2 members enter dungeons together.</p>
+            </div>
             <ul class="roster-list">
                 @for (member of roster(); track member.id) {
                 <li class="member" [class.leader]="member.partySlot === 0">
@@ -82,7 +86,7 @@ interface MemberDetails {
                         @for (entry of bagHeldItems(); track entry.itemId) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Give ' + entry.name + ' to ' + member.species"
                             (click)="give(member, entry.itemId)">
                             {{ entry.name }} ×{{ entry.qty }}
@@ -90,7 +94,7 @@ interface MemberDetails {
                         } @empty {
                         <span class="empty-hint">No held items in the bag.</span>
                         }
-                        <button type="button" class="action" (click)="givingTo.set(null)">
+                        <button type="button" class="pmd-button action" (click)="givingTo.set(null)">
                             Cancel
                         </button>
                     </span>
@@ -98,7 +102,7 @@ interface MemberDetails {
                     <span class="actions">
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-expanded]="expandedId() === member.id"
                             [attr.aria-controls]="
                                 expandedId() === member.id ? 'member-details-' + member.id : null
@@ -113,7 +117,7 @@ interface MemberDetails {
                         @if (member.partySlot !== 0) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Make ' + member.species + ' the leader'"
                             (click)="makeLeader(member)">
                             Lead
@@ -121,7 +125,7 @@ interface MemberDetails {
                         } @if (member.partySlot === -1) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Add ' + member.species + ' to the party'"
                             (click)="toParty(member)">
                             Join
@@ -129,7 +133,7 @@ interface MemberDetails {
                         } @if (member.partySlot > 0) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Send ' + member.species + ' to storage'"
                             (click)="toStorage(member)">
                             Rest
@@ -137,7 +141,7 @@ interface MemberDetails {
                         } @if (member.heldItem) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Take ' + itemName(member.heldItem) + ' from ' + member.species"
                             (click)="take(member)">
                             Take
@@ -145,7 +149,7 @@ interface MemberDetails {
                         } @else {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Give a held item to ' + member.species"
                             (click)="givingTo.set(member.id)">
                             Give
@@ -153,7 +157,7 @@ interface MemberDetails {
                         }
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="'Feed a Gummi to ' + member.species + ' to raise IQ'"
                             (click)="feed(member)">
                             Feed
@@ -194,22 +198,16 @@ interface MemberDetails {
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
-        </div>
+            <button type="button" class="pmd-button action close" pmdDialogFooter (click)="dialogRef.close()">
+                Close
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 480px;
                 max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -220,7 +218,7 @@ interface MemberDetails {
             .rank-card {
                 margin: 0 0 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
             .rank-progress {
@@ -238,7 +236,6 @@ interface MemberDetails {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
             }
 
             .member {
@@ -256,7 +253,7 @@ interface MemberDetails {
             }
 
             .member.leader {
-                border-color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
             }
 
             .slot {
@@ -282,7 +279,7 @@ interface MemberDetails {
             }
 
             .held {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 margin-left: 6px;
             }
 
@@ -349,18 +346,8 @@ interface MemberDetails {
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 10px;
-                cursor: pointer;
-            }
-
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
             }
 
             .close {

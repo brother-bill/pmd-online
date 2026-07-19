@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { normalizeShareCode } from '../../../../core/services/party/share-code';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -12,8 +13,10 @@ import { normalizeShareCode } from '../../../../core/services/party/share-code';
     selector: 'app-party-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Play together">
+        <app-pmd-dialog-frame role="dialog" aria-label="Play together">
+            <div class="content">
             <h2 class="title">Play Together</h2>
 
             @if (session.unavailable()) {
@@ -31,9 +34,9 @@ import { normalizeShareCode } from '../../../../core/services/party/share-code';
                 <li class="peer waiting">Waiting for teammates…</li>
                 }
             </ul>
-            <button type="button" class="action" (click)="leave()">Leave party</button>
+            <button type="button" class="pmd-button" (click)="leave()">Leave party</button>
             } @else {
-            <button type="button" class="action" (click)="create()">Create a party</button>
+            <button type="button" class="pmd-button" (click)="create()">Create a party</button>
             <div class="join-row">
                 <label>
                     <span class="join-label">Join with code</span>
@@ -46,24 +49,24 @@ import { normalizeShareCode } from '../../../../core/services/party/share-code';
                         autocapitalize="characters"
                         aria-label="Party code" />
                 </label>
-                <button type="button" class="action" (click)="join()">Join</button>
+                <button type="button" class="pmd-button" (click)="join()">Join</button>
             </div>
             } @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
-        </div>
+            </div>
+            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
+                Close
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 380px;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
+            }
+
+            .content {
                 display: flex;
                 flex-direction: column;
                 gap: 8px;
@@ -80,7 +83,7 @@ import { normalizeShareCode } from '../../../../core/services/party/share-code';
             }
 
             .code {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 letter-spacing: 3px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
@@ -139,21 +142,8 @@ import { normalizeShareCode } from '../../../../core/services/party/share-code';
                 width: 120px;
             }
 
-            .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
-                padding: 6px 14px;
-                cursor: pointer;
-            }
-
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
-            }
-
-            .action.close {
+            .close {
+                margin-top: 8px;
                 align-self: flex-end;
             }
 

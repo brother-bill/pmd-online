@@ -138,11 +138,6 @@ export class MainMenuScene extends BaseScene {
                   PersonalityQuizScene,
               );
 
-        this.scene.transition({
-            target: nextSceneKey,
-            duration: 0,
-            moveAbove: true,
-            remove: false,
-        });
+        this.transitionToKey(nextSceneKey);
     }
 }

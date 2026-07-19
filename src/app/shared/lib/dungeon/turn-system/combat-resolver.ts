@@ -1,4 +1,6 @@
 import { EventBus, AppEvents } from '../../../events';
+import { isEnemy } from './entity-queries';
+import { chebyshev } from '../grid-util';
 import {
     calculatePMDDamage,
     getPMDMove,
@@ -38,14 +40,10 @@ import {
     BODYGUARD_HP_FRACTION,
     iqWaryFighter,
 } from './iq-skills';
-import { gameplayRng } from '../rng';
+import { chance, gameplayRng, randInt } from '../rng';
+import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 
-const CRIT_RATE = 0.12;
-/** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
-const PROJECTILE_SPEED_PX_S = 220;
-/** Ceiling so a cross-room shot never stalls feedback absurdly long. */
-const MAX_IMPACT_DELAY_MS = 800;
 
 /**
  * How long after combat RESOLVES the hit becomes VISIBLE: projectiles take
@@ -63,7 +61,7 @@ export function impactDelayMs(
     const dx = (to.x - from.x) * tile;
     const dy = (to.y - from.y) * tile;
     const dist = Math.sqrt(dx * dx + dy * dy);
-    return Math.min(MAX_IMPACT_DELAY_MS, Math.round((dist / PROJECTILE_SPEED_PX_S) * 1000));
+    return Math.min(BALANCE.maxImpactDelayMs, Math.round((dist / BALANCE.projectileSpeedPxPerSec) * 1000));
 }
 
 /** Impact delay straight off a resolved CombatResult. */
@@ -74,10 +72,6 @@ export function resultImpactDelayMs(result: {
 }): number {
     return impactDelayMs(result.animationType, result.attackerPosition, result.targetPosition);
 }
-/** Burned attackers deal −25% with physical moves (doc 07 §1). */
-const BURN_PHYSICAL_SCALAR = 0.75;
-/** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
-const PMD_STAGES_PER_MAINLINE_STAGE = 2;
 
 export interface CombatResult {
     hit: boolean;
@@ -171,9 +165,7 @@ export class CombatResolver {
 
         // Announce the move, including range info for non-melee attacks
         for (const target of targets) {
-            const dx = Math.abs(attacker.position.x - target.position.x);
-            const dy = Math.abs(attacker.position.y - target.position.y);
-            const dist = Math.max(dx, dy);
+            const dist = chebyshev(attacker.position, target.position);
             if (dist > 1) {
                 context.addMessage(
                     `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName} from ${dist} tiles away!`,
@@ -461,7 +453,7 @@ export class CombatResolver {
         if (
             (move?.range ?? 'front-1') === 'front-1' &&
             iqIntimidator(target) &&
-            gameplayRng() < INTIMIDATOR_CHANCE
+            chance(INTIMIDATOR_CHANCE)
         ) {
             const blockMsg = `${target.speciesName} intercepted the attack!`;
             context.addMessage(blockMsg);
@@ -482,9 +474,9 @@ export class CombatResolver {
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
         // force the outcome to false. Sharp Shooter / Type-Advantage Master
         // raise the attacker's crit THRESHOLD (no extra draw → stream stable).
-        const critRate = CRIT_RATE + iqCritBonus(attacker, move?.type, target.stats.types);
+        const critRate = BALANCE.critRate + iqCritBonus(attacker, move?.type, target.stats.types);
         const isCritical =
-            gameplayRng() < critRate && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
+            chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
         // Calculate damage using the pokemon-data layer
         let damageResult: PMDDamageResult;
@@ -526,7 +518,7 @@ export class CombatResolver {
         }
 
         // Pick a random roll from the 16 damage rolls
-        const rollIndex = Math.floor(gameplayRng() * damageResult.damageRolls.length);
+        const rollIndex = randInt(damageResult.damageRolls.length);
         let rawDamage = Math.max(1, damageResult.damageRolls[rollIndex]);
 
         // Burned attackers deal reduced physical damage (any side) — except
@@ -537,11 +529,11 @@ export class CombatResolver {
             hasStatus(attacker, 'burn') &&
             (attacker.stats.ability ?? '').toLowerCase() !== 'guts'
         ) {
-            rawDamage = Math.max(1, Math.floor(rawDamage * BURN_PHYSICAL_SCALAR));
+            rawDamage = Math.max(1, Math.floor(rawDamage * BALANCE.burnPhysicalScalar));
         }
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits only
-        const attackerIsEnemy = !attacker.isPlayer && !attacker.isAlly;
+        const attackerIsEnemy = isEnemy(attacker);
         const targetIsPlayerSide = target.isPlayer || target.isAlly;
         const damage =
             attackerIsEnemy && targetIsPlayerSide
@@ -760,7 +752,7 @@ export class CombatResolver {
             // foe reacts, skipping BOTH the contact abilities and Counter. The
             // roll is gated behind the skill so non-holders draw no RNG.
             const skipReaction =
-                iqHitAndRunner(attacker) && gameplayRng() < HIT_AND_RUNNER_CHANCE;
+                iqHitAndRunner(attacker) && chance(HIT_AND_RUNNER_CHANCE);
             if (!skipReaction) {
                 resolveDefenderOnHit(attacker, target, move, finalDamage, onHitHooks);
                 resolveIqCounter(
@@ -964,7 +956,7 @@ export class CombatResolver {
             const stageKey = STAGE_KEY_MAP[stat];
             if (!stageKey || !change) continue;
 
-            const pmdChange = change * PMD_STAGES_PER_MAINLINE_STAGE;
+            const pmdChange = change * BALANCE.pmdStagesPerMainlineStage;
             const oldStage = target.stats.statStages[stageKey];
             const newStage = Math.max(0, Math.min(20, oldStage + pmdChange));
             target.stats.statStages[stageKey] = newStage;
@@ -1015,6 +1007,6 @@ export class CombatResolver {
             ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
             iqAccuracyMultiplier(attacker) *
             iqAccuracyPenalty(target);
-        return gameplayRng() < hitChance;
+        return chance(hitChance);
     }
 }
