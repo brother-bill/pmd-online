@@ -1,4 +1,3 @@
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getItemDef } from '../../../config/item-registry';
 import type { ItemDef, ItemEffect } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';

@@ -2,7 +2,6 @@ import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { deltaToDir } from '../grid-util';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
-import { DungeonConfig } from '../../../config/dungeon.config';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../pokemon-data';
 import type {
@@ -15,7 +14,6 @@ import type {
 } from './entity-types';
 import { STATUS_META } from './status-engine';
 
-const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
 const MOVE_DURATION_MS = 200;
 const MOVE_DURATION_FAST_MS = 50;
 const ATTACK_TIMEOUT_MS = 400;

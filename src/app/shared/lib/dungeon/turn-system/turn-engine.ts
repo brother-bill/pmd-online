@@ -55,7 +55,6 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
-import { DungeonConfig } from '../../../config/dungeon.config';
 import { BALANCE } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
@@ -2198,8 +2197,6 @@ export class TurnEngine implements TurnEngineContext {
         moveName?: string,
         attackerDir?: Direction8,
     ): void {
-        const TILE_SIZE = DungeonConfig.TILE.TILE_SIZE;
-
         this.emitBattleSfx(results, moveName);
 
         for (const result of results) {
