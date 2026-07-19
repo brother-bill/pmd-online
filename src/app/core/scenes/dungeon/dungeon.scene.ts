@@ -2678,12 +2678,23 @@ export class DungeonScene extends BaseScene {
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
-        // to the dungeon level (small early maps); free-roam keeps full size
-        this.dungeonGenerationResult = DungeonGenerator.generateDungeonSync({
+        // to the dungeon level (small early maps); free-roam keeps full size.
+        // Reachability-guarded: layouts whose stairs a grounded leader can't
+        // walk to (split by water/lava) regenerate deterministically.
+        const generated = DungeonGenerator.generateReachableFloor({
             storeAllSteps: false,
             seed: floorSeed,
             ...(seeded ? { floorProperties: floorGenerationProps(this.run.dl()) } : {}),
         });
+        if (generated.attempts > 1 || generated.carved) {
+            this.logger.info(
+                `[Dungeon] floor ${floorNumber}: stairs unreachable, ` +
+                    (generated.carved
+                        ? `carved a corridor after ${generated.attempts} attempts`
+                        : `regenerated (attempt ${generated.attempts})`),
+            );
+        }
+        this.dungeonGenerationResult = generated.result;
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
         // (Re)create renderer with the correct atlas key
