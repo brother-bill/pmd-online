@@ -1,5 +1,5 @@
 import type { Tile } from '../dungeon-mystery';
-import { FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
+import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
 import { gameplayRng } from './rng';
 
 export interface TileState {
@@ -32,6 +32,9 @@ interface ItemTypeTest {
     itemKey: string;
     count: number;
 }
+/** Share of floor item spawns that are Poké piles instead of items. */
+const MONEY_PILE_CHANCE = 0.22;
+
 export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
     private changes = new Set<string>(); // Track changed tiles
@@ -50,14 +53,24 @@ export class DungeonStateManager {
                 // Skip walls (terrain_type 0)
                 // todo update this since items can be buried in walls whenever adding ability to break walls
                 if (tile.terrain_flags.terrain_type !== 0) {
-                    // Check for items
+                    // Check for items — a share of item tiles spawn as
+                    // Poké piles instead (one pile = the whole DL-scaled
+                    // amount, stored in count; pickup credits run money)
                     if (tile.spawn_or_visibility_flags.f_item) {
-                        const itemKey = this.getRandomItemKey();
-                        state.hasItem = {
-                            itemKey,
-                            count: this.rollItemCount(itemKey),
-                            pickedUp: false,
-                        };
+                        if (gameplayRng() < MONEY_PILE_CHANCE) {
+                            state.hasItem = {
+                                itemKey: POKE_MONEY_ITEM_ID,
+                                count: this.rollMoneyAmount(),
+                                pickedUp: false,
+                            };
+                        } else {
+                            const itemKey = this.getRandomItemKey();
+                            state.hasItem = {
+                                itemKey,
+                                count: this.rollItemCount(itemKey),
+                                pickedUp: false,
+                            };
+                        }
                     }
                 }
 
@@ -89,6 +102,19 @@ export class DungeonStateManager {
     // items on every peer's copy of the floor (doc 10 §2)
     private getRandomItemKey(): string {
         return FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)];
+    }
+
+    /** Dungeon level driving money-pile amounts; the scene sets it per floor. */
+    private moneyLevel = 1;
+
+    setMoneyLevel(dungeonLevel: number): void {
+        this.moneyLevel = Math.max(1, dungeonLevel);
+    }
+
+    /** One pile = the whole roll: (30 + 12·DL) ± 40%, seeded RNG (MP-safe). */
+    private rollMoneyAmount(): number {
+        const base = 30 + this.moneyLevel * 12;
+        return Math.max(5, Math.round(base * (0.6 + 0.8 * gameplayRng())));
     }
 
     /**

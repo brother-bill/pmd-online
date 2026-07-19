@@ -1,6 +1,7 @@
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../config/item-registry';
 import { gameplayRng } from '../rng';
+import { BALANCE } from '../../../config/balance.config';
 import { abilityBlocksStatus, abilityEndTurnCureChance } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import type { DungeonEntity, EntityStatus, StatusType } from './entity-types';
@@ -140,12 +141,6 @@ const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number
     burn: { damage: 2, everyTurns: 3 },
 };
 
-/** Chance a sleeping entity wakes when hit. */
-const WAKE_ON_HIT_CHANCE = 0.5;
-/** Chance paralysis skips the turn. */
-const PARALYSIS_SKIP_CHANCE = 0.5;
-/** Chance confusion redirects the chosen action. */
-const CONFUSION_REDIRECT_CHANCE = 0.5;
 
 export function getStatuses(entity: DungeonEntity): EntityStatus[] {
     return entity.statuses ?? [];
@@ -310,7 +305,7 @@ export class StatusEngine {
             addMessage?.(`${entity.speciesName} is petrified and can't act!`);
             return false;
         }
-        if (hasStatus(entity, 'paralysis') && this.rng() < PARALYSIS_SKIP_CHANCE) {
+        if (hasStatus(entity, 'paralysis') && this.rng() < BALANCE.paralysisSkipChance) {
             addMessage?.(`${entity.speciesName} is paralyzed! It can't act!`);
             return false;
         }
@@ -319,7 +314,7 @@ export class StatusEngine {
 
     /** Confusion roll — true means the chosen action should be redirected randomly. */
     confusionRoll(entity: DungeonEntity): boolean {
-        return hasStatus(entity, 'confusion') && this.rng() < CONFUSION_REDIRECT_CHANCE;
+        return hasStatus(entity, 'confusion') && this.rng() < BALANCE.confusionRedirectChance;
     }
 
     /**
@@ -328,7 +323,7 @@ export class StatusEngine {
      */
     onDamaged(entity: DungeonEntity, addMessage?: AddMessage, moveType?: string): void {
         let changed = false;
-        if (hasStatus(entity, 'sleep') && this.rng() < WAKE_ON_HIT_CHANCE) {
+        if (hasStatus(entity, 'sleep') && this.rng() < BALANCE.wakeOnHitChance) {
             this.remove(entity, 'sleep');
             addMessage?.(`${entity.speciesName} woke up!`);
             changed = true;

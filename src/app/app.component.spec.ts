@@ -1,3 +1,24 @@
+// EventBus wraps a Phaser EventEmitter; stub the package for jsdom
+// (real Phaser's boot-time canvas probe crashes without a 2d context).
+vi.mock('phaser', () => ({
+    Events: {
+        EventEmitter: class {
+            emit(): boolean {
+                return true;
+            }
+            on(): this {
+                return this;
+            }
+            off(): this {
+                return this;
+            }
+            removeAllListeners(): this {
+                return this;
+            }
+        },
+    },
+}));
+
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { RouterModule } from '@angular/router';

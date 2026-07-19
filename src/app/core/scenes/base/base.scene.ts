@@ -5,6 +5,8 @@ import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import type { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
+import { EventBus } from '../../../shared/events';
+import type { EventMap } from '../../../shared/events';
 
 export class BaseScene extends Scene {
     protected readonly shutdown$ = new Subject<void>();
@@ -12,6 +14,9 @@ export class BaseScene extends Scene {
     protected readonly sceneService = inject(SceneService);
     protected readonly injectableService = inject(InjectableService);
     protected readonly logger = inject(LoggerService);
+
+    /** EventBus events this scene subscribed to via onBus (auto-cleaned). */
+    private readonly busEvents = new Set<keyof EventMap>();
 
     constructor(config: string | Phaser.Types.Scenes.SettingsConfig) {
         super(config);
@@ -62,6 +67,11 @@ export class BaseScene extends Scene {
         this.cleanupScene();
         this.shutdown$.next();
         this.onShutdown();
+        // Hand-maintained cleanup lists drift as listeners get added (the
+        // dungeon once leaked an ENTITY_DAMAGED listener per visit —
+        // stacking damage numbers). onBus subscriptions clean themselves.
+        for (const event of this.busEvents) EventBus.removeAllListeners(event);
+        this.busEvents.clear();
         this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.off(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
     }
@@ -80,6 +90,37 @@ export class BaseScene extends Scene {
         this.onDestroy();
         this.destroy$.complete();
         this.events.removeAllListeners();
+    }
+
+    /** EventBus.on with automatic shutdown cleanup — ALWAYS use this
+     *  instead of EventBus.on inside a scene. */
+    protected onBus<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): void {
+        this.busEvents.add(event);
+        EventBus.on(event, fn);
+    }
+
+    /**
+     * The one scene-handoff idiom: ensure the target scene exists, then
+     * transition with the app's standard config (instant, keep this scene
+     * registered so it can be returned to).
+     */
+    protected async transitionTo<T extends Phaser.Scene>(
+        key: Scenes,
+        SceneClass: new (...args: any[]) => T,
+        ...args: any[]
+    ): Promise<void> {
+        this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass, ...args));
+    }
+
+    /** Transition to an already-registered scene key. */
+    protected transitionToKey(target: string): void {
+        this.scene.transition({
+            target,
+            duration: 0,
+            moveAbove: true,
+            // "false" triggers this scene's shutdown event (not destroy)
+            remove: false,
+        });
     }
 
     protected addInjectableSceneIfNotExists<T extends Phaser.Scene>(

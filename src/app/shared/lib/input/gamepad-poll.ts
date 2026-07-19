@@ -14,6 +14,7 @@
  * Button indices follow the W3C "standard" mapping (LibGamepadButton).
  */
 
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { virtualGamepad } from './virtual-pad';
 
 /**
@@ -36,7 +37,7 @@ export function padButtonPressed(pad: Gamepad | null, index: number): boolean {
 
 /**
  * 8-way direction from the left stick (deadzoned) with d-pad fallback
- * (standard-mapping buttons 12–15). Returns {0,0} when centered.
+ * (LibGamepadButton.DPAD_*). Returns {0,0} when centered.
  */
 export function padDirection(pad: Gamepad | null, deadzone = 0.3): { dx: number; dy: number } {
     if (!pad) return { dx: 0, dy: 0 };
@@ -52,10 +53,10 @@ export function padDirection(pad: Gamepad | null, deadzone = 0.3): { dx: number;
 
     let dx = 0;
     let dy = 0;
-    if (padButtonPressed(pad, 14)) dx = -1;
-    if (padButtonPressed(pad, 15)) dx = 1;
-    if (padButtonPressed(pad, 12)) dy = -1;
-    if (padButtonPressed(pad, 13)) dy = 1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_LEFT)) dx = -1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_RIGHT)) dx = 1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_UP)) dy = -1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_DOWN)) dy = 1;
     return { dx, dy };
 }
 
@@ -73,9 +74,9 @@ export function padVector(pad: Gamepad | null, deadzone = 0.15): { x: number; y:
 
     let x = 0;
     let y = 0;
-    if (padButtonPressed(pad, 14)) x = -1;
-    if (padButtonPressed(pad, 15)) x = 1;
-    if (padButtonPressed(pad, 12)) y = -1;
-    if (padButtonPressed(pad, 13)) y = 1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_LEFT)) x = -1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_RIGHT)) x = 1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_UP)) y = -1;
+    if (padButtonPressed(pad, LibGamepadButton.DPAD_DOWN)) y = 1;
     return { x, y };
 }

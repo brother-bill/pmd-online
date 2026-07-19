@@ -90,19 +90,19 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
             }
 
             .turn-banner {
-                background: rgba(0, 0, 0, 0.85);
+                background: var(--hud-panel-bg);
                 border: 2px solid #80d8ff;
                 border-radius: 4px;
                 padding: 5px 8px;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: #80d8ff;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 text-align: center;
             }
 
             .turn-banner.mine {
-                border-color: #ffd54f;
-                color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
             }
 
             .turn-banner.roam {
@@ -117,7 +117,7 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
             .round-chip {
                 float: right;
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 opacity: 0.9;
             }
 
@@ -133,11 +133,11 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
             }
 
             .peer {
-                background: rgba(0, 0, 0, 0.75);
-                border: 2px solid rgba(255, 255, 255, 0.3);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
                 border-radius: 4px;
                 padding: 6px 8px;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }

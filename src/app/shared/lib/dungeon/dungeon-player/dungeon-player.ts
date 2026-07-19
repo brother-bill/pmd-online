@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { tileToWorld } from '../../../config/dungeon.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { Subscription } from 'rxjs';
@@ -7,7 +8,9 @@ import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
 import type { EntityAction } from '../turn-system/entity-types';
 import { getPMDMove } from '../../pokemon-data';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
+import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
 
 interface MovementInput {
     dx: number;
@@ -224,11 +227,11 @@ export class DungeonPlayer {
                         // Menu owns the pad: keep edge-detection state current so
                         // the button that closes the menu can't fire an attack or
                         // rotation on the frame input returns to gameplay.
-                        this.prevGamepadA = padButtonPressed(gamepad, 0);
-                        this.prevGamepadY = padButtonPressed(gamepad, 3);
+                        this.prevGamepadA = padButtonPressed(gamepad, LibGamepadButton.A);
+                        this.prevGamepadY = padButtonPressed(gamepad, LibGamepadButton.Y);
                         this.gamepadRunHeld = false;
                     } else if (gamepad) {
-                        const yPressed = padButtonPressed(gamepad, 3);
+                        const yPressed = padButtonPressed(gamepad, LibGamepadButton.Y);
                         if (yPressed && !this.prevGamepadY) {
                             this.rotationLocked = true;
                             this.drawRotationGrid();
@@ -240,9 +243,9 @@ export class DungeonPlayer {
                         }
                         this.prevGamepadY = yPressed;
 
-                        this.gamepadRunHeld = padButtonPressed(gamepad, 1);
+                        this.gamepadRunHeld = padButtonPressed(gamepad, LibGamepadButton.B);
 
-                        const aPressed = padButtonPressed(gamepad, 0);
+                        const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
                         gamepadAttack = aPressed && !this.prevGamepadA;
                         this.prevGamepadA = aPressed;
                     } else {
@@ -343,8 +346,8 @@ export class DungeonPlayer {
 
         const moveDistance = currentSpeed * dt;
 
-        const targetWorldX = (this.targetGridPosition.x + 0.5) * this.TILE_SIZE;
-        const targetWorldY = (this.targetGridPosition.y + 0.5) * this.TILE_SIZE;
+        const targetWorldX = tileToWorld(this.targetGridPosition.x);
+        const targetWorldY = tileToWorld(this.targetGridPosition.y);
 
         const dx = targetWorldX - this.sprite.x;
         const dy = targetWorldY - this.sprite.y;
@@ -403,8 +406,8 @@ export class DungeonPlayer {
             targetPosition: { x, y },
         });
 
-        const worldX = (x + 0.5) * this.TILE_SIZE;
-        const worldY = (y + 0.5) * this.TILE_SIZE;
+        const worldX = tileToWorld(x);
+        const worldY = tileToWorld(y);
         if (!this.sprite?.scene) {
             return; // torn down mid-warp — grid state is already correct
         }
@@ -524,8 +527,8 @@ export class DungeonPlayer {
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
         this.animationDriver = driver;
-        const worldX = old?.x ?? (this.currentGridPosition.x + 0.5) * this.TILE_SIZE;
-        const worldY = old?.y ?? (this.currentGridPosition.y + 0.5) * this.TILE_SIZE;
+        const worldX = old?.x ?? tileToWorld(this.currentGridPosition.x);
+        const worldY = old?.y ?? tileToWorld(this.currentGridPosition.y);
         const { sprite, shadow } = driver.initSprites(worldX, worldY);
         this.sprite = sprite;
         this.shadow = shadow;
@@ -539,8 +542,8 @@ export class DungeonPlayer {
     }
 
     private setupSprites(_startX?: number, _startY?: number) {
-        const worldX = (this.currentGridPosition.x + 0.5) * this.TILE_SIZE;
-        const worldY = (this.currentGridPosition.y + 0.5) * this.TILE_SIZE;
+        const worldX = tileToWorld(this.currentGridPosition.x);
+        const worldY = tileToWorld(this.currentGridPosition.y);
 
         if (this.animationDriver) {
             const { sprite, shadow } = this.animationDriver.initSprites(worldX, worldY);
@@ -625,18 +628,9 @@ export class DungeonPlayer {
         }
         this.rotationHighlight.clear();
 
-        const dirOffsets: Record<string, { x: number; y: number }> = {
-            up: { x: 0, y: -1 },
-            'up-right': { x: 1, y: -1 },
-            right: { x: 1, y: 0 },
-            'down-right': { x: 1, y: 1 },
-            down: { x: 0, y: 1 },
-            'down-left': { x: -1, y: 1 },
-            left: { x: -1, y: 0 },
-            'up-left': { x: -1, y: -1 },
-        };
-
-        const offset = dirOffsets[this.currentDirection];
+        const offset = (DIRECTION_OFFSETS as Record<string, { x: number; y: number }>)[
+            this.currentDirection
+        ];
         if (!offset) return;
 
         const tileX = this.currentGridPosition.x + offset.x;
@@ -668,11 +662,10 @@ export class DungeonPlayer {
 
         const px = this.currentGridPosition.x;
         const py = this.currentGridPosition.y;
-        const sorted = [...enemies].sort((a, b) => {
-            const da = Math.abs(a.x - px) + Math.abs(a.y - py);
-            const db = Math.abs(b.x - px) + Math.abs(b.y - py);
-            return da - db || a.y - b.y || a.x - b.x;
-        });
+        const origin = this.currentGridPosition;
+        const sorted = [...enemies].sort(
+            (a, b) => manhattan(a, origin) - manhattan(b, origin) || a.y - b.y || a.x - b.x,
+        );
         const target = sorted[this.targetCycleIndex % sorted.length];
         this.targetCycleIndex++;
 
@@ -1208,8 +1201,8 @@ export class DungeonPlayer {
      * for keeping `turnLocked` set and picking a clear path.
      */
     public async cinematicWalkTo(targetX: number, targetY: number, speedPxPerSec = 96): Promise<void> {
-        const worldX = (targetX + 0.5) * this.TILE_SIZE;
-        const worldY = (targetY + 0.5) * this.TILE_SIZE;
+        const worldX = tileToWorld(targetX);
+        const worldY = tileToWorld(targetY);
         const dx = Math.sign(targetX - this.currentGridPosition.x);
         const dy = Math.sign(targetY - this.currentGridPosition.y);
         if (dx !== 0 || dy !== 0) this.updateDirection(dx, dy);

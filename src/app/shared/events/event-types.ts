@@ -21,6 +21,8 @@ export const AppEvents = {
     FLOOR_ADVANCED: 'floor-advanced',
     BELLY_EMPTY: 'belly-empty',
     RETURN_TO_HUB: 'return-to-hub',
+    /** Reopen the frozen-run review (bulletin board Expeditions tab). */
+    OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
     SUSPEND_RUN: 'suspend-run',
     LEADER_CHANGED: 'leader-changed',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
@@ -104,6 +106,7 @@ export interface EventMap {
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     [AppEvents.BELLY_EMPTY]: Record<string, never>;
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
+    [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */
     [AppEvents.SUSPEND_RUN]: Record<string, never>;
 }

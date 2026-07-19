@@ -1,4 +1,6 @@
 import type { DungeonEntity, GridPosition } from './entity-types';
+import { chebyshev } from '../grid-util';
+import { isEnemy } from './entity-queries';
 
 function posKey(pos: GridPosition): string {
     return `${pos.x},${pos.y}`;
@@ -49,7 +51,7 @@ export class EntityGrid {
     getAllEnemies(): DungeonEntity[] {
         const enemies: DungeonEntity[] = [];
         for (const entity of this.entities.values()) {
-            if (!entity.isPlayer && !entity.isAlly) {
+            if (isEnemy(entity)) {
                 enemies.push(entity);
             }
         }
@@ -69,9 +71,7 @@ export class EntityGrid {
     getEntitiesInRange(center: GridPosition, range: number): DungeonEntity[] {
         const result: DungeonEntity[] = [];
         for (const entity of this.entities.values()) {
-            const dx = Math.abs(entity.position.x - center.x);
-            const dy = Math.abs(entity.position.y - center.y);
-            if (dx <= range && dy <= range) {
+            if (chebyshev(entity.position, center) <= range) {
                 result.push(entity);
             }
         }

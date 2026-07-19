@@ -13,6 +13,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
 /** Screen positions for the four move slots (up / right / down / left). */
 type WheelDir = 'up' | 'right' | 'down' | 'left';
@@ -83,7 +84,7 @@ const PAD = {
                 position: relative;
                 width: 260px;
                 height: 260px;
-                font-family: 'Pokemon-MD', sans-serif;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
                 transition: opacity 120ms ease;
@@ -95,7 +96,7 @@ const PAD = {
                 position: absolute;
                 min-width: 96px;
                 padding: 6px 8px;
-                background: rgba(0, 0, 0, 0.82);
+                background: var(--hud-panel-bg);
                 border: 2px solid #80d8ff;
                 border-radius: 6px;
                 color: white;
@@ -127,7 +128,7 @@ const PAD = {
             }
             .key {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
             .move {
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -303,7 +304,7 @@ export class DungeonMoveWheelComponent {
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
         try {
-            this.sceneService.getCurrentScene()?.sound?.play(type, { volume: 0.33 });
+            this.sceneService.getCurrentScene()?.sound?.play(type, { volume: UI_SFX_VOLUME.menuNav });
         } catch {
             /* sound not loaded */
         }

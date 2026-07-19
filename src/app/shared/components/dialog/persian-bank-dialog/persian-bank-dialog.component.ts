@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -12,8 +13,9 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
     selector: 'app-persian-bank-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Persian Bank">
+        <app-pmd-dialog-frame role="dialog" aria-label="Persian Bank">
             <h2 class="title">Persian Bank</h2>
             <p class="balances">
                 <span class="balance" role="status">👜 Carried: {{ money() }} Poké</span>
@@ -36,28 +38,28 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             <div class="actions">
                 <button
                     type="button"
-                    class="action"
+                    class="pmd-button action"
                     [disabled]="amount() < 1 || money() < amount()"
                     (click)="deposit(amount())">
                     Deposit
                 </button>
                 <button
                     type="button"
-                    class="action"
+                    class="pmd-button action"
                     [disabled]="amount() < 1 || banked() < amount()"
                     (click)="withdraw(amount())">
                     Withdraw
                 </button>
                 <button
                     type="button"
-                    class="action"
+                    class="pmd-button action"
                     [disabled]="money() === 0"
                     (click)="deposit(money())">
                     Deposit All
                 </button>
                 <button
                     type="button"
-                    class="action"
+                    class="pmd-button action"
                     [disabled]="banked() === 0"
                     (click)="withdraw(banked())">
                     Withdraw All
@@ -67,21 +69,15 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Leave</button>
-        </div>
+            <button type="button" class="pmd-button action close" pmdDialogFooter (click)="dialogRef.close()">
+                Leave
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 420px;
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -97,7 +93,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             }
 
             .balance {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
             .balance.banked {
@@ -139,23 +135,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 4px 12px;
-                cursor: pointer;
-            }
-
-            .action:hover:not(:disabled) {
-                background: rgba(255, 255, 255, 0.25);
-            }
-
-            .action:disabled {
-                opacity: 0.4;
-                cursor: not-allowed;
             }
 
             .close {

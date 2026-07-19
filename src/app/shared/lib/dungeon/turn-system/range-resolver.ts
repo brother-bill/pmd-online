@@ -2,42 +2,10 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { PMDMoveRange, PMDMoveTarget } from '../../pokemon-data';
 import { getPMDMove } from '../../pokemon-data';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
-
-const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    up: { x: 0, y: -1 },
-    'up-right': { x: 1, y: -1 },
-    right: { x: 1, y: 0 },
-    'down-right': { x: 1, y: 1 },
-    down: { x: 0, y: 1 },
-    'down-left': { x: -1, y: 1 },
-    left: { x: -1, y: 0 },
-    'up-left': { x: -1, y: -1 },
-};
-
-const ALL_OFFSETS: readonly GridPosition[] = [
-    { x: 0, y: -1 },
-    { x: 1, y: -1 },
-    { x: 1, y: 0 },
-    { x: 1, y: 1 },
-    { x: 0, y: 1 },
-    { x: -1, y: 1 },
-    { x: -1, y: 0 },
-    { x: -1, y: -1 },
-];
+import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER } from '../grid-util';
+import { isEnemy } from './entity-queries';
 
 const ROOM_FLOOD_CAP = 100;
-
-/** Direction rotation order for front-1-wide and front-area calculations */
-const DIR_ORDER: Direction8[] = [
-    'up',
-    'up-right',
-    'right',
-    'down-right',
-    'down',
-    'down-left',
-    'left',
-    'up-left',
-];
 
 /**
  * Resolves PMDMoveRange to target tiles and finds entities in range.
@@ -310,8 +278,8 @@ export class RangeResolver {
         if (moveTarget === 'self') return false; // self-target doesn't hit others
         if (moveTarget === 'all') return true;
 
-        const attackerIsHostile = !attacker.isPlayer && !attacker.isAlly;
-        const targetIsHostile = !target.isPlayer && !target.isAlly;
+        const attackerIsHostile = isEnemy(attacker);
+        const targetIsHostile = isEnemy(target);
 
         if (moveTarget === 'enemy') {
             // "enemy" means the target is on the opposing side

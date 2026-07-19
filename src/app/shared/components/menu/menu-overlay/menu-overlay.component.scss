@@ -60,7 +60,7 @@
     transform: translateX(-50%);
     padding: 16px;
     pointer-events: auto;
-    font-family: 'Pokemon-MD', sans-serif;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     font-size: calc(24px * var(--ui-font-scale, 1));
     color: #ffffff;
     background: rgba(36, 36, 36, 0.9);

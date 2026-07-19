@@ -1,4 +1,6 @@
 import type { Scene } from 'phaser';
+import { tileToWorld } from '../../../config/dungeon.config';
+import { deltaToDir } from '../grid-util';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { EnemyAI } from './enemy-ai';
@@ -63,8 +65,8 @@ export class EnemyEntity implements DungeonEntity {
         this.stats = stats;
         this.moves = moves;
 
-        const worldX = (position.x + 0.5) * TILE_SIZE;
-        const worldY = (position.y + 0.5) * TILE_SIZE;
+        const worldX = tileToWorld(position.x);
+        const worldY = tileToWorld(position.y);
         const sprites = this.animationDriver.initSprites(worldX, worldY);
         this.sprite = sprites.sprite;
         this.shadow = sprites.shadow;
@@ -98,8 +100,8 @@ export class EnemyEntity implements DungeonEntity {
     warpTo(pos: GridPosition, direction?: Direction8): void {
         this.position = { x: pos.x, y: pos.y };
         if (direction) this.direction = direction;
-        const worldX = (pos.x + 0.5) * TILE_SIZE;
-        const worldY = (pos.y + 0.5) * TILE_SIZE;
+        const worldX = tileToWorld(pos.x);
+        const worldY = tileToWorld(pos.y);
         this.scene.tweens.killTweensOf(this.sprite);
         this.scene.tweens.killTweensOf(this.shadow);
         this.sprite.setPosition(worldX, worldY);
@@ -112,8 +114,8 @@ export class EnemyEntity implements DungeonEntity {
 
         this.direction = action.direction;
 
-        const targetWorldX = (action.targetPosition.x + 0.5) * TILE_SIZE;
-        const targetWorldY = (action.targetPosition.y + 0.5) * TILE_SIZE;
+        const targetWorldX = tileToWorld(action.targetPosition.x);
+        const targetWorldY = tileToWorld(action.targetPosition.y);
 
         const isVisible = this.isCameraVisible(targetWorldX, targetWorldY);
 
@@ -206,27 +208,12 @@ export class EnemyEntity implements DungeonEntity {
      */
     async cinematicWalkTo(target: GridPosition, speedPxPerSec = 96): Promise<void> {
         if (!this.sprite?.scene) return;
-        const worldX = (target.x + 0.5) * TILE_SIZE;
-        const worldY = (target.y + 0.5) * TILE_SIZE;
+        const worldX = tileToWorld(target.x);
+        const worldY = tileToWorld(target.y);
         const dx = Math.sign(target.x - this.position.x);
         const dy = Math.sign(target.y - this.position.y);
         if (dx !== 0 || dy !== 0) {
-            this.direction =
-                dy < 0
-                    ? dx < 0
-                        ? 'up-left'
-                        : dx > 0
-                          ? 'up-right'
-                          : 'up'
-                    : dy > 0
-                      ? dx < 0
-                          ? 'down-left'
-                          : dx > 0
-                            ? 'down-right'
-                            : 'down'
-                      : dx < 0
-                        ? 'left'
-                        : 'right';
+            this.direction = deltaToDir(dx, dy);
         }
         this.animationDriver.playWalk(this.direction);
         const dist = Math.hypot(worldX - this.sprite.x, worldY - this.sprite.y);

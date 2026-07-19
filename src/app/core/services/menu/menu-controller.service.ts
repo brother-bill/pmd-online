@@ -3,6 +3,7 @@ import type { Observable } from 'rxjs';
 import { BehaviorSubject } from 'rxjs';
 import type { MenuOption } from '../../../shared/components/menu/menu-option.model';
 import { SceneService } from '../scene/scene.service';
+import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
 /**
  * Holds the menu stack + current-index state for pmd-online's overlay menus.
@@ -76,6 +77,6 @@ export class MenuControllerService {
         const current = this.selectedIndexSubject.value;
         const next = (current + direction + options.length) % options.length;
         this.selectedIndexSubject.next(next);
-        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: 0.33 });
+        this.sceneService.getCurrentScene()?.sound.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
 }

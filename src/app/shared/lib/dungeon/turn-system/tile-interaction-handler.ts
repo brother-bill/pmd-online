@@ -1,7 +1,8 @@
 import { EventBus, AppEvents } from '../../../events';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { POKE_MONEY_ITEM_ID } from '../../../config/item-registry';
 import type { DungeonStateManager } from '../dungeon-state';
-import { gameplayRng } from '../rng';
+import { chance } from '../rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import { iqTrapSeer, iqTrapBuster, TRAP_BUSTER_CHANCE } from './iq-skills';
@@ -66,6 +67,15 @@ export class TileInteractionHandler {
         if (tileState.hasItem && !tileState.hasItem.pickedUp) {
             const itemKey = tileState.hasItem.itemKey;
             const count = tileState.hasItem.count ?? 1;
+            // Poké piles bypass the bag entirely: the whole pile lands in
+            // run-locked money (banked on a successful exit, doc 03)
+            if (itemKey === POKE_MONEY_ITEM_ID) {
+                this.dungeonState.pickUpItem(pos.x, pos.y);
+                this.store.earnRunMoney(count);
+                context.addMessage(`Picked up ${count} Poké!`);
+                EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey });
+                return { type: 'item', itemKey };
+            }
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
             if (!this.store.addToInventory(itemKey, count)) {
                 // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
@@ -91,7 +101,7 @@ export class TileInteractionHandler {
             if (trapType) {
                 // Trap Buster IQ: a chance to smash the trap before it fires. The
                 // roll is gated behind the skill so non-holders draw no RNG.
-                if (iqTrapBuster(entity) && gameplayRng() < TRAP_BUSTER_CHANCE) {
+                if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
                     context.addMessage(`${entity.speciesName} smashed the ${trapType} Trap!`);
                     return { type: 'none' };
                 }

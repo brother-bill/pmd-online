@@ -1,4 +1,5 @@
 import type { GameObjects } from 'phaser';
+import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
 import {
@@ -71,6 +72,7 @@ import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
 import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
@@ -129,8 +131,6 @@ import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/mo
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
-import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
@@ -227,6 +227,8 @@ export class DungeonScene extends BaseScene {
     private lastPresenceSync = 0;
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     private bossStandIns: CutsceneActor[] = [];
+    /** Lazy shared stage for cutscene-only sprites (one spawn ritual). */
+    private cutsceneStage?: CutsceneStage;
     /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
     private bossIntroActive = false;
 
@@ -879,9 +881,8 @@ export class DungeonScene extends BaseScene {
         reportedDir: Direction8 | undefined,
         reportedMv?: number,
     ): void {
-        const TILE = DungeonConfig.TILE.TILE_SIZE;
-        const targetX = (tileX + 0.5) * TILE;
-        const targetY = (tileY + 0.5) * TILE;
+        const targetX = tileToWorld(tileX);
+        const targetY = tileToWorld(tileY);
         const dx = targetX - ghost.sprite.x;
         const dy = targetY - ghost.sprite.y;
         const idleDir = reportedDir ?? ghost.direction;
@@ -936,12 +937,11 @@ export class DungeonScene extends BaseScene {
 
     private async spawnGhost(peerId: string, species: string, x: number, y: number): Promise<void> {
         try {
-            const TILE = DungeonConfig.TILE.TILE_SIZE;
             const spriteInfo = getPMDSpriteInfo(species);
             const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species);
             if (!manager || this.ghostSprites.has(peerId)) return;
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites((x + 0.5) * TILE, (y + 0.5) * TILE);
+            const sprites = driver.initSprites(tileToWorld(x), tileToWorld(y));
             driver.ensureAnimations();
             driver.setIdle('down');
             // Translucent so teammates never read as targetable entities
@@ -1367,20 +1367,15 @@ export class DungeonScene extends BaseScene {
         // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
         // seed on a sacrificial Bidoof was a real economy grief
         this.turnEngine.onConfirmAllyRevive = async ally => {
-            const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
-                ConfirmDialogComponent,
+            return this.dialogService.confirm(
                 {
-                    data: {
-                        title: `${ally.speciesName} fainted!`,
-                        body: `Use a Reviver Seed to revive ${ally.speciesName}?`,
-                        confirmLabel: 'Use the seed',
-                        cancelLabel: 'Save it',
-                    },
-                    disableClose: true,
-                    ...STORY_DIALOG_BACKDROP,
+                    title: `${ally.speciesName} fainted!`,
+                    body: `Use a Reviver Seed to revive ${ally.speciesName}?`,
+                    confirmLabel: 'Use the seed',
+                    cancelLabel: 'Save it',
                 },
+                STORY_DIALOG_BACKDROP,
             );
-            return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
         };
 
         // Pit: recruitment off — a recruit would write the REAL roster from
@@ -1388,20 +1383,15 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onWildRecruit = this.run.isPit() ? undefined : async recruit => {
             // The player decides (PMD rule) — declining leaves the wild
             // pokemon where it fell and costs nothing
-            const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
-                ConfirmDialogComponent,
+            const accepted = await this.dialogService.confirm(
                 {
-                    data: {
-                        title: `${recruit.shiny ? '✨ Shiny ' : ''}${recruit.species} wants to join!`,
-                        body: `${recruit.shiny ? 'A SHINY ' : ''}${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
-                        confirmLabel: 'Welcome aboard',
-                        cancelLabel: 'Turn them away',
-                    },
-                    disableClose: true,
-                    ...STORY_DIALOG_BACKDROP,
+                    title: `${recruit.shiny ? '✨ Shiny ' : ''}${recruit.species} wants to join!`,
+                    body: `${recruit.shiny ? 'A SHINY ' : ''}${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
+                    confirmLabel: 'Welcome aboard',
+                    cancelLabel: 'Turn them away',
                 },
+                STORY_DIALOG_BACKDROP,
             );
-            const accepted = ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
             if (!accepted) {
                 this.dungeonTurnStore.addMessage(`You turned ${recruit.species} away...`);
                 return null;
@@ -1823,7 +1813,7 @@ export class DungeonScene extends BaseScene {
         // offsets read as blurry duplicates
         const stacked = this.activeDamageLabels.get(entityId) ?? 0;
         this.activeDamageLabels.set(entityId, stacked + 1);
-        const x = (entity.position.x + 0.5) * tile;
+        const x = tileToWorld(entity.position.x);
         const y = entity.position.y * tile - 2 - stacked * 8;
         // Red when our side is hurt, white for enemies taking hits
         const friendly = entity.isPlayer || entity.isAlly;
@@ -1880,11 +1870,10 @@ export class DungeonScene extends BaseScene {
 
         const texture = ITEM_CONFIGS[data.itemKey]?.texture;
         if (!texture || !this.textures.exists(texture)) return;
-        const tile = DungeonConfig.TILE.TILE_SIZE;
-        const fromX = (data.from.x + 0.5) * tile;
-        const fromY = (data.from.y + 0.5) * tile;
-        const toX = (data.to.x + 0.5) * tile;
-        const toY = (data.to.y + 0.5) * tile;
+        const fromX = tileToWorld(data.from.x);
+        const fromY = tileToWorld(data.from.y);
+        const toX = tileToWorld(data.to.x);
+        const toY = tileToWorld(data.to.y);
 
         const sprite = this.add
             .image(fromX, fromY, texture)
@@ -2711,6 +2700,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonRenderer.renderTiles(lastStep.dungeon_data.list_tiles);
 
         // Rebuild state + objects
+        this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
         this.dungeonState.processGenerationResult(lastStep.dungeon_data.list_tiles);
 
         if (this.itemManager) {
@@ -3221,23 +3211,15 @@ export class DungeonScene extends BaseScene {
         if (!this.auth.isSignedIn()) return false;
 
         const floor = this.dungeonTurnStore.floorNumber();
-        const ref = this.dialogService.open<ConfirmDialogComponent, ConfirmData>(
-            ConfirmDialogComponent,
-            {
-                data: {
-                    title: 'Send an SOS?',
-                    body:
-                        `Your team collapsed on B${floor}F of ${def.displayName}. ` +
-                        'Post a rescue job so another player can save you? ' +
-                        'Abandoning applies the normal collapse penalty.',
-                    confirmLabel: 'Post SOS',
-                    cancelLabel: 'Abandon run',
-                },
-                disableClose: true,
-            },
-        );
-        // DialogService types closed as the component; it emits close(boolean)
-        const wantsRescue = ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+        const wantsRescue = await this.dialogService.confirm({
+            title: 'Send an SOS?',
+            body:
+                `Your team collapsed on B${floor}F of ${def.displayName}. ` +
+                'Post a rescue job so another player can save you? ' +
+                'Abandoning applies the normal collapse penalty.',
+            confirmLabel: 'Post SOS',
+            cancelLabel: 'Abandon run',
+        });
         if (!wantsRescue) return false;
 
         const profile = await this.saveService.getProfile();
@@ -3486,7 +3468,7 @@ export class DungeonScene extends BaseScene {
             if (manager) {
                 const driver = new PMDAnimationDriver(this, manager);
                 const TILE = DungeonConfig.TILE.TILE_SIZE;
-                const sprites = driver.initSprites((pos.x + 0.5) * TILE, (pos.y + 0.5) * TILE);
+                const sprites = driver.initSprites(tileToWorld(pos.x), tileToWorld(pos.y));
                 driver.ensureAnimations();
                 driver.setIdle('down');
                 this.missionClientSprites.set(mission.id, {
@@ -3849,6 +3831,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonLoader.atlasKey(this.currentMapName),
         );
         this.dungeonRenderer.renderTiles(this.bossArena.tiles);
+        this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
         this.dungeonState.processGenerationResult(this.bossArena.tiles);
         this.itemManager?.clear();
         this.objectManager?.clear();
@@ -4154,19 +4137,6 @@ export class DungeonScene extends BaseScene {
     /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
     private graypatch?: GraypatchRoom;
 
-    /** Every EventBus event this scene subscribed to — shutdown removes
-     *  exactly this set, so registration and cleanup can never drift
-     *  again (the drift leaked one ENTITY_DAMAGED listener per dungeon:
-     *  stacking damage numbers, and re-reported MP enemy damage). */
-    private readonly busEvents = new Set<keyof EventMap>();
-
-    /** EventBus.on with automatic shutdown cleanup — ALWAYS use this
-     *  instead of EventBus.on inside the scene. */
-    private onBus<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): void {
-        this.busEvents.add(event);
-        EventBus.on(event, fn);
-    }
-
     /**
      * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
@@ -4202,12 +4172,11 @@ export class DungeonScene extends BaseScene {
                 emotePartner: () => {
                     const ally = this.entityGrid?.getAllAllies()[0];
                     if (!ally) return;
-                    const tile = DungeonConfig.TILE.TILE_SIZE;
                     const director = new CutsceneDirector(this);
                     void director.emote(
                         {
-                            x: ally.position.x * tile + tile / 2,
-                            y: ally.position.y * tile + tile / 2,
+                            x: tileToWorld(ally.position.x),
+                            y: tileToWorld(ally.position.y),
                         },
                         '…',
                         900,
@@ -4321,7 +4290,6 @@ export class DungeonScene extends BaseScene {
             this.entityGrid?.moveEntity(ally, from, { ...ally.position });
         });
 
-        const tile = DungeonConfig.TILE.TILE_SIZE;
         const spawn = this.bossArena?.playerSpawn;
         const standInWalks = peers.map(async (peer, index) => {
             const slot = flanks[allies.length + index];
@@ -4329,8 +4297,8 @@ export class DungeonScene extends BaseScene {
             const actor = await this.spawnCutsceneActor(peer.species, spawn);
             if (!actor) return;
             this.bossStandIns.push(actor);
-            const targetX = (slot.x + 0.5) * tile;
-            const targetY = (slot.y + 0.5) * tile;
+            const targetX = tileToWorld(slot.x);
+            const targetY = tileToWorld(slot.y);
             const dist = Math.hypot(targetX - actor.sprite.x, targetY - actor.sprite.y);
             actor.driver?.playWalk('up');
             await new Promise<void>(resolve => {
@@ -4522,28 +4490,16 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A display-only Pokémon actor (no turn-system entity), facing down. */
+    /** Grid-tile adapter over the one shared spawn ritual (CutsceneStage). */
     private async spawnCutsceneActor(
         species: string,
         pos: GridPosition,
     ): Promise<CutsceneActor | null> {
-        const info = getPMDSpriteInfo(species);
-        const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, species);
-        if (!manager) return null;
-
-        const tile = DungeonConfig.TILE.TILE_SIZE;
-        const driver = new PMDAnimationDriver(this, manager);
-        const { sprite, shadow } = driver.initSprites((pos.x + 0.5) * tile, (pos.y + 0.5) * tile);
-        driver.ensureAnimations();
-        driver.setIdle('down');
-        return {
-            sprite,
-            shadow,
-            driver,
-            destroy: () => {
-                sprite.destroy();
-                shadow.destroy();
-            },
-        };
+        this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        return this.cutsceneStage.spawn(species, {
+            x: tileToWorld(pos.x),
+            y: tileToWorld(pos.y),
+        });
     }
 
     /** The golden treasure chest prop (texture lives on the CDN item set). */
@@ -4561,7 +4517,7 @@ export class DungeonScene extends BaseScene {
 
         const tile = DungeonConfig.TILE.TILE_SIZE;
         const chest = this.add
-            .image((pos.x + 0.5) * tile, (pos.y + 0.5) * tile, key)
+            .image(tileToWorld(pos.x), tileToWorld(pos.y), key)
             .setDisplaySize(tile, tile)
             .setDepth(500);
         return { destroy: () => chest.destroy() };
@@ -4600,6 +4556,8 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.cutsceneStage?.destroyAll();
+        this.cutsceneStage = undefined;
         this.bossIntroDone = false;
         this.bossCarry = null;
         this.setGraypatch(false);
@@ -4611,20 +4569,11 @@ export class DungeonScene extends BaseScene {
         this.player?.destroy();
         // Every listener registered through onBus() — the old
         // hand-maintained list drifted (ENTITY_DAMAGED leaked one
-        // damage-number renderer per dungeon visit, and puppet clients
-        // re-REPORTED enemy damage once per leak)
-        for (const event of this.busEvents) EventBus.removeAllListeners(event);
-        this.busEvents.clear();
         // Free textures for current map (optional)
         if (this.currentMapName) this.dungeonLoader.unload(this, this.currentMapName);
     }
 
     changeScene() {
-        this.scene.transition({
-            target: Scenes.HubWorld,
-            duration: 0,
-            moveAbove: true,
-            remove: false, // "false" will trigger the scene shutdown event
-        });
+        this.transitionToKey(Scenes.HubWorld);
     }
 }

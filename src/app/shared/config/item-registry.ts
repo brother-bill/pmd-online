@@ -140,6 +140,7 @@ const GUMMI_DEFS: ItemDef[] = [
     ),
     def({ id: 'wonder_gummi', name: 'Wonder Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'iq-gain', flat: 15 }, shopWeight: 1, floorLoot: true, stackable: true }),
     def({ id: 'nectar', name: 'Nectar', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'iq-gain', flat: 10 }, shopWeight: 1, floorLoot: true, stackable: true }),
+    def({ id: 'poke_money', name: 'Poké', category: 'throwable', texture: 'Money_Yellow.None', buyPrice: 1, sellPrice: 0, effect: { kind: 'held' }, shopWeight: 0 }),
 ];
 
 // ─── evolution items (doc 16) ───
@@ -331,6 +332,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
  * roll far more often than rare orbs. A uniform pick over 30+ items made
  * apples a ~3% event — whole runs went by without a food drop.
  */
+/**
+ * Poké money pile (doc 06): a floor pickup that credits RUN MONEY directly —
+ * it never enters the bag (tile-interaction special-cases the id), never
+ * shops (shopWeight 0), and never rolls from FLOOR_LOOT_POOL (floorLoot
+ * false — DungeonStateManager seeds piles separately with a DL-scaled
+ * amount stored in the tile's count).
+ */
+export const POKE_MONEY_ITEM_ID = 'poke_money';
+
 export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.floorLoot)
     .flatMap(item => Array<string>(Math.max(1, item.shopWeight)).fill(item.id));

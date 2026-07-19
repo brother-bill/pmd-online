@@ -105,6 +105,49 @@ export const BALANCE = {
      */
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
+
+    // ─── Combat feel (combat-resolver) ───
+    /** Base crit chance before IQ bonuses. */
+    critRate: 0.12,
+    /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
+    projectileSpeedPxPerSec: 220,
+    /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
+    maxImpactDelayMs: 800,
+    /** Burned attackers deal −25% with physical moves (doc 07 §1). */
+    burnPhysicalScalar: 0.75,
+    /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
+    pmdStagesPerMainlineStage: 2,
+    /** PMD basic attack: base + (ATK − DEF), min 1. */
+    basicAttackBase: 5,
+
+    // ─── Status odds (status-engine) ───
+    /** Chance a sleeping entity wakes when hit. */
+    wakeOnHitChance: 0.5,
+    /** Chance paralysis skips the turn. */
+    paralysisSkipChance: 0.5,
+    /** Chance confusion redirects the chosen action. */
+    confusionRedirectChance: 0.5,
+
+    // ─── Items (item-use-handler) ───
+    /** Default throw distance in tiles when the item doesn't specify one. */
+    throwRange: 10,
+    /** Chance grimy food poisons/sleeps the eater (Survivalist IQ halves it). */
+    grimyStatusChance: 0.3,
+
+    // ─── Spawns & enemy AI ───
+    maxEnemiesPerFloor: 4,
+    /** Sight range in corridors (2 tiles in original PMD). */
+    corridorSight: 2,
+    /** Sight range in rooms (large — simulates "whole room" visibility). */
+    roomSight: 8,
+    /** Turns of memory before losing track of target. */
+    aiMemoryTurns: 4,
+    /** Minimum adjacent walkable tiles to consider a position "in a room". */
+    roomNeighborThreshold: 4,
+
+    // ─── IQ skills ───
+    /** Practice Swinger boost duration (turns). */
+    practiceSwingerTurns: 2,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

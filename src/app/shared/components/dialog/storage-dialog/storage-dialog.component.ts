@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
@@ -15,10 +16,11 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
     selector: 'app-storage-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Kangaskhan Storage">
-            <h2 class="title">Kangaskhan Storage</h2>
-            <div class="tabs" role="tablist">
+        <app-pmd-dialog-frame role="dialog" aria-label="Kangaskhan Storage">
+            <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
+            <div class="tabs" role="tablist" pmdDialogHeader>
                 <button
                     type="button"
                     role="tab"
@@ -66,7 +68,7 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                     <span class="detail">×{{ row.qty }}</span>
                     <button
                         type="button"
-                        class="action"
+                        class="pmd-button action"
                         [attr.aria-label]="'Deposit one ' + row.name"
                         (click)="deposit(row.itemId)">
                         Deposit
@@ -84,7 +86,7 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                     <span class="detail">×{{ row.qty }}</span>
                     <button
                         type="button"
-                        class="action"
+                        class="pmd-button action"
                         [attr.aria-label]="'Withdraw one ' + row.name"
                         (click)="withdraw(row.itemId)">
                         Withdraw
@@ -97,23 +99,17 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             } }
-            <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
-        </div>
+            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
+                Close
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 440px;
                 /* Fixed (not max-) height: pokemon/items tabs hold one frame size */
                 height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -146,21 +142,14 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
-                min-height: 0;
             }
 
-            /* Bag stays a compact strip (~4 rows); the vault gets the rest
-               of the panel — but never squeezes the bag below two rows
-               (a full vault used to crush an empty bag to a sliver). */
+            /* Bag stays a compact strip (~4 rows) with its own scroll; the
+               vault flows in the frame's body scroll below it. */
             .rows.bag {
-                flex: 0 1 auto;
                 max-height: 128px;
                 min-height: 64px;
-            }
-
-            .rows.vault {
-                flex: 1 1 auto;
+                overflow-y: auto;
             }
 
             .usage {
@@ -183,14 +172,8 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             .action {
                 grid-area: slot;
                 align-self: center;
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 10px;
-                cursor: pointer;
             }
 
             .row {
@@ -226,7 +209,7 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             .ability {
                 grid-area: ability;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 opacity: 0.85;
             }
 
@@ -238,19 +221,13 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             }
 
             .badge {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
-            .action.close {
+            .close {
                 margin-top: 10px;
                 align-self: flex-end;
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 padding: 4px 14px;
-                cursor: pointer;
             }
         `,
     ],

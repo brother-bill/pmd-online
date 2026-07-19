@@ -65,9 +65,13 @@ export class UiOverlayAssetLoaderService {
         this._borderState$.next({ status: 'loading', style: null });
         const img = new Image();
         img.onload = () => {
+            const style = `url('${url}') 8`;
+            // Root var: every dialog panel wears the same retro border as
+            // the main-menu boxes (styles.scss border-image rules)
+            document.documentElement.style.setProperty('--pmd-menu-border', style);
             this._borderState$.next({
                 status: 'loaded',
-                style: `url('${url}') 8`,
+                style,
             });
         };
         img.onerror = error => {

@@ -8,6 +8,7 @@ import {
 import type { AfterViewInit, ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 
@@ -20,8 +21,10 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Account and cloud saves">
+        <app-pmd-dialog-frame role="dialog" aria-label="Account and cloud saves">
+            <div class="panel">
             <h2 class="title">Account</h2>
 
             @if (!auth.signInAvailable) {
@@ -40,15 +43,15 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
                 device's save. Which one do you want to keep?
             </p>
             <div class="actions">
-                <button type="button" class="action primary" (click)="restoreCloud(blob)">
+                <button type="button" class="pmd-button action primary" (click)="restoreCloud(blob)">
                     Use cloud save ({{ blob.profile.teamName }})
                 </button>
-                <button type="button" class="action" (click)="keepLocal()">
+                <button type="button" class="pmd-button action" (click)="keepLocal()">
                     Keep this device's save
                 </button>
             </div>
             } @else {
-            <button type="button" class="action" (click)="signOut()">Sign out</button>
+            <button type="button" class="pmd-button action" (click)="signOut()">Sign out</button>
             } } @else {
             <p class="body">
                 Sign in to back up your rescue team and enable rescues between players.
@@ -61,19 +64,23 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Close</button>
-        </div>
+            </div>
+            <button
+                pmdDialogFooter
+                type="button"
+                class="pmd-button action close"
+                (click)="dialogRef.close()">
+                Close
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 400px;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
+            }
+
+            .panel {
                 display: flex;
                 flex-direction: column;
                 gap: 10px;
@@ -109,26 +116,17 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 padding: 8px 14px;
-                cursor: pointer;
-            }
-
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
             }
 
             .action.primary {
-                border-color: #ffd54f;
-                color: #ffd54f;
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
             }
 
             .action.close {
                 align-self: flex-end;
+                margin-top: 10px;
             }
 
             .notice {

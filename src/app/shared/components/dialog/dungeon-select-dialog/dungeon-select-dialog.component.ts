@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import {
     DUNGEON_REGISTRY,
@@ -34,8 +35,12 @@ interface DungeonRow {
     selector: 'app-dungeon-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="select-panel" role="dialog" aria-label="Choose a dungeon">
+        <!-- Both branches live inside @if/@else, so the confirm-actions row
+             cannot reach the footer slot (projection only sees top-level
+             nodes) — it stays in the body flow, as before. -->
+        <app-pmd-dialog-frame role="dialog" aria-label="Choose a dungeon">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
             @if (pitUnlocked()) {
@@ -121,11 +126,15 @@ interface DungeonRow {
             <h3 class="section">Bag</h3>
             <p class="confirm-meta">{{ bagSummary() }}</p>
             <div class="confirm-actions">
-                <button type="button" class="action" (click)="confirming.set(null)">Back</button>
-                <button type="button" class="action enter" (click)="enter()">Enter!</button>
+                <button type="button" class="pmd-button action" (click)="confirming.set(null)">
+                    Back
+                </button>
+                <button type="button" class="pmd-button action enter" (click)="enter()">
+                    Enter!
+                </button>
             </div>
             }
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
@@ -133,17 +142,9 @@ interface DungeonRow {
                 display: block;
             }
 
-            .select-panel {
+            app-pmd-dialog-frame {
                 width: 440px;
                 max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 12px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -156,6 +157,12 @@ interface DungeonRow {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+                /* Title/banner live in the same @if branch (projection
+                   can't lift them to the header slot), so the LIST owns
+                   the scroll and they stay pinned — the frame body is a
+                   flex column to allow exactly this */
+                flex: 1;
+                min-height: 0;
                 overflow-y: auto;
             }
 
@@ -220,7 +227,7 @@ interface DungeonRow {
             }
 
             .cleared {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
             }
 
             .missions {
@@ -245,7 +252,6 @@ interface DungeonRow {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
             }
 
             .row.note {
@@ -279,13 +285,7 @@ interface DungeonRow {
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 padding: 4px 14px;
-                cursor: pointer;
             }
 
             .action.enter {

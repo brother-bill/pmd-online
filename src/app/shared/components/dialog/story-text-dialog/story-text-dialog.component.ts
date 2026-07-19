@@ -9,7 +9,9 @@ import {
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
 export interface StorySpeaker {
@@ -75,6 +77,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     selector: 'app-story-text-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
         <!--
             Keyboard advance lives ONLY on the document HostListener below.
@@ -82,7 +85,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             box is focused), force-completing every line the moment it
             starts typing — keyboard users never saw the crawl.
         -->
-        <div
+        <app-pmd-dialog-frame
             class="story-box"
             role="dialog"
             aria-live="polite"
@@ -125,7 +128,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             } @else if (typingDone()) {
                 <span class="advance-hint" aria-hidden="true">▼</span>
             }
-        </div>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
@@ -142,16 +145,12 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 /* 32px breathing room per side — full-bleed boxes read as
                    touching the screen edges on phones */
                 max-width: calc((100dvw - 64px) * var(--ui-dialog-zoom-inv, 0.3333));
-                background: rgba(16, 24, 48, 0.95);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
+                /* Slightly more see-through than the frame default: the
+                   scene stays readable behind scripted dialogue */
+                --pmd-dialog-frame-bg: rgba(16, 24, 48, 0.95);
                 padding: 16px 20px 20px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 cursor: pointer;
-                position: relative;
-                image-rendering: pixelated;
             }
 
             .portrait-frame {
@@ -189,7 +188,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             }
 
             .item-text {
-                color: #ffd76a;
+                color: var(--pmd-gold);
                 text-shadow: 0 0 6px rgba(255, 200, 60, 0.55);
             }
 
@@ -225,17 +224,17 @@ const EMOTION_ALIASES: Record<string, string[]> = {
             }
 
             .choice-option.focused {
-                color: #ffd76a;
+                color: var(--pmd-gold);
             }
 
             .choice-option:focus-visible {
-                outline: 2px solid #ffd76a;
+                outline: 2px solid var(--pmd-gold);
                 outline-offset: 1px;
             }
 
             .choice-cursor {
                 width: 1em;
-                color: #ffd76a;
+                color: var(--pmd-gold);
             }
 
             @keyframes bob {
@@ -339,7 +338,7 @@ export class StoryTextDialogComponent {
         const count = this.currentChoice()!.options.length;
         const delta = (event as KeyboardEvent).key === 'ArrowUp' ? -1 : 1;
         this.focusedOption.set((this.focusedOption() + delta + count) % count);
-        this.soundFx.play('textSpeak', { volume: 0.17 });
+        this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
     }
 
     protected advance(): void {
@@ -361,7 +360,7 @@ export class StoryTextDialogComponent {
         const option = choice.options[optionIndex];
         if (!option || this.picks[choice.id] !== undefined) return;
         this.picks[choice.id] = option.key;
-        this.soundFx.play('textSpeak', { volume: 0.25 });
+        this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textConfirm });
         this.advanceLine();
     }
 
@@ -404,7 +403,7 @@ export class StoryTextDialogComponent {
             // when a late tick reveals several characters.
             const char = flat[owed - 1];
             if (char !== ' ' && char !== ',' && char !== '!' && char !== '?') {
-                this.soundFx.play('textSpeak', { volume: 0.17 });
+                this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
             }
             if (owed >= flat.length) this.stopTyping();
         }, StoryTextDialogComponent.CHAR_MS);

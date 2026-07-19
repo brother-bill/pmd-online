@@ -1,7 +1,9 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
-import { gameplayRng } from '../rng';
+import { chance, gameplayRng, randInt } from '../rng';
+import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
+import { areHostile } from './entity-queries';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
@@ -26,25 +28,6 @@ import {
  * - Action priority: ranged attack → melee attack → pursue → track memory → wander
  */
 
-/** Sight range in corridors (2 tiles in original PMD) */
-const CORRIDOR_SIGHT = 2;
-/** Sight range in rooms (large — simulates "whole room" visibility) */
-const ROOM_SIGHT = 8;
-/** Turns of memory before losing track of target */
-const MEMORY_TURNS = 4;
-/** Minimum adjacent walkable tiles to consider a position "in a room" */
-const ROOM_NEIGHBOR_THRESHOLD = 4;
-
-const DIRECTION_OFFSETS: Record<Direction8, GridPosition> = {
-    up: { x: 0, y: -1 },
-    'up-right': { x: 1, y: -1 },
-    right: { x: 1, y: 0 },
-    'down-right': { x: 1, y: 1 },
-    down: { x: 0, y: 1 },
-    'down-left': { x: -1, y: 1 },
-    left: { x: -1, y: 0 },
-    'up-left': { x: -1, y: -1 },
-};
 
 const ALL_DIRS: Direction8[] = [
     'down',
@@ -84,13 +67,6 @@ function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Dire
     return result;
 }
 
-/** Opposing sides: enemies target the player's team; allies target enemies. */
-function isHostileTo(self: DungeonEntity, other: DungeonEntity): boolean {
-    const selfIsEnemy = !self.isPlayer && !self.isAlly;
-    const otherIsEnemy = !other.isPlayer && !other.isAlly;
-    return selfIsEnemy !== otherIsEnemy;
-}
-
 export class EnemyAI {
     /**
      * Main decision entry point. Called once per enemy OR ally per turn —
@@ -119,7 +95,7 @@ export class EnemyAI {
             ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
             : isWalkable;
         const inRoom = this.isInRoom(entity.position, isWalkable);
-        const sightRange = inRoom ? ROOM_SIGHT : CORRIDOR_SIGHT;
+        const sightRange = inRoom ? BALANCE.roomSight : BALANCE.corridorSight;
 
         // Try to detect the nearest hostile target
         let player = this.findTarget(entity, context, isWalkable, sightRange);
@@ -145,7 +121,7 @@ export class EnemyAI {
             // Update memory — we can see the player right now
             this.updateMemory(entity, player.position, true);
 
-            const dist = this.chebyshevDist(entity.position, player.position);
+            const dist = chebyshev(entity.position, player.position);
 
             // Party tactic 'fall back' (ground menu): allies retreat from
             // visible foes instead of engaging — but a CORNERED ally (no
@@ -177,7 +153,7 @@ export class EnemyAI {
                         entity.isBoss &&
                         dist > 1 &&
                         this.hasUnreachableMove(entity, player, context) &&
-                        gameplayRng() < BALANCE.bossApproachChance
+                        chance(BALANCE.bossApproachChance)
                     ) {
                         return this.pursueTarget(entity, player.position, context, moveWalkable);
                     }
@@ -266,7 +242,7 @@ export class EnemyAI {
         b: GridPosition,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (this.chebyshevDist(a, b) > 1) return false;
+        if (chebyshev(a, b) > 1) return false;
         if (a.x === b.x || a.y === b.y) return true;
         return isWalkable({ x: a.x, y: b.y }) && isWalkable({ x: b.x, y: a.y });
     }
@@ -285,7 +261,7 @@ export class EnemyAI {
                 count++;
             }
         }
-        return count >= ROOM_NEIGHBOR_THRESHOLD;
+        return count >= BALANCE.roomNeighborThreshold;
     }
 
     // ─── Target Memory ───
@@ -301,7 +277,7 @@ export class EnemyAI {
             e.turnsSinceLastSeen = 0;
         } else {
             e.turnsSinceLastSeen = (e.turnsSinceLastSeen ?? 0) + 1;
-            if (e.turnsSinceLastSeen > MEMORY_TURNS) {
+            if (e.turnsSinceLastSeen > BALANCE.aiMemoryTurns) {
                 e.lastKnownPlayerPos = undefined;
             }
         }
@@ -313,7 +289,7 @@ export class EnemyAI {
 
     private static clearMemory(entity: DungeonEntity): void {
         (entity as any).lastKnownPlayerPos = undefined;
-        (entity as any).turnsSinceLastSeen = MEMORY_TURNS + 1;
+        (entity as any).turnsSinceLastSeen = BALANCE.aiMemoryTurns + 1;
     }
 
     /**
@@ -365,7 +341,7 @@ export class EnemyAI {
                 if (
                     !target ||
                     target.stats.hp <= 0 ||
-                    !isHostileTo(entity, target) ||
+                    !areHostile(entity, target) ||
                     !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
                 ) {
                     continue;
@@ -397,7 +373,7 @@ export class EnemyAI {
         player: DungeonEntity,
         context: TurnEngineContext,
     ): EntityAction | null {
-        if (this.isAdjacent(entity.position, player.position)) return null;
+        if (isAdjacent(entity.position, player.position)) return null;
 
         const dx = player.position.x - entity.position.x;
         const dy = player.position.y - entity.position.y;
@@ -706,7 +682,7 @@ export class EnemyAI {
             candidates.push({ x: from.x - 1, y: from.y + dy }, { x: from.x + 1, y: from.y + dy });
         }
 
-        const currentDist = this.chebyshevDist(from, target);
+        const currentDist = chebyshev(from, target);
 
         for (const pos of candidates) {
             // The real entity, not a probe stub: canMoveTo reads stats for
@@ -715,7 +691,7 @@ export class EnemyAI {
             // — a no-op for normal pathing since canMoveTo already implies it.
             if (!context.canMoveTo(entity, pos) || !isWalkable(pos)) continue;
             // Only accept if it moves closer
-            if (this.chebyshevDist(pos, target) < currentDist) {
+            if (chebyshev(pos, target) < currentDist) {
                 return pos;
             }
         }
@@ -775,7 +751,7 @@ export class EnemyAI {
 
         // Shuffle for variety
         for (let i = candidates.length - 1; i > 0; i--) {
-            const j = Math.floor(gameplayRng() * (i + 1));
+            const j = randInt(i + 1);
             [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
         }
 
@@ -803,7 +779,7 @@ export class EnemyAI {
     private static randomWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
         const adjacent = getAdjacentPositions(entity.position);
         for (let i = adjacent.length - 1; i > 0; i--) {
-            const j = Math.floor(gameplayRng() * (i + 1));
+            const j = randInt(i + 1);
             [adjacent[i], adjacent[j]] = [adjacent[j], adjacent[i]];
         }
 
@@ -818,11 +794,4 @@ export class EnemyAI {
 
     // ─── Helpers ───
 
-    private static isAdjacent(a: GridPosition, b: GridPosition): boolean {
-        return this.chebyshevDist(a, b) === 1;
-    }
-
-    private static chebyshevDist(a: GridPosition, b: GridPosition): number {
-        return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-    }
 }

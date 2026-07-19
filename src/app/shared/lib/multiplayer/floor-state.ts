@@ -1,4 +1,5 @@
 import type { FloorEvent, GridPos } from './protocol';
+import { chebyshev } from '../dungeon/grid-util';
 
 /**
  * Shared floor state — the part of the simulation every peer must agree on.
@@ -140,7 +141,7 @@ export function peersInDanger(state: FloorSimState): Set<string> {
     for (const peer of Object.values(state.peers)) {
         const near = enemies.some(
             e =>
-                Math.max(Math.abs(e.pos.x - peer.pos.x), Math.abs(e.pos.y - peer.pos.y)) <=
+                chebyshev(e.pos, peer.pos) <=
                 DANGER_RANGE_TILES,
         );
         if (near) inDanger.add(peer.peerId);

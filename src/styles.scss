@@ -32,6 +32,17 @@
     --color-background: #000033;
     --color-surface: #000000;
     --color-on-surface: #00ff00;
+
+    // Pokémon gold accents — the ONLY source for the gold highlight family.
+    // Components must use these vars, never the literals.
+    --pmd-gold: #ffd76a;
+    --pmd-gold-bright: #ffd54f;
+
+    // HUD panel chrome shared by the dungeon/hub overlays (status panel,
+    // ground menu, sidebars, logs) — one dark translucent panel language.
+    --hud-panel-bg: rgba(0, 0, 0, 0.8);
+    --hud-panel-border: 2px solid rgba(255, 255, 255, 0.28);
+    --hud-text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
 }
 
 // Screen-space game UI. CDK dialogs render in the body-level overlay
@@ -46,14 +57,55 @@
     zoom: var(--ui-dialog-zoom, 3);
 }
 
+// The one dialog/overlay action button. ~15 dialogs used to paste this
+// exact rgba-white block into their component styles; keep the look here
+// and give templates class="pmd-button" (+ --primary for the filled CTA).
+.pmd-button {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+    padding: 6px 16px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--pmd-gold);
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+}
+
+.pmd-button--primary {
+    background: #2d4373;
+    border: 2px solid #f8f8f8;
+    border-radius: 6px;
+
+    &:hover:not(:disabled) {
+        background: #3a5590;
+    }
+}
+
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,
 // not the physical one — the iPhone home bar was covering bottom buttons
 // ("Pick a partner" in landscape). env() is 0 everywhere else, so this is
 // inert on desktop.
 .cdk-global-overlay-wrapper {
     box-sizing: border-box;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    // 16px gutter on every side: full-width panes never sit flush with the
+    // canvas edge, plus the notch/home-bar insets on mobile hardware.
+    padding: calc(16px + env(safe-area-inset-top, 0px))
+        calc(16px + env(safe-area-inset-right, 0px))
+        calc(16px + env(safe-area-inset-bottom, 0px))
+        calc(16px + env(safe-area-inset-left, 0px));
 }
 
 // PMD convention: scripted dialogue boxes sit at the BOTTOM of the screen

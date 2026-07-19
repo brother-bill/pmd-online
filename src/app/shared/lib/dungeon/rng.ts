@@ -48,3 +48,22 @@ export function floorSeedFrom(runSeed: number, floor: number): number {
     h = Math.imul(h ^ (h >>> 13), 16777619);
     return h | 0;
 }
+
+// ─── Roll helpers ───────────────────────────────────────────────────────
+// Each consumes EXACTLY one draw from the stream, so replacing an inline
+// roll with a helper never shifts the deterministic sequence.
+
+/** True with probability p (one draw). */
+export function chance(p: number): boolean {
+    return gameplayRng() < p;
+}
+
+/** Uniform integer in [0, n) (one draw). */
+export function randInt(n: number): number {
+    return Math.floor(gameplayRng() * n);
+}
+
+/** Uniform element of arr (one draw). */
+export function pick<T>(arr: readonly T[]): T {
+    return arr[randInt(arr.length)];
+}

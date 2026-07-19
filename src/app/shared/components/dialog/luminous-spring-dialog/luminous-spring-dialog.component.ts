@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -27,9 +28,10 @@ interface EvolutionRow {
     selector: 'app-luminous-spring-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
     template: `
-        <div class="panel" role="dialog" aria-label="Luminous Spring">
-            <h2 class="title">✨ Luminous Spring</h2>
+        <app-pmd-dialog-frame role="dialog" aria-label="Luminous Spring">
+            <h2 class="title" pmdDialogHeader>✨ Luminous Spring</h2>
             <p class="hint">
                 The spring stirs for Pokémon ready to evolve.
                 @if (ribbons() > 0) { Luminous Ribbons: {{ ribbons() }} }
@@ -44,7 +46,7 @@ interface EvolutionRow {
                         @for (option of row.options; track option.toSpecies) {
                         <button
                             type="button"
-                            class="action"
+                            class="pmd-button action"
                             [attr.aria-label]="
                                 'Evolve ' + row.member.species + ' into ' + option.toSpecies
                             "
@@ -71,22 +73,20 @@ interface EvolutionRow {
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="action close" (click)="dialogRef.close()">Leave</button>
-        </div>
+            <button
+                pmdDialogFooter
+                type="button"
+                class="pmd-button action close"
+                (click)="dialogRef.close()">
+                Leave
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [
         `
-            .panel {
+            app-pmd-dialog-frame {
                 width: 460px;
                 max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                display: flex;
-                flex-direction: column;
-                background: rgba(16, 24, 48, 0.97);
-                border: 3px solid #f8f8f8;
-                border-radius: 8px;
-                padding: 14px;
-                font-family: 'Pokemon-MD', sans-serif;
-                color: white;
             }
 
             .title {
@@ -104,7 +104,6 @@ interface EvolutionRow {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                overflow-y: auto;
             }
 
             .row {
@@ -134,18 +133,8 @@ interface EvolutionRow {
             }
 
             .action {
-                background: rgba(255, 255, 255, 0.12);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 10px;
-                cursor: pointer;
-            }
-
-            .action:hover {
-                background: rgba(255, 255, 255, 0.25);
             }
 
             .types {
@@ -154,7 +143,7 @@ interface EvolutionRow {
             }
 
             .cost {
-                color: #ffd54f;
+                color: var(--pmd-gold-bright);
                 margin-left: 4px;
             }
 
