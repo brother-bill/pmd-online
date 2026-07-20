@@ -61,7 +61,7 @@ import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
-import { floorSeedFrom, gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -73,6 +73,9 @@ import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
@@ -268,7 +271,11 @@ export class DungeonScene extends BaseScene {
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
     /** Accepted missions targeting the active dungeon (doc 05). */
-    private activeMissions: { doc: PmdMissionDoc; mission: Mission }[] = [];
+    /** doc === null ⇒ a teammate's shared mission (we render/spawn it but
+     *  never write its save state — completion is the owner's). */
+    private activeMissions: { doc: PmdMissionDoc | null; mission: Mission }[] = [];
+    /** Shared (non-owned) missions we've seen completed this run. */
+    private sharedMissionsDone = new Set<string>();
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
     private missionClientSprites = new Map<
         string,
@@ -500,6 +507,9 @@ export class DungeonScene extends BaseScene {
                 direction: action.direction ?? this.playerAdapter.direction,
                 moveName: action.moveName ?? 'Tackle',
                 spd,
+                // Resolved VFX geometry: observers replay the same
+                // particles at the same tiles (no ghost dependency)
+                vfx: this.turnEngine?.consumeLastAttackVfx() ?? undefined,
             });
         } else if (action.type === 'throwItem' && action.itemKey) {
             // Peers replay the flight from our tile (visual; damage lands
@@ -517,7 +527,12 @@ export class DungeonScene extends BaseScene {
             const to = { x: action.targetPosition.x, y: action.targetPosition.y };
             this.lastReportedPos = { ...to };
             this.lastMoveCommitAt = Date.now();
-            this.floorSync.reportMove(to, this.roomIndexAt(to), spd);
+            this.floorSync.reportMove(
+                to,
+                this.roomIndexAt(to),
+                spd,
+                this.turnEngine?.consumeLastMoveSwappedPeer() || undefined,
+            );
         }
     }
 
@@ -1153,6 +1168,15 @@ export class DungeonScene extends BaseScene {
                     `Resumed the expedition on B${resume.floor}F.`,
                 );
             } else {
+                // Teammate-resume follow (doc 10 §2): no quicksave of our
+                // own — only the floor number syncs; bag/belly stay ours
+                const joinFloor = this.run.consumeJoinFloor();
+                if (joinFloor && joinFloor > 1) {
+                    this.dungeonTurnStore.jumpToFloor(joinFloor);
+                    this.dungeonTurnStore.addMessage(
+                        `Joined the expedition on B${joinFloor}F.`,
+                    );
+                }
                 // Carry the persisted bag into the run (doc 08 §3/§4). The
                 // items MOVE with the team: with multiple parked runs, a
                 // home copy would duplicate on every exit-merge — so what
@@ -1557,10 +1581,34 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onMoveRejected = at => {
                 this.rollbackPlayerTo({ ...at }, 'A teammate got there first!');
             };
+            // PMD teammate swap: a teammate walked through our tile — the
+            // host repositioned us into their vacated one (free move)
+            this.floorSync.onSwapped = at => {
+                this.rollbackPlayerTo({ ...at }, 'You swapped places with a teammate!');
+            };
             this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
             this.turnEngine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
+            // Thrown supportive items (doc 06 §3.6): the target owner
+            // applies the real effect; everyone else just narrates
+            this.floorSync.onPeerItemApplied = (targetPeerId, byPeerId, itemKey) => {
+                const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+                const by =
+                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? 'A teammate';
+                if (targetPeerId === this.session.selfId) {
+                    void this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
+                        if (applied) {
+                            this.dungeonTurnStore.addMessage(
+                                `${by} hit you with the ${itemName}!`,
+                            );
+                        }
+                    });
+                } else if (byPeerId === this.session.selfId) {
+                    // Our throw connected for real on the owner's side
+                    this.dungeonTurnStore.addMessage(`The ${itemName} took effect!`);
+                }
+            };
             // Enemy lifecycle replication (doc 10 §2): the host announces
             // reinforcements; every peer mirrors ordered kills. (A mid-floor
             // host migration keeps suppression until the next floor build.)
@@ -1640,6 +1688,16 @@ export class DungeonScene extends BaseScene {
                 enemy.stats.hp = Math.max(0, enemy.stats.hp - damage);
                 this.lastEnemyHpSync.set(enemyId, enemy.stats.hp);
                 this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp);
+                // The host sees the teammate's hit as a floating number
+                // too (its own enemyHpSet event is host-authored — the
+                // puppet-side delta emit never runs here)
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: enemyId,
+                    damage,
+                    remainingHp: enemy.stats.hp,
+                    visualDelayMs: 0,
+                    replicated: true,
+                });
             };
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
             this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
@@ -2296,7 +2354,7 @@ export class DungeonScene extends BaseScene {
                     this.activeMissions
                         .filter(
                             ({ doc, mission }) =>
-                                mission.type === 'find-item' && doc.status === 'accepted',
+                                mission.type === 'find-item' && doc?.status === 'accepted',
                         )
                         .map(async ({ mission }) => {
                             const fresh = (await this.saveService.getMissions()).find(
@@ -2309,7 +2367,9 @@ export class DungeonScene extends BaseScene {
                 );
             }
             // Mission credits: whatever this run's carried missions finished
-            const carriedIds = new Set(this.activeMissions.map(({ doc }) => doc.id));
+            const carriedIds = new Set(
+                this.activeMissions.filter(({ doc }) => doc).map(({ doc }) => doc!.id),
+            );
             const missionDocs = await this.saveService.getMissions();
             for (const doc of missionDocs) {
                 if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
@@ -2371,6 +2431,7 @@ export class DungeonScene extends BaseScene {
             if (
                 this.session.isActive() &&
                 !this.floorSync.isHosting() &&
+                !data.replicated &&
                 data.damage > 0 &&
                 (data.entityId.startsWith('enemy-') || data.entityId.startsWith('boss-'))
             ) {
@@ -2396,8 +2457,10 @@ export class DungeonScene extends BaseScene {
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
             this.dungeonTurnStore.addMessage('The outlaw was defeated! Mission complete!');
-            void this.saveService.updateMissionProgress(missionId, { defeated: true });
-            void this.saveService.setMissionStatus(missionId, 'completed');
+            if (this.ownsMission(missionId)) {
+                void this.saveService.updateMissionProgress(missionId, { defeated: true });
+                void this.saveService.setMissionStatus(missionId, 'completed');
+            }
             this.markMissionObjectiveDone(missionId);
         });
 
@@ -2407,13 +2470,19 @@ export class DungeonScene extends BaseScene {
             if (clientSprite?.warpAway) clientSprite.warpAway();
             else clientSprite?.destroy();
             this.missionClientSprites.delete(data.missionId);
-            this.dungeonTurnStore.addMessage('Mission complete! Claim your reward at the bulletin board.');
-            void this.saveService.updateMissionProgress(data.missionId, { reached: true });
-            void this.saveService.setMissionStatus(data.missionId, 'completed');
+            if (this.ownsMission(data.missionId)) {
+                this.dungeonTurnStore.addMessage(
+                    'Mission complete! Claim your reward at the bulletin board.',
+                );
+                void this.saveService.updateMissionProgress(data.missionId, { reached: true });
+                void this.saveService.setMissionStatus(data.missionId, 'completed');
+            } else {
+                this.dungeonTurnStore.addMessage("Teammate's mission objective secured!");
+            }
             this.markMissionObjectiveDone(data.missionId);
             // Player-rescue (doc 05 §4): tell the server the fallen team is saved
             const rescueJobId = rescueJobIdFrom(data.missionId);
-            if (rescueJobId !== null) {
+            if (rescueJobId !== null && this.ownsMission(data.missionId)) {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
                 void this.rescue.complete(rescueJobId);
             }
@@ -2427,17 +2496,27 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        this.onBus(AppEvents.PEER_ITEM_HIT, data => {
+            // Thrown supportive item struck a teammate mirror — route the
+            // real effect to its owner (doc 10 §2 owner authority)
+            if (!this.session.isActive()) return;
+            const peerId = data.peerEntityId.replace(/^peer-/, '');
+            this.floorSync.reportItemHitPeer(peerId, data.itemKey);
+        });
+
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             // MP first-claim arbitration (doc 10 §2): optimistic + rollback
             if (this.session.isActive()) {
                 this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey, data.count);
             }
-            for (const { mission } of this.activeMissions) {
+            for (const { doc, mission } of this.activeMissions) {
                 if (mission.type === 'find-item' && mission.target === data.itemKey) {
                     this.dungeonTurnStore.addMessage(
                         'That looks like the requested item! Bring it out of the dungeon.',
                     );
-                    void this.saveService.updateMissionProgress(mission.id, { found: true });
+                    if (doc) {
+                        void this.saveService.updateMissionProgress(mission.id, { found: true });
+                    }
                 }
             }
         });
@@ -3054,16 +3133,20 @@ export class DungeonScene extends BaseScene {
         peerId: string;
         direction: string;
         moveName?: string;
+        vfx?: MoveVfxHit[];
     }): void {
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
         const ghost = this.ghostSprites.get(act.peerId);
-        if (!ghost) return;
-        const dir = (act.direction || ghost.direction) as Direction8;
+        const dir = (act.direction || ghost?.direction || 'down') as Direction8;
         const move = act.moveName ? getPMDMove(act.moveName) : undefined;
 
-        if (!ghost.walking) {
+        // The swing ANIMATION needs the ghost; the particles do not — a
+        // teammate's move VFX must render even while their ghost is still
+        // loading (species/sprite fetch) or was rebuilt (the old ghost
+        // gate silently dropped ALL peer particles in those windows)
+        if (ghost && !ghost.walking) {
             const anim = move
                 ? ghost.driver.resolveAttackAnim(move.animationType, act.moveName, dir)
                 : 'Attack';
@@ -3080,20 +3163,34 @@ export class DungeonScene extends BaseScene {
         if (act.moveName) {
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName: act.moveName });
         }
-        if (move?.particleKey) {
-            const mode =
-                move.animationType === 'projectile'
-                    ? ('to' as const)
-                    : ('once' as const);
-            EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                key: move.particleKey,
-                mode,
-                distanceTiles: 3,
-                direction: dir,
-                worldX: ghost.sprite.x,
-                worldY: ghost.sprite.y,
-            });
+        if (act.vfx && act.vfx.length > 0) {
+            // Attacker-resolved geometry: same particles, same tiles, same
+            // animation-type branching the attacker's own client rendered
+            emitMoveVfx(act.vfx, dir);
+        } else if (move?.particleKey) {
+            // Legacy peers (no vfx payload): best-effort single particle
+            // anchored to whatever position we know for the attacker
+            const at = ghost
+                ? { x: ghost.sprite.x, y: ghost.sprite.y }
+                : this.peerWorldPos(act.peerId);
+            if (at) {
+                EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                    key: move.particleKey,
+                    mode: move.animationType === 'projectile' ? ('to' as const) : ('once' as const),
+                    distanceTiles: 3,
+                    direction: dir,
+                    worldX: at.x,
+                    worldY: at.y,
+                });
+            }
         }
+    }
+
+    /** A peer's last-known world position from presence (ghost optional). */
+    private peerWorldPos(peerId: string): { x: number; y: number } | null {
+        const peer = this.session.peers().find(p => p.peerId === peerId);
+        if (!peer || peer.x == null || peer.y == null) return null;
+        return { x: tileToWorld(peer.x), y: tileToWorld(peer.y) };
     }
 
     /** Puppet client: replay one host-ordered enemy action (doc 10 §2). */
@@ -3386,20 +3483,36 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** Load accepted missions that target the active dungeon. */
+    /** Load this run's missions — the shared (starter's) list in a party,
+     *  else my own accepted missions for the dungeon. The shared list is
+     *  canonical ORDER on every client, keeping mission spawns' seeded-rng
+     *  draws aligned across the party (doc 10 §2). */
     private async loadActiveMissions(): Promise<void> {
         const def = this.run.dungeon();
         this.activeMissions = [];
+        this.sharedMissionsDone.clear();
         if (!def) {
             this.publishMissionObjectives();
             return;
         }
         const docs = await this.saveService.getMissions();
-        for (const doc of docs) {
-            if (doc.status !== 'accepted') continue;
-            const mission = doc.missionJson as unknown as Mission;
-            if (mission.dungeonId === def.id) {
-                this.activeMissions.push({ doc, mission });
+        const shared = this.run.consumeSharedMissions();
+        if (shared) {
+            this.activeMissions = shared
+                .filter(m => m.dungeonId === def.id)
+                .map(mission => ({
+                    doc:
+                        docs.find(d => d.id === mission.id && d.status === 'accepted') ??
+                        null,
+                    mission,
+                }));
+        } else {
+            for (const doc of docs) {
+                if (doc.status !== 'accepted') continue;
+                const mission = doc.missionJson as unknown as Mission;
+                if (mission.dungeonId === def.id) {
+                    this.activeMissions.push({ doc, mission });
+                }
             }
         }
         this.publishMissionObjectives();
@@ -3410,16 +3523,26 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.setMissionObjectives(
             this.activeMissions.map(({ doc, mission }) => ({
                 label: this.missionObjectiveLabel(mission),
-                done: doc.status !== 'accepted',
+                done: doc
+                    ? doc.status !== 'accepted'
+                    : this.sharedMissionsDone.has(mission.id),
             })),
         );
     }
 
     /** A completion landed mid-run — tick the tracker line off. */
     private markMissionObjectiveDone(missionId: string): void {
-        const entry = this.activeMissions.find(({ doc }) => doc.id === missionId);
-        if (entry) entry.doc = { ...entry.doc, status: 'completed' };
+        const entry = this.activeMissions.find(({ mission }) => mission.id === missionId);
+        if (entry?.doc) entry.doc = { ...entry.doc, status: 'completed' };
+        else if (entry) this.sharedMissionsDone.add(missionId);
         this.publishMissionObjectives();
+    }
+
+    /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
+    private ownsMission(missionId: string): boolean {
+        return (
+            this.activeMissions.find(({ mission }) => mission.id === missionId)?.doc != null
+        );
     }
 
     private missionObjectiveLabel(m: Mission): string {
@@ -3558,6 +3681,17 @@ export class DungeonScene extends BaseScene {
      */
     private async spawnEscortClients(floor: number): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
+        // Escort allies are local-only entities — allies don't exist in MP
+        // runs (doc 10 §5), so escorts sit the expedition out entirely
+        // (identical skip on every client keeps rng draws aligned)
+        if (this.session.isActive()) {
+            if (this.activeMissions.some(({ mission }) => mission.type === 'escort')) {
+                this.dungeonTurnStore.addMessage(
+                    'Escort clients wait at the guild during online expeditions.',
+                );
+            }
+            return;
+        }
         for (const { mission } of this.activeMissions) {
             if (mission.type !== 'escort') continue;
             const escortId = `escort-${mission.id}`;
@@ -3647,61 +3781,31 @@ export class DungeonScene extends BaseScene {
         const ids = this.session
             .peers()
             .map(p => p.peerId)
-            .concat(this.session.selfId)
-            .sort();
-
+            .concat(this.session.selfId);
         const data = this.dungeonRenderer.getDataManager();
-        const walkable = (tx: number, ty: number) => {
+        return assignSpawnTiles(ids, { x, y }, (tx, ty) => {
             const tile = data.getTileAt(tx, ty);
             return !!tile && tile.type !== 0;
-        };
-        // Fixed neighbor order keeps the BFS identical on every client;
-        // the first rank-1 discovered tiles belong to lower-ranked peers
-        const NEIGHBORS = [
-            { x: 0, y: -1 },
-            { x: 1, y: 0 },
-            { x: 0, y: 1 },
-            { x: -1, y: 0 },
-            { x: 1, y: -1 },
-            { x: 1, y: 1 },
-            { x: -1, y: 1 },
-            { x: -1, y: -1 },
-        ];
-        const seen = new Set<string>([`${x},${y}`]);
-        const queue = [{ x, y }];
-        const discovered: { x: number; y: number }[] = [];
-        while (queue.length > 0 && discovered.length < ids.length - 1) {
-            const cur = queue.shift()!;
-            for (const n of NEIGHBORS) {
-                const next = { x: cur.x + n.x, y: cur.y + n.y };
-                const key = `${next.x},${next.y}`;
-                if (seen.has(key)) continue;
-                seen.add(key);
-                if (!walkable(next.x, next.y)) continue;
-                queue.push(next);
-                discovered.push(next);
-                if (discovered.length >= ids.length - 1) break;
-            }
-        }
-        const assignments = new Map<string, { x: number; y: number }>();
-        ids.forEach((id, rank) => {
-            assignments.set(id, rank === 0 ? { x, y } : discovered[rank - 1] ?? { x, y });
         });
-        return assignments;
     }
 
-    /** Random walkable, unoccupied, feature-free tile away from the player. */
+    /**
+     * Deterministic walkable, feature-free tile away from the SEEDED spawn.
+     * Seeded rng + shared anchors only (no per-client entity probe, no
+     * local player position): with the shared mission list, every party
+     * client picks the IDENTICAL tile for each objective (doc 10 §2) —
+     * Math.random here was why teammates never saw each other's outlaws.
+     */
     private findFreeMissionTile(): GridPosition | null {
         const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
             .list_tiles;
-        const playerPos = this.playerAdapter?.position ?? { x: 0, y: 0 };
+        const anchor = this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 };
         for (let attempt = 0; attempt < 200; attempt++) {
-            const x = Math.floor(Math.random() * tiles.length);
-            const y = Math.floor(Math.random() * tiles[0].length);
+            const x = randInt(tiles.length);
+            const y = randInt(tiles[0].length);
             const tile = tiles[x]?.[y];
-            if (!tile || tile.terrain_flags.terrain_type === 0) continue;
-            if (Math.abs(x - playerPos.x) + Math.abs(y - playerPos.y) < 8) continue;
-            if (this.entityGrid?.getAt({ x, y })) continue;
+            if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
+            if (Math.abs(x - anchor.x) + Math.abs(y - anchor.y) < 8) continue;
             const state = this.dungeonState.getTileStateAt(x, y);
             if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
                 continue;
@@ -3803,11 +3907,17 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.advanceFloor();
         this.dungeonTurnStore.resetForNewFloor();
 
-        // New spawn from new generation
+        // New spawn from new generation — refresh the MP ring around THIS
+        // floor's seeded tile (stale floor-1 assignments stacked everyone on
+        // one tile and same-tile arbitration teleported the loser)
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
-        const spawnX = lastStep.dungeon_generation_info.player_spawn_x;
-        const spawnY = lastStep.dungeon_generation_info.player_spawn_y;
+        const seededSpawn = {
+            x: lastStep.dungeon_generation_info.player_spawn_x,
+            y: lastStep.dungeon_generation_info.player_spawn_y,
+        };
+        this.mpSeededSpawn = seededSpawn;
+        const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
         const driver = new PMDAnimationDriver(this, activeMgr!);
         this.player = new DungeonPlayer(
@@ -3893,7 +4003,9 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.advanceFloor();
         this.dungeonTurnStore.resetForNewFloor();
 
-        const spawn = this.bossArena.playerSpawn;
+        const arenaSpawn = this.bossArena.playerSpawn;
+        this.mpSeededSpawn = { ...arenaSpawn };
+        const spawn = this.resolveMpSpawn(arenaSpawn.x, arenaSpawn.y);
         const driver = new PMDAnimationDriver(this, activeMgr!);
         this.player = new DungeonPlayer(
             this,
@@ -4589,11 +4701,17 @@ export class DungeonScene extends BaseScene {
 
         await this.buildDungeon(mapName);
 
-        // New spawn from new generation
+        // New spawn from new generation — refresh the MP ring around THIS
+        // floor's seeded tile (stale floor-1 assignments stacked everyone on
+        // one tile and same-tile arbitration teleported the loser)
         const steps = this.dungeonGenerationResult.generationSteps;
         const lastStep = this.last(steps)!;
-        const spawnX = lastStep.dungeon_generation_info.player_spawn_x;
-        const spawnY = lastStep.dungeon_generation_info.player_spawn_y;
+        const seededSpawn = {
+            x: lastStep.dungeon_generation_info.player_spawn_x,
+            y: lastStep.dungeon_generation_info.player_spawn_y,
+        };
+        this.mpSeededSpawn = seededSpawn;
+        const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
         const driver = new PMDAnimationDriver(this, activeMgr!);
         this.player = new DungeonPlayer(

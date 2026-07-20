@@ -1,4 +1,5 @@
 import { getItemDef } from '../../../config/item-registry';
+import { addCombatBonus } from './entity-stats-factory';
 import type { ItemDef, ItemEffect } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import { pmdGenerations } from '../../pokemon-data';
@@ -25,6 +26,16 @@ import { BALANCE } from '../../../config/balance.config';
  * a thrown Sleep Seed feeds its eat effect to the target, PMD-style.
  * Pure logic, no Phaser.
  */
+/** Effect kinds a thrown item may deliver TO a teammate (no friendly fire). */
+export function isSupportiveEffect(kind: string): boolean {
+    return (
+        kind === 'heal-hp' ||
+        kind === 'cure-status' ||
+        kind === 'restore-pp' ||
+        kind === 'heal-belly'
+    );
+}
+
 export class ItemUseHandler {
     constructor(
         private readonly store: DungeonTurnStore,
@@ -139,6 +150,28 @@ export class ItemUseHandler {
         }
 
         for (const target of targets) {
+            // A remote teammate mirror is cosmetic — presence re-clamps it
+            // within a tick, so local effects are lies. Supportive throws
+            // instead ride an intent to the OWNER, who applies the real
+            // effect (doc 10 §2 owner authority). Thrown damage at peers
+            // stays out (friendly-fire policy undecided).
+            if (target.isRemotePeer) {
+                if (
+                    def.throwable?.applyEffectOnHit &&
+                    isSupportiveEffect(def.effect.kind)
+                ) {
+                    EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                        peerEntityId: target.id,
+                        itemKey,
+                    });
+                    context.addMessage(`The ${itemName} hit ${target.speciesName}!`);
+                } else {
+                    context.addMessage(
+                        `The ${itemName} bounced off ${target.speciesName}...`,
+                    );
+                }
+                continue;
+            }
             if (def.throwable?.damage) {
                 // Power Pitcher IQ boosts thrown-item damage.
                 const dmg = Math.round(def.throwable.damage * iqThrowDamageMultiplier(entity));
@@ -146,6 +179,16 @@ export class ItemUseHandler {
             }
             if (def.throwable?.applyEffectOnHit) {
                 await this.execute(def.effect, def, entity, target, context);
+                // Item-inflicted enemy statuses ride the same replication
+                // channel as move-inflicted ones (doc 10 §2.1) — otherwise
+                // a non-host's sleep seed slept the enemy locally only
+                if (
+                    def.effect.kind === 'apply-status' &&
+                    !target.isPlayer &&
+                    !target.isAlly
+                ) {
+                    context.reportEnemyItemEffect?.(target.id, [def.effect.status]);
+                }
             }
         }
 
@@ -182,6 +225,21 @@ export class ItemUseHandler {
     }
 
     // ─── effect executors (doc 06 §4) ───
+
+    /**
+     * Apply a teammate's thrown supportive item to OUR live player — the
+     * receiving end of the itemHitPeer intent. The thrower already paid
+     * the item; only the effect lands here.
+     */
+    async applyPeerThrownItem(
+        itemKey: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        const def = getItemDef(itemKey);
+        if (!def || !isSupportiveEffect(def.effect.kind)) return false;
+        return this.execute(def.effect, def, target, target, context);
+    }
 
     private async execute(
         effect: ItemEffect,
@@ -283,6 +341,15 @@ export class ItemUseHandler {
             }
 
             case 'warp': {
+                // Enemy positions are host-authoritative: a puppet-side
+                // warp of an enemy would snap back on the next reconcile
+                // (a lying item) — honest no-op instead. Self/ally warps
+                // are owner-authoritative and sync via presence/moves.
+                const isEnemyTarget = !target.isPlayer && !target.isAlly;
+                if (isEnemyTarget && context.isMpPuppet?.()) {
+                    context.addMessage('Nothing happened.');
+                    return true;
+                }
                 const moved = context.warpEntity?.(target) ?? false;
                 context.addMessage(
                     moved
@@ -298,6 +365,13 @@ export class ItemUseHandler {
                     target.stats.hp += effect.amount;
                 } else {
                     target.stats[effect.stat] += effect.amount;
+                    // The damage calc rebuilds stats from species+level and
+                    // only sees flat bonuses through combatBonuses — without
+                    // this, a vitamin drunk MID-RUN had no combat effect
+                    // until the next dungeon entry rebuilt the entity.
+                    if (effect.stat !== 'speed') {
+                        addCombatBonus(target.stats, effect.stat, effect.amount);
+                    }
                 }
                 // Scene persists the boost to the eater's roster entry so it
                 // outlives the run (doc 06 §4) — enemies/wilds are ignored.
@@ -401,14 +475,21 @@ export class ItemUseHandler {
             case 'confuse-foes':
                 for (const enemy of enemies) {
                     this.statusEngine?.apply(enemy, 'confusion', m => context.addMessage(m));
+                    context.reportEnemyItemEffect?.(enemy.id, ['confusion']);
                 }
                 return true;
             case 'hold-foes':
                 for (const enemy of enemies) {
                     this.statusEngine?.apply(enemy, 'petrified', m => context.addMessage(m));
+                    context.reportEnemyItemEffect?.(enemy.id, ['petrified']);
                 }
                 return true;
             case 'warp-foes':
+                // Host-authoritative enemy positions (see 'warp' above)
+                if (context.isMpPuppet?.()) {
+                    context.addMessage('The orb flashed... but nothing moved.');
+                    return true;
+                }
                 for (const enemy of enemies) {
                     context.warpEntity?.(enemy);
                 }

@@ -1,5 +1,6 @@
 import type { Scene } from 'phaser';
-import { tileToWorld } from '../../../config/dungeon.config';
+import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
+import type { MoveVfxHit } from './combat-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
@@ -405,6 +406,12 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 // Item use consumes the player's turn, continue to ally/enemy/world phases
             } else if (playerAction.type === 'throwItem' && playerAction.itemKey) {
+                // An explicitly aimed throw turns the thrower first (the
+                // ground menu throws along current facing; probes/future UI
+                // may aim)
+                if (playerAction.direction) {
+                    this.playerAdapter.direction = playerAction.direction;
+                }
                 await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
@@ -755,8 +762,12 @@ export class TurnEngine implements TurnEngineContext {
      * Returns the ally's walk animation (already-resolved when no swap).
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
+        this.lastMoveSwappedPeer = false;
         const occupant = this.entityGrid.getAt(target);
         if (occupant && occupant.isAlly && !occupant.isPlayer) {
+            // Deliberate walk-into-teammate: the intent carries swap:true so
+            // the host orders a PMD swap instead of a same-tile rejection
+            if (occupant.isRemotePeer) this.lastMoveSwappedPeer = true;
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
             return occupant.executeAction(
                 {
@@ -1175,6 +1186,7 @@ export class TurnEngine implements TurnEngineContext {
                     results,
                     moveName,
                     playerAction.direction ?? this.playerAdapter.direction,
+                    this.playerAdapter,
                 );
                 await this.playDamageFlashes(results);
                 await this.handleDefeatedEntities(results, this.playerAdapter);
@@ -1936,6 +1948,33 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /** The last committed player move locally swapped with a peer mirror. */
+    private lastMoveSwappedPeer = false;
+
+    consumeLastMoveSwappedPeer(): boolean {
+        const swapped = this.lastMoveSwappedPeer;
+        this.lastMoveSwappedPeer = false;
+        return swapped;
+    }
+
+    /** Probe/debug: throw NOW through the real handler (skips the prompt). */
+    async debugThrowItem(itemKey: string, direction?: Direction8): Promise<boolean> {
+        if (direction) this.playerAdapter.direction = direction;
+        return this.itemHandler.throwItem(itemKey, this.playerAdapter, this);
+    }
+
+    /** MP: a teammate's thrown supportive item lands on OUR player (doc 06 §3.6). */
+    async applyPeerThrownItem(itemKey: string): Promise<boolean> {
+        const applied = await this.itemHandler.applyPeerThrownItem(
+            itemKey,
+            this.playerAdapter,
+            this.withClaimedPositions(new Set()),
+        );
+        // HUD/status chips read the store snapshot — publish the cure
+        if (applied) this.store.syncEntities(this.snapshotEntities());
+        return applied;
+    }
+
     /** MP: replay a peer-inflicted enemy status/stage effect on our copy. */
     applyReplicatedEnemyEffect(
         enemyId: string,
@@ -1964,7 +2003,22 @@ export class TurnEngine implements TurnEngineContext {
     setReplicatedEnemyHp(enemyId: string, hp: number): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
-        enemy.stats.hp = Math.max(0, Math.min(enemy.stats.maxHp, hp));
+        const clamped = Math.max(0, Math.min(enemy.stats.maxHp, hp));
+        // Floating damage number for a hit this client didn't resolve
+        // (host's or another peer's attack, DoT ticks): the authoritative
+        // clamp IS the damage report. The attacker's own client already
+        // subtracted optimistically, so its delta is 0 — no double number.
+        const delta = enemy.stats.hp - clamped;
+        enemy.stats.hp = clamped;
+        if (delta > 0) {
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: enemyId,
+                damage: delta,
+                remainingHp: clamped,
+                visualDelayMs: 0,
+                replicated: true,
+            });
+        }
         this.store.syncEntities(this.snapshotEntities());
     }
 
@@ -2255,6 +2309,9 @@ export class TurnEngine implements TurnEngineContext {
             hasTrapAt: pos => this.hasTrapAt(pos),
             isLavaAt: pos => this.isLavaAt(pos),
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
+            reportEnemyItemEffect: (enemyId, statuses) =>
+                this.onEnemyEffectApplied?.(enemyId, statuses, {}),
+            isMpPuppet: () => this.isPuppet(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: msg => this.addMessage(msg),
@@ -2276,87 +2333,29 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
+    /** The local player's last resolved attack VFX (consumed per intent). */
+    private lastPlayerAttackVfx: MoveVfxHit[] | null = null;
+
+    /** MP: geometry for the attack intent — consumed once per action. */
+    consumeLastAttackVfx(): MoveVfxHit[] | null {
+        const vfx = this.lastPlayerAttackVfx;
+        this.lastPlayerAttackVfx = null;
+        return vfx;
+    }
+
     private emitParticleForCombat(
         results: CombatResult[],
         moveName?: string,
         attackerDir?: Direction8,
+        attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
-
-        for (const result of results) {
-            if (!result.particleKey) continue;
-
-            const atkPos = result.attackerPosition;
-            const tgtPos = result.targetPosition;
-
-            switch (result.animationType) {
-                case 'melee': {
-                    // Play once at target position — skip if no target (whiffed into air)
-                    if (!tgtPos) break;
-                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                        key: result.particleKey,
-                        mode: 'once' as const,
-                        worldX: tileToWorld(tgtPos.x),
-                        worldY: tileToWorld(tgtPos.y),
-                    });
-                    break;
-                }
-
-                case 'projectile': {
-                    if (!atkPos) break;
-                    if (!tgtPos) {
-                        // Whiff: the shot still flies out along the facing
-                        // and fizzles (it used to silently not render, so a
-                        // missed Ember looked like nothing happened)
-                        if (!attackerDir) break;
-                        EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                            key: result.particleKey,
-                            mode: 'to' as const,
-                            worldX: tileToWorld(atkPos.x),
-                            worldY: tileToWorld(atkPos.y),
-                            direction: attackerDir,
-                            distanceTiles: 3,
-                        });
-                        break;
-                    }
-                    // Travel from attacker to target
-                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                        key: result.particleKey,
-                        mode: 'to' as const,
-                        worldX: tileToWorld(atkPos.x),
-                        worldY: tileToWorld(atkPos.y),
-                        targetWorldX: tileToWorld(tgtPos.x),
-                        targetWorldY: tileToWorld(tgtPos.y),
-                    });
-                    break;
-                }
-
-                case 'special': {
-                    // Play once at attacker position
-                    if (!atkPos) break;
-                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                        key: result.particleKey,
-                        mode: 'once' as const,
-                        worldX: tileToWorld(atkPos.x),
-                        worldY: tileToWorld(atkPos.y),
-                    });
-                    break;
-                }
-
-                case 'status': {
-                    // Play once at target (if exists) or attacker position
-                    const pos = tgtPos ?? atkPos;
-                    if (!pos) break;
-                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                        key: result.particleKey,
-                        mode: 'once' as const,
-                        worldX: tileToWorld(pos.x),
-                        worldY: tileToWorld(pos.y),
-                    });
-                    break;
-                }
-            }
-        }
+        const hits = vfxHitsFromResults(results);
+        // The local PLAYER's resolved geometry is captured for MP: the
+        // attack intent carries it, so every other client replays the
+        // same particles with real coordinates (no ghost dependency)
+        if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
+        emitMoveVfx(hits, attackerDir);
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */

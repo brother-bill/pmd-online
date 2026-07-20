@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { Mission } from '@singularity/pmd-contracts';
 import { joinRoom, selfId } from 'trystero';
 import type { Room } from 'trystero';
 import { SaveService } from '../save/save.service';
@@ -72,10 +73,14 @@ interface PresencePayload {
     stg: string;
 }
 
+// Plain JSON on the wire; cast at the transport boundary like intents/events
 interface RunStartPayload {
-    [key: string]: string | number;
     dungeonId: string;
     runSeed: number;
+    /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
+    floor?: number;
+    /** The run starter's accepted missions here — the party's shared missions. */
+    missions?: Mission[];
 }
 
 /** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
@@ -174,9 +179,9 @@ export class PartySessionService {
         }
 
         const presence = this.room.makeAction<PresencePayload>('presence');
-        const runStart = this.room.makeAction<RunStartPayload>('runStart');
+        const runStart = this.room.makeAction('runStart');
         this.sendPresenceAction = payload => void presence.send(payload);
-        this.sendRunStartAction = payload => void runStart.send(payload);
+        this.sendRunStartAction = payload => void runStart.send(payload as never);
 
         presence.onMessage = (payload, context) => {
             const next = new Map(this._peers());
@@ -185,7 +190,7 @@ export class PartySessionService {
         };
 
         runStart.onMessage = payload => {
-            this.onRunStart?.(payload);
+            this.onRunStart?.(payload as unknown as RunStartPayload);
         };
 
         // Floor-host arbitration channels (doc 10 §2): intents up, events down.
@@ -344,8 +349,12 @@ export class PartySessionService {
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */
-    broadcastRunStart(dungeonId: string, runSeed: number): void {
-        this.sendRunStartAction?.({ dungeonId, runSeed });
+    broadcastRunStart(
+        dungeonId: string,
+        runSeed: number,
+        extras?: { floor?: number; missions?: Mission[] },
+    ): void {
+        this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
     }
 
     /** Peers currently on the given dungeon floor (ghost rendering). */

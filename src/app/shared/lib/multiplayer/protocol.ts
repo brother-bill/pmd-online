@@ -42,13 +42,25 @@ export interface GridPos {
 
 // ─── intents (non-host → host) ───
 
+
+/** Serializable move-VFX geometry (grid tiles) riding attack intents/events
+ *  so observers replay the attacker's real particles — see combat-vfx.ts. */
+export interface PeerVfxHit {
+    particleKey?: string;
+    animationType?: string;
+    attacker?: GridPos;
+    target?: GridPos;
+}
+
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
      *  sender's live actions-per-round allowance (travel speed, 1..2). */
-    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number }
-    | { kind: 'attack'; direction: string; moveName: string; spd?: number }
+    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean }
+    | { kind: 'attack'; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
     | { kind: 'claimItem'; at: GridPos; itemKey: string }
     | { kind: 'reviveTeammate'; targetPeerId: string }
+    /** My thrown item struck a teammate — the owner applies its real effect. */
+    | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
     | { kind: 'defeatEnemy'; enemyId: string }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
@@ -75,14 +87,15 @@ export interface IntentEnvelope {
 // ─── events (host → everyone, ordered) ───
 
 export type FloorEventBody =
-    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number }
-    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number }
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
+    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
     /** A peer passed their action (explicit wait, or timer auto-wait). */
     | { kind: 'peerWaited'; peerId: string; spd?: number }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
     | { kind: 'roundAdvanced'; round: number }
     | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
+    | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
     | {
           kind: 'enemyReinforced';

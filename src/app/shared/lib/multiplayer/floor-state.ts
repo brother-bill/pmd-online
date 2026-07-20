@@ -260,6 +260,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const inCombat = peersInDanger(state).has(body.peerId);
             const moved = upsertPeer(next, body.peerId, body.to, body.roomIndex);
             if (!changed) return moved;
+            // A host-ordered reposition (teammate swap) is not the peer's
+            // own action — never charge their allowance for it
+            if (body.free) return moved;
             if (inCombat) return spendAction(moved, body.peerId, body.spd);
             return { ...moved, freeMoves: (moved.freeMoves ?? 0) + 1 };
         }
@@ -432,4 +435,20 @@ export function floorStateHash(state: FloorSimState): number {
         for (let i = 0; i < enemy.dir.length; i++) mix(enemy.dir.charCodeAt(i));
     }
     return h >>> 0;
+}
+
+/**
+ * Presence verdict for the round-roster sweep: is this peer really part of
+ * THIS floor's fight? 'other-floor' peers are phantoms — they never send
+ * intents here, and rounds would stall on them until the AFK backstop
+ * (the resume-desync soft-lock).
+ */
+export function presenceSweepVerdict(
+    presence: { location?: 'hub' | 'dungeon'; floor: number } | undefined,
+    stateFloor: number,
+): 'present' | 'gone' | 'in-hub' | 'other-floor' {
+    if (!presence) return 'gone';
+    if (presence.location === 'hub') return 'in-hub';
+    if (presence.floor !== stateFloor) return 'other-floor';
+    return 'present';
 }

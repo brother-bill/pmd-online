@@ -929,7 +929,7 @@ export class HubWorldScene extends BaseScene {
                     this.launchFrozenPit(result.state);
                 } else {
                     const def = getDungeonById(result.state.dungeonId);
-                    if (def) this.launchFrozenRun(def, result.state);
+                    if (def) void this.launchFrozenRun(def, result.state);
                 }
                 return;
             }
@@ -1034,16 +1034,19 @@ export class HubWorldScene extends BaseScene {
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                floor: state.floorNumber,
+            });
         }
         void this.changeScene();
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
-    private launchFrozenRun(def: DungeonDef, state: PmdRunState): void {
+    private async launchFrozenRun(def: DungeonDef, state: PmdRunState): Promise<void> {
         this.run.startRun(def, state.runSeed);
+        const resumeFloor = Math.min(state.floorNumber, def.floors);
         this.run.setResume({
-            floor: Math.min(state.floorNumber, def.floors),
+            floor: resumeFloor,
             belly: state.belly,
             inventory: state.inventory,
             party: state.party,
@@ -1051,7 +1054,12 @@ export class HubWorldScene extends BaseScene {
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(def.id, this.run.runSeed());
+            const missions = await this.acceptedMissionsFor(def.id);
+            this.run.setSharedMissions(missions);
+            this.session.broadcastRunStart(def.id, this.run.runSeed(), {
+                floor: resumeFloor,
+                missions,
+            });
         }
         void this.changeScene();
     }
@@ -1501,6 +1509,8 @@ export class HubWorldScene extends BaseScene {
     private async followPartyRun(payload: {
         dungeonId: string;
         runSeed: number;
+        floor?: number;
+        missions?: Mission[];
     }): Promise<void> {
         const dungeonName =
             payload.dungeonId === PIT_ID
@@ -1547,9 +1557,18 @@ export class HubWorldScene extends BaseScene {
         this.dialogService.closeAll();
         if (payload.dungeonId === PIT_ID) {
             this.run.startPitRun(payload.runSeed);
+            // A resumed pit re-anchors depth scaling to the parked floor
+            if (payload.floor && payload.floor > 1) this.run.pitAdvanceTo(payload.floor);
         } else {
             this.run.startRun(def!, payload.runSeed);
         }
+        // Resumed expedition: land on the resumer's floor (same seed +
+        // different floor was the "we see different dungeons" split-brain)
+        if (payload.floor && payload.floor > 1) {
+            this.run.setJoinFloor(payload.floor);
+        }
+        // The starter's missions are the run's missions for everyone
+        this.run.setSharedMissions(payload.missions ?? null);
         void this.changeScene();
     }
 
@@ -1597,7 +1616,7 @@ export class HubWorldScene extends BaseScene {
             await this.sayStory([
                 `You already have an expedition waiting in ${def.displayName} — returning to it.`,
             ]);
-            this.launchFrozenRun(def, parked);
+            void this.launchFrozenRun(def, parked);
             return;
         }
         // A claimed player-rescue replays the fallen team's exact seed
@@ -1605,11 +1624,23 @@ export class HubWorldScene extends BaseScene {
         const rescueSeed = await this.claimedRescueSeed(def.id);
         this.run.startRun(def, rescueSeed ?? undefined);
         // Party sessions share the seed so everyone generates the
-        // exact same floors (doc 10 §2)
+        // exact same floors (doc 10 §2) — and the starter's missions, so
+        // every client stages identical objectives in identical order
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(def.id, this.run.runSeed());
+            const missions = await this.acceptedMissionsFor(def.id);
+            this.run.setSharedMissions(missions);
+            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missions });
         }
         void this.changeScene();
+    }
+
+    /** My accepted missions targeting this dungeon (the shared run list). */
+    private async acceptedMissionsFor(dungeonId: string): Promise<Mission[]> {
+        const docs = await this.save.getMissions();
+        return docs
+            .filter(d => d.status === 'accepted')
+            .map(d => d.missionJson as unknown as Mission)
+            .filter(m => m.dungeonId === dungeonId);
     }
 
     /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
