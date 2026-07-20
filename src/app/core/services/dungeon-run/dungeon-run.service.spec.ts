@@ -52,3 +52,35 @@ describe('DungeonRunService', () => {
         expect(service.onBossFloor()).toBe(false);
     });
 });
+
+describe('party follow sync (doc 10 §2)', () => {
+    let service: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('join floor feeds peekResumeFloor and consumes once', () => {
+        service.startRun(getDungeonByIndex(1)!, 123);
+        service.setJoinFloor(4);
+        expect(service.peekResumeFloor()).toBe(4);
+        expect(service.consumeJoinFloor()).toBe(4);
+        expect(service.consumeJoinFloor()).toBeNull();
+        expect(service.peekResumeFloor()).toBe(1);
+    });
+
+    it('an armed resume outranks the join floor', () => {
+        service.startRun(getDungeonByIndex(1)!, 123);
+        service.setJoinFloor(4);
+        service.setResume({ floor: 6, belly: 80, inventory: [] });
+        expect(service.peekResumeFloor()).toBe(6);
+    });
+
+    it('shared missions consume once', () => {
+        const missions = [{ id: 'm1', dungeonId: 'tiny-woods' }] as never[];
+        service.setSharedMissions(missions);
+        expect(service.consumeSharedMissions()).toEqual(missions);
+        expect(service.consumeSharedMissions()).toBeNull();
+    });
+});

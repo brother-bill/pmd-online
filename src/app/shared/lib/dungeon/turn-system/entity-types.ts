@@ -164,6 +164,12 @@ export interface TurnEngineContext {
     hasTrapAt?(pos: GridPosition): boolean;
     /** This tile is lava (for the Lava Evader IQ ally-pathing skill). */
     isLavaAt?(pos: GridPosition): boolean;
+    /** MP: replicate an ITEM-inflicted enemy status (sleep seed, orbs) —
+     *  without this a non-host's thrown seed slept the enemy on their
+     *  screen only while the host's authoritative AI kept attacking. */
+    reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
+    /** MP: true on a non-host client (enemy state is host-authoritative). */
+    isMpPuppet?(): boolean;
     /** An ARMED (unsprung) Monster House tile — House Avoider routes around it. */
     isArmedMonsterHouseAt?(pos: GridPosition): boolean;
     /** Run the full defeat pipeline (XP, Aftermath, faint, removal, recruit).

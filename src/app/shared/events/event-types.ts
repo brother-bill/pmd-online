@@ -14,6 +14,7 @@ export const AppEvents = {
     ITEM_PICKED_UP: 'item-picked-up',
     MONSTER_HOUSE_TRIGGERED: 'monster-house-triggered',
     ITEM_THROWN: 'item-thrown',
+    PEER_ITEM_HIT: 'peer-item-hit',
     ITEM_GIVEN: 'item-given',
     ITEM_DROPPED: 'item-dropped',
     ITEM_STAT_BOOST: 'item-stat-boost',
@@ -75,11 +76,15 @@ export interface EventMap {
         /** Delay VISUAL feedback (damage number) this long — projectile
          *  travel time, so numbers appear on impact, not on resolve. */
         visualDelayMs?: number;
+            /** Authoritative echo of a hit resolved elsewhere — render only,
+         *  NEVER re-report to the host (that would double-apply damage). */
+        replicated?: boolean;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string; count: number };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
+    [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
     [AppEvents.ITEM_THROWN]: {
         itemKey: string;
         from: { x: number; y: number };

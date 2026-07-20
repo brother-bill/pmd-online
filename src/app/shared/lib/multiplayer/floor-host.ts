@@ -73,20 +73,44 @@ export class FloorHost {
                 // is a same-tile race: the loser must roll back or the two
                 // screens disagree about who stands where.
                 const peer = state.peers[from];
-                const occupied = Object.values(state.peers).some(
+                const occupant = Object.values(state.peers).find(
                     p => p.peerId !== from && p.pos.x === intent.to.x && p.pos.y === intent.to.y,
                 );
-                if (occupied) {
-                    return peer
-                        ? [
-                              this.emit({
-                                  kind: 'moveRejected',
-                                  peerId: from,
-                                  at: { ...peer.pos },
-                                  reason: 'occupied',
-                              }),
-                          ]
-                        : [];
+                if (occupant) {
+                    // PMD swap (mirrors the local-ally rule): a DELIBERATE
+                    // step into a teammate (intent.swap — the mover's own
+                    // engine resolved it as a swap) exchanges places. A
+                    // same-tile RACE (no swap flag: the mover thought the
+                    // tile was empty) still rejects — swapping there would
+                    // yank the race winner out of a tile they fairly won.
+                    if (!peer) return [];
+                    if (!intent.swap) {
+                        return [
+                            this.emit({
+                                kind: 'moveRejected',
+                                peerId: from,
+                                at: { ...peer.pos },
+                                reason: 'occupied',
+                            }),
+                        ];
+                    }
+                    const origin = { ...peer.pos };
+                    return this.spendAndMaybeAdvance(state, [
+                        this.emit({
+                            kind: 'peerMoved',
+                            peerId: from,
+                            to: intent.to,
+                            roomIndex: intent.roomIndex,
+                            spd: intent.spd,
+                        }),
+                        this.emit({
+                            kind: 'peerMoved',
+                            peerId: occupant.peerId,
+                            to: origin,
+                            roomIndex: peer.roomIndex,
+                            free: true,
+                        }),
+                    ]);
                 }
                 return this.spendAndMaybeAdvance(state, [
                     this.emit({
@@ -108,6 +132,7 @@ export class FloorHost {
                         direction: intent.direction,
                         moveName: intent.moveName,
                         spd: intent.spd,
+                        vfx: intent.vfx,
                     }),
                 ]);
             }
@@ -179,6 +204,21 @@ export class FloorHost {
                 // client-authoritative, so the host just orders the event.
                 return [
                     this.emit({ kind: 'peerRevived', peerId: intent.targetPeerId, byPeerId: from }),
+                ];
+
+            case 'itemHitPeer':
+                // Thrown supportive item on a teammate (doc 06 §3.6): the
+                // thrower consumed the item locally; the TARGET owner
+                // applies the real effect. Host just checks the target is
+                // actually in this floor's roster and orders the event.
+                if (!state.peers[intent.targetPeerId]) return [];
+                return [
+                    this.emit({
+                        kind: 'peerItemApplied',
+                        targetPeerId: intent.targetPeerId,
+                        byPeerId: from,
+                        itemKey: intent.itemKey,
+                    }),
                 ];
 
             default:

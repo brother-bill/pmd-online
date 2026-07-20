@@ -17,8 +17,8 @@ vi.mock('phaser', () => ({
     },
 }));
 
-import { ItemUseHandler } from './item-use-handler';
-import { StatusEngine } from './status-engine';
+import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
+import { StatusEngine, hasStatus } from './status-engine';
 import { ITEM_REGISTRY } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
@@ -396,5 +396,36 @@ describe('ItemUseHandler — thrown-item kills run the full defeat pipeline', ()
         // which removes it and fires the annihilation victory (was the hang).
         expect(defeated).toContain('boss-1');
         expect(enemy.stats.hp).toBe(0);
+    });
+});
+
+describe('peer-thrown supportive items (doc 10 §2 owner authority)', () => {
+    it('applyPeerThrownItem cures the burn on the receiving player', async () => {
+        const entity = makeEntity();
+        const { handler, statusEngine, context } = makeHandler([], entity);
+        statusEngine.apply(entity, 'burn');
+        expect(hasStatus(entity, 'burn')).toBe(true);
+
+        const applied = await handler.applyPeerThrownItem('rawst_berry', entity, context);
+
+        expect(applied).toBe(true);
+        expect(hasStatus(entity, 'burn')).toBe(false);
+    });
+
+    it('rejects non-supportive items (no friendly-fire warp/damage)', async () => {
+        const entity = makeEntity();
+        const { handler, context } = makeHandler([], entity);
+        expect(await handler.applyPeerThrownItem('gravelerock', entity, context)).toBe(false);
+        expect(await handler.applyPeerThrownItem('warp_seed', entity, context)).toBe(false);
+    });
+
+    it('isSupportiveEffect gates exactly the heal/cure family', () => {
+        expect(isSupportiveEffect('heal-hp')).toBe(true);
+        expect(isSupportiveEffect('cure-status')).toBe(true);
+        expect(isSupportiveEffect('restore-pp')).toBe(true);
+        expect(isSupportiveEffect('heal-belly')).toBe(true);
+        expect(isSupportiveEffect('damage')).toBe(false);
+        expect(isSupportiveEffect('warp')).toBe(false);
+        expect(isSupportiveEffect('apply-status')).toBe(false);
     });
 });

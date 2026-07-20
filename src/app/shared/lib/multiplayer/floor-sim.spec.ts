@@ -518,3 +518,101 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(host.validate(state, PEER, { kind: 'wait' })).toEqual([]);
     });
 });
+
+describe('thrown supportive items at teammates (doc 06 §3.6 owner authority)', () => {
+    it('a valid itemHitPeer intent orders a peerItemApplied event', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        const events = host.validate(state, HOST, {
+            kind: 'itemHitPeer',
+            targetPeerId: PEER,
+            itemKey: 'rawst_berry',
+        });
+        expect(events).toHaveLength(1);
+        expect(events[0].body).toMatchObject({
+            kind: 'peerItemApplied',
+            targetPeerId: PEER,
+            byPeerId: HOST,
+            itemKey: 'rawst_berry',
+        });
+    });
+
+    it('a target missing from the floor roster is rejected', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        const events = host.validate(state, HOST, {
+            kind: 'itemHitPeer',
+            targetPeerId: 'zzz-not-here',
+            itemKey: 'rawst_berry',
+        });
+        expect(events).toHaveLength(0);
+    });
+});
+
+describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
+    it('stepping into a teammate emits a paired swap instead of a rejection', () => {
+        const host = new FloorHost(2);
+        let state = seedState(); // HOST at 5,5 — PEER at 6,5
+        const events = host.validate(state, HOST, {
+            kind: 'move',
+            to: { x: 6, y: 5 },
+            roomIndex: 0,
+            swap: true,
+        });
+        const kinds = events.map(e => e.body.kind);
+        expect(kinds).not.toContain('moveRejected');
+        const moves = events.filter(e => e.body.kind === 'peerMoved');
+        expect(moves).toHaveLength(2);
+        expect(moves[0].body).toMatchObject({ peerId: HOST, to: { x: 6, y: 5 } });
+        expect(moves[1].body).toMatchObject({ peerId: PEER, to: { x: 5, y: 5 }, free: true });
+
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.peers[HOST].pos).toEqual({ x: 6, y: 5 });
+        expect(state.peers[PEER].pos).toEqual({ x: 5, y: 5 });
+    });
+
+    it('the free reposition never charges the swapped teammate, even in combat', () => {
+        const host = new FloorHost(2);
+        // Enemy adjacent to BOTH peers: danger-scoped spending is live
+        let state = seedCombat(seedState());
+        const spentBefore = state.peers[PEER].spent;
+        const events = host.validate(state, HOST, {
+            kind: 'move',
+            to: { x: 6, y: 5 },
+            roomIndex: 0,
+            swap: true,
+        });
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(spentBefore);
+        expect(state.peers[HOST].spent).toBeGreaterThan(0);
+    });
+
+    it('swap events replay to identical hashes on independent sims', () => {
+        const host = new FloorHost(2);
+        let authoritative = seedState();
+        const log: FloorEvent[] = [];
+        for (const event of host.validate(authoritative, HOST, {
+            kind: 'move',
+            to: { x: 6, y: 5 },
+            roomIndex: 0,
+            swap: true,
+        })) {
+            log.push(event);
+            authoritative = applyEvent(authoritative, event);
+        }
+        expect(floorStateHash(replay(log, seedState()))).toBe(floorStateHash(authoritative));
+    });
+
+    it('an unseeded mover still gets no events (no-origin edge)', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, HOST);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        const events = host.validate(state, 'ghost-unknown', {
+            kind: 'move',
+            to: { x: 6, y: 5 },
+            roomIndex: 0,
+            swap: true,
+        });
+        expect(events).toHaveLength(0);
+    });
+});

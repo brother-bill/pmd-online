@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import {
     bossLevel,
@@ -114,9 +115,44 @@ export class DungeonRunService {
         this._resume = resume;
     }
 
+    /**
+     * Follower join floor (doc 10 §2): a teammate resuming a parked run
+     * broadcasts its floor; followers have no quicksave payload of their
+     * own, so only the floor (never bag/belly) is overridden.
+     */
+    private _joinFloor: number | null = null;
+
+    setJoinFloor(floor: number): void {
+        this._joinFloor = floor;
+    }
+
+    consumeJoinFloor(): number | null {
+        const floor = this._joinFloor;
+        this._joinFloor = null;
+        return floor;
+    }
+
+    /**
+     * Shared run missions (doc 10 §2): the run STARTER's accepted missions
+     * for this dungeon become the whole party's mission list — every
+     * client spawns the same objectives in the same order (which also
+     * keeps the seeded rng stream aligned).
+     */
+    private _sharedMissions: Mission[] | null = null;
+
+    setSharedMissions(missions: Mission[] | null): void {
+        this._sharedMissions = missions;
+    }
+
+    consumeSharedMissions(): Mission[] | null {
+        const missions = this._sharedMissions;
+        this._sharedMissions = null;
+        return missions;
+    }
+
     /** The floor the initial build should seed (1 unless a resume is armed). */
     peekResumeFloor(): number {
-        return this._resume?.floor ?? 1;
+        return this._resume?.floor ?? this._joinFloor ?? 1;
     }
 
     /** One-shot: the scene consumes the resume payload on first floor entry. */

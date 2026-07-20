@@ -12,6 +12,7 @@ import {
     roundLaggards,
     seedEnemies,
     upsertPeer,
+    presenceSweepVerdict,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type {
@@ -19,6 +20,7 @@ import type {
     FloorIntent,
     GridPos,
     ReplicatedHit,
+    PeerVfxHit,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
     FLOOR_SWEEP_INTERVAL_MS,
@@ -98,11 +100,16 @@ export class FloorSyncService {
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
+    /** A thrown supportive item landed on a peer (everyone hears; the
+     *  target owner applies the effect, others just narrate). */
+    onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void;
     /**
      * Scene callback: OUR optimistic move lost host arbitration — warp the
      * local player back to the authoritative tile (doc 10 §4 anti-drift).
      */
     onMoveRejected?: (at: GridPos, reason: 'occupied' | 'allowance') => void;
+    /** The host swapped US with a teammate who walked through (PMD swap). */
+    onSwapped?: (at: GridPos) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
     /** A teammate's KO was ordered first — remove the enemy from our sim. */
@@ -139,7 +146,12 @@ export class FloorSyncService {
     /** A teammate threw an item — replay the flight from their tile (visual). */
     onPeerThrew?: (t: { peerId: string; direction: string; itemKey: string }) => void;
     /** A teammate attacked — replay the swing on their ghost (visual). */
-    onPeerActed?: (act: { peerId: string; direction: string; moveName?: string }) => void;
+    onPeerActed?: (act: {
+        peerId: string;
+        direction: string;
+        moveName?: string;
+        vfx?: PeerVfxHit[];
+    }) => void;
     /**
      * The round completed — every client runs exactly ONE world tick
      * (enemy + world phases). The host's tick also simulates enemy AI and
@@ -290,6 +302,11 @@ export class FloorSyncService {
         }
     }
 
+    /** My thrown supportive item struck a teammate — route to their owner. */
+    reportItemHitPeer(targetPeerId: string, itemKey: string): void {
+        this.submitIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
+    }
+
     /** Optimistic pickup: remember it (with the FULL picked-up count —
      *  a lost race must roll back the whole stack/pile, not one unit). */
     claimItem(at: GridPos, itemKey: string, count = 1): void {
@@ -298,8 +315,8 @@ export class FloorSyncService {
     }
 
     /** One committed step: position + room + live allowance (doc 10 §3). */
-    reportMove(to: GridPos, roomIndex?: number, spd?: number): void {
-        this.submitIntent({ kind: 'move', to, roomIndex, spd });
+    reportMove(to: GridPos, roomIndex?: number, spd?: number, swap?: boolean): void {
+        this.submitIntent({ kind: 'move', to, roomIndex, spd, swap });
     }
 
     /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
@@ -446,6 +463,17 @@ export class FloorSyncService {
 
         // HUD flavor: remember the last committed action per peer this round
         if (event.body.kind === 'peerMoved') this.lastActions.set(event.body.peerId, 'moved');
+
+        // Teammate swap (doc 10 §4): a FREE host-ordered reposition of US —
+        // someone deliberately walked through our tile. Snap immediately
+        // (the drift back-stop would catch it late and silently).
+        if (
+            event.body.kind === 'peerMoved' &&
+            event.body.peerId === this.session.selfId &&
+            event.body.free
+        ) {
+            this.onSwapped?.({ ...event.body.to });
+        }
         if (event.body.kind === 'peerActed') {
             this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');
         }
@@ -465,6 +493,14 @@ export class FloorSyncService {
 
         if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
             this.onRevived?.(event.body.byPeerId);
+        }
+
+        if (event.body.kind === 'peerItemApplied') {
+            this.onPeerItemApplied?.(
+                event.body.targetPeerId,
+                event.body.byPeerId,
+                event.body.itemKey,
+            );
         }
 
         // Optimistic-move rollback (doc 10 §4): only the SENDER reacts
@@ -526,6 +562,7 @@ export class FloorSyncService {
                 peerId: event.body.peerId,
                 direction: event.body.direction,
                 moveName: event.body.moveName,
+                vfx: event.body.vfx,
             });
         }
 
@@ -623,19 +660,19 @@ export class FloorSyncService {
         const events: FloorEvent[] = [];
         for (const peerId of Object.keys(this.state.peers)) {
             if (peerId === this.session.selfId) continue;
-            const presence = present.get(peerId);
-            const gone = !presence;
-            const inHub = presence !== undefined && presence.location === 'hub';
-            if (!gone && !inHub) {
+            const verdict = presenceSweepVerdict(present.get(peerId), this.state.floor);
+            if (verdict === 'present') {
                 this.sweepStrikes.delete(peerId);
                 continue;
             }
             const strikes = (this.sweepStrikes.get(peerId) ?? 0) + 1;
             this.sweepStrikes.set(peerId, strikes);
-            const needed = gone ? SWEEP_STRIKES_GONE : SWEEP_STRIKES_HUB;
+            // 'other-floor' gets the hub grace window — floor transitions
+            // report the new floor within a heartbeat or two
+            const needed = verdict === 'gone' ? SWEEP_STRIKES_GONE : SWEEP_STRIKES_HUB;
             if (strikes >= needed) {
                 this.sweepStrikes.delete(peerId);
-                mplog('turn', `presence sweep: ${sid(peerId)} ${gone ? 'disconnected' : 'in hub'} — leaving floor`);
+                mplog('turn', `presence sweep: ${sid(peerId)} ${verdict} — leaving floor`);
                 events.push(this.host.peerLeft(peerId));
             }
         }

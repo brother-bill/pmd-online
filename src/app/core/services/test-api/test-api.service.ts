@@ -66,8 +66,26 @@ export class TestApiService {
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
 
+    /** Rolling VFX/damage event logs (probe instrumentation; capped). */
+    private readonly particleEvents: object[] = [];
+    private readonly damageEvents: object[] = [];
+
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /** Wire the rolling event logs (EventBus pulls Phaser in — lazy). */
+    private async installEventLogs(): Promise<void> {
+        const { EventBus } = await import('../../../shared/events/event-bus');
+        const { AppEvents } = await import('../../../shared/events/event-types');
+        EventBus.on(AppEvents.PLAY_PARTICLE, data => {
+            this.particleEvents.push({ at: Date.now(), ...data });
+            if (this.particleEvents.length > 100) this.particleEvents.shift();
+        });
+        EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
+            this.damageEvents.push({ at: Date.now(), ...data });
+            if (this.damageEvents.length > 100) this.damageEvents.shift();
+        });
     }
 
     install(): void {
@@ -75,6 +93,7 @@ export class TestApiService {
         // scene's floor-skip hotkeys (dev builds always install).
         const debugParam = new URLSearchParams(window.location.search).has('debug');
         if (!isDevMode() && !debugParam) return;
+        void this.installEventLogs();
 
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
             // ─── read: live dungeon state ───
@@ -88,6 +107,15 @@ export class TestApiService {
                 messages: this.store.messages().slice(-10).map(m => m.text),
                 player: this.store.playerEntity() ?? null,
                 enemyCount: this.store.enemyCount(),
+                enemies: this.store
+                    .entities()
+                    .filter(e => !e.isPlayer && !e.isAlly)
+                    .map(e => ({
+                        id: e.id,
+                        x: e.position.x,
+                        y: e.position.y,
+                        hp: e.stats.hp,
+                    })),
                 weather: this.store.currentWeather(),
             }),
             runState: () => ({
@@ -405,6 +433,30 @@ export class TestApiService {
             useMove: (moveName: string) => {
                 this.actionService.submitAction({ type: 'attack', moveName });
             },
+
+            /**
+             * Throw a bag item in a direction through the real action path
+             * (same intent the ground menu's Throw submits) — MP probes use
+             * it to land supportive berries on teammates.
+             */
+            /** Put an item straight into the RUN inventory (dungeon bag). */
+            addToRunInventory: (itemKey: string, count = 1) =>
+                this.store.addToInventory(itemKey, count),
+
+            /**
+             * Rolling log of PLAY_PARTICLE payloads this client received —
+             * MP VFX-parity probes assert an OBSERVER really renders a
+             * teammate's move effects (not just the attacker's own client).
+             */
+            particleLog: () => [...this.particleEvents],
+            clearParticleLog: () => void (this.particleEvents.length = 0),
+
+            /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */
+            damageLog: () => [...this.damageEvents],
+            clearDamageLog: () => void (this.damageEvents.length = 0),
+
+            throwItem: (itemKey: string, direction?: string) =>
+                this.turnEngine?.debugThrowItem(itemKey, direction as never) ?? false,
 
             /**
              * Trigger the in-battle mega evolution through the real action
