@@ -103,6 +103,19 @@ export class PPTracker {
         }
     }
 
+    /**
+     * Raise every slot to at least `fraction` of its max PP (revive
+     * restores, doc 06 §3.4). Never lowers a slot that's already above.
+     */
+    restorePPFraction(entityId: string, fraction: number): void {
+        const slots = this.entityMoves.get(entityId);
+        if (!slots) return;
+        for (const slot of slots) {
+            const floor = Math.min(slot.maxPp, Math.ceil(slot.maxPp * fraction));
+            slot.currentPp = Math.max(slot.currentPp, floor);
+        }
+    }
+
     restoreAllPP(entityId: string): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots) return;

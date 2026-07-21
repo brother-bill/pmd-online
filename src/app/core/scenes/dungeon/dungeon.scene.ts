@@ -125,6 +125,12 @@ import {
 import { applyIqStatSkills, iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { RescueRewardDialogComponent } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
+import type {
+    RescueRewardData,
+    RescueRewardOption,
+    RescueRewardResult,
+} from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import type {
     StoryTextData,
@@ -727,10 +733,12 @@ export class DungeonScene extends BaseScene {
             .peersOnFloor(this.dungeonTurnStore.floorNumber())
             .find(p => p.hp <= 0 && p.maxHp > 0 && p.x === myPos.x && p.y === myPos.y);
         if (!fallen || this.revivesSent.has(fallen.peerId)) return;
-        const hasSeed = this.dungeonTurnStore
-            .inventory()
-            .some(i => i.itemKey === 'reviver_seed' && i.count > 0);
-        if (!hasSeed) {
+        // Plain seed spends first; the premium Max Reviver Seed only as a
+        // fallback (same order as the engine's own faint intercept)
+        const seedKey = ['reviver_seed', 'max_reviver_seed'].find(key =>
+            this.dungeonTurnStore.inventory().some(i => i.itemKey === key && i.count > 0),
+        );
+        if (!seedKey) {
             if (!this.fallenHinted.has(fallen.peerId)) {
                 this.fallenHinted.add(fallen.peerId);
                 this.dungeonTurnStore.addMessage(
@@ -740,9 +748,10 @@ export class DungeonScene extends BaseScene {
             return;
         }
         this.revivesSent.add(fallen.peerId);
-        this.dungeonTurnStore.removeFromInventory('reviver_seed', 1);
+        this.dungeonTurnStore.removeFromInventory(seedKey, 1);
         this.floorSync.reviveTeammate(fallen.peerId);
-        this.dungeonTurnStore.addMessage(`You used a Reviver Seed on ${fallen.name}!`);
+        const seedName = seedKey === 'max_reviver_seed' ? 'Max Reviver Seed' : 'Reviver Seed';
+        this.dungeonTurnStore.addMessage(`You used a ${seedName} on ${fallen.name}!`);
     }
 
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
@@ -1376,9 +1385,13 @@ export class DungeonScene extends BaseScene {
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
 
-        // Z-targeting: enemies the player can currently see — hostiles in the
-        // same room, or (in a corridor) within enemy-AI corridor sight range
-        // with a clear line of sight
+        // Z-targeting: enemies the player can currently see. Union of three
+        // tests (2026-07-21 — the old either/or missed doorway and corner
+        // cases): adjacent enemies ALWAYS count (Bresenham clips wall
+        // corners on diagonals, and a room-mouth tile is in no room), plus
+        // room-mates, plus line-of-sight enemies within zTargetSight (the
+        // room-mouth/corridor tile the player stands on has roomIndex 0xff,
+        // so the room test alone went blind exactly on "corner" tiles).
         this.player.getVisibleEnemies = () => {
             const playerPos = this.player!.currentGridPosition;
             const playerRoom = this.roomIndexAt(playerPos);
@@ -1389,15 +1402,16 @@ export class DungeonScene extends BaseScene {
             return this.enemies
                 .filter(e => e.stats.hp > 0 && !e.isAlly)
                 .filter(e => {
-                    if (playerRoom !== 0xff) {
-                        return this.roomIndexAt(e.position) === playerRoom;
-                    }
                     const cheb = Math.max(
                         Math.abs(e.position.x - playerPos.x),
                         Math.abs(e.position.y - playerPos.y),
                     );
+                    if (cheb <= 1) return true;
+                    if (playerRoom !== 0xff && this.roomIndexAt(e.position) === playerRoom) {
+                        return true;
+                    }
                     return (
-                        cheb <= 2 &&
+                        cheb <= BALANCE.zTargetSight &&
                         DungeonPathfinder.hasLineOfSight(playerPos, e.position, isWalkable)
                     );
                 })
@@ -3374,6 +3388,11 @@ export class DungeonScene extends BaseScene {
         });
         if (!wantsRescue) return false;
 
+        // Optional thank-you (2026-07-21): offer ONE item from the frozen
+        // run's satchel or from storage as an extra rescuer reward. Nothing
+        // is deducted until the post succeeds.
+        const offer = await this.pickRescueReward();
+
         const profile = await this.saveService.getProfile();
         const job = await this.rescue.post({
             dungeonId: def.id,
@@ -3382,6 +3401,7 @@ export class DungeonScene extends BaseScene {
             seed: String(this.run.runSeed() >>> 0),
             teamName: profile.teamName,
             leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
+            rewardItemId: offer?.itemKey,
         });
         if (!job) {
             this.dungeonTurnStore.addMessage(
@@ -3390,21 +3410,63 @@ export class DungeonScene extends BaseScene {
             return false;
         }
 
+        // Deduct the offered item now that the job exists: a satchel offer
+        // leaves the frozen inventory snapshot, a storage offer is consumed
+        // directly. Refund lands via settleCollapse if no rescue comes.
+        let inventory = this.dungeonTurnStore
+            .inventory()
+            .map(i => ({ itemKey: i.itemKey, count: i.count }));
+        if (offer?.source === 'run') {
+            inventory = inventory
+                .map(i => (i.itemKey === offer.itemKey ? { ...i, count: i.count - 1 } : i))
+                .filter(i => i.count > 0);
+        } else if (offer?.source === 'storage') {
+            await this.saveService.consumeFromStorage(offer.itemKey, 1);
+        }
+
         // Freeze the run: loot intact, no penalty, continue offered on rescue
         await this.db.saveRunState({
             dungeonId: def.id,
             runSeed: this.run.runSeed(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
-            inventory: this.dungeonTurnStore
-                .inventory()
-                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+            inventory,
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
+            rescueRewardItem: offer?.itemKey ?? null,
         });
         return true;
+    }
+
+    /** SOS thank-you picker: run satchel + storage items, or null to skip. */
+    private async pickRescueReward(): Promise<RescueRewardResult> {
+        const runItems: RescueRewardOption[] = this.dungeonTurnStore
+            .inventory()
+            .filter(i => i.count > 0)
+            .map(i => ({
+                itemKey: i.itemKey,
+                name: getItemDef(i.itemKey)?.name ?? i.itemKey,
+                count: i.count,
+                source: 'run' as const,
+            }));
+        const storageItems: RescueRewardOption[] = (await this.saveService.getStorage())
+            .filter(s => s.qty > 0)
+            .map(s => ({
+                itemKey: s.itemId,
+                name: getItemDef(s.itemId)?.name ?? s.itemId,
+                count: s.qty,
+                source: 'storage' as const,
+            }));
+        const options = [...runItems, ...storageItems];
+        if (options.length === 0) return null; // nothing to offer — skip the ask
+        const ref = this.dialogService.open<RescueRewardDialogComponent, RescueRewardData>(
+            RescueRewardDialogComponent,
+            { data: { options } },
+        );
+        const picked = (await firstValueFrom(ref.closed)) as unknown as RescueRewardResult;
+        return picked ?? null;
     }
 
     /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.

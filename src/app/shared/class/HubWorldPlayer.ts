@@ -207,14 +207,25 @@ export class HubWorldPlayer {
 
     private updateDirection() {
         const { x, y } = this.velocity;
+        if (x === 0 && y === 0) return;
 
-        if (y < 0) {
-            this.currentDirection = x < 0 ? 'up-left' : x > 0 ? 'up-right' : 'up';
-        } else if (y > 0) {
-            this.currentDirection = x < 0 ? 'down-left' : x > 0 ? 'down-right' : 'down';
-        } else if (x !== 0) {
-            this.currentDirection = x < 0 ? 'left' : 'right';
-        }
+        // Snap the analog vector to the nearest octant so every direction
+        // gets an equal 45° arc. The old sign-per-axis mapping gave the
+        // cardinals a ~0° arc on a pad — an analog axis is never exactly 0,
+        // so any tilt read as a diagonal (2026-07-21).
+        const octantDirs: Direction8[] = [
+            'right',
+            'down-right',
+            'down',
+            'down-left',
+            'left',
+            'up-left',
+            'up',
+            'up-right',
+        ];
+        const angle = Math.atan2(y, x);
+        const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+        this.currentDirection = octantDirs[octant];
     }
 
     private playWalk() {

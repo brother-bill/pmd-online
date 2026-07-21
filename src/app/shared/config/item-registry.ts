@@ -30,7 +30,7 @@ export type ItemEffect =
     | { kind: 'warp' }
     | { kind: 'permanent-stat'; stat: PermanentStat; amount: number }
     | { kind: 'level-change'; delta: number }
-    | { kind: 'revive' }
+    | { kind: 'revive'; full?: boolean }
     | { kind: 'escape' }
     | { kind: 'room-effect'; effect: RoomEffect }
     | { kind: 'teach-move'; move: string }
@@ -213,6 +213,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 
         // ─── seeds (throwing a seed feeds it to the target — PMD-critical) ───
         def({ id: 'reviver_seed', name: 'Reviver Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'revive' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'max_reviver_seed', name: 'Max Reviver Seed', category: 'seed', texture: 'Seed_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'revive', full: true }, shopWeight: 1, stackable: true }),
         def({ id: 'blast_seed', name: 'Blast Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'damage', amount: 40 }, throwable: { damage: 40 }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'sleep_seed', name: 'Sleep Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'sleep' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'stun_seed', name: 'Stun Seed', category: 'seed', texture: 'Seed_Brown.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'paralysis' }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
@@ -397,7 +398,9 @@ function describeItemEffect(effect: ItemEffect): string {
                 ? `Raises the eater's level by ${effect.delta}.`
                 : `Lowers the eater's level by ${-effect.delta}.`;
         case 'revive':
-            return 'Revives a fainted team member.';
+            return effect.full
+                ? 'Revives a fainted team member with full HP and all PP restored.'
+                : 'Revives a fainted team member with full HP and half PP.';
         case 'escape':
             return 'Whisks the team out of the dungeon, ending the expedition safely.';
         case 'room-effect':

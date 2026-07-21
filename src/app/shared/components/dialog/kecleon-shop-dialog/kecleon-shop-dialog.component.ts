@@ -123,10 +123,13 @@ export interface KecleonShopDialogData {
     `,
     styles: [
         `
+            /* Content-sized frame, viewport-capped (pmd-menu-panel model,
+               2026-07-21). The old fixed 70dvh height + pinned footer left
+               a ~2-row body on 1440p and could run past the letterboxed
+               canvas on non-16:9 windows — only the LIST scrolls now. */
             app-pmd-dialog-frame {
                 width: 420px;
-                /* Fixed (not max-) height: buy/sell tabs hold one frame size */
-                height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -135,7 +138,7 @@ export interface KecleonShopDialogData {
             }
 
             .money {
-                margin: 2px 0 10px;
+                margin: 2px 0 6px;
                 color: var(--pmd-gold-bright);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
@@ -161,10 +164,15 @@ export interface KecleonShopDialogData {
                 background: rgba(255, 255, 255, 0.25);
             }
 
+            /* The list is the scroll region (hub-menu .menu-scroll pattern):
+               header/footer stay visible, tab switches keep a stable body. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+                min-height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow-y: auto;
             }
 
             .row {
@@ -174,9 +182,9 @@ export interface KecleonShopDialogData {
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 6px 8px;
-                margin-bottom: 4px;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                padding: 3px 8px;
+                margin-bottom: 2px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .row.selected {
@@ -202,8 +210,8 @@ export interface KecleonShopDialogData {
 
             .info {
                 flex: 0 0 auto;
-                margin-top: 8px;
-                padding: 6px 8px;
+                margin-top: 6px;
+                padding: 4px 8px;
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
@@ -218,7 +226,7 @@ export interface KecleonShopDialogData {
             }
 
             .close {
-                margin-top: 10px;
+                margin-top: 6px;
                 align-self: flex-end;
             }
 

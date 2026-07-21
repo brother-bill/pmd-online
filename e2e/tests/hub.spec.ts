@@ -64,7 +64,8 @@ test.describe('hub stations (doc 08)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
         const storage = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
         await expect(storage).toBeVisible();
-        await storage.getByRole('tab', { name: 'Items' }).click();
+        // (Items-only since 2026-07-21 — the roster list lives in the
+        // Chansey team dialog, so there are no tabs anymore.)
 
         // Deposit: bag → vault
         await storage.getByRole('button', { name: 'Deposit one Oran Berry' }).click();

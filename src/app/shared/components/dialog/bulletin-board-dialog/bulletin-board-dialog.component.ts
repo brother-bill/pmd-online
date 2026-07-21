@@ -3,6 +3,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
+import { getItemDef } from '../../../config/item-registry';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../core/services/database/database.service';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
@@ -190,6 +191,9 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                     <span class="mission-detail">
                         Fell in {{ dungeonName(job.dungeonId) }} · B{{ job.floor }}F · same-seed
                         run · {{ rescueRp }} RP
+                        @if (job.rewardItemId) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(job.rewardItemId) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         <button
@@ -296,6 +300,10 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 color: #80d8ff;
             }
 
+            .bonus {
+                color: var(--pmd-gold-bright);
+            }
+
             .mission-actions {
                 margin-top: 4px;
                 display: flex;
@@ -377,6 +385,11 @@ export class BulletinBoardDialogComponent {
     protected readonly rescueRp = RESCUE_REWARD_RP;
     protected readonly signedIn = this.auth.isSignedIn;
     protected readonly rescueJobs = signal<RescueJob[]>([]);
+
+    /** Display name for the SOS thank-you item on rescue rows. */
+    protected itemLabel(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
 
     private readonly storyState = inject(StoryStateService);
     private readonly progress = inject(ProgressService);
@@ -532,6 +545,10 @@ export class BulletinBoardDialogComponent {
         await this.save.earnMoney(mission.reward.money);
         if (mission.reward.item) {
             await this.save.addToBag(mission.reward.item, 1);
+        }
+        // Rescue thank-you (2026-07-21): the item the fallen player attached
+        if (mission.reward.bonusItem) {
+            await this.save.addToBag(mission.reward.bonusItem, 1);
         }
         const { crossed } = await this.save.awardRp(mission.reward.rp);
         this.notice.set(`Claimed ${mission.reward.money}P + ${mission.reward.rp} RP!`);

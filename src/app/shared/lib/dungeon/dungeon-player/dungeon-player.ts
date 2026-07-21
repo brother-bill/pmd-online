@@ -99,6 +99,18 @@ export class DungeonPlayer {
     // positions of enemies the player can currently see
     public getVisibleEnemies?: () => { x: number; y: number }[];
     private targetCycleIndex = 0;
+    // Z pressed mid-step: the orient runs as soon as the step lands instead
+    // of being swallowed (2026-07-21)
+    private queuedFaceEnemy = false;
+
+    // Keyboard listeners that must detach on destroy: Phaser Key objects are
+    // shared per scene, so a rebuilt player (boss-floor entry) would leave
+    // the old player's handlers firing first — on destroyed sprites.
+    private keyBindings: {
+        key: Phaser.Input.Keyboard.Key;
+        event: string;
+        handler: (...args: unknown[]) => void;
+    }[] = [];
 
     // Walk-to-idle: let walk cycle finish before switching to idle
     private pendingWalkToIdle = false;
@@ -250,6 +262,18 @@ export class DungeonPlayer {
                         this.prevGamepadA = aPressed;
                     } else {
                         this.gamepadRunHeld = false;
+                    }
+
+                    // A Z press swallowed mid-step fires now that we're free
+                    if (
+                        this.queuedFaceEnemy &&
+                        !this.isMoving &&
+                        !this.isAttacking &&
+                        !this.isWarping &&
+                        !uiCaptured
+                    ) {
+                        this.queuedFaceEnemy = false;
+                        this.cycleFaceEnemy();
                     }
 
                     if (this.isWarping) {
@@ -656,7 +680,12 @@ export class DungeonPlayer {
      */
     private cycleFaceEnemy(): void {
         // turnLocked deliberately allowed: snapping facing consumes no turn
-        if (this.isMoving || this.isAttacking) return;
+        if (this.isMoving || this.isAttacking) {
+            // Mid-step press: honor it once the step lands instead of
+            // silently dropping it (a very common timing on approach)
+            this.queuedFaceEnemy = true;
+            return;
+        }
         const enemies = this.getVisibleEnemies?.() ?? [];
         if (enemies.length === 0) return;
 
@@ -971,12 +1000,20 @@ export class DungeonPlayer {
 
         // **Important**: We do NOT rely on input$ for space toggles.
         // Instead, we simply set flags here:
+        const bindKey = (
+            key: Phaser.Input.Keyboard.Key | undefined,
+            event: string,
+            handler: (...args: unknown[]) => void,
+        ) => {
+            if (!key) return;
+            key.on(event, handler);
+            this.keyBindings.push({ key, event, handler });
+        };
         const BKey = kb?.addKey('B');
-        BKey?.on('down', () => {
+        bindKey(BKey, 'down', () => {
             this.isBKeyHeld = true;
         });
-
-        BKey?.on('up', () => {
+        bindKey(BKey, 'up', () => {
             this.isBKeyHeld = false;
         });
 
@@ -997,8 +1034,8 @@ export class DungeonPlayer {
         this.zKey = kb?.addKey('Z');
         for (const keyName of ['Z', 'C', 'R']) {
             const key = kb?.addKey(keyName);
-            key?.on('down', startRotation);
-            key?.on('up', endRotation);
+            bindKey(key, 'down', startRotation as (...args: unknown[]) => void);
+            bindKey(key, 'up', endRotation);
         }
     }
 
@@ -1273,6 +1310,14 @@ export class DungeonPlayer {
         this.destroy$.next();
         this.destroy$.complete();
         this.cancelPendingWalkToIdle();
+        // Detach key handlers — the Key objects outlive this player (shared
+        // per scene), and a stale startRotation running against destroyed
+        // graphics/sprites threw before the REBUILT player's handler ran,
+        // which is why Z went dead after boss-floor entry (2026-07-21).
+        for (const { key, event, handler } of this.keyBindings) {
+            key.off(event, handler);
+        }
+        this.keyBindings = [];
         // sprite may not exist yet if the floor is abandoned mid-init (same
         // fast-exit race as HubWorldPlayer.destroy — must not throw in a
         // scene-transition step)

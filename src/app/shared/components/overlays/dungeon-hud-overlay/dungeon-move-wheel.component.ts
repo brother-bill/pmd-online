@@ -39,9 +39,13 @@ const PAD = {
  *
  * Casting goes through the same DungeonActionService the ground menu uses,
  * so it respects PP, the turn gate, and MP round lockstep for free. While
- * the wheel is held it owns input (store.moveWheelOpen) — the ground menu
+ * the wheel is open it owns input (store.moveWheelOpen) — the ground menu
  * and Phaser gameplay both stand down, so the face buttons don't
  * double-fire as attack / menu-toggle.
+ *
+ * Casting CLOSES the wheel (2026-07-21): a closed wheel + fresh trigger
+ * press to reopen reads better than the old stay-open-but-inert
+ * one-cast-per-hold latch, which looked like the wheel had broken.
  */
 @Component({
     selector: 'app-dungeon-move-wheel',
@@ -50,7 +54,7 @@ const PAD = {
     template: `
         @if (open()) {
         <div class="wheel-backdrop">
-            <div class="wheel" role="dialog" aria-label="Quick move wheel" [class.casted]="casted()">
+            <div class="wheel" role="dialog" aria-label="Quick move wheel">
                 @for (spoke of spokes(); track spoke.dir) {
                 <div class="spoke {{ spoke.dir }}" [class.empty]="!spoke.slot">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
@@ -62,7 +66,7 @@ const PAD = {
                     }
                 </div>
                 }
-                <div class="hint">{{ casted() ? '✓' : 'Q / LT · pick a move' }}</div>
+                <div class="hint">Q / LT · pick a move</div>
             </div>
         </div>
         }
@@ -88,9 +92,6 @@ const PAD = {
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
                 transition: opacity 120ms ease;
-            }
-            .wheel.casted {
-                opacity: 0.5;
             }
             .spoke {
                 position: absolute;

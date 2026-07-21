@@ -59,7 +59,22 @@ function makeEngine(opts: { belly?: number; weather?: string | null } = {}) {
     );
     const tick = () =>
         (engine as never as { applyNaturalRegen(): void }).applyNaturalRegen();
-    return { engine, playerAdapter, tick };
+    return { engine, playerAdapter, grid, tick };
+}
+
+function makeAlly(id = 'ally-1') {
+    return {
+        id,
+        speciesName: 'Bulbasaur',
+        pokemonId: '0001',
+        position: { x: 2, y: 1 },
+        direction: 'down' as const,
+        stats: createEntityStats('Bulbasaur', 10),
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: true,
+        statuses: [] as { type: string; turnsLeft: number }[],
+    };
 }
 
 describe('natural walking regen (classic 1 HP / 4 turns)', () => {
@@ -106,6 +121,30 @@ describe('natural walking regen (classic 1 HP / 4 turns)', () => {
         playerAdapter.stats.types = ['Rock'];
         for (let i = 0; i < BALANCE.naturalRegenEveryTurns; i++) tick();
         expect(playerAdapter.stats.hp).toBe(6); // Rock shrugs off sandstorm
+    });
+
+    it('allies heal on the same schedule as the player', () => {
+        const { grid, tick } = makeEngine();
+        const ally = makeAlly();
+        grid.add(ally as never);
+        ally.stats.hp = 5;
+        for (let i = 0; i < BALANCE.naturalRegenEveryTurns - 1; i++) tick();
+        expect(ally.stats.hp).toBe(5); // still charging
+        tick();
+        expect(ally.stats.hp).toBe(6);
+    });
+
+    it('a player attack pauses only the player, not the allies', () => {
+        const { engine, playerAdapter, grid, tick } = makeEngine();
+        const ally = makeAlly();
+        grid.add(ally as never);
+        playerAdapter.stats.hp = 5;
+        ally.stats.hp = 5;
+        const priv = engine as never as { playerAttackedThisTurn: boolean };
+        priv.playerAttackedThisTurn = true;
+        for (let i = 0; i < BALANCE.naturalRegenEveryTurns; i++) tick();
+        expect(playerAdapter.stats.hp).toBe(5); // paused every turn
+        expect(ally.stats.hp).toBe(6); // ally unaffected
     });
 
     it('attack turns pause the counter without resetting it', () => {

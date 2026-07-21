@@ -154,7 +154,7 @@ export const pmdBagSchema = {
 
 /** Kangaskhan storage inventory (doc 09 §1) — same shape as the bag. */
 export const pmdStorageSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'itemId',
     type: 'object',
     properties: {
@@ -163,6 +163,15 @@ export const pmdStorageSchema = {
             maxLength: 64,
         },
         qty: {
+            type: 'number',
+        },
+        /**
+         * v1 (2026-07-21): over-cap deliveries. Run loot banks cap-exempt so
+         * nothing a player carried out is ever dropped, but the excess lands
+         * HERE — visible, withdraw-only — instead of silently inflating the
+         * usable storage past the rank cap.
+         */
+        lockedQty: {
             type: 'number',
         },
     },
@@ -234,7 +243,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 3,
+    version: 4,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -297,6 +306,12 @@ export const pmdRunStateSchema = {
          *  money can't be Persian-Bank-deposited to dodge the collapse. */
         money: {
             type: 'number',
+        },
+        /** Thank-you item attached to the SOS (v4, 2026-07-21): already
+         *  deducted at post time; refunded to storage if the rescue
+         *  expires/cancels, kept by the rescuer when it succeeds. */
+        rescueRewardItem: {
+            type: ['string', 'null'],
         },
         updatedAt: {
             type: 'string',

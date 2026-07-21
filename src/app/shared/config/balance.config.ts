@@ -144,6 +144,13 @@ export const BALANCE = {
     roomSight: 8,
     /** Turns of memory before losing track of target. */
     aiMemoryTurns: 4,
+    /**
+     * Z-targeting (player aim assist, not an AI stat): how far a
+     * line-of-sight enemy can be and still be face-snapped to. Wider than
+     * corridorSight — the player can SEE further than corridor AI does,
+     * and aiming is UX, not balance.
+     */
+    zTargetSight: 6,
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
 

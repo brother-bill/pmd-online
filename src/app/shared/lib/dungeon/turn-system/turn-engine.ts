@@ -520,8 +520,6 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
-            // Ally phase
-            this.store.setPhase('ally');
             // Fallen allies leave the field first — covers death paths that
             // bypass handleDefeatedEntities (status ticks, traps).
             // Remote-peer mirrors are exempt: their owner client resolves
@@ -533,18 +531,6 @@ export class TurnEngine implements TurnEngineContext {
                     this.removeEntity(ally);
                 }
             }
-            const allies = this.entityGrid.getAllAllies();
-            for (const ally of allies) {
-                if (!this.running) break;
-                if (ally.isRemotePeer) continue; // mirrors don't take turns
-                // Slowed allies act every other turn (same rule enemies get)
-                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
-                    continue;
-                }
-                await this.processEntity(ally);
-            }
-
-            if (!this.running) break;
 
             // Enemy phase
             this.store.setPhase('enemy');
@@ -682,6 +668,26 @@ export class TurnEngine implements TurnEngineContext {
                 if (enemy.stats.hp > 0) {
                     enemy.returnToIdle?.();
                 }
+            }
+
+            if (!this.running) break;
+
+            // Ally phase — deliberately AFTER the enemy phase (2026-07-21):
+            // allies react to where enemies actually ended up instead of
+            // preempting them. With allies first, a leader waiting a turn to
+            // bait an enemy one tile closer would watch an eager ally step
+            // into the gap and body-block the approach.
+            this.store.setPhase('ally');
+            const allies = this.entityGrid.getAllAllies();
+            for (const ally of allies) {
+                if (!this.running) break;
+                if (ally.isRemotePeer) continue; // mirrors don't take turns
+                if (ally.stats.hp <= 0) continue; // felled during the enemy phase
+                // Slowed allies act every other turn (same rule enemies get)
+                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
+                    continue;
+                }
+                await this.processEntity(ally);
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -2031,6 +2037,10 @@ export class TurnEngine implements TurnEngineContext {
         const adapter = this.playerAdapter;
         adapter.stats.hp = Math.max(1, Math.min(adapter.stats.maxHp, Math.floor(hp)));
         this.statusEngine.clearAll(adapter);
+        // Any revive brings moves back too — a revived body with dry PP
+        // could only Struggle (2026-07-21). Teammate-seed / floor-advance
+        // revives use the plain-seed half restore.
+        this.ppTracker.restorePPFraction(adapter.id, 0.5);
         const occupant = this.entityGrid.getAt(adapter.position);
         if (!occupant) {
             this.entityGrid.add(adapter);
@@ -2046,19 +2056,44 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
+    /**
+     * Which reviver seed the bag would spend next: the plain seed goes
+     * first (half PP), the Max Reviver Seed (full PP) only when no plain
+     * one is left — spending the premium seed first was a waste.
+     */
+    private nextReviverSeed(): { itemKey: string; name: string; full: boolean } | null {
+        const has = (key: string) =>
+            this.store.inventory().some(i => i.itemKey === key && i.count > 0);
+        if (has('reviver_seed')) {
+            return { itemKey: 'reviver_seed', name: 'Reviver Seed', full: false };
+        }
+        if (has('max_reviver_seed')) {
+            return { itemKey: 'max_reviver_seed', name: 'Max Reviver Seed', full: true };
+        }
+        return null;
+    }
+
+    /** Full HP + status clear + the seed's PP restore (half or all). */
+    private applyRevive(target: DungeonEntity, fullPp: boolean): void {
+        target.stats.hp = target.stats.maxHp;
+        this.statusEngine.clearAll(target);
+        if (fullPp) {
+            this.ppTracker.restoreAllPP(target.id);
+        } else {
+            this.ppTracker.restorePPFraction(target.id, 0.5);
+        }
+    }
+
     /** Reviver Seed intercept (doc 06 §3.4): consumed before any faint.
      *  LEADER-ONLY since 2026-07-18 — ally faints route through the async
      *  defeat pipeline, which ASKS before spending a seed on an ally. */
     tryReviverIntercept(target: DungeonEntity): boolean {
         if (!target.isPlayer) return false;
-        const hasSeed = this.store
-            .inventory()
-            .some(i => i.itemKey === 'reviver_seed' && i.count > 0);
-        if (!hasSeed) return false;
-        this.store.removeFromInventory('reviver_seed');
-        target.stats.hp = target.stats.maxHp;
-        this.statusEngine.clearAll(target);
-        this.addMessage(`The Reviver Seed activated! ${target.speciesName} was revived!`);
+        const seed = this.nextReviverSeed();
+        if (!seed) return false;
+        this.store.removeFromInventory(seed.itemKey);
+        this.applyRevive(target, seed.full);
+        this.addMessage(`The ${seed.name} activated! ${target.speciesName} was revived!`);
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -2442,15 +2477,15 @@ export class TurnEngine implements TurnEngineContext {
             defeated.isAlly &&
             defeated.stats.hp <= 0 &&
             this.onConfirmAllyRevive &&
-            this.store.inventory().some(i => i.itemKey === 'reviver_seed' && i.count > 0)
+            this.nextReviverSeed() !== null
         ) {
             const useIt = await this.onConfirmAllyRevive(defeated);
-            if (useIt) {
-                this.store.removeFromInventory('reviver_seed');
-                defeated.stats.hp = defeated.stats.maxHp;
-                this.statusEngine.clearAll(defeated);
+            const seed = useIt ? this.nextReviverSeed() : null;
+            if (seed) {
+                this.store.removeFromInventory(seed.itemKey);
+                this.applyRevive(defeated, seed.full);
                 this.addMessage(
-                    `The Reviver Seed activated! ${defeated.speciesName} was revived!`,
+                    `The ${seed.name} activated! ${defeated.speciesName} was revived!`,
                 );
                 this.store.syncEntities(this.snapshotEntities());
                 return;

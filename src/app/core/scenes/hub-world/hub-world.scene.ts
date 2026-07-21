@@ -968,6 +968,13 @@ export class HubWorldScene extends BaseScene {
             await this.save.updateProfile({ money: profile.money - moneyLost });
         }
         await this.bankLootToStorage(state.inventory, 1 - BALANCE.collapseItemLossPct);
+        // The SOS thank-you was set aside at post time — no rescue came, so
+        // it returns in full (not subject to the collapse loss cut). The
+        // 'rescued' resume path never gets here, so a paid-out reward can't
+        // double-refund.
+        if (state.rescueRewardItem) {
+            await this.save.bankToStorage(state.rescueRewardItem, 1);
+        }
         // state.money (run-locked findings) is deliberately NOT credited:
         // carried money is what a collapse takes
         await this.db.clearRunState(state.dungeonId);
