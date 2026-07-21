@@ -78,6 +78,8 @@ export interface PmdRosterEntry {
 export interface PmdBagEntry {
     itemId: string;
     qty: number;
+    /** Storage only (schema v1): over-cap deliveries, withdraw-only. */
+    lockedQty?: number;
 }
 
 export type PmdMissionStatus = 'accepted' | 'completed' | 'claimed';
@@ -139,6 +141,8 @@ export interface PmdRunState {
     turnCount?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
+    /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
+    rescueRewardItem?: string | null;
     /** 'pit' runs resume from pitParty copies, not the roster. */
     mode?: 'story' | 'pit';
     pitParty?: PmdPitPartyMember[];
@@ -242,6 +246,8 @@ export class DatabaseService {
                 },
                 pmdStorage: {
                     schema: pmdStorageSchema,
+                    // v1 added optional lockedQty (over-cap deliveries)
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
@@ -250,11 +256,13 @@ export class DatabaseService {
                     schema: pmdRunStateSchema,
                     // v1 added optional party vitals + turnCount;
                     // v2 added optional mode + pitParty (multi-run parking);
-                    // v3 added optional lootedTiles (no floor-loot respawn)
+                    // v3 added optional lootedTiles (no floor-loot respawn);
+                    // v4 added optional rescueRewardItem (SOS thank-you)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
+                        4: (d: unknown) => d,
                     },
                 },
             });

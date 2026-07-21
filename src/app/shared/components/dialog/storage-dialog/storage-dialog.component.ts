@@ -1,16 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
-import { getPMDSpecies } from '../../../lib/pokemon-data';
+import { describeItem } from '../../../config/item-registry';
 
 /**
- * Kangaskhan Storage (doc 08 §4): inspect the recruited roster, and move
- * items bag ⇄ storage. Storage capacity reads from the team rank tier
- * (doc 04); the bag's slot cap applies on withdraw.
+ * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage
+ * capacity reads from the team rank tier (doc 04); the bag's slot cap
+ * applies on withdraw. Over-cap deliveries (run loot banked past the cap)
+ * sit in a locked bin — withdraw-only until space frees up.
+ *
+ * Pokémon management deliberately lives ONLY in the Chansey team dialog —
+ * this used to duplicate the roster list (removed 2026-07-21).
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -20,56 +23,19 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
     template: `
         <app-pmd-dialog-frame role="dialog" aria-label="Kangaskhan Storage">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
-            <div class="tabs" role="tablist" pmdDialogHeader>
-                <button
-                    type="button"
-                    role="tab"
-                    class="tab"
-                    [attr.aria-selected]="tab() === 'pokemon'"
-                    [class.active]="tab() === 'pokemon'"
-                    (click)="tab.set('pokemon')">
-                    Pokémon
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    class="tab"
-                    [attr.aria-selected]="tab() === 'items'"
-                    [class.active]="tab() === 'items'"
-                    (click)="tab.set('items')">
-                    Items
-                </button>
-            </div>
 
-            @if (tab() === 'pokemon') {
-            <ul class="rows">
-                @for (member of roster(); track member.id) {
-                <li class="row">
-                    <span class="name">
-                        @if (member.shiny) {✨ } {{ member.species }} <small>Lv {{ member.level }}</small>
-                        @if (member.isBossRecruit) {
-                        <span class="badge" title="Legendary recruit">★</span>
-                        }
-                    </span>
-                    <span class="detail">{{ member.moves.join(' · ') || '—' }}</span>
-                    <span class="ability">{{ abilityName(member.species) }}</span>
-                    <span class="slot">{{ slotLabel(member.partySlot) }}</span>
-                </li>
-                } @empty {
-                <li class="row">No Pokémon in storage yet — recruit some in dungeons!</li>
-                }
-            </ul>
-            } @else {
             <h3 class="section">Your bag</h3>
             <ul class="rows bag">
                 @for (row of bag(); track row.itemId) {
                 <li class="row inline">
-                    <span class="name">{{ row.name }}</span>
+                    <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                     <span class="detail">×{{ row.qty }}</span>
                     <button
                         type="button"
                         class="pmd-button action"
                         [attr.aria-label]="'Deposit one ' + row.name"
+                        (mouseenter)="hovered.set(row.itemId)"
+                        (focus)="hovered.set(row.itemId)"
                         (click)="deposit(row.itemId)">
                         Deposit
                     </button>
@@ -78,16 +44,19 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 <li class="row">Your bag is empty.</li>
                 }
             </ul>
+
             <h3 class="section">In storage <span class="usage">{{ used() }}/{{ cap() }}</span></h3>
             <ul class="rows vault">
                 @for (row of storage(); track row.itemId) {
                 <li class="row inline">
-                    <span class="name">{{ row.name }}</span>
+                    <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                     <span class="detail">×{{ row.qty }}</span>
                     <button
                         type="button"
                         class="pmd-button action"
                         [attr.aria-label]="'Withdraw one ' + row.name"
+                        (mouseenter)="hovered.set(row.itemId)"
+                        (focus)="hovered.set(row.itemId)"
                         (click)="withdraw(row.itemId)">
                         Withdraw
                     </button>
@@ -96,9 +65,39 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 <li class="row">The item vault is empty.</li>
                 }
             </ul>
+
+            @if (locked().length > 0) {
+            <h3 class="section locked-head">
+                🔒 Locked away <span class="usage">{{ lockedCount() }}</span>
+            </h3>
+            <p class="locked-hint">
+                Over-cap deliveries from expeditions. Withdraw them, or free vault space and
+                they'll move in on their own.
+            </p>
+            <ul class="rows">
+                @for (row of locked(); track row.itemId) {
+                <li class="row inline lockedrow">
+                    <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                    <span class="detail">×{{ row.lockedQty }}</span>
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [attr.aria-label]="'Withdraw one locked ' + row.name"
+                        (mouseenter)="hovered.set(row.itemId)"
+                        (focus)="hovered.set(row.itemId)"
+                        (click)="withdrawLocked(row.itemId)">
+                        Withdraw
+                    </button>
+                </li>
+                }
+            </ul>
+            }
+
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
-            } }
+            }
+
+            <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
             <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
                 Close
             </button>
@@ -108,34 +107,12 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
         `
             app-pmd-dialog-frame {
                 width: 440px;
-                /* Fixed (not max-) height: pokemon/items tabs hold one frame size */
-                height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
                 margin: 0 0 8px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
-            }
-
-            .tabs {
-                display: flex;
-                gap: 4px;
-                margin-bottom: 8px;
-            }
-
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                padding: 4px;
-                cursor: pointer;
-            }
-
-            .tab.active {
-                background: rgba(255, 255, 255, 0.25);
             }
 
             .rows {
@@ -163,6 +140,17 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 opacity: 0.8;
             }
 
+            .locked-head {
+                color: var(--pmd-gold-bright);
+                opacity: 1;
+            }
+
+            .locked-hint {
+                margin: 0 0 4px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.6;
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -179,12 +167,12 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
             .row {
                 display: grid;
                 grid-template-columns: 1fr auto;
-                grid-template-areas: 'name slot' 'detail slot' 'ability slot';
+                grid-template-areas: 'name slot';
                 gap: 0 8px;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 6px 8px;
+                padding: 4px 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
@@ -194,6 +182,11 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 grid-template-columns: 1fr auto auto;
                 grid-template-areas: 'name detail slot';
                 align-items: center;
+            }
+
+            .row.lockedrow {
+                border-color: rgba(255, 215, 0, 0.35);
+                background: rgba(255, 215, 0, 0.06);
             }
 
             .name {
@@ -206,22 +199,18 @@ import { getPMDSpecies } from '../../../lib/pokemon-data';
                 opacity: 0.6;
             }
 
-            .ability {
-                grid-area: ability;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold-bright);
-                opacity: 0.85;
-            }
-
-            .slot {
-                grid-area: slot;
-                align-self: center;
+            /* Fixed-height info pane (Kecleon pattern): swapping descriptions
+               never reflows the list above. */
+            .info {
+                flex: 0 0 auto;
+                height: calc(3 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                overflow: hidden;
+                margin-top: 8px;
+                padding-top: 4px;
+                border-top: 1px solid rgba(255, 255, 255, 0.25);
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
-            }
-
-            .badge {
-                color: var(--pmd-gold-bright);
+                line-height: 1.35;
+                opacity: 0.85;
             }
 
             .close {
@@ -237,28 +226,26 @@ export class StorageDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
 
-    protected readonly tab = signal<'pokemon' | 'items'>('pokemon');
-    protected readonly roster = signal<PmdRosterEntry[]>([]);
     protected readonly bag = signal<{ itemId: string; name: string; qty: number }[]>([]);
     protected readonly storage = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
     protected readonly used = signal(0);
     protected readonly cap = signal(0);
     protected readonly notice = signal('');
+    protected readonly hovered = signal<string | null>(null);
+
+    protected readonly lockedCount = computed(() =>
+        this.locked().reduce((sum, row) => sum + row.lockedQty, 0),
+    );
+
+    protected readonly infoText = computed(() => {
+        const key = this.hovered();
+        if (!key) return 'Hover an item for details.';
+        return describeItem(key);
+    });
 
     constructor() {
         void this.refresh();
-    }
-
-    protected slotLabel(slot: number): string {
-        if (slot === 0) return 'Leader';
-        if (slot > 0) return `Party ${slot}`;
-        return 'Storage';
-    }
-
-    /** Primary (slot-0) ability name for the stored species, e.g. "Static". */
-    protected abilityName(species: string): string {
-        const name = getPMDSpecies(species)?.abilities['0'];
-        return name ? `⭑ ${name}` : '';
     }
 
     protected async deposit(itemId: string): Promise<void> {
@@ -283,19 +270,42 @@ export class StorageDialogComponent {
         await this.refresh();
     }
 
+    protected async withdrawLocked(itemId: string): Promise<void> {
+        const moved = await this.save.withdrawLockedFromStorage(itemId, 1);
+        this.notice.set(
+            moved
+                ? `Claimed 1 ${this.itemName(itemId)} from the locked deliveries.`
+                : 'Kangaskhan: “Your bag has no free slot for that, dear!”',
+        );
+        if (moved) this.sync.markDirty();
+        await this.refresh();
+    }
+
     private itemName(itemId: string): string {
         return ITEM_CONFIGS[itemId]?.name ?? itemId;
     }
 
     private async refresh(): Promise<void> {
-        this.roster.set(await this.save.getRoster());
+        // Rebalance the locked bin first: pre-v1 over-cap saves demote their
+        // excess, and freed vault space promotes waiting deliveries.
+        await this.save.normalizeStorageOverflow();
         const toRow = (entry: { itemId: string; qty: number }) => ({
             itemId: entry.itemId,
             name: this.itemName(entry.itemId),
             qty: entry.qty,
         });
         this.bag.set((await this.save.getBag()).map(toRow));
-        this.storage.set((await this.save.getStorage()).map(toRow));
+        const stored = await this.save.getStorage();
+        this.storage.set(stored.filter(s => s.qty > 0).map(toRow));
+        this.locked.set(
+            stored
+                .filter(s => s.lockedQty > 0)
+                .map(s => ({
+                    itemId: s.itemId,
+                    name: this.itemName(s.itemId),
+                    lockedQty: s.lockedQty,
+                })),
+        );
         const usage = await this.save.getStorageUsage();
         this.used.set(usage.used);
         this.cap.set(usage.cap);

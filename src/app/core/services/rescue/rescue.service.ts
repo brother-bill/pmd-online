@@ -12,6 +12,8 @@ export interface RescueJob {
     seed: string;
     teamName: string;
     leaderSpecies: string;
+    /** Thank-you item the fallen player attached (2026-07-21) — extra rescuer reward. */
+    rewardItemId?: string | null;
     status: 'open' | 'claimed' | 'rescued' | 'expired';
     createdAt: string;
 }
@@ -23,6 +25,7 @@ export interface PostRescueInput {
     seed: string;
     teamName: string;
     leaderSpecies: string;
+    rewardItemId?: string;
 }
 
 export const RESCUE_MISSION_PREFIX = 'player-rescue-';
@@ -61,7 +64,14 @@ export function rescueJobToMission(job: RescueJob): Mission {
         // target doubles as the marker sprite in-dungeon — show the fallen leader
         target: job.leaderSpecies,
         difficulty,
-        reward: { money: 0, rp: RESCUE_REWARD_RP, item: RESCUE_REWARD_ITEMS[difficulty - 1] },
+        reward: {
+            money: 0,
+            rp: RESCUE_REWARD_RP,
+            item: RESCUE_REWARD_ITEMS[difficulty - 1],
+            // Poster's thank-you rides inside the Mission so it replicates
+            // P2P and pays out through the normal claim path
+            bonusItem: job.rewardItemId ?? undefined,
+        },
     };
 }
 

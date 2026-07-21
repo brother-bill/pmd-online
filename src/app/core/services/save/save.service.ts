@@ -388,19 +388,74 @@ export class SaveService {
 
     // ─── Kangaskhan storage (doc 08 §4 / doc 09 §1) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number }[]> {
+    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
-        return docs.map(d => ({ itemId: d.itemId, qty: d.qty }));
+        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 }));
     }
 
     /** Total stored item count vs. the rank tier's storage cap (doc 04). */
-    async getStorageUsage(): Promise<{ used: number; cap: number }> {
+    async getStorageUsage(): Promise<{ used: number; cap: number; locked: number }> {
         const [storage, profile] = await Promise.all([this.getStorage(), this.getProfile()]);
         return {
             used: storage.reduce((sum, s) => sum + s.qty, 0),
             cap: rankForRp(profile.rankPoints).storageCap,
+            locked: storage.reduce((sum, s) => sum + s.lockedQty, 0),
         };
+    }
+
+    /**
+     * Rebalance the locked-overflow bin against the cap (2026-07-21).
+     * Ran on storage-dialog open, after withdraws, and after banking:
+     * - used > cap (pre-v1 saves banked straight past the cap): demote the
+     *   excess into lockedQty so usable storage honors the rank cap again.
+     * - used < cap while locked items wait: promote them into the free
+     *   space — freeing room "unlocks" deliveries without extra ceremony.
+     * Deterministic order (itemId) so repeated runs settle identically.
+     */
+    async normalizeStorageOverflow(): Promise<void> {
+        const collections = await this.db.collections();
+        const docs = (await collections.pmdStorage.find().exec()).sort((a, b) =>
+            a.itemId.localeCompare(b.itemId),
+        );
+        const profile = await this.getProfile();
+        const cap = rankForRp(profile.rankPoints).storageCap;
+        const used = docs.reduce((sum, d) => sum + d.qty, 0);
+
+        if (used > cap) {
+            let excess = used - cap;
+            for (const doc of docs) {
+                if (excess <= 0) break;
+                const demote = Math.min(doc.qty, excess);
+                if (demote <= 0) continue;
+                excess -= demote;
+                await doc.incrementalPatch({
+                    qty: doc.qty - demote,
+                    lockedQty: (doc.lockedQty ?? 0) + demote,
+                });
+            }
+        } else if (used < cap) {
+            let free = cap - used;
+            for (const doc of docs) {
+                if (free <= 0) break;
+                const locked = doc.lockedQty ?? 0;
+                const promote = Math.min(locked, free);
+                if (promote <= 0) continue;
+                free -= promote;
+                await doc.incrementalPatch({
+                    qty: doc.qty + promote,
+                    lockedQty: locked - promote,
+                });
+            }
+        }
+
+        // Sweep fully-empty rows left behind by locked-side withdrawals
+        const after = await collections.pmdStorage.find().exec();
+        for (const doc of after) {
+            if (doc.qty <= 0 && (doc.lockedQty ?? 0) <= 0) {
+                await doc.remove();
+            }
+        }
     }
 
     /** Move items bag → storage; false when the storage cap would overflow. */
@@ -425,16 +480,57 @@ export class SaveService {
      * player legitimately carried out is worse than briefly exceeding the
      * storage cap. Deliberately NOT for shop/board flows — those keep
      * depositToStorage's cap check.
+     *
+     * v1 (2026-07-21): the cap-exempt part lands in the LOCKED bin — what
+     * fits under the rank cap stores normally, the rest waits as a
+     * withdraw-only delivery instead of inflating usable storage.
      */
     async bankToStorage(itemId: string, qty = 1): Promise<void> {
         if (qty <= 0) return;
+        const { used, cap } = await this.getStorageUsage();
+        const fits = Math.max(0, Math.min(qty, cap - used));
+        const overflow = qty - fits;
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (existing) {
-            await existing.incrementalPatch({ qty: existing.qty + qty });
+            await existing.incrementalPatch({
+                qty: existing.qty + fits,
+                lockedQty: (existing.lockedQty ?? 0) + overflow,
+            });
         } else {
-            await collections.pmdStorage.insert({ itemId, qty });
+            await collections.pmdStorage.insert({ itemId, qty: fits, lockedQty: overflow });
         }
+    }
+
+    /**
+     * Remove items from storage WITHOUT routing through the bag (2026-07-21):
+     * used when an item is given away directly (SOS thank-you reward).
+     */
+    async consumeFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (!existing || existing.qty < qty) return false;
+        if (existing.qty === qty && (existing.lockedQty ?? 0) === 0) {
+            await existing.remove();
+        } else {
+            await existing.incrementalPatch({ qty: existing.qty - qty });
+        }
+        return true;
+    }
+
+    /** Claim a locked over-cap delivery into the bag (bag cap enforced). */
+    async withdrawLockedFromStorage(itemId: string, qty = 1): Promise<boolean> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (!existing || (existing.lockedQty ?? 0) < qty) return false;
+        if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
+        const remainingLocked = (existing.lockedQty ?? 0) - qty;
+        if (existing.qty <= 0 && remainingLocked <= 0) {
+            await existing.remove();
+        } else {
+            await existing.incrementalPatch({ lockedQty: remainingLocked });
+        }
+        return true;
     }
 
     /** Move items storage → bag; false when missing or the bag is full. */

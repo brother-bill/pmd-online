@@ -4,6 +4,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
@@ -11,6 +12,7 @@ import { getItemDef, describeItem } from '../../../config/item-registry';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 import {
     getPMDSpecies,
+    getPMDSpriteInfo,
     getPMDMove,
     describeMove,
     calcPMDTypeEffectiveness,
@@ -70,6 +72,13 @@ interface MemberDetails {
             <ul class="roster-list">
                 @for (member of roster(); track member.id) {
                 <li class="member" [class.leader]="member.partySlot === 0">
+                    <span class="portrait-cell" aria-hidden="true">
+                        @if (portraitUrls().get(member.species); as url) {
+                        <img class="portrait" [src]="url" alt="" />
+                        } @else {
+                        <span class="portrait placeholder">?</span>
+                        }
+                    </span>
                     <span class="slot" aria-hidden="true">
                         {{ slotLabel(member.partySlot) }}
                     </span>
@@ -240,8 +249,8 @@ interface MemberDetails {
 
             .member {
                 display: grid;
-                grid-template-columns: 3.5em 1fr auto;
-                grid-template-areas: 'slot name actions' 'slot stats actions' 'slot moves actions' 'details details details' 'picker picker picker';
+                grid-template-columns: auto 3.5em 1fr auto;
+                grid-template-areas: 'portrait slot name actions' 'portrait slot stats actions' 'portrait slot moves actions' 'details details details details' 'picker picker picker picker';
                 gap: 0 8px;
                 align-items: center;
                 background: rgba(255, 255, 255, 0.07);
@@ -260,6 +269,27 @@ interface MemberDetails {
                 grid-area: slot;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #80d8ff;
+            }
+
+            .portrait-cell {
+                grid-area: portrait;
+                align-self: center;
+            }
+
+            .portrait {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: calc(36px * var(--ui-font-scale, 1));
+                height: calc(36px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                image-rendering: pixelated;
+                background: rgba(0, 0, 0, 0.25);
+            }
+
+            .portrait.placeholder {
+                opacity: 0.4;
             }
 
             .name {
@@ -367,7 +397,10 @@ export class TeamManagementDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly portraits = inject(PortraitLoaderService);
 
+    /** species → portrait URL; a missing one degrades to a "?" placeholder */
+    protected readonly portraitUrls = signal(new Map<string, string>());
     protected readonly roster = signal<PmdRosterEntry[]>([]);
     protected readonly notice = signal('');
     protected readonly rank = signal<RankProgress | null>(null);
@@ -379,6 +412,34 @@ export class TeamManagementDialogComponent {
     constructor() {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
+    }
+
+    /**
+     * One static portrait per unique species (partner-select pattern):
+     * best-effort, cached by the loader, missing art keeps the placeholder.
+     */
+    private async loadPortraits(roster: PmdRosterEntry[]): Promise<void> {
+        const species = [...new Set(roster.map(m => m.species))].filter(
+            s => !this.portraitUrls().has(s),
+        );
+        await Promise.all(
+            species.map(async name => {
+                try {
+                    const id = getPMDSpriteInfo(name).spriteId;
+                    const { variant } = await this.portraits.getTraitsForVariant(id);
+                    if (!variant || variant.traits.length === 0) return;
+                    const trait =
+                        variant.traits.find(t => t.toLowerCase() === 'normal') ??
+                        variant.traits[0];
+                    await this.portraits.preloadTraits(id, variant, [trait]);
+                    this.portraitUrls.update(m =>
+                        new Map(m).set(name, this.portraits.buildImageUrl(id, variant, trait)),
+                    );
+                } catch {
+                    /* placeholder stays */
+                }
+            }),
+        );
     }
 
     /**
@@ -570,6 +631,7 @@ export class TeamManagementDialogComponent {
             this.expandedDetails.set(member ? this.buildDetails(member) : null);
             if (!member) this.expandedId.set(null);
         }
+        void this.loadPortraits(roster);
         const bag = await this.save.getBag();
         this.bagHeldItems.set(
             bag
