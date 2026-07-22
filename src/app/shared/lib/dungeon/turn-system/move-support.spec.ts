@@ -33,8 +33,16 @@ describe('move support classifier', () => {
         }
     });
 
+    it('allows the weather-setting moves the engine flips floor weather for', () => {
+        for (const m of ['Sunny Day', 'Rain Dance', 'Sandstorm', 'Hail', 'Snowscape']) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+        // A dex weather move the engine does NOT map stays blocked
+        expect(isMoveImplemented('Chilly Reception')).toBe(false);
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        for (const m of ['Protect', 'Rain Dance', 'Stealth Rock', 'Heal Bell', 'Substitute', 'Splash', 'Teleport']) {
+        for (const m of ['Protect', 'Stealth Rock', 'Heal Bell', 'Substitute', 'Splash', 'Teleport', 'Tailwind']) {
             expect(isMoveImplemented(m), m).toBe(false);
         }
     });

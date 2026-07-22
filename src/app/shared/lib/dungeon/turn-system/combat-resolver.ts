@@ -44,6 +44,7 @@ import {
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
+import { WEATHER_SETTING_MOVES } from './move-support';
 
 
 /**
@@ -158,6 +159,26 @@ export class CombatResolver {
         // floored them to ~1)
         if (moveName === 'Counter' || moveName === 'Mirror Coat') {
             return [this.resolveCounterMove(attacker, moveName, action, context)];
+        }
+
+        // Weather-setting moves (range 'floor'): no per-target resolution —
+        // the engine flips the floor weather via checkWeatherMove on every
+        // execution path (local, host, puppet-replicated, MP-mirrored).
+        if (WEATHER_SETTING_MOVES[moveName]) {
+            context.addMessage(
+                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}!`,
+            );
+            return [
+                {
+                    hit: true,
+                    damage: 0,
+                    messages: [],
+                    targetDefeated: false,
+                    particleKey: moveData?.particleKey,
+                    animationType: moveData?.animationType,
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
         }
 
         // Self-targeting moves (Recover, Swords Dance…) never enter range
@@ -749,6 +770,18 @@ export class CombatResolver {
             finalDamage >= target.stats.hp;
         if (sturdyGuard) finalDamage = target.stats.hp - 1;
 
+        // Mercy rule (doc 01): with BALANCE.minPlayerHpAfterFullHit >= 1 the
+        // leader endures the first otherwise-lethal hit each floor at that
+        // HP. Off by default (0). Owner-local like all player-side damage.
+        const mercyHp = BALANCE.minPlayerHpAfterFullHit;
+        const mercyGuard =
+            !sturdyGuard &&
+            mercyHp >= 1 &&
+            target.isPlayer &&
+            finalDamage >= target.stats.hp &&
+            (context.tryMercyEndure?.() ?? false);
+        if (mercyGuard) finalDamage = Math.max(0, target.stats.hp - mercyHp);
+
         // Apply damage
         target.stats.hp -= finalDamage;
         // Counter/Mirror Coat memory: remember the freshest hit by category
@@ -764,6 +797,9 @@ export class CombatResolver {
         if (hitCount > 1) messages.push(`Hit ${hitCount} times!`);
         if (sturdyGuard) {
             messages.push(`${target.speciesName} endured the hit with ${target.stats.ability}!`);
+        }
+        if (mercyGuard) {
+            messages.push(`${target.speciesName} held on with sheer grit!`);
         }
 
         context.addDamageTrace?.({

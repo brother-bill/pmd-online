@@ -125,11 +125,12 @@ Two invariants govern all integration:
 **Tier 2 — medium:**
 - ✅ **Evolution data table** (`progression/pmd-evolution.generated.ts`; Luminous
   Spring dialog reads it).
-- 🔶 **IQ skills** — 54/62 wired (see the WIRED ledger atop `iq-skills.ts`; all
-  owner-side resolution, no protocol events). Remaining 8 are deliberate skips
-  (no subsystem / no effect / AI already covers the spirit); House Avoider +
-  Nature Gifter predicates parked awaiting Monster-House marking / party-seed
-  effects.
+- 🔶 **IQ skills** — 54/63 wired (see the WIRED ledger atop `iq-skills.ts`; all
+  owner-side resolution, no protocol events). 2026-07-22: Haggler (hub Kecleon
+  buy/sell), Deep Breather (floor-entry PP top-up), and Survivalist's belly cap
+  joined the wired set. Remaining 8 are deliberate skips (no subsystem / no
+  effect / AI already covers the spirit); Nature Gifter's predicate stays
+  parked awaiting party-seed effects. House Avoider IS wired (2026-07-19).
 - ✅ **Bulletin mission-type variety** (escort / deliver-item / defeat-outlaw on
   the board).
 

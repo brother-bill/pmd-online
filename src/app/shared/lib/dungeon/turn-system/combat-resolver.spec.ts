@@ -23,7 +23,7 @@ import { resetGameplayRng, setGameplayRng } from '../rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { calculatePMDDamage } from '../../pokemon-data';
-import { applyEnemyDamageTuning } from '../../../config/balance.config';
+import { BALANCE, applyEnemyDamageTuning } from '../../../config/balance.config';
 
 /** Math.random pinned to 0.5: hit (acc 100), no crit (0.12 rate), damage roll index 8. */
 const PINNED_RANDOM = 0.5;
@@ -250,5 +250,112 @@ describe('CombatResolver enemy damage tuning', () => {
 
         const raw = expectedRawDamage('Rattata', 'Pikachu', false);
         expect(results[0].damage).toBe(applyEnemyDamageTuning(raw, { range: 'front-1' }));
+    });
+});
+
+describe('CombatResolver mercy rule (BALANCE.minPlayerHpAfterFullHit)', () => {
+    beforeEach(() => {
+        setGameplayRng(() => PINNED_RANDOM);
+        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 1;
+    });
+
+    afterEach(() => {
+        resetGameplayRng();
+        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 0;
+    });
+
+    function lethalSetup() {
+        const enemy = makeEntity({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            position: { x: 1, y: 1 },
+        });
+        const player = makeEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            position: { x: 2, y: 1 },
+            isPlayer: true,
+        });
+        player.stats.hp = 2; // any Tackle roll is lethal from here
+        return { enemy, player };
+    }
+
+    it('the leader endures the first lethal hit of the floor at 1 HP', () => {
+        const { enemy, player } = lethalSetup();
+        const { context, messages } = makeContext([enemy, player]);
+        let mercySpent = false;
+        context.tryMercyEndure = () => {
+            if (mercySpent) return false;
+            mercySpent = true;
+            return true;
+        };
+
+        const results = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+
+        expect(results[0].targetDefeated).toBe(false);
+        expect(player.stats.hp).toBe(1);
+        expect(messages.some(m => m.includes('held on with sheer grit'))).toBe(true);
+
+        // Second lethal hit the same floor: the once-flag is spent → faint
+        const second = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+        expect(second[0].targetDefeated).toBe(true);
+        expect(player.stats.hp).toBe(0);
+    });
+
+    it('does nothing while the knob is 0 (default)', () => {
+        (BALANCE as { minPlayerHpAfterFullHit: number }).minPlayerHpAfterFullHit = 0;
+        const { enemy, player } = lethalSetup();
+        const { context } = makeContext([enemy, player]);
+        context.tryMercyEndure = () => true;
+
+        const results = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+        expect(results[0].targetDefeated).toBe(true);
+        expect(player.stats.hp).toBe(0);
+    });
+
+    it('never applies to allies or enemies', () => {
+        const { enemy } = lethalSetup();
+        const ally = makeEntity({
+            id: 'ally-1',
+            speciesName: 'Pikachu',
+            position: { x: 2, y: 1 },
+            isAlly: true,
+        });
+        ally.stats.hp = 2;
+        const { context } = makeContext([enemy, ally]);
+        context.tryMercyEndure = () => true;
+
+        const results = CombatResolver.resolve(enemy, { type: 'attack', moveName: 'Tackle' }, context);
+        expect(results[0].targetDefeated).toBe(true);
+    });
+});
+
+describe('CombatResolver weather-setting moves', () => {
+    beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
+    afterEach(() => resetGameplayRng());
+
+    it('resolves without targets and without the honesty fallback message', () => {
+        const caster = makeEntity({
+            id: 'caster',
+            speciesName: 'Pikachu',
+            position: { x: 1, y: 1 },
+            isPlayer: true,
+            moves: ['Rain Dance'],
+        });
+        // No other entity anywhere — a floor-wide move needs none
+        const { context, messages } = makeContext([caster]);
+
+        const results = CombatResolver.resolve(
+            caster,
+            { type: 'attack', moveName: 'Rain Dance' },
+            context,
+        );
+
+        expect(results).toHaveLength(1);
+        expect(results[0].hit).toBe(true);
+        expect(results[0].damage).toBe(0);
+        expect(messages.some(m => m.includes('used Rain Dance'))).toBe(true);
+        expect(messages.some(m => m.includes("doesn't have an effect yet"))).toBe(false);
+        expect(messages.some(m => m.includes('hit nothing'))).toBe(false);
     });
 });
