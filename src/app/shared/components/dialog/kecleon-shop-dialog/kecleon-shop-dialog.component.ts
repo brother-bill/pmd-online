@@ -8,6 +8,8 @@ import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { ITEM_REGISTRY, describeItem, getItemDef } from '../../../config/item-registry';
+import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
+import { getPMDSpecies } from '../../../lib/pokemon-data';
 
 interface BagRow {
     itemId: string;
@@ -59,7 +61,7 @@ export interface KecleonShopDialogData {
 
             @if (tab() === 'buy') {
             <ul class="rows">
-                @for (entry of stock(); track entry.itemKey) {
+                @for (entry of pricedStock(); track entry.itemKey) {
                 <li class="row" [class.selected]="hovered() === entry.itemKey">
                     <span
                         class="name"
@@ -84,7 +86,7 @@ export interface KecleonShopDialogData {
             </ul>
             } @else {
             <ul class="rows">
-                @for (row of bag(); track row.itemId) {
+                @for (row of pricedBag(); track row.itemId) {
                 <li class="row" [class.selected]="hovered() === row.itemId">
                     <span
                         class="name"
@@ -260,6 +262,23 @@ export class KecleonShopDialogComponent {
     /** Item key the cursor rests on — drives the info pane. */
     protected readonly hovered = signal<string>('');
 
+    /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
+    private readonly hagglerDiscount = signal(0);
+    /** Stock with the Haggler buy discount applied (what buy() charges). */
+    protected readonly pricedStock = computed(() =>
+        this.stock().map(e => ({
+            ...e,
+            buyPrice: Math.max(1, Math.round(e.buyPrice * (1 - this.hagglerDiscount()))),
+        })),
+    );
+    /** Bag rows with the Haggler sell bonus applied (what sell() pays). */
+    protected readonly pricedBag = computed(() =>
+        this.bag().map(r => ({
+            ...r,
+            sellPrice: Math.round(r.sellPrice * (1 + this.hagglerDiscount())),
+        })),
+    );
+
     /** Effect text for the highlighted item (falls back to the first row). */
     protected readonly infoText = computed(() => {
         const key =
@@ -276,6 +295,15 @@ export class KecleonShopDialogComponent {
             this.stock.set(
                 dailyShopStock(new Date().toISOString().slice(0, 10), tier, this.kind),
             );
+        });
+        // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
+        void this.save.getLeader().then(leader => {
+            if (!leader) return;
+            const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
+            if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
+                this.hagglerDiscount.set(HAGGLER_DISCOUNT);
+                this.notice.set('Kecleon: “A sharp-eyed haggler! Special prices, friend!”');
+            }
         });
         void this.refresh();
     }

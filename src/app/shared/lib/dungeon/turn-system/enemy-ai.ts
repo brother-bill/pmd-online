@@ -17,6 +17,7 @@ import {
     iqHouseAvoider,
     iqDedicatedTraveler,
 } from './iq-skills';
+import { WEATHER_SETTING_MOVES } from './move-support';
 
 /**
  * PMD-faithful enemy AI.
@@ -502,6 +503,9 @@ export class EnemyAI {
             }
 
             if (move.category === 'Status') {
+                // A weather-setter is wasted while its weather is already up
+                const setsWeather = WEATHER_SETTING_MOVES[moveName];
+                if (setsWeather && context?.getWeather?.() === setsWeather) continue;
                 // Scored after damaging moves — needs the best damage score
                 if (move.range !== 'self') statusMoves.push(moveName);
                 continue;

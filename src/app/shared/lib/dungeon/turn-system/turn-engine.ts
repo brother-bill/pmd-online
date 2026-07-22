@@ -48,6 +48,8 @@ import {
     iqStairSensor,
     iqAcuteSniffer,
     iqNontraitor,
+    iqBellyCapMultiplier,
+    applyDeepBreatherOnEntry,
 } from './iq-skills';
 import { addCombatBonus } from './entity-stats-factory';
 import { mplog } from '../../multiplayer/mp-debug';
@@ -61,7 +63,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
-import type { WeatherType } from './dungeon-turn.store';
+import { WEATHER_SETTING_MOVES } from './move-support';
 import { CombatResolver, resultImpactDelayMs } from './combat-resolver';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -338,6 +340,19 @@ export class TurnEngine implements TurnEngineContext {
             this.ppTracker.applyPpSnapshot(entityId, pp);
         }
         this.pendingPpRestore.clear();
+
+        // Deep Breather IQ (doc 16): +1 PP to a random not-full move on
+        // floor entry — after the snapshots, so it tops up carried PP
+        for (const msg of applyDeepBreatherOnEntry(this.ppTracker, [
+            this.playerAdapter,
+            ...this.entityGrid.getAllAllies(),
+        ])) {
+            this.addMessage(msg);
+        }
+
+        // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
+        // never feeds the belly; runs AFTER a resume so saved belly survives
+        this.store.setMaxBelly(Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)));
 
         // Mark initial explored tiles around player
         this.markTilesAroundPlayer();
@@ -836,7 +851,6 @@ export class TurnEngine implements TurnEngineContext {
         if (belly <= 0 && this.playerAdapter.stats.hp > 0) {
             this.playerAdapter.stats.hp -= 1;
             this.addMessage("You're starving! You lost 1 HP.");
-            EventBus.emit(AppEvents.BELLY_EMPTY, {} as Record<string, never>);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return;
@@ -2098,6 +2112,15 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
+    /** Mercy rule (doc 01): once per floor — engines are per-floor, so a
+     *  plain flag resets on every floor rebuild. */
+    private mercyEndureUsed = false;
+    tryMercyEndure(): boolean {
+        if (this.mercyEndureUsed) return false;
+        this.mercyEndureUsed = true;
+        return true;
+    }
+
     /**
      * Confusion redirect (doc 07 §1): 50% chance the chosen action goes in a
      * random direction. The player's movement is exempt — its sprite has
@@ -2246,14 +2269,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private checkWeatherMove(moveName: string): void {
-        const WEATHER_MOVES: Record<string, WeatherType> = {
-            'Sunny Day': 'sunny',
-            'Rain Dance': 'rain',
-            Sandstorm: 'sandstorm',
-            Hail: 'hail',
-            Snowscape: 'hail',
-        };
-        const weatherType = WEATHER_MOVES[moveName];
+        const weatherType = WEATHER_SETTING_MOVES[moveName];
         if (weatherType) {
             this.store.setWeather(weatherType, 10);
             this.addMessage(`The weather changed to ${weatherType}!`);
@@ -2265,8 +2281,9 @@ export class TurnEngine implements TurnEngineContext {
         // Polish/Autotomize (and every slow like String Shot) carry spe
         // boosts and flow through combat-resolver's speed-level handling.
         // Listing one in both places would double-step its speed level.
+        // (Tailwind was dropped 2026-07-22: isMoveImplemented blocks it from
+        // every moveset, so its entry here was unreachable.)
         const SPEED_MOVES: Record<string, number> = {
-            Tailwind: 2,
             'Double Team': 2,
         };
 

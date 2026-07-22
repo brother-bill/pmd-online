@@ -551,7 +551,14 @@ export class BulletinBoardDialogComponent {
             await this.save.addToBag(mission.reward.bonusItem, 1);
         }
         const { crossed } = await this.save.awardRp(mission.reward.rp);
-        this.notice.set(`Claimed ${mission.reward.money}P + ${mission.reward.rp} RP!`);
+        const itemNames = [mission.reward.item, mission.reward.bonusItem]
+            .filter((id): id is string => !!id)
+            .map(id => getItemDef(id)?.name ?? id);
+        this.notice.set(
+            `Claimed ${mission.reward.money}P + ${mission.reward.rp} RP` +
+                (itemNames.length ? ` + ${itemNames.join(' + ')}` : '') +
+                '!',
+        );
         // Server-side idempotent completion record (RP audit, doc 05 §2);
         // plus a hub checkpoint for the save snapshot
         void this.sync.completeBoardMission(doc.boardDate, doc.id);

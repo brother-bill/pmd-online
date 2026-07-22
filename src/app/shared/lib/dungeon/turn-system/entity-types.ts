@@ -203,6 +203,11 @@ export interface TurnEngineContext {
     /** Consume a Reviver Seed to cancel a player-side faint (doc 06 §3.4). */
     tryReviverIntercept?(target: DungeonEntity): boolean;
     /**
+     * Mercy rule (doc 01, BALANCE.minPlayerHpAfterFullHit): consume the
+     * once-per-floor endure. True = the leader survives this lethal hit.
+     */
+    tryMercyEndure?(): boolean;
+    /**
      * Keep-4 flow (doc 03 §5): ask which move to forget for `newMove`.
      * Resolves with the forgotten move's name, or null to skip learning.
      */

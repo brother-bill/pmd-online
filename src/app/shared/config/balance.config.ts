@@ -75,7 +75,8 @@ export const BALANCE = {
      * but the spread is alive.
      */
     enemyMinDamage: 1,
-    /** Set to 1 to enable an "endure first lethal hit per floor" mercy rule. */
+    /** Mercy rule (combat-resolver): >= 1 lets the LEADER endure the first
+     *  otherwise-lethal hit each floor at this HP. 0 disables (default). */
     minPlayerHpAfterFullHit: 0,
     /** Team collapse penalty (doc 03 §4): fraction of CARRIED money lost — Persian Bank deposits are safe. */
     collapseMoneyLossPct: 1.0,

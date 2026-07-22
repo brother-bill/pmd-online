@@ -143,27 +143,6 @@ export function getPMDMove(moveName: string, genNum = 9): PMDMove {
 }
 
 /**
- * Get all PMD moves for a given generation.
- */
-export function getAllPMDMoves(genNum = 9): PMDMove[] {
-    const gen = gens.get(genNum);
-    const moves: PMDMove[] = [];
-    for (const move of gen.moves) {
-        moves.push(adaptMove(move));
-    }
-    return moves;
-}
-
-/**
- * Look up PMD move override data by move ID.
- */
-export function getPMDMoveOverride(
-    moveId: string,
-): typeof PMD_MOVE_OVERRIDES extends Record<string, infer V> ? V | undefined : never {
-    return PMD_MOVE_OVERRIDES[moveId.toLowerCase().replace(/[\s-]/g, '')];
-}
-
-/**
  * Infer a particle key from the move's display name.
  * Converts "Ember" → "Ember", "Air Slash" → "Air_Slash".
  * The particle resolver will try suffixes (.None, .Dir8, etc.)

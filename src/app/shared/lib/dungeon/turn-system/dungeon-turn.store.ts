@@ -130,6 +130,7 @@ export const DungeonTurnStore = signalStore(
                 entities: [],
                 messages: [],
                 belly: 100,
+                maxBelly: 100,
                 floorNumber: 1,
                 inventory: [],
                 statusEffects: [],
@@ -185,6 +186,17 @@ export const DungeonTurnStore = signalStore(
         restoreBelly(amount: number) {
             patchState(store, s => ({
                 belly: Math.min(s.maxBelly, s.belly + amount),
+            }));
+        },
+        /**
+         * Belly ceiling for this run (Survivalist IQ, doc 16). Raising the
+         * cap never feeds the belly; lowering it (mid-run leader swap to a
+         * non-Survivalist) clamps current belly down to the new cap.
+         */
+        setMaxBelly(maxBelly: number) {
+            patchState(store, s => ({
+                maxBelly,
+                belly: Math.min(s.belly, maxBelly),
             }));
         },
         advanceFloor() {

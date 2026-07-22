@@ -1,7 +1,9 @@
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
-import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import type { PPTracker } from './pp-tracker';
+import { pick } from '../rng';
+import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -15,7 +17,7 @@ import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
  * owner's own resolution path, exactly like the ability contact effects, and
  * needs no protocol event. Wild enemies carry no IQ.
  *
- * WIRED (54/62). Build-time stat skills (Brick Tough, All-Terrain Hiker,
+ * WIRED (54/63). Build-time stat skills (Brick Tough, All-Terrain Hiker,
  * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
  * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
  * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
@@ -26,14 +28,17 @@ import { hasIqSkill, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
  * redirectIfConfused); resource/reward (PP Saver, Exp. Elite, Wise/Quick Healer,
  * Self-Curer, Coin Watcher, Energy Saver, Survivalist, Fast Friend, Multitalent);
  * status (Nonsleeper); exploration in turn-engine (Map Surveyor, Stair Sensor,
- * Acute Sniffer) + tile-interaction (Trap Seer, Trap Buster); ally-AI in enemy-ai
+ * Acute Sniffer, Deep Breather — floor-entry PP top-up, Survivalist — belly cap
+ * via store.setMaxBelly + grimy-food resist); hub shop (Haggler — Kecleon
+ * buy/sell prices via hagglerActiveFor); tile-interaction (Trap Seer, Trap
+ * Buster); ally-AI in enemy-ai
  * (Efficiency Expert, Exp. Go-Getter, Weak-Type Picker, Dedicated Traveler,
  * Trap Avoider + Lava Evader — movement-only hazard-avoid overlay); throwing in
  * item-use-handler (Power Pitcher, Pierce Hurler, Gap Prober). Predicates below;
  * each is `active()`-gated so a no-IQ entity (all wild enemies) is unaffected and
  * draws no RNG (golden combat stays stable).
  *
- * NOT WIRED (8) — no subsystem in this game, no effect, or already covered:
+ * NOT WIRED (9) — no subsystem in this game, no effect, or already covered:
  * Escapist (FAQ: "no real effect"); Collector (no deposit-box drops); No-Charger
  * (no 2-turn charge-move system); Item Master (no ally-item-use AI); Item Catcher
  * (nothing throws items AT the party in this game); Course Checker /
@@ -306,7 +311,8 @@ export function iqBellyDepleteInterval(leader: DungeonEntity): number {
     return active(leader, 'Energy Saver') ? 4 : 3;
 }
 
-/** Survivalist [Leader] — +10% max belly (applied once at run start). */
+/** Survivalist [Leader] — +10% max belly (re-applied at every floor build,
+ *  idempotent; a mid-run leader swap re-evaluates the cap). */
 export function iqBellyCapMultiplier(leader: DungeonEntity): number {
     return active(leader, 'Survivalist') ? 1.1 : 1;
 }
@@ -321,9 +327,19 @@ export function iqFastFriendBonus(leader: DungeonEntity): number {
     return active(leader, 'Fast Friend') ? 0.05 : 0;
 }
 
-/** Haggler [Leader] — 20% cheaper Kecleon prices in dungeons. */
-export function iqHagglerDiscount(leader: DungeonEntity): number {
-    return active(leader, 'Haggler') ? 0.2 : 0;
+/**
+ * Haggler [Leader] — 20% better buy/sell prices at the Kecleon brothers'
+ * counters. The hub shops are this game's only shops (floors have no
+ * Kecleon carpets), so the hub dialog is the one consumer — roster-level,
+ * since no DungeonEntity exists outside a run.
+ */
+export const HAGGLER_DISCOUNT = 0.2;
+export function hagglerActiveFor(
+    iq: number | undefined,
+    dexNo: number,
+    eggGroups: readonly string[],
+): boolean {
+    return hasIqSkill(iq ?? 0, iqGroupFor(dexNo, eggGroups), 'Haggler');
 }
 
 /** Nature Gifter [Leader] — thrown/eaten Seeds & Berries reach the whole party. */
@@ -366,22 +382,32 @@ export function iqMultitalentBonus(entity: DungeonEntity): number {
     return active(entity, 'Multitalent') ? 5 : 0;
 }
 
-/** Deep Breather — on floor entry, +1 to a random move's current PP. */
-export function iqDeepBreather(entity: DungeonEntity): boolean {
-    return active(entity, 'Deep Breather');
+/**
+ * Deep Breather — on floor entry, +1 PP to a random not-full move. Called
+ * from TurnEngine.run() after saved-PP snapshots apply (so it tops up
+ * floor-carried PP, and does nothing on a fresh full-PP entry). Entities
+ * without the skill draw no RNG (goldens stable). Returns log messages.
+ */
+export function applyDeepBreatherOnEntry(
+    tracker: PPTracker,
+    entities: DungeonEntity[],
+): string[] {
+    const messages: string[] = [];
+    for (const entity of entities) {
+        if (!active(entity, 'Deep Breather')) continue;
+        const slots = tracker
+            .getMoveSlotsForEntity(entity.id)
+            ?.filter(s => s.currentPp < s.maxPp);
+        if (!slots?.length) continue;
+        const slot = pick(slots);
+        tracker.restorePP(entity.id, slot.name, 1);
+        messages.push(`${entity.speciesName} took a deep breath — ${slot.name} regained 1 PP!`);
+    }
+    return messages;
 }
 
-// ── Movement skills ────────────────────────────────────────────────────────
-
-/** Time Tripper — a permanent +1 travel-speed level (applied once at build). */
-export function iqTimeTripper(entity: DungeonEntity): boolean {
-    return active(entity, 'Time Tripper');
-}
-
-/** Absolute Mover — the holder can walk through (break) walls. */
-export function iqAbsoluteMover(entity: DungeonEntity): boolean {
-    return active(entity, 'Absolute Mover');
-}
+// (Time Tripper and Absolute Mover act at build time via applyIqStatSkills
+// above — they need no runtime predicate.)
 
 // ── Ally-AI behavior skills (consumed by EnemyAI, which also drives allies) ──
 

@@ -40,12 +40,15 @@ import {
     iqLavaEvader,
     iqHouseAvoider,
     iqCheerleader,
-    iqAbsoluteMover,
     iqBodyguard,
     iqNontraitor,
     iqDedicatedTraveler,
     iqWaryFighter,
+    iqBellyCapMultiplier,
+    applyDeepBreatherOnEntry,
+    hagglerActiveFor,
 } from './iq-skills';
+import { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityStats } from './entity-types';
 
 function ent(iq: number, iqGroup: string, maxHp = 30): DungeonEntity {
@@ -282,8 +285,8 @@ describe('iq-skills — wired effects', () => {
         expect(iqCheerleader(ent(30, 'B'))).toBe(true);
         expect(iqCheerleader(ent(29, 'B'))).toBe(false);
         expect(iqCheerleader(ent(999, 'A'))).toBe(false); // A not in BE
-        expect(iqAbsoluteMover(ent(990, 'J'))).toBe(true);
-        expect(iqAbsoluteMover(ent(999, 'A'))).toBe(false); // A not in J
+        expect(active(ent(990, 'J'), 'Absolute Mover')).toBe(true);
+        expect(active(ent(999, 'A'), 'Absolute Mover')).toBe(false); // A not in J
         // Protection/behaviour: Bodyguard (BEH, 65), Nontraitor (all, 40),
         // Dedicated Traveler (ABD, 1), Wary Fighter (EFHJ, 180).
         expect(iqBodyguard(ent(65, 'B'))).toBe(true);
@@ -292,6 +295,43 @@ describe('iq-skills — wired effects', () => {
         expect(iqDedicatedTraveler(ent(1, 'D'))).toBe(true);
         expect(iqWaryFighter(ent(180, 'E'))).toBe(true);
         expect(iqWaryFighter(ent(999, 'A'))).toBe(false); // A not in EFHJ
+    });
+
+    it('Survivalist (ACEI, 140) raises the belly cap by 10%', () => {
+        expect(iqBellyCapMultiplier(ent(140, 'A'))).toBeCloseTo(1.1, 5);
+        expect(iqBellyCapMultiplier(ent(999, 'B'))).toBe(1); // B not in ACEI
+    });
+
+    it('Deep Breather (BEHI, 190) restores +1 PP to one not-full move on entry', () => {
+        const tracker = new PPTracker();
+        const breather = { ...ent(190, 'B'), id: 'db' } as DungeonEntity;
+        tracker.initEntity('db', ['Tackle', 'Growl']);
+        tracker.deductPP('db', 'Tackle');
+        tracker.deductPP('db', 'Tackle');
+        const before = tracker.getMoveSlotsForEntity('db')!;
+        const messages = applyDeepBreatherOnEntry(tracker, [breather]);
+        expect(messages).toHaveLength(1);
+        const tackle = tracker.getMoveSlotsForEntity('db')!.find(s => s.name === 'Tackle')!;
+        // Growl was full, so the random pick can only be Tackle
+        expect(tackle.currentPp).toBe(before.find(s => s.name === 'Tackle')!.currentPp + 1);
+
+        // Still 1 below max → restores again; once fully topped → no-op
+        expect(applyDeepBreatherOnEntry(tracker, [breather])).toHaveLength(1);
+        expect(applyDeepBreatherOnEntry(tracker, [breather])).toHaveLength(0);
+        // No skill → untouched
+        const noSkill = { ...ent(999, 'A'), id: 'ns' } as DungeonEntity;
+        tracker.initEntity('ns', ['Tackle']);
+        tracker.deductPP('ns', 'Tackle');
+        expect(applyDeepBreatherOnEntry(tracker, [noSkill])).toHaveLength(0);
+    });
+
+    it('Haggler (AB, 350) gates hub Kecleon pricing at the roster level', () => {
+        // Dex 10 (Caterpie) is authored group A — in Haggler's AB
+        expect(hagglerActiveFor(350, 10, [])).toBe(true);
+        expect(hagglerActiveFor(349, 10, [])).toBe(false);
+        // Dex 4 (Charmander) is authored group C — never unlocks Haggler
+        expect(hagglerActiveFor(999, 4, [])).toBe(false);
+        expect(hagglerActiveFor(undefined, 10, [])).toBe(false);
     });
 
     it('Time Tripper (I, 950) grants a permanent +1 travel-speed level at build', () => {

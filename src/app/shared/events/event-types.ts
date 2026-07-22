@@ -7,8 +7,6 @@ export const AppEvents = {
     PLAY_ANIMATION: 'play-animation',
     PLAY_PARTICLE: 'play-particle',
     PLAY_BATTLE_SFX: 'play-battle-sfx',
-    VARIANT_CHANGED: 'variant-changed',
-    TURN_STARTED: 'turn-started',
     ENTITY_DAMAGED: 'entity-damaged',
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
@@ -21,7 +19,6 @@ export const AppEvents = {
     ITEM_IQ_GAIN: 'item-iq-gain',
     TRAP_TRIGGERED: 'trap-triggered',
     FLOOR_ADVANCED: 'floor-advanced',
-    BELLY_EMPTY: 'belly-empty',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -67,8 +64,6 @@ export interface EventMap {
         /** Type effectiveness of the hit (>1 super, <1 NVE, 0 immune). */
         effectiveness?: number;
     };
-    [AppEvents.VARIANT_CHANGED]: { pokemonId: string; variantId: string };
-    [AppEvents.TURN_STARTED]: { turnNumber: number };
     [AppEvents.ENTITY_DAMAGED]: {
         entityId: string;
         damage: number;
@@ -111,7 +106,6 @@ export interface EventMap {
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
-    [AppEvents.BELLY_EMPTY]: Record<string, never>;
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */
