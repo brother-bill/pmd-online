@@ -17,15 +17,26 @@ if (process.env['SKIP_CDN'] === '1') {
 const textures = [...new Set(Object.values(ITEM_REGISTRY).map(item => item.texture))];
 const missing: string[] = [];
 
+/** HEAD with retries — one CDN/network blip must not fail CI (see
+ *  validate-dungeon-registry.ts, 2026-07-22). */
+async function headOk(url: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
+        try {
+            const res = await fetch(url, { method: 'HEAD' });
+            if (res.ok) return true;
+        } catch {
+            // network throw → retry
+        }
+    }
+    return false;
+}
+
 const CONCURRENCY = 10;
 for (let i = 0; i < textures.length; i += CONCURRENCY) {
     await Promise.all(
         textures.slice(i, i + CONCURRENCY).map(async texture => {
-            const url = `${ASSET_BASE}/item/${texture}.png`;
-            try {
-                const res = await fetch(url, { method: 'HEAD' });
-                if (!res.ok) missing.push(texture);
-            } catch {
+            if (!(await headOk(`${ASSET_BASE}/item/${texture}.png`))) {
                 missing.push(texture);
             }
         }),

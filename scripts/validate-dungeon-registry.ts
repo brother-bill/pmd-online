@@ -96,13 +96,22 @@ for (const d of DUNGEON_REGISTRY) {
 
 // ─── CDN checks ───
 
+/**
+ * HEAD with retries: a single CDN/network blip must not fail CI (2026-07-22:
+ * PitfallValley1 — on the CDN since April — 404'd one run). Any !ok result
+ * retries with backoff; only a result that repeats 3× counts as missing.
+ */
 async function headOk(url: string): Promise<boolean> {
-    try {
-        const res = await fetch(url, { method: 'HEAD' });
-        return res.ok;
-    } catch {
-        return false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
+        try {
+            const res = await fetch(url, { method: 'HEAD' });
+            if (res.ok) return true;
+        } catch {
+            // network throw → retry
+        }
     }
+    return false;
 }
 
 async function runBatched(checks: Array<() => Promise<void>>): Promise<void> {
