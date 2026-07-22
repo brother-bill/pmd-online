@@ -106,6 +106,15 @@ export class TestApiService {
                 inventory: this.store.inventory(),
                 messages: this.store.messages().slice(-10).map(m => m.text),
                 player: this.store.playerEntity() ?? null,
+                allies: this.store
+                    .entities()
+                    .filter(e => e.isAlly && !e.isPlayer)
+                    .map(e => ({
+                        id: e.id,
+                        x: e.position.x,
+                        y: e.position.y,
+                        hp: e.stats.hp,
+                    })),
                 enemyCount: this.store.enemyCount(),
                 enemies: this.store
                     .entities()
