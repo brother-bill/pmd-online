@@ -270,6 +270,11 @@ export class HubWorldPlayer {
         }
     }
 
+    /** 4-digit dex id of the sprite currently walking (leader-swap checks). */
+    public get currentPokemonId(): string {
+        return this.pokemonId;
+    }
+
     public async switchPokemon(pokemonId: string) {
         // Clean up current sprites
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
