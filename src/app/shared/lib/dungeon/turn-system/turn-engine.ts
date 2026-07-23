@@ -694,6 +694,14 @@ export class TurnEngine implements TurnEngineContext {
             // into the gap and body-block the approach.
             this.store.setPhase('ally');
             const allies = this.entityGrid.getAllAllies();
+            // Ally WALK tweens are cosmetic — collect them instead of
+            // stalling the round. With the ally phase after enemies
+            // (2026-07-21 reorder), a serial await here stacked the ally's
+            // ~200ms tween on top of the player/enemy batch and made every
+            // exploration step ~2× slower; the old pre-reorder smoothness
+            // came from that tween overlapping the player's own step.
+            // Attacks/items still await inside processEntity (damage order).
+            const allyMoveAnims: Promise<void>[] = [];
             for (const ally of allies) {
                 if (!this.running) break;
                 if (ally.isRemotePeer) continue; // mirrors don't take turns
@@ -702,7 +710,13 @@ export class TurnEngine implements TurnEngineContext {
                 if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
                     continue;
                 }
-                await this.processEntity(ally);
+                await this.processEntity(ally, anim => allyMoveAnims.push(anim));
+            }
+            if (allyMoveAnims.length > 0) {
+                // Fire-and-bound: the tweens finish during the world phase /
+                // next player input; a new ally action kills its own stale
+                // tween first (EnemyEntity.executeAction), so overlap is safe
+                void this.awaitAnimation(Promise.all(allyMoveAnims));
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -1445,7 +1459,10 @@ export class TurnEngine implements TurnEngineContext {
         return null;
     }
 
-    private async processEntity(entity: DungeonEntity): Promise<void> {
+    private async processEntity(
+        entity: DungeonEntity,
+        deferMoveAnim?: (anim: Promise<void>) => void,
+    ): Promise<void> {
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
         if (!this.statusEngine.canAct(entity, m => this.addMessage(m))) {
@@ -1480,6 +1497,12 @@ export class TurnEngine implements TurnEngineContext {
             await this.playDamageFlashes(results);
             await this.handleDefeatedEntities(results, entity);
             await animDone;
+        } else if (action.type === 'move' && action.targetPosition && deferMoveAnim) {
+            // Grid commits NOW (enemy-batch pattern) — the walk tween is
+            // cosmetic, so the caller may let it play out instead of
+            // stalling the round on it.
+            this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            deferMoveAnim(entity.executeAction(action, this));
         } else {
             await entity.executeAction(action, this);
 
@@ -1717,6 +1740,17 @@ export class TurnEngine implements TurnEngineContext {
 
     getDungeonLevel(): number {
         return this.dungeonLevel;
+    }
+
+    /**
+     * Party tactic for the ally AI. MUST live on the engine class: the ally
+     * phase passes the engine itself as context, and with this only on the
+     * withClaimedPositions wrapper the optional-chained call silently read
+     * undefined — the 'fall back' tactic never fired outside speed
+     * sub-rounds (2026-07-22 bug).
+     */
+    getAllyTactic(): 'normal' | 'retreat' {
+        return this.store.allyTactic();
     }
 
     addDamageTrace(trace: DamageTrace): void {
@@ -2374,7 +2408,7 @@ export class TurnEngine implements TurnEngineContext {
             isRunning: () => this.isRunning(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
-            getAllyTactic: () => this.store.allyTactic(),
+            getAllyTactic: () => this.getAllyTactic(),
             addDamageTrace: trace => this.addDamageTrace(trace),
             applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),

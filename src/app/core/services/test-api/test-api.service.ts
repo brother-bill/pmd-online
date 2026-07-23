@@ -101,6 +101,7 @@ export class TestApiService {
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
                 turnNumber: this.store.turnNumber(),
+                phase: this.store.phase(),
                 endReason: this.store.endReason(),
                 belly: this.store.belly(),
                 inventory: this.store.inventory(),
