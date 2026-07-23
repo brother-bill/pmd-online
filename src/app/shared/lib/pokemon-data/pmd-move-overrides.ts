@@ -63,6 +63,8 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     rockblast: { particleKey: 'Stone_Edge_Rock' },
     bubble: { particleKey: 'Bubbles_Blue' },
     watergun: { particleKey: 'Bubbles_Blue' },
+    // No Bubble_Beam sheet on the CDN — reuse the bubble family
+    bubblebeam: { particleKey: 'Bubbles_Blue' },
     hydropump: { particleKey: 'Water_Spout_Up' },
     flamethrower: { particleKey: 'Flamethrower' },
     fireblast: { particleKey: 'Fire_Blast' },

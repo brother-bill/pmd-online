@@ -28,11 +28,14 @@ import { BALANCE } from '../../../config/balance.config';
  * empty belly, poison/burn, damaging weather, and attack turns.
  */
 
-function makeEngine(opts: { belly?: number; weather?: string | null } = {}) {
+function makeEngine(
+    opts: { belly?: number; weather?: string | null; allyTactic?: 'normal' | 'retreat' } = {},
+) {
     const store = {
         belly: () => opts.belly ?? 100,
         currentWeather: () => opts.weather ?? null,
         inventory: () => [],
+        allyTactic: () => opts.allyTactic ?? 'normal',
         addMessage: vi.fn(),
         syncEntities: vi.fn(),
     };
@@ -158,5 +161,16 @@ describe('natural walking regen (classic 1 HP / 4 turns)', () => {
         priv.playerAttackedThisTurn = false;
         tick(); // counter kept its progress: heals now
         expect(playerAdapter.stats.hp).toBe(6);
+    });
+});
+
+describe('engine-as-context contract (ally tactic)', () => {
+    it('the ENGINE exposes getAllyTactic — the ally phase passes the engine itself as context', () => {
+        // Regression (2026-07-22): getAllyTactic lived only on the
+        // withClaimedPositions wrapper, so the ally phase's optional-chained
+        // call read undefined and the 'fall back' tactic never fired.
+        const { engine } = makeEngine({ allyTactic: 'retreat' });
+        const context = engine as unknown as { getAllyTactic?: () => string };
+        expect(context.getAllyTactic?.()).toBe('retreat');
     });
 });

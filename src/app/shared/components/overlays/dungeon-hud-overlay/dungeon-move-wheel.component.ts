@@ -43,9 +43,10 @@ const PAD = {
  * and Phaser gameplay both stand down, so the face buttons don't
  * double-fire as attack / menu-toggle.
  *
- * Casting CLOSES the wheel (2026-07-21): a closed wheel + fresh trigger
- * press to reopen reads better than the old stay-open-but-inert
- * one-cast-per-hold latch, which looked like the wheel had broken.
+ * Casting HIDES the wheel immediately (2026-07-22): a fresh trigger press
+ * reopens it for the next turn — the old stay-open-but-inert latch looked
+ * broken. Input capture still holds until the trigger/Q physically
+ * releases, so residual face-button presses can't leak into gameplay.
  */
 @Component({
     selector: 'app-dungeon-move-wheel',
@@ -279,7 +280,8 @@ export class DungeonMoveWheelComponent {
     }
 
     private close(): void {
-        if (!this.open()) return;
+        // No early-return on !open(): after a cast the wheel is hidden but
+        // capture is still armed — the hold release must always clear it.
         this.open.set(false);
         this.store.setMoveWheelOpen(false);
     }
@@ -297,10 +299,13 @@ export class DungeonMoveWheelComponent {
         // Same entry the ground menu uses — fires in the current facing,
         // respects PP / turn gate / MP round lockstep
         this.actionService.submitAction({ type: 'attack', moveName: slot.name });
-        // Stay OPEN (input stays captured) until the hold is released — a
-        // second face-button press while the trigger's still down must not
-        // leak into the ground menu (X/START toggle). The one-cast `casted`
-        // guard blocks re-firing; close() runs on Q-up / trigger-up.
+        // The cast ends this hold's business: hide the wheel NOW (a lit
+        // wheel that ignores presses read as broken, 2026-07-22). Input
+        // capture (store.moveWheelOpen) deliberately stays on until the
+        // physical hold releases — a second face-button press while the
+        // trigger's still down must not leak into the ground menu or fire
+        // a gameplay attack. close() clears capture on Q-up / trigger-up.
+        this.open.set(false);
     }
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {
