@@ -136,4 +136,33 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         );
         expect(events).toEqual([]);
     });
+
+    it('an unknown/missing animationType still bursts once (never invisible)', () => {
+        const events = captured(() =>
+            emitMoveVfx([
+                // no animationType at all
+                { particleKey: 'Mystery', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } },
+                // an unmapped future type
+                {
+                    particleKey: 'Weird',
+                    animationType: 'beam-sweep',
+                    attacker: { x: 3, y: 3 },
+                },
+            ]),
+        );
+        expect(events).toEqual([
+            {
+                key: 'Mystery',
+                mode: 'once',
+                worldX: tileToWorld(2),
+                worldY: tileToWorld(1),
+            },
+            {
+                key: 'Weird',
+                mode: 'once',
+                worldX: tileToWorld(3),
+                worldY: tileToWorld(3),
+            },
+        ]);
+    });
 });

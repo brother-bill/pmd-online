@@ -615,14 +615,50 @@ export class TurnEngine implements TurnEngineContext {
                 movementPromises.push(this.playerAdapter.executeAction(playerAction, this));
             }
 
+            // Ally decisions join the SAME batch (2026-07-23): they decide
+            // AFTER the enemy grid commits (react to final positions — the
+            // 2026-07-21 anti-body-block ordering) but their walk tweens run
+            // WITH the player's step, so the party visibly moves together
+            // (original PMD feel). Attacks queue and run after the batch.
+            // MP party runs are leader-only (doc 10 §1) — allies are a
+            // solo-only concern, so living inside the non-puppet branch is
+            // fine.
+            const allyAttackThunks: (() => Promise<void>)[] = [];
+            for (const ally of this.entityGrid.getAllAllies()) {
+                if (!this.running) break;
+                if (ally.isRemotePeer) continue; // mirrors don't take turns
+                if (ally.stats.hp <= 0) continue;
+                // Slowed allies act every other turn (same rule enemies get)
+                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
+                    continue;
+                }
+                await this.processEntity(ally, {
+                    deferMoveAnim: anim => movementPromises.push(anim),
+                    deferAttack: run => allyAttackThunks.push(run),
+                });
+            }
+
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises));
+            }
+
+            // Ally attacks land BEFORE enemy strikes (your team acts with
+            // you) — an ally kill cancels that enemy's queued attack via the
+            // alive-guard below.
+            if (allyAttackThunks.length > 0) {
+                this.store.setPhase('ally');
+                for (const runAttack of allyAttackThunks) {
+                    if (!this.running) break;
+                    await runAttack();
+                }
+                this.store.setPhase('enemy');
             }
 
             // Batch 2: Execute attackers sequentially (so damage/faint resolves in order)
             const attackers = enemyActions.filter(ea => ea.action.type === 'attack');
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
+                if (enemy.stats.hp <= 0) continue; // felled by an ally just now
 
                 // Start attack animation, resolve combat at hitFrame
                 const animDone = enemy.executeAction(action, this);
@@ -686,38 +722,6 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             if (!this.running) break;
-
-            // Ally phase — deliberately AFTER the enemy phase (2026-07-21):
-            // allies react to where enemies actually ended up instead of
-            // preempting them. With allies first, a leader waiting a turn to
-            // bait an enemy one tile closer would watch an eager ally step
-            // into the gap and body-block the approach.
-            this.store.setPhase('ally');
-            const allies = this.entityGrid.getAllAllies();
-            // Ally WALK tweens are cosmetic — collect them instead of
-            // stalling the round. With the ally phase after enemies
-            // (2026-07-21 reorder), a serial await here stacked the ally's
-            // ~200ms tween on top of the player/enemy batch and made every
-            // exploration step ~2× slower; the old pre-reorder smoothness
-            // came from that tween overlapping the player's own step.
-            // Attacks/items still await inside processEntity (damage order).
-            const allyMoveAnims: Promise<void>[] = [];
-            for (const ally of allies) {
-                if (!this.running) break;
-                if (ally.isRemotePeer) continue; // mirrors don't take turns
-                if (ally.stats.hp <= 0) continue; // felled during the enemy phase
-                // Slowed allies act every other turn (same rule enemies get)
-                if ((ally.stats.travelSpeed ?? 1) < 1 && this.store.turnNumber() % 2 !== 0) {
-                    continue;
-                }
-                await this.processEntity(ally, anim => allyMoveAnims.push(anim));
-            }
-            if (allyMoveAnims.length > 0) {
-                // Fire-and-bound: the tweens finish during the world phase /
-                // next player input; a new ally action kills its own stale
-                // tween first (EnemyEntity.executeAction), so overlap is safe
-                void this.awaitAnimation(Promise.all(allyMoveAnims));
-            }
 
             this.store.syncEntities(this.snapshotEntities());
 
@@ -1459,10 +1463,36 @@ export class TurnEngine implements TurnEngineContext {
         return null;
     }
 
+    /** Attack execution shared by the inline and deferred (ally batch) paths. */
+    private async performEntityAttack(entity: DungeonEntity, action: EntityAction): Promise<void> {
+        // Start attack animation, resolve combat at hitFrame
+        const animDone = entity.executeAction(action, this);
+        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+
+        const results = CombatResolver.resolve(entity, action, this);
+        this.emitParticleForCombat(
+            results,
+            action.moveName ?? entity.moves[0] ?? 'Tackle',
+            action.direction ?? entity.direction,
+        );
+        await this.playDamageFlashes(results);
+        await this.handleDefeatedEntities(results, entity);
+        await animDone;
+    }
+
     private async processEntity(
         entity: DungeonEntity,
-        deferMoveAnim?: (anim: Promise<void>) => void,
+        opts?: {
+            deferMoveAnim?: (anim: Promise<void>) => void;
+            /** Queue the attack instead of running it — the round loop runs
+             *  the queued thunks after the shared movement batch. */
+            deferAttack?: (run: () => Promise<void>) => void;
+        },
     ): Promise<void> {
+        const deferMoveAnim = opts?.deferMoveAnim;
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
         if (!this.statusEngine.canAct(entity, m => this.addMessage(m))) {
@@ -1480,23 +1510,15 @@ export class TurnEngine implements TurnEngineContext {
             this.chargedRelease(entity) ?? this.redirectIfConfused(entity, decided);
         const oldPos = { ...entity.position };
 
-        if (action.type === 'attack') {
-            // Start attack animation, resolve combat at hitFrame
-            const animDone = entity.executeAction(action, this);
-            const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-            if (hitDelay > 0) {
-                await this.delayMs(hitDelay);
-            }
-
-            const results = CombatResolver.resolve(entity, action, this);
-            this.emitParticleForCombat(
-                results,
-                action.moveName ?? entity.moves[0] ?? 'Tackle',
-                action.direction ?? entity.direction,
-            );
-            await this.playDamageFlashes(results);
-            await this.handleDefeatedEntities(results, entity);
-            await animDone;
+        if (action.type === 'attack' && opts?.deferAttack) {
+            // Alive-check at RUN time: an enemy strike may fell the attacker
+            // between its decision and the queued execution
+            opts.deferAttack(async () => {
+                if (entity.stats.hp <= 0) return;
+                await this.performEntityAttack(entity, action);
+            });
+        } else if (action.type === 'attack') {
+            await this.performEntityAttack(entity, action);
         } else if (action.type === 'move' && action.targetPosition && deferMoveAnim) {
             // Grid commits NOW (enemy-batch pattern) — the walk tween is
             // cosmetic, so the caller may let it play out instead of

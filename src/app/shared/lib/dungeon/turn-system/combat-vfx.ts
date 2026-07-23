@@ -108,6 +108,21 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 });
                 break;
             }
+
+            default: {
+                // Unknown/missing animationType must never mean an INVISIBLE
+                // move (2026-07-23) — fall back to a one-shot at the target
+                // (or attacker), the same shape as 'status'.
+                const pos = tgtPos ?? atkPos;
+                if (!pos) break;
+                EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                    key: hit.particleKey,
+                    mode: 'once' as const,
+                    worldX: tileToWorld(pos.x),
+                    worldY: tileToWorld(pos.y),
+                });
+                break;
+            }
         }
     }
 }

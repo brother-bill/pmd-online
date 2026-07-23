@@ -161,6 +161,12 @@ export class HubWorldScene extends BaseScene {
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
+    /** Fixed hub camera zoom — hub text rasterises 1:1 against it. */
+    private static readonly HUB_ZOOM = 4;
+    /** Player↔obstacles collider — re-attached when the leader sprite swaps. */
+    private playerCollider?: Phaser.Physics.Arcade.Collider;
+    /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
+    private leaderRefreshInFlight = false;
     private player!: HubWorldPlayer;
     /** Map pixel size — station labels clamp inside it so edge stations stay readable. */
     private mapWidthPx = 0;
@@ -330,6 +336,27 @@ export class HubWorldScene extends BaseScene {
             ref.closed.subscribe(() => setTimeout(() => (audioDialogOpen = false)));
         });
         this.events.on('update', () => this.updateStationPrompt());
+        // The prompt GLUES to the sprite on postupdate — after physics has
+        // moved it this frame (same pattern as the player shadow). Setting
+        // its position in update() lagged one physics step behind and the
+        // label visibly shook against the smooth sprite, worst on diagonals.
+        this.events.on('postupdate', () => {
+            const sprite = this.player?.sprite;
+            if (sprite && this.interactPrompt?.visible) {
+                this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
+                this.keepLabelOnMap(this.interactPrompt);
+            }
+        });
+
+        // Team management / Luminous Spring can change WHO the leader is or
+        // what species they are — when any UI closes, re-check and swap the
+        // walking sprite in place (evolution + leader-change sprite bug).
+        let uiWasCaptured = false;
+        this.events.on('update', () => {
+            const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            if (uiWasCaptured && !captured) void this.refreshLeaderSprite();
+            uiWasCaptured = captured;
+        });
 
         // Gamepad X (W3C button 2) = interact, the pad equivalent of E —
         // stations were keyboard-only from a controller before.
@@ -763,12 +790,7 @@ export class HubWorldScene extends BaseScene {
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85).setDepth(40);
             sprites.shadow.setAlpha(0.4);
-            const label = addCrispText(this, x, y - 26, name, {
-                fontSize: '10px',
-                color: '#80d8ff',
-                backgroundColor: '#000000aa',
-                padding: { x: 4, y: 2 },
-            })
+            const label = this.addHubText(x, y - 26, name, 8, { color: '#80d8ff' })
                 .setOrigin(0.5, 1)
                 .setDepth(60);
             this.hubGhosts.set(peerId, {
@@ -1095,14 +1117,42 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
+    /**
+     * Hub canvas text (2026-07-23). Two rules make it look right:
+     * 1. Pokemon-MD shapes cleanly ONLY at its native 16px grid — smaller
+     *    fontSizes break its advances ("Kec leon"). So every label
+     *    rasterises at 16px and SCALES down to the wanted world size.
+     * 2. The raster must land on integer device pixels: resolution =
+     *    HUB_ZOOM × (size/16) × dpr. (The old 5× default was NEAREST-
+     *    minified 4/5 at the zoom-4 camera and chewed the glyphs.)
+     * Pick sizes where HUB_ZOOM × size/16 is an integer: 4, 8, 12, 16.
+     * The gray pill backgrounds became a PMD-style dark outline.
+     */
+    private addHubText(
+        x: number,
+        y: number,
+        text: string,
+        sizeWorldPx: number,
+        overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
+    ): Phaser.GameObjects.Text {
+        const scale = sizeWorldPx / 16;
+        return addCrispText(this, x, y, text, {
+            fontSize: '16px',
+            resolution: Math.max(
+                1,
+                Math.round(HubWorldScene.HUB_ZOOM * scale * (window.devicePixelRatio || 1)),
+            ),
+            stroke: '#1d1f3e',
+            strokeThickness: 3,
+            ...overrides,
+        }).setScale(scale);
+    }
+
     private async createStations(): Promise<void> {
         for (const station of this.stations) {
             const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
-            const label = addCrispText(this, station.x, labelY, station.label, {
-                fontSize: '10px',
+            const label = this.addHubText(station.x, labelY, station.label, 12, {
                 color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
-                backgroundColor: '#00000088',
-                padding: { x: 4, y: 2 },
             })
                 .setOrigin(0.5, 1)
                 .setDepth(50);
@@ -1110,11 +1160,8 @@ export class HubWorldScene extends BaseScene {
 
             if (station.key === 'gate') {
                 // Make the adventure entry point unmissable (doc 08 §1)
-                const sub = addCrispText(this, station.x, station.y - 16, 'Start your adventure!', {
-                    fontSize: '8px',
+                const sub = this.addHubText(station.x, station.y - 16, 'Start your adventure!', 8, {
                     color: '#ffffff',
-                    backgroundColor: '#00000066',
-                    padding: { x: 3, y: 1 },
                 })
                     .setOrigin(0.5, 1)
                     .setDepth(50);
@@ -1146,12 +1193,7 @@ export class HubWorldScene extends BaseScene {
             }
         }
 
-        this.interactPrompt = addCrispText(this, 0, 0, '', {
-            fontSize: '11px',
-            color: '#ffd54f',
-            backgroundColor: '#000000aa',
-            padding: { x: 5, y: 3 },
-        })
+        this.interactPrompt = this.addHubText(0, 0, '', 12, { color: '#ffd54f' })
             .setOrigin(0.5, 1)
             .setDepth(60)
             .setVisible(false);
@@ -1189,11 +1231,9 @@ export class HubWorldScene extends BaseScene {
         this.nearestStation = nearest;
 
         if (nearest) {
-            this.interactPrompt
-                .setText(`[E] ${nearest.label}`)
-                .setPosition(sprite.x, sprite.y - 24)
-                .setVisible(true);
-            this.keepLabelOnMap(this.interactPrompt);
+            // Position happens on postupdate (post-physics) — setting it
+            // here lagged the sprite by a step and shook while walking
+            this.interactPrompt.setText(`[E] ${nearest.label}`).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
         }
@@ -1405,12 +1445,39 @@ export class HubWorldScene extends BaseScene {
 
             // Add collision between player and obstacles
             if (this.player?.sprite) {
-                this.physics.add.collider(this.player.sprite, this.obstacles, () => {
-                    console.info('Collision detected');
-                });
+                this.playerCollider = this.physics.add.collider(
+                    this.player.sprite,
+                    this.obstacles,
+                );
             }
         } else {
             console.warn('No obstacles layer found or it contains no objects.');
+        }
+    }
+
+    /**
+     * Re-check the leader after any UI closes and swap the walking sprite
+     * in place when the species changed (leader swap in team management,
+     * Luminous Spring evolution). The collider and camera follow reference
+     * the OLD sprite object, so both re-attach to the rebuilt one.
+     */
+    private async refreshLeaderSprite(): Promise<void> {
+        if (this.leaderRefreshInFlight || !this.player) return;
+        this.leaderRefreshInFlight = true;
+        try {
+            const leader = await this.save.getLeader();
+            if (!leader || !this.scene.isActive()) return;
+            const dexId = String(leader.dexNo).padStart(4, '0');
+            if (dexId === this.player.currentPokemonId) return;
+            await this.player.switchPokemon(dexId);
+            if (!this.scene.isActive() || !this.player?.sprite) return;
+            this.playerCollider?.destroy();
+            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
+            this.camera?.startFollow(this.player.sprite, true, 0.1, 0.1);
+        } catch (error) {
+            console.error('[Hub] leader sprite refresh failed', error);
+        } finally {
+            this.leaderRefreshInFlight = false;
         }
     }
 
@@ -1433,7 +1500,7 @@ export class HubWorldScene extends BaseScene {
             // Tight PMD-style framing on the leader. Integer zoom: every
             // texel maps to exactly 4 screen px, so sprites stay uniform
             // and roundPixels never steps unevenly (fractional zooms did).
-            this.camera.setZoom(4);
+            this.camera.setZoom(HubWorldScene.HUB_ZOOM);
             this.camera.roundPixels = true;
         }
     }

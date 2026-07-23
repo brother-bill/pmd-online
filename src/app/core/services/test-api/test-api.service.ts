@@ -465,6 +465,19 @@ export class TestApiService {
             damageLog: () => [...this.damageEvents],
             clearDamageLog: () => void (this.damageEvents.length = 0),
 
+            /**
+             * Display-list census of the active scene: texture keys of all
+             * live sprites/images matching `substr` — VFX probes assert a
+             * particle actually SPAWNED, not just that its event fired.
+             */
+            sceneTextures: (substr: string) => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return [];
+                return scene.children.list
+                    .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
+                    .filter(k => k.includes(substr));
+            },
+
             throwItem: (itemKey: string, direction?: string) =>
                 this.turnEngine?.debugThrowItem(itemKey, direction as never) ?? false,
 
