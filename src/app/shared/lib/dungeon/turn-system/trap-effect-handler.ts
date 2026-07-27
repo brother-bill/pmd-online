@@ -7,6 +7,13 @@ import { TrapType } from './tile-interaction-handler';
 export interface TrapEffectResult {
     skipTurn?: boolean;
     warp?: boolean;
+    /**
+     * Item knocked out of the bag by a Trip trap. The CALLER scatters it onto
+     * the floor — this handler is Phaser-free and has no tile state. Before
+     * 2026-07-27 nothing consumed it and the item was simply destroyed: the
+     * log said "tripped and dropped a Apple" and the Apple ceased to exist.
+     */
+    droppedItemKey?: string;
 }
 
 /**
@@ -41,9 +48,9 @@ export class TrapEffectHandler {
                 if (droppedKey) {
                     const name = ITEM_CONFIGS[droppedKey]?.name ?? droppedKey;
                     context.addMessage(`${entity.speciesName} tripped and dropped a ${name}!`);
-                } else {
-                    context.addMessage(`${entity.speciesName} tripped!`);
+                    return { droppedItemKey: droppedKey };
                 }
+                context.addMessage(`${entity.speciesName} tripped!`);
                 return {};
             }
 

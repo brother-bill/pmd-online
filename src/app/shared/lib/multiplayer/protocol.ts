@@ -75,6 +75,13 @@ export type FloorIntent =
       }
     /** I threw an item — peers replay the flight from my tile (visual). */
     | { kind: 'throwItem'; direction: string; itemKey: string; spd?: number }
+    /**
+     * An item left my bag onto the floor (Trip trap, full-bag swap). Costs no
+     * action — it's a consequence of one already spent. Without this the
+     * stack existed on the dropper's client only: teammates saw an empty
+     * tile and could never pick it up.
+     */
+    | { kind: 'dropItem'; at: GridPos; itemKey: string }
     | { kind: 'wait'; spd?: number };
 
 export interface IntentEnvelope {
@@ -138,6 +145,9 @@ export type FloorEventBody =
       }
     /** A peer threw an item — replay the flight from their tile (visual). */
     | { kind: 'peerThrew'; peerId: string; direction: string; itemKey: string }
+    /** A peer's item hit the floor — everyone else materializes it there.
+     *  Clears any claim on that tile so the fresh drop is pickable. */
+    | { kind: 'itemDropped'; byPeerId: string; at: GridPos; itemKey: string }
     /**
      * A move intent lost host arbitration (tile already taken, or the
      * sender was out of allowance). Shared state is untouched — the event
@@ -194,3 +204,17 @@ export const FLOOR_SWEEP_INTERVAL_MS = 3_000;
 export const SWEEP_STRIKES_HUB = 4;
 /** Sweep strikes before a fully disconnected peer is removed (faster). */
 export const SWEEP_STRIKES_GONE = 2;
+/**
+ * Sweep strikes for a peer whose presence names a DIFFERENT floor. That's
+ * positive evidence they're not in this fight (unlike 'in-hub', which a
+ * floor transition can report transiently), so it needs only a confirmation
+ * tick rather than the full hub grace window.
+ */
+export const SWEEP_STRIKES_OTHER_FLOOR = 2;
+/**
+ * How long a peer waits for the host's ordered `enemyDefeated` echo before
+ * re-sending its KO report (doc 10 §4 upstream back-stop). Long enough to be
+ * well clear of a normal round-trip, short enough that a dropped intent
+ * self-heals within a turn or two instead of never.
+ */
+export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;

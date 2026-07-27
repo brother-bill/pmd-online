@@ -44,6 +44,19 @@ export interface PeerPresence {
     /** Non-neutral PMD stat stages, 'key:value' comma-joined ('' = none) —
      *  the host resolves enemy hits against the mirror's REAL stages. */
     stg?: string;
+    /**
+     * Live combat stats (2026-07-27). Owner-authoritative like hp/statuses:
+     * the host resolves enemy attacks against our mirror, so the mirror must
+     * carry the numbers we ACTUALLY fight with — species base stats at our
+     * level miss vitamins, held bands, IQ boosts and mega formes entirely.
+     * Absent on older peers: the mirror keeps its level-derived estimate.
+     */
+    atk?: number;
+    def?: number;
+    spa?: number;
+    spd?: number;
+    /** Mega forme suffix while mega-evolved ('' / absent = base forme). */
+    mega?: string;
     lastSeen: number;
 }
 
@@ -71,6 +84,13 @@ interface PresencePayload {
     st: string;
     /** Non-neutral stat stages ('key:value' comma-joined, '' = none). */
     stg: string;
+    /** Live combat stats — the host's mirror fights with these (see PeerPresence). */
+    atk: number;
+    def: number;
+    spa: number;
+    spd: number;
+    /** Mega forme suffix while mega-evolved ('' = base forme). */
+    mega: string;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -126,6 +146,11 @@ export class PartySessionService {
         level: 1,
         st: '',
         stg: '',
+        atk: 0,
+        def: 0,
+        spa: 0,
+        spd: 0,
+        mega: '',
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -296,6 +321,11 @@ export class PartySessionService {
                 | 'dir'
                 | 'mv'
                 | 'inCutscene'
+                | 'atk'
+                | 'def'
+                | 'spa'
+                | 'spd'
+                | 'mega'
                 | 'atStairs'
                 | 'level'
                 | 'st'

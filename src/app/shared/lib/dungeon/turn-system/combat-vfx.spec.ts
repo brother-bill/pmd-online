@@ -128,7 +128,24 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         ]);
     });
 
-    it('a melee whiff (no target) emits nothing', () => {
+    it('a melee whiff bursts on the tile that was swung at', () => {
+        const events = captured(() =>
+            emitMoveVfx(
+                [{ particleKey: 'Scratch', animationType: 'melee', attacker: { x: 4, y: 4 } }],
+                'up-left',
+            ),
+        );
+        expect(events).toEqual([
+            {
+                key: 'Scratch',
+                mode: 'once',
+                worldX: tileToWorld(3),
+                worldY: tileToWorld(3),
+            },
+        ]);
+    });
+
+    it('a melee whiff with no known facing emits nothing (no tile to aim at)', () => {
         const events = captured(() =>
             emitMoveVfx([
                 { particleKey: 'Scratch', animationType: 'melee', attacker: { x: 0, y: 0 } },

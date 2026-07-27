@@ -5,6 +5,7 @@ import type {
     EntityStats,
     EntityStatus,
     GridPosition,
+    StatusType,
 } from './entity-types';
 import { createEntityStats } from './entity-stats-factory';
 
@@ -28,6 +29,9 @@ export class RemotePeerEntity implements DungeonEntity {
     moves: string[] = [];
     /** Owner-reported statuses (presence `st`) — host combat reads these. */
     statuses: EntityStatus[] = [];
+    /** Owner-reported mega forme ('' / undefined = base). Presence keeps the
+     *  combat stats above in sync with it, so this is display/parity only. */
+    megaForme?: string;
 
     constructor(
         readonly peerId: string,
@@ -49,5 +53,66 @@ export class RemotePeerEntity implements DungeonEntity {
 
     destroy(): void {
         /* no sprite resources */
+    }
+}
+
+/** The owner-authoritative slice of presence a mirror is rebuilt from. */
+export interface PeerMirrorPresence {
+    hp: number;
+    maxHp: number;
+    level?: number;
+    /** Live combat stats — see the note on applyPeerPresenceToMirror. */
+    atk?: number;
+    def?: number;
+    spa?: number;
+    spd?: number;
+    /** Mega forme suffix ('' = base). */
+    mega?: string;
+    /** Comma-joined StatusType names ('' = none). */
+    st?: string;
+    /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
+    stg?: string;
+}
+
+/**
+ * Fold a teammate's presence onto their grid mirror (doc 10 §2.1 bucket 2).
+ *
+ * This is what the HOST's enemy AI swings at, so the mirror has to be the
+ * teammate as they really are. It used to be a plain `createEntityStats
+ * (species, joinLevel)` clone that only ever had its HP refreshed — meaning
+ * every enemy hit on a teammate was computed as though their vitamins, held
+ * band, IQ boosts, mega forme, and every level they'd gained since arriving
+ * on the floor did not exist.
+ *
+ * Absent fields (an older peer build) leave the level-derived estimate alone,
+ * so a mixed-version party degrades to the old behaviour instead of zeroing
+ * someone's defence.
+ */
+export function applyPeerPresenceToMirror(
+    mirror: RemotePeerEntity,
+    peer: PeerMirrorPresence,
+): void {
+    mirror.stats.hp = peer.hp;
+    mirror.stats.maxHp = Math.max(1, peer.maxHp);
+    if (peer.level !== undefined) mirror.stats.level = peer.level;
+    if (peer.atk !== undefined && peer.atk > 0) mirror.stats.atk = peer.atk;
+    if (peer.def !== undefined && peer.def > 0) mirror.stats.def = peer.def;
+    if (peer.spa !== undefined && peer.spa > 0) mirror.stats.spAtk = peer.spa;
+    if (peer.spd !== undefined && peer.spd > 0) mirror.stats.spDef = peer.spd;
+    mirror.megaForme = peer.mega ? peer.mega : undefined;
+
+    // Statuses/stages: the host's combat resolution reads these, so a
+    // Screech'd teammate really does take more damage on every screen
+    mirror.statuses = (peer.st ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
+    for (const entry of (peer.stg ?? '').split(',').filter(Boolean)) {
+        const [key, value] = entry.split(':');
+        const stage = Number(value);
+        const stages = mirror.stats.statStages as unknown as Record<string, number>;
+        if (key in stages && Number.isFinite(stage)) {
+            stages[key] = Math.max(0, Math.min(20, stage));
+        }
     }
 }

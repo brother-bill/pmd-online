@@ -13,6 +13,7 @@ export type {
     EntityStatus,
     DamageTrace,
 } from './entity-types';
+export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
 export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from './status-engine';
 export {
     abilityBlocksStatus,
@@ -27,7 +28,8 @@ export type { AbilityHitHooks, AbilityAbsorb, FloorWeatherSet } from './ability-
 export { EntityGrid } from './entity-grid';
 export { PlayerEntityAdapter } from './player-entity-adapter';
 export { EnemyEntity } from './enemy-entity';
-export { RemotePeerEntity } from './remote-peer-entity';
+export { RemotePeerEntity, applyPeerPresenceToMirror } from './remote-peer-entity';
+export type { PeerMirrorPresence } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
 export { EnemySpawner } from './enemy-spawner';
 export type { SpawnOptions } from './enemy-spawner';

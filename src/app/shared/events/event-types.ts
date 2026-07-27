@@ -93,7 +93,13 @@ export interface EventMap {
         returnedItemKey: string | null;
     };
     /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
-    [AppEvents.ITEM_DROPPED]: { x: number; y: number; itemKey: string };
+    [AppEvents.ITEM_DROPPED]: {
+        x: number;
+        y: number;
+        itemKey: string;
+        /** Applied FROM a peer's itemDropped event — don't echo it back. */
+        replicated?: boolean;
+    };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */
     [AppEvents.ITEM_STAT_BOOST]: {

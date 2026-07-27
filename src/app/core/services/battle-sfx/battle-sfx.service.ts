@@ -50,7 +50,21 @@ export class BattleSfxService {
         await this.playKey(key, undefined, opts?.volume);
     }
 
+    /**
+     * Moves the sound rip stores under their pre-Gen-6 one-word spelling —
+     * the modern @pkmn display name slugifies to a key that doesn't exist, so
+     * these silently fell back to the generic DUN_Attack thud. Verified
+     * against the CDN: these are the ONLY two of the 954 dex move names whose
+     * file exists under a different spelling.
+     */
+    private static readonly LEGACY_KEYS: Record<string, string> = {
+        'Bubble Beam': 'DUN_BubbleBeam',
+        'Conversion 2': 'DUN_Conversion2',
+    };
+
     private moveKey(moveName: string): string {
+        const legacy = BattleSfxService.LEGACY_KEYS[moveName];
+        if (legacy) return legacy;
         const slug = moveName
             .replace(/[^A-Za-z0-9]+/g, '_')
             .replace(/^_+|_+$/g, '');
