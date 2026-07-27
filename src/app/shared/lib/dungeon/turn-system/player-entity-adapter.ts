@@ -33,6 +33,19 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private animationCompleteResolve?: () => void;
     /** Pending waitForAction resolver for host-side external world ticks. */
     private externalWaitResolve?: () => void;
+    /**
+     * Always-on menu-action listener (2026-07-27). The per-prompt
+     * subscription only exists while a prompt is open, and an MP world tick
+     * closes the prompt out from under the player — so a menu pick that
+     * landed in that window (eating an Apple while a teammate's fight
+     * advanced the round) went to an unsubscribed Subject and was silently
+     * DROPPED. This one never unsubscribes; it parks the action instead.
+     */
+    private menuBufferSub?: Subscription;
+    /** A menu action submitted while no prompt was open, awaiting the next one. */
+    private queuedMenuAction: EntityAction | null = null;
+    /** True between a waitForAction call and its resolution. */
+    private promptActive = false;
 
     constructor(
         private readonly player: DungeonPlayer,
@@ -91,10 +104,59 @@ export class PlayerEntityAdapter implements DungeonEntity {
         };
     }
 
+    /**
+     * Park menu actions that arrive with no prompt open. Subscribed BEFORE
+     * the per-prompt handler, so while a prompt IS open this sees the action
+     * first, declines it, and the prompt handles it as usual.
+     */
+    private ensureMenuBuffer(): void {
+        if (this.menuBufferSub || !this.actionService) return;
+        this.menuBufferSub = this.actionService.actions$.subscribe(action => {
+            if (this.promptActive) return; // the live prompt owns it
+            this.queuedMenuAction = action;
+        });
+    }
+
+    /** Consume a parked menu action if one is valid for this prompt. */
+    private takeQueuedMenuAction(movementOnly: boolean): EntityAction | null {
+        const queued = this.queuedMenuAction;
+        if (!queued) return null;
+        // Speed sub-rounds only grant movement — leave an attack/item parked
+        // for the full prompt rather than dropping it again.
+        if (movementOnly && queued.type !== 'move' && queued.type !== 'wait') return null;
+        this.queuedMenuAction = null;
+        return queued;
+    }
+
     waitForAction(_engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
         // Unlock player input so they can move/attack
         this.player.turnLocked = false;
+        this.ensureMenuBuffer();
 
+        // A pick made while the prompt was closed (an MP world tick resolved
+        // it) is honoured now instead of being lost.
+        const queued = this.takeQueuedMenuAction(movementOnly);
+        if (queued) {
+            this.player.turnLocked = true;
+            if (queued.type === 'attack' && queued.moveName) {
+                this.player.useMove(queued.moveName);
+                this.animationCompletePromise = new Promise<void>(animResolve => {
+                    this.animationCompleteResolve = animResolve;
+                });
+                this.player.onTurnActionComplete = () => {
+                    this.player.onTurnActionComplete = undefined;
+                    this.animationCompleteResolve?.();
+                    this.animationCompleteResolve = undefined;
+                };
+            } else {
+                this.player.onTurnActionComplete = undefined;
+                this.animationCompletePromise = Promise.resolve();
+                this.animationCompleteResolve = undefined;
+            }
+            return Promise.resolve(queued);
+        }
+
+        this.promptActive = true;
         return new Promise<EntityAction>(resolve => {
             // Called when the player decides (immediately on key press)
             const onDecided = (action: EntityAction) => {
@@ -107,6 +169,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
                 this.externalWaitResolve = undefined;
+                this.promptActive = false;
                 this.player.turnLocked = true;
 
                 // Set up animation completion tracking
@@ -131,6 +194,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
                 this.externalWaitResolve = undefined;
+                this.promptActive = false;
                 this.player.turnLocked = true;
 
                 if (action.type === 'attack' && action.moveName) {
@@ -172,6 +236,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
                 this.externalWaitResolve = undefined;
+                this.promptActive = false;
                 this.player.turnLocked = true;
                 this.player.onTurnActionComplete = undefined;
                 this.animationCompletePromise = Promise.resolve();
@@ -251,6 +316,12 @@ export class PlayerEntityAdapter implements DungeonEntity {
     lockInput(): void {
         this.player.turnLocked = true;
         this.externalWaitResolve = undefined;
+        this.promptActive = false;
+        // A parked pick must not survive an input lock (floor change, run
+        // end, cutscene) and fire into the next prompt
+        this.queuedMenuAction = null;
+        this.menuBufferSub?.unsubscribe();
+        this.menuBufferSub = undefined;
         this.actionSub?.unsubscribe();
         this.actionSub = undefined;
         this.player.onTurnActionComplete = undefined;

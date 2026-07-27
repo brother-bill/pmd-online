@@ -288,6 +288,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             return { ...next, claimedItems: [...next.claimedItems, key] };
         }
 
+        case 'itemDropped': {
+            // A fresh drop makes the tile pickable again — the claim that
+            // retired the PREVIOUS item there must not block it.
+            const key = itemKeyAt(body.at);
+            if (!next.claimedItems.includes(key)) return next;
+            return { ...next, claimedItems: next.claimedItems.filter(k => k !== key) };
+        }
+
         case 'peerLeftFloor': {
             const peers = { ...next.peers };
             delete peers[body.peerId];

@@ -478,6 +478,59 @@ export class TestApiService {
                     .filter(k => k.includes(substr));
             },
 
+            /**
+             * Full render state of live display objects whose texture key
+             * matches `substr` — "the event fired and a sprite exists" is not
+             * the same as "the player saw it": this exposes the properties
+             * that make a particle invisible (alpha/visible/scale/depth,
+             * off-camera position, an animation with no frames playing).
+             */
+            sceneSprites: (substr: string) => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return [];
+                const cam = scene.cameras?.main;
+                return scene.children.list
+                    .filter(o =>
+                        ((o as { texture?: { key?: string } }).texture?.key ?? '').includes(substr),
+                    )
+                    .map(o => {
+                        const s = o as unknown as {
+                            texture?: { key?: string };
+                            frame?: { name?: string };
+                            x: number;
+                            y: number;
+                            alpha?: number;
+                            visible?: boolean;
+                            depth?: number;
+                            scaleX?: number;
+                            scaleY?: number;
+                            displayWidth?: number;
+                            displayHeight?: number;
+                            anims?: {
+                                isPlaying?: boolean;
+                                currentAnim?: { key?: string; frames?: unknown[] };
+                            };
+                        };
+                        return {
+                            texture: s.texture?.key,
+                            frame: s.frame?.name,
+                            x: Math.round(s.x),
+                            y: Math.round(s.y),
+                            alpha: s.alpha,
+                            visible: s.visible,
+                            depth: s.depth,
+                            scaleX: s.scaleX,
+                            scaleY: s.scaleY,
+                            w: s.displayWidth,
+                            h: s.displayHeight,
+                            animPlaying: s.anims?.isPlaying,
+                            animKey: s.anims?.currentAnim?.key,
+                            animFrames: s.anims?.currentAnim?.frames?.length,
+                            camScroll: cam ? { x: Math.round(cam.scrollX), y: Math.round(cam.scrollY), zoom: cam.zoom } : null,
+                        };
+                    });
+            },
+
             throwItem: (itemKey: string, direction?: string) =>
                 this.turnEngine?.debugThrowItem(itemKey, direction as never) ?? false,
 

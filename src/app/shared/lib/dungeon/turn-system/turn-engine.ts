@@ -6,7 +6,7 @@ import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manage
 import type { DungeonStateManager } from '../dungeon-state';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { ALL_OFFSETS, deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { isEnemy } from './entity-queries';
 import type {
     DamageTrace,
@@ -79,6 +79,12 @@ const REINFORCEMENT_INTERVAL = 36;
 const MAX_ENEMIES = 8;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
+
+/**
+ * Which half of the world phase a tick runs (see processWorldPhase).
+ * 'all' is solo/classic; a party splits the personal and shared clocks.
+ */
+export type WorldPhaseScope = 'all' | 'shared' | 'personal';
 
 /** The 8 adjacent tile offsets — Synchronize / Aftermath area effects. */
 const NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
@@ -203,6 +209,22 @@ export class TurnEngine implements TurnEngineContext {
     mpRoundMode?: () => boolean;
 
     /**
+     * MP (doc 10 §3, 2026-07-27): is the local player ENGAGED — in combat
+     * range of an enemy, or having already acted this round? Engagement
+     * decides which clock drives our personal upkeep (belly/DoT/regen):
+     *
+     *  - engaged     → the shared round tick, so a fight stays in lockstep
+     *  - free-roam   → our OWN committed actions, so exploring costs belly
+     *                  but standing still costs nothing
+     *
+     * Before this split, EVERY client ran full upkeep on every completed
+     * round — so a player standing still in an empty corridor starved at the
+     * cadence of a teammate's fight across the floor, with no way to
+     * influence it. Absent (solo) reads as engaged: one clock, classic PMD.
+     */
+    mpSelfEngaged?: () => boolean;
+
+    /**
      * MP world tick: the round completed (roundAdvanced) — run one
      * enemy + world phase pass. Injects a synthetic 'wait' when the player
      * is idle at the action prompt; queues (capped) when the engine is
@@ -250,6 +272,27 @@ export class TurnEngine implements TurnEngineContext {
         const dropName = getItemDef(dropKey)?.name ?? dropKey;
         this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
         EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: dropKey });
+    }
+
+    /**
+     * Put an item from our bag onto a floor tile — the ONE path for bag→floor
+     * scatter (Trip trap today). Walks outward for a free tile so a drop onto
+     * an occupied tile isn't silently swallowed, and emits ITEM_DROPPED, which
+     * the scene both re-renders and replicates to the party.
+     */
+    private scatterItem(itemKey: string, from: GridPosition): void {
+        const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
+            x: from.x + o.x,
+            y: from.y + o.y,
+        }))];
+        for (const pos of candidates) {
+            if (pos !== from && !this.isWalkable(pos)) continue;
+            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+            if (existing && !existing.pickedUp) continue;
+            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
+            EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
+            return;
+        }
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -371,6 +414,9 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('player');
 
             let playerAction: EntityAction;
+            /** Set by the down/stairs-wait branch: this "action" is us idling
+             *  out of play, so it must never tick our personal upkeep. */
+            let idlingOutOfPlay = false;
             if (this.pendingExternalTicks > 0) {
                 // A completed MP round awaits its world tick — run it even
                 // while our own allowance is spent (that's the common case)
@@ -391,6 +437,7 @@ export class TurnEngine implements TurnEngineContext {
                 // the party unblocked; a revive or the floor advance restores
                 // real prompts
                 playerAction = { type: 'wait' };
+                idlingOutOfPlay = true;
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (this.externalTurnGate && !this.externalTurnGate()) {
                 // MP round lockstep: allowance spent — wait for roundAdvanced
@@ -480,6 +527,16 @@ export class TurnEngine implements TurnEngineContext {
                         this,
                     );
 
+                    // Trip trap: the knocked-out stack lands on the floor.
+                    // Nothing consumed `droppedItemKey` before 2026-07-27, so
+                    // the item was announced and then deleted outright.
+                    if (trapResult.droppedItemKey) {
+                        this.scatterItem(
+                            trapResult.droppedItemKey,
+                            this.playerAdapter.position,
+                        );
+                    }
+
                     if (trapResult.warp) {
                         const warpPos = this.findRandomWalkableTile(this.playerAdapter);
                         if (warpPos) {
@@ -530,6 +587,15 @@ export class TurnEngine implements TurnEngineContext {
                 if (playerAction.type === 'move') {
                     // The step's walk animation still has to finish
                     await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
+                }
+                // Free-roam personal clock (doc 10 §3): out of combat our own
+                // actions — and ONLY our own — age this body. The shared world
+                // still ticks on the round; we just stop borrowing a teammate's
+                // fight as our hunger timer.
+                if (!this.isSelfEngaged() && !idlingOutOfPlay) {
+                    this.store.setPhase('world');
+                    this.playerAttackedThisTurn = playerAction.type === 'attack';
+                    await this.processWorldPhase('personal');
                 }
                 await this.yieldFrame();
                 continue;
@@ -731,7 +797,7 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('world');
             // Classic PMD: attacking pauses natural healing for that turn
             this.playerAttackedThisTurn = playerAction.type === 'attack';
-            await this.processWorldPhase();
+            await this.processWorldPhase(this.worldScopeForRoundTick());
             this.onRoundCompleted?.();
             this.store.advanceTurn();
 
@@ -837,7 +903,48 @@ export class TurnEngine implements TurnEngineContext {
         this.store.endDungeon();
     }
 
-    private async processWorldPhase(): Promise<void> {
+    /**
+     * Which half of the world phase to run (doc 10 §3, 2026-07-27).
+     *
+     * The world phase is really TWO clocks that solo play conflates:
+     *  - `personal` — this body's own upkeep: belly, its status DoT, its
+     *    natural regen. Driven by what THIS player does.
+     *  - `shared`   — the floor's clock: enemy status ticks, weather duration
+     *    and chip, reinforcements, boss scripts. Must stay round-locked so
+     *    every client agrees.
+     *
+     * Solo runs both together ('all'), which is the classic PMD behaviour.
+     * In a party they split: see `worldScopeForRoundTick`.
+     */
+    /** Solo (or engaged) reads as engaged — one clock, classic PMD. */
+    private isSelfEngaged(): boolean {
+        if (!this.mpRoundMode?.()) return true;
+        return this.mpSelfEngaged?.() ?? true;
+    }
+
+    /**
+     * Scope for the round tick. Out of combat our upkeep already ran on our
+     * own actions, so the round only brings us the floor's clock — otherwise
+     * a free-roamer would be aged twice (once per step, once per round).
+     */
+    private worldScopeForRoundTick(): WorldPhaseScope {
+        return this.isSelfEngaged() ? 'all' : 'shared';
+    }
+
+    private async processWorldPhase(scope: WorldPhaseScope = 'all'): Promise<void> {
+        if (scope !== 'shared') {
+            if (!(await this.processPersonalWorldPhase())) return;
+        }
+        if (scope !== 'personal') {
+            if (!(await this.processSharedWorldPhase())) return;
+        }
+    }
+
+    /**
+     * The local body's upkeep. Returns false when the run ended under it
+     * (handlePlayerDown collapsed the team), matching the old early-returns.
+     */
+    private async processPersonalWorldPhase(): Promise<boolean> {
         // Belly depletion — once every 3 turns (4 with the leader's Energy Saver).
         this.bellyTurnCounter++;
         if (this.bellyTurnCounter >= iqBellyDepleteInterval(this.playerAdapter)) {
@@ -871,7 +978,7 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage("You're starving! You lost 1 HP.");
 
             if (this.playerAdapter.stats.hp <= 0) {
-                if (!(await this.handlePlayerDown())) return;
+                if (!(await this.handlePlayerDown())) return false;
             }
         }
 
@@ -892,10 +999,19 @@ export class TurnEngine implements TurnEngineContext {
             });
 
             if (this.playerAdapter.stats.hp <= 0) {
-                if (!(await this.handlePlayerDown())) return;
+                if (!(await this.handlePlayerDown())) return false;
             }
         }
 
+        this.applyNaturalRegen();
+        return true;
+    }
+
+    /**
+     * The floor's clock — shared by every client, so it only ever runs on the
+     * round tick (or the solo turn). Returns false when the run ended under it.
+     */
+    private async processSharedWorldPhase(): Promise<boolean> {
         // Puppets don't tick enemy statuses — enemy HP is host-authoritative
         // (enemyHpSet) and a local DoT tick would drift it between clamps
         if (!this.isPuppet()) {
@@ -956,11 +1072,9 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             if (this.playerAdapter.stats.hp <= 0) {
-                if (!(await this.handlePlayerDown())) return;
+                if (!(await this.handlePlayerDown())) return false;
             }
         }
-
-        this.applyNaturalRegen();
 
         // Reinforcement spawning (isPuppet: covers a mid-floor host demotion,
         // which the boot-time suppressReinforcements boolean can't see)
@@ -994,6 +1108,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         if (this.onWorldPhaseEnd) await this.onWorldPhaseEnd();
+        return true;
     }
 
     /**

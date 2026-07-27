@@ -198,6 +198,19 @@ export class FloorHost {
                     this.emit({ kind: 'enemyDefeated', enemyId: intent.enemyId, byPeerId: from }),
                 ]);
 
+            case 'dropItem':
+                // Ordered pass-through: the dropper already put it on their
+                // own floor. Costs no action — the trap/step that caused it
+                // already spent one.
+                return [
+                    this.emit({
+                        kind: 'itemDropped',
+                        byPeerId: from,
+                        at: intent.at,
+                        itemKey: intent.itemKey,
+                    }),
+                ];
+
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed
                 // their own Reviver Seed locally — inventories are

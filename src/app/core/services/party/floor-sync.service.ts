@@ -27,6 +27,7 @@ import {
     ROUND_TIMER_MS,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
+    SWEEP_STRIKES_OTHER_FLOOR,
 } from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 
@@ -114,6 +115,14 @@ export class FloorSyncService {
     onRevived?: (byPeerId: string) => void;
     /** A teammate's KO was ordered first — remove the enemy from our sim. */
     onEnemyDefeated?: (enemyId: string, byPeerId: string) => void;
+    /**
+     * A teammate committed one STEP onto this tile (ordered, per-step — the
+     * reliable stream, as opposed to sampled presence). Tile triggers that
+     * must not be missed hang off this.
+     */
+    onPeerStepped?: (peerId: string, to: GridPos) => void;
+    /** A teammate's item hit the floor — put it on our tile state too. */
+    onPeerItemDropped?: (at: GridPos, itemKey: string) => void;
     /** The host spawned a reinforcement — replicate it locally (non-hosts). */
     onEnemyReinforced?: (spawn: {
         enemyId: string;
@@ -166,6 +175,23 @@ export class FloorSyncService {
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
     enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
         return this.state?.enemies ?? {};
+    }
+
+    /**
+     * Is OUR player engaged — the same predicate the round gate uses
+     * (`engagedPeers`: in combat range, or already acted this round)?
+     * The turn engine reads it to decide whether our personal upkeep
+     * (belly/DoT/regen) rides the shared round or our own actions.
+     * No floor state yet = not engaged: exploring, not fighting.
+     */
+    isSelfEngaged(): boolean {
+        if (!this.state) return false;
+        return engagedPeers(this.state).has(this.session.selfId);
+    }
+
+    /** Has the shared (host-ordered) state recorded this enemy as dead? */
+    isEnemyDefeatedShared(enemyId: string): boolean {
+        return this.state?.defeatedEnemies.includes(enemyId) ?? false;
     }
 
     /** Our own position in the SHARED state — the self-drift check reads it. */
@@ -350,6 +376,11 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'throwItem', direction, itemKey, spd });
     }
 
+    /** An item left our bag onto the floor — everyone else materializes it. */
+    reportItemDropped(at: GridPos, itemKey: string): void {
+        this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey });
+    }
+
     // ─── host duties ───
 
     /** The host's sim spawned a reinforcement — announce it to every peer. */
@@ -462,7 +493,15 @@ export class FloorSyncService {
         if (selfAfter > selfBefore) this.pendingSpends.shift();
 
         // HUD flavor: remember the last committed action per peer this round
-        if (event.body.kind === 'peerMoved') this.lastActions.set(event.body.peerId, 'moved');
+        if (event.body.kind === 'peerMoved') {
+            this.lastActions.set(event.body.peerId, 'moved');
+            // Every committed STEP, in order — unlike the 100ms presence
+            // sample, this can't skip a tile a peer walked across. Tile
+            // triggers (Monster Houses) hang off it.
+            if (event.body.peerId !== this.session.selfId) {
+                this.onPeerStepped?.(event.body.peerId, { ...event.body.to });
+            }
+        }
 
         // Teammate swap (doc 10 §4): a FREE host-ordered reposition of US —
         // someone deliberately walked through our tile. Snap immediately
@@ -549,6 +588,11 @@ export class FloorSyncService {
                 status: event.body.status,
                 boosts: event.body.boosts,
             });
+        }
+        // Everyone EXCEPT the dropper materializes it (they already have it
+        // on their own floor from the local trap/swap)
+        if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
+            this.onPeerItemDropped?.({ ...event.body.at }, event.body.itemKey);
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {
             this.onPeerThrew?.({
@@ -667,9 +711,17 @@ export class FloorSyncService {
             }
             const strikes = (this.sweepStrikes.get(peerId) ?? 0) + 1;
             this.sweepStrikes.set(peerId, strikes);
-            // 'other-floor' gets the hub grace window — floor transitions
-            // report the new floor within a heartbeat or two
-            const needed = verdict === 'gone' ? SWEEP_STRIKES_GONE : SWEEP_STRIKES_HUB;
+            // How long we hold a round open for someone who isn't here.
+            // 'other-floor' is POSITIVE evidence (their presence names a
+            // different floor) — it used to sit through the full hub grace
+            // window at 4×3s, stalling every round for 12s. 'in-hub' keeps
+            // the longer window: a floor transition can briefly report hub.
+            const needed =
+                verdict === 'gone'
+                    ? SWEEP_STRIKES_GONE
+                    : verdict === 'other-floor'
+                      ? SWEEP_STRIKES_OTHER_FLOOR
+                      : SWEEP_STRIKES_HUB;
             if (strikes >= needed) {
                 this.sweepStrikes.delete(peerId);
                 mplog('turn', `presence sweep: ${sid(peerId)} ${verdict} — leaving floor`);

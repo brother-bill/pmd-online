@@ -1,7 +1,14 @@
 import { EventBus, AppEvents } from '../../../events';
 import { tileToWorld } from '../../../config/dungeon.config';
+import { dirToDelta } from '../grid-util';
 import type { CombatResult } from './combat-resolver';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+
+/** The tile one step from `from` along `dir`. */
+function aheadOf(from: { x: number; y: number }, dir: Direction8): { x: number; y: number } {
+    const delta = dirToDelta(dir);
+    return { x: from.x + delta.x, y: from.y + delta.y };
+}
 
 /**
  * One resolved hit's worth of VFX geometry — the minimal, serializable
@@ -44,13 +51,18 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
 
         switch (hit.animationType) {
             case 'melee': {
-                // Play once at target position — skip if no target (whiffed into air)
-                if (!tgtPos) break;
+                // Land the swing on the target; on a whiff (nothing in range)
+                // burst on the tile we swung AT, so a missed Tackle still
+                // reads as an attack. Projectiles already had this fallback —
+                // melee silently rendered nothing at all, which is why a whiffed
+                // basic attack looked like the game had ignored the input.
+                const pos = tgtPos ?? (atkPos && attackerDir ? aheadOf(atkPos, attackerDir) : null);
+                if (!pos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     mode: 'once' as const,
-                    worldX: tileToWorld(tgtPos.x),
-                    worldY: tileToWorld(tgtPos.y),
+                    worldX: tileToWorld(pos.x),
+                    worldY: tileToWorld(pos.y),
                 });
                 break;
             }

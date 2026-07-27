@@ -38,6 +38,7 @@ import {
     DungeonPathfinder,
     EnemyEntity,
     RemotePeerEntity,
+    applyPeerPresenceToMirror,
     createEntityStats,
     applyPermanentBoosts,
     addCombatBonus,
@@ -55,8 +56,9 @@ import type {
     StatusType,
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
-import { STATUS_META } from '../../../shared/lib/dungeon/turn-system';
+import { STATUS_META, isReplicatedEnemyId } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
+import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -213,6 +215,12 @@ export class DungeonScene extends BaseScene {
     private lastEnemyHpSync = new Map<string, number>();
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
+    /**
+     * Puppet: enemies our sim killed, awaiting the host's ordered
+     * `enemyDefeated` echo — id → last time we reported it (see
+     * reassertPendingDefeats).
+     */
+    private pendingDefeatReports = new Map<string, number>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -221,6 +229,8 @@ export class DungeonScene extends BaseScene {
             sprite: Phaser.GameObjects.Sprite;
             shadow: Phaser.GameObjects.Sprite;
             species: string;
+            /** Mega forme suffix the SPRITE was built with ('' = base). */
+            mega: string;
             driver: PMDAnimationDriver;
             direction: Direction8;
             walking: boolean;
@@ -240,6 +250,13 @@ export class DungeonScene extends BaseScene {
     private cutsceneStage?: CutsceneStage;
     /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
     private bossIntroActive = false;
+    /**
+     * True while ANY scripted cutscene owns our input (boss intro or outro).
+     * The round auto-pass reads it: a watcher who is also in combat range
+     * counts as engaged, so without passing they'd hold the party's round
+     * until the 60s AFK backstop — every round, for the whole cutscene.
+     */
+    private cutsceneActive = false;
 
     /** The saved roster leader driving species/level/xp/moves this run. */
     private leaderEntry?: PmdRosterEntry;
@@ -636,6 +653,18 @@ export class DungeonScene extends BaseScene {
                     .filter(([, stage]) => stage !== 10)
                     .map(([key, stage]) => `${key}:${stage}`)
                     .join(','),
+                // REAL combat stats (2026-07-27). The host resolves every
+                // enemy hit on us against its RemotePeerEntity mirror, and
+                // that mirror used to be a plain species-at-level clone — so
+                // vitamins, held bands, IQ and mega forme were all invisible
+                // to the damage that actually lands on us.
+                atk: adapter.stats.atk,
+                def: adapter.stats.def,
+                spa: adapter.stats.spAtk,
+                spd: adapter.stats.spDef,
+                /** Mega forme suffix ('' = not mega) — stats above already
+                 *  reflect it; this drives the teammate's sprite + badge. */
+                mega: adapter.megaForme ?? '',
             });
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -644,7 +673,45 @@ export class DungeonScene extends BaseScene {
         }
         this.reconcileGhosts();
         this.reconcileReplicatedEnemies();
+        this.reassertPendingDefeats();
         this.reconcileSelfPosition();
+    }
+
+    /**
+     * Upstream (peer → host) reliability back-stop (doc 10 §4).
+     *
+     * Every other bucket of shared state has a reconciler, but the intent
+     * channel itself had none: `submitIntent` is fire-and-forget, and it is
+     * silently dropped when the receiving client isn't the host yet (join
+     * race), is mid host-migration, or the datagram never lands. A lost
+     * `defeatEnemy` was UNRECOVERABLE — the enemy stayed dead on the killer's
+     * screen and alive on everyone else's, forever:
+     *  - the periodic state hash can't see it (both sides agree the enemy is
+     *    NOT in `defeatedEnemies`; the divergence is only in the local sim),
+     *  - reconcileReplicatedEnemies skips locally-dead enemies by design.
+     *
+     * So the killer re-asserts its own KO until the host's ordered
+     * `enemyDefeated` comes back. `defeatEnemy` is idempotent host-side
+     * (`isEnemyDefeated` short-circuits duplicates), which is exactly why the
+     * DEFEAT is what we replay and not the damage — re-sending `damageEnemy`
+     * would double-apply.
+     */
+    private reassertPendingDefeats(): void {
+        if (this.pendingDefeatReports.size === 0) return;
+        if (!this.session.isActive() || this.floorSync.isHosting()) {
+            this.pendingDefeatReports.clear();
+            return;
+        }
+        const now = Date.now();
+        for (const [enemyId, lastSentAt] of [...this.pendingDefeatReports]) {
+            if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
+                this.pendingDefeatReports.delete(enemyId);
+                continue;
+            }
+            if (now - lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
+            this.pendingDefeatReports.set(enemyId, now);
+            this.floorSync.reportEnemyDefeated(enemyId);
+        }
     }
 
     /**
@@ -711,12 +778,18 @@ export class DungeonScene extends BaseScene {
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
 
-        // Round lockstep (doc 10 §3): a player who can't act this floor —
-        // downed awaiting revive, or waiting on the stairs — auto-passes so
-        // the party's rounds never stall on them
+        // Round lockstep (doc 10 §3): a player who can't act right now —
+        // downed awaiting revive, waiting on the stairs, or watching a
+        // scripted cutscene — auto-passes so the party's rounds never stall
+        // on them. The cutscene case was the gap: `timeoutRound` exempted
+        // watchers from the AFK drop but they still COUNTED as engaged, so a
+        // watcher in combat range held the round hostage for the full 60s
+        // backstop, every round, while their teammates were mid-fight.
         if (
             this.playerAdapter &&
-            (this.playerAdapter.stats.hp <= 0 || this.waitingAtStairs) &&
+            (this.playerAdapter.stats.hp <= 0 ||
+                this.waitingAtStairs ||
+                this.cutsceneActive) &&
             this.floorSync.myTurn()
         ) {
             this.floorSync.submitIntent({ kind: 'wait' });
@@ -788,10 +861,16 @@ export class DungeonScene extends BaseScene {
 
         for (const peer of onFloor) {
             const existing = this.ghostSprites.get(peer.peerId);
-            if (existing && existing.species !== peer.species && this.knownSpecies(peer.species)) {
+            const peerMega = peer.mega ?? '';
+            if (
+                existing &&
+                this.knownSpecies(peer.species) &&
+                (existing.species !== peer.species || existing.mega !== peerMega)
+            ) {
                 // Presence caught up with the peer's real species (a ghost
                 // spawned off an early 'Unknown' payload renders as the
-                // 0000/Substitute fallback forever) — rebuild the ghost
+                // 0000/Substitute fallback forever), or they mega-evolved —
+                // rebuild the ghost so the party sees the real body
                 existing.sprite.destroy();
                 existing.shadow.destroy();
                 this.ghostSprites.delete(peer.peerId);
@@ -812,7 +891,7 @@ export class DungeonScene extends BaseScene {
             // presence to carry their real species instead of substituting
             if (!this.knownSpecies(peer.species)) continue;
             this.ghostsLoading.add(peer.peerId);
-            void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y);
+            void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y, peerMega);
         }
 
         this.reconcilePeerMirrors(onFloor, present);
@@ -830,7 +909,24 @@ export class DungeonScene extends BaseScene {
      * reviver can step onto their tile.
      */
     private reconcilePeerMirrors(
-        onFloor: { peerId: string; species: string; hp: number; maxHp: number; x: number; y: number; dir?: string; level?: number; st?: string; stg?: string; atStairs?: number }[],
+        onFloor: {
+            peerId: string;
+            species: string;
+            hp: number;
+            maxHp: number;
+            x: number;
+            y: number;
+            dir?: string;
+            level?: number;
+            st?: string;
+            stg?: string;
+            atStairs?: number;
+            atk?: number;
+            def?: number;
+            spa?: number;
+            spd?: number;
+            mega?: string;
+        }[],
         present: Set<string>,
     ): void {
         if (!this.entityGrid) return;
@@ -872,24 +968,7 @@ export class DungeonScene extends BaseScene {
                     this.entityGrid.moveEntity(mirror, { ...mirror.position }, to);
                 }
             }
-            mirror.stats.hp = peer.hp;
-            mirror.stats.maxHp = Math.max(1, peer.maxHp);
-            if (peer.dir) mirror.direction = peer.dir as Direction8;
-            // Owner-reported statuses/stages (doc 10 §2.1): the host's
-            // combat resolution reads the mirror, so a Screech'd teammate
-            // really does take more damage on every screen
-            mirror.statuses = (peer.st ?? '')
-                .split(',')
-                .filter(Boolean)
-                .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
-            for (const entry of (peer.stg ?? '').split(',').filter(Boolean)) {
-                const [key, value] = entry.split(':');
-                const stage = Number(value);
-                const stages = mirror.stats.statStages as unknown as Record<string, number>;
-                if (key in stages && Number.isFinite(stage)) {
-                    stages[key] = Math.max(0, Math.min(20, stage));
-                }
-            }
+            applyPeerPresenceToMirror(mirror, peer);
         }
     }
 
@@ -905,17 +984,12 @@ export class DungeonScene extends BaseScene {
         reportedDir: Direction8 | undefined,
         reportedMv?: number,
     ): void {
-        // A TEAMMATE walking into the Monster House springs it too — every
-        // client marks + messages from its own ghost stream (deterministic
-        // room, cosmetic timing); only the host actually spawns the wave.
-        if (
-            this.dungeonState.monsterHouseArmed() &&
-            this.dungeonState.isMonsterHouseAt(tileX, tileY)
-        ) {
-            this.dungeonState.springMonsterHouse();
-            this.dungeonTurnStore.addMessage('It’s a monster house!');
-            if (this.floorSync.isHosting()) void this.springMonsterHouse();
-        }
+        // Backstop only: the authoritative trigger is the per-step peerMoved
+        // event (checkPeerMonsterHouse). Presence is a 100ms SAMPLE of the
+        // latest position, so a peer who crossed the house between two
+        // samples would never spring it here — this just catches a teammate
+        // standing on it when we arrive.
+        this.checkPeerMonsterHouse(tileX, tileY);
         const targetX = tileToWorld(tileX);
         const targetY = tileToWorld(tileY);
         const dx = targetX - ghost.sprite.x;
@@ -970,10 +1044,23 @@ export class DungeonScene extends BaseScene {
         return (horizontal || vertical) as Direction8;
     }
 
-    private async spawnGhost(peerId: string, species: string, x: number, y: number): Promise<void> {
+    private async spawnGhost(
+        peerId: string,
+        species: string,
+        x: number,
+        y: number,
+        mega = '',
+    ): Promise<void> {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species);
+            // A mega-evolved teammate renders in their mega art; the loader
+            // falls back to base art when the CDN lacks the variant
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                spriteInfo.spriteId,
+                species,
+                mega ? { mega } : undefined,
+            );
             if (!manager || this.ghostSprites.has(peerId)) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(tileToWorld(x), tileToWorld(y));
@@ -986,6 +1073,7 @@ export class DungeonScene extends BaseScene {
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 species,
+                mega,
                 driver,
                 direction: 'down',
                 walking: false,
@@ -1636,6 +1724,22 @@ export class DungeonScene extends BaseScene {
                     enemy.isShiny === true,
                 );
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            // Per-step tile triggers for teammates (doc 10 §2): ordered and
+            // gap-free, so a Monster House can't be walked over unnoticed
+            this.floorSync.onPeerStepped = (_peerId, to) =>
+                this.checkPeerMonsterHouse(to.x, to.y);
+            // A teammate's item hit the floor — materialize it here too
+            this.floorSync.onPeerItemDropped = (at, itemKey) => {
+                const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+                if (existing && !existing.pickedUp) return;
+                this.dungeonState.setItemAt(at.x, at.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, {
+                    x: at.x,
+                    y: at.y,
+                    itemKey,
+                    replicated: true,
+                });
+            };
             this.floorSync.onEnemyReinforced = spawn =>
                 void this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
@@ -1719,8 +1823,11 @@ export class DungeonScene extends BaseScene {
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
             this.turnEngine.mpRoundMode = () => this.session.isActive();
+            this.turnEngine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
             this.floorSync.onRoundAdvanced = () => this.turnEngine?.requestExternalTick();
             this.lastEnemyHpSync.clear();
+            this.enemyDriftStrikes.clear();
+            this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) => {
@@ -2248,10 +2355,15 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // Full-bag swap dropped a stack — re-render the floor's items
-        this.onBus(AppEvents.ITEM_DROPPED, () => {
+        // An item hit the floor (full-bag swap, Trip trap) — re-render, and
+        // in a party tell everyone else, or the stack would exist on our
+        // client alone and nobody could pick it up (doc 10 §2)
+        this.onBus(AppEvents.ITEM_DROPPED, data => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            if (this.session.isActive() && !data.replicated) {
+                this.floorSync.reportItemDropped({ x: data.x, y: data.y }, data.itemKey);
+            }
         });
 
         // Arc/pierce throw visual (doc 06 §3.6)
@@ -2447,7 +2559,7 @@ export class DungeonScene extends BaseScene {
                 !this.floorSync.isHosting() &&
                 !data.replicated &&
                 data.damage > 0 &&
-                (data.entityId.startsWith('enemy-') || data.entityId.startsWith('boss-'))
+                isReplicatedEnemyId(data.entityId)
             ) {
                 this.floorSync.reportEnemyDamage(data.entityId, data.damage);
             }
@@ -2456,10 +2568,14 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ENTITY_DEFEATED, data => {
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
-            if (
-                this.session.isActive() &&
-                (data.entityId.startsWith('enemy-') || data.entityId.startsWith('boss-'))
-            ) {
+            if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
+                // Remember it until the host's ordered `enemyDefeated` event
+                // comes back — intents are fire-and-forget, and a lost one
+                // used to leave the enemy dead here and alive everywhere else
+                // forever (see reassertPendingDefeats).
+                if (!this.floorSync.isHosting()) {
+                    this.pendingDefeatReports.set(data.entityId, Date.now());
+                }
                 this.floorSync.reportEnemyDefeated(data.entityId);
             }
             if (data.entityId.startsWith('escort-')) {
@@ -3247,6 +3363,20 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Pour the Monster House wave in (host/solo; engine replicates via reinforcement hook). */
+    /**
+     * A TEAMMATE stepped onto a Monster House tile. Every client marks and
+     * messages it (the room is deterministic, so this is cosmetic timing);
+     * only the host actually pours the wave, which replicates back to
+     * everyone through enemyReinforced.
+     */
+    private checkPeerMonsterHouse(tileX: number, tileY: number): void {
+        if (!this.dungeonState.monsterHouseArmed()) return;
+        if (!this.dungeonState.isMonsterHouseAt(tileX, tileY)) return;
+        this.dungeonState.springMonsterHouse();
+        this.dungeonTurnStore.addMessage('It’s a monster house!');
+        if (this.floorSync.isHosting()) void this.springMonsterHouse();
+    }
+
     private async springMonsterHouse(): Promise<void> {
         if (!this.turnEngine) return;
         await this.turnEngine.springMonsterHouseWave(this.dungeonState.getMonsterHouseTiles());
@@ -4584,6 +4714,7 @@ export class DungeonScene extends BaseScene {
 
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
+        this.cutsceneActive = true;
         this.bossIntroActive = true;
         try {
             // Story bosses REPLACE the shared template (never splice into
@@ -4599,6 +4730,7 @@ export class DungeonScene extends BaseScene {
             }
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
+            this.cutsceneActive = false;
             this.bossIntroActive = false;
             for (const standIn of this.bossStandIns) standIn.destroy();
             this.bossStandIns = [];
@@ -4624,6 +4756,7 @@ export class DungeonScene extends BaseScene {
         ]);
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
+        this.cutsceneActive = true;
         try {
             if (ctx.dungeonId === 'surrounded-sea') {
                 await playLugiaOutro(this.lugiaCtx(ctx));
@@ -4641,6 +4774,7 @@ export class DungeonScene extends BaseScene {
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
+            this.cutsceneActive = false;
             this.resyncPlayerGrid(gridFrom);
         }
     }
