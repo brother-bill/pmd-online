@@ -6,16 +6,57 @@ import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
-import type { GridPosition } from './entity-types';
+import type { DungeonEntity, GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { clampSpawnLevel } from '../../../config/dungeon-registry';
 
 
 export interface SpawnOptions {
     /** Inclusive enemy level range (doc 02 §3: DL−2..DL+2 across floors). */
     levelMin: number;
     levelMax: number;
+    /**
+     * The dungeon this floor belongs to, so an explicit `SpawnEntry.level`
+     * can be fitted to it (clampSpawnLevel). Absent → explicit levels are
+     * taken as-is (free-roam/debug, which has no dungeon curve to fit).
+     */
+    dungeonLevel?: number;
+    floorNumber?: number;
+}
+
+/**
+ * A live enemy's state, captured before a mid-run turn-system rebuild so the
+ * floor can be restored exactly rather than re-spawned (see respawnCarried).
+ */
+export interface EnemyCarry {
+    id: string;
+    species: string;
+    pokemonId: string;
+    level: number;
+    hp: number;
+    position: GridPosition;
+    direction: string;
+    moves: string[];
+    shiny: boolean;
+}
+
+/** Snapshot the live enemies for a rebuild on the SAME floor. */
+export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry[] {
+    return enemies
+        .filter(e => e.stats.hp > 0)
+        .map(e => ({
+            id: e.id,
+            species: e.speciesName,
+            pokemonId: e.pokemonId,
+            level: e.stats.level,
+            hp: e.stats.hp,
+            position: { ...e.position },
+            direction: e.direction,
+            moves: [...e.moves],
+            shiny: e.isShiny === true,
+        }));
 }
 
 /** Weighted roulette when pool entries carry a `weight`; uniform otherwise. */
@@ -35,6 +76,21 @@ function rollLevel(options?: SpawnOptions): number {
     if (!options) return 2 + randInt(5); // legacy debug range 2-6
     const span = options.levelMax - options.levelMin + 1;
     return options.levelMin + randInt(span);
+}
+
+/**
+ * The level this pool entry actually spawns at. An explicit level from the
+ * spawn table is a RELATIVE hint and gets fitted to the dungeon's own curve —
+ * the EoS import carries the original games' absolute levels, which put a
+ * level-43 Starmie on a DL-12 floor (see clampSpawnLevel).
+ */
+function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
+    const explicit = (species as { level?: number }).level;
+    if (explicit === undefined) return rollLevel(options);
+    if (options?.dungeonLevel === undefined || options.floorNumber === undefined) {
+        return explicit;
+    }
+    return clampSpawnLevel(explicit, options.dungeonLevel, options.floorNumber);
 }
 
 export class EnemySpawner {
@@ -72,9 +128,10 @@ export class EnemySpawner {
             .map((pos, i) => {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
-                // Unified format (doc 16): an EoS band entry fixes its own level;
+                // Unified format (doc 16): an EoS band entry proposes its own
+                // level, fitted to this dungeon's curve;
                 // otherwise roll the per-floor formula range.
-                const level = (species as { level?: number }).level ?? rollLevel(options);
+                const level = spawnLevelFor(species, options);
                 const shiny = chance(BALANCE.shinySpawnChance);
                 return { pos, species, level, shiny, index: i };
             })
@@ -130,6 +187,59 @@ export class EnemySpawner {
     }
 
     /**
+     * Rebuild enemies from a mid-run snapshot instead of spawning fresh
+     * (doc 02 §5). A rebuild of the turn system on a floor you're still
+     * standing on — any mid-run leader/sprite swap — used to re-run
+     * `spawnEnemies`, which re-rolls the whole roster: every enemy back at
+     * full HP on its original spawn tile, mid-fight. The floor visibly reset.
+     *
+     * Draws NO rng: the snapshot is the authority, so a rebuild can't shift
+     * the seeded stream out from under a party.
+     */
+    static async respawnCarried(
+        scene: Scene,
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        carry: readonly EnemyCarry[],
+    ): Promise<EnemyEntity[]> {
+        const results = await Promise.allSettled(
+            carry.map(async entry => {
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    entry.pokemonId,
+                    entry.species,
+                    { shiny: entry.shiny },
+                );
+                return { entry, manager };
+            }),
+        );
+
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled' || !result.value.manager) continue;
+            const { entry, manager } = result.value;
+            const stats = createEntityStats(entry.species, entry.level);
+            stats.hp = Math.max(0, Math.min(stats.maxHp, entry.hp));
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                entry.id,
+                entry.species,
+                entry.pokemonId,
+                { ...entry.position },
+                scene,
+                driver,
+                stats,
+                [...entry.moves],
+            );
+            enemy.isShiny = entry.shiny;
+            enemy.direction = entry.direction as typeof enemy.direction;
+            entityGrid.add(enemy);
+            enemies.push(enemy);
+        }
+        return enemies;
+    }
+
+    /**
      * Monster House wave: pour enemies onto the house's own free tiles.
      * Host/solo only — in MP each spawn is announced via the
      * enemyReinforced replication path, so ids must be unique per wave.
@@ -161,7 +271,7 @@ export class EnemySpawner {
             .map((pos, i) => {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
-                const level = (species as { level?: number }).level ?? rollLevel(options);
+                const level = spawnLevelFor(species, options);
                 const shiny = chance(BALANCE.shinySpawnChance);
                 return { pos, species, level, shiny, index: i };
             })

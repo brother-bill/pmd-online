@@ -23,12 +23,10 @@ export const AppEvents = {
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
     SUSPEND_RUN: 'suspend-run',
-    LEADER_CHANGED: 'leader-changed',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
 } as const;
 
 export interface EventMap {
-    [AppEvents.LEADER_CHANGED]: { rosterId: string; speciesName: string; pokemonId: string };
     [AppEvents.MISSION_CLIENT_REACHED]: {
         missionId: string;
         kind: 'rescue' | 'deliver';
