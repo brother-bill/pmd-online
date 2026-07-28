@@ -23,10 +23,10 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
 
 /**
- * Faint-cascade → collapse state machine (doc 03 §4, doc 11 §2 test target):
- * leader down → living ally takes the lead; nobody left → Reviver Seed
- * intercept; no seed either → team collapse (endReason 'defeat', engine
- * stopped).
+ * Leader-down state machine (doc 03 §4, doc 11 §2 test target), revised
+ * 2026-07-28: Reviver Seed intercept → otherwise the run ENDS (endReason
+ * 'defeat', engine stopped). Living allies no longer inherit the lead — the
+ * leader falling IS the run, per the classic PMD rule.
  */
 
 function makeStore(inventoryItems: { itemKey: string; count: number }[] = []) {
@@ -97,7 +97,7 @@ function makeEngine(opts: { allies?: DungeonEntity[]; inventory?: { itemKey: str
     return { engine, store, playerAdapter, grid };
 }
 
-describe('faint cascade → collapse state machine (doc 03 §4)', () => {
+describe('leader down → collapse state machine (doc 03 §4)', () => {
     it('collapses the team when the leader faints with no allies and no seed', async () => {
         const { engine, store, playerAdapter } = makeEngine({});
         (engine as never as { running: boolean }).running = true;
@@ -111,26 +111,27 @@ describe('faint cascade → collapse state machine (doc 03 §4)', () => {
         expect(store.endDungeon).toHaveBeenCalled();
         expect((engine as never as { running: boolean }).running).toBe(false);
         expect(playerAdapter.stats.hp).toBe(0);
-        expect(store.messages.join('\n')).toContain('team collapsed');
+        expect(store.messages.join('\n')).toContain('sent back');
     });
 
-    it('passes the lead to a living ally instead of collapsing', async () => {
+    it('ends the run even with a healthy ally standing — no lead cascade', async () => {
         const ally = makeAlly('ally-1', 12);
         const { engine, store, playerAdapter } = makeEngine({ allies: [ally] });
+        (engine as never as { running: boolean }).running = true;
 
         const survived = await (
             engine as never as { handlePlayerDown(): Promise<boolean> }
         ).handlePlayerDown();
 
-        expect(survived).toBe(true);
-        expect(store.setEndReason).not.toHaveBeenCalled();
-        // The adapter now runs the successor's body
-        expect(playerAdapter.stats.hp).toBe(12);
-        expect(playerAdapter.moves).toEqual(ally.moves);
-        expect(store.messages.join('\n')).toContain('took the lead');
+        expect(survived).toBe(false);
+        expect(store.setEndReason).toHaveBeenCalledWith('defeat');
+        // The player keeps their own body — no promotion, no stat/move swap
+        expect(playerAdapter.stats.hp).toBe(0);
+        expect(playerAdapter.moves).toEqual(['Tackle']);
+        expect(store.messages.join('\n')).not.toContain('took the lead');
     });
 
-    it('skips fainted allies in the cascade', async () => {
+    it('collapses with a fainted ally on the field too', async () => {
         const downed = makeAlly('ally-down', 0);
         const { engine, store } = makeEngine({ allies: [downed] });
         (engine as never as { running: boolean }).running = true;
@@ -143,7 +144,7 @@ describe('faint cascade → collapse state machine (doc 03 §4)', () => {
         expect(store.setEndReason).toHaveBeenCalledWith('defeat');
     });
 
-    it('lets a Reviver Seed intercept before any cascade or collapse', async () => {
+    it('lets a Reviver Seed intercept before the collapse', async () => {
         const { engine, store, playerAdapter } = makeEngine({
             inventory: [{ itemKey: 'reviver_seed', count: 1 }],
         });

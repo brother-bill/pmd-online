@@ -107,6 +107,34 @@ export function bossLevel(dl: number): number {
     return Math.min(100, dl + 5);
 }
 
+/**
+ * How far a hand/EoS-authored spawn level may sit either side of its floor's
+ * level (doc 02 §3's "DL−2..DL+2 across floors" band).
+ */
+export const SPAWN_LEVEL_VARIANCE = 2;
+
+/**
+ * Fit an explicit `SpawnEntry.level` to the dungeon it actually lives in.
+ *
+ * The EoS import (scripts/generate-spawn-tables.ts) copies the original
+ * games' ABSOLUTE levels whenever a dungeon name matches. But this game's
+ * order is the 104-dungeon dex-order map, which has no relationship to EoS
+ * progression — Surrounded Sea is a late-game dungeon there and our 10th
+ * dungeon here. That shipped a level-43 Starmie into a DL-12 floor whose own
+ * boss is level 17, and 10 other dungeons had the same overshoot.
+ *
+ * So an explicit level is a RELATIVE hint ("this species is the tough one
+ * here"), never an absolute: it's clamped to ±SPAWN_LEVEL_VARIANCE around the
+ * floor's level and can never reach the dungeon's own boss.
+ */
+export function clampSpawnLevel(explicit: number, dl: number, floor: number): number {
+    const floorLevel = enemyLevelForFloor(dl, floor);
+    const lo = Math.max(1, floorLevel - SPAWN_LEVEL_VARIANCE);
+    // Never at or above the boss — it's meant to be the wall at the end
+    const hi = Math.max(lo, Math.min(bossLevel(dl) - 1, floorLevel + SPAWN_LEVEL_VARIANCE));
+    return Math.max(lo, Math.min(hi, Math.round(explicit)));
+}
+
 export function recommendedLevel(index: number): number {
     return dungeonLevel(index);
 }

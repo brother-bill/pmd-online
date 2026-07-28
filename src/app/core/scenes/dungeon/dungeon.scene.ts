@@ -39,6 +39,7 @@ import {
     EnemyEntity,
     RemotePeerEntity,
     applyPeerPresenceToMirror,
+    captureEnemyCarry,
     createEntityStats,
     applyPermanentBoosts,
     addCombatBonus,
@@ -57,6 +58,7 @@ import type {
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
 import { STATUS_META, isReplicatedEnemyId } from '../../../shared/lib/dungeon/turn-system';
+import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
@@ -293,6 +295,11 @@ export class DungeonScene extends BaseScene {
     private bossIntroDone = false;
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
+    /**
+     * Live regular enemies captured before a mid-run turn-system rebuild, so
+     * the floor is RESTORED rather than re-spawned (bossCarry's counterpart).
+     */
+    private enemyCarry: EnemyCarry[] | null = null;
     /** Accepted missions targeting the active dungeon (doc 05). */
     /** doc === null ⇒ a teammate's shared mission (we render/spawn it but
      *  never write its save state — completion is the owner's). */
@@ -1387,7 +1394,14 @@ export class DungeonScene extends BaseScene {
             : availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
         const floorLevel = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber());
         const spawnOptions = runActive
-            ? { levelMin: floorLevel, levelMax: floorLevel }
+            ? {
+                  levelMin: floorLevel,
+                  levelMax: floorLevel,
+                  // Lets the spawner fit an EoS table's absolute level to THIS
+                  // dungeon's curve instead of spawning it verbatim
+                  dungeonLevel: this.run.dl(),
+                  floorNumber: this.dungeonTurnStore.floorNumber(),
+              }
             : undefined;
 
         // Create the turn engine before spawning so boss spawns can use it
@@ -1448,6 +1462,24 @@ export class DungeonScene extends BaseScene {
                 this.armBossScript(enemyPool, spawnOptions);
             }
             this.bossCarry = null;
+        } else if (this.enemyCarry) {
+            // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
+            // spawnEnemies would put every enemy back at full HP on its
+            // original tile — the floor visibly resetting mid-fight)
+            this.enemies = await EnemySpawner.respawnCarried(
+                this,
+                this.entityGrid,
+                this.pokemonLoader,
+                this.enemyCarry,
+            );
+            this.enemyCarry = null;
+            this.turnEngine.setSpawnerContext(
+                this,
+                tiles,
+                this.pokemonLoader,
+                enemyPool,
+                spawnOptions,
+            );
         } else {
             this.enemies = await EnemySpawner.spawnEnemies(
                 this,
@@ -2651,16 +2683,6 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        this.onBus(AppEvents.LEADER_CHANGED, async data => {
-            // Faint cascade: the successor's roster doc now drives persistence
-            const entry = this.allyRoster.get(data.rosterId);
-            if (entry) {
-                this.leaderEntry = entry;
-                this.allyRoster.delete(data.rosterId);
-            }
-            await this.switchPokemon(data.pokemonId);
-        });
-
         this.onBus(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
             if (data.direction)
@@ -2838,13 +2860,18 @@ export class DungeonScene extends BaseScene {
         const midRun = this.dungeonTurnStore.dungeonActive();
         if (midRun) this.captureCarryOver();
 
-        // Mid-boss-fight swap (leader faint cascade): carry the surviving
-        // bosses' HP/positions so the rebuild doesn't reset the fight
-        if (midRun && this.run.onBossFloor() && this.turnEngine) {
-            this.bossCarry = this.turnEngine
-                .getAllEnemies()
-                .filter(e => e.id.startsWith('boss-'))
-                .map(e => ({ id: e.id, position: { ...e.position }, hp: e.stats.hp }));
+        // Mid-fight swap: carry the surviving enemies so the rebuild doesn't
+        // reset the floor. Bosses keep their own carry (they respawn from the
+        // arena definition); everything else is restored verbatim.
+        if (midRun && this.turnEngine) {
+            const live = this.turnEngine.getAllEnemies();
+            if (this.run.onBossFloor()) {
+                this.bossCarry = live
+                    .filter(e => e.id.startsWith('boss-'))
+                    .map(e => ({ id: e.id, position: { ...e.position }, hp: e.stats.hp }));
+            } else {
+                this.enemyCarry = captureEnemyCarry(live);
+            }
         }
 
         // Clean up turn system before switching pokemon
@@ -4171,6 +4198,7 @@ export class DungeonScene extends BaseScene {
         this.run.enterBossFloor();
         this.bossIntroDone = false;
         this.bossCarry = null;
+        this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.cleanupTurnSystem();
 
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
@@ -4928,6 +4956,7 @@ export class DungeonScene extends BaseScene {
         this.cutsceneStage = undefined;
         this.bossIntroDone = false;
         this.bossCarry = null;
+        this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.setGraypatch(false);
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run

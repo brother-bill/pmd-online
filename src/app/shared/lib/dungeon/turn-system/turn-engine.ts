@@ -2763,65 +2763,41 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Leader faint (doc 03 §4): control passes to the next living party
-     * member; with nobody left the team collapses and the run ends.
-     * Returns true when a successor took over.
+     * Leader faint (doc 03 §4, revised 2026-07-28).
+     *
+     * The leader going down ENDS THE RUN — the classic PMD rule. A Reviver
+     * Seed is the only thing that saves it in single player; in a party you
+     * instead go down as a spectator and a teammate can revive you.
+     *
+     * It used to promote the next living ally to leader ("Bulbasaur took the
+     * lead!"), which had two problems: it isn't the PMD rule (your partner
+     * fainting is a setback; YOU fainting is the run), and the promotion went
+     * through switchPokemon → initTurnSystem, which re-ran the enemy spawner
+     * and visibly reset the floor — enemies back at full HP on their original
+     * spawn tiles, mid-fight.
+     *
+     * Returns true when the run continues (seed intercept, or MP spectator).
      */
     private async handlePlayerDown(): Promise<boolean> {
         if (this.tryReviverIntercept(this.playerAdapter)) return true;
-        // Successors are LOCAL allies only. Remote-peer mirrors are isAlly
-        // (so enemies can target them) but they're another player's body —
-        // "promoting" one turned the fainted player into the mirror's
-        // pokemonId '0000' Substitute (the infamous MP death-morph bug).
-        const successor = this.entityGrid
-            .getAllAllies()
-            .find(a => a.stats.hp > 0 && !a.isRemotePeer);
-        if (!successor) {
-            this.playerAdapter.stats.hp = 0;
-            if (this.mpSpectatorDown?.()) {
-                // Teammates still standing: we go DOWN, not out. The engine
-                // keeps running (the player-phase idles while hp is 0) so
-                // the world stays watchable until a revive.
-                this.statusEngine.clearAll(this.playerAdapter);
-                this.addMessage(
-                    'You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.',
-                );
-                this.store.syncEntities(this.snapshotEntities());
-                return true;
-            }
-            this.addMessage('You fainted! Your team collapsed...');
-            this.store.setEndReason('defeat');
-            this.stop();
-            return false;
+
+        this.playerAdapter.stats.hp = 0;
+        if (this.mpSpectatorDown?.()) {
+            // Teammates still standing: we go DOWN, not out. The engine
+            // keeps running (the player-phase idles while hp is 0) so
+            // the world stays watchable until a revive.
+            this.statusEngine.clearAll(this.playerAdapter);
+            this.addMessage(
+                'You fainted! A Reviver Seed — or the team reaching the next floor — will bring you back.',
+            );
+            this.store.syncEntities(this.snapshotEntities());
+            return true;
         }
 
-        this.addMessage(
-            `${this.playerAdapter.speciesName} fainted! ${successor.speciesName} took the lead!`,
-        );
-
-        const stats = { ...successor.stats, statStages: { ...successor.stats.statStages } };
-        const moves = [...successor.moves];
-
-        this.entityGrid.remove(successor);
-        this.ppTracker.removeEntity(successor.id);
-        successor.destroy();
-
-        this.playerAdapter.stats = stats;
-        this.playerAdapter.moves = moves;
-        this.statusEngine.clearAll(this.playerAdapter);
-        this.ppTracker.initEntity(
-            this.playerAdapter.id,
-            moves,
-            iqMultitalentBonus(this.playerAdapter),
-        );
-
-        EventBus.emit(AppEvents.LEADER_CHANGED, {
-            rosterId: successor.id,
-            speciesName: successor.speciesName,
-            pokemonId: successor.pokemonId,
-        });
-        this.store.syncEntities(this.snapshotEntities());
-        return true;
+        this.addMessage('You fainted! Your team was sent back...');
+        this.store.setEndReason('defeat');
+        this.stop();
+        return false;
     }
 
     /**
