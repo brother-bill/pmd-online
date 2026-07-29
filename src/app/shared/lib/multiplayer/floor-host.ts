@@ -219,6 +219,25 @@ export class FloorHost {
                     this.emit({ kind: 'peerRevived', peerId: intent.targetPeerId, byPeerId: from }),
                 ];
 
+            case 'attackHitPeer':
+                // Friendly fire between teammates (confusion, room-wide
+                // moves): the attacker resolved it against their cosmetic
+                // mirror; only the TARGET owner can make it real. Host just
+                // validates the target is on this floor and orders it.
+                if (!state.peers[intent.targetPeerId]) return [];
+                return [
+                    this.emit({
+                        kind: 'peerAttackApplied',
+                        targetPeerId: intent.targetPeerId,
+                        byPeerId: from,
+                        damage: intent.damage,
+                        moveName: intent.moveName,
+                        status: intent.status,
+                        crit: intent.crit,
+                        eff: intent.eff,
+                    }),
+                ];
+
             case 'itemHitPeer':
                 // Thrown supportive item on a teammate (doc 06 §3.6): the
                 // thrower consumed the item locally; the TARGET owner

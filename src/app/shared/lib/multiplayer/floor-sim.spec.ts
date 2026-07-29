@@ -549,6 +549,59 @@ describe('thrown supportive items at teammates (doc 06 §3.6 owner authority)', 
     });
 });
 
+describe('teammate friendly fire (confusion / room-wide moves)', () => {
+    it('a valid attackHitPeer intent orders a peerAttackApplied event', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        const events = host.validate(state, HOST, {
+            kind: 'attackHitPeer',
+            targetPeerId: PEER,
+            damage: 17,
+            moveName: 'Surf',
+            status: ['confusion'],
+            crit: true,
+            eff: 2,
+        });
+        expect(events).toHaveLength(1);
+        // The numbers ride through untouched — the attacker resolved them,
+        // the target's own client applies them (owner authority).
+        expect(events[0].body).toMatchObject({
+            kind: 'peerAttackApplied',
+            targetPeerId: PEER,
+            byPeerId: HOST,
+            damage: 17,
+            moveName: 'Surf',
+            status: ['confusion'],
+            crit: true,
+            eff: 2,
+        });
+    });
+
+    it('a target missing from the floor roster is rejected', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        expect(
+            host.validate(state, HOST, {
+                kind: 'attackHitPeer',
+                targetPeerId: 'zzz-not-here',
+                damage: 9,
+            }),
+        ).toHaveLength(0);
+    });
+
+    it('reporting a hit never spends the reporter’s action (the swing already did)', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        const events = host.validate(state, PEER, {
+            kind: 'attackHitPeer',
+            targetPeerId: HOST,
+            damage: 5,
+        });
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(0);
+    });
+});
+
 describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
     it('stepping into a teammate emits a paired swap instead of a rejection', () => {
         const host = new FloorHost(2);

@@ -104,6 +104,14 @@ export class FloorSyncService {
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
     onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void;
+    /** A teammate's attack hit a teammate (confusion / room-wide move). Only
+     *  the target's own client turns the reported numbers into real HP. */
+    onPeerAttackApplied?: (
+        targetPeerId: string,
+        byPeerId: string,
+        hit: { damage: number; status?: string[]; crit?: boolean; eff?: number },
+        moveName?: string,
+    ) => void;
     /**
      * Scene callback: OUR optimistic move lost host arbitration — warp the
      * local player back to the authoritative tile (doc 10 §4 anti-drift).
@@ -333,6 +341,24 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
     }
 
+    /** My attack struck a teammate (confusion / room-wide move) — route the
+     *  real numbers to their owner; my local mirror hit was cosmetic. */
+    reportAttackHitPeer(
+        targetPeerId: string,
+        hit: { damage: number; status?: string[]; crit?: boolean; eff?: number },
+        moveName?: string,
+    ): void {
+        this.submitIntent({
+            kind: 'attackHitPeer',
+            targetPeerId,
+            damage: hit.damage,
+            moveName,
+            status: hit.status,
+            crit: hit.crit,
+            eff: hit.eff,
+        });
+    }
+
     /** Optimistic pickup: remember it (with the FULL picked-up count —
      *  a lost race must roll back the whole stack/pile, not one unit). */
     claimItem(at: GridPos, itemKey: string, count = 1): void {
@@ -539,6 +565,21 @@ export class FloorSyncService {
                 event.body.targetPeerId,
                 event.body.byPeerId,
                 event.body.itemKey,
+            );
+        }
+
+        if (event.body.kind === 'peerAttackApplied') {
+            const body = event.body;
+            this.onPeerAttackApplied?.(
+                body.targetPeerId,
+                body.byPeerId,
+                {
+                    damage: body.damage,
+                    status: body.status,
+                    crit: body.crit,
+                    eff: body.eff,
+                },
+                body.moveName,
             );
         }
 

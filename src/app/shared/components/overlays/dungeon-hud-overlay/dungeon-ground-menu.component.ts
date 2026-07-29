@@ -23,6 +23,7 @@ import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { confirmFriendlyFire } from './friendly-fire-confirm';
 
 type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target' | 'party';
 
@@ -141,7 +142,14 @@ const PAD_ACTIONS = {
                 (mouseenter)="selectIndex(i)"
                 (click)="selectMove(slot.name)"
                 [disabled]="slot.currentPp <= 0">
-                <span class="move-name">{{ slot.name }}</span>
+                <span class="move-name">
+                    {{ slot.name }}
+                    @if (slot.hitsAllies) {
+                    <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
+                        · hits allies
+                    </span>
+                    }
+                </span>
                 <span class="move-pp" [class.empty]="slot.currentPp <= 0">
                     {{ slot.currentPp }}/{{ slot.maxPp }}
                 </span>
@@ -218,6 +226,17 @@ const PAD_ACTIONS = {
             /* Ground-menu-only additions over the shared pmd-menu-panel rules */
             .move-item {
                 gap: 16px;
+            }
+
+            /* Room-wide moves hit teammates too (canon) — flag it in the
+               list, and brighten it when someone is in the blast right now. */
+            .ally-warn {
+                color: #ffcc80;
+            }
+
+            .ally-warn.armed {
+                color: #ff8a65;
+                font-weight: bold;
             }
 
             .move-pp {
@@ -507,6 +526,17 @@ export class DungeonGroundMenuComponent {
     }
 
     protected selectMove(moveName: string): void {
+        // Room-wide moves catch teammates too (canon) — ask first, but only
+        // when someone is actually standing in the blast.
+        const slot = this.moveSlots().find(s => s.name === moveName);
+        const inBlast = slot?.alliesInBlast ?? 0;
+        if (inBlast > 0) {
+            this.closeMenu();
+            void confirmFriendlyFire(this.dialogService, moveName, inBlast).then(go => {
+                if (go) this.actionService.submitAction({ type: 'attack', moveName });
+            });
+            return;
+        }
         this.actionService.submitAction({ type: 'attack', moveName });
         this.closeMenu();
     }

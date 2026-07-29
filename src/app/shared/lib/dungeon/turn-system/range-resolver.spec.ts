@@ -68,6 +68,24 @@ describe('RangeResolver targeting', () => {
         expect(alliesOnly.map(t => t.id)).toEqual(['ally']);
     });
 
+    it('area ranges hit EVERYONE standing in them; line ranges stop at the first body', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const near = makeEntity('near', 6, 5, 'enemy');
+        const far = makeEntity('far', 7, 5, 'enemy');
+        const context = makeContext([user, near, far], { roomIndex: () => 1 });
+
+        // Surf: room / all — the identity of the move is that it washes over
+        // the whole room. (It used to stop at whichever mon the flood-fill
+        // reached first, making room-wide moves single-target.)
+        const room = RangeResolver.findTargetsInRange(user, 'Surf', context);
+        expect(room.map(t => t.id).sort()).toEqual(['far', 'near']);
+
+        // Tackle: front-1 — a line, connects with the first body only
+        user.direction = 'right';
+        const line = RangeResolver.findTargetsInRange(user, 'Tackle', context);
+        expect(line.map(t => t.id)).toEqual(['near']);
+    });
+
     it('room moves used in a hallway reach only 2 tiles', () => {
         const HALLWAY = 0xff;
         const user = makeEntity('user', 5, 5, 'player');

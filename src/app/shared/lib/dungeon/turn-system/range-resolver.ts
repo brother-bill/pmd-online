@@ -8,6 +8,17 @@ import { isEnemy } from './entity-queries';
 const ROOM_FLOOD_CAP = 100;
 
 /**
+ * Ranges that resolve to a LINE and therefore stop at the first body in the
+ * way. Everything else is an area — every entity standing inside it is hit.
+ */
+const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
+    'front-1',
+    'front-2',
+    'front-10',
+    'front-endlessly',
+]);
+
+/**
  * Resolves PMDMoveRange to target tiles and finds entities in range.
  * Static utility class — no Phaser dependency.
  */
@@ -59,6 +70,12 @@ export class RangeResolver {
         attacker: DungeonEntity,
         moveName: string,
         context: TurnEngineContext,
+        /**
+         * Confusion (doc 07 §1): a flailing attacker hits whoever is standing
+         * in the redirected direction, so an `enemy`-target move stops caring
+         * which side the victim is on.
+         */
+        confused = false,
     ): DungeonEntity[] {
         let move;
         try {
@@ -86,7 +103,15 @@ export class RangeResolver {
         );
 
         // For 'floor' range, we can't enumerate all tiles — handled by caller
-        // For other ranges, check each tile for entities
+        // For other ranges, check each tile for entities.
+        //
+        // Only LINE ranges stop at the first body — a Tackle or an Ember
+        // connects with whoever it reaches first and goes no further. Area
+        // ranges (room, around-N, the wide arcs) catch everyone standing in
+        // them; that's the whole identity of Surf/Discharge/Explosion. This
+        // used to `break` on the first target for every non-piercing range,
+        // so a room-wide move hit exactly ONE mon — whichever the flood-fill
+        // happened to reach first.
         const piercing = move.range.includes('piercing');
         // A target INSIDE a wall (Ghost phasing) is unreachable — EoS rule:
         // nobody attacks into a wall, and a phased ghost can't act either
@@ -98,11 +123,11 @@ export class RangeResolver {
             if (
                 entity &&
                 entity.id !== attacker.id &&
-                this.matchesTarget(attacker, entity, move.target) &&
+                this.matchesTarget(attacker, entity, move.target, confused) &&
                 context.isWalkable(entity.position)
             ) {
                 targets.push(entity);
-                if (!piercing) break; // Non-piercing: stop at first target hit
+                if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
             }
         }
 
@@ -274,6 +299,7 @@ export class RangeResolver {
         attacker: DungeonEntity,
         target: DungeonEntity,
         moveTarget: PMDMoveTarget,
+        confused = false,
     ): boolean {
         if (moveTarget === 'self') return false; // self-target doesn't hit others
         if (moveTarget === 'all') return true;
@@ -282,6 +308,11 @@ export class RangeResolver {
         const targetIsHostile = isEnemy(target);
 
         if (moveTarget === 'enemy') {
+            // A confused swing doesn't check whose side it lands on — that's
+            // the whole point of the status. Support moves (ally/party) keep
+            // their side filter: confusion misaims them, it doesn't invert
+            // who they're for.
+            if (confused) return true;
             // "enemy" means the target is on the opposing side
             return attackerIsHostile !== targetIsHostile;
         }

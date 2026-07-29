@@ -7,13 +7,15 @@ import type { DungeonStateManager } from '../dungeon-state';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
-import { isEnemy } from './entity-queries';
+import { areHostile, isEnemy } from './entity-queries';
 import type {
+    ConfusionRedirect,
     DamageTrace,
     DungeonEntity,
     DungeonEntitySnapshot,
     EntityAction,
     GridPosition,
+    MoveSlotSnapshot,
     StatusType,
     TurnEngineContext,
     TurnPhase,
@@ -63,8 +65,9 @@ import { BALANCE } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
-import { WEATHER_SETTING_MOVES } from './move-support';
+import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
 import { CombatResolver, resultImpactDelayMs } from './combat-resolver';
+import { RangeResolver } from './range-resolver';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
@@ -369,6 +372,10 @@ export class TurnEngine implements TurnEngineContext {
     async run(): Promise<void> {
         this.running = true;
 
+        // Confusion has to reach the leader's input layer: its step and swing
+        // animate off the keypress, so the roll happens there, not here.
+        this.playerAdapter.setConfusionRedirect(this.playerConfusionRedirect);
+
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
@@ -426,10 +433,8 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.pendingSpeedAction) {
                 // Attack/item entered at the speed sub-round prompt — it
                 // was already granted there, run it as the main action
-                playerAction = this.redirectIfConfused(
-                    this.playerAdapter,
-                    this.pendingSpeedAction,
-                );
+                // (confusion already rolled when the input committed)
+                playerAction = this.pendingSpeedAction;
                 this.pendingSpeedAction = null;
             } else if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) {
                 // MP spectator-down / stairs-wait (doc 10 §5): idle and watch
@@ -451,10 +456,9 @@ export class TurnEngine implements TurnEngineContext {
                 // Mid two-turn move: the stored release consumes this turn
                 playerAction = this.chargedRelease(this.playerAdapter)!;
             } else {
-                playerAction = this.redirectIfConfused(
-                    this.playerAdapter,
-                    await this.playerAdapter.waitForAction(this),
-                );
+                // Confusion is rolled inside the prompt (playerConfusionRedirect),
+                // before the sprite commits to a step or a swing.
+                playerAction = await this.playerAdapter.waitForAction(this);
             }
 
             // Handle useItem action
@@ -1335,6 +1339,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 const results = CombatResolver.resolve(this.playerAdapter, playerAction, this);
                 this.reportEnemyEffects(results);
+                this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
                 this.emitParticleForCombat(
                     results,
                     moveName,
@@ -1466,6 +1471,14 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage(`${attacker.speciesName} attacked! But nothing happened.`);
             return;
         }
+        // The regular attack obeys the same side rule as every aimed move:
+        // it only lands on the opposing side unless confusion is driving the
+        // swing. (It used to hit whatever stood there, so a leader facing its
+        // own partner mauled it with no status involved.)
+        if (!action.confused && !areHostile(attacker, target)) {
+            this.addMessage(`${attacker.speciesName} attacked! But nothing happened.`);
+            return;
+        }
 
         // PMD basic attack: base + (ATK - DEF), minimum 1
         const damage = Math.max(
@@ -1482,6 +1495,11 @@ export class TurnEngine implements TurnEngineContext {
             damage,
             remainingHp: Math.max(0, target.stats.hp),
         });
+        // A confused regular attack can land on a remote teammate — that hit
+        // is only real on their client (see reportPeerFriendlyFire).
+        if (target.isRemotePeer && !isEnemy(attacker) && !attacker.isRemotePeer) {
+            EventBus.emit(AppEvents.PEER_ATTACK_HIT, { peerEntityId: target.id, damage });
+        }
 
         if (target.playDamageFlash) {
             await target.playDamageFlash();
@@ -1588,6 +1606,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const results = CombatResolver.resolve(entity, action, this);
+        this.reportPeerFriendlyFire(entity, results, action.moveName);
         this.emitParticleForCombat(
             results,
             action.moveName ?? entity.moves[0] ?? 'Tackle',
@@ -1669,7 +1688,9 @@ export class TurnEngine implements TurnEngineContext {
             direction: this.playerAdapter.direction,
             stats: { ...this.playerAdapter.stats },
             moves: [...this.playerAdapter.moves],
-            moveSlots: this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
+            moveSlots: this.annotateFriendlyFire(
+                this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
+            ),
             isPlayer: true,
             isAlly: false,
             megaForme: this.playerAdapter.megaForme,
@@ -2139,6 +2160,115 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * Tag the leader's move slots with their friendly-fire risk so the move
+     * wheel and ground menu can warn before a Surf lands on the partner.
+     * `hitsAllies` is pure move data; `alliesInBlast` is the live answer for
+     * the leader's current tile and facing (needs the grid + room flood,
+     * which is why it's computed here and not in the UI).
+     *
+     * The blast resolution only runs for the handful of moves that CAN hit
+     * your own side, so a normal moveset costs nothing per sync.
+     */
+    private annotateFriendlyFire(slots?: MoveSlotSnapshot[]): MoveSlotSnapshot[] | undefined {
+        return slots?.map(slot => {
+            if (!hitsAllySide(slot.name)) return slot;
+            let move;
+            try {
+                move = getPMDMove(slot.name);
+            } catch {
+                return slot;
+            }
+            // Tiles, not findTargetsInRange: this runs on every entity sync,
+            // and that path logs a line per call.
+            const tiles = RangeResolver.getTargetTiles(
+                this.playerAdapter.position,
+                this.playerAdapter.direction,
+                move.range,
+                pos => this.isWalkable(pos),
+                move.cutsCorners ?? false,
+                pos => this.getRoomIndex(pos),
+            );
+            let inBlast = 0;
+            for (const tile of tiles) {
+                const occupant = this.getEntityAt(tile);
+                if (
+                    occupant &&
+                    occupant.id !== this.playerAdapter.id &&
+                    occupant.stats.hp > 0 &&
+                    !isEnemy(occupant)
+                ) {
+                    inBlast++;
+                }
+            }
+            return { ...slot, hitsAllies: true, alliesInBlast: inBlast };
+        });
+    }
+
+    /**
+     * MP friendly fire (doc 10 §2): our own swing landed on a remote
+     * teammate's mirror. Locally that mirror is cosmetic — presence
+     * re-clamps its HP a tick later — so the hit only becomes real if the
+     * OWNING client applies it. Report it and let them, exactly like a
+     * thrown supportive item (PEER_ITEM_HIT).
+     *
+     * Enemy-side attackers are skipped: an enemy hitting a peer is already
+     * host-resolved and replicated through `enemyActed.hits`, and reporting
+     * it here would double-apply.
+     */
+    private reportPeerFriendlyFire(
+        attacker: DungeonEntity,
+        results: CombatResult[],
+        moveName?: string,
+    ): void {
+        if (attacker.isRemotePeer || isEnemy(attacker)) return;
+        for (const result of results) {
+            if (!result.hit || !result.targetId) continue;
+            const status = result.statusApplied ?? [];
+            if (result.damage <= 0 && status.length === 0) continue;
+            const target = this.getEntitiesById(result.targetId);
+            if (!target?.isRemotePeer) continue;
+            EventBus.emit(AppEvents.PEER_ATTACK_HIT, {
+                peerEntityId: target.id,
+                damage: result.damage,
+                moveName,
+                status,
+                crit: result.isCritical,
+                eff: result.typeEffectiveness,
+            });
+        }
+    }
+
+    /**
+     * A teammate's attack landed on US (their confusion, or their room-wide
+     * move). They resolved it on their client and reported the numbers — we
+     * apply them verbatim, never re-rolling targeting or damage, exactly
+     * like a host-replicated enemy hit.
+     */
+    async applyPeerAttackOnSelf(
+        byPeerId: string,
+        hit: ReplicatedHit,
+        moveName?: string,
+    ): Promise<void> {
+        if (this.playerAdapter.stats.hp <= 0) return;
+        const attacker = this.getEntitiesById(`peer-${byPeerId}`) ?? this.playerAdapter;
+        const results = [
+            CombatResolver.applyReplicatedHit(
+                attacker,
+                this.playerAdapter,
+                moveName ?? 'Tackle',
+                hit,
+                true,
+                this,
+            ),
+        ];
+        await this.playDamageFlashes(results);
+        if (this.playerAdapter.stats.hp <= 0) {
+            await this.handlePlayerDown();
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
     /** The last committed player move locally swapped with a peer mirror. */
     private lastMoveSwappedPeer = false;
 
@@ -2293,42 +2423,77 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Confusion redirect (doc 07 §1): 50% chance the chosen action goes in a
-     * random direction. The player's movement is exempt — its sprite has
-     * already committed to the move by the time the action resolves.
+     * Confusion roll (doc 07 §1): 50% chance the committed action flails in a
+     * random direction. Shared by the AI path (`redirectIfConfused`) and the
+     * leader's own input path, which asks BEFORE its sprite commits.
+     */
+    private rollConfusedDirection(
+        entity: DungeonEntity,
+        kind: 'move' | 'attack',
+    ): Direction8 | 'hold' | null {
+        if (!this.statusEngine.confusionRoll(entity)) return null;
+        this.addMessage(`${entity.speciesName} is confused!`);
+
+        const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
+
+        // Nontraitor IQ: a confused holder won't swing at its own side. Pick
+        // only from directions with no living ally; if fully boxed in by
+        // allies, hold rather than commit friendly fire.
+        if (kind === 'attack' && iqNontraitor(entity)) {
+            const entityIsTeam = entity.isPlayer || entity.isAlly;
+            const safeDirs = dirs.filter(d => {
+                const off = DIRECTION_OFFSETS[d];
+                const occ = this.getEntityAt({
+                    x: entity.position.x + off.x,
+                    y: entity.position.y + off.y,
+                });
+                return !occ || occ.stats.hp <= 0 || (occ.isPlayer || occ.isAlly) !== entityIsTeam;
+            });
+            if (safeDirs.length === 0) return 'hold';
+            return pick(safeDirs);
+        }
+
+        return pick(dirs);
+    }
+
+    /**
+     * The leader's confusion hook (wired into DungeonPlayer via the adapter).
+     * The leader's step and swing animate straight off the keypress, so the
+     * roll has to happen there rather than here — otherwise the sprite walks
+     * one way while the grid moves another.
+     */
+    private readonly playerConfusionRedirect: ConfusionRedirect = (kind, intended) => {
+        const dir = this.rollConfusedDirection(this.playerAdapter, kind);
+        if (dir === null || dir === 'hold') return dir;
+        // A redirect into a wall (or a blocked diagonal) is a canon wasted
+        // turn, not a free re-roll — the caller spends the turn holding.
+        if (kind === 'move') {
+            const off = DIRECTION_OFFSETS[dir];
+            const target = {
+                x: this.playerAdapter.position.x + off.x,
+                y: this.playerAdapter.position.y + off.y,
+            };
+            if (!this.canMoveTo(this.playerAdapter, target)) return 'hold';
+        }
+        return dir === intended ? null : dir;
+    };
+
+    /**
+     * Confusion redirect for AI-driven entities (allies, enemies, escorts).
+     * The leader is exempt here: `playerConfusionRedirect` already rolled for
+     * it at input time, and rolling twice would double-punish confusion.
      */
     private redirectIfConfused(entity: DungeonEntity, action: EntityAction): EntityAction {
         if (action.type !== 'attack' && action.type !== 'move') return action;
-        if (!this.statusEngine.confusionRoll(entity)) return action;
-        if (entity.isPlayer && action.type === 'move') return action;
+        if (entity.isPlayer) return action;
 
-        const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
-        const dir = pick(dirs);
-        this.addMessage(`${entity.speciesName} is confused!`);
+        const dir = this.rollConfusedDirection(entity, action.type);
+        if (dir === null) return action;
+        if (dir === 'hold') return { type: 'wait' };
 
         if (action.type === 'attack') {
-            // Nontraitor IQ: a confused holder won't swing at its own side. Pick
-            // only from directions with no living ally; if fully boxed in by
-            // allies, hold rather than commit friendly fire.
-            if (iqNontraitor(entity)) {
-                const entityIsTeam = entity.isPlayer || entity.isAlly;
-                const safeDirs = dirs.filter(d => {
-                    const off = DIRECTION_OFFSETS[d];
-                    const occ = this.getEntityAt({
-                        x: entity.position.x + off.x,
-                        y: entity.position.y + off.y,
-                    });
-                    return (
-                        !occ || occ.stats.hp <= 0 || (occ.isPlayer || occ.isAlly) !== entityIsTeam
-                    );
-                });
-                if (safeDirs.length === 0) return { type: 'wait' };
-                const safeDir = pick(safeDirs);
-                entity.direction = safeDir;
-                return { ...action, direction: safeDir };
-            }
             entity.direction = dir;
-            return { ...action, direction: dir };
+            return { ...action, direction: dir, confused: true };
         }
 
         const offset = DIRECTION_OFFSETS[dir];
@@ -2337,7 +2502,7 @@ export class TurnEngine implements TurnEngineContext {
             y: entity.position.y + offset.y,
         };
         if (this.canMoveTo(entity, targetPosition)) {
-            return { type: 'move', direction: dir, targetPosition };
+            return { type: 'move', direction: dir, targetPosition, confused: true };
         }
         return { type: 'wait' };
     }

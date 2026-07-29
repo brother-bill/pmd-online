@@ -81,7 +81,32 @@ export interface EntityAction {
      * intent and never counted as the player's own action.
      */
     synthetic?: boolean;
+    /**
+     * Confusion (doc 07 §1) rewrote this action's direction. Carried so the
+     * resolver knows the swing is a flailing one: a confused attack ignores
+     * the move's own side filter and hits whoever is standing there,
+     * teammates included.
+     */
+    confused?: boolean;
 }
+
+/**
+ * Confusion redirect decision, asked of the turn engine at the moment an
+ * action commits.
+ *
+ *  - `null`      — not confused (or the roll passed): act as intended
+ *  - Direction8  — flail in this direction instead
+ *  - `'hold'`    — the turn is spent going nowhere (redirected into a wall,
+ *                  or Nontraitor IQ boxed in by teammates)
+ *
+ * The player asks this BEFORE its sprite commits, because a leader's step
+ * and swing animate straight off the input — redirecting afterwards would
+ * desync the sprite from the grid.
+ */
+export type ConfusionRedirect = (
+    kind: 'move' | 'attack',
+    intended: Direction8,
+) => Direction8 | 'hold' | null;
 
 export interface EntityStats {
     hp: number;
@@ -254,6 +279,17 @@ export interface MoveSlotSnapshot {
     name: string;
     currentPp: number;
     maxPp: number;
+    /**
+     * Move data says this one hits every non-user in range, teammates
+     * included (Surf, Explosion — doc 07 §3.5). Drives the menu warning.
+     */
+    hitsAllies?: boolean;
+    /**
+     * Living teammates standing in that blast RIGHT NOW, from the leader's
+     * current tile and facing. Computed engine-side (it needs the grid and
+     * room flood-fill) so the UI can just confirm before casting.
+     */
+    alliesInBlast?: number;
 }
 
 export interface DungeonEntitySnapshot {

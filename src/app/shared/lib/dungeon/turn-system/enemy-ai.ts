@@ -3,7 +3,7 @@ import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../poke
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, gameplayRng, randInt } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
-import { areHostile } from './entity-queries';
+import { areHostile, isEnemy } from './entity-queries';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
@@ -166,7 +166,12 @@ export class EnemyAI {
                 if (dist === 1) {
                     const dx = player.position.x - entity.position.x;
                     const dy = player.position.y - entity.position.y;
-                    const bestMove = this.pickBestMove(entity, [player], context);
+                    const bestMove = this.pickBestMove(
+                        entity,
+                        [player],
+                        context,
+                        directionFromOffset(dx, dy),
+                    );
 
                     // PMD corner-cutting rule: diagonal melee attacks can't hit through wall corners
                     if (dx !== 0 && dy !== 0) {
@@ -373,6 +378,41 @@ export class EnemyAI {
     /**
      * Try to use a ranged move that can hit the player from current position.
      */
+    /**
+     * Would this move, fired in `faceDir`, catch anyone on the user's OWN
+     * side? Only `target: 'all'` damaging moves can — Surf, Muddy Water,
+     * Boomburst, Explosion and friends hit every non-user in range, which is
+     * canon (doc 07 §3.5) and exactly how a partner used to delete its own
+     * leader. `enemy`-target moves filter their own side out already, and
+     * support moves are *meant* for allies, so both answer false.
+     *
+     * Restores the entity's facing before returning — the caller is only
+     * probing, it hasn't committed to the attack yet.
+     */
+    private static wouldHitOwnSide(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): boolean {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return false;
+        }
+        if (move.target !== 'all' || move.category === 'Status') return false;
+
+        const entityIsHostile = isEnemy(entity);
+        const origDir = entity.direction;
+        entity.direction = faceDir;
+        const hitsOwnSide = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+            t => t.stats.hp > 0 && isEnemy(t) === entityIsHostile,
+        );
+        entity.direction = origDir;
+        return hitsOwnSide;
+    }
+
     private static tryRangedAttack(
         entity: DungeonEntity,
         player: DungeonEntity,
@@ -409,6 +449,10 @@ export class EnemyAI {
             ) {
                 continue;
             }
+
+            // No friendly fire from the AI: a room-wide move that would also
+            // wash over its own side is simply not an option this turn.
+            if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -484,6 +528,9 @@ export class EnemyAI {
         entity: DungeonEntity,
         targets: DungeonEntity[],
         context?: TurnEngineContext,
+        /** Direction the attack would be thrown in — enables the
+         *  friendly-fire filter (needs a facing to resolve target tiles). */
+        faceDir?: Direction8,
     ): string {
         if (!entity.moves || entity.moves.length === 0) return 'Tackle';
 
@@ -514,6 +561,11 @@ export class EnemyAI {
                 !entity.isAlly &&
                 !isMoveBpAllowedForEnemy(move.basePower || 0, dungeonLevel, entity.isBoss)
             ) {
+                continue;
+            }
+            // Same rule as the ranged path: never volunteer a move that
+            // would splash the user's own side (Surf next to your leader).
+            if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
                 continue;
             }
 
