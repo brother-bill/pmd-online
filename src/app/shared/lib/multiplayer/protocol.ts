@@ -61,6 +61,21 @@ export type FloorIntent =
     | { kind: 'reviveTeammate'; targetPeerId: string }
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
+    /**
+     * My ATTACK struck a teammate — confusion flailing into them, or a
+     * room-wide `target: 'all'` move (Surf). Same owner-authority rule as
+     * itemHitPeer: I resolved the numbers against my cosmetic mirror of
+     * them, only their client can make the HP loss real.
+     */
+    | {
+          kind: 'attackHitPeer';
+          targetPeerId: string;
+          damage: number;
+          moveName?: string;
+          status?: string[];
+          crit?: boolean;
+          eff?: number;
+      }
     | { kind: 'defeatEnemy'; enemyId: string }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
@@ -103,6 +118,18 @@ export type FloorEventBody =
     | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
+    /** A teammate's attack hit another teammate — the TARGET's client
+     *  applies the reported numbers (owner authority, see attackHitPeer). */
+    | {
+          kind: 'peerAttackApplied';
+          targetPeerId: string;
+          byPeerId: string;
+          damage: number;
+          moveName?: string;
+          status?: string[];
+          crit?: boolean;
+          eff?: number;
+      }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
     | {
           kind: 'enemyReinforced';

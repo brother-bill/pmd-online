@@ -6,7 +6,7 @@ import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
-import type { EntityAction } from '../turn-system/entity-types';
+import type { ConfusionRedirect, EntityAction } from '../turn-system/entity-types';
 import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
@@ -49,6 +49,13 @@ export class DungeonPlayer {
     public defaultMoveName?: string;
     /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
     public isUiCaptured?: () => boolean;
+    /**
+     * Confusion (doc 07 §1), wired by the turn engine. The leader's step and
+     * swing animate straight off the keypress, so the roll has to happen HERE,
+     * at the moment of commit — redirecting later would leave the sprite
+     * walking one way while the grid moved another.
+     */
+    public confusionRedirect?: ConfusionRedirect;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -190,19 +197,41 @@ export class DungeonPlayer {
             filter(() => !this.isMoving && !this.isAttacking), // Only process new movement when not already moving
             map(([input, _tick]) => {
                 this.updateDirection(input.dx, input.dy);
-                const newX = this.currentGridPosition.x + input.dx;
-                const newY = this.currentGridPosition.y + input.dy;
+
+                // Confusion (doc 07 §1): the step goes somewhere else. Rolled
+                // here, before the tween starts, so the sprite and the grid
+                // agree on where we actually went.
+                let { dx, dy } = input;
+                const redirect = this.confusionRedirect?.(
+                    'move',
+                    this.currentDirection as Direction8,
+                );
+                if (redirect === 'hold') {
+                    this.spendTurnHolding();
+                    return null;
+                }
+                if (redirect) {
+                    this.currentDirection = redirect;
+                    ({ x: dx, y: dy } = DIRECTION_OFFSETS[redirect]);
+                }
+
+                const newX = this.currentGridPosition.x + dx;
+                const newY = this.currentGridPosition.y + dy;
 
                 if (
                     this.canMoveToWithDiagonalChecks(
                         this.currentGridPosition.x,
                         this.currentGridPosition.y,
-                        input.dx,
-                        input.dy,
+                        dx,
+                        dy,
                     )
                 ) {
                     return { x: newX, y: newY };
                 }
+                // A confused step into a wall is a spent turn, not a free
+                // re-roll — otherwise the player just taps again until the
+                // roll lets them go where they meant to.
+                if (redirect) this.spendTurnHolding();
                 return null;
             }),
             filter((val): val is { x: number; y: number } => val !== null),
@@ -958,6 +987,22 @@ export class DungeonPlayer {
         }
     }
 
+    /**
+     * Confusion sent the action into a wall, or Nontraitor IQ boxed us in:
+     * the turn is spent standing still. Both callbacks fire together — there
+     * is no animation for the engine to wait on.
+     */
+    private spendTurnHolding(): void {
+        const decided = this.onTurnActionDecided;
+        if (!decided) return; // no prompt open — nothing to spend
+        const held: EntityAction = { type: 'wait', confused: true };
+        this.isAttacking = false;
+        decided(held);
+        // The completion callback is installed by the prompt during the call
+        // above; firing it now unblocks the engine with no animation to await.
+        this.onTurnActionComplete?.(held);
+    }
+
     private startMovement(dx: number, dy: number) {
         this.targetGridPosition = {
             x: this.currentGridPosition.x + dx,
@@ -1111,6 +1156,16 @@ export class DungeonPlayer {
         this.hasArrivedAtTile = false;
         this.cancelPendingWalkToIdle();
 
+        // Confusion (doc 07 §1): swing somewhere else entirely. Rotating
+        // before the animation keeps the swing, the log and the targeting
+        // (which reads our facing) pointing at the same tile.
+        const redirect = this.confusionRedirect?.('attack', this.currentDirection as Direction8);
+        if (redirect === 'hold') {
+            this.spendTurnHolding();
+            return;
+        }
+        if (redirect) this.currentDirection = redirect;
+
         this.isAttacking = true;
         this.currentActionName = 'Attack';
 
@@ -1118,6 +1173,7 @@ export class DungeonPlayer {
         this.onTurnActionDecided?.({
             type: 'attack',
             direction: this.currentDirection as Direction8,
+            confused: !!redirect,
         });
 
         if (this.animationDriver) {

@@ -1,4 +1,4 @@
-import { pmdGenerations } from '../../pokemon-data';
+import { getPMDMove, pmdGenerations } from '../../pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
 
@@ -48,6 +48,24 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
         (move.volatileStatus && mapDexStatus(String(move.volatileStatus))) ||
         move.heal
     );
+}
+
+/**
+ * Does this move hit EVERY non-user in its range — teammates included?
+ * That's the PMD `target: 'all'` family (Surf, Muddy Water, Boomburst,
+ * Explosion…), which is canon and deliberately kept (doc 07 §3.5), but the
+ * UI has to say so out loud before you fire one next to your partner.
+ *
+ * Data-only: no grid, no facing — pair it with the live blast check when
+ * you need "is someone actually standing in it right now".
+ */
+export function hitsAllySide(moveName: string): boolean {
+    try {
+        const move = getPMDMove(moveName);
+        return move.target === 'all' && move.category !== 'Status';
+    } catch {
+        return false;
+    }
 }
 
 /** Keep only implemented moves (order preserved). */

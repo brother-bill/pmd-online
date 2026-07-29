@@ -1743,6 +1743,19 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.addMessage(`The ${itemName} took effect!`);
                 }
             };
+
+            // Teammate friendly fire (confusion, room-wide moves): the hit was
+            // resolved on the attacker's client against their cosmetic mirror
+            // of us — only WE can make it real (doc 10 §2 owner authority).
+            this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) => {
+                if (targetPeerId !== this.session.selfId) return;
+                const by =
+                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? 'A teammate';
+                this.dungeonTurnStore.addMessage(
+                    `${by}'s ${moveName ?? 'attack'} caught you in the blast!`,
+                );
+                void this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
+            };
             // Enemy lifecycle replication (doc 10 §2): the host announces
             // reinforcements; every peer mirrors ordered kills. (A mid-floor
             // host migration keeps suppression until the next floor build.)
@@ -2656,6 +2669,23 @@ export class DungeonScene extends BaseScene {
             if (!this.session.isActive() || this.floorSync.isHosting()) {
                 void this.springMonsterHouse();
             }
+        });
+
+        this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
+            // Our attack landed on a teammate mirror (confusion / room-wide
+            // move) — the mirror is cosmetic, so the owner applies it
+            if (!this.session.isActive()) return;
+            const peerId = data.peerEntityId.replace(/^peer-/, '');
+            this.floorSync.reportAttackHitPeer(
+                peerId,
+                {
+                    damage: data.damage,
+                    status: data.status,
+                    crit: data.crit,
+                    eff: data.eff,
+                },
+                data.moveName,
+            );
         });
 
         this.onBus(AppEvents.PEER_ITEM_HIT, data => {

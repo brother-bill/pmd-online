@@ -14,6 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { confirmFriendlyFire } from './friendly-fire-confirm';
 
 /** Screen positions for the four move slots (up / right / down / left). */
 type WheelDir = 'up' | 'right' | 'down' | 'left';
@@ -62,7 +63,11 @@ const PAD = {
                     @if (spoke.slot; as slot) {
                     <span class="move" [class.no-pp]="slot.currentPp <= 0">{{ slot.name }}</span>
                     <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
-                    } @else {
+                    @if (slot.hitsAllies) {
+                    <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
+                        Hits allies
+                    </span>
+                    } } @else {
                     <span class="move none">—</span>
                     }
                 </div>
@@ -140,6 +145,16 @@ const PAD = {
             }
             .move.none {
                 opacity: 0.5;
+            }
+            /* Room-wide moves hit teammates too (canon) — say so up front,
+               and light it up when someone is actually in the blast. */
+            .ally-warn {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                color: #ffcc80;
+            }
+            .ally-warn.armed {
+                color: #ff8a65;
+                font-weight: bold;
             }
             .pp {
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -296,6 +311,16 @@ export class DungeonMoveWheelComponent {
         }
         this.casted.set(true);
         this.playSound('menuConfirm');
+        // Room-wide moves hit teammates too (canon). Only ask when someone
+        // is genuinely standing in the blast — a Surf with nobody nearby
+        // fires without a prompt.
+        if ((slot.alliesInBlast ?? 0) > 0) {
+            this.open.set(false);
+            void confirmFriendlyFire(this.dialogService, slot.name, slot.alliesInBlast ?? 0).then(go => {
+                if (go) this.actionService.submitAction({ type: 'attack', moveName: slot.name });
+            });
+            return;
+        }
         // Same entry the ground menu uses — fires in the current facing,
         // respects PP / turn gate / MP round lockstep
         this.actionService.submitAction({ type: 'attack', moveName: slot.name });

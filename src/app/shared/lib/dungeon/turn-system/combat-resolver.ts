@@ -193,9 +193,12 @@ export class CombatResolver {
         // Find all valid targets using RangeResolver. Bodyguard IQ then swaps a
         // low-HP victim for an adjacent ally shielding it (host-authoritative in
         // MP, like the other on-hit IQ reactions).
-        const targets = RangeResolver.findTargetsInRange(attacker, moveName, context).map(t =>
-            this.redirectBodyguard(t, attacker, context),
-        );
+        const targets = RangeResolver.findTargetsInRange(
+            attacker,
+            moveName,
+            context,
+            action.confused,
+        ).map(t => this.redirectBodyguard(t, attacker, context));
 
         console.debug(
             `[Combat] ${attacker.speciesName} used ${moveName} (${

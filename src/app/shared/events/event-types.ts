@@ -13,6 +13,7 @@ export const AppEvents = {
     MONSTER_HOUSE_TRIGGERED: 'monster-house-triggered',
     ITEM_THROWN: 'item-thrown',
     PEER_ITEM_HIT: 'peer-item-hit',
+    PEER_ATTACK_HIT: 'peer-attack-hit',
     ITEM_GIVEN: 'item-given',
     ITEM_DROPPED: 'item-dropped',
     ITEM_STAT_BOOST: 'item-stat-boost',
@@ -78,6 +79,20 @@ export interface EventMap {
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
     [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
+    /**
+     * Our own attack landed on a teammate's mirror (confusion, or a
+     * room-wide `target: 'all'` move like Surf). The mirror is cosmetic —
+     * presence re-clamps its HP — so the scene routes the real numbers to
+     * the OWNING client, same owner-authority rule as a thrown item.
+     */
+    [AppEvents.PEER_ATTACK_HIT]: {
+        peerEntityId: string;
+        damage: number;
+        moveName?: string;
+        status?: string[];
+        crit?: boolean;
+        eff?: number;
+    };
     [AppEvents.ITEM_THROWN]: {
         itemKey: string;
         from: { x: number; y: number };

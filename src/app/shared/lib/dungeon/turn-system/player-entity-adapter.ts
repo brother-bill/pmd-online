@@ -2,6 +2,7 @@ import type { Subscription } from 'rxjs';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import type {
+    ConfusionRedirect,
     DungeonEntity,
     EntityAction,
     EntityStats,
@@ -46,6 +47,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private queuedMenuAction: EntityAction | null = null;
     /** True between a waitForAction call and its resolution. */
     private promptActive = false;
+    /** Engine-owned confusion roll, asked at commit time (doc 07 §1). */
+    private confusionRedirect?: ConfusionRedirect;
 
     constructor(
         private readonly player: DungeonPlayer,
@@ -95,6 +98,32 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.defaultMoveName = this.moves[0] ?? 'Tackle';
     }
 
+    /**
+     * Wire the engine's confusion roll (doc 07 §1). Two commit points need
+     * it: Phaser input (step / spacebar swing — DungeonPlayer owns those,
+     * they animate before the engine ever sees the action) and menu-selected
+     * moves, which this adapter fires itself.
+     */
+    setConfusionRedirect(redirect: ConfusionRedirect): void {
+        this.confusionRedirect = redirect;
+        this.player.confusionRedirect = redirect;
+    }
+
+    /**
+     * Roll confusion for a menu-selected action and rotate the leader BEFORE
+     * the animation plays, so the swing, the combat log and the targeting all
+     * agree on where the flail went.
+     */
+    private applyConfusion(action: EntityAction): EntityAction {
+        if (action.type !== 'attack' || !this.confusionRedirect) return action;
+        const dir = this.confusionRedirect('attack', this.direction);
+        if (dir === null) return action;
+        // Nontraitor IQ boxed in by teammates: the turn is spent, nothing swings
+        if (dir === 'hold') return { type: 'wait' };
+        this.player.face(dir);
+        return { ...action, direction: dir, confused: true };
+    }
+
     wireEntityGrid(entityGrid: EntityGrid): void {
         this.player.tileOccupiedCheck = (x, y) => {
             const entity = entityGrid.getAt({ x, y });
@@ -138,8 +167,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
         const queued = this.takeQueuedMenuAction(movementOnly);
         if (queued) {
             this.player.turnLocked = true;
-            if (queued.type === 'attack' && queued.moveName) {
-                this.player.useMove(queued.moveName);
+            const action = this.applyConfusion(queued);
+            if (action.type === 'attack' && action.moveName) {
+                this.player.useMove(action.moveName);
                 this.animationCompletePromise = new Promise<void>(animResolve => {
                     this.animationCompleteResolve = animResolve;
                 });
@@ -153,7 +183,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
                 this.animationCompletePromise = Promise.resolve();
                 this.animationCompleteResolve = undefined;
             }
-            return Promise.resolve(queued);
+            return Promise.resolve(action);
         }
 
         this.promptActive = true;
@@ -189,13 +219,15 @@ export class PlayerEntityAdapter implements DungeonEntity {
             };
 
             // Called for menu actions
-            const onMenuAction = (action: EntityAction) => {
+            const onMenuAction = (picked: EntityAction) => {
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
                 this.externalWaitResolve = undefined;
                 this.promptActive = false;
                 this.player.turnLocked = true;
+
+                const action = this.applyConfusion(picked);
 
                 if (action.type === 'attack' && action.moveName) {
                     // Play the attack animation for menu-selected moves
