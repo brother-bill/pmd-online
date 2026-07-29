@@ -34,6 +34,8 @@ export interface ExpeditionResultsData {
     moneyLost: number;
     /** Carried loot merged into the home bag on this exit. */
     lootBanked: { itemId: string; qty: number }[];
+    /** Loot the bag had no room for — waiting in storage instead. */
+    lootStored?: { itemId: string; qty: number }[];
     /** Total item count lost to the collapse penalty. */
     lootLostQty: number;
     /** Player-rescue completions get their own credit line. */
@@ -91,6 +93,14 @@ export interface ExpeditionResultsData {
                 <li>
                     🎒 Brought home:
                     @for (entry of data.lootBanked; track entry.itemId; let last = $last) {
+                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    }
+                </li>
+                }
+                @if ((data.lootStored ?? []).length > 0) {
+                <li>
+                    📦 Bag was full — sent to storage:
+                    @for (entry of data.lootStored ?? []; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
                 </li>

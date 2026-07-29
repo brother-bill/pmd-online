@@ -2570,13 +2570,22 @@ export class DungeonScene extends BaseScene {
             if (runFrozen) {
                 // Awaiting rescue: loot stays in the frozen run, not the bag
             } else {
-                // Run loot banks STRAIGHT to storage (2026-07-15): the
-                // rank-capped bag can't absorb a whole haul, and run items
-                // are locked to the run — the home bag never held copies
-                for (const entry of inventory) {
-                    await this.saveService.bankToStorage(entry.itemId, entry.qty);
+                if (endReason === 'defeat') {
+                    // A collapse doesn't hand the haul back: what survived the
+                    // loss cut is banked, not carried (anti-duplication rule)
+                    for (const entry of inventory) {
+                        await this.saveService.bankToStorage(entry.itemId, entry.qty);
+                    }
+                    results.lootBanked = inventory;
+                } else {
+                    // Walked out alive: the bag you carried in comes home as a
+                    // BAG (2026-07-28). Entering moves the home bag into the
+                    // run, so banking it all to storage emptied the player's
+                    // bag on every clear. Only the overspill goes to storage.
+                    const split = await this.saveService.returnLootToBag(inventory);
+                    results.lootBanked = split.toBag;
+                    results.lootStored = split.toStorage;
                 }
-                results.lootBanked = inventory;
                 // Only THIS activity's parked run — others stay on the board
                 void this.db.clearRunState(this.run.isPit() ? PIT_ID : def?.id);
             }
@@ -3137,12 +3146,22 @@ export class DungeonScene extends BaseScene {
               ? [...entry.moves]
               : await getDefaultMoveset(entry.species, entry.level);
 
+        // The tile was picked BEFORE the sprite load above — anything else
+        // spawning in that window could have taken it. Re-check now, right
+        // before the placement, so the ally never lands on an occupied tile.
+        let spot = position;
+        if (this.entityGrid.getAt(spot)) {
+            const free = this.findAdjacentFreeTile(this.playerAdapter?.position ?? spot);
+            if (!free) return false;
+            spot = free;
+        }
+
         const driver = new PMDAnimationDriver(this, manager);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,
             spriteId,
-            { ...position },
+            { ...spot },
             this,
             driver,
             stats,
@@ -3153,7 +3172,10 @@ export class DungeonScene extends BaseScene {
         ally.megaForme = mega?.forme;
         ally.heldItem = entry.heldItem ?? null;
         this.applyHeldBonuses(ally);
-        this.entityGrid.add(ally);
+        if (!this.entityGrid.add(ally)) {
+            ally.destroy();
+            return false;
+        }
         this.allyRoster.set(entry.id, entry);
         return true;
     }
@@ -3212,6 +3234,23 @@ export class DungeonScene extends BaseScene {
         };
         if (Math.random() >= bossRecruitChance(mods)) return;
 
+        // The player decides, same as a wild recruit (doc 03 §3): a legendary
+        // joining is an offer, not a conscription. Declining writes nothing,
+        // so the offer can come round again on a later revisit.
+        const accepted = await this.dialogService.confirm(
+            {
+                title: `${def.boss.species} wants to join your team!`,
+                body: `${def.boss.species} was moved by your strength and is asking to join. Welcome them into the guild?`,
+                confirmLabel: 'Welcome aboard',
+                cancelLabel: 'Not this time',
+            },
+            STORY_DIALOG_BACKDROP,
+        );
+        if (!accepted) {
+            this.dungeonTurnStore.addMessage(`${def.boss.species} watched you go...`);
+            return;
+        }
+
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
         await this.saveService.addToRoster(def.boss.species, level, {
@@ -3221,12 +3260,7 @@ export class DungeonScene extends BaseScene {
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
-                data: {
-                    lines: [
-                        `Woah! ${def.boss.species} wants to join your team!`,
-                        `${def.boss.species} was added to the roster!`,
-                    ],
-                },
+                data: { lines: [`${def.boss.species} was added to the roster!`] },
                 ...STORY_DIALOG_BACKDROP,
             },
         );

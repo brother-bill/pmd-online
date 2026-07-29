@@ -6,6 +6,20 @@ function posKey(pos: GridPosition): string {
     return `${pos.x},${pos.y}`;
 }
 
+/**
+ * One entity per tile — the invariant every occupancy check in the game
+ * leans on (`canMoveTo`, the AI's pathing, the leader/ally swap).
+ *
+ * The spatial index used to be written blind: `add`/`moveEntity` did a bare
+ * `grid.set(key, entity)`, so placing an entity on an occupied tile silently
+ * EVICTED the previous occupant from the index while leaving it in
+ * `entities` with its position unchanged. That entity became a ghost —
+ * invisible to `getAt`, so every occupancy check waved others onto its tile,
+ * and `remove()` on the newcomer then deleted the ghost's key too. The
+ * player standing inside their own partner is what that looks like on
+ * screen. The mutators below refuse to clobber, so a placement bug now
+ * surfaces as a loud console error instead of a corrupted board.
+ */
 export class EntityGrid {
     private grid = new Map<string, DungeonEntity>();
     private entities = new Map<string, DungeonEntity>();
@@ -18,20 +32,66 @@ export class EntityGrid {
         return this.entities.get(id);
     }
 
-    add(entity: DungeonEntity): void {
+    /**
+     * Place an entity. Returns false (and places nothing) when another
+     * entity already holds the tile — the caller must pick a free one.
+     */
+    add(entity: DungeonEntity): boolean {
+        const key = posKey(entity.position);
+        const occupant = this.grid.get(key);
+        if (occupant && occupant.id !== entity.id) {
+            console.error(
+                `[EntityGrid] refusing to stack ${entity.id} onto ${occupant.id} at ${key}`,
+            );
+            return false;
+        }
+        // A re-add at a new position must not leave the old tile flagged
+        // occupied forever (a phantom wall nothing can ever step on).
+        this.dropStaleKeyFor(entity);
         this.entities.set(entity.id, entity);
-        this.grid.set(posKey(entity.position), entity);
+        this.grid.set(key, entity);
+        return true;
     }
 
     remove(entity: DungeonEntity): void {
         this.entities.delete(entity.id);
-        this.grid.delete(posKey(entity.position));
+        // Only clear the tile if it's still OURS: deleting blind would evict
+        // whoever legitimately holds it now.
+        const key = posKey(entity.position);
+        if (this.grid.get(key)?.id === entity.id) this.grid.delete(key);
+        this.dropStaleKeyFor(entity);
     }
 
-    moveEntity(entity: DungeonEntity, from: GridPosition, to: GridPosition): void {
-        this.grid.delete(posKey(from));
+    /**
+     * Commit a step. Returns false (and moves nothing) when the destination
+     * is taken — every caller decides with `canMoveTo` first, so a false
+     * here means a decision and its commit disagreed.
+     */
+    moveEntity(entity: DungeonEntity, from: GridPosition, to: GridPosition): boolean {
+        const toKey = posKey(to);
+        const occupant = this.grid.get(toKey);
+        if (occupant && occupant.id !== entity.id) {
+            console.error(
+                `[EntityGrid] ${entity.id} cannot step onto ${occupant.id} at ${toKey}`,
+            );
+            return false;
+        }
+        const fromKey = posKey(from);
+        if (this.grid.get(fromKey)?.id === entity.id) this.grid.delete(fromKey);
+        this.dropStaleKeyFor(entity);
         entity.position = { x: to.x, y: to.y };
-        this.grid.set(posKey(to), entity);
+        this.entities.set(entity.id, entity);
+        this.grid.set(toKey, entity);
+        return true;
+    }
+
+    /** Forget any index slot still pointing at this entity from elsewhere. */
+    private dropStaleKeyFor(entity: DungeonEntity): void {
+        for (const [key, indexed] of this.grid) {
+            if (indexed.id === entity.id && key !== posKey(entity.position)) {
+                this.grid.delete(key);
+            }
+        }
     }
 
     /**
