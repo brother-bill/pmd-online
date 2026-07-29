@@ -872,7 +872,11 @@ export class TurnEngine implements TurnEngineContext {
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwappedPeer = false;
-        const occupant = this.entityGrid.getAt(target);
+        // Allies deliberately don't block the leader (we swap with them), so
+        // this lookup is what stands between "trade places" and "stand
+        // inside your partner". Fall back to a scan of the live entity list
+        // if the spatial index ever disagrees with it.
+        const occupant = this.entityGrid.getAt(target) ?? this.entityAtScan(target);
         if (occupant && occupant.isAlly && !occupant.isPlayer) {
             // Deliberate walk-into-teammate: the intent carries swap:true so
             // the host orders a PMD swap instead of a same-tile rejection
@@ -889,6 +893,18 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         return Promise.resolve();
+    }
+
+    /**
+     * Index-independent occupancy lookup: walks the living party and enemy
+     * lists instead of the spatial map. Only for the few checks where a
+     * stale index would be visible to the player (the leader/ally swap).
+     */
+    private entityAtScan(pos: GridPosition): DungeonEntity | undefined {
+        const at = (e: DungeonEntity) =>
+            e.stats.hp > 0 && e.position.x === pos.x && e.position.y === pos.y;
+        if (at(this.playerAdapter)) return this.playerAdapter;
+        return this.entityGrid.getAllAllies().find(at) ?? this.enemies.find(at);
     }
 
     /**
@@ -1104,8 +1120,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.spawnerOptions,
             );
 
-            if (newEnemy) {
-                this.addEnemy(newEnemy);
+            if (newEnemy && this.addEnemy(newEnemy)) {
                 this.addMessage('Something is stirring...');
                 this.onReinforcementSpawned?.(newEnemy);
             }
@@ -1141,8 +1156,7 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerOptions,
         );
         for (const enemy of wave) {
-            this.addEnemy(enemy);
-            this.onReinforcementSpawned?.(enemy);
+            if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
         }
     }
 
@@ -1164,11 +1178,16 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /** Register a late-spawned enemy (reinforcements, bossScript add-waves). */
-    addEnemy(enemy: DungeonEntity): void {
+    /** Returns false when the tile was taken between pick and placement. */
+    addEnemy(enemy: DungeonEntity): boolean {
+        if (!this.entityGrid.add(enemy)) {
+            enemy.destroy();
+            return false;
+        }
         this.enemies.push(enemy);
-        this.entityGrid.add(enemy);
         this.ppTracker.initEntity(enemy.id, enemy.moves);
         this.store.syncEntities(this.snapshotEntities());
+        return true;
     }
 
     /**

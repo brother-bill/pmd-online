@@ -179,7 +179,13 @@ export class EnemySpawner {
                 }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
             );
 
-            entityGrid.add(enemy);
+            // The tile was reserved before the async sprite load — if
+            // anything took it meanwhile, drop this spawn rather than
+            // stacking two mons on one tile.
+            if (!entityGrid.add(enemy)) {
+                enemy.destroy();
+                continue;
+            }
             enemies.push(enemy);
         }
 
@@ -233,7 +239,10 @@ export class EnemySpawner {
             );
             enemy.isShiny = entry.shiny;
             enemy.direction = entry.direction as typeof enemy.direction;
-            entityGrid.add(enemy);
+            if (!entityGrid.add(enemy)) {
+                enemy.destroy();
+                continue;
+            }
             enemies.push(enemy);
         }
         return enemies;
@@ -308,7 +317,10 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
-            entityGrid.add(enemy);
+            if (!entityGrid.add(enemy)) {
+                enemy.destroy();
+                continue;
+            }
             enemies.push(enemy);
         }
         return enemies;

@@ -503,6 +503,40 @@ export class SaveService {
     }
 
     /**
+     * A successful expedition coming home (2026-07-28): loot goes back into
+     * the BAG, which is where the player carried it and where they expect to
+     * find it. Only what the rank-capped bag genuinely can't hold spills to
+     * storage via bankToStorage.
+     *
+     * Entering a dungeon MOVES the home bag into the run (so parked runs
+     * can't duplicate stacks), so without this every clear emptied the bag
+     * into storage — including the supplies you walked in with.
+     *
+     * Deliberately NOT the collapse / awaiting-rescue path: those still hold
+     * or bank the haul, which is the anti-duplication rule.
+     *
+     * Returns the split so the results screen can report it honestly.
+     */
+    async returnLootToBag(inventory: { itemId: string; qty: number }[]): Promise<{
+        toBag: { itemId: string; qty: number }[];
+        toStorage: { itemId: string; qty: number }[];
+    }> {
+        const toBag: { itemId: string; qty: number }[] = [];
+        const toStorage: { itemId: string; qty: number }[] = [];
+        for (const entry of inventory) {
+            if (entry.qty <= 0) continue;
+            if (await this.addToBag(entry.itemId, entry.qty, { enforceCap: true })) {
+                toBag.push(entry);
+            } else {
+                // Bag is out of stack slots — the rest waits in storage
+                await this.bankToStorage(entry.itemId, entry.qty);
+                toStorage.push(entry);
+            }
+        }
+        return { toBag, toStorage };
+    }
+
+    /**
      * Remove items from storage WITHOUT routing through the bag (2026-07-21):
      * used when an item is given away directly (SOS thank-you reward).
      */
