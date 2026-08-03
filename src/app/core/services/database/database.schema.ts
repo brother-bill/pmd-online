@@ -243,7 +243,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 4,
+    version: 5,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -312,6 +312,12 @@ export const pmdRunStateSchema = {
          *  expires/cancels, kept by the rescuer when it succeeds. */
         rescueRewardItem: {
             type: ['string', 'null'],
+        },
+        /** ISO week a parked weekly raid belongs to (v5). The schedule
+         *  rotates, so a raid parked last week can't be resumed — its boss
+         *  is no longer the one waiting at the summit. */
+        raidWeekKey: {
+            type: 'string',
         },
         updatedAt: {
             type: 'string',

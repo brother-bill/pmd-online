@@ -75,6 +75,13 @@ export function resultImpactDelayMs(result: {
     return impactDelayMs(result.animationType, result.attackerPosition, result.targetPosition);
 }
 
+/**
+ * The move the REGULAR attack (spacebar / A) borrows its power, accuracy and
+ * range from. It is cast typeless (see CombatResolver.resolve), so this is a
+ * stat block, not the Normal-type move — Ghosts are not immune to a swing.
+ */
+export const REGULAR_ATTACK_MOVE = 'Tackle';
+
 export interface CombatResult {
     hit: boolean;
     damage: number;
@@ -114,7 +121,11 @@ export class CombatResolver {
         // moves[0] — a Shinx whose first move was Spark got free STAB Spark
         // damage on every basic attack (no PP), out-damaging its own cast
         // moves and reading as "Tackle the move is weaker than spacebar".
-        const moveName = action.moveName ?? 'Tackle';
+        // It borrows Tackle's power/accuracy/range but is TYPELESS (PMD's
+        // regular attack has no type at all): no STAB, no weakness, no
+        // resistance, and — unlike Tackle the move — Ghosts are not immune.
+        const isRegularAttack = !action.moveName;
+        const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
 
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;
@@ -208,7 +219,9 @@ export class CombatResolver {
 
         if (targets.length === 0) {
             context.addMessage(
-                `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}! But it hit nothing.`,
+                isRegularAttack
+                    ? `Lv${attacker.stats.level} ${attacker.speciesName} attacked! But nothing happened.`
+                    : `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName}! But it hit nothing.`,
             );
             return [
                 {
@@ -223,10 +236,16 @@ export class CombatResolver {
             ];
         }
 
-        // Announce the move, including range info for non-melee attacks
+        // Announce the move, including range info for non-melee attacks. The
+        // regular attack is never announced by move name — it borrows
+        // Tackle's numbers, but to the player it is just a swing.
         for (const target of targets) {
             const dist = chebyshev(attacker.position, target.position);
-            if (dist > 1) {
+            if (isRegularAttack) {
+                context.addMessage(
+                    `Lv${attacker.stats.level} ${attacker.speciesName} attacked Lv${target.stats.level} ${target.speciesName}!`,
+                );
+            } else if (dist > 1) {
                 context.addMessage(
                     `Lv${attacker.stats.level} ${attacker.speciesName} used ${moveName} on Lv${target.stats.level} ${target.speciesName} from ${dist} tiles away!`,
                 );
@@ -239,7 +258,9 @@ export class CombatResolver {
 
         const results: CombatResult[] = [];
         for (const target of targets) {
-            results.push(this.resolveSingleTarget(attacker, target, moveName, context));
+            results.push(
+                this.resolveSingleTarget(attacker, target, moveName, context, isRegularAttack),
+            );
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -553,6 +574,8 @@ export class CombatResolver {
         target: DungeonEntity,
         moveName: string,
         context: TurnEngineContext,
+        /** This is the typeless regular attack wearing Tackle's stats. */
+        typeless = false,
     ): CombatResult {
         const messages: string[] = [];
 
@@ -566,7 +589,9 @@ export class CombatResolver {
 
         const moveAccuracy = move?.accuracy ?? 100;
         if (!this.checkAccuracy(moveAccuracy, attacker, target)) {
-            const missMsg = `${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`;
+            const missMsg = typeless
+                ? `${attacker.speciesName}'s attack missed ${target.speciesName}!`
+                : `${attacker.speciesName}'s ${moveName} missed ${target.speciesName}!`;
             context.addMessage(missMsg);
             // Practice Swinger IQ: a whiff pumps the holder's offenses briefly.
             applyPracticeSwingerOnMiss(attacker);
@@ -613,11 +638,18 @@ export class CombatResolver {
             };
         }
 
+        // The type every type-keyed reaction downstream reads. A typeless
+        // regular attack has none, so Volt Absorb can't drink it and
+        // Type-Advantage Master can't sharpen it — Tackle's Normal typing is
+        // an implementation detail of the damage roll, not a property of the
+        // swing.
+        const effectType = typeless ? undefined : move?.type;
+
         // Roll for crit — always consume the RNG (keeps the seeded stream
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
         // force the outcome to false. Sharp Shooter / Type-Advantage Master
         // raise the attacker's crit THRESHOLD (no extra draw → stream stable).
-        const critRate = BALANCE.critRate + iqCritBonus(attacker, move?.type, target.stats.types);
+        const critRate = BALANCE.critRate + iqCritBonus(attacker, effectType, target.stats.types);
         const isCritical =
             chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
 
@@ -658,6 +690,7 @@ export class CombatResolver {
                 defenderCombatBonuses: target.stats.combatBonuses,
                 // Erratic Player IQ sharpens type match-ups in the damage roll.
                 iqSkills: iqErraticPlayer(attacker) ? ['Erratic Player'] : [],
+                typeless,
             });
         } catch {
             damageResult = {
@@ -698,13 +731,18 @@ export class CombatResolver {
                 ? applyEnemyDamageTuning(rawDamage, {
                       range: move?.range ?? 'front-1',
                       isBoss: attacker.isBoss,
+                      isRaidBoss: attacker.isRaidBoss,
+                      attackerHpFraction:
+                          attacker.stats.maxHp > 0
+                              ? attacker.stats.hp / attacker.stats.maxHp
+                              : 1,
                   })
                 : rawDamage;
 
         // Type-absorbing abilities (Volt/Water Absorb, Flash Fire, Lightning
         // Rod, Storm Drain): a matching-type hit is negated; the holder heals
         // by the would-be damage and/or gains Sp. Atk stages.
-        const absorb = abilityAbsorbs(target, move?.type);
+        const absorb = abilityAbsorbs(target, effectType);
         if (absorb) {
             const ability = target.stats.ability;
             if (absorb.heal) {
@@ -901,7 +939,7 @@ export class CombatResolver {
         };
         if (!targetDefeated) {
             // Wake/thaw/petrify-break rolls for the hit target
-            context.notifyEntityDamaged?.(target, move?.type);
+            context.notifyEntityDamaged?.(target, effectType);
             // Secondary effects straight from dex data (Thunderbolt's 10%
             // par, etc.) — multi-hit moves roll the chance once PER STRIKE
             for (let strike = 0; strike < hitCount; strike++) {

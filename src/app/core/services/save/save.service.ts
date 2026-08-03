@@ -18,6 +18,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
+import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
 
@@ -281,6 +282,25 @@ export class SaveService {
     async hasBossRecruit(species: string): Promise<boolean> {
         const roster = await this.getRoster();
         return roster.some(r => r.isBossRecruit && r.species === species);
+    }
+
+    // ─── weekly raids (raid-config) ───
+
+    /**
+     * Whether this profile already took home the given raid week's legendary.
+     *
+     * Rides the existing profile `storyFlags` map rather than a new save
+     * field on purpose: PmdProfileSchema lives in @singularity/pmd-contracts,
+     * and adding a field there means api-time must redeploy in lockstep or
+     * the sync strips/rejects the blob. A storyFlag syncs today, unchanged.
+     */
+    async hasClaimedRaid(weekKey: string): Promise<boolean> {
+        return this.getStoryFlag(raidClaimFlag(weekKey));
+    }
+
+    /** Record that this week's raid reward has been taken. */
+    async markRaidClaimed(weekKey: string): Promise<void> {
+        await this.setStoryFlag(raidClaimFlag(weekKey), true);
     }
 
     // ─── party management (doc 08 §5: editing only in the hub) ───

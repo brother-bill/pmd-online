@@ -47,6 +47,29 @@ describe('Poké money piles (doc 06)', () => {
         expect(high).toBeGreaterThan(low * 3);
     });
 
+    it('keeps big piles a late-game find', () => {
+        // The reported problem: 200-Poké piles were turning up around dungeon
+        // 10 and 600-Poké piles by dungeon 50. Pinned at the median roll, a
+        // 200 pile is now a mid-game sight and 600 belongs to the deepest
+        // dungeons. DLs here are dungeonLevel(index) for 1 / 10 / 50 / 104.
+        // Two draws per item tile: the money-pile chance, then the amount.
+        // 0.1 passes the 0.22 chance; 0.5 is the median amount roll, which is
+        // exactly the curve value.
+        const at = (dl: number) => {
+            let draw = 0;
+            setGameplayRng(() => (draw++ % 2 === 0 ? 0.1 : 0.5));
+            const state = new DungeonStateManager();
+            state.setMoneyLevel(dl);
+            state.processGenerationResult(makeTiles(2, 1));
+            return state.getItemLocations()[0]?.count ?? 0;
+        };
+        expect(at(3)).toBeLessThan(50); // dungeon 1
+        expect(at(12)).toBeLessThan(120); // dungeon 10 — was ~174
+        expect(at(50)).toBeLessThan(400); // dungeon 50 — was ~630
+        expect(at(100)).toBeGreaterThanOrEqual(600); // dungeon 104
+        expect(at(100)).toBeLessThan(700);
+    });
+
     it('high rolls stay regular items', () => {
         setGameplayRng(() => 0.9); // 0.9 > 0.22 → never money
         const state = new DungeonStateManager();

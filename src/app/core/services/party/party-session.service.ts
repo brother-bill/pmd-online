@@ -57,6 +57,14 @@ export interface PeerPresence {
     spd?: number;
     /** Mega forme suffix while mega-evolved ('' / absent = base forme). */
     mega?: string;
+    /**
+     * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
+     * Drives raid reward priority (pickRaidRecruit): every client needs the
+     * same claimed/unclaimed picture to agree on who takes the prize home,
+     * and there is no server to ask. Absent (older peers) reads as unclaimed,
+     * which is the generous direction — worst case an extra candidate.
+     */
+    rc?: number;
     lastSeen: number;
 }
 
@@ -91,6 +99,8 @@ interface PresencePayload {
     spd: number;
     /** Mega forme suffix while mega-evolved ('' = base forme). */
     mega: string;
+    /** 1 = already claimed this week's raid legendary (see PeerPresence). */
+    rc: number;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -101,6 +111,12 @@ interface RunStartPayload {
     floor?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
+    /**
+     * Raid runs only: the ISO week the STARTER resolved. A follower whose own
+     * resolution disagrees (offline fallback, skewed clock) must sit out —
+     * same seed + different boss is a split-brain fight.
+     */
+    raidWeekKey?: string;
 }
 
 /** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
@@ -151,6 +167,7 @@ export class PartySessionService {
         spa: 0,
         spd: 0,
         mega: '',
+        rc: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -330,6 +347,7 @@ export class PartySessionService {
                 | 'level'
                 | 'st'
                 | 'stg'
+                | 'rc'
             >
         >,
     ): void {
@@ -382,7 +400,7 @@ export class PartySessionService {
     broadcastRunStart(
         dungeonId: string,
         runSeed: number,
-        extras?: { floor?: number; missions?: Mission[] },
+        extras?: { floor?: number; missions?: Mission[]; raidWeekKey?: string },
     ): void {
         this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
     }

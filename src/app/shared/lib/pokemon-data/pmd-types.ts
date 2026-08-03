@@ -119,6 +119,13 @@ export interface PMDDamageContext {
     attackerStatStages: PMDStatStages;
     defenderStatStages: PMDStatStages;
     iqSkills: string[];
+    /**
+     * PMD's REGULAR attack is typeless: it neither earns STAB nor reads the
+     * defender's types, so a Gengar is hit by it exactly as hard as a
+     * Rattata. Set by the resolver for a no-moveName attack, which borrows
+     * Tackle's power/accuracy but none of its Normal typing.
+     */
+    typeless?: boolean;
 }
 
 /** Result of a PMD damage calculation */

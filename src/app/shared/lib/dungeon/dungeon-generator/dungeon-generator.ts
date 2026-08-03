@@ -17,6 +17,7 @@ import type {
 } from '../../../types/dungeon-generation';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
 import { floorSeedFrom } from '../rng';
+import { getFloorItemDensity } from '../../../config/balance.config';
 
 /** How many fresh layouts to try before repairing the last one by carving. */
 const MAX_REACHABILITY_ATTEMPTS = 12;
@@ -37,12 +38,17 @@ export interface ReachableFloorResult {
  * the room count.
  */
 export function floorGenerationProps(dl: number): Partial<FloorProperties> {
+    // Loot density ramps with DL on every layout — early dungeons used to
+    // pour out the same 4–7 items per floor as the endgame (see
+    // BALANCE.floorItemDensityByDL).
+    const item_density = getFloorItemDensity(dl);
     if (dl <= 5) {
         return {
             layout: FloorLayout.LAYOUT_SMALL,
             room_density: 4,
             floor_connectivity: 10,
             num_extra_hallways: 4,
+            item_density,
         };
     }
     if (dl <= 14) {
@@ -50,9 +56,10 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
             layout: FloorLayout.LAYOUT_MEDIUM,
             room_density: 5,
             num_extra_hallways: 6,
+            item_density,
         };
     }
-    return {}; // full-size LAYOUT_LARGE defaults
+    return { item_density }; // otherwise full-size LAYOUT_LARGE defaults
 }
 
 export class DungeonGenerator {

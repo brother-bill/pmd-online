@@ -54,6 +54,57 @@ describe('balance.config', () => {
                 Math.floor(100 * BALANCE.bossDamageScalar),
             );
         });
+
+        describe('weekly raid bosses', () => {
+            it('hit harder than a story boss and skip the ranged penalty', () => {
+                const raid = applyEnemyDamageTuning(100, {
+                    range: 'front-1',
+                    isRaidBoss: true,
+                });
+                expect(raid).toBe(Math.round(100 * BALANCE.raidBossDamageScalar));
+                expect(raid).toBeGreaterThan(
+                    applyEnemyDamageTuning(100, { range: 'front-1', isBoss: true }),
+                );
+                // Ranged raid attacks are not shaved either.
+                expect(
+                    applyEnemyDamageTuning(100, { range: 'room', isRaidBoss: true }),
+                ).toBe(raid);
+            });
+
+            it('enrages below the HP threshold, and only then', () => {
+                const healthy = applyEnemyDamageTuning(100, {
+                    range: 'front-1',
+                    isRaidBoss: true,
+                    attackerHpFraction: 1,
+                });
+                const atThreshold = applyEnemyDamageTuning(100, {
+                    range: 'front-1',
+                    isRaidBoss: true,
+                    attackerHpFraction: BALANCE.raidBossEnrageAtHpFraction,
+                });
+                const wounded = applyEnemyDamageTuning(100, {
+                    range: 'front-1',
+                    isRaidBoss: true,
+                    attackerHpFraction: BALANCE.raidBossEnrageAtHpFraction - 0.01,
+                });
+                expect(atThreshold).toBe(healthy); // strictly below, not at
+                expect(wounded).toBe(
+                    Math.round(
+                        100 * BALANCE.raidBossDamageScalar * BALANCE.raidBossEnrageDamage,
+                    ),
+                );
+            });
+
+            it('never enrages a normal boss or a mob', () => {
+                const ctx = { range: 'front-1' as const, attackerHpFraction: 0.05 };
+                expect(applyEnemyDamageTuning(100, { ...ctx, isBoss: true })).toBe(
+                    Math.floor(100 * BALANCE.bossDamageScalar),
+                );
+                expect(applyEnemyDamageTuning(100, ctx)).toBe(
+                    Math.round(100 * BALANCE.enemyDamageScalar),
+                );
+            });
+        });
     });
 
     describe('getEnemyBpCap', () => {

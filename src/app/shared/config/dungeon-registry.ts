@@ -76,13 +76,40 @@ export interface DungeonDef {
     displayName: string;
     /** One of the CDN tileset names (tilesets/<name>/dungeon-atlas.*). */
     tileset: string;
-    /** Regular floors before the boss floor. Main quest is always 5. */
+    /** Regular floors before the boss floor — see floorsForDungeon. */
     floors: number;
     boss: BossDef;
     /** Spawn generation inputs; the generated table is keyed by `id`. */
     themeTags: ThemeTag[];
     /** Hand-tuned weather override; omitted → derived from themeTags. */
     weatherPool?: DungeonWeather[];
+}
+
+// ─── Floor count (doc 02 §3) ───
+
+/** Every dungeon opens with at least this many regular floors. */
+export const MIN_DUNGEON_FLOORS = 5;
+/** Ceiling on regular floors — reached at dungeon 96. */
+export const MAX_DUNGEON_FLOORS = 100;
+/** Dungeons per step, and floors added per step. */
+export const FLOORS_STEP_EVERY = 5;
+
+/**
+ * Regular floors before the boss floor, by unlock index.
+ *
+ * A flat 5 everywhere meant the 104th dungeon was the same length as the
+ * first. Expeditions now grow one floor per dungeon on average, applied in
+ * blocks of five so a run's length is a property of its whole tier rather
+ * than changing under you every single unlock:
+ *
+ *   D1–5 → 5    D6–10 → 10    D11–15 → 15    …    D96+ → 100 (cap)
+ *
+ * The cap matters: uncapped, this reaches 105 floors, and the last block
+ * would be longer than the Pit's boss interval for no design reason.
+ */
+export function floorsForDungeon(index: number): number {
+    const step = Math.floor((Math.max(1, index) - 1) / FLOORS_STEP_EVERY);
+    return Math.min(MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS + FLOORS_STEP_EVERY * step);
 }
 
 // ─── Level scaling (doc 02 §3) ───
@@ -93,14 +120,34 @@ export function dungeonLevel(index: number): number {
 }
 
 /**
- * Enemy level on a given regular floor (1-based); floors 1..5 span
- * DL..DL+4, ramping straight into the DL+5 boss.
+ * How far above DL the last regular floor sits — the boss is DL+5, so the
+ * floors ramp DL..DL+4 and walk straight into it.
+ */
+const FLOOR_LEVEL_SPAN = 4;
+
+/**
+ * Enemy level on a given regular floor (1-based): the floors span
+ * DL..DL+FLOOR_LEVEL_SPAN spread evenly across however many floors the
+ * dungeon has, ramping into the DL+5 boss.
+ *
  * 2026-07-15 rebalance: was DL−2..DL+2 — with walking regen restored,
  * under-DL mobs were free XP while the boss stayed on-curve. The floors
  * now climb toward the boss instead of orbiting two levels under it.
+ *
+ * 2026-08-01: `floors` arrives with the scaled floor counts. This used to
+ * be a bare `dl + (floor - 1)`, which is identical for a 5-floor dungeon
+ * but would have put floor 100 at DL+99 — an 80-floor dungeon would have
+ * ended 90 levels above its own boss. The ramp is proportional now, so the
+ * band is the same shape at every length.
  */
-export function enemyLevelForFloor(dl: number, floor: number): number {
-    return Math.max(1, Math.min(100, dl + (floor - 1)));
+export function enemyLevelForFloor(
+    dl: number,
+    floor: number,
+    floors: number = MIN_DUNGEON_FLOORS,
+): number {
+    const lastFloor = Math.max(1, floors);
+    const progress = lastFloor > 1 ? (Math.max(1, floor) - 1) / (lastFloor - 1) : 0;
+    return Math.max(1, Math.min(100, dl + Math.floor(progress * FLOOR_LEVEL_SPAN)));
 }
 
 export function bossLevel(dl: number): number {
@@ -127,8 +174,13 @@ export const SPAWN_LEVEL_VARIANCE = 2;
  * here"), never an absolute: it's clamped to ±SPAWN_LEVEL_VARIANCE around the
  * floor's level and can never reach the dungeon's own boss.
  */
-export function clampSpawnLevel(explicit: number, dl: number, floor: number): number {
-    const floorLevel = enemyLevelForFloor(dl, floor);
+export function clampSpawnLevel(
+    explicit: number,
+    dl: number,
+    floor: number,
+    floors: number = MIN_DUNGEON_FLOORS,
+): number {
+    const floorLevel = enemyLevelForFloor(dl, floor, floors);
     const lo = Math.max(1, floorLevel - SPAWN_LEVEL_VARIANCE);
     // Never at or above the boss — it's meant to be the wall at the end
     const hi = Math.max(lo, Math.min(bossLevel(dl) - 1, floorLevel + SPAWN_LEVEL_VARIANCE));
@@ -209,7 +261,7 @@ function def(
         index,
         displayName,
         tileset,
-        floors: 5,
+        floors: floorsForDungeon(index),
         boss,
         themeTags,
     };

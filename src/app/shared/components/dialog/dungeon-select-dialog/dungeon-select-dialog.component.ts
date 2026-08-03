@@ -8,6 +8,8 @@ import {
     rankBand,
 } from '../../../config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { RAID_FLOORS, RAID_ID } from '../../../config/raid-config';
+import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -52,6 +54,21 @@ interface DungeonRow {
                         {{ pitBossInterval }}F</small>
                 </span>
                 <span class="meta"><span class="band">Special</span></span>
+            </button>
+            }
+            @if (raidUnlocked()) {
+            <button type="button" class="dungeon-row raid-row" (click)="enterRaid()">
+                <span class="index">✨</span>
+                <span class="name">
+                    {{ raidName() }}
+                    <small class="boss">
+                        Weekly raid · {{ raidFloors }}F · shiny legendary
+                        @if (raidClaimed()) { · already claimed this week } @else { · unclaimed }
+                    </small>
+                </span>
+                <span class="meta"
+                    ><span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span></span
+                >
             </button>
             }
             <ul class="dungeon-list">
@@ -298,6 +315,7 @@ export class DungeonSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<DungeonDef | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
     private readonly save = inject(SaveService);
+    private readonly raidSchedule = inject(RaidScheduleService);
     private readonly session = inject(PartySessionService);
 
     /** dungeonId → accepted-mission count, loaded once on open. */
@@ -344,6 +362,7 @@ export class DungeonSelectDialogComponent {
 
     constructor() {
         void this.loadMissionCounts();
+        void this.loadRaidClaim();
     }
 
     /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
@@ -362,6 +381,37 @@ export class DungeonSelectDialogComponent {
      */
     protected enterPit(): void {
         this.dialogRef.close({ id: PIT_ID } as unknown as DungeonDef);
+    }
+
+    // ─── Weekly raid (raid-config) ───
+
+    protected readonly raidFloors = RAID_FLOORS;
+    /** Raids open alongside the pit — both are post-first-clear content. */
+    protected readonly raidUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
+    /** Server-resolved when reachable; the local clock only as a fallback. */
+    protected readonly raidName = computed(() => {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        return `${week.raid.boss} Raid`;
+    });
+    /**
+     * Whether this profile already took THIS week's legendary. The row stays
+     * enabled either way — a claimed player can still run it to carry
+     * teammates, which is the mode's whole social loop — but the label says
+     * so, since for them there is no prize left this week.
+     */
+    protected readonly raidClaimed = signal(false);
+
+    /** Same id-only sentinel pattern as the pit; the hub routes RAID_ID. */
+    protected enterRaid(): void {
+        this.dialogRef.close({ id: RAID_ID } as unknown as DungeonDef);
+    }
+
+    private async loadRaidClaim(): Promise<void> {
+        // Resolve the week first: "already claimed" is meaningless until we
+        // know WHICH week we are asking about, and the server may disagree
+        // with this device's clock.
+        const week = await this.raidSchedule.resolve();
+        this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
     }
 
     protected choose(row: DungeonRow): void {

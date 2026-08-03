@@ -41,7 +41,16 @@ test.describe('hub stations (doc 08)', () => {
         const afterBuy = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
         expect(afterBuy.money).toBeLessThan(before.money);
 
-        // Sell: the seeded Oran Berry from the bag
+        // Sell: the seeded Oran Berry from the bag. Measure the bag DELTA
+        // rather than an absolute count — the shop rotation is seeded by the
+        // UTC date, so on days when it stocks Oran Berry the purchase above
+        // lands in this same stack and an absolute assertion is wrong.
+        const bagBeforeSell = await page.evaluate(
+            () => (window as any).__pmdTestApi.getBag(),
+        );
+        const oranBeforeSell =
+            bagBeforeSell.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty ?? 0;
+
         await shop.getByRole('tab', { name: 'Sell' }).click();
         await shop.getByRole('button', { name: /^sell oran berry/i }).click();
         await expect(shop.getByText(/^Sold Oran Berry/)).toBeVisible();
@@ -49,7 +58,9 @@ test.describe('hub stations (doc 08)', () => {
         const afterSell = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
         expect(afterSell.money).toBe(afterBuy.money + 15); // registry sellPrice
         const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
-        expect(bag.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty).toBe(1);
+        const oranAfterSell =
+            bag.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty ?? 0;
+        expect(oranAfterSell).toBe(oranBeforeSell - 1);
 
         await shop.getByRole('button', { name: 'Leave' }).click();
         await expect(shop).toHaveCount(0);

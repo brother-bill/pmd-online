@@ -24,6 +24,9 @@ export interface SpawnOptions {
      */
     dungeonLevel?: number;
     floorNumber?: number;
+    /** Total regular floors, so the level ramp is fitted to THIS dungeon's
+     *  length (they vary from 5 to 100 — see floorsForDungeon). */
+    totalFloors?: number;
 }
 
 /**
@@ -90,7 +93,12 @@ function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
     if (options?.dungeonLevel === undefined || options.floorNumber === undefined) {
         return explicit;
     }
-    return clampSpawnLevel(explicit, options.dungeonLevel, options.floorNumber);
+    return clampSpawnLevel(
+        explicit,
+        options.dungeonLevel,
+        options.floorNumber,
+        options.totalFloors,
+    );
 }
 
 export class EnemySpawner {
