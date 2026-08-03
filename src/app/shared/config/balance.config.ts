@@ -188,6 +188,24 @@ export const BALANCE = {
 
     // ─── Spawns & enemy AI ───
     maxEnemiesPerFloor: 4,
+    /**
+     * Turns spent ON A FLOOR between reinforcement spawns ("Something is
+     * stirring..."). Counted per floor, never from the run-wide turn number —
+     * see the world phase for why that distinction is the whole bug.
+     *
+     * 36 → 55: the mainline games let a floor breathe for a good while before
+     * restocking it, and at 36 a thorough explorer was tripping the spawn
+     * two or three times per floor. 55 keeps reinforcements a pressure on
+     * people who linger rather than a tax on people who explore.
+     */
+    reinforcementIntervalTurns: 55,
+    /**
+     * Hard ceiling on live enemies once reinforcements start topping a floor
+     * up. Above maxEnemiesPerFloor on purpose — the floor is allowed to get
+     * busier than it started — but bounded so a long floor never becomes a
+     * corridor of wall-to-wall enemies.
+     */
+    maxEnemiesAfterReinforcements: 8,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */

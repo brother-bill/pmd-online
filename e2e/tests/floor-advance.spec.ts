@@ -55,7 +55,11 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
 async function expectPlayerCanMove(page: Page): Promise<void> {
     const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
     const start = await playerPosition(page);
-    const deadline = Date.now() + 30_000;
+    // Liveness, not speed: this asserts input still reaches the player, so
+    // the budget must survive a slow round. Attackers animate sequentially by
+    // design (~800ms a round in a fight), and the suite runs several browsers
+    // against one dev server — 30s was not enough headroom for both at once.
+    const deadline = Date.now() + 75_000;
     while (Date.now() < deadline) {
         for (const key of keys) {
             // Hold long enough for a full tile step (turn commit + walk tween)

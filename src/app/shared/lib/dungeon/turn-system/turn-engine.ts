@@ -78,8 +78,6 @@ import { ItemUseHandler } from './item-use-handler';
 const STRUGGLE_POWER = 1;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
 const BELLY_WARNING_THRESHOLD_LOW = 10;
-const REINFORCEMENT_INTERVAL = 36;
-const MAX_ENEMIES = 8;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
 const STATUS_SKIP_DELAY_MS = 350;
 
@@ -315,6 +313,8 @@ export class TurnEngine implements TurnEngineContext {
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
     // Reinforcement spawning context
+    /** Turns elapsed on the CURRENT floor — drives reinforcement cadence. */
+    private turnsOnFloor = 0;
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
     private spawnerLoader?: PokemonLoaderService;
@@ -346,6 +346,35 @@ export class TurnEngine implements TurnEngineContext {
         this.spawnerLoader = pokemonLoader;
         this.spawnerPool = enemyPool;
         this.spawnerOptions = options;
+        // A new floor restarts the reinforcement clock (see turnsOnFloor).
+        this.turnsOnFloor = 0;
+        this.prewarmSpawnPool();
+    }
+
+    /**
+     * Warm this floor's spawn-pool sprites in the background.
+     *
+     * A reinforcement calls `loadPokemon` from inside the world phase, and
+     * the loader only caches species it has already seen — so the FIRST
+     * appearance of a species fetched its sheets from the CDN while the turn
+     * loop was awaiting it. That is the hitch that shows up exactly when
+     * "Something is stirring..." prints. Pulling the pool in now, off the
+     * turn loop, makes those later loads cache hits.
+     *
+     * Deliberately not awaited and deliberately failure-tolerant: this is an
+     * optimisation, and a floor whose prewarm fails must still play (the
+     * spawn path will just pay the fetch as it did before).
+     */
+    private prewarmSpawnPool(): void {
+        const scene = this.spawnerScene;
+        const loader = this.spawnerLoader;
+        const pool = this.spawnerPool;
+        if (!scene || !loader || !pool?.length) return;
+        for (const species of pool) {
+            void loader
+                .loadPokemon(scene, species.id, species.name)
+                .catch(() => undefined);
+        }
     }
 
     setEnemies(enemies: DungeonEntity[]): void {
@@ -601,9 +630,6 @@ export class TurnEngine implements TurnEngineContext {
                     this.playerAttackedThisTurn = playerAction.type === 'attack';
                     await this.processWorldPhase('personal');
                 }
-                // MP rounds leave the loop here — drain this round's visuals
-                // so they can't bleed into the next one.
-                await this.drainRoundVisuals();
                 await this.yieldFrame();
                 continue;
             }
@@ -708,7 +734,6 @@ export class TurnEngine implements TurnEngineContext {
                 await this.processEntity(ally, {
                     deferMoveAnim: anim => movementPromises.push(anim),
                     deferAttack: run => allyAttackThunks.push(run),
-                    deferAttackAnim: anim => this.roundVisualTails.push(anim),
                 });
             }
 
@@ -753,9 +778,7 @@ export class TurnEngine implements TurnEngineContext {
                         moveName,
                         action.direction ?? enemy.direction,
                     );
-                    await this.resolveDamageFlashes(results, anim =>
-                        this.roundVisualTails.push(anim),
-                    );
+                    await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
                 } else if (!this.ppTracker.hasAnyUsableMove(enemy.id)) {
                     const struggleResults = this.applyStruggleDamage(enemy, action);
@@ -772,9 +795,7 @@ export class TurnEngine implements TurnEngineContext {
                         moveName,
                         action.direction ?? enemy.direction,
                     );
-                    await this.resolveDamageFlashes(results, anim =>
-                        this.roundVisualTails.push(anim),
-                    );
+                    await this.playDamageFlashes(results);
                     await this.handleDefeatedEntities(results, enemy);
                     this.checkWeatherMove(moveName);
                 } else {
@@ -782,16 +803,12 @@ export class TurnEngine implements TurnEngineContext {
                     this.onEnemyActed?.(enemy, action, []);
                 }
 
-                // The animation's TAIL is deliberately not awaited here. Every
-                // decision this attack makes — hit frame, damage, flashes,
-                // faints — has already resolved above; what is left is the
-                // follow-through. Awaiting it per attacker made a round cost
-                // the SUM of every attacker's animation (measured: ~390ms
-                // each, ~790ms/round with one ally and one enemy, against a
-                // ~265ms movement batch) and was the bulk of the reported
-                // input lag. Collected and awaited once below, so N attackers
-                // cost max(animation) instead of sum(animation).
-                this.roundVisualTails.push(animDone);
+                // Attackers are deliberately SEQUENTIAL, animation included:
+                // you watch each strike land before the next begins. Batching
+                // these tails to shave wall-clock made every attacker swing
+                // at once, which reads as a single confused blur rather than
+                // a round of combat. The pacing is the feature.
+                await this.awaitAnimation(animDone);
 
                 // Check if player was defeated (faint cascade, doc 03 §4)
                 if (this.playerAdapter.stats.hp <= 0) {
@@ -801,12 +818,6 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             }
-
-            // Every follow-through and hit-blink raised this round, awaited
-            // together: the round now costs the LONGEST of them rather than
-            // the sum. Bounded by awaitAnimation, so one dropped completion
-            // callback still cannot wedge the loop.
-            await this.drainRoundVisuals();
 
             // Ensure all living enemies return to idle at end of enemy phase
             for (const enemy of enemies) {
@@ -1121,13 +1132,21 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Reinforcement spawning (isPuppet: covers a mid-floor host demotion,
-        // which the boot-time suppressReinforcements boolean can't see)
+        // which the boot-time suppressReinforcements boolean can't see).
+        //
+        // Counted PER FLOOR, not from the run-wide turn number. `turnNumber`
+        // never resets between floors, so the old `turnNumber % INTERVAL`
+        // fired on whatever turn the run happened to be on — arrive on a new
+        // floor at turn 34 and something stirred two steps later, which is
+        // what made reinforcements feel immediate instead of earned. PMD
+        // gives each floor its own timer, so this does too.
+        this.turnsOnFloor++;
         if (
             !this.suppressReinforcements &&
             !this.isPuppet() &&
-            this.store.turnNumber() > 0 &&
-            this.store.turnNumber() % REINFORCEMENT_INTERVAL === 0 &&
-            this.enemies.length < MAX_ENEMIES &&
+            this.turnsOnFloor > 0 &&
+            this.turnsOnFloor % BALANCE.reinforcementIntervalTurns === 0 &&
+            this.enemies.length < BALANCE.maxEnemiesAfterReinforcements &&
             this.spawnerScene &&
             this.spawnerTiles &&
             this.spawnerLoader &&
@@ -1372,7 +1391,7 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction.direction ?? this.playerAdapter.direction,
                 this.playerAdapter,
             );
-            await this.resolveDamageFlashes(results, anim => this.roundVisualTails.push(anim));
+            await this.playDamageFlashes(results);
             await this.handleDefeatedEntities(results, this.playerAdapter);
         } else {
             const moveName = playerAction.moveName!;
@@ -1434,23 +1453,6 @@ export class TurnEngine implements TurnEngineContext {
         } catch {
             return true;
         }
-    }
-
-    /**
-     * Purely-visual promises raised during a round (attack follow-throughs,
-     * hit blinks) that nothing else depends on. They are collected instead of
-     * awaited inline — a round used to cost the SUM of every participant's
-     * animations — and drained once at the end of the round so no visual
-     * bleeds into the next one.
-     */
-    private roundVisualTails: Promise<void>[] = [];
-
-    /** Await and clear this round's deferred visuals. */
-    private async drainRoundVisuals(): Promise<void> {
-        if (this.roundVisualTails.length === 0) return;
-        const tails = this.roundVisualTails;
-        this.roundVisualTails = [];
-        await this.awaitAnimation(Promise.all(tails));
     }
 
     /** Set per round before the world phase; attack turns pause healing. */
@@ -1618,16 +1620,14 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Attack execution shared by the inline and deferred (ally batch) paths.
      *
-     * `deferAnim` hands the animation's TAIL back to the caller instead of
-     * awaiting it here. Everything that decides the outcome — the hit-frame
-     * wait, damage, flashes, faints — still happens in order; only the
-     * follow-through flourish is released. See the enemy-attack loop for why
-     * that matters (attack tails were the dominant cost of a round).
+     * Fully sequential by design: the caller runs these one at a time so an
+     * ally's strike and an enemy's strike are separate, readable beats. Do
+     * not batch the animations to save wall-clock — that was tried, and
+     * every attacker swinging simultaneously reads as a blur.
      */
     private async performEntityAttack(
         entity: DungeonEntity,
         action: EntityAction,
-        opts?: { deferAnim?: (anim: Promise<void>) => void },
     ): Promise<void> {
         // Start attack animation, resolve combat at hitFrame
         const animDone = entity.executeAction(action, this);
@@ -1643,12 +1643,8 @@ export class TurnEngine implements TurnEngineContext {
             action.moveName ?? entity.moves[0] ?? 'Tackle',
             action.direction ?? entity.direction,
         );
-        await this.resolveDamageFlashes(results, opts?.deferAnim);
+        await this.playDamageFlashes(results);
         await this.handleDefeatedEntities(results, entity);
-        if (opts?.deferAnim) {
-            opts.deferAnim(animDone);
-            return;
-        }
         await animDone;
     }
 
@@ -1659,9 +1655,6 @@ export class TurnEngine implements TurnEngineContext {
             /** Queue the attack instead of running it — the round loop runs
              *  the queued thunks after the shared movement batch. */
             deferAttack?: (run: () => Promise<void>) => void;
-            /** Release the attack's animation tail to the caller so several
-             *  attackers' flourishes overlap instead of summing. */
-            deferAttackAnim?: (anim: Promise<void>) => void;
         },
     ): Promise<void> {
         const deferMoveAnim = opts?.deferMoveAnim;
@@ -1687,9 +1680,7 @@ export class TurnEngine implements TurnEngineContext {
             // between its decision and the queued execution
             opts.deferAttack(async () => {
                 if (entity.stats.hp <= 0) return;
-                await this.performEntityAttack(entity, action, {
-                    ...(opts.deferAttackAnim ? { deferAnim: opts.deferAttackAnim } : {}),
-                });
+                await this.performEntityAttack(entity, action);
             });
         } else if (action.type === 'attack') {
             await this.performEntityAttack(entity, action);
@@ -2836,29 +2827,6 @@ export class TurnEngine implements TurnEngineContext {
         if (flashPromises.length > 0) {
             await Promise.all(flashPromises);
         }
-    }
-
-    /**
-     * The victim's hit-blink, which is feedback rather than a decision: HP and
-     * the damage number already landed. At 3 blinks × 60ms on/off it costs
-     * ~300ms, and awaiting it per attacker was — with the attack tails — the
-     * bulk of a round's wall-clock.
-     *
-     * It is still awaited when the hit KILLED something: the faint animation
-     * reads as a beat after the blink, and starting both at once looks like a
-     * glitch. Ordinary exchanges release it to the caller's tail batch, so the
-     * blink plays while the round moves on.
-     */
-    private async resolveDamageFlashes(
-        results: CombatResult[],
-        deferAnim?: (anim: Promise<void>) => void,
-    ): Promise<void> {
-        const flashes = this.playDamageFlashes(results);
-        if (!deferAnim || results.some(r => r.targetDefeated)) {
-            await flashes;
-            return;
-        }
-        deferAnim(flashes);
     }
 
     private async handleDefeatedEntities(
