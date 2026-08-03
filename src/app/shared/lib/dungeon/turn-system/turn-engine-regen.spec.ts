@@ -174,3 +174,77 @@ describe('engine-as-context contract (ally tactic)', () => {
         expect(context.getAllyTactic?.()).toBe('retreat');
     });
 });
+
+/**
+ * Reinforcement cadence ("Something is stirring...").
+ *
+ * The bug this guards: the spawn check used the run-wide `turnNumber`, which
+ * never resets between floors — so arriving on a new floor at turn 34 fired a
+ * reinforcement two steps later. PMD gives each floor its own timer.
+ */
+describe('reinforcement cadence is per floor, not per run', () => {
+    function spawnerEngine() {
+        const { engine } = makeEngine();
+        const loads: string[] = [];
+        const loader = {
+            loadPokemon: (_s: unknown, id: string) => {
+                loads.push(id);
+                return Promise.resolve(null);
+            },
+        };
+        const pool = [
+            { id: '0010', name: 'Caterpie' },
+            { id: '0019', name: 'Rattata' },
+        ];
+        const setCtx = () =>
+            (
+                engine as never as {
+                    setSpawnerContext(
+                        s: unknown,
+                        t: unknown,
+                        l: unknown,
+                        p: unknown,
+                        o?: unknown,
+                    ): void;
+                }
+            ).setSpawnerContext({} as never, [] as never, loader as never, pool as never);
+        const floorTurns = () =>
+            (engine as never as { turnsOnFloor: number }).turnsOnFloor;
+        return { engine, setCtx, floorTurns, loads };
+    }
+
+    it('restarts the floor clock whenever a floor is built', () => {
+        const { engine, setCtx, floorTurns } = spawnerEngine();
+        setCtx();
+        (engine as never as { turnsOnFloor: number }).turnsOnFloor = 34;
+        expect(floorTurns()).toBe(34);
+
+        // Entering the next floor re-arms the spawner context...
+        setCtx();
+        // ...which must put the reinforcement clock back to zero, or the new
+        // floor inherits the previous floor's countdown.
+        expect(floorTurns()).toBe(0);
+    });
+
+    it('prewarms the floor spawn pool so a reinforcement is a cache hit', () => {
+        // The stall players saw WAS this load: it used to happen inside the
+        // world phase, on the first appearance of a species.
+        const { setCtx, loads } = spawnerEngine();
+        setCtx();
+        expect(loads).toEqual(['0010', '0019']);
+    });
+
+    it('survives a prewarm failure — it is an optimisation, not a gate', () => {
+        const { engine } = makeEngine();
+        const loader = { loadPokemon: () => Promise.reject(new Error('CDN down')) };
+        expect(() =>
+            (
+                engine as never as {
+                    setSpawnerContext(s: unknown, t: unknown, l: unknown, p: unknown): void;
+                }
+            ).setSpawnerContext({} as never, [] as never, loader as never, [
+                { id: '0010', name: 'Caterpie' },
+            ] as never),
+        ).not.toThrow();
+    });
+});
