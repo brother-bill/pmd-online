@@ -1,6 +1,7 @@
 import type { Tile } from '../dungeon-mystery';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
 import { gameplayRng } from './rng';
+import { BALANCE } from '../../config/balance.config';
 
 export interface TileState {
     hasItem?: {
@@ -33,7 +34,7 @@ interface ItemTypeTest {
     count: number;
 }
 /** Share of floor item spawns that are Poké piles instead of items. */
-const MONEY_PILE_CHANCE = 0.22;
+const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
 
 export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
@@ -125,10 +126,15 @@ export class DungeonStateManager {
         this.moneyLevel = Math.max(1, dungeonLevel);
     }
 
-    /** One pile = the whole roll: (30 + 12·DL) ± 40%, seeded RNG (MP-safe). */
+    /** One pile = the whole roll, on the balance curve ± variance, seeded
+     *  RNG (MP-safe: every peer's copy of the floor rolls the same pile). */
     private rollMoneyAmount(): number {
-        const base = 30 + this.moneyLevel * 12;
-        return Math.max(5, Math.round(base * (0.6 + 0.8 * gameplayRng())));
+        const base = BALANCE.moneyPileBase + this.moneyLevel * BALANCE.moneyPilePerDL;
+        const spread = BALANCE.moneyPileVariance;
+        return Math.max(
+            BALANCE.moneyPileMin,
+            Math.round(base * (1 - spread + 2 * spread * gameplayRng())),
+        );
     }
 
     /**

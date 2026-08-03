@@ -32,7 +32,16 @@ describe('floorGenerationProps', () => {
         expect(floorGenerationProps(3).layout).toBe(FloorLayout.LAYOUT_SMALL);
         expect(floorGenerationProps(5).layout).toBe(FloorLayout.LAYOUT_SMALL);
         expect(floorGenerationProps(10).layout).toBe(FloorLayout.LAYOUT_MEDIUM);
-        expect(floorGenerationProps(20)).toEqual({}); // full-size default
+        // Full-size default layout — only the loot density is overridden.
+        expect(floorGenerationProps(20).layout).toBeUndefined();
+    });
+
+    it('ramps floor loot density with dungeon level', () => {
+        // Starter dungeons used to spawn the endgame's 4–7 items per floor.
+        expect(floorGenerationProps(3).item_density).toBe(2);
+        expect(floorGenerationProps(10).item_density).toBe(3);
+        expect(floorGenerationProps(20).item_density).toBe(4);
+        expect(floorGenerationProps(60).item_density).toBe(5);
     });
 
     it('generates a genuinely smaller floor for early dungeon levels', () => {

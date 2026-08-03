@@ -30,6 +30,8 @@ import { PartySessionService } from '../../services/party/party-session.service'
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { RAID_FLOORS, RAID_ID } from '../../../shared/config/raid-config';
+import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import { PersonalityQuizScene } from '../index';
@@ -108,6 +110,7 @@ export class HubWorldScene extends BaseScene {
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly session = inject(PartySessionService);
+    private readonly raidSchedule = inject(RaidScheduleService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
@@ -1070,6 +1073,39 @@ export class HubWorldScene extends BaseScene {
         void this.changeScene();
     }
 
+    /**
+     * Resume a parked raid run. A raid that was quicksaved in a PREVIOUS week
+     * is abandoned rather than resumed: the schedule has rotated, so the boss
+     * waiting at floor 20 is no longer the one the save was made against.
+     */
+    private async launchFrozenRaid(state: PmdRunState): Promise<void> {
+        const week = await this.raidSchedule.resolve();
+        if (!this.run.startRaidRun(week, state.runSeed)) return;
+        if (state.raidWeekKey && state.raidWeekKey !== week.weekKey) {
+            void this.db.clearRunState(RAID_ID);
+            await this.sayStory([
+                'That raid belonged to last week — the legendary has moved on.',
+                `This week ${week.raid.boss} holds the summit.`,
+            ]);
+            return;
+        }
+        this.run.setResume({
+            floor: Math.min(state.floorNumber, RAID_FLOORS),
+            belly: state.belly,
+            inventory: state.inventory,
+            party: state.party,
+            turnCount: state.turnCount,
+            lootedTiles: state.lootedTiles,
+        });
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                floor: state.floorNumber,
+                raidWeekKey: week.weekKey,
+            });
+        }
+        void this.changeScene();
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState): Promise<void> {
         this.run.startRun(def, state.runSeed);
@@ -1568,6 +1604,8 @@ export class HubWorldScene extends BaseScene {
             const def = result as DungeonDef | undefined;
             if (def?.id === PIT_ID) {
                 void this.launchPit();
+            } else if (def?.id === RAID_ID) {
+                void this.launchRaid();
             } else if (def) {
                 void this.launchRun(def);
             }
@@ -1585,11 +1623,14 @@ export class HubWorldScene extends BaseScene {
         runSeed: number;
         floor?: number;
         missions?: Mission[];
+        raidWeekKey?: string;
     }): Promise<void> {
         const dungeonName =
             payload.dungeonId === PIT_ID
                 ? PIT_NAME
-                : (getDungeonById(payload.dungeonId)?.displayName ?? payload.dungeonId);
+                : payload.dungeonId === RAID_ID
+                  ? `${(this.raidSchedule.current() ?? this.raidSchedule.localWeek()).raid.boss} Raid`
+                  : (getDungeonById(payload.dungeonId)?.displayName ?? payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
@@ -1623,8 +1664,9 @@ export class HubWorldScene extends BaseScene {
             await this.db.clearRunState(parked.dungeonId);
         }
 
-        const def = payload.dungeonId === PIT_ID ? null : getDungeonById(payload.dungeonId);
-        if (payload.dungeonId !== PIT_ID && !def) {
+        const isSpecialRun = payload.dungeonId === PIT_ID || payload.dungeonId === RAID_ID;
+        const def = isSpecialRun ? null : getDungeonById(payload.dungeonId);
+        if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return;
         }
@@ -1633,6 +1675,26 @@ export class HubWorldScene extends BaseScene {
             this.run.startPitRun(payload.runSeed);
             // A resumed pit re-anchors depth scaling to the parked floor
             if (payload.floor && payload.floor > 1) this.run.pitAdvanceTo(payload.floor);
+        } else if (payload.dungeonId === RAID_ID) {
+            // Every client resolves the week from its OWN clock, so a
+            // teammate who crossed the week boundary mid-session would build
+            // a different boss on the same seed. Refusing to follow is the
+            // safe half of that race — better to sit out than to desync.
+            const week = await this.raidSchedule.resolve();
+            // The starter announced a week; if ours disagrees, the two clients
+            // would build different bosses on the same seed. Sitting out is
+            // the safe half of that race.
+            if (payload.raidWeekKey && payload.raidWeekKey !== week.weekKey) {
+                await this.sayStory([
+                    'Your teammate is raiding a different week than your game shows.',
+                    'Sitting this one out rather than splitting the party.',
+                ]);
+                return;
+            }
+            if (!this.run.startRaidRun(week, payload.runSeed)) {
+                await this.sayStory(['You could not reach this week’s raid.']);
+                return;
+            }
         } else {
             this.run.startRun(def!, payload.runSeed);
         }
@@ -1668,6 +1730,42 @@ export class HubWorldScene extends BaseScene {
         this.run.startPitRun();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed());
+        }
+        void this.changeScene();
+    }
+
+    /**
+     * This week's raid (raid-config). Unlike a story expedition it is always
+     * repeatable — a player who already claimed the legendary can re-enter
+     * purely to carry teammates to theirs — so there is no clear-gate here,
+     * only the same parked-run and SOS rules every other run obeys.
+     */
+    private async launchRaid(): Promise<void> {
+        const sos = await this.pendingSosState();
+        if (sos) {
+            const downIn = getDungeonById(sos.dungeonId)?.displayName ?? sos.dungeonId;
+            await this.sayStory([
+                `Your team is still down in ${downIn}, waiting for a rescue!`,
+                'The weekly raid will still be here once they are safe.',
+            ]);
+            return;
+        }
+        const parked = (await this.db.listRunStates()).find(s => s.dungeonId === RAID_ID);
+        if (parked) {
+            await this.launchFrozenRaid(parked);
+            return;
+        }
+        // api-time decides which week is live; the local clock is only the
+        // offline fallback (RaidScheduleService).
+        const week = await this.raidSchedule.resolve();
+        if (!this.run.startRaidRun(week)) {
+            await this.sayStory(['No raid is scheduled right now. Check back soon!']);
+            return;
+        }
+        if (this.session.isActive()) {
+            this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
+                raidWeekKey: week.weekKey,
+            });
         }
         void this.changeScene();
     }

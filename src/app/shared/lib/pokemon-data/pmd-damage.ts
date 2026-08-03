@@ -64,6 +64,18 @@ export function calculatePMDDamage(
         ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
     });
 
+    // Typeless (the PMD regular attack): neutralize the DEFENDER's types
+    // before the base roll rather than dividing the type factor out
+    // afterwards. A mainline immunity — Tackle into a Ghost — makes
+    // @smogon/calc return a flat 0, and no ratio recovers a 0. Retyping the
+    // defender to something the move hits for exactly 1× gives a clean
+    // neutral base instead. (`types` is a plain mutable field on the calc's
+    // Pokemon and the constructor ignores a `types` option, so assignment is
+    // the only way in. STAB is NOT fixable this way — see below.)
+    if (context.typeless) {
+        defender.types = [neutralDefenderType(gen, move.type as TypeName)];
+    }
+
     // The store's weather tokens are lowercase app words; @smogon/calc
     // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |
     // 'Hail'). The old `as any` passthrough meant weather NEVER modified
@@ -113,6 +125,17 @@ export function calculatePMDDamage(
     const isTeamMember = context.isTeamMember ?? true;
     const teamPenalty = isTeamMember ? 1.0 : 340 / 256;
     let penalizedDamage = adjustedDamage / teamPenalty;
+
+    // 2b. Typeless: undo the STAB the calc already applied. It reads STAB off
+    // the ORIGINAL species types (`hasOriginalType`), which the instance-level
+    // `types` override above cannot reach — and retyping `species` would
+    // mutate the shared dex entry for every other lookup. Dividing it back out
+    // is exact: STAB is a flat 1.5, or 2 under Adaptability.
+    if (context.typeless && attacker.hasOriginalType(move.type)) {
+        penalizedDamage /= attacker.hasAbility('Adaptability')
+            ? ADAPTABILITY_STAB
+            : STANDARD_STAB;
+    }
 
     // 3. PMD pinch abilities: below 25% HP, matching-type moves deal DOUBLE
     // damage (PMD rule — mainline is 1.5x below 1/3, which @smogon/calc
@@ -174,9 +197,9 @@ export function calculatePMDDamage(
     const pmdMin = Math.max(1, Math.floor(rolls[0]));
     const pmdMax = Math.max(1, Math.floor(rolls[rolls.length - 1]));
 
-    // Determine STAB
+    // Determine STAB (a typeless swing never earns it, whatever the attacker is)
     const attackerTypes = attacker.types as TypeName[];
-    const isSTAB = attackerTypes.includes(attackType);
+    const isSTAB = !context.typeless && attackerTypes.includes(attackType);
 
     // Build description
     const effLabel = getEffectivenessLabel(pmdTypeEff);
@@ -200,6 +223,31 @@ export function calculatePMDDamage(
         description,
     };
 }
+
+/**
+ * The 18 canon types, in dex order — the search space for the typeless
+ * substitutions below. Deliberately a literal rather than an iteration over
+ * `gen.types`: that also yields '???' and 'Stellar', which are not valid
+ * defending types and whose effectiveness tables are empty.
+ */
+const CANON_TYPES: readonly TypeName[] = [
+    'Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock',
+    'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass',
+    'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy',
+];
+
+/** A defending type `attackType` hits for exactly 1× — the typeless base. */
+function neutralDefenderType(
+    gen: { types: { get(name: string): { effectiveness?: Record<string, number> } | undefined } },
+    attackType: TypeName,
+): TypeName {
+    const effectiveness = gen.types.get(attackType)?.effectiveness;
+    return CANON_TYPES.find(t => (effectiveness?.[t] ?? 1) === 1) ?? 'Normal';
+}
+
+/** STAB multipliers the calc bakes in, for the typeless path to divide back out. */
+const STANDARD_STAB = 1.5;
+const ADAPTABILITY_STAB = 2;
 
 /** PMD pinch abilities: <25% HP doubles matching-type move damage. */
 const PINCH_ABILITY_TYPES: Record<string, TypeName> = {

@@ -163,6 +163,8 @@ export interface DungeonEntity {
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
     isBoss?: boolean;
+    /** Weekly raid boss — harder scalar, wider BP cap, and an enrage phase. */
+    isRaidBoss?: boolean;
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
     /**

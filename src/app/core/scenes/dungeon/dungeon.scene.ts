@@ -106,6 +106,7 @@ import {
     PIT_ID,
     PIT_NAME,
 } from '../../../shared/config/pit-config';
+import { RAID_ID, pickRaidRecruit } from '../../../shared/config/raid-config';
 import {
     ExpeditionResultsDialogComponent,
     missionResultLabel,
@@ -1401,6 +1402,7 @@ export class DungeonScene extends BaseScene {
                   // dungeon's curve instead of spawning it verbatim
                   dungeonLevel: this.run.dl(),
                   floorNumber: this.dungeonTurnStore.floorNumber(),
+                  totalFloors: this.run.totalFloors(),
               }
             : undefined;
 
@@ -1614,9 +1616,13 @@ export class DungeonScene extends BaseScene {
         }
 
         // Mission objectives on this floor (doc 05 §1) — the pit has none
-        // (missions reference registry dungeons); weather still rolls
+        // (missions reference registry dungeons); weather still rolls.
+        // Raids are excluded for the opposite reason: they DO carry a
+        // registry id (the dungeon they're skinned as), so without this gate
+        // a Sky Tower mission's client would spawn inside the Rayquaza raid
+        // and be completable without ever entering Sky Tower.
         if (runActive && !bossFloor) {
-            if (!this.run.isPit()) {
+            if (!this.run.isPit() && !this.run.isRaid()) {
                 if (freshEntry) {
                     await this.loadActiveMissions();
                 }
@@ -2475,7 +2481,16 @@ export class DungeonScene extends BaseScene {
             if (def && endReason === 'clear') {
                 // Revisit status must be read BEFORE the clear is recorded
                 const revisit = this.progress.isCleared(def.id);
-                void this.progress.markCleared(def.index, def.id);
+                // A raid def wears the SOURCE dungeon's id and index (that's
+                // how it borrows the tileset and spawn table), so none of the
+                // story-progress bookkeeping may run for one: it would mark
+                // Sky Tower cleared and pay its first-clear rewards every
+                // time someone ran the Rayquaza raid. Raids have exactly one
+                // reward, and it is the legendary.
+                const isRaid = this.run.isRaid();
+                if (!isRaid) {
+                    void this.progress.markCleared(def.index, def.id);
+                }
                 // Victory rewards (doc 03 §1): money scales with dungeon level
                 results.moneyEarned = 50 + this.run.dl() * 25;
                 void this.saveService.earnMoney(results.moneyEarned);
@@ -2486,7 +2501,7 @@ export class DungeonScene extends BaseScene {
                     results.bossDrop = bossDrop;
                     void this.saveService.addToBag(bossDrop.itemId, bossDrop.qty);
                 }
-                if (!revisit) {
+                if (!revisit && !isRaid) {
                     results.firstClear = true;
                     // First clear grants a little RP (doc 04) — ceremony in the hub
                     results.rpEarned = firstClearRp(this.run.dl());
@@ -2496,13 +2511,21 @@ export class DungeonScene extends BaseScene {
                     results.clearItem = clearReward;
                     void this.saveService.addToBag(clearReward.itemId, clearReward.qty);
                 }
-                if (revisit) {
+                if (isRaid) {
+                    await this.maybeClaimRaidReward(def);
+                } else if (revisit) {
                     await this.maybeRecruitBoss(def);
                 }
             } else if (endReason === 'defeat') {
                 // Signed-in players may post an SOS and freeze the run instead.
                 // No pit rescues: rescuers can't reconstruct level-5 copies.
-                runFrozen = def && !this.run.isPit() ? await this.maybePostRescue(def) : false;
+                // No raid rescues either: the job would name the dungeon the
+                // raid borrowed its skin from, sending rescuers to a normal
+                // expedition that has no downed team in it.
+                runFrozen =
+                    def && !this.run.isPit() && !this.run.isRaid()
+                        ? await this.maybePostRescue(def)
+                        : false;
                 results.outcome = runFrozen ? 'sos' : 'collapse';
                 if (!runFrozen) {
                     results.moneyLost = await this.applyCollapsePenalty();
@@ -2587,7 +2610,11 @@ export class DungeonScene extends BaseScene {
                     results.lootStored = split.toStorage;
                 }
                 // Only THIS activity's parked run — others stay on the board
-                void this.db.clearRunState(this.run.isPit() ? PIT_ID : def?.id);
+                // Must match the id quicksaveRun parked under, or the run
+                // state outlives the run and blocks the next entry.
+                void this.db.clearRunState(
+                    this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id,
+                );
             }
             // Checkpoint sync (doc 09 §2) — validated no-op until login lands
             void this.syncService.pushSnapshot();
@@ -3222,6 +3249,81 @@ export class DungeonScene extends BaseScene {
         return null;
     }
 
+    /**
+     * Weekly raid reward (raid-config): the shiny legendary offers itself to
+     * exactly ONE member of the team.
+     *
+     * Priority goes to whoever has not yet claimed this week — that is what
+     * lets a veteran re-run the raid purely to carry a newer player to their
+     * own copy. Every client runs the same pure `pickRaidRecruit` over the
+     * same replicated candidate list and the shared run seed, so all screens
+     * agree on the winner without a server: there is no arbitration message,
+     * and there is nothing to desync. Only the winning client writes a
+     * roster, and it writes only its own.
+     *
+     * Claiming is unconditional once you win — no recruit-rate roll. Twenty
+     * floors and a raid boss IS the roll.
+     */
+    private async maybeClaimRaidReward(def: DungeonDef): Promise<void> {
+        const weekKey = this.run.raidWeekKey();
+        if (!weekKey) return;
+
+        const selfId = this.session.selfId;
+        const alreadyClaimed = await this.saveService.hasClaimedRaid(weekKey);
+        const candidates = [
+            { id: selfId, claimed: alreadyClaimed },
+            // All party peers, not just peersOnFloor — the same reason the
+            // boss HP scaling uses the full roster: floor membership is racy
+            // at staggered arrivals, and a candidate list that differs per
+            // client would pick different winners on different screens.
+            ...(this.session.isActive()
+                ? this.session.peers().map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
+                : []),
+        ];
+
+        const winner = pickRaidRecruit(candidates, this.run.runSeed());
+        if (winner === null) {
+            this.dungeonTurnStore.addMessage(
+                `${def.boss.species} bows to the team — but everyone here has already earned its trust this week.`,
+            );
+            return;
+        }
+        if (winner !== selfId) {
+            this.dungeonTurnStore.addMessage(
+                `✨ ${def.boss.species} chose a teammate who had not yet earned it!`,
+            );
+            return;
+        }
+
+        const level = this.run.bossLevel();
+        const moves = await getDefaultMoveset(def.boss.species, level);
+        await this.saveService.addToRoster(def.boss.species, level, {
+            moves,
+            isBossRecruit: true,
+            shiny: true,
+            // Straight to storage: a raid party is already full, and a
+            // silently-dropped legendary would be the worst possible bug here.
+            toStorage: true,
+        });
+        await this.saveService.markRaidClaimed(weekKey);
+        // Tell the party immediately — peers key their own priority off this.
+        this.session.updateLocalStatus({ rc: 1 });
+
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: {
+                    lines: [
+                        `The shiny ${def.boss.species} steps forward and offers itself to you!`,
+                        `✨ ${def.boss.species} was sent to Kangaskhan Storage.`,
+                    ],
+                },
+                ...STORY_DIALOG_BACKDROP,
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
     /** Boss revisit recruitment (doc 03 §2): 20% base, unique per species. */
     private async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
@@ -3534,9 +3636,13 @@ export class DungeonScene extends BaseScene {
         const def = this.run.dungeon();
         if (!def) return;
         const isPit = this.run.isPit();
+        const raidWeek = this.run.raidWeekKey();
         await this.db.saveRunState({
-            // Pit saves park under the PIT id, not the current segment skin
-            dungeonId: isPit ? PIT_ID : def.id,
+            // Pit saves park under the PIT id, not the current segment skin;
+            // raids likewise park under RAID_ID rather than the dungeon whose
+            // skin they borrowed — otherwise a parked raid and a parked
+            // expedition in that same dungeon would collide on one doc id.
+            dungeonId: isPit ? PIT_ID : raidWeek ? RAID_ID : def.id,
             runSeed: this.run.runSeed(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
@@ -3553,6 +3659,9 @@ export class DungeonScene extends BaseScene {
             // Mid-run money stays run-locked while parked (no bank runs)
             money: this.dungeonTurnStore.runMoney(),
             ...(isPit ? { mode: 'pit' as const, pitParty: this.snapshotPitParty() } : {}),
+            // Stamped so a resume can tell a stale raid from a live one — the
+            // schedule rotates weekly and the parked boss may no longer exist.
+            ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
         });
     }
 
@@ -4324,15 +4433,23 @@ export class DungeonScene extends BaseScene {
         const extraMembers =
             this.entityGrid.getAllAllies().length +
             (this.session.isActive() ? this.session.peers().length : 0);
-        // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls
+        const isRaid = this.run.isRaid();
+        // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls.
+        // Raid bosses use their own, much steeper curve: the per-member term
+        // is what makes a full party fight a BIGGER boss rather than melting
+        // the solo one N times faster.
         const hpMultiplier = isSwarm
             ? 1
-            : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * extraMembers;
+            : isRaid
+              ? BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember * extraMembers
+              : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * extraMembers;
         const sprite = getPMDSpriteInfo(def.boss.species);
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
         // would end a fresh starter; lone guardians fight with their real
         // moves, capped at the same tier the AI is allowed to select.
-        const bossBpCap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.run.dl()));
+        const bossBpCap = isRaid
+            ? BALANCE.raidBossMoveBpCap
+            : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.run.dl()));
         const moves = isSwarm
             ? await getDefaultMoveset(def.boss.species, level)
             : await getBossMoveset(def.boss.species, level, 9, bossBpCap);
@@ -4349,6 +4466,8 @@ export class DungeonScene extends BaseScene {
             // the same coat no matter when their boss floor builds.
             const bossShiny =
                 this.run.isPit() ||
+                // The weekly raid legendary IS the shiny — never a roll.
+                isRaid ||
                 (this.run.isActive() &&
                     (floorSeedFrom(this.run.runSeed(), this.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
                         0x1000000 <
@@ -4377,6 +4496,7 @@ export class DungeonScene extends BaseScene {
                 [...moves],
             );
             boss.isBoss = true;
+            boss.isRaidBoss = isRaid;
             boss.isShiny = bossShiny;
             boss.direction = 'down';
             this.entityGrid.add(boss);
@@ -4595,7 +4715,9 @@ export class DungeonScene extends BaseScene {
     private async maybeArmGraypatch(bossFloor: boolean, spawn: GridPosition): Promise<void> {
         this.graypatch?.destroy();
         this.graypatch = undefined;
-        if (bossFloor || !this.run.isActive() || this.run.isPit()) return;
+        // Raids borrow a dungeon's id, so gate them out alongside the pit —
+        // a raid skinned as Mt. Thunder must not arm an Act 1 story room.
+        if (bossFloor || !this.run.isActive() || this.run.isPit() || this.run.isRaid()) return;
         if (this.run.dungeon()?.id !== 'mt-thunder') return;
         if (this.dungeonTurnStore.floorNumber() !== 3) return;
         if (await this.storyState.hasBeat('act1.first-graypatch')) return;
@@ -4850,9 +4972,14 @@ export class DungeonScene extends BaseScene {
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         try {
-            if (ctx.dungeonId === 'surrounded-sea') {
+            // Raids skip the authored guardian outros for the same reason
+            // they skip the story beats: the scripted scene is about meeting
+            // that legendary for the first time in the story, which a weekly
+            // raid is not. They get the generic victory beat instead.
+            const dungeonId = this.run.isRaid() ? '' : ctx.dungeonId;
+            if (dungeonId === 'surrounded-sea') {
                 await playLugiaOutro(this.lugiaCtx(ctx));
-            } else if (ctx.dungeonId === 'western-cave') {
+            } else if (dungeonId === 'western-cave') {
                 await playMewtwoOutro(ctx);
             } else {
                 const picks = await playBossOutro(ctx);
@@ -4919,6 +5046,11 @@ export class DungeonScene extends BaseScene {
 
     /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
     private async recordBossStoryBeats(dungeonId: string): Promise<void> {
+        // A raid wears a real dungeon's id so it can borrow the tileset and
+        // spawn table — but it is NOT that dungeon's story guardian. Without
+        // this gate, clearing the Mewtwo or Lugia raid would mark Act 1 beats
+        // (and 'act1.complete') for a player who never met them in the story.
+        if (this.run.isRaid()) return;
         switch (dungeonId) {
             case 'tiny-woods':
                 await this.storyState.markBeat('act1.bidoof');

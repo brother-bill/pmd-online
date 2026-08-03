@@ -64,6 +64,27 @@ export const BALANCE = {
      * moves already reach the player, it never approaches (nothing to gain).
      */
     bossApproachChance: 0.5,
+
+    // ─── Weekly raids (raid-config) ───
+    /**
+     * Raid bosses are a different class of wall from story guardians. The
+     * base multiplier is what a SOLO player faces; every extra body on the
+     * floor adds raidBossHpPerExtraMember on top, so a full party fights a
+     * genuinely bigger boss rather than melting the solo one N times faster.
+     */
+    raidBossHpMultiplier: 8.0,
+    raidBossHpPerExtraMember: 4.0,
+    /** Above the story boss's 0.7 — a raid should threaten a prepared team. */
+    raidBossDamageScalar: 0.85,
+    /** Raid bosses reach for their real kit, not a guardian's filler tier. */
+    raidBossMoveBpCap: 95,
+    /**
+     * Raid mechanic — enraged phase. Below this HP fraction the boss's
+     * damage is multiplied by raidBossEnrageDamage, so a long fight gets
+     * genuinely dangerous at the end instead of safely grinding down.
+     */
+    raidBossEnrageAtHpFraction: 0.3,
+    raidBossEnrageDamage: 1.4,
     /**
      * Absolute floor for a real enemy → player/ally hit — 1, so a weak /
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
@@ -118,8 +139,6 @@ export const BALANCE = {
     burnPhysicalScalar: 0.75,
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
     pmdStagesPerMainlineStage: 2,
-    /** PMD basic attack: base + (ATK − DEF), min 1. */
-    basicAttackBase: 5,
 
     // ─── Status odds (status-engine) ───
     /** Chance a sleeping entity wakes when hit. */
@@ -128,6 +147,38 @@ export const BALANCE = {
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
+
+    // ─── Floor loot (dungeon-state, dungeon-generator) ───
+    /**
+     * Generator `item_density` by dungeon level. The generator spreads this
+     * into roughly density-1 .. density+3 item tiles per floor, so 5 meant
+     * 4–7 items on EVERY floor of EVERY dungeon — a starter run handed out
+     * more consumables than a fresh team could carry, which flattened the
+     * early game's whole resource pressure. Density now starts low and only
+     * reaches the old value once the dungeons are genuinely deep.
+     */
+    floorItemDensityByDL: [
+        { maxDL: 5, density: 2 },
+        { maxDL: 14, density: 3 },
+        { maxDL: 30, density: 4 },
+        { maxDL: 100, density: 5 },
+    ],
+    /** Share of floor item spawns that are Poké piles instead of items. */
+    moneyPileChance: 0.22,
+    /**
+     * One Poké pile = moneyPileBase + moneyPilePerDL·DL, ±moneyPileVariance.
+     *
+     * Was 30 + 12·DL, which put 200-Poké piles in dungeon ~10 and 600-Poké
+     * piles in dungeon ~50 — both roughly half the game too early. At 15 + 6
+     * the curve lands 200 around dungeon 32 and 600 only in the last stretch
+     * (DL 100 → 615), so a big pile reads as a late-game find again.
+     */
+    moneyPileBase: 15,
+    moneyPilePerDL: 6,
+    /** ±fraction on a pile roll (0.4 = 60%..140% of the curve value). */
+    moneyPileVariance: 0.4,
+    /** No pile is ever more trivial than this. */
+    moneyPileMin: 5,
 
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
@@ -176,6 +227,10 @@ export interface EnemyDamageTuningContext {
     range: PMDMoveRange;
     /** True when the attacker is a boss (uses bossDamageScalar instead). */
     isBoss?: boolean;
+    /** True when the attacker is a weekly raid boss (its own, harder scalar). */
+    isRaidBoss?: boolean;
+    /** Attacker's current HP fraction — drives the raid enrage phase. */
+    attackerHpFraction?: number;
 }
 
 /**
@@ -186,11 +241,34 @@ export interface EnemyDamageTuningContext {
  */
 export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContext): number {
     if (raw <= 0) return raw;
-    let damage = raw * (ctx.isBoss ? BALANCE.bossDamageScalar : BALANCE.enemyDamageScalar);
-    if (!ctx.isBoss && !isMeleeRange(ctx.range)) {
+    const boss = ctx.isBoss || ctx.isRaidBoss;
+    let damage =
+        raw *
+        (ctx.isRaidBoss
+            ? BALANCE.raidBossDamageScalar
+            : ctx.isBoss
+              ? BALANCE.bossDamageScalar
+              : BALANCE.enemyDamageScalar);
+    if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
     }
+    // Raid enrage: a wounded raid boss hits harder, so a 20-floor run ends
+    // on a real threat instead of a safe grind down the last HP bar.
+    if (
+        ctx.isRaidBoss &&
+        (ctx.attackerHpFraction ?? 1) < BALANCE.raidBossEnrageAtHpFraction
+    ) {
+        damage *= BALANCE.raidBossEnrageDamage;
+    }
     return Math.max(BALANCE.enemyMinDamage, Math.round(damage));
+}
+
+/** Generator item_density for a dungeon level (see floorItemDensityByDL). */
+export function getFloorItemDensity(dungeonLevel: number): number {
+    for (const entry of BALANCE.floorItemDensityByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.density;
+    }
+    return BALANCE.floorItemDensityByDL[BALANCE.floorItemDensityByDL.length - 1].density;
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */

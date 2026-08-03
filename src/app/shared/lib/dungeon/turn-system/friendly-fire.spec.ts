@@ -16,6 +16,7 @@ vi.mock('phaser', () => ({
 }));
 
 import { TurnEngine } from './turn-engine';
+import { CombatResolver } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { EnemyAI } from './enemy-ai';
 import { hitsAllySide } from './move-support';
@@ -152,12 +153,26 @@ function makeEngine() {
         playerAdapter as never,
         {} as never,
     );
-    const basicAttack = (action: { direction: string; confused?: boolean }) =>
-        (
-            engine as never as {
-                applyBasicAttack(a: unknown, b: unknown): Promise<void>;
-            }
-        ).applyBasicAttack(playerAdapter, action);
+    // The regular attack is no longer a bespoke engine method — it is a
+    // no-moveName action through the ordinary resolver (typeless Tackle),
+    // which is exactly what the player path now runs. Range resolution needs
+    // a walkable floor, which the stub renderer above cannot provide, so the
+    // resolver gets the same minimal context regular-attack.spec.ts uses.
+    const resolverCtx = {
+        getEntityAt: (pos: { x: number; y: number }) => grid.getAt(pos),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        addMessage: (m: string) => messages.push(m),
+    } as unknown as TurnEngineContext;
+    const basicAttack = async (action: { direction: string; confused?: boolean }) => {
+        CombatResolver.resolve(
+            playerAdapter as never,
+            { type: 'attack', ...action } as never,
+            resolverCtx,
+        );
+    };
     return { engine, grid, playerAdapter, messages, basicAttack };
 }
 

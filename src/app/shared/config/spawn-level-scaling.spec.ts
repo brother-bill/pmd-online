@@ -29,7 +29,9 @@ describe('clampSpawnLevel — an explicit level is relative, never absolute', ()
         for (const dungeon of DUNGEON_REGISTRY) {
             const dl = dungeonLevel(dungeon.index);
             for (let floor = 1; floor <= dungeon.floors; floor++) {
-                expect(clampSpawnLevel(999, dl, floor)).toBeLessThan(bossLevel(dl));
+                expect(
+                    clampSpawnLevel(999, dl, floor, dungeon.floors),
+                ).toBeLessThan(bossLevel(dl));
             }
         }
     });
@@ -79,7 +81,7 @@ describe('every shipped spawn table fits its dungeon', () => {
                 if (entry.level === undefined) continue;
                 const [from, to] = entry.floors ?? [1, dungeon.floors];
                 for (let floor = from; floor <= Math.min(to, dungeon.floors); floor++) {
-                    const level = clampSpawnLevel(entry.level, dl, floor);
+                    const level = clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
                     if (level >= bossLevel(dl)) {
                         offenders.push(
                             `${dungeon.id} F${floor} ${entry.species} L${level} >= boss L${bossLevel(dl)}`,
@@ -100,8 +102,10 @@ describe('every shipped spawn table fits its dungeon', () => {
                 if (entry.level === undefined) continue;
                 const [from] = entry.floors ?? [1, dungeon.floors];
                 const floor = Math.max(1, Math.min(from, dungeon.floors));
-                const level = clampSpawnLevel(entry.level, dl, floor);
-                expect(Math.abs(level - enemyLevelForFloor(dl, floor))).toBeLessThanOrEqual(2);
+                const level = clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
+                expect(
+                    Math.abs(level - enemyLevelForFloor(dl, floor, dungeon.floors)),
+                ).toBeLessThanOrEqual(2);
             }
         }
     });

@@ -5,6 +5,7 @@ import {
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
+    MIN_DUNGEON_FLOORS,
 } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -16,6 +17,13 @@ import {
     pitEnemyLevel,
     pitSegmentDef,
 } from '../../../shared/config/pit-config';
+import {
+    RAID_DUNGEON_LEVEL,
+    raidBossLevel,
+    raidDungeonDef,
+    raidEnemyLevel,
+} from '../../../shared/config/raid-config';
+import type { ResolvedRaidWeek } from '../raid/raid-schedule.service';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -55,18 +63,48 @@ export class DungeonRunService {
     private readonly _runSeed = signal<number>(0);
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
+    /** Weekly-raid state (raid-config): the ISO week key, or null. */
+    private readonly _raidWeekKey = signal<string | null>(null);
     private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
     readonly isPit = computed(() => this._pitFloor() > 0);
+    readonly isRaid = computed(() => this._raidWeekKey() !== null);
 
     startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
+        this._raidWeekKey.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+    }
+
+    /**
+     * Enter a raid (raid-config): a RAID_FLOORS-deep expedition wearing the
+     * source dungeon's skin, ending on the shiny legendary.
+     *
+     * The WEEK is passed in, never read from the clock here: which raid is
+     * live is api-time's answer (RaidScheduleService), and taking it as an
+     * argument is what keeps a skewed device from quietly starting a
+     * different boss than the rest of the party. Returns false when the
+     * week's source dungeon can't be resolved.
+     */
+    startRaidRun(week: ResolvedRaidWeek, runSeed?: number): boolean {
+        const def = raidDungeonDef(week.raid);
+        if (!def) return false;
+        this._dungeon.set(def);
+        this._onBossFloor.set(false);
+        this._pitFloor.set(0);
+        this._raidWeekKey.set(week.weekKey);
+        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        return true;
+    }
+
+    /** The ISO week key of the active raid run (null outside a raid). */
+    raidWeekKey(): string | null {
+        return this._raidWeekKey();
     }
 
     /** Enter the Pit (endless mode): floor 1 wears the first registry dungeon. */
@@ -74,6 +112,7 @@ export class DungeonRunService {
         this._dungeon.set(pitSegmentDef(1));
         this._onBossFloor.set(false);
         this._pitFloor.set(1);
+        this._raidWeekKey.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
     }
 
@@ -107,6 +146,7 @@ export class DungeonRunService {
         this._dungeon.set(null);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
+        this._raidWeekKey.set(null);
         this._resume = null;
     }
 
@@ -173,17 +213,27 @@ export class DungeonRunService {
     /** Dungeon level (DL) for the active run; the pit's scales with depth. */
     dl(): number {
         if (this.isPit()) return pitDungeonLevel(this._pitFloor());
+        // Raids sit at a fixed endgame DL regardless of the week's skin, so
+        // the mode stays a wall instead of tracking story progress.
+        if (this.isRaid()) return RAID_DUNGEON_LEVEL;
         const def = this._dungeon();
         return def ? dungeonLevel(def.index) : 1;
     }
 
     enemyLevelFor(floorNumber: number): number {
         if (this.isPit()) return pitEnemyLevel(floorNumber);
-        return enemyLevelForFloor(this.dl(), floorNumber);
+        if (this.isRaid()) return raidEnemyLevel(floorNumber);
+        return enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
+    }
+
+    /** Regular floors in the active dungeon (the pit is endless — no ramp). */
+    totalFloors(): number {
+        return this._dungeon()?.floors ?? MIN_DUNGEON_FLOORS;
     }
 
     bossLevel(): number {
         if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
+        if (this.isRaid()) return raidBossLevel();
         return bossLevel(this.dl());
     }
 

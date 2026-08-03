@@ -3,6 +3,7 @@ import {
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
+    floorsForDungeon,
     getDungeonById,
     getDungeonByIndex,
     rankBand,
@@ -55,6 +56,50 @@ describe('dungeon registry', () => {
         expect(enemyLevelForFloor(99, 5)).toBe(100); // ceiling of 100
         expect(bossLevel(10)).toBe(15);
         expect(bossLevel(100)).toBe(100);
+    });
+
+    it('grows the floor count every 5 dungeons, from 5 up to a 100 cap', () => {
+        expect(floorsForDungeon(1)).toBe(5);
+        expect(floorsForDungeon(5)).toBe(5);
+        expect(floorsForDungeon(6)).toBe(10);
+        expect(floorsForDungeon(11)).toBe(15);
+        expect(floorsForDungeon(50)).toBe(50);
+        expect(floorsForDungeon(96)).toBe(100);
+        expect(floorsForDungeon(104)).toBe(100); // capped, not 105
+        // The registry entries carry it.
+        expect(getDungeonByIndex(1)?.floors).toBe(5);
+        expect(getDungeonByIndex(104)?.floors).toBe(100);
+    });
+
+    it('leaves no floor without a spawn pool at the longer lengths', () => {
+        // 39 dungeons carry EoS floor bands like [1,5]. Those were written when
+        // every dungeon was 5 floors; now that a late dungeon runs to 100, a
+        // fully-banded table would leave its deep floors with nothing to spawn.
+        // Every table keeps some floorless entries, and this holds it that way.
+        const thin: string[] = [];
+        for (const d of DUNGEON_REGISTRY) {
+            const entries = DUNGEON_SPAWN_TABLES[d.id];
+            if (!entries) continue;
+            for (let floor = 1; floor <= d.floors; floor++) {
+                const eligible = entries.filter(
+                    e => !e.floors || (floor >= e.floors[0] && floor <= e.floors[1]),
+                );
+                if (eligible.length === 0) thin.push(`${d.id} F${floor}`);
+            }
+        }
+        expect(thin).toEqual([]);
+    });
+
+    it('keeps the DL..DL+4 band whatever the dungeon length', () => {
+        // The ramp is proportional, so a 100-floor dungeon still ends one
+        // level under its boss rather than 99 levels over it.
+        for (const floors of [5, 20, 50, 100]) {
+            expect(enemyLevelForFloor(10, 1, floors)).toBe(10);
+            expect(enemyLevelForFloor(10, floors, floors)).toBe(14);
+            for (let floor = 1; floor <= floors; floor++) {
+                expect(enemyLevelForFloor(10, floor, floors)).toBeLessThan(bossLevel(10));
+            }
+        }
     });
 
     it('bands dungeons by team rank', () => {

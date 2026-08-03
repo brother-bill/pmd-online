@@ -150,6 +150,8 @@ export interface PmdRunState {
     lootedTiles?: string[];
     /** Money found during the run — run-locked (collapse loses it). */
     money?: number;
+    /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
+    raidWeekKey?: string;
     updatedAt: string;
 }
 
@@ -257,12 +259,14 @@ export class DatabaseService {
                     // v1 added optional party vitals + turnCount;
                     // v2 added optional mode + pitParty (multi-run parking);
                     // v3 added optional lootedTiles (no floor-loot respawn);
-                    // v4 added optional rescueRewardItem (SOS thank-you)
+                    // v4 added optional rescueRewardItem (SOS thank-you);
+                    // v5 added optional raidWeekKey (weekly raid staleness)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
             });

@@ -17,6 +17,8 @@ import { STATUS_META } from './status-engine';
 const MOVE_DURATION_MS = 200;
 const MOVE_DURATION_FAST_MS = 50;
 const ATTACK_TIMEOUT_MS = 400;
+/** Slack over a walk tween's own duration before the safety net fires. */
+const MOVE_TWEEN_GRACE_MS = 120;
 const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
 const BLINK_COUNT = 3;
@@ -35,6 +37,8 @@ export class EnemyEntity implements DungeonEntity {
     heldItem?: string | null;
     /** Boss-floor entities: boss damage scalar + status caps (docs 01/03/07). */
     isBoss = false;
+    /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */
+    isRaidBoss = false;
     isShiny = false;
     /** Mega forme suffix when an ally mega-evolves via a held stone. */
     megaForme?: string;
@@ -131,19 +135,30 @@ export class EnemyEntity implements DungeonEntity {
         this.animationDriver.playWalk(this.direction);
 
         await new Promise<void>(resolve => {
+            let settled = false;
+            const finish = () => {
+                // Don't setIdle here — walk animation continues between tiles
+                // for smooth multi-tile movement. Idle is set when the enemy
+                // attacks, waits, or is destroyed.
+                if (settled) return;
+                settled = true;
+                resolve();
+            };
             this.scene.tweens.add({
                 targets: [this.sprite, this.shadow],
                 x: targetWorldX,
                 y: targetWorldY,
                 duration,
                 ease: 'Linear',
-                onComplete: () => {
-                    // Don't setIdle here — walk animation continues between tiles
-                    // for smooth multi-tile movement. Idle is set when the enemy
-                    // attacks, waits, or is destroyed.
-                    resolve();
-                },
+                onComplete: finish,
             });
+            // Safety net, mirroring executeAttack's. A tween that is killed
+            // mid-flight (warpTo, a drift resync) or otherwise starved never
+            // fires onComplete, and the movement batch would then wait out
+            // its ENTIRE 2s awaitAnimation bound — measured in the wild as a
+            // 5.4s ally walk. Capping it here turns the worst case into a
+            // dropped animation frame instead of a visible input freeze.
+            this.scene.time.delayedCall(duration + MOVE_TWEEN_GRACE_MS, finish);
         });
     }
 
