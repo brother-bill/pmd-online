@@ -11,7 +11,20 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env['CI'],
     retries: process.env['CI'] ? 2 : 0,
-    workers: process.env['CI'] ? 1 : undefined,
+    /*
+     * Local parallelism is capped, not left to Playwright's default of
+     * cores/2 — which is 12 here.
+     *
+     * These are not DOM unit tests: nearly every one boots Phaser, pulls
+     * sprite sheets and tilesets from the asset CDN, and then asserts on
+     * real-time gameplay or layout. Twelve of those at once against a single
+     * `ng serve` starve each other, and the tests that lose the race are the
+     * timing-sensitive ones (turn pacing, move wheel, mobile HUD) — they pass
+     * individually and fail in different combinations on every run, which
+     * reads as flaky code when it is really contention. Four keeps the suite
+     * quick without the thrash. CI stays at 1.
+     */
+    workers: process.env['CI'] ? 1 : 4,
     reporter: 'html',
 
     use: {

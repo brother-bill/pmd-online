@@ -12,6 +12,17 @@ import { HubMenuComponent } from '../../../../shared/components/overlays/hub-men
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { TouchDeviceService } from '../../../services/touch-device/touch-device.service';
 
+/**
+ * Smallest --ui-scale the HUD may shrink to.
+ *
+ * Below this the design-space text (authored px x --ui-font-scale 3) stops
+ * being readable: a portrait phone's raw fit scale is ~0.167, which renders
+ * a 12px label at 6 real pixels. 0.42 puts it at ~15px. The design box is
+ * sized to the container (--ui-box-w/h), so flooring the scale costs
+ * on-screen area for the HUD rather than pushing it off the edge.
+ */
+const MIN_HUD_SCALE = 0.42;
+
 @Component({
     selector: 'app-ui-overlay',
     templateUrl: './base-ui-overlay.component.html',
@@ -48,12 +59,26 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
                 const scaleX = containerWidth / 1920;
                 const scaleY = containerHeight / 1080;
                 // To ensure the overlay never overflows, choose the smaller factor.
-                const scale = Math.min(scaleX, scaleY);
+                const fitScale = Math.min(scaleX, scaleY);
+                // ...but never shrink past legibility. HUD text is authored in
+                // design px and multiplied by --ui-font-scale (3), so a 12px
+                // label is 36 design px; at the raw fit scale of a portrait
+                // phone (~0.167) that renders at SIX pixels. The floor is what
+                // makes portrait readable — measured before this: status panel
+                // 38x28, minimap 56x33, party sidebar 28x15.
+                const scale = Math.max(fitScale, MIN_HUD_SCALE);
                 // Set on :root so screen-space UI (CDK dialogs portaled to the
                 // body-level overlay container) can scale too, not just this
                 // overlay's descendants.
                 const root = document.documentElement;
                 root.style.setProperty('--ui-scale', scale.toString());
+                // The design box is sized to the CONTAINER rather than pinned
+                // at 1920x1080, so `right: 16px` lands on the real right edge
+                // instead of the edge of a box that overflows the screen.
+                // Where the fit scale already wins (every desktop, any 16:9
+                // container) this computes to exactly 1920x1080 — unchanged.
+                root.style.setProperty('--ui-box-w', `${containerWidth / scale}px`);
+                root.style.setProperty('--ui-box-h', `${containerHeight / scale}px`);
                 // CDK dialog panes zoom by 3x the canvas scale — the same
                 // effective magnification as .overlay-wrapper (transform:
                 // scale(--ui-scale) with its local --ui-font-scale: 3).
@@ -83,6 +108,8 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
         }
         const root = document.documentElement;
         root.style.removeProperty('--ui-scale');
+        root.style.removeProperty('--ui-box-w');
+        root.style.removeProperty('--ui-box-h');
         root.style.removeProperty('--ui-dialog-zoom');
         root.style.removeProperty('--ui-dialog-zoom-inv');
     }

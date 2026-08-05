@@ -41,6 +41,23 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
                 display: flex;
                 flex-direction: column;
                 box-sizing: border-box;
+                /* Never wider or taller than the real viewport.
+                 *
+                 * Consumers set a fixed px width (440px is the common one) and
+                 * the pane then multiplies it by the pane zoom
+                 * (--ui-dialog-zoom). On
+                 * a portrait phone that zoom is floored at 1.3 for
+                 * readability, so a 440px dialog renders at 572 CSS px — into
+                 * a 390px-wide screen. It overflowed off the right edge with
+                 * nothing to scroll, which is why portrait was unusable while
+                 * landscape (844px wide) looked fine.
+                 *
+                 * max-width beats the consumer's width, so this caps all of
+                 * them from one place. dvw/dvh are multiplied by the zoom
+                 * inside a zoomed pane, hence the --ui-dialog-zoom-inv factor
+                 * (same correction the existing max-height caps use). */
+                max-width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 /* Positioning context for floated adornments (speaker
                    portraits, advance hints) — they anchor to the frame and
                    escape the body scroll clip */
@@ -75,6 +92,18 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
                 flex: 1;
                 min-height: 0;
                 overflow-y: auto;
+                /* Now that the frame is capped to the viewport, anything with
+                 * an irreducible width (grid tables, long unbroken names) has
+                 * to be reachable by panning rather than clipped off-screen. */
+                overflow-x: auto;
+                /* Momentum scrolling + don't hand the gesture to the page
+                 * behind the dialog when the body hits its end. */
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior: contain;
+                /* The CDK pane sets touch-action on the backdrop; the body
+                 * must still take vertical drags or the dialog is unreadable
+                 * on a phone (the reported "can't scroll to the content"). */
+                touch-action: pan-x pan-y;
                 /* Flex column so a body child can itself own the scroll
                    (flex: 1; min-height: 0; overflow-y: auto in the
                    consumer's styles) when part of the body must stay

@@ -7,3 +7,10 @@
 @if ((uiOverlayReady$ | async) && touchDevice.isTouchDevice()) {
     <app-touch-controls></app-touch-controls>
 }
+<!-- The quick-cast wheel is SCREEN space, not design space. Inside the HUD
+     overlay it was clipped to the canvas box, which on a portrait phone is a
+     390x180 strip — the spokes were either unreadable or scaled off the
+     edge. Out here it can use the whole viewport on any device. -->
+@if (uiOverlayReady$ | async) {
+    <app-dungeon-move-wheel></app-dungeon-move-wheel>
+}

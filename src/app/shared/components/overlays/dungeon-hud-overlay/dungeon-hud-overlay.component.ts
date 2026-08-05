@@ -3,7 +3,6 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { DungeonMessageLogComponent } from './dungeon-message-log.component';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
-import { DungeonMoveWheelComponent } from './dungeon-move-wheel.component';
 import { DungeonMinimapComponent } from './dungeon-minimap.component';
 import { DungeonResultOverlayComponent } from './dungeon-result-overlay.component';
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
@@ -22,7 +21,6 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         DungeonDamageTraceComponent,
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
-        DungeonMoveWheelComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -33,7 +31,6 @@ import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.compon
         </div>
         <app-dungeon-message-log />
         <app-dungeon-ground-menu />
-        <app-dungeon-move-wheel />
         <app-dungeon-damage-trace />
         <!-- Right rail: round/roam banner + party, then the job tracker
              stacks BELOW them (it used to sit top-left over the status bar) -->
