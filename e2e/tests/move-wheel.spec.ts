@@ -115,9 +115,9 @@ test.describe('move wheel layout', () => {
         expect(cx(by['left'])).toBeLessThan(cx(by['right']));
     });
 
-    test('is large enough to read on a phone-sized viewport', async ({ page }) => {
+    test('fills the screen and stays on it at phone size', async ({ page }) => {
         test.setTimeout(120_000);
-        await page.setViewportSize({ width: 390, height: 844 }); // iPhone-ish
+        await page.setViewportSize({ width: 390, height: 844 });
         await enterDungeon(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -130,28 +130,143 @@ test.describe('move wheel layout', () => {
         const rects = await spokeRects(page);
         await page.keyboard.up('q');
 
+        // The wheel renders OUTSIDE the HUD's design box now, so it is sized
+        // against the real viewport — no longer capped by the 390x180 canvas
+        // strip that portrait gives the HUD.
         const viewport = page.viewportSize()!;
-        // The wheel should dominate the canvas rather than being a small
-        // island in the middle of it.
-        expect(wheel!.width).toBeGreaterThan(viewport.width * 0.55);
-        // Move names must be genuinely readable, not sub-10px.
+        const shortEdge = Math.min(viewport.width, viewport.height);
+        expect(wheel!.width).toBeGreaterThan(shortEdge * 0.7);
         expect(nameSize).toBeGreaterThan(11);
-        // Still no collisions at phone scale.
         for (let i = 0; i < rects.length; i++) {
             for (let j = i + 1; j < rects.length; j++) {
                 expect(overlaps(rects[i], rects[j])).toBe(false);
             }
         }
-
-        // ...and nothing is scaled off the edge of the screen. The HUD lives
-        // in a 1920x1080 design box that letterboxes on a portrait phone, so
-        // magnifying the wheel past that box is exactly how a spoke ends up
-        // clipped — assert every one is fully on screen.
         for (const r of rects) {
             expect(r.x, `${r.dir} clipped left`).toBeGreaterThanOrEqual(0);
             expect(r.y, `${r.dir} clipped top`).toBeGreaterThanOrEqual(0);
             expect(r.x + r.w, `${r.dir} clipped right`).toBeLessThanOrEqual(viewport.width);
             expect(r.y + r.h, `${r.dir} clipped bottom`).toBeLessThanOrEqual(viewport.height);
         }
+    });
+});
+
+/**
+ * The leader's move slots arrive with the first entity sync, a tick or two
+ * after `dungeonActive` flips. Reading PP before then yields undefined.
+ */
+async function waitForMoveSlots(page: Page): Promise<number> {
+    await page.waitForFunction(
+        () =>
+            ((window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp ??
+                0) > 0,
+        { timeout: 30_000 },
+    );
+    return page.evaluate(
+        () => (window as any).__pmdTestApi.dungeonState().player.moveSlots[0].currentPp as number,
+    );
+}
+
+/**
+ * Open the wheel by TAPPING the L pill, retrying the whole gesture.
+ * tryOpen() declines outside the player phase and says nothing, so under
+ * parallel load the tap can land on an enemy turn and simply do nothing.
+ */
+async function tapOpenWheel(page: Page): Promise<void> {
+    const lPill = page
+        .locator('app-touch-controls .shoulder-l, app-touch-controls .pill.shoulder-l')
+        .first();
+    await expect(async () => {
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+            { timeout: 5_000 },
+        );
+        await lPill.tap();
+        await expect(page.locator('.wheel')).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 45_000 });
+}
+
+/**
+ * Touch casting.
+ *
+ * On a phone the wheel used to be unusable: it only closed on a direction
+ * from the stick or d-pad, so casting meant holding one finger on the L/R
+ * pill while a second worked the stick. The wheel now latches open on touch
+ * and each spoke is a direct tap target — one finger, on the move you want.
+ */
+test.describe('move wheel on touch', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('tapping the L pill then a spoke casts that move', async ({ page }) => {
+        test.setTimeout(150_000);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await enterDungeon(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+            { timeout: 20_000 },
+        );
+
+        const ppBefore = await waitForMoveSlots(page);
+
+        // Tap (not hold) the L pill — on touch this LATCHES the wheel open.
+        await tapOpenWheel(page);
+
+        // It must stay open after the finger lifts — that is the latch.
+        await page.waitForTimeout(400);
+        await expect(page.locator('.wheel')).toBeVisible();
+
+        // Every spoke must be fully on screen — a magnified wheel used to
+        // push the top/bottom ones outside the clipped overlay box.
+        const rects = await spokeRects(page);
+        const vp = page.viewportSize()!;
+        for (const r of rects) {
+            expect(r.x, `${r.dir} clipped left`).toBeGreaterThanOrEqual(0);
+            expect(r.y, `${r.dir} clipped top`).toBeGreaterThanOrEqual(0);
+            expect(r.x + r.w, `${r.dir} clipped right`).toBeLessThanOrEqual(vp.width);
+            expect(r.y + r.h, `${r.dir} clipped bottom`).toBeLessThanOrEqual(vp.height);
+        }
+
+        // One finger, straight onto the move.
+        await page.locator('.wheel .spoke.up').tap();
+
+        // The wheel closes and the move actually fired (PP spent).
+        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(
+                        () =>
+                            (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]
+                                ?.currentPp,
+                    ),
+                { timeout: 15_000 },
+            )
+            .toBeLessThan(ppBefore);
+    });
+
+    test('tapping outside the spokes cancels without casting', async ({ page }) => {
+        test.setTimeout(150_000);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await enterDungeon(page);
+        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+            { timeout: 20_000 },
+        );
+        const ppBefore = await waitForMoveSlots(page);
+
+        await tapOpenWheel(page);
+
+        // Dead centre of the backdrop — between the spokes.
+        await page.locator('.wheel-backdrop').tap({ position: { x: 195, y: 60 } });
+        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
+
+        const ppAfter = await page.evaluate(
+            () => (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp,
+        );
+        expect(ppAfter).toBe(ppBefore);
     });
 });

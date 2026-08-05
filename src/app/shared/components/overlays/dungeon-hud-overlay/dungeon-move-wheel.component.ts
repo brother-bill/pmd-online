@@ -14,6 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
 
 /** Screen positions for the four move slots (up / right / down / left). */
@@ -55,14 +56,20 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
-        <div class="wheel-backdrop">
+        <div class="wheel-backdrop" [class.tappable]="touch()" (pointerdown)="onBackdrop($event)">
             <div
                 class="wheel"
                 role="dialog"
                 aria-label="Quick move wheel"
-                [style.transform]="'scale(' + fill() + ')'">
+>
                 @for (spoke of spokes(); track spoke.dir) {
-                <div class="spoke {{ spoke.dir }}" [class.empty]="!spoke.slot">
+                <button
+                    type="button"
+                    class="spoke {{ spoke.dir }}"
+                    [class.empty]="!spoke.slot"
+                    [attr.aria-label]="spoke.slot ? spoke.slot.name : 'Empty move slot'"
+                    [disabled]="!spoke.slot"
+                    (pointerdown)="onSpoke($event, spoke.dir)">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
                     @if (spoke.slot; as slot) {
                     <span class="move" [class.no-pp]="slot.currentPp <= 0">{{ slot.name }}</span>
@@ -74,9 +81,9 @@ const PAD = {
                     } } @else {
                     <span class="move none">—</span>
                     }
-                </div>
+                </button>
                 }
-                <div class="hint">Q / LT · pick a move</div>
+                <div class="hint">{{ hint() }}</div>
             </div>
         </div>
         }
@@ -88,22 +95,32 @@ const PAD = {
                 pointer-events: none;
             }
             .wheel-backdrop {
-                position: absolute;
+                /* Fixed to the VIEWPORT: this component now lives outside the
+                   HUD's scaled design box, so it is free of the canvas strip
+                   that used to clip it on a portrait phone. */
+                position: fixed;
                 inset: 0;
+                /* Above the virtual gamepad (z-index 50) so spokes are
+                   tappable while the deck is on screen. */
+                z-index: 60;
                 display: grid;
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);
             }
-            /* Authored in DESIGN space (the 1920x1080 box the overlay wrapper
-               scales by --ui-scale), never vmin/vw — those are viewport units
-               and would fight the wrapper transform. Sizing the wheel as a
-               fraction of 1080 makes it occupy the same share of the canvas
-               on a phone as on a desktop, which is what makes it legible on
-               a small screen. */
+            /* Only on touch does the backdrop take input — it is the
+               tap-outside-to-dismiss target there. On desktop the wheel is a
+               hold, so swallowing clicks would just eat gameplay input. */
+            .wheel-backdrop.tappable {
+                pointer-events: auto;
+                touch-action: none;
+            }
             .wheel {
                 position: relative;
-                width: 940px;
-                height: 940px;
+                /* vmin, so the compass is the same share of the screen in
+                   portrait and landscape and on desktop. Capped so it does
+                   not become absurd on a large monitor. */
+                width: min(86vmin, 620px);
+                height: min(86vmin, 620px);
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
@@ -111,31 +128,39 @@ const PAD = {
             }
             .spoke {
                 position: absolute;
+                /* Tappable on every device: the host is pointer-events:none,
+                   so this is what lets a finger cast without needing a second
+                   one held on the L/R pill. */
+                pointer-events: auto;
+                touch-action: manipulation;
+                cursor: pointer;
+                font: inherit;
+                appearance: none;
                 /* A FIXED width, not min-width. min-width was the overlap bug:
                    a long move name ("Thunderbolt", or a wrapped "Hits allies")
                    grew the box with no ceiling until neighbouring spokes ran
                    into each other. Every spoke is now the same size and long
                    names wrap inside it. */
-                width: 260px;
+                width: 30%;
                 box-sizing: border-box;
-                padding: 14px 12px;
+                padding: clamp(4px, 1.1vmin, 12px) clamp(3px, 0.9vmin, 10px);
                 background: var(--hud-panel-bg);
-                border: 4px solid #80d8ff;
-                border-radius: 12px;
+                border: 2px solid #80d8ff;
+                border-radius: 8px;
                 color: white;
                 text-align: center;
                 transform: translate(-50%, -50%);
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 2px;
             }
             .spoke.empty {
                 border-color: rgba(255, 255, 255, 0.25);
                 opacity: 0.6;
             }
-            /* Radius 0.4 x 940 = 376px between opposite spokes' centres, so a
-               260px-wide / ~210px-tall box clears its neighbours on both
-               axes with room to spare. */
+            /* Spokes sit at 10%/90% of the wheel, so opposite centres are 80%
+               of its edge apart — a 30%-wide box clears its neighbours on
+               both axes at any size. */
             .spoke.up {
                 left: 50%;
                 top: 10%;
@@ -153,11 +178,11 @@ const PAD = {
                 top: 50%;
             }
             .key {
-                font-size: calc(18px * var(--ui-font-scale, 1));
+                font-size: clamp(10px, 1.9vmin, 16px);
                 color: var(--pmd-gold-bright);
             }
             .move {
-                font-size: calc(19px * var(--ui-font-scale, 1));
+                font-size: clamp(12px, 2.2vmin, 19px);
                 line-height: 1.15;
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
@@ -171,7 +196,7 @@ const PAD = {
             /* Room-wide moves hit teammates too (canon) — say so up front,
                and light it up when someone is actually in the blast. */
             .ally-warn {
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                font-size: clamp(9px, 1.5vmin, 13px);
                 color: #ffcc80;
                 line-height: 1.15;
             }
@@ -180,7 +205,7 @@ const PAD = {
                 font-weight: bold;
             }
             .pp {
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                font-size: clamp(10px, 1.7vmin, 15px);
                 opacity: 0.7;
             }
             .hint {
@@ -188,10 +213,10 @@ const PAD = {
                 left: 50%;
                 top: 50%;
                 transform: translate(-50%, -50%);
-                font-size: calc(15px * var(--ui-font-scale, 1));
+                font-size: clamp(10px, 1.8vmin, 15px);
                 color: rgba(255, 255, 255, 0.75);
                 text-align: center;
-                width: 300px;
+                width: 40%;
                 line-height: 1.2;
             }
         `,
@@ -203,6 +228,7 @@ export class DungeonMoveWheelComponent {
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly touchDevice = inject(TouchDeviceService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -210,21 +236,40 @@ export class DungeonMoveWheelComponent {
     /** Blocks a re-cast until the hold is released (one move per hold). */
     protected readonly casted = signal(false);
 
+
+    /** Phones/tablets (hover:none + pointer:coarse) — drives the latch. */
+    protected readonly touch = this.touchDevice.isTouchDevice;
+
+    protected readonly hint = computed(() =>
+        this.touch() ? 'Tap a move · tap outside to cancel' : 'Q / LT · pick a move',
+    );
+
     /**
-     * Extra magnification so the wheel fills the SCREEN rather than the HUD's
-     * design box.
+     * Cast by tapping the spoke.
      *
-     * The overlay is a 1920x1080 box scaled by --ui-scale to fit the canvas.
-     * On a portrait phone that fit is width-limited, so the design box
-     * letterboxes down to a short strip and anything authored inside it — the
-     * wheel included — ends up around half the screen width and unreadable.
-     * The wheel is a modal, full-attention UI, so it opts out: this factor
-     * cancels the wrapper's own scale and re-targets the wheel at a share of
-     * the smaller viewport dimension. Being a transform, it magnifies the
-     * labels along with the layout, which is the half that actually fixes
-     * legibility.
+     * On a phone the old flow was impossible: the wheel only closed on a
+     * direction from the stick or d-pad, which meant keeping one finger on
+     * the L/R pill while a second worked the stick. Even with multitouch
+     * that is a bad gesture on a 6" screen, so touch gets a direct target
+     * instead — one finger, on the move you want.
      */
-    protected readonly fill = signal(1);
+    protected onSpoke(event: PointerEvent, dir: WheelDir): void {
+        event.preventDefault();
+        event.stopPropagation();
+        this.cast(dir);
+        // A tap has no "release" to close on (the L/R pill's pointerup may
+        // already have fired), so drop capture here.
+        if (this.touch()) this.close();
+    }
+
+    /** Tap outside the spokes = cancel, the standard mobile dismiss. */
+    protected onBackdrop(event: PointerEvent): void {
+        if (!this.touch()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.playSound('menuCancel');
+        this.close();
+    }
 
     private readonly moveSlots = computed(() => this.store.playerEntity()?.moveSlots ?? []);
 
@@ -238,45 +283,25 @@ export class DungeonMoveWheelComponent {
         }));
     });
 
-    /** Design-space edge of `.wheel`; the fill factor is measured against it. */
-    private static readonly DESIGN_SIZE = 940;
-    /** Share of the shorter viewport edge the open wheel should occupy. */
-    private static readonly VIEWPORT_SHARE = 0.88;
-    /** Ceiling so it doesn't become absurd on a large desktop monitor. */
-    private static readonly MAX_RENDERED_PX = 760;
-
-    private recomputeFill = (): void => {
-        const view = this.document.defaultView;
-        if (!view) return;
-        const uiScale =
-            parseFloat(
-                getComputedStyle(this.document.documentElement).getPropertyValue('--ui-scale'),
-            ) || 1;
-        const shortEdge = Math.min(view.innerWidth, view.innerHeight);
-        const target = Math.min(
-            shortEdge * DungeonMoveWheelComponent.VIEWPORT_SHARE,
-            DungeonMoveWheelComponent.MAX_RENDERED_PX,
-        );
-        // The wrapper already renders us at DESIGN_SIZE * uiScale, so this is
-        // the residual factor needed to land on `target` on screen. Never
-        // below 1 — shrinking the wheel is never the right answer.
-        const rendered = DungeonMoveWheelComponent.DESIGN_SIZE * uiScale;
-        this.fill.set(rendered > 0 ? Math.max(1, target / rendered) : 1);
-    };
 
     constructor() {
         this.document.addEventListener('keydown', this.onKeyDown, true);
         this.document.addEventListener('keyup', this.onKeyUp, true);
-        this.document.defaultView?.addEventListener('resize', this.recomputeFill);
-        this.recomputeFill();
         this.registerPad();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(e => {
                 if (e.action === PAD.HOLD) {
-                    if (e.type === 'down') this.tryOpen();
-                    else this.close();
+                    if (e.type === 'down') {
+                        this.tryOpen();
+                    } else if (!this.touch()) {
+                        // Touch LATCHES: the L/R pill is a tap, not a hold, so
+                        // closing on release would shut the wheel before a
+                        // finger could reach a move. It closes on a spoke tap
+                        // or a backdrop tap instead (onSpoke / onBackdrop).
+                        this.close();
+                    }
                     return;
                 }
                 if (e.type !== 'down' || !this.open()) return;
@@ -304,7 +329,6 @@ export class DungeonMoveWheelComponent {
         this.destroyRef.onDestroy(() => {
             this.document.removeEventListener('keydown', this.onKeyDown, true);
             this.document.removeEventListener('keyup', this.onKeyUp, true);
-            this.document.defaultView?.removeEventListener('resize', this.recomputeFill);
             for (const action of Object.values(PAD)) this.gamepad.unregisterAction(action);
             this.close();
         });
@@ -358,7 +382,6 @@ export class DungeonMoveWheelComponent {
         if (this.store.groundMenuOpen() || this.dialogService.hasOpenDialogs()) return;
         if (this.moveSlots().length === 0) return;
         this.casted.set(false);
-        this.recomputeFill();
         this.open.set(true);
         this.store.setMoveWheelOpen(true);
         this.playSound('menuSelect');

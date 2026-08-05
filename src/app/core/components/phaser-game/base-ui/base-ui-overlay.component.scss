@@ -15,12 +15,16 @@
 .overlay-wrapper {
     position: absolute;
     top: 0;
-    /* Center the 16:9 design box when the container is wider (touch devices
-       run a device-matched game aspect — the HUD stays a centered safe zone
-       over the wider canvas). On 16:9 containers this computes to 0. */
-    left: max(0px, calc((100% - 1920px * var(--ui-scale, 1)) / 2));
-    width: 1920px;
-    height: 1080px;
+    /* The design box is sized to the container (--ui-box-w/h from
+       base-ui-overlay.component.ts), so it covers it exactly at --ui-scale
+       and needs no centering offset. On any 16:9 container this is precisely
+       1920x1080 — the historical values. Elsewhere (a device-matched touch
+       canvas, or a portrait phone where the scale is floored for legibility)
+       the box takes the container's shape instead, which is what makes
+       `right: 16px` land on the real right edge rather than off-screen. */
+    left: 0;
+    width: var(--ui-box-w, 1920px);
+    height: var(--ui-box-h, 1080px);
     transform-origin: top left;
     transform: scale(var(--ui-scale, 1));
     /* Design-space font multiplier: children author px values as if on a
