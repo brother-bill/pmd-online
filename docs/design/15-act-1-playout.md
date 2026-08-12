@@ -88,7 +88,7 @@ Beat-by-beat:
    `anthony` ("Hey. Is your name Anthony?"), options `yes` / `no`
    (choice id `awakening-anthony`).
    - **No** → `reply.no.1` ("Best of luck.").
-   - **Yes** → `reply.yes.1` ("AKHTOOP.") — the spit lands, the hero gets
+   - **Yes** → `reply.yes.1` ("AKHTOOP!") — the spit lands, the hero gets
      the `exclaim('!')` — then `reply.yes.2` ("Best of luck.").
 5. **The walk-off.** Either answer ends the same way: the Partner walks
    toward the gate and fades out mid-walk — off into the distance.
