@@ -60,7 +60,7 @@ function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefi
  * (black screen, a child's voice cut off mid-wish), then the Partner walks
  * up to the collapsed hero IN SILENCE and asks exactly one question:
  * "Hey. Is your name Anthony?" No → "Best of luck." and they walk off into
- * the distance. Yes → they spit at the hero's feet (AKHTOOP.), "Best of
+ * the distance. Yes → they spit at the hero's feet (AKHTOOP!), "Best of
  * luck.", and walk off anyway. Either way the town warms to morning around
  * a hero who has learned nothing. The scene stages the CAST (doc 13 §13) —
  * the live party/leader is never touched (the Partner is still in the
