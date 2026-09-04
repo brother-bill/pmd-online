@@ -125,24 +125,25 @@
 // before it snaps to center. A short fade+scale-in keeps those frames
 // invisible and reads as a deliberate transition.
 cdk-dialog-container {
+    // 140ms is deliberately literal, not a motion token: this duration is not
+    // decoration, it is how long the misplaced frames have to be covered for.
+    // Collapsing it to 1ms would put the flash back for exactly the users who
+    // asked for less motion. The movement lives in the keyframe's scale
+    // offset, which --ui-motion-shift does remove.
     animation: pmd-dialog-in 140ms ease-out both;
 }
 
 @keyframes pmd-dialog-in {
     from {
         opacity: 0;
-        transform: scale(0.96);
+        // Offset, not final state: at --ui-motion-shift 0 this is scale(1) and
+        // the entry becomes a pure fade — still covering the frames, with no
+        // movement. A fade is not what 2.3.1 and vestibular guidance target.
+        transform: scale(calc(1 - 0.04 * var(--ui-motion-shift, 1)));
     }
     to {
         opacity: 1;
         transform: scale(1);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    cdk-dialog-container {
-        // Still hide the misplaced first frames, skip the motion
-        animation: pmd-dialog-in 140ms step-end both;
     }
 }
 
