@@ -405,7 +405,10 @@ interface PokemonDisplay {
                 min-height: 280px;
                 display: flex;
                 resize: both; /* shows the bottom-right grip */
-                overflow: auto; /* required for resize to appear */
+                /* resize needs overflow ≠ visible, but the root must never
+                   be a second scroller on top of the inner lists — the flex
+                   children manage their own overflow */
+                overflow: hidden;
                 flex-direction: column;
                 container-type: inline-size;
             }
@@ -513,11 +516,13 @@ interface PokemonDisplay {
                 height: 100%;
             }
 
+            /* The items list below owns the scroll; this column must not be
+               a scroller itself or the two stack into double scrollbars. */
             .pokemon-list {
                 display: flex;
                 flex-direction: column;
                 height: 100%;
-                overflow: auto;
+                overflow: hidden;
             }
 
             .pokemon-list h3 {
@@ -528,6 +533,9 @@ interface PokemonDisplay {
 
             .pokemon-items {
                 flex: 1;
+                /* Without this, min-height:auto keeps the list at content
+                   height and the scrollbar lands on .pokemon-list instead */
+                min-height: 0;
                 overflow-y: auto;
                 background: #1e1829;
                 border-radius: 6px;

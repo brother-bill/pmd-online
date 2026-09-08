@@ -43,7 +43,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Bulletin board">
+        <app-pmd-dialog-frame role="dialog" aria-label="Bulletin board" scroll="child">
             <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (t of tabs; track t.key) {
@@ -255,9 +255,13 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             }
 
             /* Constant frame across tabs (short lists leave empty space
-               instead of shrinking the dialog); long lists scroll inside */
+               instead of shrinking the dialog); long lists scroll inside.
+               The panel is the scroll owner (scroll="child" on the frame);
+               min-height 0 lets it shrink — still scrolling — when the
+               frame is viewport-clamped, instead of overflowing the body. */
             .tab-panel {
                 height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: 0;
                 overflow-y: auto;
             }
 
