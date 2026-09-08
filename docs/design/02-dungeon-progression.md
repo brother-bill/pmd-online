@@ -1,5 +1,19 @@
 # 02 — Dungeon Progression: The 104-Dungeon Main Quest
 
+> **Superseded in part, 2026-09-08 — see [doc 21](21-progression-web.md).**
+> The **linear unlock chain** ("Shape of the main quest", below) and the
+> **index-derived curves** in §3 (`dungeonLevel`, `floorsForDungeon`,
+> `rankBand` as an act proxy) are replaced by a story-gated web: dungeons open
+> on `Gate` predicates, difficulty comes from an authored `tier`, and floor
+> counts are authored per dungeon rather than growing with `index`.
+> `DungeonDef.index` survives as a stable Dex-order ordinal and still feeds
+> rescue difficulty, `board-gen`, and the pit.
+>
+> **Still authoritative here:** the full boss↔tileset mapping (§4), the
+> spawn-table generation rules (§5 — note the generated table is keyed by
+> `id`, not `index`), terrain traversal (§5.5), the bonus pool (§6), and the
+> validation scripts (§7). The 104-boss roster is unchanged.
+
 ## Shape of the main quest
 
 - **Linear unlock chain.** One dungeon (Tiny Woods) is unlocked at the start.

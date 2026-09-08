@@ -1,5 +1,21 @@
 # 13 — Story & Narrative: *The Answered Wish*
 
+> **Superseded in part, 2026-09-08 — see [doc 20](20-story-overhaul.md).**
+> **§6's act↔rank-band beat maps** and **§10's hub-event list** are replaced.
+> Acts stop being `index` bands (that mapping is the structural cause of the
+> "no depth" note); the beats themselves survive and are re-hung on threads
+> and regions by [doc 21](21-progression-web.md). §10's one-shot hub events
+> survive as scenes but the *system* around them is replaced by a continuous
+> ambient layer.
+>
+> **Still authoritative here:** the Silence premise (§1), the two leads (§2),
+> Pecharunt (§3), the arc/thread layering and loss-device budget (§4), the
+> S/H/E/Q/A cadence (§5), the board as narrator (§7), choices/ripples/vows
+> (§8 — doc 20 §7 *extends* it), the ending (§9), cutscene grammar and the six
+> Keeper moods (§11), the Bidoof register (§12 — doc 20 §3 appends rules 8–11
+> rather than replacing any of the seven), cast anchoring (§13), and the
+> localisation rules (§14). Act 1 ([doc 15](15-act-1-playout.md)) is untouched.
+
 _Status: second pass, 2026-07-11. Pass 1 locked the emotional architecture.
 This pass locks **pacing** (no more 60-dungeon droughts between reveals),
 **modularity** (the main story is a culmination of arcs, not a monolith),
