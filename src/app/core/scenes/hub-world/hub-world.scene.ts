@@ -38,6 +38,7 @@ import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
@@ -1225,10 +1226,13 @@ export class HubWorldScene extends BaseScene {
 
             if (station.npcId) {
                 try {
+                    // Counter NPCs only idle — skip the ~30 combat/cutscene
+                    // atlases a full variant load would fetch per species.
                     const manager = await this.pokemonLoader.loadPokemon(
                         this,
                         station.npcId,
                         station.npcName ?? station.label,
+                        { animations: HUB_NPC_ANIMATIONS },
                     );
                     if (manager) {
                         // The manager is cached per species, so a variant switch is
