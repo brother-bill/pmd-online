@@ -1,4 +1,11 @@
 {
+    "dungeon_select": {
+        "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
+        "in_range": "適正レベル",
+        "under_leveled": "レベル不足",
+        "readiness_ready": "パーティの平均レベル{{avg}}はこのダンジョンに適しています",
+        "readiness_under": "警告：パーティの平均レベル{{avg}}は敵のレベル{{min}}を大きく下回っています"
+    },
     "story": {
         "common": {
             "castswap": {
