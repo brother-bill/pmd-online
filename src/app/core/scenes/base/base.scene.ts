@@ -15,8 +15,11 @@ export class BaseScene extends Scene {
     protected readonly injectableService = inject(InjectableService);
     protected readonly logger = inject(LoggerService);
 
-    /** EventBus events this scene subscribed to via onBus (auto-cleaned). */
-    private readonly busEvents = new Set<keyof EventMap>();
+    /** EventBus subscriptions this scene made via onBus (auto-cleaned). */
+    private busSubscriptions: {
+        event: keyof EventMap;
+        fn: (args: EventMap[keyof EventMap]) => void;
+    }[] = [];
 
     constructor(config: string | Phaser.Types.Scenes.SettingsConfig) {
         super(config);
@@ -70,8 +73,11 @@ export class BaseScene extends Scene {
         // Hand-maintained cleanup lists drift as listeners get added (the
         // dungeon once leaked an ENTITY_DAMAGED listener per visit —
         // stacking damage numbers). onBus subscriptions clean themselves.
-        for (const event of this.busEvents) EventBus.removeAllListeners(event);
-        this.busEvents.clear();
+        // Remove ONLY this scene's handlers: during a transition the incoming
+        // scene inits before this shutdown runs, so a global
+        // removeAllListeners(event) would strip its listeners too.
+        for (const { event, fn } of this.busSubscriptions) EventBus.off(event, fn);
+        this.busSubscriptions = [];
         this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.off(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
     }
@@ -95,7 +101,7 @@ export class BaseScene extends Scene {
     /** EventBus.on with automatic shutdown cleanup — ALWAYS use this
      *  instead of EventBus.on inside a scene. */
     protected onBus<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): void {
-        this.busEvents.add(event);
+        this.busSubscriptions.push({ event, fn: fn as (args: EventMap[keyof EventMap]) => void });
         EventBus.on(event, fn);
     }
 
