@@ -31,7 +31,7 @@ export type RescueRewardResult = RescueRewardOption | null;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Attach a thank-you reward">
+        <app-pmd-dialog-frame role="dialog" aria-label="Attach a thank-you reward" scroll="child">
             <h2 class="title" pmdDialogHeader>Attach a thank-you?</h2>
             <p class="hint" pmdDialogHeader>
                 Offer one item to whoever rescues you. It's set aside now — and returned to
@@ -88,10 +88,14 @@ export type RescueRewardResult = RescueRewardOption | null;
                 opacity: 0.7;
             }
 
+            /* The option list owns the scroll (scroll="child" on the frame);
+               it fills the body up to its cap and shrinks with it when the
+               frame is viewport-clamped. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
+                flex: 1;
                 min-height: 64px;
                 max-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 overflow-y: auto;

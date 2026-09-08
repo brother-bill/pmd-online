@@ -60,7 +60,12 @@ type Readiness = 'ready' | 'under';
         <!-- Both branches live inside @if/@else, so the confirm-actions row
              cannot reach the footer slot (projection only sees top-level
              nodes) — it stays in the body flow, as before. -->
-        <app-pmd-dialog-frame role="dialog" aria-label="Choose a dungeon">
+        <!-- List mode: .dungeon-list owns the scroll (title/pit/raid rows stay
+             pinned). Confirm mode has no child scroller, so the body owns it. -->
+        <app-pmd-dialog-frame
+            role="dialog"
+            aria-label="Choose a dungeon"
+            [scroll]="confirming() ? 'body' : 'child'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
             @if (pitUnlocked()) {
@@ -219,8 +224,8 @@ type Readiness = 'ready' | 'under';
                 padding: 0;
                 /* Title/banner live in the same @if branch (projection
                    can't lift them to the header slot), so the LIST owns
-                   the scroll and they stay pinned — the frame body is a
-                   flex column to allow exactly this */
+                   the scroll and they stay pinned — declared to the frame
+                   via scroll="child" in list mode */
                 flex: 1;
                 min-height: 0;
                 overflow-y: auto;

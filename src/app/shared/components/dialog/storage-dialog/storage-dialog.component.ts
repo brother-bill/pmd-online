@@ -21,7 +21,10 @@ import { describeItem } from '../../../config/item-registry';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Kangaskhan Storage">
+        <!-- The vault region owns the dialog's scroll (scroll="child"); the
+             bag stays a pinned compact strip with its own bounded scroll —
+             disjoint regions, never one scrollbar nested in another. -->
+        <app-pmd-dialog-frame role="dialog" aria-label="Kangaskhan Storage" scroll="child">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
 
             <h3 class="section">Your bag</h3>
@@ -46,6 +49,7 @@ import { describeItem } from '../../../config/item-registry';
             </ul>
 
             <h3 class="section">In storage <span class="usage">{{ used() }}/{{ cap() }}</span></h3>
+            <div class="vault-scroll">
             <ul class="rows vault">
                 @for (row of storage(); track row.itemId) {
                 <li class="row inline">
@@ -92,6 +96,7 @@ import { describeItem } from '../../../config/item-registry';
                 }
             </ul>
             }
+            </div>
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -121,10 +126,19 @@ import { describeItem } from '../../../config/item-registry';
                 padding: 0;
             }
 
-            /* Bag stays a compact strip (~4 rows) with its own scroll; the
-               vault flows in the frame's body scroll below it. */
+            /* Bag stays a compact strip (~4 rows) with its own scroll,
+               pinned above the vault scroller. */
             .rows.bag {
                 max-height: 128px;
+                min-height: 64px;
+                overflow-y: auto;
+            }
+
+            /* The dialog's scroll owner (scroll="child" on the frame):
+               vault + locked bin scroll together; bag strip, section
+               headers, notice and footer stay pinned. */
+            .vault-scroll {
+                flex: 1;
                 min-height: 64px;
                 overflow-y: auto;
             }
