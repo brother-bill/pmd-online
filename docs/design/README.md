@@ -39,6 +39,7 @@ account persistence, and same-dungeon multiplayer.
 | [13-story-and-narrative.md](13-story-and-narrative.md) | *The Answered Wish*: world premise, acts + beat maps, arcs, choices, voice, localization rules |
 | [14-story-production.md](14-story-production.md) | Story production: implemented-systems inventory, gaps/build order, dialog i18n pipeline, art + audio pipelines |
 | [15-act-1-playout.md](15-act-1-playout.md) | Act 1 scene-by-scene playout (triggers, staging, music, state) — doubles as the Sprint A implementation spec |
+| [18-raid-balance.md](18-raid-balance.md) | Weekly raid difficulty for mixed-level parties: measured level gap, three mechanisms (enemy level anchor, the Summit's Boon, depth-as-difficulty), recommendation + knobs |
 
 ## Current state (verified 2026-07-04)
 
