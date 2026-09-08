@@ -18,6 +18,7 @@ import { AudioSettingsService } from '../../services/audio-settings/audio-settin
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
+import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 
 @Component({
     selector: 'app-phaser-game',
@@ -152,6 +153,7 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
             this.assetService,
         );
         this.config.scene = new BootScene(preloader, this.assetService);
+        patchPhaserGamepadPlugin();
         this.game = new Phaser.Game({ ...this.config });
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
