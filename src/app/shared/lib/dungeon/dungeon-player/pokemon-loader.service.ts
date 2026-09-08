@@ -52,19 +52,29 @@ export class PokemonLoaderService {
      * currentVariant that every sprite of that species resolves animations
      * through, so a shiny and a normal of the same species must never share
      * one — switching the shared instance repaints them all.
+     *
+     * `opts.animations` (see shared/config/sprite-animation-sets.ts) narrows
+     * the load to that set and is part of the cache key: a manager that
+     * loaded only `Idle`/`Walk` must never be handed to a caller that needs
+     * the full set (widening an existing manager is a follow-up ticket).
+     * Shared atlases across the resulting managers are deduped by Phaser's
+     * loader on texture key, so the overlap isn't re-downloaded.
      */
     async loadPokemon(
         scene: Phaser.Scene,
         pokemonId: string,
         pokemonName: string,
-        opts?: { shiny?: boolean; mega?: string },
+        opts?: { shiny?: boolean; mega?: string; animations?: readonly string[] },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
-        const cacheKey = opts?.mega
+        const variantKey = opts?.mega
             ? `${paddedId}:mega:${opts.mega}`
             : opts?.shiny
               ? `${paddedId}:shiny`
               : paddedId;
+        const cacheKey = opts?.animations
+            ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`
+            : variantKey;
 
         // Check if already loaded
         const existing = this.loadedPokemon.get(cacheKey);
@@ -79,6 +89,7 @@ export class PokemonLoaderService {
             // Create manager
             const manager = new PokemonSpriteManager(scene, paddedId, {
                 resolveUrl: rel => this.assetService.getAssetUrl(rel),
+                animations: opts?.animations,
             });
 
             // Preload manifest

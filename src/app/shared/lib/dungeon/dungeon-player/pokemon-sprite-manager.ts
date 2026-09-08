@@ -50,14 +50,20 @@ export class PokemonSpriteManager {
     private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
     private readonly resolveUrl: (rel: string) => string;
     private readonly baseRel: string;
+    private readonly defaultAnimations?: readonly string[];
 
-    constructor(scene: Scene, pokemonId: string, opts?: { resolveUrl?: (rel: string) => string }) {
+    constructor(
+        scene: Scene,
+        pokemonId: string,
+        opts?: { resolveUrl?: (rel: string) => string; animations?: readonly string[] },
+    ) {
         this.scene = scene;
         this.pokemonId = pokemonId.padStart(4, '0');
         this.baseRel = `sprites/${this.pokemonId}/`;
         this.baseUrl = this.baseRel;
         this.currentVariant = '0000';
         this.resolveUrl = opts?.resolveUrl ?? (rel => rel);
+        this.defaultAnimations = opts?.animations;
     }
 
     preloadManifest(): void {
@@ -120,7 +126,18 @@ export class PokemonSpriteManager {
         await this.loadVariant(this.currentVariant);
     }
 
-    async loadVariant(variantId: string): Promise<void> {
+    /**
+     * Load a variant's animation atlases. `opts.animations` (falling back
+     * to the constructor's set) narrows the load to those manifest names;
+     * animations outside the set simply never get textures, which
+     * `getAnimationNames()` and the drivers already treat as "absent".
+     * AnimData.xml always loads in full — `parseAnimationData` needs every
+     * entry to resolve `CopyOf` timing references.
+     */
+    async loadVariant(
+        variantId: string,
+        opts?: { animations?: readonly string[] },
+    ): Promise<void> {
         if (!this.manifest) return;
 
         const variant = this.manifest.variants[variantId];
@@ -139,8 +156,13 @@ export class PokemonSpriteManager {
         const animDataKey = this.getAnimDataKey(variantId);
         this.scene.load.xml(animDataKey, this.resolveUrl(`${rel}AnimData.xml`));
 
+        const animationSet = opts?.animations ?? this.defaultAnimations;
+        const entries = Object.entries(variant.animations).filter(
+            ([animName]) => !animationSet || animationSet.includes(animName),
+        );
+
         // Per animation
-        Object.entries(variant.animations).forEach(
+        entries.forEach(
             ([animName, animData]: [string, AnimationMetadata]) => {
                 if (animData.files.Anim) {
                     const k = this.getAnimKey(animName, variantId);
