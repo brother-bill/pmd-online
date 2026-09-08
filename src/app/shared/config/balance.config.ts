@@ -86,6 +86,13 @@ export const BALANCE = {
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
     /**
+     * Dungeon-select readiness marker: how far the party's average level may
+     * sit below a dungeon's opening enemy level before the list flags the
+     * run as under-levelled. Display-only — nothing gates on it; whether the
+     * raid wall itself should move is the separate balance ticket.
+     */
+    underLevelWarningMargin: 5,
+    /**
      * Absolute floor for a real enemy → player/ally hit — 1, so a weak /
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
      * The variance is restored by rounding (not flooring) the scalar in

@@ -1,0 +1,135 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
+
+/**
+ * Scroll-ownership contract (double-scrollbar guard): exactly one element
+ * per dialog owns vertical scrolling. jsdom has no layout engine, so this
+ * can't measure scrollHeight — instead it proves the enforcement chain
+ * that makes two nested scrollable elements impossible:
+ *
+ * 1. The frame really turns `scroll="child"` into a non-scrollable body
+ *    (the .scroll-child class plus the overflow-y: hidden override), so a
+ *    consumer's scroller can never stack on a body scrollbar — including
+ *    the fractional-pixel case where the pane zoom rounds the body a
+ *    pixel past its content.
+ * 2. Every dialog under shared/components/dialog that declares its own
+ *    vertical scroller tells the frame so, and no dialog hides the body
+ *    scroll without owning it elsewhere. A new dialog that adds an
+ *    `overflow-y: auto` region without `scroll="child"` (the exact recipe
+ *    for double scrollbars) fails here.
+ */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom), so
+// reach process via globalThis — a bare `process` fails the bundle step.
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const DIALOG_DIR = join(
+    nodeProcess?.cwd() ?? '',
+    'src/app/shared/components/dialog',
+);
+
+/** All dialog component sources, recursively. */
+function dialogComponentFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
+        else if (entry.endsWith('.component.ts')) out.push(full);
+    }
+    return out;
+}
+
+/** A vertical scroller declaration: overflow-y: auto or the shorthand. */
+const VERTICAL_SCROLLER = /overflow(?:-y)?\s*:\s*auto/;
+/** The frame is told a child owns the scroll (static or bound form). */
+const DECLARES_CHILD_SCROLL = /(?:\sscroll="child"|\[scroll\]=)/;
+
+describe('dialog scroll ownership', () => {
+    describe('frame enforcement', () => {
+        @Component({
+            standalone: true,
+            imports: [PmdDialogFrameComponent],
+            template: `
+                <app-pmd-dialog-frame [scroll]="scroll">
+                    <div class="inner">content</div>
+                </app-pmd-dialog-frame>
+            `,
+        })
+        class HostComponent {
+            scroll: 'body' | 'child' = 'body';
+        }
+
+        function render(scroll: 'body' | 'child') {
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.scroll = scroll;
+            fixture.detectChanges();
+            const frame: HTMLElement =
+                fixture.nativeElement.querySelector('app-pmd-dialog-frame');
+            const body: HTMLElement = frame.querySelector('.frame-body')!;
+            return { frame, body };
+        }
+
+        beforeEach(async () => {
+            await TestBed.configureTestingModule({
+                imports: [HostComponent],
+            }).compileComponents();
+        });
+
+        it('body mode: the body is the scroller and carries no override class', () => {
+            const { frame } = render('body');
+            expect(frame.classList.contains('scroll-child')).toBe(false);
+        });
+
+        it('child mode: the frame marks the body non-scrollable', () => {
+            const { frame } = render('child');
+            expect(frame.classList.contains('scroll-child')).toBe(true);
+        });
+
+        it('the stylesheet backs the class: scroll-child forces overflow-y: hidden on the body', () => {
+            // jsdom applies component styles to the document but cannot
+            // compute layout, so assert the rule pair at the source: the
+            // base body scrolls, the scroll-child override pins it shut.
+            const frameSource = readFileSync(
+                join(DIALOG_DIR, 'pmd-dialog-frame/pmd-dialog-frame.component.ts'),
+                'utf8',
+            );
+            expect(frameSource).toMatch(
+                /\.frame-body\s*\{[^}]*overflow-y:\s*auto/,
+            );
+            expect(frameSource).toMatch(
+                /:host\(\.scroll-child\)\s+\.frame-body\s*\{[^}]*overflow-y:\s*hidden/,
+            );
+        });
+    });
+
+    describe('consumer audit', () => {
+        const files = dialogComponentFiles(DIALOG_DIR).filter(
+            f => !f.includes('pmd-dialog-frame'),
+        );
+
+        it('finds the dialog components (audit is not scanning an empty dir)', () => {
+            expect(files.length).toBeGreaterThan(10);
+        });
+
+        for (const file of files) {
+            const source = readFileSync(file, 'utf8');
+            const usesFrame = source.includes('<app-pmd-dialog-frame');
+            if (!usesFrame) continue;
+            const name = file.slice(DIALOG_DIR.length + 1);
+            const hasOwnScroller = VERTICAL_SCROLLER.test(source);
+            const declaresChild = DECLARES_CHILD_SCROLL.test(source);
+
+            if (hasOwnScroller) {
+                it(`${name}: declares its own scroller, so it must hand the frame scroll ownership (scroll="child")`, () => {
+                    expect(declaresChild).toBe(true);
+                });
+            } else {
+                it(`${name}: has no scroller of its own, so the body must stay the scroll owner (no scroll="child")`, () => {
+                    expect(declaresChild).toBe(false);
+                });
+            }
+        }
+    });
+});

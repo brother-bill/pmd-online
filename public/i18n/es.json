@@ -1,8 +1,37 @@
 {
+    "dungeon_select": {
+        "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
+        "in_range": "Nivel adecuado",
+        "under_leveled": "Nivel insuficiente",
+        "readiness_ready": "El nivel medio de tu equipo ({{avg}}) es adecuado para esta mazmorra",
+        "readiness_under": "Aviso: el nivel medio de tu equipo ({{avg}}) está muy por debajo de los enemigos de nivel {{min}}"
+    },
     "story": {
         "common": {
             "castswap": {
                 "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+            }
+        },
+        "hub": {
+            "raid": {
+                "stale": {
+                    "1": "That raid belonged to last week — the legendary has moved on.",
+                    "2": "This week {{boss}} holds the summit."
+                },
+                "none": {
+                    "1": "No raid is scheduled right now. Check back soon!"
+                }
+            },
+            "sos": {
+                "down": {
+                    "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
+                },
+                "raid": {
+                    "2": "The weekly raid will still be here once they are safe."
+                },
+                "run": {
+                    "2": "No new expeditions until they are safe — but the {{pit}} is always open."
+                }
             }
         },
         "act1": {

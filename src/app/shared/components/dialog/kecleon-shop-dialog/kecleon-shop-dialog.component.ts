@@ -35,7 +35,7 @@ export interface KecleonShopDialogData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="title">
+        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="title" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
             <div class="tabs" role="tablist" pmdDialogHeader>
@@ -166,14 +166,17 @@ export interface KecleonShopDialogData {
                 background: rgba(255, 255, 255, 0.25);
             }
 
-            /* The list is the scroll region (hub-menu .menu-scroll pattern):
-               header/footer stay visible, tab switches keep a stable body. */
+            /* The list is the scroll region (scroll="child" on the frame):
+               header/footer stay visible, tab switches keep a stable body.
+               Fixed height for stability, but min-height 0 so the list
+               shrinks (and keeps scrolling) instead of overflowing the
+               body when the frame is viewport-clamped. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                min-height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: 0;
                 overflow-y: auto;
             }
 

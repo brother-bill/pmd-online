@@ -30,12 +30,15 @@ import { PartySessionService } from '../../services/party/party-session.service'
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
-import { RAID_FLOORS, RAID_ID } from '../../../shared/config/raid-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
+import { runDisplayName } from '../../../shared/config/run-display-name';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
+import { resumeFrozenRaid } from './frozen-raid';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
@@ -421,6 +424,26 @@ export class HubWorldScene extends BaseScene {
     private stationNpcAt(key: string): StagePoint | null {
         const station = this.stations.find(s => s.key === key && s.npcId);
         return station ? { x: station.x, y: station.y } : null;
+    }
+
+    /**
+     * One story key to prose for cast-less hub messages ({{param}} syntax,
+     * doc 14 §3). A missing key renders AS the key, same as StoryScript.t —
+     * authors see the gap instead of a silent blank.
+     */
+    private storyText(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /**
+     * Display name for any id an SOS or parked-run message can hold — the
+     * pit and the weekly raid aren't registry entries, so the raw ids would
+     * otherwise leak into dialogue as 'the-pit' / 'weekly-raid'.
+     */
+    private runDisplayName(dungeonId: string): string {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        return runDisplayName(dungeonId, week.raid);
     }
 
     /** PMD story dialogue (portraits + emotions); resolves the choices made. */
@@ -1080,23 +1103,20 @@ export class HubWorldScene extends BaseScene {
      */
     private async launchFrozenRaid(state: PmdRunState): Promise<void> {
         const week = await this.raidSchedule.resolve();
-        if (!this.run.startRaidRun(week, state.runSeed)) return;
-        if (state.raidWeekKey && state.raidWeekKey !== week.weekKey) {
-            void this.db.clearRunState(RAID_ID);
+        const outcome = await resumeFrozenRaid(this.run, week, state, id =>
+            this.db.clearRunState(id),
+        );
+        if (outcome === 'stale-week') {
             await this.sayStory([
-                'That raid belonged to last week — the legendary has moved on.',
-                `This week ${week.raid.boss} holds the summit.`,
+                this.storyText('story.hub.raid.stale.1'),
+                this.storyText('story.hub.raid.stale.2', { boss: week.raid.boss }),
             ]);
             return;
         }
-        this.run.setResume({
-            floor: Math.min(state.floorNumber, RAID_FLOORS),
-            belly: state.belly,
-            inventory: state.inventory,
-            party: state.party,
-            turnCount: state.turnCount,
-            lootedTiles: state.lootedTiles,
-        });
+        if (outcome === 'unavailable') {
+            await this.sayStory([this.storyText('story.hub.raid.none.1')]);
+            return;
+        }
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 floor: state.floorNumber,
@@ -1206,10 +1226,13 @@ export class HubWorldScene extends BaseScene {
 
             if (station.npcId) {
                 try {
+                    // Counter NPCs only idle — skip the ~30 combat/cutscene
+                    // atlases a full variant load would fetch per species.
                     const manager = await this.pokemonLoader.loadPokemon(
                         this,
                         station.npcId,
                         station.npcName ?? station.label,
+                        { animations: HUB_NPC_ANIMATIONS },
                     );
                     if (manager) {
                         // The manager is cached per species, so a variant switch is
@@ -1625,12 +1648,7 @@ export class HubWorldScene extends BaseScene {
         missions?: Mission[];
         raidWeekKey?: string;
     }): Promise<void> {
-        const dungeonName =
-            payload.dungeonId === PIT_ID
-                ? PIT_NAME
-                : payload.dungeonId === RAID_ID
-                  ? `${(this.raidSchedule.current() ?? this.raidSchedule.localWeek()).raid.boss} Raid`
-                  : (getDungeonById(payload.dungeonId)?.displayName ?? payload.dungeonId);
+        const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
@@ -1743,10 +1761,11 @@ export class HubWorldScene extends BaseScene {
     private async launchRaid(): Promise<void> {
         const sos = await this.pendingSosState();
         if (sos) {
-            const downIn = getDungeonById(sos.dungeonId)?.displayName ?? sos.dungeonId;
             await this.sayStory([
-                `Your team is still down in ${downIn}, waiting for a rescue!`,
-                'The weekly raid will still be here once they are safe.',
+                this.storyText('story.hub.sos.down.1', {
+                    dungeon: this.runDisplayName(sos.dungeonId),
+                }),
+                this.storyText('story.hub.sos.raid.2'),
             ]);
             return;
         }
@@ -1759,7 +1778,7 @@ export class HubWorldScene extends BaseScene {
         // offline fallback (RaidScheduleService).
         const week = await this.raidSchedule.resolve();
         if (!this.run.startRaidRun(week)) {
-            await this.sayStory(['No raid is scheduled right now. Check back soon!']);
+            await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
         if (this.session.isActive()) {
@@ -1773,11 +1792,11 @@ export class HubWorldScene extends BaseScene {
     private async launchRun(def: DungeonDef): Promise<void> {
         const sos = await this.pendingSosState();
         if (sos) {
-            const downIn =
-                getDungeonById(sos.dungeonId)?.displayName ?? sos.dungeonId;
             await this.sayStory([
-                `Your team is still down in ${downIn}, waiting for a rescue!`,
-                'No new expeditions until they are safe — but the Pit of 104 Trials is always open.',
+                this.storyText('story.hub.sos.down.1', {
+                    dungeon: this.runDisplayName(sos.dungeonId),
+                }),
+                this.storyText('story.hub.sos.run.2', { pit: PIT_NAME }),
             ]);
             return;
         }

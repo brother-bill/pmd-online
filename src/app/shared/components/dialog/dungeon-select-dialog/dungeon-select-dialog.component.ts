@@ -1,14 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import {
     DUNGEON_REGISTRY,
+    bossLevel,
     dungeonLevel,
+    enemyLevelForFloor,
     rankBand,
 } from '../../../config/dungeon-registry';
+import { BALANCE } from '../../../config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
-import { RAID_FLOORS, RAID_ID } from '../../../config/raid-config';
+import {
+    RAID_FLOORS,
+    RAID_ID,
+    raidBossLevel,
+    raidEnemyLevel,
+} from '../../../config/raid-config';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -24,7 +33,16 @@ interface DungeonRow {
     band: string;
     /** Accepted missions targeting this dungeon (doc 08 §1 markers). */
     missionCount: number;
+    /** Enemy level on the first regular floor (the ramp's entry point). */
+    levelMin: number;
+    /** Enemy level on the last regular floor. */
+    levelMax: number;
+    /** The boss's level, above the whole floor ramp. */
+    bossLv: number;
 }
+
+/** Party-vs-dungeon readiness (null = no party to compare yet). */
+type Readiness = 'ready' | 'under';
 
 /**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
@@ -42,7 +60,12 @@ interface DungeonRow {
         <!-- Both branches live inside @if/@else, so the confirm-actions row
              cannot reach the footer slot (projection only sees top-level
              nodes) — it stays in the body flow, as before. -->
-        <app-pmd-dialog-frame role="dialog" aria-label="Choose a dungeon">
+        <!-- List mode: .dungeon-list owns the scroll (title/pit/raid rows stay
+             pinned). Confirm mode has no child scroller, so the body owns it. -->
+        <app-pmd-dialog-frame
+            role="dialog"
+            aria-label="Choose a dungeon"
+            [scroll]="confirming() ? 'body' : 'child'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
             @if (pitUnlocked()) {
@@ -66,9 +89,21 @@ interface DungeonRow {
                         @if (raidClaimed()) { · already claimed this week } @else { · unclaimed }
                     </small>
                 </span>
-                <span class="meta"
-                    ><span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span></span
-                >
+                <span class="meta">
+                    <span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span>
+                    <span class="level">{{
+                        levelRangeLabel(raidLevels.min, raidLevels.max, raidLevels.boss)
+                    }}</span>
+                    @if (readiness(raidLevels.min); as r) {
+                    <span
+                        class="readiness"
+                        [class.under]="r === 'under'"
+                        [attr.aria-label]="readinessAria(r, raidLevels.min)">
+                        <span aria-hidden="true">{{ r === 'under' ? '⚠' : '✓' }}</span>
+                        {{ readinessLabel(r) }}
+                    </span>
+                    }
+                </span>
             </button>
             }
             <ul class="dungeon-list">
@@ -89,17 +124,30 @@ interface DungeonRow {
                         </span>
                         <span class="meta">
                             @if (row.unlocked) {
-                            @if (row.missionCount > 0) {
-                            <span
-                                class="missions"
-                                [title]="row.missionCount + ' accepted mission(s) here'">
-                                📋{{ row.missionCount }}
+                            <span class="meta-row">
+                                @if (row.missionCount > 0) {
+                                <span
+                                    class="missions"
+                                    [title]="row.missionCount + ' accepted mission(s) here'">
+                                    📋{{ row.missionCount }}
+                                </span>
+                                }
+                                <span class="band">{{ row.band }}</span>
+                                @if (row.cleared) {
+                                <span class="cleared" title="Cleared">★</span>
+                                }
                             </span>
-                            }
-                            <span class="band">{{ row.band }}</span>
-                            <span class="level">Lv ~{{ row.recommendedLevel }}</span>
-                            @if (row.cleared) {
-                            <span class="cleared" title="Cleared">★</span>
+                            <span class="level">{{
+                                levelRangeLabel(row.levelMin, row.levelMax, row.bossLv)
+                            }}</span>
+                            @if (readiness(row.levelMin); as r) {
+                            <span
+                                class="readiness"
+                                [class.under]="r === 'under'"
+                                [attr.aria-label]="readinessAria(r, row.levelMin)">
+                                <span aria-hidden="true">{{ r === 'under' ? '⚠' : '✓' }}</span>
+                                {{ readinessLabel(r) }}
+                            </span>
                             } } @else {
                             <span class="band">Locked</span>
                             }
@@ -176,8 +224,8 @@ interface DungeonRow {
                 padding: 0;
                 /* Title/banner live in the same @if branch (projection
                    can't lift them to the header slot), so the LIST owns
-                   the scroll and they stay pinned — the frame body is a
-                   flex column to allow exactly this */
+                   the scroll and they stay pinned — declared to the frame
+                   via scroll="child" in list mode */
                 flex: 1;
                 min-height: 0;
                 overflow-y: auto;
@@ -230,6 +278,13 @@ interface DungeonRow {
 
             .meta {
                 display: flex;
+                flex-direction: column;
+                gap: 2px;
+                align-items: flex-end;
+            }
+
+            .meta-row {
+                display: flex;
                 gap: 8px;
                 align-items: center;
             }
@@ -241,6 +296,21 @@ interface DungeonRow {
 
             .level {
                 color: #80d8ff;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
+
+            .readiness {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.75;
+                white-space: nowrap;
+            }
+
+            /* Colour is reinforcement only — the text + aria-label carry the
+               warning on their own (WCAG 2.2 AA, 1.4.1). */
+            .readiness.under {
+                color: #ffb74d;
+                opacity: 1;
             }
 
             .cleared {
@@ -317,6 +387,7 @@ export class DungeonSelectDialogComponent {
     private readonly save = inject(SaveService);
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly session = inject(PartySessionService);
+    private readonly trans = inject(TranslationService);
 
     /** dungeonId → accepted-mission count, loaded once on open. */
     private readonly missionCounts = signal<Record<string, number>>({});
@@ -350,19 +421,68 @@ export class DungeonSelectDialogComponent {
     });
 
     protected readonly rows = computed<DungeonRow[]>(() =>
-        DUNGEON_REGISTRY.map(def => ({
-            def,
-            unlocked: this.progress.isUnlocked(def.index),
-            cleared: this.progress.isCleared(def.id),
-            recommendedLevel: dungeonLevel(def.index),
-            band: rankBand(def.index),
-            missionCount: this.missionCounts()[def.id] ?? 0,
-        })),
+        DUNGEON_REGISTRY.map(def => {
+            const dl = dungeonLevel(def.index);
+            return {
+                def,
+                unlocked: this.progress.isUnlocked(def.index),
+                cleared: this.progress.isCleared(def.id),
+                recommendedLevel: dl,
+                band: rankBand(def.index),
+                missionCount: this.missionCounts()[def.id] ?? 0,
+                levelMin: enemyLevelForFloor(dl, 1, def.floors),
+                levelMax: enemyLevelForFloor(dl, def.floors, def.floors),
+                bossLv: bossLevel(dl),
+            };
+        }),
     );
 
     constructor() {
         void this.loadMissionCounts();
         void this.loadRaidClaim();
+        // The list needs the party up front for the readiness markers.
+        void this.save.getParty().then(party => this.party.set(party));
+    }
+
+    // ─── Level display + readiness (this ticket: tell the truth up front) ───
+
+    /** `Lv. min–max · Boss Lv. boss`, always derived from config functions. */
+    protected levelRangeLabel(min: number, max: number, boss: number): string {
+        return this.trans.instant('dungeon_select.level_range', { min, max, boss }) as string;
+    }
+
+    /**
+     * Local party's average level — the readiness yardstick. Online peers are
+     * deliberately ignored: the marker is about YOUR team's exposure, and the
+     * roster party is what you bring either way.
+     */
+    protected readonly partyAvgLevel = computed<number | null>(() => {
+        const party = this.party();
+        if (party.length === 0) return null;
+        return Math.round(party.reduce((sum, m) => sum + m.level, 0) / party.length);
+    });
+
+    /** Compare the party average against a dungeon's opening enemy level. */
+    protected readiness(openingLevel: number): Readiness | null {
+        const avg = this.partyAvgLevel();
+        if (avg === null) return null;
+        return avg < openingLevel - BALANCE.underLevelWarningMargin ? 'under' : 'ready';
+    }
+
+    protected readinessLabel(state: Readiness): string {
+        return this.trans.instant(
+            state === 'under' ? 'dungeon_select.under_leveled' : 'dungeon_select.in_range',
+        ) as string;
+    }
+
+    /** Full-sentence accessible name — the glyphs alone say nothing to a SR. */
+    protected readinessAria(state: Readiness, openingLevel: number): string {
+        return this.trans.instant(
+            state === 'under'
+                ? 'dungeon_select.readiness_under'
+                : 'dungeon_select.readiness_ready',
+            { avg: this.partyAvgLevel() ?? 0, min: openingLevel },
+        ) as string;
     }
 
     /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
@@ -386,6 +506,15 @@ export class DungeonSelectDialogComponent {
     // ─── Weekly raid (raid-config) ───
 
     protected readonly raidFloors = RAID_FLOORS;
+    /**
+     * The raid's level wall, straight from raid-config — never literals, so
+     * the label tracks whatever the separate balance ticket decides.
+     */
+    protected readonly raidLevels = {
+        min: raidEnemyLevel(1),
+        max: raidEnemyLevel(RAID_FLOORS),
+        boss: raidBossLevel(),
+    } as const;
     /** Raids open alongside the pit — both are post-first-clear content. */
     protected readonly raidUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
     /** Server-resolved when reachable; the local clock only as a fallback. */
@@ -426,7 +555,7 @@ export class DungeonSelectDialogComponent {
     }
 
     private async loadConfirmPanel(): Promise<void> {
-        this.party.set(await this.save.getParty());
+        // Party is already loaded on open (readiness markers need it).
         const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
         const total = bag.reduce((sum, e) => sum + e.qty, 0);
         this.bagSummary.set(`${bag.length}/${cap} slots used · ${total} items carried`);

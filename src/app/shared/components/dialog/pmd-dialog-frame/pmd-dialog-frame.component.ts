@@ -14,6 +14,18 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  *   fixed-height dialog scrolls its content while the frame stays put.
  * - `[pmdDialogFooter]` — pinned below the body (confirm rows, hints).
  *
+ * Scroll ownership is structural, not conventional: exactly one element
+ * per dialog owns vertical scrolling, declared via the `scroll` input.
+ * `scroll="body"` (default) — the frame body is the scroller and no body
+ * child may be one. `scroll="child"` — a consumer element inside the body
+ * (`flex: 1; min-height: 0; overflow-y: auto`) owns it and the frame
+ * forces the body to `overflow-y: hidden`, so a second (double) vertical
+ * scrollbar cannot appear no matter how the available space rounds —
+ * inside a zoomed pane the computed heights are fractional and used to
+ * round the body a pixel past its content, growing a phantom body bar
+ * next to the child's. `dialog-scroll-ownership.spec.ts` audits every
+ * consumer against this contract.
+ *
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
  * The frame owns look, never layout size.
@@ -22,6 +34,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     selector: 'app-pmd-dialog-frame',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.scroll-child]': "scroll() === 'child'",
+    },
     template: `
         @if (title()) {
             <h2 class="frame-title">{{ title() }}</h2>
@@ -109,9 +124,19 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
                    consumer's styles) when part of the body must stay
                    pinned — e.g. a title living inside an @if branch that
                    content projection can't lift into the header slot.
-                   When a child scrolls, the body fits and never does. */
+                   Such a consumer must declare scroll="child" (below). */
                 display: flex;
                 flex-direction: column;
+            }
+
+            /* scroll="child": a body child owns vertical scrolling, so the
+               body itself must never grow a scrollbar. hidden (not auto):
+               fractional heights from the pane zoom can round the body a
+               pixel past its content, and with auto that pixel is a second
+               scrollbar — with hidden it is clipped. Horizontal panning
+               stays with the body either way. */
+            :host(.scroll-child) .frame-body {
+                overflow-y: hidden;
             }
         `,
     ],
@@ -121,4 +146,11 @@ export class PmdDialogFrameComponent {
     readonly title = input<string>('');
     /** Muted line under the title. */
     readonly subtitle = input<string>('');
+    /**
+     * Who owns vertical scrolling — the single scroll owner per dialog.
+     * 'body' (default): the frame body scrolls; the consumer must not put
+     * a vertical scroller in the body. 'child': one consumer element in
+     * the body scrolls and the body is forced to overflow-y: hidden.
+     */
+    readonly scroll = input<'body' | 'child'>('body');
 }

@@ -50,6 +50,7 @@ account persistence, and same-dungeon multiplayer.
 | [15-act-1-playout.md](15-act-1-playout.md) | Act 1 scene-by-scene playout (triggers, staging, music, state) — doubles as the Sprint A implementation spec |
 | [16-eos-faq-integration.md](16-eos-faq-integration.md) | Mining the EoS FAQ corpus for mechanics fidelity |
 | [17-weather-overlays.md](17-weather-overlays.md) | Weather overlay rendering |
+| [18-raid-balance.md](18-raid-balance.md) | Weekly raid difficulty for mixed-level parties: measured level gap, three mechanisms (enemy level anchor, the Summit's Boon, depth-as-difficulty), recommendation + knobs |
 | [20-story-overhaul.md](20-story-overhaul.md) | **Story overhaul**: the depth diagnosis, what survives *The Answered Wish*, the extended Bidoof register, the twelve-NPC cast, the ambient bickering layer, multiplayer woven into the fiction, choice→consequence classes. Supersedes doc 13 §6 + §10 |
 | [21-progression-web.md](21-progression-web.md) | **Progression web**: why the linear chain fails, regions/threads/gates, untangling `index`, save migration, the unique-interaction catalogue (RPS, coin flip, daily visitor), **offline behaviour**, home-building attachment, build order. Supersedes doc 02's unlock chain + curves |
 
