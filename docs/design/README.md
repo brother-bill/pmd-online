@@ -1,6 +1,13 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-07-04. This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-08. This plan supersedes the old phase roadmap (Phases 1–8)._
+
+> **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
+> and [doc 21](21-progression-web.md) supersede the linear unlock chain in
+> [doc 02](02-dungeon-progression.md) and the act↔rank-band beat maps in
+> [doc 13](13-story-and-narrative.md). Act 1 ([doc 15](15-act-1-playout.md))
+> ships unchanged, and the 104-boss roster is untouched. The old documents
+> stay in place so the change is legible.
 
 PMD-Online is a multiplayer Pokémon Mystery Dungeon built to look and feel like the
 originals, while supporting **all generations of Pokémon** via mainline data
@@ -19,6 +26,8 @@ account persistence, and same-dungeon multiplayer.
 | Networking | **Trystero** (serverless WebRTC rooms) + **RxDB** (already installed) for local persistence & doc replication |
 | Persistence | **Client-authoritative** RxDB with checkpoint snapshot sync to **api-time**; server authoritative only for cross-player data (rescue board, daily missions, rescue jobs) |
 | Server | Reuse `apps/api-time` (NestJS + MikroORM + Postgres) with a new `pmd` module; shared `user` table, Google-OAuth JWT |
+| **Offline** | The game is **fully playable offline, including saving progress**. RxDB is the authority; sync is a backup. No progression gate may depend on a server answer. Same force as the client-authoritative rule — see [doc 21 §6](21-progression-web.md) |
+| **Unlocking** | A **story-gated web**, not a linear chain. `DungeonDef.index` stays as a stable Dex-order ordinal but is no longer the unlock order, the difficulty curve, or the floor curve — see [doc 21](21-progression-web.md) |
 
 ## Document index
 
@@ -39,7 +48,11 @@ account persistence, and same-dungeon multiplayer.
 | [13-story-and-narrative.md](13-story-and-narrative.md) | *The Answered Wish*: world premise, acts + beat maps, arcs, choices, voice, localization rules |
 | [14-story-production.md](14-story-production.md) | Story production: implemented-systems inventory, gaps/build order, dialog i18n pipeline, art + audio pipelines |
 | [15-act-1-playout.md](15-act-1-playout.md) | Act 1 scene-by-scene playout (triggers, staging, music, state) — doubles as the Sprint A implementation spec |
+| [16-eos-faq-integration.md](16-eos-faq-integration.md) | Mining the EoS FAQ corpus for mechanics fidelity |
+| [17-weather-overlays.md](17-weather-overlays.md) | Weather overlay rendering |
 | [18-raid-balance.md](18-raid-balance.md) | Weekly raid difficulty for mixed-level parties: measured level gap, three mechanisms (enemy level anchor, the Summit's Boon, depth-as-difficulty), recommendation + knobs |
+| [20-story-overhaul.md](20-story-overhaul.md) | **Story overhaul**: the depth diagnosis, what survives *The Answered Wish*, the extended Bidoof register, the twelve-NPC cast, the ambient bickering layer, multiplayer woven into the fiction, choice→consequence classes. Supersedes doc 13 §6 + §10 |
+| [21-progression-web.md](21-progression-web.md) | **Progression web**: why the linear chain fails, regions/threads/gates, untangling `index`, save migration, the unique-interaction catalogue (RPS, coin flip, daily visitor), **offline behaviour**, home-building attachment, build order. Supersedes doc 02's unlock chain + curves |
 
 ## Current state (verified 2026-07-04)
 
@@ -71,6 +84,22 @@ Ordered by dependency; each is shippable. Rough sizing in parentheses.
 - **M7 — Items expansion** (M): full item registry (orbs, seeds, TMs, held items, throwables) + animations + Kecleon shop stock tables. → doc 06
 - **M8 — Multiplayer** (L): Trystero rooms, shared-seed dungeons, per-room turn lock, then player-rescue jobs (needs M5). → docs 10, 05
 - **M9 — Test hardening** (ongoing, starts at M0): every milestone lands with its tests; M9 closes gaps (golden tests, e2e flows, MP sims). → doc 11
+
+### Story & progression rework (2026-09-08, doc 21 §7)
+
+Runs after the M0–M9 line above; each is shippable and single-ticket sized.
+
+- **M-A — Save-contract repair** (S): `story`/cast anchors/`bankMoney` into `PmdProfileSchema`, `SAVE_SCHEMA_VERSION` → 2. **Blocking** — the story record is silently stripped by sync today. → doc 21 §3.6
+- **M-B — Unlock decoupling** (M): `Gate` type, `unlock` field, `unlockedIds` + lazy backfill. Zero visible change. → doc 21 §3
+- **M-C — Difficulty decoupling** (M): `tier` + authored `floors`; refactor commit proves identical output before any retune. → doc 21 §3
+- **M-D — Regions & travel** (M) → doc 21 §2
+- **M-E — Revisit economy** (M): tokens, day-caps, revisit variants. → doc 21 §2.4
+- **M-F — Server day cycle** (S): `GET pmd/day` + `@Public()` fix; also repairs the live `/pmd/raid` 401. → doc 21 §4.2
+- **M-G — Daily visitor** (M) → doc 20 §8, doc 21 §4
+- **M-H — Minigames** (M): RPS + coin flip. → doc 21 §4
+- **M-I — Ambient chatter** (M) → doc 20 §5
+- **M-J — Threads on the web** (L, content) → doc 20, doc 21 §2.3
+- **M-K — Home building**: own doc (`22-home-building.md`), after M-A. → doc 21 §5
 
 Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven
 throughout. M0–M2 make the single-player loop *fun*; M3–M5 make it *persistent*;
