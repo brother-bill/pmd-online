@@ -3,9 +3,10 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 
 interface QuizAnswer {
     id: string;
@@ -155,6 +156,17 @@ export interface PmdRunState {
     updatedAt: string;
 }
 
+/**
+ * Town-side records (doc 19 §1), one singleton doc. Feature keys are all
+ * optional so a new town feature is a sibling key, not a reshape.
+ */
+export interface PmdTownRecords {
+    id: string;
+    /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
+    yard?: YardRecords;
+    updatedAt: string;
+}
+
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
@@ -164,6 +176,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -253,6 +266,9 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,

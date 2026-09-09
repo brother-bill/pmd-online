@@ -7,6 +7,11 @@ import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
 import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type {
+    TableEvent,
+    TableIntentEnvelope,
+    TableSnapshot,
+} from '../../../shared/lib/multiplayer/seq-table';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -119,6 +124,30 @@ interface RunStartPayload {
     raidWeekKey?: string;
 }
 
+/**
+ * Play Yard table channel payloads (doc 26 §2). Trystero action names are
+ * capped at 12 bytes, which is why every one of them is `tbl*`.
+ */
+interface TableHelloPayload {
+    [key: string]: string | number;
+    tableId: string;
+    gameId: string;
+    /** The sender's view of who hosts — lowest peer id wins on disagreement. */
+    hostId: string;
+    /** Last seq the sender has applied (a late joiner sends 0). */
+    seq: number;
+}
+
+interface TableByePayload {
+    [key: string]: string;
+    tableId: string;
+}
+
+interface TableSnapshotRequestPayload {
+    [key: string]: string;
+    tableId: string;
+}
+
 /** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
 interface StairsVotePayload {
     [key: string]: number;
@@ -198,6 +227,20 @@ export class PartySessionService {
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
 
+    // ─── Play Yard tables (doc 26 §2) ───
+    /** Table host: validate an incoming table intent. */
+    onTableIntent?: (envelope: TableIntentEnvelope, fromPeerId: string) => void;
+    /** Everyone applies ordered table events through the pure reducer. */
+    onTableEvent?: (event: TableEvent, fromPeerId: string) => void;
+    /** Someone sat down at (or is still sitting at) a table. */
+    onTableHello?: (payload: TableHelloPayload, fromPeerId: string) => void;
+    /** Someone left a table (explicit goodbye; a disconnect uses presence). */
+    onTableBye?: (payload: TableByePayload, fromPeerId: string) => void;
+    /** Host answers a snapshot request (seq gap / late join). */
+    onTableSnapshotRequest?: (tableId: string, fromPeerId: string) => void;
+    /** Requester applies the host's authoritative table snapshot. */
+    onTableSnapshot?: (snapshot: TableSnapshot) => void;
+
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
     private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
@@ -205,6 +248,12 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendTableIntentAction?: (payload: TableIntentEnvelope) => void;
+    private sendTableEventAction?: (payload: TableEvent) => void;
+    private sendTableHelloAction?: (payload: TableHelloPayload) => void;
+    private sendTableByeAction?: (payload: TableByePayload) => void;
+    private sendTableSnapReqAction?: (payload: TableSnapshotRequestPayload) => void;
+    private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -261,6 +310,34 @@ export class PartySessionService {
             this.onEmote?.(payload.move, context.peerId);
         };
 
+        // Play Yard tables (doc 26 §2): the SAME intent-up / ordered-events-down
+        // shape as the floor, on its own six channels so a table can never
+        // stall behind a combat round — and named `tbl*` because Trystero
+        // action ids are hard-capped at 12 bytes.
+        const tableIntents = this.room.makeAction('tblIntent');
+        const tableEvents = this.room.makeAction('tblEvent');
+        const tableHello = this.room.makeAction<TableHelloPayload>('tblHello');
+        const tableBye = this.room.makeAction<TableByePayload>('tblBye');
+        const tableSnapReq = this.room.makeAction<TableSnapshotRequestPayload>('tblSnapReq');
+        const tableSnap = this.room.makeAction('tblSnap');
+        this.sendTableIntentAction = payload => void tableIntents.send(payload as never);
+        this.sendTableEventAction = payload => void tableEvents.send(payload as never);
+        this.sendTableHelloAction = payload => void tableHello.send(payload);
+        this.sendTableByeAction = payload => void tableBye.send(payload);
+        this.sendTableSnapReqAction = payload => void tableSnapReq.send(payload);
+        this.sendTableSnapAction = (payload, to) =>
+            void tableSnap.send(payload as never, { target: to } as never);
+        tableIntents.onMessage = (payload, context) =>
+            this.onTableIntent?.(payload as unknown as TableIntentEnvelope, context.peerId);
+        tableEvents.onMessage = (payload, context) =>
+            this.onTableEvent?.(payload as unknown as TableEvent, context.peerId);
+        tableHello.onMessage = (payload, context) => this.onTableHello?.(payload, context.peerId);
+        tableBye.onMessage = (payload, context) => this.onTableBye?.(payload, context.peerId);
+        tableSnapReq.onMessage = (payload, context) =>
+            this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
+        tableSnap.onMessage = payload =>
+            this.onTableSnapshot?.(payload as unknown as TableSnapshot);
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -303,6 +380,12 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
+        this.sendTableIntentAction = undefined;
+        this.sendTableEventAction = undefined;
+        this.sendTableHelloAction = undefined;
+        this.sendTableByeAction = undefined;
+        this.sendTableSnapReqAction = undefined;
+        this.sendTableSnapAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -394,6 +477,40 @@ export class PartySessionService {
     /** Host → one requester: the authoritative floor state. */
     sendSnapshot(state: FloorSimState, toPeerId: string): void {
         this.sendSnapshotAction?.(state, toPeerId);
+    }
+
+    // ─── Play Yard tables (doc 26 §2) ───
+
+    /** Anyone → table host: submit an intent for `legal()` validation. */
+    sendTableIntent(envelope: TableIntentEnvelope): void {
+        this.sendTableIntentAction?.(envelope);
+    }
+
+    /** Table host → everyone: broadcast validated, ordered events. */
+    broadcastTableEvents(events: readonly TableEvent[]): void {
+        for (const event of events) {
+            this.sendTableEventAction?.(event);
+        }
+    }
+
+    /** Announce presence at a table (opener, joiner, and periodic re-assert). */
+    announceTable(tableId: string, gameId: string, hostId: string, seq: number): void {
+        this.sendTableHelloAction?.({ tableId, gameId, hostId, seq });
+    }
+
+    /** Explicit goodbye — beats waiting out the leave grace. */
+    leaveTable(tableId: string): void {
+        this.sendTableByeAction?.({ tableId });
+    }
+
+    /** Ask the table host for an authoritative snapshot (seq gap / late join). */
+    requestTableSnapshot(tableId: string): void {
+        this.sendTableSnapReqAction?.({ tableId });
+    }
+
+    /** Table host → one requester: the authoritative table state. */
+    sendTableSnapshot(snapshot: TableSnapshot, toPeerId: string): void {
+        this.sendTableSnapAction?.(snapshot, toPeerId);
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */

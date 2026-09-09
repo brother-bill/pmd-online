@@ -1,0 +1,476 @@
+import type { MinigameDef, MinigameOutcome } from '../minigames/minigame-def';
+import { hashSerializable, isLegalMove } from '../minigames/minigame-def';
+import { withSeededRng } from '../dungeon/rng';
+
+/**
+ * `SeqTable` — the shared-table protocol (design doc 26 §2).
+ *
+ * A deliberate SIBLING of `floor-host.ts` / `floor-state.ts`, not a
+ * generalisation of them. The dungeon floor protocol is guarded by
+ * `combat-replay.golden.spec.ts` and carries a decade of combat-authority
+ * decisions in its shape; a table is a much smaller problem (turn-based,
+ * one board, no simulation) and refactoring the floor to serve both would
+ * risk the golden for no gain. What it DOES copy, on purpose, is the
+ * proven shape:
+ *
+ * - Non-hosts send INTENTS; the host validates and broadcasts ordered,
+ *   seq-numbered EVENTS. Everyone — host included — applies events through
+ *   the same pure reducer, so identical logs give identical states.
+ * - The opener hosts. Migration is the same deterministic lowest-peerId
+ *   election (`electTableHost`), so a host leaving mid-game costs one event.
+ * - A `stateHash` fingerprint every `TABLE_HASH_INTERVAL` moves catches
+ *   divergence; a seq GAP triggers a snapshot request rather than a guess.
+ * - Everything here is plain JSON, free of Angular, Phaser and the clock.
+ *
+ * The one thing it does NOT know is the game. Every rules question is
+ * delegated to a `MinigameDef` handed in by the caller, and validation is
+ * exactly "is this move in `def.legal(state, seat)`" — see contract rule 5.
+ * That is why chess, Gummi Drop and Concentration need zero protocol code.
+ *
+ * Wall-clock lives OUTSIDE the state, same as the floor round timer: the
+ * host observes a departure, waits out `TABLE_LEAVE_GRACE_MS` on its own
+ * clock, and only then emits an event. State stays hashable.
+ */
+
+/** Humans hold a peerId; personas (doc 26 §4) hold their persona id. */
+export type TableSeatKind = 'peer' | 'npc';
+
+export interface TableSeat {
+    /** peerId for `peer` seats, persona id for `npc` seats. */
+    id: string;
+    kind: TableSeatKind;
+    /** Lobby readiness. NPC seats are always ready. */
+    ready: boolean;
+}
+
+export interface TableState<S = unknown> {
+    tableId: string;
+    gameId: string;
+    /** Last applied event seq — a gap means "ask the host for a snapshot". */
+    seq: number;
+    hostId: string;
+    /** Table seed, fixed at `started`; the game's only randomness source. */
+    seed: number;
+    /** Seats in JOIN ORDER (doc 26 §2) — index IS the game's seat number. */
+    seats: TableSeat[];
+    /** Watching peers. They receive events and never send intents that stick. */
+    spectators: string[];
+    phase: 'lobby' | 'playing' | 'over';
+    /** The `MinigameDef` state, null until `started`. */
+    game: S | null;
+    /** Moves applied this game (drives the hash cadence). */
+    moveCount: number;
+    /** Seat with a live draw offer, or null. */
+    drawOfferSeat: number | null;
+    outcome: MinigameOutcome | null;
+}
+
+// ─── intents (anyone → host) ───
+
+export type TableIntent<M = unknown> =
+    | { kind: 'sit' }
+    | { kind: 'stand' }
+    | { kind: 'spectate' }
+    | { kind: 'ready'; ready: boolean }
+    | { kind: 'addNpc'; personaId: string }
+    | { kind: 'removeNpc'; personaId: string }
+    | { kind: 'start'; seed: number }
+    | { kind: 'move'; move: M }
+    | { kind: 'resign' }
+    | { kind: 'offerDraw' }
+    | { kind: 'acceptDraw' }
+    | { kind: 'leave' };
+
+export interface TableIntentEnvelope<M = unknown> {
+    tableId: string;
+    from: string;
+    intent: TableIntent<M>;
+}
+
+// ─── events (host → everyone, ordered) ───
+
+export type TableEventBody<M = unknown> =
+    | { kind: 'seated'; id: string; seatKind: TableSeatKind }
+    | { kind: 'stood'; id: string }
+    | { kind: 'spectating'; id: string }
+    | { kind: 'readySet'; id: string; ready: boolean }
+    | { kind: 'started'; seed: number }
+    | { kind: 'moved'; seat: number; move: M }
+    | { kind: 'drawOffered'; seat: number }
+    | { kind: 'drawCleared' }
+    | { kind: 'ended'; outcome: MinigameOutcome }
+    | { kind: 'hostChanged'; hostId: string }
+    | { kind: 'stateHash'; hash: number };
+
+export interface TableEvent<M = unknown> {
+    tableId: string;
+    seq: number;
+    body: TableEventBody<M>;
+}
+
+/** Host → one requester: everything needed to resume mid-game. */
+export interface TableSnapshot<S = unknown> {
+    tableId: string;
+    state: TableState<S>;
+}
+
+/** Moves between desync fingerprints (doc 26 §2). */
+export const TABLE_HASH_INTERVAL = 8;
+
+/**
+ * How long a seat is held after its peer disappears. Board games are slow
+ * and a refresh costs a few seconds; dropping someone's queen because their
+ * wifi blinked is the failure mode worth paying latency to avoid.
+ */
+export const TABLE_LEAVE_GRACE_MS = 20_000;
+
+export function initialTableState<S>(
+    tableId: string,
+    gameId: string,
+    hostId: string,
+): TableState<S> {
+    return {
+        tableId,
+        gameId,
+        seq: 0,
+        hostId,
+        seed: 0,
+        seats: [],
+        spectators: [],
+        phase: 'lobby',
+        game: null,
+        moveCount: 0,
+        drawOfferSeat: null,
+        outcome: null,
+    };
+}
+
+/** Deterministic host election — lowest id present, same rule as the floor. */
+export function electTableHost(peerIds: readonly string[]): string {
+    return [...peerIds].sort()[0] ?? '';
+}
+
+export function seatIndexOf(state: TableState, id: string): number {
+    return state.seats.findIndex(seat => seat.id === id);
+}
+
+/** True when `event` skips ahead of our state — request a snapshot, don't guess. */
+export function hasTableGap(state: TableState, event: TableEvent): boolean {
+    if (event.body.kind === 'stateHash') return false;
+    return event.seq > state.seq + 1;
+}
+
+/**
+ * The pure reducer. Every peer runs this over the same ordered log.
+ *
+ * Out-of-order and already-applied events are dropped rather than merged:
+ * a table that quietly applied a stale `moved` would diverge silently, and
+ * the seq gap is exactly the signal the caller needs to ask for a snapshot.
+ */
+export function applyTableEvent<S, M>(
+    def: MinigameDef<S, M>,
+    state: TableState<S>,
+    event: TableEvent<M>,
+): TableState<S> {
+    if (event.tableId !== state.tableId) return state;
+    // stateHash is a fingerprint, not a state change (and carries no new seq)
+    if (event.body.kind === 'stateHash') return state;
+    if (event.seq !== state.seq + 1) return state;
+
+    const next: TableState<S> = { ...state, seq: event.seq };
+    const body = event.body;
+
+    switch (body.kind) {
+        case 'seated': {
+            if (next.phase !== 'lobby') return next;
+            if (seatIndexOf(next, body.id) >= 0) return next;
+            if (next.seats.length >= def.maxSeats) return next;
+            next.seats = [
+                ...next.seats,
+                { id: body.id, kind: body.seatKind, ready: body.seatKind === 'npc' },
+            ];
+            next.spectators = next.spectators.filter(id => id !== body.id);
+            return next;
+        }
+
+        case 'stood': {
+            if (next.phase !== 'lobby') return next;
+            next.seats = next.seats.filter(seat => seat.id !== body.id);
+            return next;
+        }
+
+        case 'spectating': {
+            if (next.spectators.includes(body.id)) return next;
+            next.seats = next.seats.filter(seat => seat.id !== body.id);
+            next.spectators = [...next.spectators, body.id];
+            return next;
+        }
+
+        case 'readySet': {
+            next.seats = next.seats.map(seat =>
+                seat.id === body.id ? { ...seat, ready: body.ready } : seat,
+            );
+            return next;
+        }
+
+        case 'started': {
+            next.phase = 'playing';
+            next.seed = body.seed;
+            // Seeded scope, not a global re-seed: the deal must be identical
+            // on every peer without disturbing a parked run's RNG stream.
+            next.game = withSeededRng(body.seed, () => def.init(body.seed, next.seats.length));
+            next.moveCount = 0;
+            next.drawOfferSeat = null;
+            next.outcome = null;
+            return next;
+        }
+
+        case 'moved': {
+            if (next.phase !== 'playing' || next.game === null) return next;
+            next.game = def.apply(next.game, body.seat, body.move);
+            next.moveCount = next.moveCount + 1;
+            // Any move retracts a pending offer — the position changed.
+            next.drawOfferSeat = null;
+            const outcome = def.terminal(next.game);
+            if (outcome) {
+                next.phase = 'over';
+                next.outcome = outcome;
+            }
+            return next;
+        }
+
+        case 'drawOffered':
+            next.drawOfferSeat = body.seat;
+            return next;
+
+        case 'drawCleared':
+            next.drawOfferSeat = null;
+            return next;
+
+        case 'ended':
+            next.phase = 'over';
+            next.outcome = body.outcome;
+            next.drawOfferSeat = null;
+            return next;
+
+        case 'hostChanged':
+            next.hostId = body.hostId;
+            return next;
+    }
+}
+
+/**
+ * Desync fingerprint over everything two peers must agree on. Deliberately
+ * excludes `hostId` (migration is local news) and the spectator list (a
+ * watcher joining is not a state divergence).
+ */
+export function tableStateHash(state: TableState): number {
+    return hashSerializable({
+        seq: state.seq,
+        seed: state.seed,
+        seats: state.seats.map(seat => [seat.id, seat.kind, seat.ready]),
+        phase: state.phase,
+        moveCount: state.moveCount,
+        drawOfferSeat: state.drawOfferSeat,
+        outcome: state.outcome,
+        game: state.game,
+    });
+}
+
+/**
+ * Host-side intent validation. Pure: the transport layer owns clocks,
+ * sending and the leave-grace timer, exactly as `FloorHost` does.
+ */
+export class TableHost<S, M> {
+    private nextSeq: number;
+
+    constructor(
+        private readonly def: MinigameDef<S, M>,
+        private readonly tableId: string,
+        startSeq = 0,
+    ) {
+        this.nextSeq = startSeq + 1;
+    }
+
+    /** Resume issuing after host migration. */
+    resumeFrom(seq: number): void {
+        this.nextSeq = seq + 1;
+    }
+
+    private emit(body: TableEventBody<M>): TableEvent<M> {
+        return { tableId: this.tableId, seq: this.nextSeq++, body };
+    }
+
+    /**
+     * Validate an intent against the authoritative state; returns the ordered
+     * events to broadcast, or [] when rejected. Rejection is silent by
+     * design — a table intent that loses arbitration has no optimistic local
+     * effect to roll back (unlike a dungeon step), so there is nothing to
+     * tell the sender.
+     */
+    validate(state: TableState<S>, from: string, intent: TableIntent<M>): TableEvent<M>[] {
+        switch (intent.kind) {
+            case 'sit': {
+                if (state.phase !== 'lobby') return [];
+                if (seatIndexOf(state, from) >= 0) return [];
+                if (state.seats.length >= this.def.maxSeats) return [];
+                return [this.emit({ kind: 'seated', id: from, seatKind: 'peer' })];
+            }
+
+            case 'stand': {
+                if (state.phase !== 'lobby') return [];
+                if (seatIndexOf(state, from) < 0) return [];
+                return [this.emit({ kind: 'stood', id: from })];
+            }
+
+            case 'spectate': {
+                if (!this.def.spectators) return [];
+                if (state.spectators.includes(from)) return [];
+                return [this.emit({ kind: 'spectating', id: from })];
+            }
+
+            case 'ready': {
+                if (state.phase !== 'lobby') return [];
+                const seat = state.seats[seatIndexOf(state, from)];
+                if (!seat || seat.kind !== 'peer') return [];
+                if (seat.ready === intent.ready) return [];
+                return [this.emit({ kind: 'readySet', id: from, ready: intent.ready })];
+            }
+
+            case 'addNpc': {
+                if (state.phase !== 'lobby') return [];
+                if (state.seats.length >= this.def.maxSeats) return [];
+                if (seatIndexOf(state, intent.personaId) >= 0) return [];
+                return [this.emit({ kind: 'seated', id: intent.personaId, seatKind: 'npc' })];
+            }
+
+            case 'removeNpc': {
+                if (state.phase !== 'lobby') return [];
+                const seat = state.seats[seatIndexOf(state, intent.personaId)];
+                if (!seat || seat.kind !== 'npc') return [];
+                return [this.emit({ kind: 'stood', id: intent.personaId })];
+            }
+
+            case 'start': {
+                if (!this.canStart(state)) return [];
+                return [this.emit({ kind: 'started', seed: intent.seed | 0 })];
+            }
+
+            case 'move': {
+                if (state.phase !== 'playing' || state.game === null) return [];
+                const seat = seatIndexOf(state, from);
+                if (seat < 0) return [];
+                // Contract rule 5: the def's own legal list is the only judge.
+                if (!isLegalMove(this.def, state.game, seat, intent.move)) return [];
+                const events = [this.emit({ kind: 'moved', seat, move: intent.move })];
+                const after = this.def.apply(state.game, seat, intent.move);
+                const moveCount = state.moveCount + 1;
+                if (!this.def.terminal(after) && moveCount % TABLE_HASH_INTERVAL === 0) {
+                    events.push(
+                        this.hashEvent(
+                            tableStateHash({
+                                ...state,
+                                seq: events[events.length - 1].seq,
+                                game: after,
+                                moveCount,
+                                drawOfferSeat: null,
+                            }),
+                        ),
+                    );
+                }
+                return events;
+            }
+
+            case 'resign': {
+                if (state.phase !== 'playing') return [];
+                const seat = seatIndexOf(state, from);
+                if (seat < 0) return [];
+                return [this.emit({ kind: 'ended', outcome: this.resignOutcome(state, seat) })];
+            }
+
+            case 'offerDraw': {
+                if (state.phase !== 'playing') return [];
+                const seat = seatIndexOf(state, from);
+                if (seat < 0 || state.drawOfferSeat === seat) return [];
+                return [this.emit({ kind: 'drawOffered', seat })];
+            }
+
+            case 'acceptDraw': {
+                if (state.phase !== 'playing' || state.drawOfferSeat === null) return [];
+                const seat = seatIndexOf(state, from);
+                if (seat < 0 || seat === state.drawOfferSeat) return [];
+                return [
+                    this.emit({
+                        kind: 'ended',
+                        outcome: { winner: null, reasonKey: 'story.yard.end.agreed-draw' },
+                    }),
+                ];
+            }
+
+            case 'leave':
+                return this.seatLeft(state, from);
+        }
+    }
+
+    /** Lobby is startable: seat count in range and every human seat ready. */
+    canStart(state: TableState<S>): boolean {
+        if (state.phase !== 'lobby') return false;
+        if (state.seats.length < this.def.minSeats) return false;
+        if (state.seats.length > this.def.maxSeats) return false;
+        return state.seats.every(seat => seat.kind === 'npc' || seat.ready);
+    }
+
+    /**
+     * The grace window expired (or the peer said goodbye). In the lobby they
+     * simply lose the seat; mid-game it resolves exactly like a resignation,
+     * because from every other screen it is one.
+     */
+    seatLeft(state: TableState<S>, id: string): TableEvent<M>[] {
+        const seat = seatIndexOf(state, id);
+        if (seat < 0) {
+            if (!state.spectators.includes(id)) return [];
+            // Spectators leaving is not table state anyone must agree on.
+            return [];
+        }
+        if (state.phase === 'lobby') return [this.emit({ kind: 'stood', id })];
+        if (state.phase !== 'playing') return [];
+        return [this.emit({ kind: 'ended', outcome: this.resignOutcome(state, seat) })];
+    }
+
+    announceHost(hostId: string): TableEvent<M> {
+        return this.emit({ kind: 'hostChanged', hostId });
+    }
+
+    /**
+     * Fingerprint event. Like `FloorHost.stateHashEvent` it does NOT consume
+     * a seq number — a seq-bearing hash reads as a lost event to the gap
+     * detector and starts an endless snapshot loop.
+     */
+    hashEvent(hash: number): TableEvent<M> {
+        return { tableId: this.tableId, seq: this.nextSeq - 1, body: { kind: 'stateHash', hash } };
+    }
+
+    /**
+     * Who wins when `seat` walks away. Two-seat games hand it to the other
+     * player. Larger tables (Concentration) end on the spot and award by the
+     * score the def already tracks — a three-way memory game with one player
+     * gone is not a game, and freezing the survivors in it is worse than
+     * calling it.
+     */
+    private resignOutcome(state: TableState<S>, seat: number): MinigameOutcome {
+        const others = state.seats.map((_, index) => index).filter(index => index !== seat);
+        if (others.length === 1) {
+            return { winner: others[0], reasonKey: 'story.yard.end.resigned' };
+        }
+        const scores = state.game ? this.def.score?.(state.game) : undefined;
+        const best = others.reduce(
+            (top, index) => ((scores?.[index] ?? 0) > (scores?.[top] ?? 0) ? index : top),
+            others[0] ?? 0,
+        );
+        return {
+            winner: others.length > 0 ? best : null,
+            reasonKey: 'story.yard.end.resigned',
+            scores,
+        };
+    }
+}

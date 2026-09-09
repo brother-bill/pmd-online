@@ -17,6 +17,7 @@ import { StorageDialogComponent } from '../../../shared/components/dialog/storag
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
@@ -67,6 +68,12 @@ import type {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
+import { TableProp } from './table-prop';
+import {
+    YARD_OPENING_BEAT,
+    YARD_OPENING_DEX_NOS,
+    playYardOpening,
+} from './yard-opening-cutscene';
 import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRunState } from '../../services/database/database.service';
 import { SaveService } from '../../services/save/save.service';
@@ -86,11 +93,19 @@ type StationKey =
     | 'party'
     | 'spring'
     | 'bank'
-    | 'guild';
+    | 'guild'
+    | 'yard'
+    | 'yard-chess'
+    | 'yard-gummi'
+    | 'yard-memory';
 
 interface HubStation {
     key: StationKey;
     label: string;
+    /** i18n key that overrides `label` when present (keyed town content). */
+    labelKey?: string;
+    /** Play Yard tables (doc 26 §2): draw a primitive table prop here. */
+    table?: boolean;
     x: number;
     y: number;
     /** Padded dex id of the NPC sprite manning the station (omit for signs). */
@@ -142,6 +157,15 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Play Yard (doc 26): Munchlax's board notice plus three tables.
+        // Coordinates are a FIRST PASS picked off the live map, same as the
+        // guild's — move them via the Tiled "Stations" object layer (points
+        // named 'yard', 'yard-chess', …) once the map gains them, which the
+        // anchorStationsFromMap pass below already honours.
+        { key: 'yard', label: 'Play Yard', labelKey: 'story.yard.station.notice', x: 540, y: 392, npcId: '0446', npcName: 'Munchlax' },
+        { key: 'yard-chess', label: 'Chess Table', labelKey: 'story.yard.station.chess', x: 508, y: 420, table: true, labelOffsetY: -6 },
+        { key: 'yard-gummi', label: 'Gummi Drop Table', labelKey: 'story.yard.station.gummi', x: 572, y: 420, table: true, labelOffsetY: -6 },
+        { key: 'yard-memory', label: 'Concentration Table', labelKey: 'story.yard.station.memory', x: 540, y: 446, table: true, labelOffsetY: -6 },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -1206,8 +1230,12 @@ export class HubWorldScene extends BaseScene {
 
     private async createStations(): Promise<void> {
         for (const station of this.stations) {
+            if (station.table) new TableProp(this, station.x, station.y);
             const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
-            const label = this.addHubText(station.x, labelY, station.label, 12, {
+            const stationLabel = station.labelKey
+                ? this.storyText(station.labelKey)
+                : station.label;
+            const label = this.addHubText(station.x, labelY, stationLabel, 12, {
                 color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
             })
                 .setOrigin(0.5, 1)
@@ -1231,7 +1259,7 @@ export class HubWorldScene extends BaseScene {
                     const manager = await this.pokemonLoader.loadPokemon(
                         this,
                         station.npcId,
-                        station.npcName ?? station.label,
+                        station.npcName ?? stationLabel,
                         { animations: HUB_NPC_ANIMATIONS },
                     );
                     if (manager) {
@@ -1343,7 +1371,60 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'yard':
+                await this.openPlayYard();
+                return;
+            case 'yard-chess':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
+                return;
+            case 'yard-gummi':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'gummi-drop' });
+                return;
+            case 'yard-memory':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'concentration' });
+                return;
         }
+    }
+
+    /**
+     * The Play Yard notice (doc 26 §6). Munchlax's opening plays once, then
+     * the notice board opens the table picker. Everything here works with
+     * the server down and with nobody else online — the personas are the
+     * authored offline face of the yard, not a consolation prize.
+     */
+    private async openPlayYard(): Promise<void> {
+        try {
+            if (!(await this.storyState.hasBeat(YARD_OPENING_BEAT))) {
+                const script =
+                    (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+                if (script) {
+                    await this.runStoryScene(script, YARD_OPENING_DEX_NOS, () =>
+                        playYardOpening({
+                            stage: this.sceneStage!,
+                            director: this.sceneDirector!,
+                            script,
+                            speciesName: s => this.storyState.speciesName(s),
+                            say: lines => this.sayStory(lines),
+                            tableAt: key => this.stationAt(key),
+                            playerSprite: this.player.sprite,
+                            playSfx: key => void this.battleSfx.play(key),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                    );
+                    await this.storyState.markBeat(YARD_OPENING_BEAT);
+                }
+            }
+        } catch (error) {
+            // A cutscene failure must never gate the feature behind it.
+            console.error('[Story] play yard opening failed', error);
+        }
+        this.openSimpleDialog(TableDialogComponent);
+    }
+
+    /** Live position of any station (Play Yard tables included). */
+    private stationAt(key: string): StagePoint | null {
+        const station = this.stations.find(s => s.key === key);
+        return station ? { x: station.x, y: station.y } : null;
     }
 
     /**

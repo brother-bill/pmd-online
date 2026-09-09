@@ -234,6 +234,45 @@ export const BALANCE = {
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
+
+    // ─── Play Yard (doc 26 §5.1) ───
+    /**
+     * Play tickets for winning a table. IDENTICAL against a persona and
+     * against a peer, on purpose (doc 19 §5.1): the moment a peer win pays
+     * better, the yard stops being a place you go to play with someone and
+     * becomes a place you go to farm someone.
+     */
+    yardTicketsPerWin: 3,
+    /** Tickets for a draw — enough that a hard-fought draw isn't a waste. */
+    yardTicketsPerDraw: 1,
+    /**
+     * Hard ceiling per day key. The prize wall is cosmetic (furniture,
+     * quick-chat phrases, titles), so the cap exists to keep the yard a
+     * pastime rather than a shift — and because there is no server to
+     * referee an uncapped client-authoritative currency (doc 09).
+     */
+    yardTicketCapPerDay: 12,
+    /**
+     * Pause before a persona plays its move. Not politeness — pacing: an
+     * NPC-only table would otherwise resolve the entire game inside one
+     * call stack and the board would jump straight to the result.
+     */
+    yardNpcMoveDelayMs: 700,
+    /** Plies Alakazam searches. 3 is "sees your threat, misses the trap". */
+    yardAlakazamDepth: 3,
+    /**
+     * Node ceiling for the depth-3 search. The AI runs SYNCHRONOUSLY on the
+     * UI thread (doc 26 §4) because a worker for a board game is a lot of
+     * machinery for one persona — so the cap is really a frame budget, and
+     * exceeding it returns the best move found so far rather than stalling.
+     */
+    yardAlakazamNodeCap: 8_000,
+    /**
+     * Munchlax's capture bias: how often he takes a capture that is on
+     * offer instead of moving at random. He is a terrible liar and a worse
+     * chess player; the bias is what makes him beatable but not harmless.
+     */
+    yardMunchlaxCaptureBias: 0.75,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

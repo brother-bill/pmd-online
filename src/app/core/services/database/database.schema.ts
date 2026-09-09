@@ -335,6 +335,40 @@ export const pmdRunStateSchema = {
     ],
 };
 
+/**
+ * Town-side records (doc 19 §1) — one singleton doc holding what the town
+ * remembers about you, per feature.
+ *
+ * Shipped here with only `yard` filled in, by the Play Yard ticket. Every
+ * feature key is an OPTIONAL object so the next town feature (the well, the
+ * lantern wall, the charter row) adds a sibling key with an identity
+ * migration and no reshaping — the same pattern `pmdStorage`/`pmdProfile`
+ * used for their optional fields.
+ *
+ * Client-authoritative like every other collection (doc 09): nothing a peer
+ * asserts is ever written here (MP-1), and the whole doc is a local write
+ * that sync backs up rather than sources.
+ */
+export const pmdTownRecordsSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
+        yard: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'updatedAt'],
+};
+
 export const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',

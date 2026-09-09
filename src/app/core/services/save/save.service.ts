@@ -6,7 +6,10 @@ import type {
     PmdMissionStatus,
     PmdProfile,
     PmdRosterEntry,
+    PmdTownRecords,
 } from '../database/database.service';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -21,6 +24,7 @@ import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
+const TOWN_RECORDS_ID = 'town';
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -721,6 +725,10 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
+        // pmdTownRecords is intentionally NOT wiped: the save blob carries no
+        // town records yet (see SyncService.buildSaveBlob), so clearing them
+        // on a cloud restore would delete Play Yard tickets that the restore
+        // has nothing to put back.
     }
 
     // ─── money ───
@@ -764,5 +772,42 @@ export class SaveService {
             bankMoney: banked - clean,
         });
         return true;
+    }
+
+    // ─── town records (doc 19 §1) ───
+
+    /** The town-records singleton, created empty on first read. */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
+        if (existing) return existing.toJSON() as PmdTownRecords;
+        const fresh: PmdTownRecords = {
+            id: TOWN_RECORDS_ID,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    /** Play Yard records, defaulted for saves that have never visited it. */
+    async getYardRecords(): Promise<YardRecords> {
+        return (await this.getTownRecords()).yard ?? emptyYardRecords();
+    }
+
+    /**
+     * Write the yard's records. MP-1: only ever called with values this
+     * client computed from its own finished table — nothing a peer asserted
+     * about a result reaches this method.
+     */
+    async setYardRecords(yard: YardRecords): Promise<YardRecords> {
+        const collections = await this.db.collections();
+        const current = await this.getTownRecords();
+        await collections.pmdTownRecords.upsert({
+            ...current,
+            id: TOWN_RECORDS_ID,
+            yard,
+            updatedAt: new Date().toISOString(),
+        });
+        return yard;
     }
 }
