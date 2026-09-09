@@ -242,7 +242,8 @@
                 "pond": {
                     "1": "A quiet dip in the ground holds last night's rain. It looks like it is waiting to be a pond.",
                     "label": "Rain Hollow"
-                }
+                },
+                "door": "Your Door"
             },
             "persian": {
                 "tier0": {
@@ -255,16 +256,20 @@
                     "7": "Interest is only the world remembering it lent you something. Walk west. Try not to get forgotten again."
                 },
                 "tier1": {
-                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once."
+                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once.",
+                    "buy": "Persian: “One cabin. Four walls, one door, and the bank's compliments. Do not lean on the door.”"
                 },
                 "tier2": {
-                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose."
+                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose.",
+                    "buy": "Persian: “A house. Rooms with names, dear. Try to give them nice ones.”"
                 },
                 "tier3": {
-                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is."
+                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is.",
+                    "buy": "Persian: “An extension. You have officially outgrown your own walls, which is the only kind of growing this bank respects.”"
                 },
                 "tier4": {
-                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back."
+                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back.",
+                    "buy": "Persian: “A yard. Fenced sky. There is nothing left on that road to sell you — congratulations, and do come in for tea.”"
                 }
             },
             "tier0": {
@@ -281,6 +286,179 @@
             },
             "tier4": {
                 "name": "Yard"
+            },
+            "layer": {
+                "floor": "Ground",
+                "rug": "Rug",
+                "object": "Floor",
+                "wall": "Wall",
+                "surface": "Tabletop"
+            },
+            "room": {
+                "main": "Main Room",
+                "ext": "Back Room",
+                "yard": "Yard"
+            },
+            "furniture": {
+                "chest": "Chest",
+                "sign": "Yard Sign",
+                "pot": "Clay Pot",
+                "tent": "Tent",
+                "fence": "Fence Post",
+                "campfire": "Campfire",
+                "bed": "Bed",
+                "table": "Table",
+                "chair_wood": "Wooden Chair",
+                "chair_soft": "Soft Chair",
+                "bookshelf": "Bookshelf",
+                "rug_round": "Round Rug",
+                "rug_long": "Long Rug",
+                "lamp": "Lamp",
+                "plant_leafy": "Leafy Plant",
+                "plant_tall": "Tall Plant",
+                "crate": "Crate",
+                "barrel": "Barrel",
+                "cushion": "Cushion",
+                "clock": "Wall Clock",
+                "painting_small": "Small Painting",
+                "painting_large": "Large Painting",
+                "window": "Window",
+                "banner": "Banner",
+                "stove": "Stove",
+                "bench": "Bench",
+                "mailbox": "Mailbox",
+                "well": "Well",
+                "vase": "Vase",
+                "teaset": "Tea Set",
+                "candle": "Candle",
+                "floor_tiles": "Floor Tiles",
+                "flowerbed": "Flower Bed",
+                "punching_bag": "Punching Bag",
+                "trophy_shelf": "Trophy Shelf",
+                "chess_table": "Chess Table",
+                "card_table": "Card Table",
+                "aquarium": "Aquarium",
+                "fish_mount": "Fish Mount",
+                "driftwood_table": "Driftwood Table",
+                "bell": "Bell",
+                "lantern_paper": "Paper Lantern",
+                "lantern_stone": "Stone Lantern",
+                "bidoof_plaque": "Bidoof Plaque"
+            },
+            "editor": {
+                "title": "Home Editor",
+                "opened": "Home editor open. Arrows move the cursor.",
+                "closed": "Home editor closed. Everything is saved.",
+                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin.",
+                "fits": "Fits here.",
+                "slots": "{{used}} of {{total}} spaces used",
+                "cursor-at": "Cursor at column {{x}}, row {{y}}",
+                "rooms": "Rooms",
+                "move": "Move the cursor",
+                "holding": "Holding {{item}}.",
+                "empty-hands": "Nothing in hand. Pick something from the palette.",
+                "pick-something": "Pick a piece from the palette to place it.",
+                "selected": "{{item}} in hand.",
+                "placed": "{{item}} placed.",
+                "picked-up": "{{item}} picked up and put away.",
+                "rotated": "{{item}} turned.",
+                "no-rotation": "{{item}} only faces one way.",
+                "nothing-held": "Nothing in hand.",
+                "nothing-here": "Nothing here to pick up.",
+                "none-left": "You have no {{item}} left to place.",
+                "nothing-to-undo": "Nothing left to undo.",
+                "undone": "Undone.",
+                "wallpaper-set": "Walls redone in {{item}}.",
+                "floor-set": "Floor redone in {{item}}.",
+                "swatch-locked": "You do not own the {{item}} swatch yet.",
+                "no-swatch-outdoors": "The sky does not take wallpaper.",
+                "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
+                "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
+                "art-pending-short": "ART",
+                "row-label": "{{item}}, {{layer}}, {{count}} owned",
+                "swatch-label": "{{item}}, {{section}}",
+                "tab": {
+                    "cursor": "Cursor",
+                    "palette": "Furniture",
+                    "swatches": "Swatches"
+                },
+                "section": {
+                    "wall": "Wallpaper",
+                    "floor": "Floor"
+                },
+                "action": {
+                    "rotate": "Rotate",
+                    "place": "Place",
+                    "pick-up": "Pick up",
+                    "undo": "Undo",
+                    "done": "Done",
+                    "decorate": "Decorate"
+                },
+                "hint": {
+                    "keyboard": "Arrows move · R turns · Enter places · Backspace undoes · Esc is done",
+                    "touch": "Tap a square to move the cursor, then use the buttons below."
+                },
+                "blocked": {
+                    "unknown-piece": "That is not something you can put down.",
+                    "out-of-bounds": "That does not fit inside the room.",
+                    "occupied": "Something is already there.",
+                    "wall-only-on-wall": "That is the wall — furniture goes on the floor.",
+                    "not-a-wall-cell": "That one hangs on the wall, at the back of the room.",
+                    "needs-surface": "That needs a table or a shelf to sit on.",
+                    "surface-full": "There is no room left on top of that.",
+                    "outdoors-only": "That one is not made for outdoors.",
+                    "indoors-only": "There is no wall out here to hang it on.",
+                    "bad-rotation": "That does not turn that way.",
+                    "slots-full": "The house is as full as this tier allows.",
+                    "blocks-door": "This would block the door."
+                }
+            },
+            "deed": {
+                "title": "West-road deeds",
+                "buy": "Buy",
+                "buy-label": "Buy the {{item}} deed for {{price}} Poké",
+                "locked": "Persian will talk about this one once you hold the deed below it.",
+                "refused": {
+                    "no-next-tier": "Persian: “There is nothing left on that road to sell you, dear.”",
+                    "gate-locked": "Persian: “One deed at a time. The bank is not a ladder you may skip rungs on.”",
+                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. A deed is bought with money that cannot be dropped in a cave.”"
+                }
+            },
+            "residents": {
+                "title": "Residents",
+                "count": "{{used}} of {{total}} living here",
+                "living-here": "Living here",
+                "could-move-in": "Could move in",
+                "move-in": "Move in",
+                "move-out": "Move out",
+                "move-in-label": "Ask {{item}} to move in",
+                "move-out-label": "Ask {{item}} to move out",
+                "moved-in": "{{item}} moved in.",
+                "moved-out": "{{item}} moved back to the team quarters.",
+                "nobody": "Nobody lives here yet. A house with nobody in it is a diorama.",
+                "no-candidates": "Everyone is either on the team or already home.",
+                "done": "Close",
+                "refused": {
+                    "in-party": "{{item}} is on the team — out on expedition, by definition.",
+                    "is-partner": "{{item}} will not hear of it. Some Pokémon come with you or not at all.",
+                    "house-full": "There is no room for {{item}}. A bigger deed would make one.",
+                    "already-resident": "{{item}} already lives here.",
+                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”"
+                }
+            },
+            "resident": {
+                "settled": {
+                    "1": "The lamp by the door is lit. That is all a house is, really.",
+                    "2": "It rained last night and none of it came in. Marvellous."
+                },
+                "restless": {
+                    "1": "Are we going out? We could go out. I have been practising standing near doors.",
+                    "2": "I moved the rug two inches. Nobody noticed. I noticed."
+                },
+                "fond": {
+                    "1": "You came back. Everyone always says they will.",
+                    "2": "I told the neighbours about you. At length. They were very patient."
+                }
             }
         }
     },

@@ -18,6 +18,8 @@ export enum ItemCategory {
     Held = 'held',
     Tm = 'tm',
     Throwable = 'throwable',
+    /** Home furniture, wallpapers and floors (doc 22 §5.1). */
+    Furniture = 'furniture',
 }
 
 export interface ItemConfig {
@@ -38,6 +40,7 @@ const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
     held: ItemCategory.Held,
     tm: ItemCategory.Tm,
     throwable: ItemCategory.Throwable,
+    furniture: ItemCategory.Furniture,
 };
 
 export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(

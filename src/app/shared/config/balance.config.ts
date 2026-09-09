@@ -245,6 +245,34 @@ export const BALANCE = {
     homeLoanTier2: 9000,
     homeLoanTier3: 20000,
     homeLoanTier4: 45000,
+
+    // ─── Home furniture and placement (doc 22 §9, T2b) ───
+    /**
+     * Placed-furniture cap per tier, indexed by tier. The campsite holds
+     * almost nothing; the cabin is where decorating starts.
+     */
+    homeSlotsByTier: [4, 20, 40, 60, 60],
+    /** Exterior (yard) slots per tier — `outdoors` furniture only. */
+    homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
+    /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
+    homeResidentsByTier: [0, 1, 3, 6, 8],
+    /** Interior rooms per tier: [w, h] each. The tent has no interior grid. */
+    homeRoomsByTier: [[], [[8, 6]], [[12, 8]], [[12, 8], [8, 6]], [[12, 8], [8, 6]]],
+    /** One wallpaper or floor swatch, any theme (doc 22 §5.3). */
+    wallpaperPrice: 300,
+    /** Swatches sell back for a fraction of their price (registry ratio). */
+    swatchSellPrice: 60,
+    /** Kecleon Wares daily rotation: 4 entries, +1 per 2 rank tiers, cap 10. */
+    wareStockSize: { min: 4, max: 10, perRankTiers: 2 },
+    /**
+     * Furniture price bands by piece size (doc 22 §9). Sell-back is the
+     * registry's usual ~1/4 ratio, applied in the furniture registry.
+     */
+    furniturePriceBand: {
+        small: { buy: 260, sell: 65 },
+        medium: { buy: 850, sell: 210 },
+        large: { buy: 2400, sell: 600 },
+    },
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

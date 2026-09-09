@@ -10,6 +10,7 @@ import { PersonalityQuizOverlayComponent } from '../../../../shared/components/o
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
+import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { TouchDeviceService } from '../../../services/touch-device/touch-device.service';
 
 /**
@@ -35,6 +36,7 @@ const MIN_HUD_SCALE = 0.42;
         DungeonHudOverlayComponent,
         HubMenuComponent,
         DebugMenuComponent,
+        HomeEditorComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
