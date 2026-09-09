@@ -233,6 +233,15 @@ export class HubMenuComponent {
     @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
         if (this.dialogService.hasOpenDialogs()) return;
+        // A focused text field (chat input) owns the keyboard — Tab must
+        // not steal focus into the menu mid-typing
+        const target = event.target as HTMLElement | null;
+        if (
+            target &&
+            (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable)
+        ) {
+            return;
+        }
         if (event.key === 'Tab') {
             event.preventDefault();
             this.toggleMenu();

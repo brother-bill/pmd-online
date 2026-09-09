@@ -44,6 +44,9 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { ChatService } from '../../services/chat/chat.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -124,6 +127,7 @@ export class HubWorldScene extends BaseScene {
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
+    private readonly chat = inject(ChatService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -145,6 +149,8 @@ export class HubWorldScene extends BaseScene {
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
+    /** Rotates Ampharos's standing/ambient lines between visits (doc 23 §7). */
+    private guildLineCursor = 0;
     private dialogBusy = false;
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
@@ -164,6 +170,8 @@ export class HubWorldScene extends BaseScene {
     >();
     private hubGhostsLoading = new Set<string>();
     private lastHubPresenceSync = 0;
+    /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
+    private chatBubbles?: ChatBubbleManager;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -293,11 +301,13 @@ export class HubWorldScene extends BaseScene {
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
 
-        // Any open dialog OR the Tab menu owns input: the walker stops
-        // (Phaser reads key STATE, so only a shared gate can stop it —
-        // doc 10 input worlds)
+        // Any open dialog OR the Tab menu OR a focused chat input owns
+        // input: the walker stops (Phaser reads key STATE, so only a shared
+        // gate can stop it — doc 10 input worlds)
         this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.chat.inputCaptured();
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
@@ -331,7 +341,12 @@ export class HubWorldScene extends BaseScene {
                 this.cutsceneActive ||
                 audioDialogOpen ||
                 this.dialogService.hasOpenDialogs() ||
-                this.hubMenu.open() // ESC is closing the Tab menu right now
+                this.hubMenu.open() || // ESC is closing the Tab menu right now
+                // ESC is closing the chat input/panel — inputCaptured keeps a
+                // short grace after blur so the SAME keypress can't fall
+                // through here and open audio settings (doc 23 §4)
+                this.chat.inputCaptured() ||
+                this.chat.panelOpen()
             ) {
                 return;
             }
@@ -353,6 +368,40 @@ export class HubWorldScene extends BaseScene {
                 this.keepLabelOnMap(this.interactPrompt);
             }
         });
+
+        // Chat bubbles (doc 23 §2): one per speaker, above where the ghost
+        // name label sits, glued on postupdate like the interact prompt.
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.chatBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                // Hub text rule (addHubText): size 8 → HUB_ZOOM × 8/16 integer
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 61,
+                reducedMotion,
+            }),
+        );
+        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+            if (key === 'self') {
+                const s = this.player?.sprite;
+                return s ? { x: s.x, y: s.y - 26 } : null;
+            }
+            const ghost = this.hubGhosts.get(key);
+            return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
+        };
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
+            // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
+            if (!bubbleAnchor(speakerId)) return;
+            this.chatBubbles.show(speakerId, text);
+            this.chatBubbles.updatePositions(bubbleAnchor);
+        });
+        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
         // Team management / Luminous Spring can change WHO the leader is or
         // what species they are — when any UI closes, re-check and swap the
@@ -1302,6 +1351,8 @@ export class HubWorldScene extends BaseScene {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
         if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
+        // Typing 'e'/space into the chat field must not open a station
+        if (this.chat.inputCaptured()) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -1365,7 +1416,22 @@ export class HubWorldScene extends BaseScene {
                 return;
             }
             if (await this.storyState.hasBeat('act1.guild-induction')) {
-                await this.sayStory([master('story.act1.guild.done.1')]);
+                // Chat badge beat (doc 23 §7): once, the Guildmaster hands
+                // the team its Quick Chat words; afterwards the standing
+                // line rotates with two chat-flavored ambient lines.
+                if (!(await this.storyState.hasBeat('square.chat-intro'))) {
+                    await this.sayStory([master('story.square.chat.badge')]);
+                    await this.storyState.markBeat('square.chat-intro');
+                    return;
+                }
+                const standingLines = [
+                    'story.act1.guild.done.1',
+                    'story.square.chat.ambient.1',
+                    'story.square.chat.ambient.2',
+                ] as const;
+                await this.sayStory([
+                    master(standingLines[this.guildLineCursor++ % standingLines.length]),
+                ]);
                 return;
             }
             await this.runStoryScene(script, [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
@@ -1597,6 +1663,9 @@ export class HubWorldScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        // Bubbles must never leak across scene visits (doc 23 §2)
+        this.chatBubbles?.destroyAll();
+        this.chatBubbles = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;
@@ -1613,7 +1682,9 @@ export class HubWorldScene extends BaseScene {
             this.selectOpen ||
             this.cutsceneActive ||
             this.dialogService.hasOpenDialogs() ||
-            this.hubMenu.open()
+            this.hubMenu.open() ||
+            // Enter in the chat input SENDS — it must never open the gate
+            this.chat.inputCaptured()
         ) {
             return;
         }

@@ -53,6 +53,30 @@ if (referenced.size === 0) {
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
 ];
+
+// Quick Chat (doc 23): keys are built as `story.quickchat.${group}.${id}`
+// and `story.chat.groups.${group}`, so string-scanning can't see them.
+// Derive the full family from the config file itself (one source of truth):
+// each `id: '...'` group block contributes its `p('...')` phrase rows.
+{
+    const config = readFileSync(
+        join(SRC, 'app', 'shared', 'config', 'quick-chat.config.ts'),
+        'utf-8',
+    );
+    const groupBlocks = config.split(/\bid:\s*'/).slice(1);
+    let sawPhrase = false;
+    for (const block of groupBlocks) {
+        const group = block.slice(0, block.indexOf("'"));
+        VARIANTS.push(`story.chat.groups.${group}`);
+        for (const match of block.matchAll(/\bp\('([a-z0-9-]+)'/g)) {
+            VARIANTS.push(`story.quickchat.${group}.${match[1]}`);
+            sawPhrase = true;
+        }
+    }
+    if (!sawPhrase) {
+        fail('quick-chat.config.ts yielded no phrases — the extractor regex is broken');
+    }
+}
 // Choice prompts → their `-opt` option-label subtrees (doc 14 §4):
 const CHOICE_OPTIONS: Record<string, string[]> = {
     'story.act1.awakening.anthony': ['yes', 'no'],
