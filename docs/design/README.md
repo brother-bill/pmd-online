@@ -1,6 +1,6 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-09-08. This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-09. This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
 > and [doc 21](21-progression-web.md) supersede the linear unlock chain in
@@ -53,6 +53,14 @@ account persistence, and same-dungeon multiplayer.
 | [18-raid-balance.md](18-raid-balance.md) | Weekly raid difficulty for mixed-level parties: measured level gap, three mechanisms (enemy level anchor, the Summit's Boon, depth-as-difficulty), recommendation + knobs |
 | [20-story-overhaul.md](20-story-overhaul.md) | **Story overhaul**: the depth diagnosis, what survives *The Answered Wish*, the extended Bidoof register, the twelve-NPC cast, the ambient bickering layer, multiplayer woven into the fiction, choice→consequence classes. Supersedes doc 13 §6 + §10 |
 | [21-progression-web.md](21-progression-web.md) | **Progression web**: why the linear chain fails, regions/threads/gates, untangling `index`, save migration, the unique-interaction catalogue (RPS, coin flip, daily visitor), **offline behaviour**, home-building attachment, build order. Supersedes doc 02's unlock chain + curves |
+| [19-town-features.md](19-town-features.md) | **The Square remembers** (umbrella): the `square` thread and the Town Charter (how players learn what to unlock), the feature registry + Gate ladder, party vs account social layers, authority buckets per feature, the free-text and cross-player-economy decisions, offline faces, shared client/server infrastructure, the T0–T6 build order |
+| [22-home-building.md](22-home-building.md) | Home building: the west road plot, house tiers via Persian's loans, `pmdHome`, furniture as items + placement editor, wallpapers from the 104 atlases, residents, live and async visiting, the furniture art pipeline |
+| [23-chat.md](23-chat.md) | Chat: Quick Chat (closed vocabulary) everywhere, opt-in party-scoped Team Talk, bubbles over sprites, the corner log on desktop and mobile, input capture, mute and filter |
+| [24-trading-and-market.md](24-trading-and-market.md) | Pelipper's Trade Post: a **server-authoritative Post Vault** (items, Pokémon, Poké the server mints and moves; the client-authoritative save can never enter it, only receive withdrawals), listings, parcels, the Kecleon Import stall, provenance ledger, the safeguard checklist, entities/routes/throttles |
+| [25-dojo-pvp.md](25-dojo-pvp.md) | Marowak Dojo: solo mazes vs the cast (the RPG path), a seeded symmetric arena with fair traps/terrain, sparring over the floor-sync spine with teams, level sync, results that never touch progression |
+| [26-minigames.md](26-minigames.md) | The Play Yard: the deterministic minigame contract, the P2P table protocol shared with the dojo lobby, chess / Gummi Drop / Concentration, NPC opponents, tables as home furniture |
+| [27-fishing.md](27-fishing.md) | Whiscash Pond: rods, the cast/bite/reel minigame with adjustable timing, generated Water-type pools with a freed-Keeper rule for legendaries, level-5 catches, shiny odds, the log and daily contest |
+| [28-guild-register.md](28-guild-register.md) | The Guild Register: verified (server-minted) vs unverified Pokémon and items — starters/partners/raid prizes/vault goods are server-authoritative records with a seal; only they trade or spar (Ed25519 attestation for P2P); the 1,000 roster cap and *Set free*; keyset pagination for every roster and server list |
 
 ## Current state (verified 2026-07-04)
 
@@ -101,6 +109,22 @@ Runs after the M0–M9 line above; each is shippable and single-ticket sized.
 - **M-J — Threads on the web** (L, content) → doc 20, doc 21 §2.3
 - **M-K — Home building**: own doc (`22-home-building.md`), after M-A. → doc 21 §5
 
+### The Square remembers (2026-09-09, doc 19 §9)
+
+Six town features on the `square` side thread, each one agent-sized ticket
+or two; order T0 → T1 → T3 → T2a → T2b → T4 → T5a → T5b → T2c → T6a → T6b.
+M-A gates T2c and T6; M-F gates the fishing contest and the RPS key (both fall
+back to the local day key identically).
+
+- **T0 — Charter & feature ledger** (M): `town-features.ts`, Gate evaluator, Team Log Charter page, forgotten-place hub props, `pmdTownRecords`. → doc 19
+- **T1 — Chat** (M) → doc 23
+- **T2a/b/c — The west road, placement & furniture, visiting** (M/L/M) → doc 22
+- **T3 — Fishing** (M) → doc 27
+- **T4 — Play Yard & tables** (L) → doc 26
+- **T5a/b — Dojo solo, sparring** (M/L) → doc 25
+- **T7a/b — Guild Register server, client** (M/M) → doc 28 — before T5b and T6
+- **T6a/b — Trade Post server, client** (L/L) → doc 24
+
 Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven
 throughout. M0–M2 make the single-player loop *fun*; M3–M5 make it *persistent*;
 M6–M7 make it *deep*; M8 makes it *multiplayer*.
@@ -109,4 +133,4 @@ M6–M7 make it *deep*; M8 makes it *multiplayer*.
 
 1. **Sprite coverage audit** — sprites cap at ID 1025; a build-time script must verify every boss in the registry has a sprite (fallback: swap that boss's dungeon into the bonus pool). See doc 02 §7.
 2. **Evolution** — where/how pokémon evolve (Luminous Spring equivalent in hub?) — design in M4, not scoped in detail here.
-3. **PvP / friend systems** — out of scope for this plan.
+3. **PvP / friend systems** — designed 2026-09-09 in docs 19 and 25 (sparring is party-scoped and unranked; friends are codes over the account layer).
