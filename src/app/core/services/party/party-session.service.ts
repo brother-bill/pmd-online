@@ -21,6 +21,18 @@ export interface PeerPresence {
     species: string;
     badge: string;
     location?: PresenceLocation;
+    /**
+     * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
+     * id, so a player at home reports their own `selfId` and a visitor
+     * reports whose home they walked into. Async and model visits use the
+     * `async:<userId>` / `model:<id>` forms so a rendered copy never
+     * collides with a live plot.
+     *
+     * Absent or '' means "not on a plot"; every plot-side filter treats it
+     * that way, which is what keeps older peers from ghosting into a house
+     * they were never in.
+     */
+    homeOwner?: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -74,6 +86,8 @@ interface PresencePayload {
     species: string;
     badge: string;
     location: PresenceLocation;
+    /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
+    homeOwner: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -150,6 +164,7 @@ export class PartySessionService {
         species: 'Unknown',
         badge: '⚪',
         location: 'hub',
+        homeOwner: '',
         floor: 0,
         hp: 0,
         maxHp: 0,
@@ -197,6 +212,12 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
+    /**
+     * An owner sent us their house to walk through (doc 22 §6.1). The
+     * payload is UNTRUSTED: it goes through `sanitizeHomeSnapshot` before
+     * anything draws it, and it never reaches a save (MP-1).
+     */
+    onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -205,6 +226,7 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendHomeSnapAction?: (payload: unknown, to: string) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -261,6 +283,14 @@ export class PartySessionService {
             this.onEmote?.(payload.move, context.peerId);
         };
 
+        // Home visiting (doc 22 §6.1): the owner sends their layout to the
+        // ONE peer who walked onto their plot. Targeted like `snap`, and for
+        // the same reason — a house is 12 KB and only the visitor wants it.
+        const homeSnap = this.room.makeAction('homeSnap');
+        this.sendHomeSnapAction = (payload, to) =>
+            void homeSnap.send(payload as never, { target: to } as never);
+        homeSnap.onMessage = (payload, context) => this.onHomeSnap?.(payload, context.peerId);
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -303,6 +333,7 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
+        this.sendHomeSnapAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -330,6 +361,7 @@ export class PartySessionService {
             Pick<
                 PresencePayload,
                 | 'location'
+                | 'homeOwner'
                 | 'floor'
                 | 'hp'
                 | 'maxHp'
@@ -374,6 +406,15 @@ export class PartySessionService {
         this.sendEmoteAction?.({ move: moveName });
     }
 
+    /**
+     * Owner → one visitor: the house they walked into (doc 22 §6.1).
+     * Targeted, so a party of eight does not carry seven copies of a home
+     * nobody is standing in.
+     */
+    sendHomeSnap(snapshot: unknown, toPeerId: string): void {
+        this.sendHomeSnapAction?.(snapshot, toPeerId);
+    }
+
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
     sendFloorIntent(envelope: IntentEnvelope): void {
         this.sendIntentAction?.(envelope);
@@ -415,6 +456,25 @@ export class PartySessionService {
     /** Peers currently in the hub world (hub ghost rendering); x/y are pixels. */
     peersInHub(): PeerPresence[] {
         return this.peers().filter(p => p.location === 'hub');
+    }
+
+    /**
+     * Peers standing on ONE plot (doc 22 §6.1 ghost rule): two teammates
+     * visiting two different homes do not see each other, because the plot
+     * they are on is part of their presence, not an assumption.
+     */
+    peersOnPlot(homeOwner: string): PeerPresence[] {
+        return this.peers().filter(
+            p => p.location === 'plot' && (p.homeOwner ?? '') === homeOwner,
+        );
+    }
+
+    /**
+     * Party members who have walked onto MY plot — the owner's cue to send
+     * a `homeSnap` (doc 22 §6.1).
+     */
+    visitorsOnMyPlot(): PeerPresence[] {
+        return this.peersOnPlot(selfId);
     }
 
     private broadcastPresence(): void {

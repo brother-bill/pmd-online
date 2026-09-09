@@ -38,6 +38,15 @@ export interface RoomLayout {
 /** The yard is a room whose pieces must all be `outdoors`. */
 export const EXTERIOR_ID = 'yard';
 
+/**
+ * The yard grid (doc 22 §3.2): a fixed exterior plot, slot-capped by tier.
+ *
+ * Lives here rather than beside the editor because the snapshot builder
+ * (doc 22 §6) needs it too, and a shared constant in a leaf module is the
+ * difference between one import and an import cycle.
+ */
+export const EXTERIOR_SIZE = { w: 8, h: 4 } as const;
+
 export interface Cell {
     x: number;
     y: number;

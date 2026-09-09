@@ -354,7 +354,11 @@ export const pmdHomeSchema = {
         tier: {
             type: 'number',
         },
-        /** Who may visit (T2c): 'private' | 'party' | 'open'. */
+        /**
+         * Who may visit (doc 22 §4, T2c): 'private' | 'friends' | 'public'.
+         * Stored as a free string, so the T2a→T2c vocabulary change needed
+         * no version bump; `normalizeVisibility` reads both spellings.
+         */
         visibility: {
             type: 'string',
         },

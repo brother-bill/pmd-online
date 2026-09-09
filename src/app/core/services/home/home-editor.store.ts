@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
+import { HomeService } from './home.service';
+import { HomeVisitStore } from './home-visit.store';
 import {
     FURNITURE_REGISTRY,
     getFurnitureDef,
@@ -11,6 +13,7 @@ import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry'
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
 import {
     EXTERIOR_ID,
+    EXTERIOR_SIZE,
     itemAt,
     refusalKey,
     roomsForTier,
@@ -70,13 +73,15 @@ interface PlacedRoomSwatch {
     variant: string;
 }
 
-/** The yard grid (doc 22 §3.2): a fixed exterior plot, slot-capped by tier. */
-export const EXTERIOR_SIZE = { w: 8, h: 4 } as const;
+/** Re-exported for the T2b call sites; the constant lives in `placement`. */
+export { EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
 
 @Injectable({ providedIn: 'root' })
 export class HomeEditorStore {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly homes = inject(HomeService);
+    private readonly visits = inject(HomeVisitStore);
 
     // ─── state ───
 
@@ -176,6 +181,13 @@ export class HomeEditorStore {
      * editor with nowhere to put a chair.
      */
     async openEditor(): Promise<boolean> {
+        // MP-1 (doc 22 §6): a visitor renders, never writes. The visit store
+        // has no write path at all, so this refusal is not the guard — it is
+        // the *explanation*, said out loud instead of a dead button.
+        if (this.visits.readOnly()) {
+            this.announce('story.home.visit.read-only');
+            return false;
+        }
         if (!(await this.load())) {
             this.announce('story.home.editor.no-room');
             return false;
@@ -229,11 +241,18 @@ export class HomeEditorStore {
         if (!inside && this._open()) this.close();
     }
 
-    /** Done. Everything is already saved; this only drops the overlay. */
+    /**
+     * Done. Everything is already saved locally; this drops the overlay and
+     * offers the finished house to the two visiting layers (doc 22 §6.2):
+     * the server copy through the publish throttle — Done, never a placement
+     * — and any live visitor standing in the room right now.
+     */
     close(): void {
         this._open.set(false);
         this._held.set(null);
         this._undo.set(null);
+        this.homes.markDirty();
+        this.visits.notifyHomeChanged();
         this.announce('story.home.editor.closed');
     }
 

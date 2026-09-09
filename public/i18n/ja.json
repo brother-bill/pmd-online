@@ -459,6 +459,59 @@
                     "1": "You came back. Everyone always says they will.",
                     "2": "I told the neighbours about you. At length. They were very patient."
                 }
+            },
+            "visit": {
+                "title": "The Road Sign",
+                "sign": {
+                    "label": "The Road Sign"
+                },
+                "close": "Back to the road",
+                "go-home": "Go home",
+                "live": "here on the road",
+                "knocking": "You knock, and wait, the way you are supposed to.",
+                "tab": {
+                    "directory": "Directory",
+                    "friends": "Friends",
+                    "model": "Neighbours"
+                },
+                "party": {
+                    "title": "Standing on the road"
+                },
+                "directory": {
+                    "title": "Homes on the register",
+                    "none": "Nobody has left an address on the register yet."
+                },
+                "quiet": "The road is quiet today.",
+                "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
+                "friends": {
+                    "none": "No friends have left a door open yet."
+                },
+                "model": {
+                    "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
+                    "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
+                    "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
+                    "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
+                },
+                "visibility": {
+                    "legend": "Your door:",
+                    "private": "Shut",
+                    "friends": "Friends",
+                    "public": "Open",
+                    "set": {
+                        "private": "Your door is shut. Nobody will find your house on the register.",
+                        "friends": "Your door is open to friends.",
+                        "public": "Your door is open. Anyone walking the road may come in."
+                    }
+                },
+                "door": "{{team}}'s Door",
+                "read-only": "This is somebody else's house. You can look, and that is the whole of it.",
+                "arrived": {
+                    "live": "The door is open, and the lamp inside is lit. Someone is home.",
+                    "copy": "The door gives. Inside, everything sits exactly where it was left."
+                },
+                "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
+                "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
+                "went-home": "Your own plot. Smaller than you remembered, and yours."
             }
         }
     },

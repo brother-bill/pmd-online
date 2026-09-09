@@ -1,0 +1,296 @@
+import { BALANCE } from '../../config/balance.config';
+import { getFurnitureDef } from '../../config/furniture-registry';
+import { MODEL_HOMES } from '../../config/model-homes';
+import {
+    MAX_NAME_LENGTH,
+    MAX_PLACED_PER_ROOM,
+    MAX_SNAPSHOT_RESIDENTS,
+    MAX_SNAPSHOT_ROOMS,
+    boundHomeSnapshot,
+    homeSnapshotBytes,
+    normalizeVisibility,
+    sanitizeHomeSnapshot,
+} from './home-snapshot';
+import type { HomeSnapshot } from './home-snapshot';
+import { EXTERIOR_ID, roomDoor, unreachableCells } from './placement';
+
+/**
+ * The MP-1 boundary (doc 22 §6): everything a peer or a server can say about
+ * a house passes through `sanitizeHomeSnapshot`, so this spec is where
+ * "visitors render, they never write" is actually proven.
+ */
+
+function validSnapshot(): HomeSnapshot {
+    return {
+        tier: 1,
+        rooms: [
+            {
+                id: 'main',
+                w: 8,
+                h: 6,
+                placed: [
+                    {
+                        instanceId: 'chest-1',
+                        furnitureId: 'chest',
+                        x: 2,
+                        y: 2,
+                        rot: 0,
+                        layer: 'object',
+                    },
+                ],
+            },
+        ],
+        residents: [{ species: 'Bidoof', shiny: false }],
+        teamName: 'Team Test',
+        leaderSpecies: 'Pikachu',
+        badge: '🥉',
+        visibility: 'public',
+        updatedAt: '2026-09-09T00:00:00.000Z',
+    };
+}
+
+describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
+    it('round-trips a well-formed snapshot', () => {
+        const out = sanitizeHomeSnapshot(validSnapshot());
+        expect(out).not.toBeNull();
+        expect(out!.rooms[0].placed).toHaveLength(1);
+        expect(out!.residents).toEqual([{ species: 'Bidoof', shiny: false }]);
+        expect(out!.teamName).toBe('Team Test');
+    });
+
+    it('refuses anything that is not an object', () => {
+        for (const junk of [null, undefined, 42, 'a home', [], true]) {
+            expect(sanitizeHomeSnapshot(junk)).toBeNull();
+        }
+    });
+
+    it('refuses a payload with no drawable room', () => {
+        // "Nobody is home" must be a narrated state, not an empty void
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), rooms: [] })).toBeNull();
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), rooms: [{ w: 0, h: 0 }] })).toBeNull();
+    });
+
+    it('drops furniture this build does not know instead of trusting it', () => {
+        const hostile = validSnapshot();
+        hostile.rooms[0].placed.push({
+            instanceId: 'x-1',
+            furnitureId: 'definitely_not_a_real_piece',
+            x: 1,
+            y: 1,
+            rot: 0,
+            layer: 'object',
+        });
+        const out = sanitizeHomeSnapshot(hostile)!;
+        expect(out.rooms[0].placed.map(p => p.furnitureId)).toEqual(['chest']);
+    });
+
+    it('takes the LAYER from the registry, never from the sender', () => {
+        // A bookshelf claiming to be a walkable rug would draw a floor you
+        // can walk through — depth and walkability are ours to decide.
+        const lying = validSnapshot();
+        lying.rooms[0].placed = [
+            {
+                instanceId: 'b-1',
+                furnitureId: 'bookshelf',
+                x: 1,
+                y: 1,
+                rot: 0,
+                layer: 'rug',
+            },
+        ];
+        const out = sanitizeHomeSnapshot(lying)!;
+        expect(out.rooms[0].placed[0].layer).toBe(getFurnitureDef('bookshelf')!.layer);
+    });
+
+    it('drops pieces parked outside the room', () => {
+        const outside = validSnapshot();
+        outside.rooms[0].placed = [
+            { instanceId: 'a', furnitureId: 'chest', x: 99, y: 1, rot: 0, layer: 'object' },
+            { instanceId: 'b', furnitureId: 'chest', x: -4, y: 1, rot: 0, layer: 'object' },
+            { instanceId: 'c', furnitureId: 'chest', x: 1, y: 999, rot: 0, layer: 'object' },
+            { instanceId: 'd', furnitureId: 'chest', x: 1, y: 1, rot: 0, layer: 'object' },
+        ];
+        const out = sanitizeHomeSnapshot(outside)!;
+        expect(out.rooms[0].placed.map(p => p.instanceId)).toEqual(['d']);
+    });
+
+    it('clamps a rotation the piece does not have', () => {
+        const spun = validSnapshot();
+        spun.rooms[0].placed[0].rot = 3 as 0 | 1 | 2 | 3; // chest has rotations: 1
+        expect(sanitizeHomeSnapshot(spun)!.rooms[0].placed[0].rot).toBe(0);
+    });
+
+    it('truncates every list to its cap', () => {
+        const flood = validSnapshot();
+        flood.rooms = Array.from({ length: 12 }, () => ({
+            id: 'main',
+            w: 8,
+            h: 6,
+            placed: Array.from({ length: MAX_PLACED_PER_ROOM + 40 }, (_, i) => ({
+                instanceId: `c-${i}`,
+                furnitureId: 'chest',
+                x: i % 8,
+                y: 1 + (i % 5),
+                rot: 0 as const,
+                layer: 'object' as const,
+            })),
+        }));
+        flood.residents = Array.from({ length: 50 }, () => ({
+            species: 'Bidoof',
+            shiny: false,
+        }));
+
+        const out = sanitizeHomeSnapshot(flood)!;
+        expect(out.rooms).toHaveLength(MAX_SNAPSHOT_ROOMS);
+        for (const room of out.rooms) {
+            expect(room.placed.length).toBeLessThanOrEqual(MAX_PLACED_PER_ROOM);
+        }
+        expect(out.residents).toHaveLength(MAX_SNAPSHOT_RESIDENTS);
+    });
+
+    it('clamps free text so a name cannot be a payload', () => {
+        const long = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            teamName: 'x'.repeat(5000),
+            leaderSpecies: 'y'.repeat(5000),
+        })!;
+        expect(long.teamName).toHaveLength(MAX_NAME_LENGTH);
+        expect(long.leaderSpecies).toHaveLength(MAX_NAME_LENGTH);
+    });
+
+    it('carries nothing a save could be written from', () => {
+        // The shape IS the guarantee: no roster ids, no items, no keys, no
+        // money, no tokens. If this list ever grows, MP-1 needs re-arguing.
+        const out = sanitizeHomeSnapshot(validSnapshot())!;
+        expect(Object.keys(out).sort()).toEqual([
+            'badge',
+            'leaderSpecies',
+            'residents',
+            'rooms',
+            'teamName',
+            'tier',
+            'updatedAt',
+            'visibility',
+        ]);
+    });
+
+    it('reads a resident sent as a bare species string', () => {
+        const out = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            residents: ['Chansey', '', 7],
+        })!;
+        expect(out.residents).toEqual([{ species: 'Chansey', shiny: false }]);
+    });
+
+    it('defaults an unknown tier and visibility to the safe end', () => {
+        const out = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            tier: 99,
+            visibility: 'everyone-forever',
+        })!;
+        expect(out.tier).toBe(BALANCE.homeSlotsByTier.length - 1);
+        expect(out.visibility).toBe('private');
+    });
+});
+
+describe('normalizeVisibility', () => {
+    it('maps T2a\'s vocabulary onto doc 22 §4\'s', () => {
+        expect(normalizeVisibility('party')).toBe('friends');
+        expect(normalizeVisibility('open')).toBe('public');
+    });
+
+    it('passes the current vocabulary through', () => {
+        expect(normalizeVisibility('private')).toBe('private');
+        expect(normalizeVisibility('friends')).toBe('friends');
+        expect(normalizeVisibility('public')).toBe('public');
+    });
+
+    it('defaults anything else to private', () => {
+        for (const junk of [undefined, null, '', 'PUBLIC', 42, {}]) {
+            expect(normalizeVisibility(junk)).toBe('private');
+        }
+    });
+});
+
+describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
+    it('leaves a normal home alone', () => {
+        const snapshot = validSnapshot();
+        expect(boundHomeSnapshot(snapshot)).toEqual(snapshot);
+    });
+
+    it('trims an over-budget home until it fits, keeping the rooms', () => {
+        const huge: HomeSnapshot = {
+            ...validSnapshot(),
+            rooms: [
+                {
+                    id: 'main',
+                    w: 12,
+                    h: 8,
+                    placed: Array.from({ length: MAX_PLACED_PER_ROOM }, (_, i) => ({
+                        instanceId: `instance-with-a-long-name-${i}`.repeat(6),
+                        furnitureId: 'chest',
+                        x: i % 12,
+                        y: 1 + (i % 7),
+                        rot: 0 as const,
+                        layer: 'object' as const,
+                    })),
+                },
+                { id: EXTERIOR_ID, w: 8, h: 4, placed: [] },
+            ],
+        };
+        expect(homeSnapshotBytes(huge)).toBeGreaterThan(BALANCE.homeSnapshotMaxBytes);
+
+        const bounded = boundHomeSnapshot(huge);
+        expect(homeSnapshotBytes(bounded)).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
+        // A trimmed house is still a house — never a failed visit
+        expect(bounded.rooms).toHaveLength(2);
+    });
+
+    it('measures UTF-8 bytes, not JS string length', () => {
+        const jp = { ...validSnapshot(), teamName: 'あ'.repeat(20) };
+        expect(homeSnapshotBytes(jp)).toBeGreaterThan(JSON.stringify(jp).length);
+    });
+});
+
+describe('model homes (doc 22 §3.1, §6.3 — the offline face)', () => {
+    it('all three survive their own sanitiser', () => {
+        expect(MODEL_HOMES).toHaveLength(3);
+        for (const home of MODEL_HOMES) {
+            const out = sanitizeHomeSnapshot(home.snapshot);
+            expect(out, `${home.id} sanitises`).not.toBeNull();
+            // Nothing may be silently dropped: an authored home that loses a
+            // piece to the sanitiser is an authoring bug, not a payload one.
+            for (const [index, room] of home.snapshot.rooms.entries()) {
+                expect(out!.rooms[index].placed.length, `${home.id} room ${room.id} keeps every piece`)
+                    .toBe(room.placed.length);
+            }
+        }
+    });
+
+    it('fits the party budget, so a model home can also be sent over P2P', () => {
+        for (const home of MODEL_HOMES) {
+            expect(homeSnapshotBytes(home.snapshot), home.id)
+                .toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
+        }
+    });
+
+    it('never seals its own door or strands a corner', () => {
+        for (const home of MODEL_HOMES) {
+            for (const room of home.snapshot.rooms) {
+                if (room.id === EXTERIOR_ID) continue;
+                const door = roomDoor(room);
+                expect(room.placed.some(p => p.x === door.x && p.y === door.y), `${home.id} leaves its doorway clear`)
+                    .toBe(false);
+                expect(unreachableCells(room), `${home.id} has no walled-off corner`)
+                    .toEqual([]);
+            }
+        }
+    });
+
+    it('holds no more residents than its tier allows', () => {
+        for (const home of MODEL_HOMES) {
+            expect(home.snapshot.residents.length, home.id)
+                .toBeLessThanOrEqual(BALANCE.homeResidentsByTier[home.snapshot.tier]);
+        }
+    });
+});

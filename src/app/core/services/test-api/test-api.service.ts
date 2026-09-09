@@ -22,6 +22,9 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { HomeService } from '../home/home.service';
+import { HomeVisitStore } from '../home/home-visit.store';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 
@@ -60,6 +63,8 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly homes = inject(HomeService);
+    private readonly homeVisits = inject(HomeVisitStore);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
 
@@ -247,6 +252,40 @@ export class TestApiService {
                     entry.component,
                     entry.data === undefined ? undefined : { data: entry.data },
                 );
+                return true;
+            },
+            /**
+             * Open the road sign's Visit dialog (doc 22 §6) without walking
+             * to it, so directory/offline-face e2e is DOM-only.
+             */
+            openVisitDialog: () => {
+                this.dialogs.open(HomeVisitDialogComponent);
+                return true;
+            },
+            /**
+             * The directory as the dialog sees it — `source` included, so a
+             * Playwright probe can assert the offline face (model homes +
+             * `source: 'local'`) without guessing from pixels.
+             */
+            homeDirectory: async () => this.homes.directory(),
+            /**
+             * Walk into a home. `model:<id>` and `async:<userId>` resolve
+             * without a peer; a live visit needs a party, so e2e uses the
+             * model homes. Returns the resolved state, never throws.
+             */
+            visitHome: async (key: string) => {
+                const [prefix, ...rest] = key.split(':');
+                const id = rest.join(':');
+                const target =
+                    prefix === 'async'
+                        ? ({ kind: 'async', userId: id, teamName: '' } as const)
+                        : ({ kind: 'model', id, teamName: '' } as const);
+                const state = await this.homeVisits.begin(target);
+                return { status: state.status, source: state.source, plotKey: state.plotKey };
+            },
+            /** Leave whatever house we are in and stand on our own plot. */
+            leaveHomeVisit: () => {
+                this.homeVisits.end();
                 return true;
             },
             /**

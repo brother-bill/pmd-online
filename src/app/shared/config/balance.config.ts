@@ -258,6 +258,29 @@ export const BALANCE = {
     homeResidentsByTier: [0, 1, 3, 6, 8],
     /** Interior rooms per tier: [w, h] each. The tent has no interior grid. */
     homeRoomsByTier: [[], [[8, 6]], [[12, 8]], [[12, 8], [8, 6]], [[12, 8], [8, 6]]],
+    // ─── Home visiting (doc 22 §6, T2c) ───
+    /**
+     * Party-layer snapshot budget in bytes (doc 22 §6.1: "≤ 12 KB … no
+     * compression needed"). A full home serialises well under this; the cap
+     * exists so `homeSnap` can stay a plain JSON send with no chunking
+     * protocol of its own, and so a corrupt local doc cannot flood a peer.
+     */
+    homeSnapshotMaxBytes: 12 * 1024,
+    /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
+    homeDirectoryPageSize: 12,
+    /**
+     * How long a live visitor waits for the owner's `homeSnap` before the
+     * scene narrates "nobody is home". Generous: Trystero has to finish a
+     * WebRTC handshake and the owner has to notice our presence beat, which
+     * is a 3s heartbeat (PRESENCE_INTERVAL_MS).
+     */
+    homeVisitSnapTimeoutMs: 9000,
+    /**
+     * Publish throttle for `PUT /pmd/homes/mine` — the editor's Done marks
+     * dirty, this coalesces the bursts, mirroring SyncService's 5-minute
+     * checkpoint window (doc 09 §2). Never a write per placement.
+     */
+    homePublishThrottleMs: 5 * 60 * 1000,
     /** One wallpaper or floor swatch, any theme (doc 22 §5.3). */
     wallpaperPrice: 300,
     /** Swatches sell back for a fraction of their price (registry ratio). */
