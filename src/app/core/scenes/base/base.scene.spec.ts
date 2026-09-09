@@ -65,6 +65,12 @@ class TestScene extends BaseScene {
     }
 }
 
+/**
+ * Every scene this file has made, so teardown can shut down the ones a test
+ * deliberately left alive.
+ */
+const liveScenes: TestScene[] = [];
+
 function createScene(): TestScene {
     const injector = Injector.create({
         providers: [
@@ -83,6 +89,7 @@ function createScene(): TestScene {
         children: { removeAll: () => {} },
         events: { on: () => {}, off: () => {} },
     });
+    liveScenes.push(scene);
     return scene;
 }
 
@@ -95,7 +102,25 @@ describe('BaseScene onBus cleanup', () => {
     });
 
     afterEach(() => {
-        EventBus.removeAllListeners();
+        // Shut every scene down rather than clearing the bus wholesale.
+        //
+        // `EventBus.removeAllListeners()` was the obvious teardown and it made
+        // this file depend on ANOTHER file's mock. Seventeen specs mock
+        // `phaser` with an EventEmitter that has `on`/`off`/`emit` and no
+        // `removeAllListeners`, and the Angular unit-test builder BUNDLES specs
+        // — so `EventBus`, a module singleton, lands in a shared chunk and
+        // binds to whichever mock the chunking happened to hoist. When that was
+        // one of the seventeen, this teardown threw
+        // `EventBus.removeAllListeners is not a function` as an unhandled
+        // error: every test still reported green and the process still exited
+        // non-zero, which is exactly as confusing as it sounds. It reproduced
+        // on CI 2026-09-09 and intermittently under `turbo run test`.
+        //
+        // Shutting the scenes down asserts the same thing — no listener
+        // survives a test — through `off`, which every one of those mocks does
+        // provide. handleShutdown empties `busSubscriptions`, so shutting down
+        // a scene a test already shut down is a no-op rather than a hazard.
+        while (liveScenes.length > 0) liveScenes.pop()?.shutdownNow();
     });
 
     it('keeps the incoming scene’s listeners when the outgoing scene shuts down', () => {
