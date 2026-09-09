@@ -56,6 +56,8 @@ import {
 import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
+import { PlotScene } from '../plot/plot.scene';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -178,6 +180,26 @@ export class HubWorldScene extends BaseScene {
     private mapWidthPx = 0;
     private mapHeightPx = 0;
 
+    // ─── The west road (doc 22 §2, T2a) ───
+    /** Return spawn when arriving from the plot; 'spawn-west' point overrides. */
+    private westSpawn = { x: 20, y: 236 };
+    /** West-exit trigger; an "Exits" rect named 'plot' overrides it. The
+     *  shipped map has no Exits layer, so this fallback IS the exit today.
+     *  Re-picked from the design's first-pass (0,380): that spot sits in a
+     *  pocket the shipped obstacle layer walls off completely — the only
+     *  reachable west-edge ground is y 8–272 / 304–328 (BFS over the map's
+     *  colliders, runtime-verified), so the road mouth lives at y 200–272,
+     *  west of the Kecleon shops. */
+    private plotExitRect = { x: 0, y: 200, w: 12, h: 72 };
+    private plotExitOverlap?: Phaser.Physics.Arcade.Collider;
+    private plotExitZone?: Phaser.GameObjects.Zone;
+    private plotSign?: Phaser.GameObjects.Image;
+    /** square.plot beat cache — the road is a forgotten place before it. */
+    private plotRemembered = false;
+    /** Closed-line re-arm: shown once per approach, reset on walking away. */
+    private plotClosedShown = false;
+    private plotDeparting = false;
+
     constructor() {
         super(Scenes.HubWorld);
     }
@@ -202,11 +224,14 @@ export class HubWorldScene extends BaseScene {
 
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
+
+        // West-road marker (doc 22 §2): a forgotten sign until square.plot
+        this.load.image('sign-none', this.assetService.getAssetUrl('objects/Sign.None.png'));
     }
 
     override onInit() {}
 
-    override async onCreate() {
+    override async onCreate(data?: { from?: string }) {
         // Bulletin board Expeditions tab → reopen the frozen-run review
         // (resume/abandon). EventBus so BOTH open paths (station walk-up
         // and the e2e test-api hook) reach the scene the same way.
@@ -256,10 +281,13 @@ export class HubWorldScene extends BaseScene {
 
         // Stations anchor to the map's "Stations" object layer when present
         this.applyStationAnchors(map);
+        this.applyExitAnchors(map);
 
-        // Initialize player at spawn position
-        const spawnX = 300;
-        const spawnY = 300;
+        // Initialize player at spawn position — the west road mouth when
+        // returning from the plot, the square's center otherwise
+        const fromPlot = data?.from === 'plot';
+        const spawnX = fromPlot ? this.westSpawn.x : 300;
+        const spawnY = fromPlot ? this.westSpawn.y : 300;
 
         // Walk the square as the team leader (quiz starter / promoted member)
         const leader = await this.save.getLeader();
@@ -292,6 +320,9 @@ export class HubWorldScene extends BaseScene {
 
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         await this.createStations();
+
+        // The west road (doc 22 §2): forgotten sign or open exit to the plot
+        await this.createPlotGate();
 
         // Any open dialog OR the Tab menu owns input: the walker stops
         // (Phaser reads key STATE, so only a shared gate can stop it —
@@ -566,6 +597,37 @@ export class HubWorldScene extends BaseScene {
                 const tone = picks?.[BELL_CHOICE_ID];
                 if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
                 await this.storyState.markBeat('act1.vignette-bell');
+                return;
+            }
+
+            // square.plot (doc 22 §2): Persian grants the west-road plot.
+            // Gated on act1.guild-induction because T0 (the Charter page)
+            // has not merged — re-gate on 'square.charter' when it lands.
+            if (
+                castScript &&
+                (await this.storyState.hasBeat('act1.guild-induction')) &&
+                !(await this.storyState.hasBeat('square.plot'))
+            ) {
+                const script = castScript;
+                await this.runStoryScene(
+                    script,
+                    [...PLOT_GRANT_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () =>
+                        playPlotGrant({
+                            director: this.sceneDirector!,
+                            script,
+                            speciesName: s => this.storyState.speciesName(s),
+                            say: lines => this.sayStory(lines),
+                            npcAt: key => this.stationNpcAt(key),
+                            playerSprite: this.player.sprite,
+                            playSfx: key => void this.battleSfx.play(key),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        }),
+                );
+                await this.storyState.markBeat('square.plot');
+                // The campsite exists from this moment (home.config tier 0)
+                await this.save.updateHome({ tier: 0, visibility: 'private' });
+                this.openPlotRoad();
                 return;
             }
         } catch (error) {
@@ -1165,12 +1227,134 @@ export class HubWorldScene extends BaseScene {
                 this.hillPoint = { x: Math.round(obj.x), y: Math.round(obj.y) };
                 continue;
             }
+            // Return spawn from the west-road plot (doc 22 §2)
+            if (obj.name === 'spawn-west') {
+                this.westSpawn = { x: Math.round(obj.x), y: Math.round(obj.y) };
+                continue;
+            }
             const station = this.stations.find(s => s.key === obj.name);
             if (station) {
                 station.x = Math.round(obj.x);
                 station.y = Math.round(obj.y);
             }
         }
+    }
+
+    /**
+     * Exit triggers from a Tiled "Exits" object layer (rects by name, the
+     * way applyStationAnchors reads "Stations"). The shipped hub JSON has
+     * no such layer yet, so the hardcoded 'plot' fallback rect is live —
+     * annotation can land map-side later without a code change.
+     */
+    private applyExitAnchors(map: Phaser.Tilemaps.Tilemap): void {
+        const layer = map.getObjectLayer('Exits');
+        if (!layer) return;
+        for (const obj of layer.objects) {
+            if (obj.name === 'plot' && typeof obj.x === 'number' && typeof obj.y === 'number') {
+                this.plotExitRect = {
+                    x: obj.x,
+                    y: obj.y,
+                    w: obj.width ?? 12,
+                    h: obj.height ?? 60,
+                };
+            }
+        }
+    }
+
+    /**
+     * The west road (doc 22 §2): while `square.plot` is unremembered the
+     * road mouth is a FORGOTTEN PLACE — a gray sign and a closed line on
+     * walk-up (the three-state pattern openGuildStation uses). Once
+     * Persian's scene marks the beat, walking left through the trigger
+     * fades out and hands off to the PlotScene.
+     */
+    private async createPlotGate(): Promise<void> {
+        // Scene instances are reused across transitions (remove: false) —
+        // reset per-visit state or a return trip arrives pre-departed
+        this.plotDeparting = false;
+        this.plotClosedShown = false;
+        this.plotSign = undefined;
+        this.plotExitOverlap = undefined;
+        this.plotExitZone = undefined;
+        try {
+            this.plotRemembered = await this.storyState.hasBeat('square.plot');
+        } catch {
+            this.plotRemembered = false; // unreadable save → keep the road shut
+        }
+        if (!this.scene.isActive()) return;
+
+        if (!this.plotRemembered) {
+            // Gray = the town's memory of the place has faded (doc 22 §2)
+            this.plotSign = this.add
+                .image(this.plotExitRect.x + 24, this.plotExitRect.y + this.plotExitRect.h / 2, 'sign-none')
+                .setDisplaySize(16, 16)
+                .setTint(0x8a8a8a)
+                .setDepth(8);
+        }
+
+        this.attachPlotExitOverlap();
+
+        // Re-arm the closed line once the player walks away from the mouth
+        this.events.on('update', () => {
+            const sprite = this.player?.sprite;
+            if (
+                this.plotClosedShown &&
+                sprite &&
+                sprite.x > this.plotExitRect.x + this.plotExitRect.w + 48 &&
+                !this.dialogService.hasOpenDialogs()
+            ) {
+                this.plotClosedShown = false;
+            }
+        });
+    }
+
+    /** (Re)attach the west-exit overlap — the leader sprite can be rebuilt. */
+    private attachPlotExitOverlap(): void {
+        this.plotExitOverlap?.destroy();
+        this.plotExitOverlap = undefined;
+        if (!this.player?.sprite) return;
+        if (!this.plotExitZone) {
+            const rect = this.plotExitRect;
+            this.plotExitZone = this.add.zone(
+                rect.x + rect.w / 2,
+                rect.y + rect.h / 2,
+                rect.w,
+                rect.h,
+            );
+            this.physics.add.existing(this.plotExitZone, true);
+        }
+        this.plotExitOverlap = this.physics.add.overlap(this.player.sprite, this.plotExitZone, () =>
+            this.onPlotExitTouched(),
+        );
+    }
+
+    private onPlotExitTouched(): void {
+        if (this.plotDeparting || this.cutsceneActive || this.dialogBusy) return;
+        if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
+
+        if (!this.plotRemembered) {
+            if (this.plotClosedShown) return;
+            this.plotClosedShown = true;
+            void this.sayStory([this.storyText('story.home.closed.1')]);
+            return;
+        }
+        // Walking INTO the exit (leftward) departs; brushing past doesn't.
+        // Input intent, not body velocity: pressed against the world-bounds
+        // wall Arcade zeroes velocity.x every step, and the exit hugs x=0.
+        if (!this.player?.isMoving || !this.player.direction.includes('left')) return;
+        this.plotDeparting = true;
+        this.player.inputLocked = true;
+        this.cameras.main.fadeOut(300, 0, 0, 0);
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
+        });
+    }
+
+    /** Persian's grant just played — the road opens without a scene reload. */
+    private openPlotRoad(): void {
+        this.plotRemembered = true;
+        this.plotSign?.destroy();
+        this.plotSign = undefined;
     }
 
     /**
@@ -1532,6 +1716,8 @@ export class HubWorldScene extends BaseScene {
             if (!this.scene.isActive() || !this.player?.sprite) return;
             this.playerCollider?.destroy();
             this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
+            // The west-exit overlap references the old sprite too
+            this.attachPlotExitOverlap();
             this.camera?.startFollow(this.player.sprite, true, 0.1, 0.1);
         } catch (error) {
             console.error('[Hub] leader sprite refresh failed', error);

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
+    PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
     PmdProfile,
@@ -72,6 +73,33 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
+    // ─── home (doc 22 §4: the west-road plot) ───
+
+    /**
+     * The singleton home doc. Reads never write: a missing doc returns the
+     * bare default (no tier — the player has no home until Persian grants
+     * the campsite and updateHome stamps tier 0).
+     */
+    async getHome(): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdHome.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdHome;
+        return { id: 'main' };
+    }
+
+    async updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const current = await this.getHome();
+        const updated: PmdHome = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdHome.upsert(updated);
+        return updated;
     }
 
     /**
