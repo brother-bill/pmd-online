@@ -80,6 +80,7 @@ server already witnesses or can be made to witness cheaply:
 | `partner` | The partner pick after the first quiz (`recruitPartner`, `:103`, stamps `partnerRosterId`) | none | same route with `kind: 'partner'`; exactly one per account, species validated against `PARTNER_CANDIDATES` (also to contracts) |
 | `raid` | The weekly raid prize (`dungeon.scene.ts:3272-3308`, `hasClaimedRaid`/`markRaidClaimed` on `storyFlags`) | none — the claim is a client flag | the `PmdRaidClaim { user, weekKey }` row doc 24 §2.3 proposes; `POST /pmd/raid/claim` mints the prize Pokémon as a register row (species/shiny per the shared `raid-gen` table for that week — the server rolls shiny itself, `raidShinyChance` moves to the server side of the table) |
 | `vault` | Market buy / parcel accept | doc 24 | the row changes `holder`, never identity |
+| `recruit` | A dungeon recruit that passes the **field report** (§3.1) | none — recruitment is owner-authoritative on the client | `POST /pmd/registry/run/start` + `/run/end` with the run manifest; the server checks the recruit against that dungeon's spawn set and caps the rate |
 | `event` | later: festival drops, "Wonder Mail" eggs | — | authored server events |
 
 **What the server can and cannot vouch for, stated plainly.** For all three
@@ -92,6 +93,66 @@ one raid claim per week), so the worst a forged client can do is register the
 same small set of Pokémon an honest player registers — it cannot mint a
 legendary it did not earn, because the table for that week or nature decides
 the species, not the payload. That is the fairness property that matters.
+
+### 3.1 The field report: verifying dungeon recruits (owner's idea, 2026-09-09)
+
+> "when in a dungeon and leaving it, if a pokemon recruited in that players
+> party for that run, is not part of the dungeon they are in, then its not
+> possible for them to have obtained that pokemon. In that case, they stay
+> unverified."
+
+Chansey's *field report* turns that into a launch-scope mint path. A run is
+reported twice:
+
+1. **Run start** — `POST /pmd/registry/run/start { runId (client uuid),
+   dungeonId, seed, floorCount, partyIds[] }` when the player enters a
+   dungeon signed in. The server stores `PmdRunReport { user, runId,
+   dungeonId, seed, startedAt, partyIds, status: open }`. Offline or guest:
+   no report, no verification, the run plays exactly as today.
+2. **Run end** — `POST /pmd/registry/run/end { runId, outcome, floorReached,
+   recruits: [{ rosterId, species, dexNo, level, floor, shiny }] }` on clear,
+   collapse or escape. The server validates each recruit and mints a register
+   row with `origin: 'recruit'` for each one that passes; the rest stay
+   unregistered (nothing is deleted — the owner's rule is "they stay
+   unverified", not "they are confiscated").
+
+**The checks, in order, all against tables the server holds:**
+
+| Check | Source | Fails when |
+|---|---|---|
+| Species can appear in that dungeon | a generated `dungeon-spawn-sets.generated.ts` in `libs/pmd-contracts` — one `Set<dexNo>` per dungeon id derived from `DUNGEON_SPAWN_TABLES` (the 30k-line client table stays client-side; the set is ~104 lines) plus each dungeon's boss species for recruit-on-revisit (doc 03) | the species is not in the set — "not part of the dungeon" |
+| Floor is inside the run | `floorReached ≤ floorCount` from the registry (`floors` per doc 21) and `recruit.floor ≤ floorReached` | a recruit from floor 12 of a 5-floor dungeon |
+| Level is in the dungeon's band | `dungeonLevel(def) ± recruitLevelBand` (`recruitment.ts:44-50` moved to contracts as pure math) | a level-70 recruit from Tiny Woods |
+| Shiny is possible | `shinySpawnChance > 0` for the dungeon (always true today) and ≤ `maxShinyRecruitsPerDay` (1) | a third shiny this week |
+| Rate | ≤ `maxRecruitsPerRun` (3), ≤ `maxRecruitsPerDay` (8), one report per `runId`, `runId` unique per user | a report claiming eight recruits |
+| Timing | `endedAt − startedAt ≥ floorReached × minSecondsPerFloor` (15 s) and ≤ 12 h | a "cleared 20 floors in 40 seconds" report |
+| Duplicates | `rosterId` not already registered; the Pokémon is in the *end* party or storage list | the same recruit reported twice |
+
+A recruit that fails any check is left unregistered **and the report is
+kept** with the failing check named. Impossible claims (species not in the
+set, floor beyond the dungeon) increment `PmdMarketStanding.impossibleReports`;
+the admin audit lists them; nothing automatic happens below a threshold, and
+above it the account's *register* is frozen — solo play is untouched (doc 19
+§1, the game is never blocked). That is the owner's "they likely changed their
+client save" read, kept as evidence rather than as punishment.
+
+**What this can and cannot vouch for.** The server never sees the fight, so a
+recruit is still a client claim — but it is a claim constrained to *exactly
+what an honest player could have done in that dungeon at that rate*. A cheater
+who edits their save gains a Pokémon an honest grinder could have recruited
+anyway, at most three per run and eight per day, and the ledger shows the
+report. The multiplayer wrinkle is stated: in a party run the recruiter is
+whichever client rolled the KO (`recruitment.ts:5-13`), so each client files
+its own report; the host's `RunStartPayload.runSeed` is the shared seed and
+appears in every report, which is how two members' reports for one run are
+tied together in the audit.
+
+**Client side.** `RegistryService.reportRunStart/End` are fire-and-queue like
+every other registry call (§9): offline, the report is queued and replayed;
+a replay after the day key has moved still counts against the day it was
+*played* (the server trusts `startedAt` within a 48 h window, else rejects
+the report and the recruits stay unregistered — the honest cost of playing
+offline for two days).
 
 **Registration of existing client Pokémon (later, owner-flagged).** The
 owner wants a path for unregistered Pokémon to earn the seal "based on
@@ -325,6 +386,7 @@ the same header text as the local roster.
 | Quiz starter / partner registration | the local roster entry is created as today; the register call is queued (`pendingRegistrations`) and replayed on the next successful sync; until then the Pokémon shows no seal and Chansey's line says the form is in the post |
 | Raid claim registration | same queue; the weekly prize is not lost — the server mints it on replay against the same week key |
 | Attestation for sparring | cached ≤ 24 h; otherwise solo only |
+| Run field reports | queued; replayed within 48 h of `startedAt`, else the recruits stay unregistered |
 | Set free | local delete now, server release queued |
 | Cap | enforced locally from the roster count; the server re-checks on sync |
 | Paging | local roster pages need no network; server lists show the cached last page + the feature's authored line |
@@ -357,7 +419,7 @@ and *who spars*, both of which are online by nature.
 
 ## Definition of done
 
-- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list
+- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`, `PmdRunReport`) entity, mint routes for starter/partner/raid/recruit (field report), `dungeon-spawn-sets.generated.ts` in contracts, mirror-on-sync, release, keyset-paged list
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
 - [ ] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection
 - [ ] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` used by every list route in the epic
@@ -367,8 +429,8 @@ and *who spars*, both of which are online by nature.
 
 ## Ticket decomposition
 
-**T7a — Guild Register, server** (app `api-time` + `libs/pmd-contracts`; migration operator-run). Entities, mint routes with shared species tables moved to contracts, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
+**T7a — Guild Register, server** (app `api-time` + `libs/pmd-contracts`; migration operator-run). Entities (incl. `PmdRunReport`), mint routes with shared species tables moved to contracts, the field-report run start/end routes with every §3.1 check, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
 
-**T7b — Guild Register, client** (app `pmd-online`). Registration calls at quiz/partner/raid with offline queues, seal UI + presence `vf`, cap + refusals + Set free, `RosterQueryStore` + paged dialogs, attestation fetch/verify/cache, lobby check hook for T5b. Touches `core/services/registry/**`, `core/services/save/save.service.ts`, `core/services/database/**`, `core/services/party/party-session.service.ts`, `shared/components/dialog/storage-dialog/**`, `shared/components/dialog/team-management-dialog/**`, `shared/components/dialog/pokemon-selector-dialog/**`, `shared/lib/roster/**`, `shared/config/balance.config.ts`, `core/scenes/dungeon/dungeon.scene.ts` (raid claim), `core/scenes/personality-quiz/**`, `public/i18n/**`. Depends on T7a.
+**T7b — Guild Register, client** (app `pmd-online`). Registration calls at quiz/partner/raid with offline queues, run start/end field reports from `dungeon.scene` (enter, clear, collapse, escape), seal UI + presence `vf`, cap + refusals + Set free, `RosterQueryStore` + paged dialogs, attestation fetch/verify/cache, lobby check hook for T5b. Touches `core/services/registry/**`, `core/services/save/save.service.ts`, `core/services/database/**`, `core/services/party/party-session.service.ts`, `shared/components/dialog/storage-dialog/**`, `shared/components/dialog/team-management-dialog/**`, `shared/components/dialog/pokemon-selector-dialog/**`, `shared/lib/roster/**`, `shared/config/balance.config.ts`, `core/scenes/dungeon/dungeon.scene.ts` (raid claim), `core/scenes/personality-quiz/**`, `public/i18n/**`. Depends on T7a.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).

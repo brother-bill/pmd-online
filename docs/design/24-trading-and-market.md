@@ -567,6 +567,53 @@ verification path in §2.3 lands.
 
 ---
 
+### 5.1 Listing and request limits (owner addendum, 2026-09-09)
+
+> "There should be a limit to how many items can be listed on the market. We
+> need to be careful of hackers and users spamming our servers. Being
+> idempotent is crucial."
+
+Every number lives in `MARKET_CONFIG` (`libs/pmd-contracts`), shared with the
+client so the UI can refuse before the server has to.
+
+| Limit | Value | Enforced where |
+|---|---|---|
+| **Active listings per player** (the stall) | by rank tier: Normal 3 · Bronze 4 · Silver 5 · Gold 6 · Diamond 7 · Super–Ultra 8 · Hyper–Master 9 · Guildmaster 10 (`stallSlotsByTier`) | server on create (`409 stall-full`); client hides *List* when full |
+| **New listings per day key** | 20 (`listingsPerDay`) — cancelling and relisting counts | server; the ledger's `list` rows for the day key are the count |
+| **Parcels sent per day key** | 10 (`parcelsPerDay`); pending parcels per player 5 | server |
+| **Quantity per listing** | 1 stack ≤ 99 for items; exactly 1 for a Pokémon | zod on the DTO |
+| **Price** | integer, `[floor(ref×0.5), ref×3]`, ≤ 999,999 | zod + reference check |
+| **Duplicate listing** | same item, qty and price as an *active* listing of yours within 60 s | replayed as the original (idempotent), not created |
+| **Vault size** | 500 item rows / 1,000 Pokémon rows (the roster cap, doc 28 §6) | server on mint/transfer; withdrawal is the remedy |
+| **Page size / cursor** | `limit ≤ 100`, cursor ≤ 512 chars, opaque and signed-free but validated (`400` on garbage) | zod |
+| **Body size** | 8 KB on every market route (`bodyParser` limit per route) | Nest |
+| **Per-user throttles** | `market-read` 120/min · `market-write` 20/min **and** 200/day · `registry-write` 30/h | `UserThrottlerGuard` named throttlers, Valkey-backed (`app.module.ts:31-56`) |
+| **Per-IP throttle** (unauthenticated + authenticated) | 300 req/min on `/pmd/market/*` | the default `ThrottlerGuard` keyed by IP, so a credential-stuffing loop is cut before auth |
+| **Server-wide breakers** | open listings > 50,000 or market writes > 2,000/min → `503 market-paused` with a keyed client line; admin flag `pmd.market.paused` flips it by hand | service + feature flag |
+
+**Idempotency, made precise.** Every market and registry write carries an
+`Idempotency-Key` header (client-generated UUID, stored with the request in
+`pmdTownRecords.pendingWrites` until acked). The server stores
+`(user, key) → { route, requestHash, status, response }` on the ledger row
+with a 24 h TTL: a repeat with the same key and hash **replays the stored
+response** (200, not 409); the same key with a different hash is `422
+idempotency-mismatch`; a missing key on a write is `400`. Retries after a
+timeout are therefore always safe, which is what lets the client retry
+blindly on reconnect (doc 21 §6's "never lost, never duplicated"). The
+uniqueness rows (§5 item 4) remain the last line for the case where two
+different keys race for one listing.
+
+**Spam shape, and the answer to each:** a script listing junk at absurd
+prices (price bounds + 20/day + stall slots); listing/cancel churn to fill
+the feed (relist counts against the day; feeds sort by `createdAt desc` with
+a per-seller cap of 3 rows per page); parcel spam (10/day, 5 pending, and a
+recipient can block a sender by friend code — `pmd_block`, local mute's server
+twin); read hammering (per-IP + per-user read throttles, `limit ≤ 100`,
+responses cached 5 s at the edge for `@Public()` reads); account farming
+(every write needs a signed-in user created by Google sign-in — that is the
+rate limit on accounts, and the register's per-nature/per-week uniqueness
+means a farm of accounts mints only what one honest account mints each).
+
 ## §6 Client
 
 ### 6.1 Services
