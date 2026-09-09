@@ -234,6 +234,110 @@ export const BALANCE = {
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
+
+    // ─── Whiscash Pond fishing (fishing.config, fishing lib, T3) ───
+    /**
+     * Master switch for the pond station. The T3 brief ships fishing gated
+     * on the `square.pond` beat because the T0 forgotten-place/Gate web has
+     * not merged; when it does, this flag and the ad-hoc beat check in the
+     * hub scene collapse into a real `Gate` and this can be deleted.
+     */
+    fishingEnabled: true,
+    /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
+    fishWaitMinMs: 1_800,
+    fishWaitMaxMs: 6_500,
+    /**
+     * Strike window after the bite (ms). With the "Patient fishing" setting
+     * the window stays open until the player presses — same odds, no timer.
+     */
+    fishStrikeWindowMs: 700,
+    /** Held-reel time (ms) needed to land the catch. */
+    fishReelDurationMs: 6_000,
+    /** Tension fraction (0..1) at which the line snaps and the fish escapes. */
+    fishTensionBreak: 1,
+    /** Number of seeded pull bursts scheduled across the reel. */
+    fishPullBursts: 3,
+    /** Length of one pull burst (ms). Holding through a burst raises tension. */
+    fishPullBurstMs: 900,
+    /** Tension gained per second while holding through a pull. */
+    fishTensionRisePerSec: 0.9,
+    /** Tension shed per second while the line is slack (not pulling or released). */
+    fishTensionDecayPerSec: 0.7,
+    /** Wall-clock ceiling on the reel phase — an idle line lets the fish go. */
+    fishReelTimeoutMs: 20_000,
+    /**
+     * Tier weights for the bite roll, before rod multipliers. Legendary is
+     * additionally gated on the Super Rod + that Keeper's dungeon being
+     * cleared — the weight alone never opens the tier.
+     */
+    fishTierWeights: {
+        common: 60,
+        uncommon: 28,
+        rare: 10,
+        veryRare: 1.9,
+        legendary: 0.1,
+    },
+    /**
+     * Per-rod multipliers over fishTierWeights — the rod ladder modifies
+     * rarity the way RecruitModifiers modify recruit odds, by adjusting the
+     * roll rather than swapping tables. A 0 closes the tier for that rod.
+     */
+    fishRodTierMult: {
+        old: { common: 1, uncommon: 1, rare: 0.5, veryRare: 0, legendary: 0 },
+        good: { common: 1, uncommon: 1.15, rare: 1, veryRare: 1, legendary: 0 },
+        super: { common: 1, uncommon: 1, rare: 1.25, veryRare: 1.5, legendary: 1 },
+    },
+    /**
+     * Chance a bite is junk (pearls/berries/furniture/lines) instead of a
+     * Pokémon. Rolled before the tier roll; the junk table is seeded too.
+     */
+    fishJunkChance: 0.25,
+    /**
+     * Shiny odds for fished Pokémon. Mainline-rare on purpose (owner ask):
+     * 1/1024 base — rarer than the 1/256 dungeon coat — because the pond is
+     * an infinitely repeatable, zero-risk roll. The Super Rod floors the
+     * denominator at 512 so late-game fishing is exactly twice as kind.
+     */
+    fishShinyChance: 1 / 1024,
+    fishShinyChanceSuperRod: 1 / 512,
+    /**
+     * Slow-path rank tier that opens the pond without the story gate
+     * (doc 19 §3.1: the web always leaves a patient road in).
+     */
+    fishPondRankTier: 2,
+    /** Catches needed to unlock the Good Rod (or rank tier 3 — either works). */
+    fishGoodRodCatches: 25,
+    /** Rank tier that also unlocks the Good Rod without the catch count. */
+    fishGoodRodRankTier: 3,
+    /** Catches needed (with the `square.pond.lines` beat) for the Super Rod. */
+    fishSuperRodCatches: 100,
+    /**
+     * Junk-table weights (fishing.config builds the table; the numbers live
+     * here). Pearls sell on the spot — Whiscash trades them for Poké rather
+     * than minting new registry items whose CDN textures don't exist yet.
+     */
+    fishJunkWeights: { pearl: 30, bigPearl: 8, berry: 40, furniture: 12, lines: 10 },
+    /** Instant sale value of a pearl / big pearl pulled from the pond. */
+    fishPearlMoney: 140,
+    fishBigPearlMoney: 700,
+    /** Whiscash's lost lines: how many exist to find (thread collectible). */
+    fishLinesTotal: 6,
+    /** Catch size = dex height (cm) × a seeded variance in this range. */
+    fishSizeVarianceMin: 0.75,
+    fishSizeVarianceMax: 1.3,
+    /** Pond tickets earned per landed Pokémon. */
+    fishTicketsPerCatch: 1,
+    /** Daily cap on pond tickets (UTC day key, same clock as the daily board). */
+    fishTicketCapPerDay: 10,
+    /** Bonus tickets for catching the daily contest species (once per day). */
+    fishContestBonus: 5,
+    /**
+     * Roster storage cap enforced by the pond: a catch is refused (with a
+     * logged line, never silently lost) once storage holds this many. The
+     * roster is otherwise unbounded today; this is fishing-only until a
+     * global cap exists.
+     */
+    rosterStorageCap: 500,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

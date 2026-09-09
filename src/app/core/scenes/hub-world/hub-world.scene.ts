@@ -18,6 +18,7 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
+import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
@@ -56,6 +57,9 @@ import {
 import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import { playPondUnlock, POND_CUTSCENE_DEX_NOS } from './pond-cutscene';
+import { FishingService } from '../../services/fishing/fishing.service';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -86,7 +90,8 @@ type StationKey =
     | 'party'
     | 'spring'
     | 'bank'
-    | 'guild';
+    | 'guild'
+    | 'pond';
 
 interface HubStation {
     key: StationKey;
@@ -124,6 +129,7 @@ export class HubWorldScene extends BaseScene {
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
+    private readonly fishing = inject(FishingService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -142,10 +148,27 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Whiscash Pond (doc 27 / T3) — west edge, beside the Luminous
+        // Spring (Manaphy next door is the grudge). First-pass coords; a
+        // Tiled "Stations" point named 'pond' overrides them. Feature-flag
+        // gated until the T0 forgotten-place web replaces the flag.
+        ...(BALANCE.fishingEnabled
+            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 60, y: 430, npcId: '0340', npcName: 'Whiscash' }]
+            : []),
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
     private dialogBusy = false;
+    /**
+     * `square.pond` beat resolved on create. While false the pond is a
+     * "forgotten place" stand-in: graypatch-tinted NPC, closed line on
+     * interact (T0's real forgotten-prop pattern replaces this).
+     */
+    private pondUnlocked = false;
+    private pondSprite?: Phaser.GameObjects.Sprite;
+    private pondLabel?: Phaser.GameObjects.Text;
+    /** Last fishing phase seen by the update poll — emotes fire on edges. */
+    private lastFishingPhase = 'idle';
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
         string,
@@ -160,6 +183,8 @@ export class HubWorldScene extends BaseScene {
             lastSeen: number;
             walking: boolean;
             direction: Direction8;
+            /** Last fishing pose seen (presence fs) — splash fires on edges. */
+            fs: number;
         }
     >();
     private hubGhostsLoading = new Set<string>();
@@ -291,13 +316,14 @@ export class HubWorldScene extends BaseScene {
         }
 
         // Pokémon Square stations: walk up + press E/Space (doc 08)
+        this.pondUnlocked = await this.storyState.hasBeat('square.pond');
         await this.createStations();
 
-        // Any open dialog OR the Tab menu owns input: the walker stops
-        // (Phaser reads key STATE, so only a shared gate can stop it —
-        // doc 10 input worlds)
+        // Any open dialog OR the Tab menu OR the fishing minigame owns
+        // input: the walker stops (Phaser reads key STATE, so only a shared
+        // gate can stop it — doc 10 input worlds)
         this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.fishing.active();
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
@@ -376,6 +402,27 @@ export class HubWorldScene extends BaseScene {
 
         // Party presence: broadcast our square position, mirror teammates
         this.events.on('update', () => this.syncHubPresence());
+
+        // Leaving the hub (dungeon start, scene swap) reels the line in —
+        // the minigame is hub-only and must not tick over other scenes.
+        this.events.once('shutdown', () => this.fishing.end());
+
+        // Fishing minigame feedback on the canvas side: the bite pops '!'
+        // over the player (CutsceneDirector.emote), the landing a '♪'.
+        this.events.on('update', () => {
+            const phase = this.fishing.phase();
+            if (phase === this.lastFishingPhase) return;
+            this.lastFishingPhase = phase;
+            const sprite = this.player?.sprite;
+            if (!sprite) return;
+            if (phase === 'bite') {
+                void new CutsceneDirector(this, {
+                    onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
+                }).emote(sprite, '!');
+            } else if (phase === 'landed') {
+                void new CutsceneDirector(this).emote(sprite, '♪');
+            }
+        });
 
         // Hub-entry sequence — these each own the screen, so they must run
         // one after another, never concurrently (a frozen-run Resume dialog
@@ -567,6 +614,48 @@ export class HubWorldScene extends BaseScene {
                 if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
                 await this.storyState.markBeat('act1.vignette-bell');
                 return;
+            }
+
+            // T3 `square.pond` unlock (doc 27 §1): the second Tiny Woods
+            // visit found the Old Rod. Clear COUNTS aren't representable
+            // until T0's progression web lands, so the fast path reads
+            // first-graypatch + tiny-woods cleared (the graypatch beat
+            // itself needs Mt. Thunder, well past a second Tiny Woods run);
+            // the slow path is the rank tier. Brief-sanctioned fallback.
+            if (BALANCE.fishingEnabled && !this.pondUnlocked) {
+                const profile = await this.save.getProfile();
+                const fastPath =
+                    (await this.storyState.hasBeat('act1.first-graypatch')) &&
+                    this.progress.isCleared('tiny-woods');
+                const slowPath = rankForRp(profile.rankPoints).tier >= BALANCE.fishPondRankTier;
+                if (fastPath || slowPath) {
+                    const script =
+                        castScript ?? (await this.buildLeaderStandInScript());
+                    if (script) {
+                        const pondStation = this.stations.find(s => s.key === 'pond');
+                        await this.runStoryScene(script, POND_CUTSCENE_DEX_NOS, () =>
+                            playPondUnlock({
+                                stage: this.sceneStage!,
+                                director: this.sceneDirector!,
+                                script,
+                                speciesName: s => this.storyState.speciesName(s),
+                                say: lines => this.sayStory(lines),
+                                pondPoint: {
+                                    x: pondStation?.x ?? 60,
+                                    y: pondStation?.y ?? 430,
+                                },
+                                springPoint: this.stationNpcAt('spring'),
+                                playerSprite: this.player.sprite,
+                                playSfx: key => void this.battleSfx.play(key),
+                                restoreCamera: () => this.restoreCameraFollow(),
+                            }),
+                        );
+                        await this.storyState.markBeat('square.pond');
+                        this.pondUnlocked = true;
+                        this.setPondLocked(false);
+                        return;
+                    }
+                }
             }
         } catch (error) {
             console.error('[Story] cutscene failed', error);
@@ -778,10 +867,21 @@ export class HubWorldScene extends BaseScene {
                     existing.snaps.push(snap);
                     if (existing.snaps.length > 20) existing.snaps.shift();
                 }
-                // Cutscene marker (doc 13): teammates see why this player is idle
+                // Cutscene marker (doc 13): teammates see why this player is idle.
+                // Fishing pose (doc 27, presence fs): the ghost shows the rod.
                 existing.label.setText(
-                    peer.inCutscene ? `${peer.name} 🎬 in a scene…` : peer.name,
+                    peer.inCutscene
+                        ? `${peer.name} 🎬 in a scene…`
+                        : (peer.fs ?? 0) > 0
+                          ? `${peer.name} 🎣`
+                          : peer.name,
                 );
+                // Splash edge (fs 2 = bite/landing): same '!' the owner sees
+                const fs = peer.fs ?? 0;
+                if (fs !== existing.fs) {
+                    existing.fs = fs;
+                    if (fs === 2) void new CutsceneDirector(this).emote(existing.sprite, '!');
+                }
                 continue;
             }
             if (this.hubGhostsLoading.has(peer.peerId)) continue;
@@ -828,6 +928,7 @@ export class HubWorldScene extends BaseScene {
                 lastSeen: 0,
                 walking: false,
                 direction: dir,
+                fs: 0,
             });
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
@@ -1213,6 +1314,7 @@ export class HubWorldScene extends BaseScene {
                 .setOrigin(0.5, 1)
                 .setDepth(50);
             this.keepLabelOnMap(label);
+            if (station.key === 'pond') this.pondLabel = label;
 
             if (station.key === 'gate') {
                 // Make the adventure entry point unmissable (doc 08 §1)
@@ -1245,17 +1347,34 @@ export class HubWorldScene extends BaseScene {
                         driver.setIdle('down');
                         sprites.sprite.setDepth(40);
                         if (station.npcVariant) await manager.switchVariant('0000');
+                        if (station.key === 'pond') this.pondSprite = sprites.sprite;
                     }
                 } catch {
                     /* NPC sprite is flavor — the station still works */
                 }
             }
         }
+        this.setPondLocked(!this.pondUnlocked);
 
         this.interactPrompt = this.addHubText(0, 0, '', 12, { color: '#ffd54f' })
             .setOrigin(0.5, 1)
             .setDepth(60)
             .setVisible(false);
+    }
+
+    /**
+     * Forgotten-pond stand-in (T0's pattern, T3's flag): while locked the
+     * elder and his sign wear the graypatch gray (0x9aa0a8 — the same coat
+     * the dungeon graypatch room uses), and wake to full color on unlock.
+     */
+    private setPondLocked(locked: boolean): void {
+        if (locked) {
+            this.pondSprite?.setTint(0x9aa0a8).setAlpha(0.85);
+            this.pondLabel?.setTint(0x9aa0a8);
+        } else {
+            this.pondSprite?.clearTint().setAlpha(1);
+            this.pondLabel?.clearTint();
+        }
     }
 
     /**
@@ -1302,6 +1421,8 @@ export class HubWorldScene extends BaseScene {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
         if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
+        // Space/E belong to the minigame while a line is in the water
+        if (this.fishing.active()) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -1343,7 +1464,34 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'pond':
+                await this.openPondStation();
+                return;
         }
+    }
+
+    /**
+     * Whiscash Pond (doc 27): a closed line while forgotten (`square.pond`
+     * unset), the Fish/Log/Rods dialog once the unlock scene has played.
+     */
+    private async openPondStation(): Promise<void> {
+        if (!this.pondUnlocked) {
+            try {
+                const script =
+                    (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+                if (!script) return;
+                const whiscash = script.as({
+                    species: 'Whiscash',
+                    dexNo: 340,
+                    name: this.storyState.speciesName('Whiscash'),
+                });
+                await this.sayStory([whiscash('story.square.pond.closed.1')]);
+            } catch (error) {
+                console.error('[Story] pond closed line failed', error);
+            }
+            return;
+        }
+        this.openSimpleDialog(PondDialogComponent);
     }
 
     /**

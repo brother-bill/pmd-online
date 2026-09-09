@@ -5,7 +5,10 @@
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>
         <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
-        <app-hub-menu *ngSwitchCase="Scenes.HubWorld"></app-hub-menu>
+        <ng-container *ngSwitchCase="Scenes.HubWorld">
+            <app-hub-menu></app-hub-menu>
+            <app-fishing-overlay></app-fishing-overlay>
+        </ng-container>
     </ng-container>
 </div>
 <!-- F3 debug menu: every scene, dev/?debug only (renders nothing otherwise) -->

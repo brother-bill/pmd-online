@@ -227,6 +227,117 @@
                 "3": "(1,000 Poké)",
                 "4": "Well alrighty then..."
             }
+        },
+        "square": {
+            "pond": {
+                "closed": {
+                    "1": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it."
+                },
+                "unlock": {
+                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows.",
+                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
+                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
+                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
+                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
+                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open."
+                }
+            }
+        },
+        "fishing": {
+            "msg": {
+                "cast": "You cast the line out over the pond…",
+                "bite": "Something bites!",
+                "reel": "Hold steady — reel it in, ease off when it pulls!",
+                "missed": "It slipped the hook. The ripples settle.",
+                "escaped": "The line snapped free — it got away!",
+                "landed": "Landed a {{species}}! ({{size}} cm)",
+                "shiny": "✨ Its coat glitters — a shiny!",
+                "tickets": "Whiscash hands over {{n}} pond ticket(s).",
+                "contest": "Today's contest catch — a {{species}}! Bonus {{n}} tickets!",
+                "storageFull": "The {{species}} thrashes free — the team storage is full, so Whiscash releases it gently.",
+                "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
+                "rodUnlocked": {
+                    "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
+                    "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                }
+            },
+            "junk": {
+                "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
+                "bigPearl": "A big pearl! Whiscash trades it for {{n}} Poké, whiskers twitching.",
+                "berry": "You fished up a {{item}}! It goes in the bag.",
+                "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
+                "furniture": {
+                    "driftwoodShelf": "You haul up a driftwood shelf. Whiscash sets it aside for your home… whenever you have one.",
+                    "lilyLamp": "You haul up a lily-pad lamp, still faintly glowing. Set aside for the home pond.",
+                    "pebbleTable": "You haul up a pebble table, river-smooth. Set aside for the home pond."
+                },
+                "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
+                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
+            },
+            "rod": {
+                "old": {
+                    "name": "Old Rod",
+                    "desc": "Whiscash's returned keepsake. Common and uncommon water dwellers bite.",
+                    "gate": "Open the pond"
+                },
+                "good": {
+                    "name": "Good Rod",
+                    "desc": "Deeper casts. Rare and very rare pools open up.",
+                    "gate": "Reach rank tier 3, or land 25 catches"
+                },
+                "super": {
+                    "name": "Super Rod",
+                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "gate": "Return all of Whiscash's lines and land 100 catches"
+                }
+            },
+            "prize": {
+                "skinReed": "Reed-wrapped rod skin",
+                "skinGilded": "Gilded rod skin",
+                "aquarium": "Aquarium (placeholder)"
+            },
+            "ui": {
+                "title": "Whiscash Pond",
+                "tickets": "tickets",
+                "tab": {
+                    "fish": "Fish",
+                    "log": "Log",
+                    "rods": "Rods & Prizes"
+                },
+                "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
+                "currentRod": "Rod",
+                "contestToday": "Today's contest catch: {{species}}",
+                "patient": "Patient fishing",
+                "patientHint": "The strike window stays open until you press — same odds, no timer.",
+                "simpleReel": "Simple reel",
+                "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
+                "totalCatches": "{{n}} total catches",
+                "linesFound": "lines found {{n}}/{{total}}",
+                "shinyCaught": "shiny caught",
+                "unlocked": "Unlocked",
+                "prizes": "Prizes",
+                "owned": "Owned",
+                "bought": "Whiscash wraps it in wet leaves. Yours.",
+                "cannotAfford": "Not enough tickets yet.",
+                "cast": "Cast your line",
+                "leave": "Leave",
+                "castAgain": "Cast again",
+                "progress": "Reel progress",
+                "tension": "Line tension",
+                "release": "It's pulling — let go!",
+                "log": "Pond log",
+                "hint": "Space/E or pad A: strike & reel · hold to reel, release on pulls · Esc/B: leave",
+                "holdReel": "Hold to reel",
+                "strike": "Strike!",
+                "phase": {
+                    "wait": "The bobber drifts…",
+                    "bite": "NOW! Set the hook!",
+                    "reel": "Reel it in!",
+                    "landed": "Caught it!",
+                    "missed": "It got away…",
+                    "escaped": "The line snapped…"
+                }
+            }
         }
     },
     "species": {

@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -117,6 +117,14 @@ export const pmdRosterSchema = {
                 speed: { type: 'number' },
                 maxHp: { type: 'number' },
             },
+        },
+        /**
+         * v6 (2026-09-09): where the Pokémon came from ('pond' for Whiscash
+         * Pond catches, doc 27 §5); absent = dungeon recruit.
+         */
+        origin: {
+            type: 'string',
+            maxLength: 32,
         },
         recruitedAt: {
             type: 'string',
@@ -234,6 +242,33 @@ export const pmdProgressSchema = {
         },
     },
     required: ['id', 'highestUnlockedIndex', 'clearedIds', 'updatedAt'],
+};
+
+/**
+ * Town activity records (doc 19 §8) — single doc, id 'main'. T3 lands the
+ * collection with ONLY the fishing field because the T0 town-records ticket
+ * has not merged; other activities add sibling optional fields here.
+ * Local-only for now: NOT in the pmd-contracts sync blob (adding it there
+ * needs an api-time redeploy — doc 21 §3.6 M-A).
+ */
+export const pmdTownRecordsSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
+        fishing: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'updatedAt'],
 };
 
 /**

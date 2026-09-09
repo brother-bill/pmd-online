@@ -3,9 +3,10 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
     id: string;
@@ -72,7 +73,19 @@ export interface PmdRosterEntry {
      * §4) — applied on top of computed stats at dungeon entry; absent = none.
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    /** Where the Pokémon came from ('pond' = fished, doc 27 §5); absent = dungeon. */
+    origin?: string;
     recruitedAt: string;
+}
+
+/**
+ * Town activity records (doc 19 §8), single doc id 'main'. Only fishing
+ * exists until the T0 town-records ticket merges. Local-only (not synced).
+ */
+export interface PmdTownRecords {
+    id: string;
+    fishing?: PmdFishingRecord;
+    updatedAt: string;
 }
 
 export interface PmdBagEntry {
@@ -164,6 +177,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -233,14 +247,15 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts —
-                    // all optional, no transform.
+                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
+                    // v6 origin — all optional, no transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
                 },
                 pmdBag: {
@@ -253,6 +268,9 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,
