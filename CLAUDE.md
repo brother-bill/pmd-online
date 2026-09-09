@@ -56,6 +56,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 ## Workflow
 
-- The user commits and pushes themselves — do not commit unless asked.
+- **Human sessions:** the user commits and pushes themselves — do not commit
+  unless asked.
+- **Fleet agent jobs: you MUST commit.** The runner publishes *commits*; it
+  does not commit for you, so an uncommitted worktree publishes nothing and
+  the job reports success with the work stranded. This happened to seven jobs
+  on 2026-09-08 (#344, #345, #347, #348, #349, #351, #352), every one of them
+  green, every one of them lost until retried, because they read the line
+  above and obeyed it. `git add -A` (not `-a`, which stages only tracked
+  files) and commit before you finish, and report `git status --porcelain` in
+  the handoff.
 - Dev server: `ng serve --port 4201`; debug hotkeys and generators are
   gated behind `?debug`.
