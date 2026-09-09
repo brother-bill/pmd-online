@@ -85,6 +85,33 @@ export const BALANCE = {
      */
     raidBossEnrageAtHpFraction: 0.3,
     raidBossEnrageDamage: 1.4,
+    // ─── Marowak Dojo (dojo-config) ───
+    /**
+     * Tickets paid for a won bout — the dojo's currency, spent on prizes.
+     * Deliberately small next to the daily cap: the cap is what a session
+     * can earn, this is what one fight is worth, and the gap is how many
+     * fights a session is (six). Sparring (T5b) pays from the SAME cap, so
+     * a player cannot double-dip by alternating mazes and matches.
+     */
+    dojoTicketsPerWin: 2,
+    /** Shared daily ticket ceiling across mazes AND sparring. */
+    dojoTicketCapPerDay: 12,
+    /**
+     * Hazard densities on ONE HALF of the dojo arena (the other half is a
+     * mirror of it, so the effective floor coverage is the same number).
+     * Low on purpose: the arena must read as a fair mat with obstacles, not
+     * as a maze — and every point of density is a point of chance that the
+     * reachability guard has to regenerate the layout.
+     */
+    dojoArenaPillarChance: 0.12,
+    dojoArenaWaterChance: 0.1,
+    dojoArenaTrapChance: 0.06,
+    /**
+     * Reachability attempts before the builder repairs the layout by hand.
+     * Pinned by the arena golden — a change here re-rolls every arena, so
+     * it is a deliberate act, not a tuning nudge.
+     */
+    dojoArenaMaxAttempts: 8,
     /**
      * Dungeon-select readiness marker: how far the party's average level may
      * sit below a dungeon's opening enemy level before the list flags the

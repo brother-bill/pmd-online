@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -155,6 +155,34 @@ export interface PmdRunState {
     updatedAt: string;
 }
 
+/**
+ * Marowak Dojo records (dojo-config). Belts are the Gates, tickets the
+ * currency, `clears` the honour wall.
+ */
+export interface PmdDojoRecord {
+    /** Belts earned, by belt id. Order is DOJO_BELTS, not insertion order. */
+    belts: string[];
+    /** Bout id → times won. */
+    clears: Record<string, number>;
+    /** Bout id → ISO timestamp of the first win. */
+    firstClearedAt: Record<string, string>;
+    /** Unspent tickets. */
+    tickets: number;
+    /** Local day key (YYYY-MM-DD) the daily earn counter belongs to. */
+    ticketDay: string;
+    /** Tickets earned on `ticketDay` — capped by BALANCE.dojoTicketCapPerDay. */
+    ticketsToday: number;
+    /** Marowak has fought his bout and stayed in town (doc 20 §8). */
+    marowakResident: boolean;
+}
+
+/** One doc per profile, one sub-object per town facility (doc 19). */
+export interface PmdTownRecords {
+    id: string;
+    dojo?: PmdDojoRecord;
+    updatedAt: string;
+}
+
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
@@ -164,6 +192,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -269,6 +298,9 @@ export class DatabaseService {
                         5: (d: unknown) => d,
                     },
                 },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
+                },
             });
 
             // Check if migration is needed
@@ -349,6 +381,31 @@ export class DatabaseService {
         await this.ready;
         await this.database!.pmdProgress.upsert(fresh);
         return fresh;
+    }
+
+    // ─── Town-facility records (doc 19) ───
+
+    /** Load (or create) the single town-records doc. */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        await this.ready;
+        const existing = await this.database!.pmdTownRecords.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdTownRecords;
+        const fresh: PmdTownRecords = { id: 'main', updatedAt: new Date().toISOString() };
+        await this.database!.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    /** Merge a patch into the town-records doc (facility keys are optional). */
+    async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdTownRecords.upsert(updated);
+        return updated;
     }
 
     // ─── Run-state quicksaves (doc 05 §4): one parked run per activity ───

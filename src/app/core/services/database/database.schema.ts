@@ -335,6 +335,34 @@ export const pmdRunStateSchema = {
     ],
 };
 
+/**
+ * Town-facility records (doc 19) — one doc, one sub-object per facility.
+ *
+ * Deliberately a single document rather than a collection per facility:
+ * these are small, they are read together (the hub opens several stations a
+ * visit), and every future facility is then a new OPTIONAL key rather than
+ * a new collection and a new migration.
+ */
+export const pmdTownRecordsSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Marowak Dojo (dojo-config): belts, clears, tickets. */
+        dojo: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'updatedAt'],
+};
+
 export const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',

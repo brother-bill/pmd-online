@@ -261,6 +261,13 @@ export interface TurnEngineContext {
     promptMoveReplace?(entity: DungeonEntity, newMove: string): Promise<string | null>;
     /** Notify the StatusEngine an entity took a hit (wake rolls, thaw, petrify break). */
     notifyEntityDamaged?(target: DungeonEntity, moveType?: string): void;
+    /**
+     * True in modes where nothing may gain experience — the Marowak Dojo
+     * (dojo-config), whose entrants are discarded level-capped copies. It
+     * has to be asked HERE and not only at the kill site, because XP also
+     * arrives from held items (Joy Ribbon) that never touch awardExperience.
+     */
+    isXpDisabled?(): boolean;
 }
 
 /** One resolved hit, before/after the enemy tuning layer (doc 01 tuning workflow). */

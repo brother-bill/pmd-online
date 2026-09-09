@@ -52,6 +52,22 @@ if (referenced.size === 0) {
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Marowak Dojo (dojo-config): belts, rulesets, tabs and bout names are
+    // all built from ids, so the scanner can't see any of them.
+    ...['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'].map(
+        v => `story.dojo.belt.${v}`,
+    ),
+    ...['bare', 'pillars', 'hazard', 'tide', 'master'].map(v => `story.dojo.ruleset.${v}`),
+    ...['mazes', 'spar', 'belts'].map(v => `story.dojo.tab.${v}`),
+    ...[
+        'marowak-first',
+        'bidoof-gang',
+        'magnemite-patrol',
+        'kecleon-dispute',
+        'team-rascal',
+        'team-alakazam',
+        'marowak-last',
+    ].map(v => `story.dojo.bout.${v}.name`),
 ];
 // Choice prompts → their `-opt` option-label subtrees (doc 14 §4):
 const CHOICE_OPTIONS: Record<string, string[]> = {

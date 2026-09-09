@@ -227,6 +227,116 @@
                 "3": "(1,000 Poké)",
                 "4": "Well alrighty then..."
             }
+        },
+        "dojo": {
+            "title": "Marowak Dojo",
+            "leave": "Leave the mat",
+            "tab": {
+                "mazes": "Mazes",
+                "spar": "Spar",
+                "belts": "Belts & Prizes"
+            },
+            "belt": {
+                "white": "White Belt",
+                "yellow": "Yellow Belt",
+                "orange": "Orange Belt",
+                "green": "Green Belt",
+                "blue": "Blue Belt",
+                "brown": "Brown Belt",
+                "black": "Black Belt"
+            },
+            "ruleset": {
+                "bare": "the bare mat",
+                "pillars": "pillars",
+                "hazard": "pillars and traps",
+                "tide": "pillars and water",
+                "master": "the master's mat"
+            },
+            "rule": {
+                "bare": "nothing to hide behind",
+                "pillars": "pillars",
+                "water": "water",
+                "traps": "traps"
+            },
+            "mazes": {
+                "lede": "Every fighter here is somebody you know. That is the point.",
+                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
+                "ruleset": "Level cap {{cap}} · {{hazards}}",
+                "fight": "Step up",
+                "fight-a11y": "Fight {{name}}",
+                "won": "· won {{count}}×",
+                "locked": "Locked — earn the {{belt}} first"
+            },
+            "spar": {
+                "empty": "The mats are empty."
+            },
+            "belts": {
+                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
+                "held": "— earned",
+                "not-held": "— not yet",
+                "opens": "Opens: {{rulesets}}",
+                "opens-nothing": "Opens nothing further — the wall ends here.",
+                "prizes": "First-clear prizes",
+                "prize": "{{item}} ×{{qty}}"
+            },
+            "results": {
+                "title": "Bout results",
+                "subtitle": "Marowak Dojo",
+                "won": "A clean win.",
+                "lost": "Down on the mat.",
+                "won-body": "Marowak nods once. That is the whole ceremony.",
+                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
+                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
+                "belt": "Earned the {{belt}}",
+                "prize": "First-clear prize: {{item}} ×{{qty}}",
+                "tickets": "Earned {{count}} dojo ticket(s)",
+                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
+                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
+                "team": "On the mat",
+                "leave": "Leave the mat"
+            },
+            "bout": {
+                "marowak-first": {
+                    "name": "Marowak, the first lesson"
+                },
+                "bidoof-gang": {
+                    "name": "The Bidoof gang, all four"
+                },
+                "magnemite-patrol": {
+                    "name": "Magnemite's patrol drill"
+                },
+                "kecleon-dispute": {
+                    "name": "The Kecleon brothers' berry dispute"
+                },
+                "team-rascal": {
+                    "name": "Team Rascal, allegedly training"
+                },
+                "team-alakazam": {
+                    "name": "Team Alakazam, visiting"
+                },
+                "marowak-last": {
+                    "name": "Marowak, the last lesson"
+                }
+            }
+        },
+        "square": {
+            "dojo": {
+                "closed": {
+                    "1": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now."
+                },
+                "first": {
+                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
+                },
+                "open": {
+                    "1": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\""
+                },
+                "sos": {
+                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
+                },
+                "label": {
+                    "closed": "The old dojo"
+                }
+            }
         }
     },
     "species": {

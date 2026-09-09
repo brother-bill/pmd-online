@@ -706,6 +706,7 @@ export class SaveService {
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdMissions);
         await wipe(collections.pmdProgress);
+        await wipe(collections.pmdTownRecords);
 
         await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         for (const entry of blob.roster) {
@@ -721,6 +722,11 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
+        // Town records (doc 19) — absent on pre-dojo blobs, in which case the
+        // doc is simply re-created empty on the next facility visit.
+        if (blob.townRecords) {
+            await collections.pmdTownRecords.insert({ ...blob.townRecords, id: 'main' });
+        }
     }
 
     // ─── money ───

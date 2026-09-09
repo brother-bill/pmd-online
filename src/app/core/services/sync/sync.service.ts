@@ -31,13 +31,14 @@ export class SyncService {
 
     /** Assemble (and schema-validate) the full snapshot from RxDB. */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
-        const [profile, roster, bag, storage, missions, progress] = await Promise.all([
+        const [profile, roster, bag, storage, missions, progress, townRecords] = await Promise.all([
             this.save.getProfile(),
             this.save.getRoster(),
             this.save.getBag(),
             this.save.getStorage(),
             this.save.getMissions(),
             this.db.getProgress(),
+            this.db.getTownRecords(),
         ]);
 
         const blob: PmdSaveBlob = {
@@ -47,6 +48,7 @@ export class SyncService {
             storage,
             progress,
             missions,
+            townRecords,
             savedAt: new Date().toISOString(),
             schemaVersion: SAVE_SCHEMA_VERSION,
         };
