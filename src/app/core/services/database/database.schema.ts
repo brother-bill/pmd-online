@@ -335,6 +335,66 @@ export const pmdRunStateSchema = {
     ],
 };
 
+/**
+ * Town-feature persistence (doc 19): tickets, chat prefs and the later
+ * feature tickets' opaque records — one doc, id 'main', every field
+ * optional so each sibling ticket lands as an identity migration.
+ *
+ * NOT in the pmd-contracts save blob yet: PmdSaveBlobSchema strips unknown
+ * keys (doc 21 §3.6), so syncing this collection waits on milestone M-A.
+ * Until then town records are local-only — offline-correct (doc 21 §6),
+ * but not carried across a cloud restore.
+ */
+export const pmdTownRecordsSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** ticketId → held count (minigame/dojo currencies). */
+        tickets: {
+            type: 'object',
+        },
+        /** ticketId → { day, earned } — per-day earn caps (doc 21 §4). */
+        ticketDay: {
+            type: 'object',
+        },
+        /** Closed-vocabulary chat phrases unlocked (doc 20 §6 moderation rule). */
+        quickChatUnlocked: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        mutedPeers: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        chatOptIn: {
+            type: 'boolean',
+        },
+        /** Opaque records for the sibling feature tickets. */
+        fishing: {
+            type: 'object',
+        },
+        dojo: {
+            type: 'object',
+        },
+        yard: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id'],
+};
+
 export const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',
