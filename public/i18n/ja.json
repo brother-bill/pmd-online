@@ -227,6 +227,201 @@
                 "3": "(1,000 Poké)",
                 "4": "Well alrighty then..."
             }
+        },
+        "square": {
+            "post": {
+                "intro": {
+                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
+                    "2": "Trade Post. I'm Pelipper — postmaster, appraiser, and the reason none of this ends in tears.",
+                    "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
+                    "4": "Anything you buy, anything sent to you — it lands in your vault here. Take it out when you want it.",
+                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                },
+                "return": {
+                    "1": "Back again? Vault's where you left it. Seven-C still applies."
+                },
+                "board-notice": "NOTICE: The Trade Post is open. Registered goods only — Pelipper will not take anything out of your pack. (Postal regulation 7-C.)",
+                "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
+                "kecleon": {
+                    "1": "The Kecleon brothers run the Import stall in the corner — the green one prices everything, and the purple one disagrees with him.",
+                    "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
+                }
+            }
+        },
+        "market": {
+            "title": "Trade Post",
+            "table": {
+                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
+            },
+            "search": {
+                "label": "Search"
+            },
+            "reference": "Kecleon Imports asks {{price}}P.",
+            "guest": {
+                "signin": "Sign in from the main menu to trade at the Post.",
+                "hint": "Only registered goods trade here — signing in is what lets Pelipper register anything to you."
+            },
+            "action": {
+                "buy": "Buy",
+                "list": "List",
+                "cancel": "Take down",
+                "dismiss": "Not now",
+                "withdraw": "Withdraw",
+                "import": "Import",
+                "sell": "Sell",
+                "close": "Close"
+            },
+            "tabs": {
+                "market": "Market",
+                "stall": "My Stall",
+                "vault": "Vault",
+                "imports": "Imports",
+                "parcels": "Parcels"
+            },
+            "column": {
+                "good": "Goods",
+                "seller": "Seller",
+                "price": "Price",
+                "status": "Status",
+                "listed": "Listed",
+                "action": "Action"
+            },
+            "status": {
+                "open": "For sale",
+                "sold": "Sold",
+                "expired": "Expired"
+            },
+            "sort": {
+                "action": "Sort by {{column}} — currently {{order}}",
+                "ascending": "sorted low to high",
+                "descending": "sorted high to low",
+                "unsorted": "not sorted"
+            },
+            "filter": {
+                "label": "Show",
+                "all": "Everything",
+                "item": "Items",
+                "pokemon": "Pokémon",
+                "poke": "Poké"
+            },
+            "good": {
+                "item": "{{name}} ×{{qty}}",
+                "pokemon": "{{name}} Lv{{level}}",
+                "poke": "{{amount}} Poké"
+            },
+            "empty": {
+                "market": "No listings at the Post right now.",
+                "stall": "Your stall is empty.",
+                "vault": "Your vault is empty — nothing here to trade.",
+                "parcels": "No parcels waiting."
+            },
+            "page": {
+                "prev": "Previous",
+                "next": "Next",
+                "of": "Page {{page}} of {{pages}}"
+            },
+            "buy": {
+                "action": "Buy {{good}} for {{price}} Poké",
+                "confirm": {
+                    "title": "Buy from the Post?",
+                    "body": "{{good}} — {{price}}P plus a {{fee}}P handling fee, {{total}}P in total. It goes straight into your vault."
+                },
+                "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
+                "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
+            },
+            "list": {
+                "heading": "List from your vault",
+                "pick": "Choose",
+                "slots": "{{open}} of {{slots}} stall slots in use.",
+                "price": {
+                    "label": "Asking price",
+                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                },
+                "confirm": {
+                    "title": "List at the Post?",
+                    "body": "Put {{good}} on the market for {{price}}P?"
+                },
+                "ok": "{{good}} is on the market for {{price}}P.",
+                "fail": "Pelipper stamps the form REJECTED. Nothing was listed."
+            },
+            "cancel": {
+                "action": "Take down the listing for {{good}}",
+                "confirm": {
+                    "title": "Take it down?",
+                    "body": "Pull {{good}} back off the market and into your vault?"
+                },
+                "ok": "Listing taken down.",
+                "fail": "That listing could not be taken down."
+            },
+            "withdraw": {
+                "action": "Withdraw {{good}} from the vault",
+                "confirm": {
+                    "title": "Withdraw from the vault?",
+                    "body": "{{good}} comes out of the Post for good — once it is yours, it cannot go back in."
+                },
+                "ok": {
+                    "item": "{{good}} is in your bag.",
+                    "item-storage": "{{good}} wouldn't fit in your bag — Kangaskhan is holding it for you.",
+                    "pokemon": "{{good}} joined your team and is waiting in storage.",
+                    "poke": "{{amount}} Poké went into your bank account."
+                },
+                "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
+                "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
+                "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
+                "fail": "The withdrawal did not go through. Nothing left the vault."
+            },
+            "vault": {
+                "locked": "Committed — listed or parcelled",
+                "ready": "Ready to withdraw"
+            },
+            "imports": {
+                "price": "They ask {{price}}P",
+                "sellback": "they pay {{price}}P",
+                "fail": "The brothers wave you off. Nothing changed hands.",
+                "buy": {
+                    "action": "Import {{good}} for {{price}} Poké",
+                    "confirm": {
+                        "title": "Buy from Kecleon Imports?",
+                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                    },
+                    "ok": "{{good}} is in your vault."
+                },
+                "sell": {
+                    "action": "Sell {{good}} to Kecleon Imports",
+                    "heading": "Sell to the brothers",
+                    "confirm": {
+                        "title": "Sell to Kecleon Imports?",
+                        "body": "Hand {{good}} over the counter?"
+                    },
+                    "ok": "Sold. {{good}} is off your hands."
+                }
+            },
+            "parcels": {
+                "compose": "Send a parcel",
+                "accept": "Accept",
+                "decline": "Decline",
+                "send": "Send",
+                "code": {
+                    "label": "Friend code",
+                    "hint": "The code of the team you're sending to. They accept it at their own Post."
+                },
+                "from": "from {{code}}",
+                "to": "to {{code}}",
+                "confirm": {
+                    "title": "Send this parcel?",
+                    "body": "Send {{good}} to {{code}}?"
+                },
+                "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
+                "accepted": "Parcel accepted — the goods are in your vault.",
+                "declined": "Parcel declined. It goes back the way it came.",
+                "fail": "That parcel could not be handled right now.",
+                "status": {
+                    "pending": "Waiting",
+                    "accepted": "Accepted",
+                    "declined": "Declined",
+                    "collected": "Collected"
+                }
+            }
         }
     },
     "species": {

@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -118,6 +118,18 @@ export const pmdRosterSchema = {
                 maxHp: { type: 'number' },
             },
         },
+        /**
+         * v6 (doc 24 §5): where this member came from. Absent = recruited in a
+         * dungeon, the ordinary case. 'vault' = withdrawn from the Trade Post,
+         * which is what makes it a VERIFIED, server-minted mon (doc 28).
+         */
+        origin: {
+            type: 'string',
+        },
+        /** v6: the server uuid this member was withdrawn under; absent = local. */
+        vaultId: {
+            type: 'string',
+        },
         recruitedAt: {
             type: 'string',
         },
@@ -133,6 +145,40 @@ export const pmdRosterSchema = {
         'isBossRecruit',
         'recruitedAt',
     ],
+};
+
+/**
+ * Town-side server acknowledgements (doc 19 §4 / doc 24 §5). One doc, one
+ * growing id list: every server hand-off the client has already APPLIED —
+ * today, Trade Post withdrawal ack ids.
+ *
+ * Withdrawals are the only way a server good enters the client-authoritative
+ * save, so they have to be exactly-once: a retried request, a replayed
+ * response, or a second tab racing the same row must not mint the goods
+ * twice. Recording the ack id before applying makes the operation idempotent
+ * without the server having to remember what this device did.
+ */
+export const pmdTownRecordsSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Applied server hand-off ids (withdrawal acks). */
+        collectedIds: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'collectedIds', 'updatedAt'],
 };
 
 /** Bag inventory entries (doc 09 §1). */

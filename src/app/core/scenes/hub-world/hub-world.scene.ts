@@ -18,6 +18,7 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
+import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
@@ -86,7 +87,8 @@ type StationKey =
     | 'party'
     | 'spring'
     | 'bank'
-    | 'guild';
+    | 'guild'
+    | 'post';
 
 interface HubStation {
     key: StationKey;
@@ -142,6 +144,10 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Trade Post (doc 24 §5) — Pelipper, postmaster. Coords are a first
+        // pass beside the board; move via the Tiled "Stations" object layer
+        // (point named 'post') when the map gets one.
+        { key: 'post', label: 'Trade Post', x: 543, y: 400, npcId: '0279', npcName: 'Pelipper' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -1343,6 +1349,9 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'post':
+                await this.openTradePost();
+                return;
         }
     }
 
@@ -1389,6 +1398,43 @@ export class HubWorldScene extends BaseScene {
         } catch (error) {
             console.error('[Story] guild induction failed', error);
         }
+    }
+
+    /**
+     * Pelipper's Trade Post (doc 24 §5). The first visit reads postal
+     * regulation 7-C — the in-world statement of the whole design: the Post
+     * only ever handles goods it registered itself, so nothing can be
+     * conjured out of a player's pack. After that the counter opens straight
+     * away with a standing line.
+     */
+    private async openTradePost(): Promise<void> {
+        const pelipper = {
+            species: 'Pelipper',
+            dexNo: 279,
+            name: this.storyState.speciesName('Pelipper'),
+        };
+        const say = (key: string) => ({
+            text: this.storyText(key),
+            speaker: { dexNo: pelipper.dexNo, name: pelipper.name, emotion: 'Normal' },
+        });
+        this.dialogBusy = true;
+        try {
+            if (await this.storyState.hasBeat('square.post-intro')) {
+                await this.sayStory([say('story.square.post.return.1')]);
+            } else {
+                await this.sayStory([
+                    this.storyText('story.square.post.intro.1'),
+                    say('story.square.post.intro.2'),
+                    say('story.square.post.intro.3'),
+                    say('story.square.post.intro.4'),
+                    say('story.square.post.intro.5'),
+                ]);
+                await this.storyState.markBeat('square.post-intro');
+            }
+        } finally {
+            this.dialogBusy = false;
+        }
+        this.openSimpleDialog(TradePostDialogComponent);
     }
 
     private openSimpleDialog(

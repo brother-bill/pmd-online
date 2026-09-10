@@ -100,7 +100,44 @@ export interface ItemDef {
     megaStone?: boolean;
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
+    /**
+     * Trade Post eligible (doc 24 §5): the server may MINT this item into a
+     * player's Vault, so it can be listed, imported and parcelled. It does
+     * NOT mean a bag copy can be traded — nothing ever leaves the local save.
+     *
+     * The eligible set is deliberately narrow: mega stones, evolution items
+     * and the key / rescue-reward items. Everyday consumables stay off the
+     * market so the economy trades in things worth couriering, and
+     * `poke_money` is never eligible (Poké moves as a `poke` Vault good, not
+     * as an item stack). Mirrored into @singularity/pmd-contracts by
+     * scripts/generate-market-items.ts — run `validate:market-items` after
+     * changing this flag.
+     */
+    vaultEligible?: boolean;
 }
+
+/**
+ * Key / rescue-reward items (doc 24 §5): the non-stone, non-evolution items
+ * the Post is allowed to carry. Rescue thank-you rewards and rank-tier
+ * grants — the items a player earns rather than buys by the dozen.
+ */
+export const VAULT_KEY_ITEM_IDS: readonly string[] = [
+    'reviver_seed',
+    'max_reviver_seed',
+    'max_elixir',
+    'protein',
+    'iron',
+    'calcium',
+    'zinc',
+    'joy_seed',
+    'friend_bow',
+    'joy_ribbon',
+    'luminous_ribbon',
+    'power_band',
+    'wonder_orb',
+    'luminous_orb',
+    'all_mach_orb',
+];
 
 function def(item: ItemDef): ItemDef {
     return item;
@@ -140,7 +177,10 @@ const GUMMI_DEFS: ItemDef[] = [
     ),
     def({ id: 'wonder_gummi', name: 'Wonder Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'iq-gain', flat: 15 }, shopWeight: 1, floorLoot: true, stackable: true }),
     def({ id: 'nectar', name: 'Nectar', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'iq-gain', flat: 10 }, shopWeight: 1, floorLoot: true, stackable: true }),
-    def({ id: 'poke_money', name: 'Poké', category: 'throwable', texture: 'Money_Yellow.None', buyPrice: 1, sellPrice: 0, effect: { kind: 'held' }, shopWeight: 0 }),
+    // Poké is a currency pile, not a tradeable stack: it moves through the
+    // Post as a `poke` Vault good. Explicitly false so the eligibility
+    // derivation below can never promote it.
+    def({ id: 'poke_money', name: 'Poké', category: 'throwable', texture: 'Money_Yellow.None', buyPrice: 1, sellPrice: 0, effect: { kind: 'held' }, shopWeight: 0, vaultEligible: false }),
 ];
 
 // ─── evolution items (doc 16) ───
@@ -190,6 +230,21 @@ const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }
         evolutionItem: true,
     }),
 );
+
+/**
+ * Stamp `vaultEligible` from the doc 24 §5 rule instead of repeating the flag
+ * on eighty defs — the mega-stone block is machine-generated, so a
+ * hand-written flag there would be wiped on the next regeneration. An
+ * explicit value on a def always wins (that is how `poke_money` stays false).
+ */
+function withVaultEligibility(item: ItemDef): ItemDef {
+    if (item.vaultEligible !== undefined) return item;
+    const eligible =
+        item.megaStone === true ||
+        item.evolutionItem === true ||
+        VAULT_KEY_ITEM_IDS.includes(item.id);
+    return eligible ? { ...item, vaultEligible: true } : item;
+}
 
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
@@ -324,8 +379,17 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'tyranitarite', name: 'Tyranitarite', category: 'held', texture: 'Stone_Brown.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
         def({ id: 'venusaurite', name: 'Venusaurite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
         // <<< MEGA_STONES_END
-    ].map(item => [item.id, item]),
+    ]
+        .map(withVaultEligibility)
+        .map(item => [item.id, item]),
 );
+
+/** Items the Trade Post may carry (doc 24 §5), sorted by id. */
+export function vaultEligibleItems(): ItemDef[] {
+    return Object.values(ITEM_REGISTRY)
+        .filter(item => item.vaultEligible === true)
+        .sort((a, b) => a.id.localeCompare(b.id));
+}
 
 /**
  * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
