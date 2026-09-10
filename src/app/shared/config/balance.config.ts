@@ -234,6 +234,24 @@ export const BALANCE = {
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
+
+    // ─── Guild Register (doc 28) ───
+    /**
+     * Hard ceiling on roster entries per player. MIRRORS the contracts'
+     * REGISTER_CONFIG.rosterCap — the server refuses a mint past it, and a
+     * client that let the roster grow further would be minting Pokémon the
+     * register will never seal. Every acquisition point checks this and
+     * refuses with a keyed line naming the remedy (Set free); nothing is
+     * ever dropped silently.
+     */
+    rosterCap: 1000,
+    /**
+     * Rows per roster page. A thousand entries cannot be one list: the
+     * register, the team desk and the storage list all page through
+     * `RosterQueryStore` at this size (doc 28 §7 — retro page controls, not
+     * virtual scroll, so the page number is a real, announceable position).
+     */
+    rosterPageSize: 50,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

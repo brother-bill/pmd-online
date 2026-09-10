@@ -147,6 +147,8 @@ import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { RegistryService } from '../../services/registry/registry.service';
+import type { RunRecruitReport } from '../../../shared/lib/registry/registry-types';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
@@ -199,7 +201,17 @@ export class DungeonScene extends BaseScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
+    private readonly guildRegistry = inject(RegistryService);
     private readonly trans = inject(TranslationService);
+
+    /**
+     * Recruits made during THIS run, with the floor each joined on — the
+     * payload of the run-end field report (doc 28 §3.1). Cleared when a run
+     * report is sent, so a resumed park never re-reports old recruits.
+     */
+    private runRecruits: RunRecruitReport[] = [];
+    /** This run's report id; also what pairs the start and end reports. */
+    private runReportId: string | null = null;
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -418,6 +430,10 @@ export class DungeonScene extends BaseScene {
         // Build the initial dungeon with whatever is loaded now (a quicksave
         // resume seeds the saved floor's layout instead of floor 1)
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
+
+        // Field report, run start (doc 28 §3.1) — the register learns which
+        // expedition this is before anything can be recruited on it.
+        this.reportRunStart(this.run.dungeon()?.floors ?? 0);
 
         // Mega evolution (2026-07-16): a leader holding its stone enters in
         // mega form — the sprite loads the mega variant (own cache key), so
@@ -1557,6 +1573,19 @@ export class DungeonScene extends BaseScene {
         // Pit: recruitment off — a recruit would write the REAL roster from
         // inside a mode that must never touch pokemon progression
         this.turnEngine.onWildRecruit = this.run.isPit() ? undefined : async recruit => {
+            // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
+            // roster never turns into a Pokémon that agreed to join and then
+            // vanished. The refusal names the remedy — Set free at the team
+            // desk — and the wild Pokémon simply stays wild.
+            if (!(await this.saveService.canAddToRoster())) {
+                this.dungeonTurnStore.addMessage(
+                    this.registerText('story.register.cap.wild', {
+                        species: recruit.species,
+                        cap: String(BALANCE.rosterCap),
+                    }),
+                );
+                return null;
+            }
             // The player decides (PMD rule) — declining leaves the wild
             // pokemon where it fell and costs nothing
             const accepted = await this.dialogService.confirm(
@@ -1575,7 +1604,22 @@ export class DungeonScene extends BaseScene {
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
                 moves: recruit.moves,
                 shiny: recruit.shiny === true,
+                origin: 'wild',
             });
+            // File it with the register (doc 28 §1) and remember it for the
+            // run's field report. Neither is awaited into the turn: the
+            // recruit is already on the roster, and a dungeon turn must not
+            // wait on the network (doc 19 §7).
+            this.runRecruits.push({
+                localId: entry.id,
+                species: entry.species,
+                dexNo: entry.dexNo,
+                level: entry.level,
+                shiny: entry.shiny === true,
+                floor: this.dungeonTurnStore.floorNumber(),
+                recruitedAt: entry.recruitedAt,
+            });
+            void this.guildRegistry.register(entry, 'wild');
             if (entry.partySlot > 0 && this.entityGrid) {
                 const spawned = await this.spawnAllyEntity(entry, recruit.position);
                 if (spawned) return 'party';
@@ -2578,6 +2622,12 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
+            // Field report, run end (doc 28 §3.1): every recruit this run made
+            // with the floor it joined on. Fire-and-queue — the hub transition
+            // below never waits on the register.
+            this.reportRunEnd(
+                endReason === 'clear' ? 'clear' : endReason === 'defeat' ? 'collapse' : 'escape',
+            );
             // Run-locked money settles with the run: credited on a live
             // exit, LOST with the collapse (it was carried), frozen runs
             // keep it in the quicksave for the rescue
@@ -3228,6 +3278,58 @@ export class DungeonScene extends BaseScene {
         addCombatBonus(entity.stats, 'spDef', held.spDef ?? 0);
     }
 
+    /**
+     * One keyed line for the Guild Register's in-dungeon messages (doc 28).
+     * The combat log is otherwise inline English — a known gap — but these
+     * are new REGISTER content, and register content is keyed. A missing key
+     * renders as the key, same convention as StoryScript.t.
+     */
+    private registerText(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /**
+     * Field report, run start (doc 28 §3.1, decision 2026-09-09). Fired once
+     * per run at the first floor build; party runs report the SHARED
+     * `RunStartPayload.runSeed`, so the register sees one seed per expedition
+     * rather than one per player's local guess.
+     *
+     * Fire-and-queue like every other registry write, and never on a pit run:
+     * pit copies are not roster Pokémon and their recruits are not real.
+     */
+    private reportRunStart(floorCount: number): void {
+        if (this.run.isPit() || this.runReportId !== null) return;
+        const dungeonId = this.run.dungeon()?.id;
+        if (!dungeonId) return;
+        this.runReportId = `${dungeonId}-${this.run.runSeed()}-${Date.now()}`;
+        this.runRecruits = [];
+        void this.saveService.getParty().then(party =>
+            this.guildRegistry.reportRunStart(
+                this.runReportId!,
+                dungeonId,
+                this.run.runSeed(),
+                floorCount,
+                party.map(m => m.id),
+            ),
+        );
+    }
+
+    /** Field report, run end — clear, collapse or escape (doc 28 §3.1). */
+    private reportRunEnd(outcome: 'clear' | 'collapse' | 'escape'): void {
+        const runId = this.runReportId;
+        if (!runId) return;
+        const recruits = this.runRecruits;
+        this.runReportId = null;
+        this.runRecruits = [];
+        void this.guildRegistry.reportRunEnd(
+            runId,
+            outcome,
+            this.dungeonTurnStore.floorNumber(),
+            recruits,
+        );
+    }
+
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
         const offsets = [
             [0, 1],
@@ -3297,15 +3399,51 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
-        await this.saveService.addToRoster(def.boss.species, level, {
+
+        // Roster cap (doc 28 §4). A raid prize is the one acquisition that
+        // must NOT be refused outright — twenty floors and a raid boss earned
+        // it. With no room it is held on the register and the week stays
+        // UNCLAIMED, so the Register page can hand it over the moment space
+        // exists. Nothing is dropped and nothing is claimed twice.
+        if (!(await this.saveService.canAddToRoster())) {
+            await this.guildRegistry.holdPrize({
+                species: def.boss.species,
+                level,
+                moves,
+                shiny: true,
+                isBossRecruit: true,
+                weekKey,
+                origin: 'raid',
+            });
+            const held = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                StoryTextDialogComponent,
+                {
+                    data: {
+                        lines: [
+                            this.registerText('story.register.cap.raid_held', {
+                                species: def.boss.species,
+                                cap: String(BALANCE.rosterCap),
+                            }),
+                        ],
+                    },
+                    ...STORY_DIALOG_BACKDROP,
+                },
+            );
+            await firstValueFrom(held.closed);
+            return;
+        }
+
+        const entry = await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
             shiny: true,
             // Straight to storage: a raid party is already full, and a
             // silently-dropped legendary would be the worst possible bug here.
             toStorage: true,
+            origin: 'raid',
         });
         await this.saveService.markRaidClaimed(weekKey);
+        void this.guildRegistry.register(entry, 'raid');
         // Tell the party immediately — peers key their own priority off this.
         this.session.updateLocalStatus({ rc: 1 });
 
@@ -3336,6 +3474,19 @@ export class DungeonScene extends BaseScene {
         };
         if (Math.random() >= bossRecruitChance(mods)) return;
 
+        // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
+        // not consumed: declining writes nothing, so a boss that couldn't fit
+        // today can still ask on a later revisit once there's room.
+        if (!(await this.saveService.canAddToRoster())) {
+            this.dungeonTurnStore.addMessage(
+                this.registerText('story.register.cap.boss', {
+                    species: def.boss.species,
+                    cap: String(BALANCE.rosterCap),
+                }),
+            );
+            return;
+        }
+
         // The player decides, same as a wild recruit (doc 03 §3): a legendary
         // joining is an offer, not a conscription. Declining writes nothing,
         // so the offer can come round again on a later revisit.
@@ -3355,10 +3506,12 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
-        await this.saveService.addToRoster(def.boss.species, level, {
+        const entry = await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
+            origin: 'boss',
         });
+        void this.guildRegistry.register(entry, 'boss');
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -4517,15 +4670,38 @@ export class DungeonScene extends BaseScene {
         if (def) {
             const species = def.boss.species;
             const level = this.run.bossLevel();
-            await this.saveService.addToRoster(species, level, {
-                moves: await getDefaultMoveset(species, level),
-                isBossRecruit: true,
-                shiny: true,
-                toStorage: true,
-            });
-            this.dungeonTurnStore.addMessage(
-                `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
-            );
+            const moves = await getDefaultMoveset(species, level);
+            // Roster cap (doc 28 §4). A trial prize is earned the same way a
+            // raid prize is, so it gets the same deal: with no room it waits
+            // on the register instead of evaporating into a full roster.
+            if (await this.saveService.canAddToRoster()) {
+                const entry = await this.saveService.addToRoster(species, level, {
+                    moves,
+                    isBossRecruit: true,
+                    shiny: true,
+                    toStorage: true,
+                    origin: 'boss',
+                });
+                void this.guildRegistry.register(entry, 'boss');
+                this.dungeonTurnStore.addMessage(
+                    `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
+                );
+            } else {
+                await this.guildRegistry.holdPrize({
+                    species,
+                    level,
+                    moves,
+                    shiny: true,
+                    isBossRecruit: true,
+                    origin: 'boss',
+                });
+                this.dungeonTurnStore.addMessage(
+                    this.registerText('story.register.cap.prize_held', {
+                        species,
+                        cap: String(BALANCE.rosterCap),
+                    }),
+                );
+            }
         }
         const director = new CutsceneDirector(this);
         await director.flashWhite(2);

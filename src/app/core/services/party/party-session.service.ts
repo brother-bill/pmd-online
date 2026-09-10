@@ -65,6 +65,18 @@ export interface PeerPresence {
      * which is the generous direction — worst case an extra candidate.
      */
     rc?: number;
+    /**
+     * 1 while this peer's leader carries the Guild Register seal (doc 28 §2).
+     * Flat 0/1 like every other presence field — presence is a fixed-shape
+     * JSON record, and a nested object here would break older peers' parsing.
+     *
+     * Cosmetic ONLY on this side of the wire: it drives the seal shown in the
+     * party sidebar and on hub ghost labels. A peer asserting vf=1 proves
+     * nothing (MP-1) — the sparring lobby that T5b builds gates on the SIGNED
+     * attestation (`RegistryService.verifyPeerAttestation`), never on this.
+     * Absent (older peers) reads as unsealed.
+     */
+    vf?: number;
     lastSeen: number;
 }
 
@@ -101,6 +113,8 @@ interface PresencePayload {
     mega: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
+    /** 1 = leader carries the Guild Register seal (see PeerPresence). */
+    vf: number;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -168,6 +182,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         rc: 0,
+        vf: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -348,6 +363,7 @@ export class PartySessionService {
                 | 'st'
                 | 'stg'
                 | 'rc'
+                | 'vf'
             >
         >,
     ): void {
@@ -432,6 +448,9 @@ export class PartySessionService {
                 name: profile.teamName,
                 species: leader?.species ?? 'Unknown',
                 badge: rankForRp(profile.rankPoints).badge,
+                // Seal state travels with the identity (doc 28 §2); the team
+                // desk re-pushes it whenever the leader or its seal changes.
+                vf: leader?.registered === true ? 1 : 0,
             };
             this.broadcastPresence();
         } catch {

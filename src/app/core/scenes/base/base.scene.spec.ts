@@ -42,7 +42,7 @@ vi.mock('phaser', () => {
     return { Scene, Events: { EventEmitter }, default: { Scene, Events: { EventEmitter } } };
 });
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { BaseScene } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
@@ -93,7 +93,27 @@ function createScene(): TestScene {
     return scene;
 }
 
+/**
+ * What this file asserts, and why it asserts it THIS way.
+ *
+ * The behaviour under test is which listeners a scene's shutdown takes off
+ * the bus — not what the bus does with them afterwards. Asserting through
+ * `EventBus.emit` looked equivalent and was not: `EventBus` is a module
+ * singleton, the Angular unit-test builder BUNDLES specs, and seventeen other
+ * spec files mock `phaser` with their own partial `Events.EventEmitter` — one
+ * of which has a no-op `emit`, several a no-op `off`. Whichever mock the
+ * chunker happens to hoist is the one `EventBus` binds to for the whole run,
+ * so an emit-based assertion here passes or fails on the bundle layout rather
+ * than on the code: adding an unrelated spec file flipped it (2026-09-10),
+ * exactly as it did on CI the day before.
+ *
+ * Spying on the shared `EventBus` object works against every one of those
+ * mocks, because it only cares that BaseScene called `off` with the right
+ * (event, handler) pairs — which is the actual contract.
+ */
 describe('BaseScene onBus cleanup', () => {
+    let offSpy: ReturnType<typeof vi.spyOn>;
+
     beforeAll(() => {
         // handleShutdown reads the Phaser UMD global for scene-event keys.
         (globalThis as { Phaser?: unknown }).Phaser = {
@@ -101,7 +121,12 @@ describe('BaseScene onBus cleanup', () => {
         };
     });
 
+    beforeEach(() => {
+        offSpy = vi.spyOn(EventBus, 'off');
+    });
+
     afterEach(() => {
+        offSpy.mockRestore();
         // Shut every scene down rather than clearing the bus wholesale.
         //
         // `EventBus.removeAllListeners()` was the obvious teardown and it made
@@ -134,11 +159,11 @@ describe('BaseScene onBus cleanup', () => {
         sceneB.listen(AppEvents.DUNGEON_CHANGED, fnB);
 
         sceneA.shutdownNow();
-        EventBus.emit(AppEvents.DUNGEON_CHANGED, { mapName: 'tiny-woods' });
 
-        expect(fnA).not.toHaveBeenCalled();
-        expect(fnB).toHaveBeenCalledTimes(1);
-        expect(fnB).toHaveBeenCalledWith({ mapName: 'tiny-woods' });
+        expect(offSpy).toHaveBeenCalledWith(AppEvents.DUNGEON_CHANGED, fnA);
+        // The whole bug this guards: B's handler is on the SAME event, and a
+        // global removeAllListeners(event) would have taken it with A's.
+        expect(offSpy).not.toHaveBeenCalledWith(AppEvents.DUNGEON_CHANGED, fnB);
     });
 
     it('still removes a scene’s own listeners on its shutdown', () => {
@@ -147,9 +172,8 @@ describe('BaseScene onBus cleanup', () => {
         scene.listen(AppEvents.DUNGEON_CHANGED, fn);
 
         scene.shutdownNow();
-        EventBus.emit(AppEvents.DUNGEON_CHANGED, { mapName: 'tiny-woods' });
 
-        expect(fn).not.toHaveBeenCalled();
+        expect(offSpy).toHaveBeenCalledWith(AppEvents.DUNGEON_CHANGED, fn);
     });
 
     it('cleans up every subscription, including several on the same event', () => {
@@ -161,9 +185,13 @@ describe('BaseScene onBus cleanup', () => {
         scene.listen(AppEvents.RETURN_TO_HUB, first);
 
         scene.shutdownNow();
-        EventBus.emit(AppEvents.DUNGEON_CHANGED, { mapName: 'tiny-woods' });
 
-        expect(first).not.toHaveBeenCalled();
-        expect(second).not.toHaveBeenCalled();
+        expect(offSpy).toHaveBeenCalledWith(AppEvents.DUNGEON_CHANGED, first);
+        expect(offSpy).toHaveBeenCalledWith(AppEvents.DUNGEON_CHANGED, second);
+        expect(offSpy).toHaveBeenCalledWith(AppEvents.RETURN_TO_HUB, first);
+        expect(offSpy).toHaveBeenCalledTimes(3);
+        // A second shutdown has nothing left to remove — the list is emptied
+        scene.shutdownNow();
+        expect(offSpy).toHaveBeenCalledTimes(3);
     });
 });

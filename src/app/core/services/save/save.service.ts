@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
@@ -6,7 +7,19 @@ import type {
     PmdMissionStatus,
     PmdProfile,
     PmdRosterEntry,
+    PmdTownRecords,
+    RosterOrigin,
 } from '../database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    applyRosterQuery,
+    buildRosterSelector,
+    clampPage,
+    pageCountFor,
+    rosterMangoSort,
+} from '../../../shared/lib/roster/roster-query';
+import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
+import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -21,6 +34,17 @@ import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
+const TOWN_RECORDS_ID = 'main';
+
+/** Why a Set-free was refused — the UI turns this into the keyed line. */
+export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
+
+export interface ReleaseOutcome {
+    /** Entries actually removed from the roster. */
+    freed: PmdRosterEntry[];
+    /** Entries left alone, with the reason the player is owed. */
+    refused: { id: string; reason: ReleaseRefusal }[];
+}
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -89,7 +113,7 @@ export class SaveService {
             quizCompletedAt: profile.quizCompletedAt ?? new Date().toISOString(),
             quizNature: nature,
         });
-        const entry = await this.addToRoster(starterSpecies, 5);
+        const entry = await this.addToRoster(starterSpecies, 5, { origin: 'quiz' });
         if (!profile.heroRosterId) {
             await this.updateProfile({ heroRosterId: entry.id });
         }
@@ -101,7 +125,7 @@ export class SaveService {
      * is recorded as the story Partner. Never re-stamped.
      */
     async recruitPartner(species: string): Promise<PmdRosterEntry> {
-        const entry = await this.addToRoster(species, 5);
+        const entry = await this.addToRoster(species, 5, { origin: 'partner' });
         const profile = await this.getProfile();
         if (!profile.partnerRosterId) {
             await this.updateProfile({ partnerRosterId: entry.id });
@@ -141,10 +165,40 @@ export class SaveService {
         return roster.find(r => r.partySlot === 0);
     }
 
+    /** How many Pokémon this player owns — the cap meter's numerator. */
+    async getRosterCount(): Promise<number> {
+        const collections = await this.db.collections();
+        return collections.pmdRoster.count().exec();
+    }
+
+    /**
+     * Roster cap (doc 28 §4): `BALANCE.rosterCap`, mirroring the contracts'
+     * REGISTER_CONFIG.rosterCap. Every acquisition point asks BEFORE it takes
+     * the Pokémon, so the refusal can name the remedy (Set free) instead of
+     * dropping a recruit on the floor.
+     */
+    async getRosterUsage(): Promise<{ used: number; cap: number; free: number }> {
+        const used = await this.getRosterCount();
+        const cap = BALANCE.rosterCap;
+        return { used, cap, free: Math.max(0, cap - used) };
+    }
+
+    /** Is there room for one more? False = the caller must refuse and say so. */
+    async canAddToRoster(): Promise<boolean> {
+        return (await this.getRosterCount()) < BALANCE.rosterCap;
+    }
+
     async addToRoster(
         species: string,
         level: number,
-        opts: { moves?: string[]; isBossRecruit?: boolean; shiny?: boolean; toStorage?: boolean } = {},
+        opts: {
+            moves?: string[];
+            isBossRecruit?: boolean;
+            shiny?: boolean;
+            toStorage?: boolean;
+            /** How it joined (doc 28 §3); omitted reads as 'unfiled'. */
+            origin?: RosterOrigin;
+        } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
@@ -162,10 +216,191 @@ export class SaveService {
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
+            ...(opts.origin ? { origin: opts.origin } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
         return entry;
+    }
+
+    /**
+     * Set free (doc 28 §4). Removes entries from the roster and reports what
+     * it refused, so the UI can say WHY rather than silently doing nothing.
+     *
+     * The story cast anchors are unfreeable, full stop: the hero and the
+     * partner are the two roster ids the whole story record points at (doc 13
+     * §13), and releasing one would leave every beat that names them pointing
+     * at nothing. A party member CAN be freed — it just leaves its slot.
+     *
+     * Registered releases still have to reach the register; that's the
+     * caller's job (RegistryService.release), because only it can queue the
+     * call when the network is gone.
+     */
+    async removeFromRoster(ids: readonly string[]): Promise<ReleaseOutcome> {
+        const collections = await this.db.collections();
+        const profile = await this.getProfile();
+        const outcome: ReleaseOutcome = { freed: [], refused: [] };
+        for (const id of ids) {
+            if (id === profile.heroRosterId) {
+                outcome.refused.push({ id, reason: 'hero' });
+                continue;
+            }
+            if (id === profile.partnerRosterId) {
+                outcome.refused.push({ id, reason: 'partner' });
+                continue;
+            }
+            const doc = await collections.pmdRoster.findOne(id).exec();
+            if (!doc) {
+                outcome.refused.push({ id, reason: 'missing' });
+                continue;
+            }
+            const entry = doc.toJSON() as PmdRosterEntry;
+            await doc.remove();
+            outcome.freed.push(entry);
+        }
+        return outcome;
+    }
+
+    /**
+     * Adopt the register's uuid for a roster entry (doc 28 §1). RxDB primary
+     * keys are immutable, so this is a remove + insert of the same document
+     * under the new id — and the cast anchors move with it, or the hero would
+     * become a stranger the moment the mint landed.
+     *
+     * Returns the entry under its new id, or null when it had already gone
+     * (freed while the mint was in flight — the release call settles it).
+     */
+    async adoptRegisteredId(
+        localId: string,
+        serverId: string,
+        registeredAt: string,
+    ): Promise<PmdRosterEntry | null> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(localId).exec();
+        if (!doc) return null;
+        const current = doc.toJSON() as PmdRosterEntry;
+        const next: PmdRosterEntry = {
+            ...current,
+            id: serverId,
+            registered: true,
+            registeredAt,
+        };
+        if (serverId !== localId) {
+            await doc.remove();
+            await collections.pmdRoster.insert(next);
+            const profile = await this.getProfile();
+            const patch: Partial<PmdProfile> = {};
+            if (profile.heroRosterId === localId) patch.heroRosterId = serverId;
+            if (profile.partnerRosterId === localId) patch.partnerRosterId = serverId;
+            if (Object.keys(patch).length > 0) await this.updateProfile(patch);
+        } else {
+            await doc.incrementalPatch({ registered: true, registeredAt });
+        }
+        return next;
+    }
+
+    /**
+     * Drop the seal locally (a release the register confirmed, or one the
+     * player made offline that the register will confirm later).
+     */
+    async clearRegistration(id: string): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return;
+        await doc.incrementalPatch({ registered: false });
+    }
+
+    /**
+     * One page of the roster (doc 28 §7) — an RxDB
+     * `.find().sort().skip().limit()`, so a thousand-entry roster never
+     * materializes in a component.
+     *
+     * Species text and type narrow to an allow-list of species names FIRST
+     * (the dex answers those, not the database), so skip/limit still cut a
+     * full page and the page count is the truth.
+     */
+    async queryRoster(query: RosterQuery): Promise<RosterPage> {
+        const collections = await this.db.collections();
+        const speciesIn = resolveSpeciesFilter(query.filters);
+        const pageSize = Math.max(1, query.pageSize);
+        if (speciesIn !== null && speciesIn.length === 0) {
+            return { rows: [], total: 0, page: 0, pageCount: 1, nextCursor: null };
+        }
+        // The mango query is built from plain data (roster-query.ts owns the
+        // filter semantics); cast once, here, at the RxDB boundary.
+        const selector = buildRosterSelector(
+            query.filters,
+            speciesIn,
+        ) as MangoQuerySelector<PmdRosterEntry>;
+        const total = await collections.pmdRoster.count({ selector }).exec();
+        const page = clampPage(query.page, total, pageSize);
+        const docs = await collections.pmdRoster
+            .find({
+                selector,
+                sort: rosterMangoSort(query.sort) as MangoQuerySortPart<PmdRosterEntry>[],
+                skip: page * pageSize,
+                limit: pageSize,
+            })
+            .exec();
+        return {
+            rows: docs.map(d => d.toJSON() as PmdRosterEntry),
+            total,
+            page,
+            pageCount: pageCountFor(total, pageSize),
+            nextCursor: null,
+        };
+    }
+
+    /**
+     * Same query against an in-memory roster — the fallback for callers that
+     * already hold the entries, and the shape the specs exercise.
+     */
+    queryLoadedRoster(entries: readonly PmdRosterEntry[], query: RosterQuery): RosterPage {
+        return applyRosterQuery(entries, query);
+    }
+
+    // ─── town records (doc 28 §5): registry queues + cached attestation ───
+
+    async getTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
+        if (existing) {
+            const doc = existing.toJSON() as PmdTownRecords;
+            // Older docs predate a queue: read every list as present-and-empty
+            return {
+                ...doc,
+                pendingRegistrations: doc.pendingRegistrations ?? [],
+                pendingReleases: doc.pendingReleases ?? [],
+                pendingRunReports: doc.pendingRunReports ?? [],
+                pendingPrizes: doc.pendingPrizes ?? [],
+            };
+        }
+        const fresh: PmdTownRecords = {
+            id: TOWN_RECORDS_ID,
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
+            attestation: null,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    async updateTownRecords(
+        patch: Partial<Omit<PmdTownRecords, 'id'>>,
+    ): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: TOWN_RECORDS_ID,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.upsert(updated);
+        return updated;
     }
 
     async updateRosterEntry(
@@ -721,6 +956,16 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
+
+        // A restore replaces the roster wholesale, so queued MINTS now name
+        // local ids that no longer exist — replaying them would seal Pokémon
+        // this save never had. Queued RELEASES survive: a surrendered seal is
+        // a fact about the register, not about the local roster, and it still
+        // has to reach the server.
+        const records = await this.getTownRecords();
+        if (records.pendingRegistrations.length > 0) {
+            await this.updateTownRecords({ pendingRegistrations: [] });
+        }
     }
 
     // ─── money ───

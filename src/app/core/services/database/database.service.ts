@@ -3,7 +3,14 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import type {
+    PendingPrize,
+    QueuedRegistration,
+    QueuedRelease,
+    QueuedRunReport,
+    SignedAttestation,
+} from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -73,7 +80,20 @@ export interface PmdRosterEntry {
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
     recruitedAt: string;
+    /**
+     * Guild Register seal (doc 28, schema v6). Absent/false = unregistered:
+     * fully playable solo, but barred from battles against other players.
+     * Set together with the id rewrite to the server uuid.
+     */
+    registered?: boolean;
+    /** When the register sealed it (absent while unregistered). */
+    registeredAt?: string;
+    /** How it joined; absent reads as 'unfiled' (pre-v6 saves). */
+    origin?: RosterOrigin;
 }
+
+/** Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown. */
+export type RosterOrigin = 'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'unfiled';
 
 export interface PmdBagEntry {
     itemId: string;
@@ -155,6 +175,24 @@ export interface PmdRunState {
     updatedAt: string;
 }
 
+/**
+ * Local-only town bookkeeping (doc 28 §5): the registry's offline queues,
+ * unclaimed raid prizes, and the cached guild attestation. Single doc.
+ *
+ * Never part of the cloud save blob — see pmdTownRecordsSchema for why.
+ */
+export interface PmdTownRecords {
+    id: string;
+    pendingRegistrations: QueuedRegistration[];
+    pendingReleases: QueuedRelease[];
+    pendingRunReports: QueuedRunReport[];
+    /** Raid legendaries won while the roster was at cap — still claimable. */
+    pendingPrizes: PendingPrize[];
+    /** Cached signed attestation; honoured until its payload.expiresAt. */
+    attestation?: SignedAttestation | null;
+    updatedAt: string;
+}
+
 interface DatabaseCollections {
     quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
@@ -164,6 +202,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -200,6 +239,19 @@ export class DatabaseService {
                 storage: wrappedValidateAjvStorage({
                     storage: getRxStorageDexie(),
                 }),
+                /**
+                 * The roster query counts a FILTERED set to page it (doc 28
+                 * §7): "how many Pokémon match" is what the page count and the
+                 * cap meter are made of. RxDB otherwise throws QU14 on any
+                 * `.count()` whose selector no index satisfies, and none of
+                 * these collections carries an index beyond its primary key.
+                 *
+                 * A "slow" count here is a scan of at most `BALANCE.rosterCap`
+                 * (1000) local documents — the guard exists for server-scale
+                 * collections, and indexing `registered`/`level`/`species`
+                 * would cost a schema migration to buy back microseconds.
+                 */
+                allowSlowCount: true,
             });
 
             await this.database.addCollections({
@@ -233,15 +285,22 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts —
-                    // all optional, no transform.
+                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
+                    // v6 registered/registeredAt/origin (doc 28) — all
+                    // optional, no transform. An existing save keeps every
+                    // Pokémon it had; they simply arrive unregistered, which
+                    // is exactly what they are until the register says so.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdBag: {
                     schema: pmdBagSchema,

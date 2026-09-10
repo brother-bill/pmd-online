@@ -3,6 +3,7 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
+import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -18,6 +19,7 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RegisteredSealComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -59,9 +61,13 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
                     }
                 </div>
                 <div class="peer-detail">
-                    {{ peer.species }} ·
-                    {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
-                    @if (peer.inCutscene) { · 🎬 in a scene }
+                    <span class="peer-where">
+                        {{ peer.species }} ·
+                        {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
+                        @if (peer.inCutscene) { · 🎬 in a scene }
+                    </span>
+                    <!-- Guild seal (doc 28 §2): glyph AND word, both states -->
+                    <app-registered-seal class="seal" [registered]="peer.vf === 1" />
                 </div>
                 <div class="hp-bar" role="img" [attr.aria-label]="peer.hp + ' of ' + peer.maxHp + ' HP'">
                     <div
@@ -143,9 +149,20 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
             }
 
             .peer-detail {
-                opacity: 0.7;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 margin: 2px 0 4px;
+            }
+
+            /* Only the flavor half of the line is muted: the seal is
+               credential state and stays at full contrast. (Opacity is
+               inherited compositing — a child cannot undo a parent's, hence
+               the muting living on the text span instead of the row.) */
+            .peer-where {
+                opacity: 0.7;
+            }
+
+            .peer-detail .seal {
+                margin-left: 4px;
             }
 
             .hp-bar {
