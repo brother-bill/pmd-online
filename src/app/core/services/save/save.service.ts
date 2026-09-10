@@ -23,6 +23,19 @@ import { raidClaimFlag } from '../../../shared/config/raid-config';
 const PROFILE_ID = 'main';
 
 /**
+ * Blob fields whose local collection may not exist yet: the player home
+ * (doc 22) and the town-wide records (doc 19 §8). Save schema v2 reserves
+ * them so the tickets that add those collections need no contract bump and no
+ * api-time redeploy — the server stores the blob opaquely either way.
+ */
+const OPAQUE_EXTRA_COLLECTIONS = {
+    home: 'pmdHome',
+    townRecords: 'pmdTownRecords',
+} as const;
+
+type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
+
+/**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
  * hooks land in one place. Client-authoritative RxDB underneath.
  */
@@ -678,6 +691,37 @@ export class SaveService {
         return { oldRp, newRp, crossed };
     }
 
+    // ─── snapshot sync extras (doc 21 §3.6) ───
+
+    /**
+     * Every document of an opaque extra collection, or undefined when this
+     * build has no such collection — the caller omits the blob key entirely
+     * rather than writing an empty array a future importer would read as
+     * "the player deleted their home".
+     */
+    async getSyncExtra(key: OpaqueExtraKey): Promise<Record<string, unknown>[] | undefined> {
+        const collection = await this.db.optionalCollection(OPAQUE_EXTRA_COLLECTIONS[key]);
+        if (!collection) return undefined;
+        const docs = await collection.find().exec();
+        return docs.map(d => d.toJSON() as Record<string, unknown>);
+    }
+
+    /**
+     * Replace an opaque extra collection from a restored blob. A blob without
+     * the key leaves the local collection alone (an older client wrote it and
+     * never knew about the collection); an empty array wipes it.
+     */
+    async importSyncExtra(key: OpaqueExtraKey, value: unknown): Promise<void> {
+        if (value === undefined || value === null) return;
+        const collection = await this.db.optionalCollection(OPAQUE_EXTRA_COLLECTIONS[key]);
+        if (!collection) return;
+        const docs = await collection.find().exec();
+        await Promise.all(docs.map(d => d.remove()));
+        for (const entry of Array.isArray(value) ? value : [value]) {
+            await collection.insert(entry as Record<string, unknown>);
+        }
+    }
+
     // ─── snapshot restore (doc 09 §2) ───
 
     /** A save with no quiz and no roster is safe to overwrite silently. */
@@ -721,6 +765,11 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
+
+        // Opaque extras last: their collections may not exist in this build,
+        // in which case the blob keys are carried but not applied.
+        await this.importSyncExtra('home', blob.home);
+        await this.importSyncExtra('townRecords', blob.townRecords);
     }
 
     // ─── money ───

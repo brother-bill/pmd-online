@@ -6,6 +6,7 @@ import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdStoryRecord } from '@singularity/pmd-contracts';
 
 interface QuizAnswer {
     id: string;
@@ -18,15 +19,15 @@ interface QuizAnswer {
  * Structured story record (doc 14 §8): typed, arc-scoped persistence behind
  * StoryStateService. The flat `storyFlags` stays for legacy/simple gates;
  * new story systems read/write this record.
+ *
+ * Re-exported from the sync contract rather than declared twice. Two
+ * independently maintained copies of this shape is precisely what doc 21 §3.6
+ * is about: the wire schema silently dropped whatever the local one had grown.
+ * `PmdStoryRecordSchema` is `.passthrough()`, so the type also admits the
+ * `standing`/`tokens`/`keys` fields docs 20/21 add later — a client can write
+ * them before the contract names them and they still survive a cloud restore.
  */
-export interface PmdStoryRecord {
-    /** Completed beats: 'spine.act1.awakening' → true. */
-    beats: Record<string, boolean>;
-    /** Recorded choices (doc 13 §8): 'spine.bidoof-savings' → optionKey. */
-    choices: Record<string, string>;
-    /** Scenes seen in a friend's game first (doc 14 decision 2). */
-    witnessed: Record<string, boolean>;
-}
+export type { PmdStoryRecord };
 
 export interface PmdProfile {
     id: string;
@@ -168,6 +169,13 @@ interface DatabaseCollections {
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
 
+/**
+ * The shape `optionalCollection()` promises: enough of RxCollection to read
+ * every document and to replace the set on restore. Deliberately untyped past
+ * that — the docs are opaque to the sync layer (doc 21 §3.6).
+ */
+export type OpaqueCollection = RxCollection<Record<string, unknown>>;
+
 @Injectable({
     providedIn: 'root',
 })
@@ -303,6 +311,18 @@ export class DatabaseService {
     async collections() {
         await this.ready;
         return this.database!.collections;
+    }
+
+    /**
+     * A collection that may not be registered yet — the player home (doc 22)
+     * and the town records (doc 19 §8) are carried through cloud sync as
+     * opaque blob fields before the tickets that create them land. Returns
+     * null when this build has no such collection, so sync omits the key
+     * rather than throwing.
+     */
+    async optionalCollection(name: string): Promise<OpaqueCollection | null> {
+        const collections = (await this.collections()) as unknown as Record<string, unknown>;
+        return (collections[name] as OpaqueCollection | undefined) ?? null;
     }
 
     /** Load (or create) the single main-quest progress doc. */
