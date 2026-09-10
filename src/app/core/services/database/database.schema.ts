@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 3,
+    version: 4,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -43,6 +43,18 @@ export const pmdProfileSchema = {
         },
         settings: {
             type: 'object',
+        },
+        /**
+         * v4 (2026-09-10): shared daily activity tickets (doc 25 §5) —
+         * sparring and the solo mazes spend from one pool, so the cap holds
+         * across both. Local-day keyed and offline-only by design.
+         */
+        activityTickets: {
+            type: 'object',
+            properties: {
+                day: { type: 'string' },
+                spent: { type: 'object' },
+            },
         },
         updatedAt: {
             type: 'string',

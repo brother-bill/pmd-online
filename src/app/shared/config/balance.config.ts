@@ -234,6 +234,40 @@ export const BALANCE = {
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
+
+    // ─── Sparring (doc 25 §4–§6) ───
+    /**
+     * Sparring seats. 8 is the party ceiling (Trystero is a full WebRTC
+     * mesh — see PartySessionService.MAX_PEERS), so a free-for-all can seat
+     * everyone; 1v1 and 2v2 fix their own counts.
+     */
+    dojoMaxSeats: 8,
+    /**
+     * Rounds a match runs before the turn limit decides it on team HP%.
+     * Long enough that a cagey 2v2 is a real match, short enough that two
+     * players who refuse to engage are not stuck forever.
+     */
+    dojoTurnLimitRounds: 60,
+    /** Bounds on an author-chosen turn limit (0 in the ruleset = no limit). */
+    dojoTurnLimitMin: 10,
+    dojoTurnLimitMax: 300,
+    /**
+     * Level sync ceiling. The cap applies to temporary COPIES of the roster
+     * (pmd-damage takes level as a pure input) — a spar never touches the
+     * saved Pokémon, so nothing here can write back to a level.
+     */
+    dojoLevelCapDefault: 50,
+    dojoLevelCapMin: 5,
+    dojoLevelCapMax: 100,
+    /** Series length options are odd so a best-of always has a winner. */
+    dojoBestOfDefault: 1,
+    dojoBestOfMax: 7,
+    /**
+     * Sparring tickets per day, SHARED with the solo mazes (doc 25 §5): one
+     * ledger, one cap, so neither activity can be farmed past it. Results
+     * are cosmetic records either way — this bounds churn, not power.
+     */
+    dojoTicketCapPerDay: 20,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

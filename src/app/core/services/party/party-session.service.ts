@@ -5,7 +5,11 @@ import type { Room } from 'trystero';
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
-import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
+import type {
+    DojoStartPayload,
+    FloorEvent,
+    IntentEnvelope,
+} from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 
 /**
@@ -119,6 +123,17 @@ interface RunStartPayload {
     raidWeekKey?: string;
 }
 
+/**
+ * Sparring lobby chatter (doc 25 §6/doc 26 §3). Two messages: a seat's
+ * ready/unready toggle, and the opener's `dojoStart`. Both are plain JSON
+ * like every other channel here and are cast at this one boundary.
+ */
+interface SparSeatPayload {
+    [key: string]: string | number;
+    /** 1 = ready, 0 = not. */
+    ready: number;
+}
+
 /** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
 interface StairsVotePayload {
     [key: string]: number;
@@ -197,6 +212,14 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
+    /** A party member toggled ready in the Spar lobby (doc 25 §6). */
+    onSparReady?: (ready: boolean, fromPeerId: string) => void;
+    /**
+     * A party member opened a spar. Carries the seed, the ruleset and the
+     * seat order — everything needed to build an identical arena, exactly
+     * like runStart carries the shared run seed.
+     */
+    onDojoStart?: (payload: DojoStartPayload, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -205,6 +228,8 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendSparReadyAction?: (payload: SparSeatPayload) => void;
+    private sendDojoStartAction?: (payload: DojoStartPayload) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -261,6 +286,16 @@ export class PartySessionService {
             this.onEmote?.(payload.move, context.peerId);
         };
 
+        // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
+        const sparReady = this.room.makeAction<SparSeatPayload>('sparRdy');
+        const dojoStart = this.room.makeAction('dojoStart');
+        this.sendSparReadyAction = payload => void sparReady.send(payload);
+        this.sendDojoStartAction = payload => void dojoStart.send(payload as never);
+        sparReady.onMessage = (payload, context) =>
+            this.onSparReady?.(payload.ready === 1, context.peerId);
+        dojoStart.onMessage = (payload, context) =>
+            this.onDojoStart?.(payload as unknown as DojoStartPayload, context.peerId);
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -303,6 +338,8 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
+        this.sendSparReadyAction = undefined;
+        this.sendDojoStartAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -372,6 +409,16 @@ export class PartySessionService {
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
+    }
+
+    /** Spar lobby: broadcast my ready state (doc 25 §6). */
+    sendSparReady(ready: boolean): void {
+        this.sendSparReadyAction?.({ ready: ready ? 1 : 0 });
+    }
+
+    /** Spar opener → everyone: seed, ruleset and seat order for the arena. */
+    broadcastDojoStart(payload: DojoStartPayload): void {
+        this.sendDojoStartAction?.(payload);
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */

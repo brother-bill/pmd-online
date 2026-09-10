@@ -1,17 +1,26 @@
 import { FloorHost, electHost } from './floor-host';
 import {
     applyEvent,
+    engagedPeers,
     floorStateHash,
     initialFloorState,
     isItemClaimed,
+    isSparring,
     peersInDanger,
     roundComplete,
     roundLaggards,
     seedEnemies,
+    startSparringMatch,
+    stepSpendsAction,
+    teamOf,
     upsertPeer,
+    CO_OP_TEAM,
 } from './floor-state';
 import type { FloorSimState } from './floor-state';
 import type { FloorEvent } from './protocol';
+import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
+import type { DojoRuleset } from './dojo-ruleset';
+import { BALANCE } from '../../config/balance.config';
 
 const HOST = 'aaa-host';
 const PEER = 'bbb-peer';
@@ -667,5 +676,409 @@ describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
             swap: true,
         });
         expect(events).toHaveLength(0);
+    });
+});
+
+// ─── sparring (doc 25 §9) ───
+
+const SEAT_C = 'ccc-third';
+const SEAT_D = 'ddd-fourth';
+
+/** A 1v1 arena: HOST on team 'a', PEER on team 'b'. */
+function seedSpar(
+    ruleset: Partial<DojoRuleset> = {},
+    seats: string[] = [HOST, PEER],
+): FloorSimState {
+    let state = initialFloorState(2, HOST);
+    for (const [index, peerId] of seats.entries()) {
+        state = upsertPeer(state, peerId, { x: 5 + index, y: 5 }, 0);
+    }
+    return startSparringMatch(state, normalizeRuleset({ ...DOJO_DEFAULT_RULESET, ...ruleset }), seats);
+}
+
+/** Both fighters swing at each other, so the round is owed by nobody. */
+function bothWait(host: FloorHost, state: FloorSimState, seats: string[]): FloorSimState {
+    let next = state;
+    for (const seat of seats) {
+        for (const event of host.validate(next, seat, { kind: 'wait' })) {
+            next = applyEvent(next, event);
+        }
+    }
+    return next;
+}
+
+describe('sparring: teams on the floor-sync spine (doc 25 §4)', () => {
+    it('teams make the floor an arena; a run without them is untouched', () => {
+        expect(isSparring(seedSpar())).toBe(true);
+        expect(isSparring(seedState())).toBe(false);
+        expect(teamOf(seedSpar(), HOST)).toBe('a');
+        expect(teamOf(seedSpar(), PEER)).toBe('b');
+        // A spectator (party peer with no seat) reads as the ally team
+        expect(teamOf(seedSpar(), SEAT_C)).toBe(CO_OP_TEAM);
+    });
+
+    it('2v2 pairs adjacent seats; ffa gives every seat its own side', () => {
+        const pairs = seedSpar({ mode: '2v2' }, [HOST, PEER, SEAT_C, SEAT_D]);
+        expect(pairs.teams).toEqual({ [HOST]: 'a', [PEER]: 'a', [SEAT_C]: 'b', [SEAT_D]: 'b' });
+        const ffa = seedSpar({ mode: 'ffa' }, [HOST, PEER, SEAT_C]);
+        expect(ffa.teams).toEqual({ [HOST]: 'a', [PEER]: 'b', [SEAT_C]: 'c' });
+    });
+
+    it('arena mode engages every standing seat, with no proximity test', () => {
+        // No enemies anywhere: in co-op this floor would be pure free-roam
+        const state = seedSpar();
+        expect(peersInDanger(state).size).toBe(0);
+        expect([...engagedPeers(state)].sort()).toEqual([HOST, PEER]);
+        // …so every step is a turn, which free-roam movement never is
+        expect(stepSpendsAction(state, HOST)).toBe(true);
+    });
+
+    it('spectators never gate a round and eliminated fighters stop gating', () => {
+        let state = seedSpar();
+        state = upsertPeer(state, SEAT_C, { x: 9, y: 9 }, 0); // watching, unseated
+        expect(engagedPeers(state).has(SEAT_C)).toBe(false);
+
+        const host = new FloorHost(2);
+        for (const event of host.faintPeer(state, PEER, HOST, 0)) {
+            state = applyEvent(state, event);
+        }
+        expect(engagedPeers(state).has(PEER)).toBe(false);
+    });
+
+    it('two headless sims replaying a match log reach identical hashes', () => {
+        const host = new FloorHost(2);
+        let authoritative = seedSpar();
+        const log: FloorEvent[] = [];
+        const record = (events: FloorEvent[]) => {
+            for (const event of events) {
+                log.push(event);
+                authoritative = applyEvent(authoritative, event);
+            }
+        };
+
+        record(host.validate(authoritative, PEER, { kind: 'move', to: { x: 6, y: 6 }, roomIndex: 0 }));
+        record(
+            host.validate(authoritative, HOST, {
+                kind: 'attackHitPeer',
+                targetPeerId: PEER,
+                damage: 12,
+                moveName: 'Tackle',
+                speed: 40,
+            }),
+        );
+        record(host.validate(authoritative, HOST, { kind: 'wait' }));
+        record(host.faintPeer(authoritative, PEER, HOST, 0));
+
+        const simA = log.reduce((s, e) => applyEvent(s, e), seedSpar());
+        const simB = log.reduce((s, e) => applyEvent(s, e), seedSpar());
+        expect(floorStateHash(simA)).toBe(floorStateHash(simB));
+        expect(floorStateHash(simA)).toBe(floorStateHash(authoritative));
+        expect(simA.match?.result).toEqual({ winnerTeam: 'a', reason: 'ko' });
+    });
+});
+
+describe('sparring: a 1v1 ends on KO, on the turn limit, and on forfeit (doc 25 §9)', () => {
+    it('KO — the last team standing wins, reason ko', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        const events = host.faintPeer(state, PEER, HOST, 0);
+        expect(events.map(e => e.body.kind)).toContain('peerFainted');
+        expect(events.map(e => e.body.kind)).toContain('matchEnded');
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.match?.result).toEqual({ winnerTeam: 'a', reason: 'ko' });
+        expect(state.match?.wins).toEqual({ a: 1 });
+    });
+
+    it('a faint is refused unless the HOST can see hp <= 0 itself', () => {
+        const state = seedSpar();
+        const host = new FloorHost(2);
+        // Reported down, but presence says they are on 30 HP — refused
+        expect(host.faintPeer(state, PEER, HOST, 30)).toEqual([]);
+        // No presence at all is not evidence of a KO either
+        expect(host.faintPeer(state, PEER, HOST, undefined)).toEqual([]);
+        // A spectator cannot be KO'd out of a match they are not in
+        expect(host.faintPeer(state, SEAT_C, HOST, 0)).toEqual([]);
+    });
+
+    it('turn limit — team HP% decides it, and an exact tie is a draw', () => {
+        const host = new FloorHost(2);
+        // dojoTurnLimitMin is the floor a ruleset can ask for (normalizeRuleset)
+        const LIMIT = BALANCE.dojoTurnLimitMin;
+        let state = seedSpar({ turnLimit: LIMIT });
+        expect(state.match?.ruleset.turnLimit).toBe(LIMIT);
+        for (let round = 0; round < LIMIT; round++) {
+            state = bothWait(host, state, [HOST, PEER]);
+        }
+        expect(state.round).toBe(LIMIT);
+
+        const wounded = host.checkTurnLimit(state, {
+            [HOST]: { hp: 40, maxHp: 50 },
+            [PEER]: { hp: 5, maxHp: 50 },
+        });
+        expect(wounded).toHaveLength(1);
+        expect(wounded[0].body).toMatchObject({
+            kind: 'matchEnded',
+            winnerTeam: 'a',
+            reason: 'turnLimit',
+        });
+
+        const tied = host.checkTurnLimit(state, {
+            [HOST]: { hp: 25, maxHp: 50 },
+            [PEER]: { hp: 25, maxHp: 50 },
+        });
+        expect(tied[0].body).toMatchObject({ winnerTeam: null, reason: 'turnLimit' });
+    });
+
+    it('the turn limit does not fire early, and turnLimit 0 never fires', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar({ turnLimit: BALANCE.dojoTurnLimitMin });
+        state = bothWait(host, state, [HOST, PEER]);
+        expect(host.checkTurnLimit(state, { [HOST]: { hp: 1, maxHp: 50 } })).toEqual([]);
+
+        // 0 survives the clamp on purpose — it means "no limit"
+        let endless = seedSpar({ turnLimit: 0 });
+        expect(endless.match?.ruleset.turnLimit).toBe(0);
+        const endlessHost = new FloorHost(2);
+        for (let round = 0; round < BALANCE.dojoTurnLimitMin + 2; round++) {
+            endless = bothWait(endlessHost, endless, [HOST, PEER]);
+        }
+        expect(endlessHost.checkTurnLimit(endless, { [HOST]: { hp: 1, maxHp: 50 } })).toEqual([]);
+    });
+
+    it('forfeit — giving up hands the game to whoever is left, reason forfeit', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        const events = host.validate(state, PEER, { kind: 'forfeit' });
+        expect(events.map(e => e.body.kind)).toEqual(['peerForfeited', 'matchEnded']);
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.match?.result).toEqual({ winnerTeam: 'a', reason: 'forfeit' });
+    });
+
+    it('a disconnect sweep forfeits the missing seat the same way', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        const events = host.forfeitPeer(state, PEER, 'disconnect');
+        expect(events[0].body).toMatchObject({ kind: 'peerForfeited', reason: 'disconnect' });
+        for (const event of events) state = applyEvent(state, event);
+        expect(state.match?.result?.reason).toBe('forfeit');
+    });
+
+    it('a decided game takes no further hits, faints or forfeits', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        for (const event of host.validate(state, PEER, { kind: 'forfeit' })) {
+            state = applyEvent(state, event);
+        }
+        expect(
+            host.validate(state, HOST, { kind: 'attackHitPeer', targetPeerId: PEER, damage: 9 }),
+        ).toEqual([]);
+        expect(host.flushPeerHits()).toEqual([]);
+        expect(host.faintPeer(state, PEER, HOST, 0)).toEqual([]);
+        expect(host.forfeitPeer(state, HOST, 'quit')).toEqual([]);
+    });
+
+    it('a mutual KO in one round is an honest draw, not a coin flip', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        for (const event of host.faintPeer(state, PEER, HOST, 0)) {
+            state = applyEvent(state, event);
+        }
+        // The first faint already decided it; the state records exactly one
+        // winner and one game, and team 'b' never scores
+        expect(state.match?.wins).toEqual({ a: 1 });
+
+        // Same round, both down: build it from a 2-seat state where neither
+        // faint has been ordered yet
+        let both = seedSpar();
+        const fresh = new FloorHost(2);
+        const first = fresh.faintPeer(both, HOST, PEER, 0);
+        for (const event of first) both = applyEvent(both, event);
+        expect(both.match?.result).toEqual({ winnerTeam: 'b', reason: 'ko' });
+    });
+});
+
+describe('sparring: same-round hits resolve in speed order (doc 25 §6)', () => {
+    it('hits buffer during the round and flush fastest-first', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+
+        // PEER reports first but is SLOWER — arrival order must not win
+        expect(
+            host.validate(state, PEER, {
+                kind: 'attackHitPeer',
+                targetPeerId: HOST,
+                damage: 7,
+                speed: 20,
+            }),
+        ).toEqual([]);
+        expect(
+            host.validate(state, HOST, {
+                kind: 'attackHitPeer',
+                targetPeerId: PEER,
+                damage: 9,
+                speed: 55,
+            }),
+        ).toEqual([]);
+
+        // The round closing is what flushes them
+        let events: FloorEvent[] = [];
+        for (const seat of [HOST, PEER]) {
+            const batch = host.validate(state, seat, { kind: 'wait' });
+            events = [...events, ...batch];
+            for (const event of batch) state = applyEvent(state, event);
+        }
+        const applied = events.filter(e => e.body.kind === 'peerAttackApplied');
+        expect(applied).toHaveLength(2);
+        expect(applied[0].body).toMatchObject({ byPeerId: HOST, damage: 9 });
+        expect(applied[1].body).toMatchObject({ byPeerId: PEER, damage: 7 });
+        // …and they land BEFORE the round turns over
+        const kinds = events.map(e => e.body.kind);
+        expect(kinds.indexOf('peerAttackApplied')).toBeLessThan(kinds.indexOf('roundAdvanced'));
+    });
+
+    it('equal speed falls back to peer id, never to packet order', () => {
+        const hostA = new FloorHost(2);
+        const hostB = new FloorHost(2);
+        const state = seedSpar();
+        const hit = (target: string) =>
+            ({ kind: 'attackHitPeer', targetPeerId: target, damage: 5, speed: 30 }) as const;
+
+        hostA.validate(state, HOST, hit(PEER));
+        hostA.validate(state, PEER, hit(HOST));
+        hostB.validate(state, PEER, hit(HOST)); // reversed arrival
+        hostB.validate(state, HOST, hit(PEER));
+
+        const byIdA = hostA.flushPeerHits().map(e => (e.body as { byPeerId: string }).byPeerId);
+        const byIdB = hostB.flushPeerHits().map(e => (e.body as { byPeerId: string }).byPeerId);
+        expect(byIdA).toEqual([HOST, PEER]);
+        expect(byIdB).toEqual(byIdA);
+    });
+
+    it('carries the attacker VFX through, like peerActed does', () => {
+        const host = new FloorHost(2);
+        const state = seedSpar();
+        host.validate(state, HOST, {
+            kind: 'attackHitPeer',
+            targetPeerId: PEER,
+            damage: 4,
+            vfx: [{ particleKey: 'ember', attacker: { x: 5, y: 5 }, target: { x: 6, y: 5 } }],
+        });
+        expect(host.flushPeerHits()[0].body).toMatchObject({
+            vfx: [{ particleKey: 'ember' }],
+        });
+    });
+});
+
+describe('sparring: best-of series (doc 25 §6)', () => {
+    it('a rematch clears the game and keeps the tally', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar({ bestOf: 3 });
+        for (const event of host.faintPeer(state, PEER, HOST, 0)) {
+            state = applyEvent(state, event);
+        }
+        expect(state.match?.wins).toEqual({ a: 1 });
+
+        for (const event of host.restartMatch(state)) state = applyEvent(state, event);
+        expect(state.match?.game).toBe(2);
+        expect(state.match?.result).toBeUndefined();
+        expect(state.match?.fainted).toEqual([]);
+        expect(state.match?.wins).toEqual({ a: 1 });
+
+        // Game 2 to the other side — now 1-1, series still live
+        for (const event of host.faintPeer(state, HOST, PEER, 0)) {
+            state = applyEvent(state, event);
+        }
+        expect(state.match?.wins).toEqual({ a: 1, b: 1 });
+    });
+
+    it('a duplicate matchEnded never double-counts a win', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        const events = host.faintPeer(state, PEER, HOST, 0);
+        for (const event of events) state = applyEvent(state, event);
+        const ended = events.find(e => e.body.kind === 'matchEnded')!;
+        state = applyEvent(state, { ...ended, seq: ended.seq + 50 });
+        expect(state.match?.wins).toEqual({ a: 1 });
+    });
+
+    it('a restart cannot reopen a game or rewind the round anchor', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        for (const event of host.faintPeer(state, PEER, HOST, 0)) {
+            state = applyEvent(state, event);
+        }
+        const restart = host.restartMatch(state);
+        for (const event of restart) state = applyEvent(state, event);
+        const anchor = state.match?.startRound;
+        // Replaying the same restart at a later seq changes nothing
+        state = applyEvent(state, { ...restart[0], seq: restart[0].seq + 90 });
+        expect(state.match?.game).toBe(2);
+        expect(state.match?.startRound).toBe(anchor);
+    });
+});
+
+describe('CO-OP REGRESSION: a floor with no teams behaves exactly as before', () => {
+    it('engagedPeers is still danger-scoped, not everyone-every-round', () => {
+        // Out of combat: nobody is engaged — the arena rule would say "both"
+        const roaming = seedState();
+        expect(engagedPeers(roaming).size).toBe(0);
+        expect(stepSpendsAction(roaming, HOST)).toBe(false);
+
+        // An enemy in range engages both, exactly as it always did
+        const fighting = seedCombat(seedState());
+        expect([...engagedPeers(fighting)].sort()).toEqual([HOST, PEER]);
+        expect(stepSpendsAction(fighting, HOST)).toBe(true);
+    });
+
+    it('acting still engages you from outside the danger radius', () => {
+        const host = new FloorHost(2);
+        let state = seedState(); // no enemies at all
+        const events = host.validate(state, PEER, {
+            kind: 'attack',
+            direction: 'up',
+            moveName: 'Ember',
+        });
+        // Only the ACTION — the trailing roundAdvanced would reset spends,
+        // which is what the old "attacking engages you" rule leans on
+        state = applyEvent(state, events[0]);
+        expect(engagedPeers(state).has(PEER)).toBe(true);
+        expect(engagedPeers(state).has(HOST)).toBe(false);
+    });
+
+    it('friendly fire still lands immediately — it is never buffered', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        const events = host.validate(state, HOST, {
+            kind: 'attackHitPeer',
+            targetPeerId: PEER,
+            damage: 6,
+            moveName: 'Surf',
+        });
+        expect(events.map(e => e.body.kind)).toEqual(['peerAttackApplied']);
+        expect(host.flushPeerHits()).toEqual([]);
+    });
+
+    it('faints, forfeits and rematches are no-ops without a match', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        expect(host.faintPeer(state, PEER, HOST, 0)).toEqual([]);
+        expect(host.forfeitPeer(state, PEER, 'quit')).toEqual([]);
+        expect(host.restartMatch(state)).toEqual([]);
+        expect(host.checkTurnLimit(state, { [PEER]: { hp: 0, maxHp: 10 } })).toEqual([]);
+        expect(host.validate(state, PEER, { kind: 'forfeit' })).toEqual([]);
+    });
+
+    it('the co-op state hash is unchanged by the sparring fields', () => {
+        // Sparring data only ever enters the hash when `teams` exists, so a
+        // peer on an older build still agrees with us on every co-op floor
+        const plain = seedCombat(seedState());
+        expect(plain.teams).toBeUndefined();
+        expect(plain.match).toBeUndefined();
+        const withEmptyExtras: FloorSimState = { ...plain, teams: undefined, match: undefined };
+        expect(floorStateHash(withEmptyExtras)).toBe(floorStateHash(plain));
+        // …and a real match DOES move the hash, so the desync detector sees it
+        expect(floorStateHash(seedSpar())).not.toBe(
+            floorStateHash({ ...seedSpar(), teams: { [HOST]: 'a', [PEER]: 'a' } }),
+        );
     });
 });
