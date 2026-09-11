@@ -69,7 +69,6 @@ import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
 import { PlotScene } from '../plot/plot.scene';
 import { playPondUnlock, POND_CUTSCENE_DEX_NOS } from './pond-cutscene';
 import { FishingService } from '../../services/fishing/fishing.service';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { playCharterScene, CHARTER_DEX_NOS } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
@@ -96,7 +95,17 @@ import type { PmdRunState } from '../../services/database/database.service';
 import { SaveService } from '../../services/save/save.service';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { TownRecordsService } from '../../services/town-records/town-records.service';
+import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import type { Mission } from '@singularity/pmd-contracts';
+
+/**
+ * Slow path to the Marowak Dojo (doc 19 §3.1 row 5): Silver rank, for a
+ * player who never finished Act 1 but has clearly earned the invitation.
+ * Tier numbers are RANK_TIERS' own (Normal 1 … Guildmaster 10).
+ */
+const DOJO_RANK_TIER = 3;
 
 type StationKey =
     | 'gate'
@@ -165,6 +174,7 @@ export class HubWorldScene extends BaseScene {
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly trans = inject(TranslationService);
     private readonly fishing = inject(FishingService);
@@ -190,6 +200,10 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Marowak Dojo (doc 19 §1, dojo-config). First-pass coords on the
+        // square's east side; a Tiled "Stations" point named 'dojo'
+        // overrides them, like every other station.
+        { key: 'dojo', label: 'Marowak Dojo', x: 773, y: 430, npcId: '0105', npcName: 'Marowak' },
         // Play Yard (doc 26): Munchlax's board notice plus three tables.
         // Coordinates are a FIRST PASS picked off the live map, same as the
         // guild's — move them via the Tiled "Stations" object layer (points
@@ -212,7 +226,6 @@ export class HubWorldScene extends BaseScene {
         // Labels are re-resolved from each feature's `.name` i18n key at
         // create time; the literals here are only the pre-create fallback.
         { key: 'plot', label: 'The Overgrown Plot', x: 170, y: 520, feature: 'plot' },
-        { key: 'dojo', label: 'The Dojo', x: 545, y: 545, feature: 'dojo' },
         { key: 'post', label: 'The Trade Post', x: 795, y: 520, feature: 'post' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
@@ -1638,6 +1651,34 @@ export class HubWorldScene extends BaseScene {
         }).setScale(scale);
     }
 
+    /** Resolved on create: false while the dojo is still a forgotten place. */
+    private dojoUnlocked = false;
+
+    /**
+     * The dojo Gate (doc 19 §3.1 row 5): Act 1 complete, or Silver rank as
+     * the slow path. Both reads are LOCAL — no Gate may touch the network
+     * (doc 21 §6 OFF-1), so the doors behave identically offline.
+     */
+    private async isDojoUnlocked(): Promise<boolean> {
+        try {
+            const [beatenLugia, profile] = await Promise.all([
+                this.storyState.hasBeat('act1.lugia'),
+                this.save.getProfile(),
+            ]);
+            return beatenLugia || rankForRp(profile.rankPoints).tier >= DOJO_RANK_TIER;
+        } catch {
+            // Fresh install / unreadable profile: closed, never crashed open
+            return false;
+        }
+    }
+
+    /** Station sign — the dojo's changes when nobody is manning it yet. */
+    private stationLabel(station: HubStation): string {
+        return station.key === 'dojo' && !this.dojoUnlocked
+            ? this.storyText('story.square.dojo.label.closed')
+            : station.label;
+    }
+
     /** Muted label tint for forgotten places (the gray of doc 19's fiction). */
     private static readonly FORGOTTEN_LABEL_COLOR = '#8892a8';
 
@@ -1645,15 +1686,19 @@ export class HubWorldScene extends BaseScene {
         // Town-feature states, evaluated once per hub entry (doc 19). A
         // feature remembered mid-visit re-renders on the next entry.
         const remembered = await this.featureGates.refresh();
+        // The dojo keeps its own Gate until it becomes a registry feature.
+        this.dojoUnlocked = await this.isDojoUnlocked();
 
         for (const station of this.stations) {
             if (station.table) new TableProp(this, station.x, station.y);
-            const forgotten = station.feature !== undefined && !remembered[station.feature];
+            const forgotten =
+                (station.feature !== undefined && !remembered[station.feature]) ||
+                (station.key === 'dojo' && !this.dojoUnlocked);
             // Feature stations take their display name from the feature's
             // i18n subtree; the hardcoded label is only the fallback.
             const labelText = station.feature
                 ? this.storyText(`${getTownFeature(station.feature).keyBase}.name`)
-                : station.label;
+                : this.stationLabel(station);
             const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
             const label = this.addHubText(station.x, labelY, labelText, 12, {
                 color:
@@ -1688,7 +1733,7 @@ export class HubWorldScene extends BaseScene {
                 this.keepLabelOnMap(sub);
             }
 
-            if (station.npcId) {
+            if (station.npcId && !forgotten) {
                 try {
                     // Counter NPCs only idle — skip the ~30 combat/cutscene
                     // atlases a full variant load would fetch per species.
@@ -1774,7 +1819,7 @@ export class HubWorldScene extends BaseScene {
         if (nearest) {
             // Position happens on postupdate (post-physics) — setting it
             // here lagged the sprite by a step and shook while walking
-            this.interactPrompt.setText(`[E] ${nearest.label}`).setVisible(true);
+            this.interactPrompt.setText(`[E] ${this.stationLabel(nearest)}`).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
         }
@@ -1832,6 +1877,10 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'dojo':
+                await this.openDojoStation();
+
+                return;
             case 'yard':
                 await this.openPlayYard();
                 return;
@@ -1849,11 +1898,72 @@ export class HubWorldScene extends BaseScene {
                 await this.openPondStation();
                 return;
             case 'plot':
-            case 'dojo':
             case 'post':
                 await this.openTownStation(key);
                 return;
         }
+    }
+
+    /**
+     * The Marowak Dojo (doc 19 §1, dojo-config).
+     *
+     * Gated per doc 19 §3.1 row 5: the doors open once Act 1 is finished
+     * (`act1.lugia`), with a slow path at rank Silver for a player who took
+     * the town at their own pace. Both are LOCAL reads — no Gate may touch
+     * the network (doc 21 §6 OFF-1), so the dojo is exactly as open with
+     * the server down as with it up.
+     *
+     * Before then the building is a forgotten place with a closed line, not
+     * an error and not an invisible door: the player is told there is
+     * something here and told what it is waiting for.
+     */
+    private async openDojoStation(): Promise<void> {
+        if (this.selectOpen || this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        // Re-read rather than trusting the create-time flag: a player can
+        // finish Act 1 and walk straight back into the square this visit.
+        this.dojoUnlocked = await this.isDojoUnlocked();
+        if (!this.dojoUnlocked) {
+            await this.sayStory([this.storyText('story.square.dojo.closed')]);
+            return;
+        }
+
+        // Marowak has to be beaten once before he stays (doc 20 §8): until
+        // then he is a visitor sweeping a wall of names that aren't there.
+        const record = await this.townRecords.dojo();
+        await this.sayStory([
+            this.storyText(
+                record.marowakResident ? 'story.square.dojo.open' : 'story.square.dojo.first.1',
+            ),
+        ]);
+
+        this.selectOpen = true;
+        const ref = this.dialogService.open<DojoDialogComponent, undefined>(DojoDialogComponent);
+        const boutId = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+        this.selectOpen = false;
+        if (boutId) await this.launchDojoBout(boutId);
+    }
+
+    /**
+     * Enter a bout. A team still awaiting rescue stays home — sparring
+     * while your own team is down is the one thing Marowak would refuse to
+     * officiate. No parked-run check: a bout writes no run state, so there
+     * is never one of its own to clobber.
+     */
+    private async launchDojoBout(boutId: string): Promise<void> {
+        const sos = await this.pendingSosState();
+        if (sos) {
+            await this.sayStory([
+                this.storyText('story.hub.sos.down.1', {
+                    dungeon: this.runDisplayName(sos.dungeonId),
+                }),
+                this.storyText('story.square.dojo.sos.2'),
+            ]);
+            return;
+        }
+        if (!this.run.startDojoBout(boutId)) return;
+        this.dialogService.closeAll();
+        void this.changeScene();
+
     }
 
     /**

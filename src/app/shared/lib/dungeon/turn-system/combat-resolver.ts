@@ -867,7 +867,9 @@ export class CombatResolver {
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
-        const xpPerDamage = getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0;
+        const xpPerDamage = context.isXpDisabled?.()
+            ? 0
+            : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
         if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
             messages.push(`${target.speciesName}'s Joy Ribbon turned the pain into experience!`);

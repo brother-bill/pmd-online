@@ -56,6 +56,8 @@ export const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
     'tiny-woods': 'blue_rescue_team/1-7-tiny-woods',
     'frosty-forest': 'blue_rescue_team/1-39-frosty-forest',
     'mt-blaze': 'blue_rescue_team/1-34-mt-blaze',
+    /** Marowak Dojo bouts (dojo-config) — the canon dojo theme. */
+    'marowak-dojo': 'blue_rescue_team/1-24-makuhita-dojo',
 };
 
 /** Looping BGM for a dungeon's regular floors (1–5). */
