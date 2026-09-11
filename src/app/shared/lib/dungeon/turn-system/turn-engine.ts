@@ -62,6 +62,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
+import { DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
 import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
@@ -411,6 +412,16 @@ export class TurnEngine implements TurnEngineContext {
      * Deliberately not awaited and deliberately failure-tolerant: this is an
      * optimisation, and a floor whose prewarm fails must still play (the
      * spawn path will just pay the fetch as it did before).
+     *
+     * Scoped to the shared combatant set, NOT the full manifest. This is by
+     * far the largest sprite load a floor entry makes — the whole pool, not
+     * the four that spawn — so the difference between 7 animations and 35
+     * is the difference between warming a floor and downloading a dex.
+     * The move-derived set a real spawn asks for later is a different cache
+     * key, so it gets its own manager; that manager's atlases are the ones
+     * warmed here plus whatever its moves name, and Phaser's loader skips
+     * every file it already holds. The hitch this exists to prevent stays
+     * prevented.
      */
     private prewarmSpawnPool(): void {
         const scene = this.spawnerScene;
@@ -419,7 +430,9 @@ export class TurnEngine implements TurnEngineContext {
         if (!scene || !loader || !pool?.length) return;
         for (const species of pool) {
             void loader
-                .loadPokemon(scene, species.id, species.name)
+                .loadPokemon(scene, species.id, species.name, {
+                    animations: DUNGEON_ACTOR_ANIMATIONS,
+                })
                 .catch(() => undefined);
         }
     }

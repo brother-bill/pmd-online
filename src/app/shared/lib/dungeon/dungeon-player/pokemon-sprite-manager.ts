@@ -1,5 +1,6 @@
 // PokemonSpriteManager.ts (updated sections)
 import type { Scene } from 'phaser';
+import { spriteLoadMeter } from './sprite-load-meter';
 
 export interface PokemonVariant {
     id: string;
@@ -61,6 +62,25 @@ export class PokemonSpriteManager {
     private readonly queuedAnimations = new Map<string, Set<string>>();
     /** In-flight upgrades keyed `<variantId>:<animName>` (see loadAnimations). */
     private readonly pendingAnimations = new Map<string, Promise<void>>();
+    /**
+     * Phaser resources this manager put into the game-wide caches, as
+     * `<kind>:<key>` (see `hold`/`destroy`). Tracked because Phaser's
+     * texture, JSON, XML and animation managers belong to the GAME, not to
+     * a scene: nothing a sprite load puts there is freed by a scene
+     * shutdown, so a manager that is evicted has to give them back itself.
+     */
+    private readonly held = new Set<string>();
+    /**
+     * Live holders per key, across every manager in the game.
+     *
+     * Managers of one species share keys by construction — the narrowed
+     * enemy manager and the boss's Idle/Walk cutscene stand-in both hold
+     * `Walk_Anim_0144_0000`, which is exactly why Phaser's loader skips the
+     * second download. So a key is only really removed when its LAST holder
+     * is destroyed; anything else would blank a sprite that is still on
+     * screen.
+     */
+    private static readonly refCounts = new Map<string, number>();
 
     constructor(
         scene: Scene,
@@ -107,7 +127,32 @@ export class PokemonSpriteManager {
 
     preloadManifest(): void {
         const manifestKey = this.getManifestKey();
-        this.scene.load.json(manifestKey, this.resolveUrl(`${this.baseRel}manifest.json`));
+        this.hold('json', manifestKey);
+        this.scene.load.json(manifestKey, this.url(`${this.baseRel}manifest.json`));
+    }
+
+    /**
+     * Resolve a relative asset path to its URL and count it.
+     *
+     * EVERY file a sprite load queues goes through here, which is the whole
+     * reason the meter sits at this level rather than at the call sites: a
+     * new caller cannot forget to be measured, and a file that stops being
+     * requested stops being counted, without either of them knowing the
+     * meter exists.
+     */
+    private url(rel: string): string {
+        const resolved = this.resolveUrl(rel);
+        spriteLoadMeter.record(this.pokemonId, resolved, this.scene.scene?.key);
+        return resolved;
+    }
+
+    /** Record that this manager is one of the live holders of a cache key. */
+    private hold(kind: 'tex' | 'json' | 'xml' | 'anim', key: string): void {
+        const id = `${kind}:${key}`;
+        if (this.held.has(id)) return;
+        this.held.add(id);
+        const counts = PokemonSpriteManager.refCounts;
+        counts.set(id, (counts.get(id) ?? 0) + 1);
     }
 
     getAnimationNames(variantId?: string): string[] {
@@ -194,9 +239,10 @@ export class PokemonSpriteManager {
 
         // AnimData.xml
         const animDataKey = this.getAnimDataKey(variantId);
+        this.hold('xml', animDataKey);
         this.scene.load.xml(
             animDataKey,
-            this.resolveUrl(`${this.variantRel(variantId)}AnimData.xml`),
+            this.url(`${this.variantRel(variantId)}AnimData.xml`),
         );
 
         const animationSet =
@@ -298,23 +344,29 @@ export class PokemonSpriteManager {
             loaded.add(animName);
 
             if (animData.files.Anim) {
+                const key = this.getAnimKey(animName, variantId);
+                this.hold('tex', key);
                 this.scene.load.atlas(
-                    this.getAnimKey(animName, variantId),
-                    this.resolveUrl(`${rel}${animData.files.Anim.image}`),
-                    this.resolveUrl(`${rel}${animData.files.Anim.json}`),
+                    key,
+                    this.url(`${rel}${animData.files.Anim.image}`),
+                    this.url(`${rel}${animData.files.Anim.json}`),
                 );
             }
             if (animData.files.Shadow) {
+                const key = this.getShadowKey(animName, variantId);
+                this.hold('tex', key);
                 this.scene.load.atlas(
-                    this.getShadowKey(animName, variantId),
-                    this.resolveUrl(`${rel}${animData.files.Shadow.image}`),
-                    this.resolveUrl(`${rel}${animData.files.Shadow.json}`),
+                    key,
+                    this.url(`${rel}${animData.files.Shadow.image}`),
+                    this.url(`${rel}${animData.files.Shadow.json}`),
                 );
             }
             if (animData.files.offset_data) {
+                const key = this.getOffsetKey(animName, variantId);
+                this.hold('json', key);
                 this.scene.load.json(
-                    this.getOffsetKey(animName, variantId),
-                    this.resolveUrl(`${rel}${animData.files.offset_data}`),
+                    key,
+                    this.url(`${rel}${animData.files.offset_data}`),
                 );
             }
         }
@@ -412,6 +464,7 @@ export class PokemonSpriteManager {
                 const atlasKey = this.getAnimKey(animName, variantId);
 
                 if (this.scene.textures.exists(atlasKey)) {
+                    this.hold('anim', animKey);
                     const frames = this.scene.anims.generateFrameNames(atlasKey, {
                         prefix: `${animName}-Anim_${dirIndex.toString().padStart(3, '0')}_`,
                         start: 0,
@@ -439,6 +492,7 @@ export class PokemonSpriteManager {
                 const shadowAtlasKey = this.getShadowKey(animName, variantId);
 
                 if (this.scene.textures.exists(shadowAtlasKey)) {
+                    this.hold('anim', shadowKey);
                     const shadowFrames = this.scene.anims.generateFrameNames(shadowAtlasKey, {
                         prefix: `${animName}-Shadow_${dirIndex.toString().padStart(3, '0')}_`,
                         start: 0,
@@ -541,11 +595,56 @@ export class PokemonSpriteManager {
         return this.animationData[this.currentVariant]?.[animName];
     }
 
+    /**
+     * Give back everything this manager put into the game-wide caches.
+     *
+     * Without this, evicting a manager frees its bookkeeping and nothing
+     * else: the atlases stay in the TextureManager, the animations stay
+     * registered, and a session that walks hub → dungeon → hub accumulates
+     * every set it has ever loaded. Keys still held by another live manager
+     * of the same species are left alone (see `refCounts`) — the eviction
+     * is a decrement, not a delete.
+     *
+     * Safe to call on a torn-down scene: the four managers it touches are
+     * owned by the Game, and each removal is guarded so a half-built
+     * manager (manifest 404, scene killed mid-load) still releases the rest.
+     */
     destroy(): void {
         this.onVariantChangeCallbacks = [];
         this.loadedVariants.clear();
         this.queuedAnimations.clear();
         this.pendingAnimations.clear();
         this.animationData = {};
+        this.releaseHeld();
+    }
+
+    private releaseHeld(): void {
+        const counts = PokemonSpriteManager.refCounts;
+        for (const id of this.held) {
+            const remaining = (counts.get(id) ?? 1) - 1;
+            if (remaining > 0) {
+                counts.set(id, remaining);
+                continue;
+            }
+            counts.delete(id);
+
+            const separator = id.indexOf(':');
+            const kind = id.slice(0, separator);
+            const key = id.slice(separator + 1);
+            try {
+                if (kind === 'tex') {
+                    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+                } else if (kind === 'anim') {
+                    if (this.scene.anims.exists(key)) this.scene.anims.remove(key);
+                } else if (kind === 'json') {
+                    this.scene.cache.json.remove(key);
+                } else {
+                    this.scene.cache.xml.remove(key);
+                }
+            } catch {
+                /* a dead scene reference must not turn eviction into a throw */
+            }
+        }
+        this.held.clear();
     }
 }

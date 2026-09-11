@@ -66,6 +66,12 @@ export interface FakePhaserScene {
     flush(): void;
     /** Animation names whose Anim atlas has finished loading. */
     loadedAnimNames(): string[];
+    /** Texture keys the game still holds — eviction asserts shrink this. */
+    liveTextureKeys(): string[];
+    /** Registered animation keys the game still holds. */
+    liveAnimKeys(): string[];
+    /** JSON + XML cache keys the game still holds. */
+    liveCacheKeys(): string[];
 }
 
 const FRAME_DURATIONS = [8, 8, 8, 8];
@@ -196,6 +202,7 @@ export function fakePhaserScene(
     const textures = new Set<string>();
     const anims = new Set<string>();
     const jsonCache = new Map<string, unknown>();
+    const xmlCache = new Set<string>();
 
     let pendingTextures: string[] = [];
     let completeListeners: (() => void)[] = [];
@@ -222,6 +229,7 @@ export function fakePhaserScene(
             },
             xml: (key: string, url: string) => {
                 loads.push({ kind: 'xml', key, urls: [url] });
+                xmlCache.add(key);
             },
             once: (event: string, cb: () => void) => {
                 if (event === 'complete') completeListeners.push(cb);
@@ -235,16 +243,22 @@ export function fakePhaserScene(
             json: {
                 get: (key: string) =>
                     key.endsWith('_manifest') ? manifest : jsonCache.get(key),
+                remove: (key: string) => jsonCache.delete(key),
             },
-            xml: { get: () => animXml },
+            xml: {
+                get: () => animXml,
+                remove: (key: string) => xmlCache.delete(key),
+            },
         },
         textures: {
             exists: (key: string) => textures.has(key),
             getFrame: (atlas: string, frame: string) =>
                 textures.has(atlas) ? { name: frame } : undefined,
+            remove: (key: string) => textures.delete(key),
         },
         anims: {
             exists: (key: string) => anims.has(key),
+            remove: (key: string) => anims.delete(key),
             create: (config: { key: string }) => {
                 anims.add(config.key);
                 createdAnims.push(config.key);
@@ -313,5 +327,8 @@ export function fakePhaserScene(
                         textures.has(call.key),
                 )
                 .map(call => call.key.split('_Anim_')[0]),
+        liveTextureKeys: () => [...textures],
+        liveAnimKeys: () => [...anims],
+        liveCacheKeys: () => [...jsonCache.keys(), ...xmlCache],
     };
 }

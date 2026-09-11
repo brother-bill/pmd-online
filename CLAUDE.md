@@ -45,6 +45,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   consumes exactly one seeded draw (determinism).
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts`.
 - Tile→pixel: `tileToWorld()/worldToTile()` next to DungeonConfig.
+- Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
+  `PokemonSpriteManager` call passes a set from
+  `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
+  for anything that fights, the named role sets otherwise, and the wide
+  role set (never a guessed narrow one) when the moveset isn't knowable,
+  e.g. a peer's ghost. Cutscenes declare via `CutsceneStage.ensureLoaded`.
+  A missing animation still self-repairs (`PMDAnimationDriver`), so a
+  wrong set is a cost bug, not a blank sprite.
+  Eviction runs on scene ENTRY (`unloadAllExcept`), never on shutdown — a
+  Phaser transition starts the next scene first, so an exit-side sweep
+  destroys managers the incoming scene is already loading.
+  Re-measure with `pnpm run measure:sprite-load` (offline, live CDN) or
+  `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
+  locks the per-set numbers against a committed real-byte fixture.
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
   raw `EventBus.on` in a scene is a leak) and
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.

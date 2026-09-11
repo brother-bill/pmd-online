@@ -1,9 +1,11 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StageActor,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -33,6 +35,18 @@ const KANGASKHAN = { species: 'Kangaskhan', dexNo: 115 };
 
 /** Portrait dex numbers, for the caller's portrait pre-warm. */
 export const CHARTER_DEX_NOS = [AMPHAROS.dexNo, KANGASKHAN.dexNo];
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * Ampharos is the only STAGED actor: he walks to Kangaskhan's doorstep,
+ * turns, and walks back. Kangaskhan is in CHARTER_DEX_NOS for her portrait
+ * and her name, and is never spawned — declaring her here would load a
+ * sprite this scene never puts on screen.
+ */
+export function charterAnimations(): CutsceneAnimationDecl {
+    return [{ species: AMPHAROS.species, animations: CUTSCENE_WALK_ANIMATIONS }];
+}
 
 /** Per-fragment theater budget (cutscene deadline-hardening rule). */
 const BEAT_DEADLINE_MS = 8_000;

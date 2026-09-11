@@ -1,8 +1,10 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -44,6 +46,20 @@ const CHANSEY_DEX = 113;
 
 /** Portrait dex numbers, for the caller's portrait pre-warm. */
 export const TEAM_ALAKAZAM_DEX_NOS = [...Object.values(TEAM).map(m => m.dexNo), CHANSEY_DEX];
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * All three walk in from the gate and turn to face the player. Chansey is
+ * in TEAM_ALAKAZAM_DEX_NOS for her portrait only — she is the station NPC
+ * already standing there, never a staged actor, so she is not declared.
+ */
+export function teamAlakazamAnimations(): CutsceneAnimationDecl {
+    return Object.values(TEAM).map(member => ({
+        species: member.species,
+        animations: CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
 
 /**
  * Doc 15 A1-2 `alakazam-intro`: after Tiny Woods falls, the region's famous

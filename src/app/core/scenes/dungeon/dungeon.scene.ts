@@ -133,6 +133,11 @@ import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
+    CUTSCENE_WALK_ANIMATIONS,
+    DUNGEON_ACTOR_ANIMATIONS,
+    animationsForMoves,
+} from '../../../shared/config/sprite-animation-sets';
+import {
     getPMDSpriteInfo,
     getPMDMove,
     getPMDSpecies,
@@ -200,6 +205,12 @@ export class DungeonScene extends BaseScene {
     private dungeonRenderer!: SimpleDungeonRenderer;
     private player?: DungeonPlayer;
     private pokemonManagers = new Map<string, PokemonSpriteManager>();
+    /**
+     * The managers this scene CONSTRUCTED (the onPreload manifest prefetch),
+     * as opposed to the ones `PokemonLoaderService` handed it and still
+     * owns. Only ours are ours to destroy on the next visit.
+     */
+    private ownedManagers: PokemonSpriteManager[] = [];
     private currentPokemonId = '0001'; // Bulbasaur
 
     private particleLoader = inject(ParticleLoaderService);
@@ -420,12 +431,28 @@ export class DungeonScene extends BaseScene {
             this.load.image(key, this.assetService.getAssetUrl(`objects/${key}.png`));
         }
 
-        // 2) queue pokemon manifests (optional – also fine to load here)
+        // 2) queue pokemon manifests (optional – also fine to load here).
+        //    Scoped to the combatant set: these are only ever initialised by
+        //    becoming the leader (or a leader swap), and an unscoped one
+        //    would quietly load the full 35-animation manifest out from
+        //    under leaderAnimations() for exactly the ten starter species.
+        //
+        //    The map is rebuilt, not added to. The scene instance outlives a
+        //    visit (transitions keep it registered), so entries from the last
+        //    run are still in here — and eviction may since have destroyed
+        //    the ones the loader service owned, which `initialize()` below
+        //    would then read an already-removed manifest through. Ours go
+        //    back to Phaser first; the service's are re-fetched on demand.
+        for (const owned of this.ownedManagers) owned.destroy();
+        this.ownedManagers = [];
+        this.pokemonManagers.clear();
         availablePokemon.forEach(cfg => {
             const mgr = new PokemonSpriteManager(this, cfg.id, {
                 resolveUrl: r => this.assetService.getAssetUrl(r),
+                animations: DUNGEON_ACTOR_ANIMATIONS,
             });
             mgr.preloadManifest();
+            this.ownedManagers.push(mgr);
             this.pokemonManagers.set(cfg.id, mgr);
         });
 
@@ -472,6 +499,16 @@ export class DungeonScene extends BaseScene {
         // it bypasses the base-species manager cache.
         const leaderMega = this.resolveLeaderMega();
 
+        // Sprite eviction at the hub↔dungeon boundary. It runs on ENTRY,
+        // not on the way out: a Phaser transition starts the incoming scene
+        // BEFORE the outgoing one shuts down, so an exit-side sweep would
+        // reach into a scene that had already begun loading its own cast
+        // and destroy a manager it was about to draw with. Here, nothing of
+        // this run is loaded yet and everything still cached belongs to the
+        // square — the leader excepted, which is about to be asked for
+        // again and is the most expensive sprite of the handoff.
+        this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
+
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
         let activeManager = leaderMega ? undefined : this.pokemonManagers.get(this.currentPokemonId);
         if (!activeManager) {
@@ -483,12 +520,19 @@ export class DungeonScene extends BaseScene {
                 this,
                 this.currentPokemonId,
                 leaderName,
-                leaderMega ? { mega: leaderMega.forme } : undefined,
+                {
+                    ...(leaderMega ? { mega: leaderMega.forme } : {}),
+                    animations: this.leaderAnimations(),
+                },
             );
             if (!activeManager) return;
             if (!leaderMega) this.pokemonManagers.set(this.currentPokemonId, activeManager);
         } else {
             await activeManager.initialize();
+            // The preloaded manager carries the generic combatant scope, not
+            // this leader's moves — widen it in place rather than asking the
+            // loader for a second, wider manager the sprites aren't bound to.
+            await activeManager.loadAnimations(this.leaderAnimations());
         }
         this.particleLoader.initFromCache(this);
 
@@ -1186,12 +1230,15 @@ export class DungeonScene extends BaseScene {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A mega-evolved teammate renders in their mega art; the loader
-            // falls back to base art when the CDN lacks the variant
+            // falls back to base art when the CDN lacks the variant.
+            // A ghost mirrors a peer, whose moveset we do not have, so it
+            // takes the WIDE combatant set rather than a guessed narrow one
+            // — anything else their emote names is repaired on demand.
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 spriteInfo.spriteId,
                 species,
-                mega ? { mega } : undefined,
+                { ...(mega ? { mega } : {}), animations: DUNGEON_ACTOR_ANIMATIONS },
             );
             if (!manager || this.ghostSprites.has(peerId)) return;
             const driver = new PMDAnimationDriver(this, manager);
@@ -3209,7 +3256,9 @@ export class DungeonScene extends BaseScene {
             const cfg = allPokemonList.find(p => p.id === pokemonId);
             if (!cfg) return;
 
-            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name);
+            newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name, {
+                animations: this.leaderAnimations(),
+            });
             if (!newManager) return;
             this.pokemonManagers.set(pokemonId, newManager);
         }
@@ -3445,13 +3494,23 @@ export class DungeonScene extends BaseScene {
         const spriteId = String(entry.dexNo).padStart(4, '0');
         // Mega (2026-07-16): an ally holding its stone enters in mega form
         const mega = resolveMega(entry.species, entry.heldItem);
+        const carry = this.allyCarry.get(entry.id);
+        // An ally's own moves decide its animation set the same way an
+        // enemy's do, so they are resolved BEFORE the sprite: the carried
+        // set first (it survives a floor change), then the roster entry's,
+        // then the species default.
+        const moves = carry
+            ? [...carry.moves]
+            : entry.moves.length > 0
+              ? [...entry.moves]
+              : await getDefaultMoveset(entry.species, entry.level);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
             shiny: entry.shiny === true,
             mega: mega?.forme,
+            animations: animationsForMoves(moves),
         });
         if (!manager) return false;
 
-        const carry = this.allyCarry.get(entry.id);
         const stats = carry
             ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
             : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
@@ -3466,12 +3525,6 @@ export class DungeonScene extends BaseScene {
             applyPermanentBoosts(stats, entry.statBoosts);
             applyIqStatSkills(stats);
         }
-        const moves = carry
-            ? [...carry.moves]
-            : entry.moves.length > 0
-              ? [...entry.moves]
-              : await getDefaultMoveset(entry.species, entry.level);
-
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
         // before the placement, so the ally never lands on an occupied tile.
@@ -4004,15 +4057,17 @@ export class DungeonScene extends BaseScene {
         if (engine.getAllEnemies().some(e => e.id === spawn.enemyId)) return;
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
+            // Same order as the host's own spawn path: moveset first, because
+            // it names the animations this enemy can play.
+            const moves = await getDefaultMoveset(spawn.species, spawn.level);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
                 spawn.species,
-                { shiny: spawn.shiny === true },
+                { shiny: spawn.shiny === true, animations: animationsForMoves(moves) },
             );
             if (!manager) return;
             const stats = createEntityStats(spawn.species, spawn.level);
-            const moves = await getDefaultMoveset(spawn.species, spawn.level);
             const driver = new PMDAnimationDriver(this, manager);
             const enemy = new EnemyEntity(
                 spawn.enemyId,
@@ -4236,6 +4291,20 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * What the leader's sprite has to be able to play: the shared combatant
+     * set plus whatever its own moves can name.
+     *
+     * The live adapter's moveset wins once the run is under way — a move
+     * learned on floor 4 is in it and not in the roster entry the run
+     * started from. Before the adapter exists the roster entry is all there
+     * is, and a leader with no moveset at all falls back to the shared set,
+     * which is the wide answer, not a narrow guess.
+     */
+    private leaderAnimations(): readonly string[] {
+        return animationsForMoves(this.playerAdapter?.moves ?? this.leaderEntry?.moves);
+    }
+
+    /**
      * In-battle mega evolution (2026-07-16): the "Mega Evolve" action. Live
      * in-place transform — recompute stats from the mega species (keeping
      * the current HP fraction, XP, and stat stages), swap types/ability and
@@ -4256,7 +4325,7 @@ export class DungeonScene extends BaseScene {
                 this,
                 this.currentPokemonId,
                 adapter.speciesName,
-                { mega: forme.forme },
+                { mega: forme.forme, animations: this.leaderAnimations() },
             );
             if (manager) this.player.swapVisual(new PMDAnimationDriver(this, manager));
         } catch {
@@ -4395,15 +4464,21 @@ export class DungeonScene extends BaseScene {
         const pos = this.findFreeMissionTile();
         if (!pos) return;
         const sprite = getPMDSpriteInfo(mission.target);
-        const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, mission.target);
-        if (!manager) return;
 
         // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
         const level = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + 3;
+        const moves = await getDefaultMoveset(mission.target, level);
+        const manager = await this.pokemonLoader.loadPokemon(
+            this,
+            sprite.spriteId,
+            mission.target,
+            { animations: animationsForMoves(moves) },
+        );
+        if (!manager) return;
+
         const stats = createEntityStats(mission.target, level);
         stats.atk = Math.round(stats.atk * 1.1);
         stats.def = Math.round(stats.def * 1.1);
-        const moves = await getDefaultMoveset(mission.target, level);
 
         const driver = new PMDAnimationDriver(this, manager);
         const outlaw = new EnemyEntity(
@@ -4518,22 +4593,25 @@ export class DungeonScene extends BaseScene {
             const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
             const spriteInfo = getPMDSpriteInfo(mission.client);
-            const manager = await this.pokemonLoader.loadPokemon(
-                this,
-                spriteInfo.spriteId,
-                mission.client,
-            );
-            if (!manager) continue;
 
             // Fragile: a few levels under the floor curve, no carry inflation
             const level = Math.max(
                 1,
                 this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2,
             );
+            // Moveset before sprite — it names the animation set (see spawnAllyEntity).
+            const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                spriteInfo.spriteId,
+                mission.client,
+                { animations: animationsForMoves(moves) },
+            );
+            if (!manager) continue;
+
             const stats = carried
                 ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
                 : createEntityStats(mission.client, level);
-            const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
 
             const driver = new PMDAnimationDriver(this, manager);
             const escort = new EnemyEntity(
@@ -4677,17 +4755,21 @@ export class DungeonScene extends BaseScene {
             const member = bout.team[i];
             const slot = arena.eastSpawns[i % arena.eastSpawns.length];
             const sprite = getPMDSpriteInfo(member.species);
+
+            const level = Math.min(member.level, levelCap);
+            // The bout's authored moveset (or the species default) names the
+            // animation set, so it is resolved before the sprite loads.
+            const moves = member.moves
+                ? [...member.moves]
+                : await getDefaultMoveset(member.species, level);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
                 member.species,
+                { animations: animationsForMoves(moves) },
             );
             if (!manager) continue;
 
-            const level = Math.min(member.level, levelCap);
-            const moves = member.moves
-                ? [...member.moves]
-                : await getDefaultMoveset(member.species, level);
             const driver = new PMDAnimationDriver(this, manager);
             const opponent = new EnemyEntity(
                 `dojo-${bout.id}-${i}`,
@@ -4945,11 +5027,15 @@ export class DungeonScene extends BaseScene {
                     (floorSeedFrom(this.run.runSeed(), this.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
                         0x1000000 <
                         BALANCE.shinyBossChance);
+            // A boss fights with its real kit (getBossMoveset above), and
+            // that kit is what its sprite has to be able to play — a
+            // guardian rendering a frozen frame mid-fight is the failure
+            // this whole narrowing has to not cause.
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 sprite.spriteId,
                 def.boss.species,
-                { shiny: bossShiny },
+                { shiny: bossShiny, animations: animationsForMoves(moves) },
             );
             if (!manager) continue;
 
@@ -5640,12 +5726,22 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A display-only Pokémon actor (no turn-system entity), facing down. */
-    /** Grid-tile adapter over the one shared spawn ritual (CutsceneStage). */
+    /** Grid-tile adapter over the one shared spawn ritual (CutsceneStage).
+     *
+     *  Every actor this scene stages — the lone boss of a walk-in, a peer's
+     *  stand-in flanking it — stands still or walks to a tile, so the cast
+     *  is declared for Idle+Walk rather than loaded whole. The boss is also
+     *  loaded as a COMBATANT with its move-derived set; those are separate
+     *  managers with separate scopes, and Phaser's loader skips the atlases
+     *  the two have in common. */
     private async spawnCutsceneActor(
         species: string,
         pos: GridPosition,
     ): Promise<CutsceneActor | null> {
         this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        await this.cutsceneStage.ensureLoaded([
+            { species, animations: CUTSCENE_WALK_ANIMATIONS },
+        ]);
         return this.cutsceneStage.spawn(species, {
             x: tileToWorld(pos.x),
             y: tileToWorld(pos.y),

@@ -10,6 +10,7 @@ import type { DungeonEntity, GridPosition } from './entity-types';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { animationsForMoves } from '../../../config/sprite-animation-sets';
 import { clampSpawnLevel } from '../../../config/dungeon-registry';
 
 
@@ -148,13 +149,19 @@ export class EnemySpawner {
         // Load all Pokemon sprites + movesets in parallel
         const results = await Promise.allSettled(
             spawnTasks.map(async task => {
+                // The moveset now decides which animations get loaded
+                // (animationsForMoves), so it is resolved BEFORE the sprite
+                // rather than alongside it. It reads bundled learnset data
+                // and draws no rng, so the seeded stream is untouched and
+                // this costs no extra round trip — the spawns still load
+                // in parallel with each other.
+                const moves = await getDefaultMoveset(task.species.name, task.level);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     task.species.id,
                     task.species.name,
-                    { shiny: task.shiny },
+                    { shiny: task.shiny, animations: animationsForMoves(moves) },
                 );
-                const moves = await getDefaultMoveset(task.species.name, task.level);
                 return { ...task, manager, moves };
             }),
         );
@@ -222,7 +229,7 @@ export class EnemySpawner {
                     scene,
                     entry.pokemonId,
                     entry.species,
-                    { shiny: entry.shiny },
+                    { shiny: entry.shiny, animations: animationsForMoves(entry.moves) },
                 );
                 return { entry, manager };
             }),
@@ -296,13 +303,14 @@ export class EnemySpawner {
 
         const results = await Promise.allSettled(
             spawnTasks.map(async task => {
+                // Moveset first — it picks the animation set (see spawnEnemies).
+                const moves = await getDefaultMoveset(task.species.name, task.level);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     task.species.id,
                     task.species.name,
-                    { shiny: task.shiny },
+                    { shiny: task.shiny, animations: animationsForMoves(moves) },
                 );
-                const moves = await getDefaultMoveset(task.species.name, task.level);
                 return { ...task, manager, moves };
             }),
         );
@@ -375,14 +383,20 @@ export class EnemySpawner {
                 // Host-only path in MP (reinforcements are announced) — the
                 // shiny flag rides the enemyReinforced event to the party
                 const shiny = chance(BALANCE.shinySpawnChance);
+                // Both seeded draws for this attempt (shiny, then level) are
+                // taken here, BEFORE the sprite load, so the stream advances
+                // by the same amount whether or not the CDN hands back a
+                // manager — the level is also what picks the moveset, and
+                // the moveset is what picks the animation set.
+                const level = rollLevel(options);
+                const moves = await getDefaultMoveset(species.name, level);
                 const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
                     shiny,
+                    animations: animationsForMoves(moves),
                 });
                 if (!manager) continue;
 
-                const level = rollLevel(options);
                 const stats = createEntityStats(species.name, level);
-                const moves = await getDefaultMoveset(species.name, level);
 
                 const driver = new PMDAnimationDriver(scene, manager);
                 const enemy = new EnemyEntity(
