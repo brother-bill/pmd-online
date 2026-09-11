@@ -15,6 +15,7 @@ import type { StoryTextData } from '../../../shared/components/dialog/story-text
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { RegistryService } from '../../services/registry/registry.service';
 import { PartnerSelectDialogComponent } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../../shared/components/dialog/partner-select-dialog/partner-select-dialog.component';
 
@@ -25,6 +26,7 @@ export class PersonalityQuizScene extends BaseScene {
     private readonly saveService = inject(SaveService);
     private readonly music = inject(MusicService);
     private readonly dialogService = inject(DialogService);
+    private readonly guildRegistry = inject(RegistryService);
 
     private currentQuestionIndex = 0;
     private selectedQuestionIds: string[] = [];
@@ -148,7 +150,12 @@ export class PersonalityQuizScene extends BaseScene {
         // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
         // retakes add a starter without resetting quizCompletedAt
         const firstQuiz = !(await this.saveService.isQuizCompleted());
-        await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        // File the starter with the Guild Register (doc 28 §1). Never awaited
+        // into the reveal: the register is a networked door, and the quiz must
+        // finish at exactly the same pace offline as online. Offline the call
+        // queues and the seal lands on a later hub entry.
+        void this.guildRegistry.register(starter, 'quiz');
 
         // The reveal: who the quiz made you — BEFORE the partner pick, so
         // the player knows who they're choosing a partner FOR.
@@ -204,7 +211,8 @@ export class PersonalityQuizScene extends BaseScene {
         const partner = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
         if (partner) {
             // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
-            await this.saveService.recruitPartner(partner);
+            const entry = await this.saveService.recruitPartner(partner);
+            void this.guildRegistry.register(entry, 'partner');
         }
     }
 

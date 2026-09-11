@@ -4,6 +4,13 @@ import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import type {
+    PendingPrize,
+    QueuedRegistration,
+    QueuedRelease,
+    QueuedRunReport,
+    SignedAttestation,
+} from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -74,10 +81,21 @@ export interface PmdRosterEntry {
      * §4) — applied on top of computed stats at dungeon entry; absent = none.
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
-    /** Where the Pokémon came from ('pond' = fished, doc 27 §5); absent = dungeon. */
-    origin?: string;
     recruitedAt: string;
+    /**
+     * Guild Register seal (doc 28, schema v6). Absent/false = unregistered:
+     * fully playable solo, but barred from battles against other players.
+     * Set together with the id rewrite to the server uuid.
+     */
+    registered?: boolean;
+    /** When the register sealed it (absent while unregistered). */
+    registeredAt?: string;
+    /** How it joined; absent reads as 'unfiled' (pre-v6 saves). */
+    origin?: RosterOrigin;
 }
+
+/** Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown. */
+export type RosterOrigin = 'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'unfiled';
 
 export interface PmdBagEntry {
     itemId: string;
@@ -198,6 +216,13 @@ export interface PmdTownRecords {
     yard?: YardRecords;
     /** Marowak Dojo (dojo-config): belts, clears, tickets. */
     dojo?: PmdDojoRecord;
+    pendingRegistrations: QueuedRegistration[];
+    pendingReleases: QueuedRelease[];
+    pendingRunReports: QueuedRunReport[];
+    /** Raid legendaries won while the roster was at cap — still claimable. */
+    pendingPrizes: PendingPrize[];
+    /** Cached signed attestation; honoured until its payload.expiresAt. */
+    attestation?: SignedAttestation | null;
     updatedAt?: string;
 }
 
@@ -272,6 +297,19 @@ export class DatabaseService {
                 storage: wrappedValidateAjvStorage({
                     storage: getRxStorageDexie(),
                 }),
+                /**
+                 * The roster query counts a FILTERED set to page it (doc 28
+                 * §7): "how many Pokémon match" is what the page count and the
+                 * cap meter are made of. RxDB otherwise throws QU14 on any
+                 * `.count()` whose selector no index satisfies, and none of
+                 * these collections carries an index beyond its primary key.
+                 *
+                 * A "slow" count here is a scan of at most `BALANCE.rosterCap`
+                 * (1000) local documents — the guard exists for server-scale
+                 * collections, and indexing `registered`/`level`/`species`
+                 * would cost a schema migration to buy back microseconds.
+                 */
+                allowSlowCount: true,
             });
 
             await this.database.addCollections({
@@ -306,7 +344,10 @@ export class DatabaseService {
                 pmdRoster: {
                     schema: pmdRosterSchema,
                     // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
-                    // v6 origin — all optional, no transform.
+                    // v6 registered/registeredAt/origin (doc 28) — all
+                    // optional, no transform. An existing save keeps every
+                    // Pokémon it had; they simply arrive unregistered, which
+                    // is exactly what they are until the register says so.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
@@ -315,6 +356,9 @@ export class DatabaseService {
                         5: (d: unknown) => d,
                         6: (d: unknown) => d,
                     },
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
@@ -326,9 +370,6 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
-                },
-                pmdTownRecords: {
-                    schema: pmdTownRecordsSchema,
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,
@@ -441,8 +482,25 @@ export class DatabaseService {
     async getTownRecords(): Promise<PmdTownRecords> {
         await this.ready;
         const existing = await this.database!.pmdTownRecords.findOne('main').exec();
-        if (existing) return existing.toJSON() as PmdTownRecords;
-        const fresh: PmdTownRecords = { id: 'main', updatedAt: new Date().toISOString() };
+        if (existing) {
+            const doc = existing.toJSON() as PmdTownRecords;
+            return {
+                ...doc,
+                pendingRegistrations: doc.pendingRegistrations ?? [],
+                pendingReleases: doc.pendingReleases ?? [],
+                pendingRunReports: doc.pendingRunReports ?? [],
+                pendingPrizes: doc.pendingPrizes ?? [],
+            };
+        }
+        const fresh: PmdTownRecords = {
+            id: 'main',
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
+            attestation: null,
+            updatedAt: new Date().toISOString(),
+        };
         await this.database!.pmdTownRecords.insert(fresh);
         return fresh;
     }
