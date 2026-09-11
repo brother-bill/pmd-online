@@ -235,6 +235,17 @@ export const BALANCE = {
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
 
+    // ─── Home tiers (doc 22, home.config) ───
+    /**
+     * Persian Bank loan for each home tier past the free campsite (tier 0).
+     * First-pass numbers scaled against early-game money flow — the cabin
+     * lands mid Act 1, the yard is a long-game sink.
+     */
+    homeLoanTier1: 3500,
+    homeLoanTier2: 9000,
+    homeLoanTier3: 20000,
+    homeLoanTier4: 45000,
+
     // ─── Party chat (doc 23) ───
     /**
      * Chat availability gate. T0's FeatureGateService ('chat' remembered

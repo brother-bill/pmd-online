@@ -74,7 +74,7 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
                 </div>
                 <div class="peer-detail">
                     {{ peer.species }} ·
-                    {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
+                    {{ peer.location === 'hub' ? 'Square' : peer.location === 'plot' ? 'West Road' : 'B' + peer.floor + 'F' }}
                     @if (peer.inCutscene) { · 🎬 in a scene }
                 </div>
                 <div class="hp-bar" role="img" [attr.aria-label]="peer.hp + ' of ' + peer.maxHp + ' HP'">

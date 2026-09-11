@@ -13,6 +13,9 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 
+/** The west-road plot / home scene (doc 22): the Rescue Team Base theme. */
+export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
+
 /**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (MusicService.trackUrl). Playing these through

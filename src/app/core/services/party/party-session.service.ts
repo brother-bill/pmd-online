@@ -11,10 +11,10 @@ import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
- * 'hub' positions are hub-world pixels. Missing (older payloads) reads as
- * 'dungeon' to keep floor-ghost behavior.
+ * 'hub' and 'plot' positions are scene pixels. Missing (older payloads)
+ * reads as 'dungeon' to keep floor-ghost behavior.
  */
-export type PresenceLocation = 'hub' | 'dungeon';
+export type PresenceLocation = 'hub' | 'dungeon' | 'plot';
 
 export interface PeerPresence {
     peerId: string;
