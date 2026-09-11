@@ -266,6 +266,14 @@ export const MARKET = {
     maxPriceMultiplier: 4,
     minPrice: 1,
     maxPrice: 999_999,
+    /**
+     * Level given to a withdrawn register row that has never been played, so
+     * has no mirror to read one from (doc 28: the mirror is the half the
+     * player earns). A freshly minted starter/partner is level 5, which is
+     * what `completeQuiz` creates, so a mint collected straight out of the
+     * Vault arrives exactly as it would have from the quiz tent.
+     */
+    withdrawnLevelFallback: 5,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

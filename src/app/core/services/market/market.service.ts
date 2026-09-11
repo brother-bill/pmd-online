@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
+    PAGE_LIMIT_MAX,
     ImportStallSchema,
     MarketPageSchema,
     ParcelListSchema,
@@ -28,7 +29,12 @@ export interface MarketResult<T> {
 }
 
 export interface MarketQuery {
-    page?: number;
+    /**
+     * Opaque keyset cursor from a previous page's `nextCursor`; absent = the
+     * first page. Never parsed or constructed here — the shared paging
+     * contract owns its meaning and changes it when the sort changes.
+     */
+    cursor?: string;
     sort?: MarketSort;
     /** Free-text filter, matched server-side against the good's name. */
     search?: string;
@@ -36,11 +42,17 @@ export interface MarketQuery {
     kind?: 'item' | 'pokemon' | 'poke';
 }
 
-const CACHE_KEY = 'pmd-market-cache-v1';
+/** v2: keyset pages (items/nextCursor/hasMore) replaced the offset shape. */
+const CACHE_KEY = 'pmd-market-cache-v2';
 
 /** The empty page every offline read falls back to when nothing is cached. */
-function emptyPage(pageSize: number): MarketPage {
-    return { listings: [], page: 0, pageSize, total: 0 };
+function emptyPage(): MarketPage {
+    return { items: [], nextCursor: null, hasMore: false };
+}
+
+/** Page size, clamped to the ceiling the shared paging contract enforces. */
+function limitOf(size: number): string {
+    return String(Math.min(size, PAGE_LIMIT_MAX));
 }
 
 /**
@@ -135,10 +147,10 @@ export class MarketService {
      */
     async browse(query: MarketQuery = {}): Promise<MarketResult<MarketPage>> {
         const params = new URLSearchParams({
-            page: String(query.page ?? 0),
-            pageSize: String(MARKET.pageSize),
+            limit: limitOf(MARKET.pageSize),
             sort: query.sort ?? 'recent',
         });
+        if (query.cursor) params.set('cursor', query.cursor);
         if (query.search) params.set('search', query.search);
         if (query.kind) params.set('kind', query.kind);
         const page = await this.request(`/pmd/market/listings?${params}`, 'GET', body => {
@@ -151,10 +163,7 @@ export class MarketService {
             this.writeCache(page);
             return { data: page, source: 'server' };
         }
-        return {
-            data: this.cachedPage() ?? emptyPage(MARKET.pageSize),
-            source: 'local',
-        };
+        return { data: this.cachedPage() ?? emptyPage(), source: 'local' };
     }
 
     /** Buy a listing. Null = refused/offline; the caller narrates, never throws. */
@@ -175,7 +184,7 @@ export class MarketService {
         });
         return page
             ? { data: page, source: 'server' }
-            : { data: emptyPage(MARKET.pageSize), source: 'local' };
+            : { data: emptyPage(), source: 'local' };
     }
 
     /**
@@ -201,11 +210,9 @@ export class MarketService {
 
     // ─── Vault (server goods / withdrawal) ───
 
-    async vault(page = 0): Promise<MarketResult<VaultPage>> {
-        const params = new URLSearchParams({
-            page: String(page),
-            pageSize: String(MARKET.vaultPageSize),
-        });
+    async vault(cursor?: string): Promise<MarketResult<VaultPage>> {
+        const params = new URLSearchParams({ limit: limitOf(MARKET.vaultPageSize) });
+        if (cursor) params.set('cursor', cursor);
         const result = await this.request(`/pmd/market/vault?${params}`, 'GET', body => {
             const parsed = VaultPageSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
@@ -213,7 +220,7 @@ export class MarketService {
         return result
             ? { data: result, source: 'server' }
             : {
-                  data: { rows: [], page: 0, pageSize: MARKET.vaultPageSize, total: 0 },
+                  data: { items: [], nextCursor: null, hasMore: false },
                   source: 'local',
               };
     }

@@ -1,5 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
+import type {
+    Mission,
+    PmdSaveBlob,
+    RegisterOrigin,
+    Withdrawal,
+} from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
     PmdMissionDoc,
@@ -9,6 +14,7 @@ import type {
     PmdTownRecords,
 } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+import { MARKET } from '../../../shared/config/balance.config';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -178,12 +184,23 @@ export class SaveService {
              * Re-adding an existing id is a no-op that returns the entry.
              */
             id?: string;
-            /** Provenance stamp; 'vault' marks a server-minted member. */
-            origin?: 'vault';
-            /** The Vault uuid this member was withdrawn under. */
+            /** Register provenance (doc 28) — marks a server-minted member. */
+            origin?: RegisterOrigin;
+            /** The register uuid this member mirrors. */
             vaultId?: string;
             gender?: 'M' | 'F';
             iq?: number;
+            /**
+             * The register's authoritative dex number. Withdrawals pass it
+             * rather than letting the sprite table guess: the register owns
+             * the immutable half of a registered mon, and a blob that
+             * disagrees with it is refused at sync.
+             */
+            dexNo?: number;
+            /** Carried over from a register mirror so a transfer keeps them. */
+            xp?: number;
+            heldItem?: string | null;
+            statBoosts?: PmdRosterEntry['statBoosts'];
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -199,16 +216,17 @@ export class SaveService {
                 opts.id ??
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
-            dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
+            dexNo: opts.dexNo ?? (parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0),
             level,
-            xp: 0,
+            xp: opts.xp ?? 0,
             moves: opts.moves ?? [],
-            heldItem: null,
+            heldItem: opts.heldItem ?? null,
             partySlot: slot,
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
             ...(opts.iq ? { iq: opts.iq } : {}),
+            ...(opts.statBoosts ? { statBoosts: opts.statBoosts } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             recruitedAt: new Date().toISOString(),
@@ -883,16 +901,33 @@ export class SaveService {
                 };
             }
             case 'pokemon': {
-                const entry = await this.addToRoster(good.species, good.level, {
-                    id: good.uuid,
-                    moves: good.moves ?? [],
-                    shiny: good.shiny,
-                    gender: good.gender,
-                    iq: good.iq,
-                    toStorage: true,
-                    origin: 'vault',
-                    vaultId: good.uuid,
-                });
+                // The Vault row IS a register row (doc 28): its immutable half
+                // (id/species/dexNo/shiny) is the server's, and `mirror` holds
+                // the values the player earned by playing. A row that has
+                // never been played has no mirror at all, hence the fallback
+                // level — everything else simply starts empty.
+                const { pokemon } = good;
+                const mirror = pokemon.mirror;
+                const entry = await this.addToRoster(
+                    pokemon.species,
+                    mirror?.level ?? MARKET.withdrawnLevelFallback,
+                    {
+                        id: pokemon.id,
+                        dexNo: pokemon.dexNo,
+                        moves: mirror?.moves ?? [],
+                        xp: mirror?.xp,
+                        iq: mirror?.iq,
+                        heldItem: mirror?.heldItem ?? null,
+                        statBoosts: mirror?.statBoosts,
+                        shiny: pokemon.shiny,
+                        gender: pokemon.gender ?? undefined,
+                        toStorage: true,
+                        // The register's own provenance, not a flattened
+                        // "came from the Post"
+                        origin: pokemon.origin,
+                        vaultId: pokemon.id,
+                    },
+                );
                 return { applied: true, kind: 'pokemon', rosterId: entry.id };
             }
             case 'poke': {

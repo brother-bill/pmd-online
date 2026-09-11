@@ -43,8 +43,8 @@ const transStub = {
         ),
 };
 
-const emptyMarketPage: MarketPage = { listings: [], page: 0, pageSize: 12, total: 0 };
-const emptyVaultPage: VaultPage = { rows: [], page: 0, pageSize: 10, total: 0 };
+const emptyMarketPage: MarketPage = { items: [], nextCursor: null, hasMore: false };
+const emptyVaultPage: VaultPage = { items: [], nextCursor: null, hasMore: false };
 
 function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
     return {
@@ -172,16 +172,15 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 signedIn: true,
                 vault: async () => ({
                     data: {
-                        rows: [
+                        items: [
                             {
                                 id: 'row-1',
                                 good: { kind: 'item' as const, itemId: 'reviver_seed', qty: 1 },
                                 acquiredAt: '2026-09-10T00:00:00.000Z',
                             },
                         ],
-                        page: 0,
-                        pageSize: 10,
-                        total: 1,
+                        nextCursor: null,
+                        hasMore: false,
                     },
                     source: 'server' as const,
                 }),

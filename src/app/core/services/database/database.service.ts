@@ -3,6 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import type { RegisterOrigin } from '@singularity/pmd-contracts';
 import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -74,12 +75,13 @@ export interface PmdRosterEntry {
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
     /**
      * Where this member came from (schema v6). Absent = recruited in a
-     * dungeon. 'vault' = withdrawn from the Trade Post — a server-minted,
-     * verified mon (doc 24 §5 / doc 28), and the only kind that may go back
-     * out through the Post.
+     * dungeon, the ordinary case. Present = it mirrors a REGISTER row
+     * (doc 28), so it is server-minted and verified — and it keeps the
+     * register's own vocabulary ('starter', 'raid', …), because a raid prize
+     * that travelled through the Trade Post is still a raid prize.
      */
-    origin?: 'vault';
-    /** Server uuid it was withdrawn under (schema v6); absent = local-born. */
+    origin?: RegisterOrigin;
+    /** The register uuid this member mirrors (schema v6); absent = local-born. */
     vaultId?: string;
     recruitedAt: string;
 }

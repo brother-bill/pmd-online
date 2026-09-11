@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { PAGE_LIMIT_MAX } from '@singularity/pmd-contracts';
 import { MarketService } from './market.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 
@@ -25,11 +26,11 @@ const listing = {
     listedAt: '2026-09-10T00:00:00.000Z',
 };
 
+/** A keyset page (shared `pageOf`), not an offset one. */
 const serverPage = {
-    listings: [listing],
-    page: 0,
-    pageSize: 12,
-    total: 1,
+    items: [listing],
+    nextCursor: 'cursor-page-2',
+    hasMore: true,
 };
 
 function jsonResponse(body: unknown, ok = true): Response {
@@ -92,7 +93,7 @@ describe('MarketService (doc 24 §5)', () => {
         it('answers guests with the read-only face instead of an error', async () => {
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
             expect(market.signedIn).toBe(false);
         });
 
@@ -112,15 +113,30 @@ describe('MarketService (doc 24 §5)', () => {
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
             const result = await market.browse();
             expect(result.source).toBe('server');
-            expect(result.data.listings).toHaveLength(1);
-            expect(result.data.listings[0].id).toBe('listing-1');
+            expect(result.data.items).toHaveLength(1);
+            expect(result.data.items[0].id).toBe('listing-1');
         });
 
         it('carries the query to the server rather than filtering a stale page', async () => {
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
-            await market.browse({ page: 2, sort: 'price-asc', search: 'stone', kind: 'item' });
+            await market.browse({
+                cursor: 'cursor-page-2',
+                sort: 'price-asc',
+                search: 'stone',
+                kind: 'item',
+            });
             const url = String(fetchMock.mock.calls[0][0]);
-            expect(url).toContain('page=2');
+            // Keyset, not offset: the cursor is echoed back opaquely and the
+            // limit is capped by the shared paging contract.
+            expect(url).toContain('cursor=cursor-page-2');
+            // …and the page size honours the ceiling the shared paging
+            // contract enforces, so one caller cannot ask for the whole market
+            // apiBaseUrl may be relative, so parse the query, not a full URL
+            const limit = Number(
+                new URLSearchParams(url.slice(url.indexOf('?'))).get('limit'),
+            );
+            expect(limit).toBeGreaterThan(0);
+            expect(limit).toBeLessThanOrEqual(PAGE_LIMIT_MAX);
             expect(url).toContain('sort=price-asc');
             expect(url).toContain('search=stone');
             expect(url).toContain('kind=item');
@@ -143,21 +159,21 @@ describe('MarketService (doc 24 §5)', () => {
             fetchMock.mockRejectedValue(new Error('offline'));
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
         });
 
         it('degrades on a body that does not match the contract', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ listings: 'not-a-list' }));
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
         });
 
         it('degrades on a non-2xx answer', async () => {
             fetchMock.mockResolvedValue(jsonResponse({}, false));
             const result = await market.vault();
             expect(result.source).toBe('local');
-            expect(result.data.rows).toEqual([]);
+            expect(result.data.items).toEqual([]);
         });
 
         it('a later success clears the delayed-courier state', async () => {

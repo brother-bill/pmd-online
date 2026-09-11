@@ -1203,7 +1203,7 @@
             "page": {
                 "prev": "Previous",
                 "next": "Next",
-                "of": "Page {{page}} of {{pages}}"
+                "number": "Page {{page}}"
             },
             "buy": {
                 "action": "Buy {{good}} for {{price}} Poké",

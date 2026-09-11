@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { PmdProfileSchema } from '@singularity/pmd-contracts';
-import type { Withdrawal } from '@singularity/pmd-contracts';
+import type { RegisteredPokemon, Withdrawal } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+import { MARKET } from '../../../shared/config/balance.config';
 
 /**
  * Trade Post withdrawal (doc 24 §5) — the ONE door from the server-side Vault
@@ -102,18 +103,37 @@ const itemWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal => ({
     ...overrides,
 });
 
-const pokemonWithdrawal = (): Withdrawal => ({
-    id: 'ack-mon-1',
-    good: {
-        kind: 'pokemon',
-        uuid: 'srv-7f3a-pikachu',
-        species: 'Pikachu',
-        dexNo: 25,
+/**
+ * A Vault Pokémon is a REGISTER ROW (doc 28), not a market-shaped copy of
+ * one: the immutable half (id/species/dexNo/shiny/origin) is the server's,
+ * and `mirror` holds what the player earned by playing. Deliberately a RAID
+ * mint, so the spec can prove the withdrawal keeps its real provenance.
+ */
+const registeredPikachu: RegisteredPokemon = {
+    id: 'srv-7f3a-pikachu',
+    holder: 'vault',
+    species: 'Pikachu',
+    dexNo: 25,
+    shiny: true,
+    gender: 'F',
+    origin: 'raid',
+    status: 'active',
+    mirror: {
         level: 22,
+        xp: 1200,
         moves: ['Thunder Shock'],
-        gender: 'F',
-        sealed: true,
+        iq: 40,
+        heldItem: 'oran_berry',
+        statBoosts: { atk: 3, def: 0, spAtk: 0, spDef: 0, speed: 1, maxHp: 0 },
     },
+    mirrorHash: 'sha256:deadbeef',
+    releasedAt: null,
+    createdAt: '2026-09-01T00:00:00.000Z',
+};
+
+const pokemonWithdrawal = (pokemon: RegisteredPokemon = registeredPikachu): Withdrawal => ({
+    id: 'ack-mon-1',
+    good: { kind: 'pokemon', pokemon },
 });
 
 const pokeWithdrawal = (): Withdrawal => ({
@@ -170,7 +190,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
     });
 
     describe('Pokémon', () => {
-        it('joins the roster under the server uuid, stamped as vault-minted', async () => {
+        it('joins the roster under the register uuid, mirror and all', async () => {
             const outcome = await save.applyVaultWithdrawal(pokemonWithdrawal());
             expect(outcome).toEqual({
                 applied: true,
@@ -182,14 +202,38 @@ describe('vault withdrawal (doc 24 §5)', () => {
             expect(roster[0]).toMatchObject({
                 id: 'srv-7f3a-pikachu',
                 vaultId: 'srv-7f3a-pikachu',
-                origin: 'vault',
                 species: 'Pikachu',
-                level: 22,
+                dexNo: 25,
+                shiny: true,
                 gender: 'F',
+                // The mirror is what the player earned — a withdrawal that
+                // dropped it would quietly reset a played Pokémon
+                level: 22,
+                xp: 1200,
+                iq: 40,
+                heldItem: 'oran_berry',
+                statBoosts: { atk: 3, def: 0, spAtk: 0, spDef: 0, speed: 1, maxHp: 0 },
                 // storage, not the party: a withdrawal must not shuffle the
                 // team the player walked in with
                 partySlot: -1,
             });
+        });
+
+        it('keeps the register provenance instead of flattening it to "vault"', async () => {
+            await save.applyVaultWithdrawal(pokemonWithdrawal());
+            // A raid prize that travelled through the Post is still a raid
+            // prize — origin is the register's vocabulary, not the market's.
+            expect((await save.getRoster())[0].origin).toBe('raid');
+        });
+
+        it('falls back to the starting level for a row that has never been played', async () => {
+            await save.applyVaultWithdrawal(
+                pokemonWithdrawal({ ...registeredPikachu, mirror: null, mirrorHash: null }),
+            );
+            const entry = (await save.getRoster())[0];
+            expect(entry.level).toBe(MARKET.withdrawnLevelFallback);
+            expect(entry.xp).toBe(0);
+            expect(entry.moves).toEqual([]);
         });
 
         it('never lands in the party slots', async () => {
@@ -215,6 +259,13 @@ describe('vault withdrawal (doc 24 §5)', () => {
                 expect(await save.hasCollected('ack-poke-1')).toBe(false);
                 expect((await save.getProfile()).bankMoney ?? 0).toBe(0);
             }
+        });
+
+        it('is open now that the blob carries bankMoney (doc 21 M-A, #231)', () => {
+            // Stated as a fact about the system rather than left implicit in
+            // the branch above: if a later schema change drops bankMoney, the
+            // Poké door closes again and this says so out loud.
+            expect(BLOB_CARRIES_BANK_MONEY).toBe(true);
         });
 
         it('the gate is a feature detect, not a hand-flipped flag', () => {

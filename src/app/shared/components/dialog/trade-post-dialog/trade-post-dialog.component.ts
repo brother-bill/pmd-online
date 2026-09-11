@@ -186,17 +186,17 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="page() === 0"
+                        [disabled]="pageIndex() === 0"
                         (click)="turnPage(-1)">
                         {{ t('story.market.page.prev') }}
                     </button>
                     <span class="page-label">{{
-                        t('story.market.page.of', { page: page() + 1, pages: pageCount() })
+                        t('story.market.page.number', { page: pageIndex() + 1 })
                     }}</span>
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="page() + 1 >= pageCount()"
+                        [disabled]="!hasMore()"
                         (click)="turnPage(1)">
                         {{ t('story.market.page.next') }}
                     </button>
@@ -693,8 +693,17 @@ export class TradePostDialogComponent {
     protected readonly signedIn = signal(this.market.signedIn);
 
     protected readonly listings = signal<MarketListing[]>([]);
-    protected readonly total = signal(0);
-    protected readonly page = signal(0);
+    /**
+     * Keyset paging (shared `pageOf`): the cursors of the pages visited so
+     * far, `undefined` for the first. Forward pushes the page's `nextCursor`,
+     * back pops — which is why a total page COUNT is not shown: a keyset page
+     * deliberately cannot know how many pages follow, and inventing one from
+     * a stale total is how offset paging repeats and skips rows on a market
+     * where listings sell mid-browse.
+     */
+    protected readonly cursors = signal<(string | undefined)[]>([undefined]);
+    protected readonly nextCursor = signal<string | null>(null);
+    protected readonly hasMore = signal(false);
     protected readonly sort = signal<MarketSort>('recent');
     protected readonly kind = signal<'' | 'item' | 'pokemon' | 'poke'>('');
     protected readonly search = signal('');
@@ -710,9 +719,7 @@ export class TradePostDialogComponent {
     protected readonly friendCode = signal('');
     protected readonly stallSlots = signal(1);
 
-    protected readonly pageCount = computed(() =>
-        Math.max(1, Math.ceil(this.total() / MARKET.pageSize)),
-    );
+    protected readonly pageIndex = computed(() => this.cursors().length - 1);
     /** Vault rows that may leave the Post — locked rows are already committed. */
     protected readonly listableRows = computed(() =>
         this.vaultRows().filter(row => !row.locked),
@@ -754,13 +761,14 @@ export class TradePostDialogComponent {
         switch (this.tab()) {
             case 'market': {
                 const { data, source } = await this.market.browse({
-                    page: this.page(),
+                    cursor: this.cursors()[this.cursors().length - 1],
                     sort: this.sort(),
                     search: this.search() || undefined,
                     kind: this.kind() || undefined,
                 });
-                this.listings.set(data.listings);
-                this.total.set(data.total);
+                this.listings.set(data.items);
+                this.nextCursor.set(data.nextCursor);
+                this.hasMore.set(data.hasMore);
                 this.source.set(source);
                 break;
             }
@@ -769,14 +777,14 @@ export class TradePostDialogComponent {
                     this.market.myListings(),
                     this.market.vault(),
                 ]);
-                this.myListings.set(mine.data.listings);
-                this.vaultRows.set(vault.data.rows);
+                this.myListings.set(mine.data.items);
+                this.vaultRows.set(vault.data.items);
                 this.source.set(mine.source === 'server' ? vault.source : mine.source);
                 break;
             }
             case 'vault': {
                 const { data, source } = await this.market.vault();
-                this.vaultRows.set(data.rows);
+                this.vaultRows.set(data.items);
                 this.source.set(source);
                 break;
             }
@@ -786,7 +794,7 @@ export class TradePostDialogComponent {
                     this.market.vault(),
                 ]);
                 this.offers.set(stall.data.offers);
-                this.vaultRows.set(vault.data.rows);
+                this.vaultRows.set(vault.data.items);
                 this.source.set(stall.source === 'server' ? vault.source : stall.source);
                 break;
             }
@@ -796,7 +804,7 @@ export class TradePostDialogComponent {
                     this.market.vault(),
                 ]);
                 this.parcels.set(list.data);
-                this.vaultRows.set(vault.data.rows);
+                this.vaultRows.set(vault.data.items);
                 this.source.set(list.source === 'server' ? vault.source : list.source);
                 break;
             }
@@ -819,8 +827,10 @@ export class TradePostDialogComponent {
                 });
             case 'pokemon':
                 return this.t('story.market.good.pokemon', {
-                    name: this.storyState.speciesName(good.species),
-                    level: good.level,
+                    name: this.storyState.speciesName(good.pokemon.species),
+                    // A register row that has never been played has no mirror
+                    // and therefore no level — say so rather than invent one.
+                    level: good.pokemon.mirror?.level ?? '—',
                 });
             case 'poke':
                 return this.t('story.market.good.poke', { amount: good.amount });
@@ -869,18 +879,32 @@ export class TradePostDialogComponent {
         this.sort.set(
             column === 'price-asc' && this.sort() === 'price-asc' ? 'price-desc' : column,
         );
-        this.page.set(0);
+        this.resetPaging();
         void this.reload();
     }
 
+    /** Back to the first page — any filter/sort change invalidates a cursor. */
+    private resetPaging(): void {
+        this.cursors.set([undefined]);
+        this.nextCursor.set(null);
+        this.hasMore.set(false);
+    }
+
     protected turnPage(delta: number): void {
-        this.page.set(Math.max(0, Math.min(this.pageCount() - 1, this.page() + delta)));
+        if (delta > 0) {
+            const next = this.nextCursor();
+            if (!next) return;
+            this.cursors.update(stack => [...stack, next]);
+        } else {
+            if (this.cursors().length <= 1) return;
+            this.cursors.update(stack => stack.slice(0, -1));
+        }
         void this.reload();
     }
 
     protected setKind(event: Event): void {
         this.kind.set((event.target as HTMLSelectElement).value as '' | 'item' | 'pokemon' | 'poke');
-        this.page.set(0);
+        this.resetPaging();
         void this.reload();
     }
 
