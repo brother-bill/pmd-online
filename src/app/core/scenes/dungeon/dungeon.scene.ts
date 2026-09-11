@@ -67,6 +67,11 @@ import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForR
 import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
+import {
+    mayStageMissionItem,
+    ownsRunMission,
+    runMissionsFromShared,
+} from '../../../shared/lib/missions/run-missions';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -4287,14 +4292,7 @@ export class DungeonScene extends BaseScene {
         const docs = await this.saveService.getMissions();
         const shared = this.run.consumeSharedMissions();
         if (shared) {
-            this.activeMissions = shared
-                .filter(m => m.dungeonId === def.id)
-                .map(mission => ({
-                    doc:
-                        docs.find(d => d.id === mission.id && d.status === 'accepted') ??
-                        null,
-                    mission,
-                }));
+            this.activeMissions = runMissionsFromShared(shared, docs, def.id);
         } else {
             for (const doc of docs) {
                 if (doc.status !== 'accepted') continue;
@@ -4329,9 +4327,7 @@ export class DungeonScene extends BaseScene {
 
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
     private ownsMission(missionId: string): boolean {
-        return (
-            this.activeMissions.find(({ mission }) => mission.id === missionId)?.doc != null
-        );
+        return ownsRunMission(this.activeMissions, missionId);
     }
 
     private missionObjectiveLabel(m: Mission): string {
@@ -4362,7 +4358,8 @@ export class DungeonScene extends BaseScene {
         // target floor (doc 05 §1); respawned from carry-over between floors
         await this.spawnEscortClients(floor);
 
-        for (const { mission } of this.activeMissions) {
+        for (const entry of this.activeMissions) {
+            const { mission } = entry;
             if (mission.targetFloor !== floor) continue;
             if (mission.type === 'escort') continue; // handled above
 
@@ -4373,8 +4370,15 @@ export class DungeonScene extends BaseScene {
             } else if (mission.type === 'deliver-item' && mission.target) {
                 await this.spawnMissionClient(mission, 'deliver', mission.client, mission.target);
             } else if (mission.type === 'find-item' && mission.target) {
+                // The tile is drawn either way, ALWAYS: findFreeMissionTile
+                // consumes seeded draws, and the floor weather roll right after
+                // this reads the same stream — skipping the draw would hand two
+                // party clients different skies. Only the placement is gated.
                 const pos = this.findFreeMissionTile();
-                if (pos) {
+                // MP-1 (doc 19 §1): a teammate's shared find-item mission
+                // names the item key, so staging it for a job we never accepted
+                // is a peer minting loot into our bag and then our save.
+                if (pos && mayStageMissionItem(entry)) {
                     this.dungeonState.setItemAt(pos.x, pos.y, mission.target);
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());

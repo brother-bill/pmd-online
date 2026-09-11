@@ -3,6 +3,7 @@ import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { TableSnapshot } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
@@ -35,7 +36,7 @@ class SoloPartySession {
     onTableHello?: unknown;
     onTableBye?: unknown;
     onTableSnapshotRequest?: unknown;
-    onTableSnapshot?: unknown;
+    onTableSnapshot?: (snapshot: TableSnapshot, from: string) => void;
 }
 
 class FakeSave {
@@ -58,6 +59,7 @@ async function tick(times = 1): Promise<void> {
 describe('TableSessionService — offline tables (doc 26 §2)', () => {
     let table: TableSessionService;
     let save: FakeSave;
+    let session: SoloPartySession;
 
     beforeEach(() => {
         vi.useFakeTimers();
@@ -69,6 +71,7 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
             ],
         });
         table = TestBed.inject(TableSessionService);
+        session = TestBed.inject(PartySessionService) as unknown as SoloPartySession;
     });
 
     afterEach(() => {
@@ -227,6 +230,36 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
         // No queued move can resurrect a closed table.
         vi.advanceTimersByTime(BALANCE.yardNpcMoveDelayMs * 5);
         expect(table.state()).toBeNull();
+    });
+
+    /**
+     * F3 (docs/audit/2026-09-11-p2p-plumbing.md): `tblEvent` has always
+     * checked that the sender is the host; `tblSnap` did not, and a snapshot is
+     * adopted WHOLESALE — so any peer could hand us a finished game, complete
+     * with a result that `payOut` then records.
+     */
+    it('refuses a table snapshot from anyone but the host', async () => {
+        table.open('gummi-drop');
+        const state = table.state()!;
+        const forged: TableSnapshot = {
+            tableId: state.tableId,
+            state: {
+                ...state,
+                seq: 99,
+                phase: 'over',
+                outcome: { winner: 1, reasonKey: 'story.yard.end.resigned' },
+            },
+        };
+
+        session.onTableSnapshot!(forged, 'somebody-else');
+        await Promise.resolve();
+        expect(table.state()?.phase).toBe('lobby');
+        expect(save.records.games['gummi-drop']).toBeUndefined();
+
+        // The real host's snapshot is still the resync path it has to be.
+        session.onTableSnapshot!(forged, state.hostId);
+        await Promise.resolve();
+        expect(table.state()?.phase).toBe('over');
     });
 
     it('a save failure does not swallow the result the player just watched', async () => {

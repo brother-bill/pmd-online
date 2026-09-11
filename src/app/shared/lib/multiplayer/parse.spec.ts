@@ -1,0 +1,443 @@
+import { floorStateHash, initialFloorState, upsertPeer } from './floor-state';
+import type { FloorSimState } from './floor-state';
+import { FloorHost } from './floor-host';
+import {
+    parseFloorEvent,
+    parseFloorIntent,
+    parseFloorSnapshot,
+    parseIntentEnvelope,
+    parseRunStart,
+    parseTableEvent,
+    parseTableIntentEnvelope,
+    parseTableSnapshot,
+} from './parse';
+import type { FloorEventBody, FloorIntent } from './protocol';
+import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
+import { initialTableState } from './seq-table';
+import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
+import { startSparringMatch } from './floor-state';
+
+/**
+ * F1 — the parse gate (doc 19 §1, MP-1).
+ *
+ * Four channels used to reach the reducer (and, through it, a bag and a save)
+ * on a cast: `runStart`, `intent`, `event`/`snap` and the `tbl*` trio. These
+ * are the tests that fail if any of them goes back to casting.
+ *
+ * Both halves matter and the first is the one that bites in practice: the gate
+ * must refuse a forged payload AND pass the game's own traffic through
+ * unchanged, or closing MP-1 would simply break multiplayer instead.
+ */
+
+/** Anything at all, in the shapes a hostile or broken client really sends. */
+const HOSTILE: unknown[] = [
+    undefined,
+    null,
+    0,
+    '',
+    'itemDropped',
+    [],
+    [{ kind: 'move' }],
+    {},
+    { kind: 'nope' },
+    { kind: null },
+    true,
+    NaN,
+];
+
+describe('parse gate — floor intents', () => {
+    it('passes every intent kind the game actually sends, unchanged', () => {
+        const intents: FloorIntent[] = [
+            { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },
+            { kind: 'move', to: { x: 0, y: 0 } },
+            { kind: 'attack', direction: 'down', moveName: 'Ember', spd: 1, vfx: [
+                { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
+            ] },
+            { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry' },
+            { kind: 'reviveTeammate', targetPeerId: 'peer-b' },
+            { kind: 'itemHitPeer', targetPeerId: 'peer-b', itemKey: 'reviver_seed' },
+            {
+                kind: 'attackHitPeer',
+                targetPeerId: 'peer-b',
+                damage: 17,
+                moveName: 'Surf',
+                status: ['burn'],
+                crit: true,
+                eff: 1.4,
+                speed: 80,
+            },
+            { kind: 'faint', by: 'peer-b' },
+            { kind: 'forfeit' },
+            { kind: 'defeatEnemy', enemyId: 'enemy-3' },
+            { kind: 'damageEnemy', enemyId: 'enemy-3', damage: 9 },
+            { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
+            { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
+            { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
+            { kind: 'wait', spd: 2 },
+        ];
+        for (const intent of intents) {
+            // Through JSON, exactly as Trystero delivers it.
+            expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        }
+    });
+
+    it('never throws, whatever arrives', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseFloorIntent(raw)).not.toThrow();
+            expect(parseFloorIntent(raw)).toBeNull();
+            expect(parseIntentEnvelope(raw)).toBeNull();
+        }
+    });
+
+    /**
+     * The MP-1 chain starts here: an `itemKey` nobody can look up would still
+     * have been materialised on every floor, picked up, and written to the save
+     * by `returnLootToBag`. Same rule `sanitizePlaced` uses for furniture.
+     */
+    it('refuses an item key this build does not have', () => {
+        expect(
+            parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'forged_mythic' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'claimItem', at: { x: 1, y: 1 }, itemKey: '../../etc/passwd' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'throwItem', direction: 'up', itemKey: '' }),
+        ).toBeNull();
+    });
+
+    it('refuses a tile that is not a tile', () => {
+        for (const at of [
+            { x: -1, y: 4 },
+            { x: 1.5, y: 4 },
+            { x: 1e99, y: 4 },
+            { x: Number.NaN, y: 4 },
+            { x: '4', y: 4 },
+            { x: 4 },
+            null,
+        ]) {
+            expect(parseFloorIntent({ kind: 'dropItem', at, itemKey: 'apple_red' })).toBeNull();
+        }
+    });
+
+    it('refuses a hit that would HEAL its target, and a malformed optional field', () => {
+        expect(
+            parseFloorIntent({ kind: 'attackHitPeer', targetPeerId: 'p', damage: -9999 }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'damageEnemy', enemyId: 'e', damage: -5 }),
+        ).toBeNull();
+        // Present-but-wrong is a refusal, not a silent drop.
+        expect(
+            parseFloorIntent({ kind: 'move', to: { x: 1, y: 1 }, swap: 'yes' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'attack', direction: 'up', moveName: 'Tackle', vfx: 'boom' }),
+        ).toBeNull();
+    });
+
+    /**
+     * F2's wire half: `from` keeps travelling so older peers still parse the
+     * envelope — what changed is that nothing downstream reads it.
+     */
+    it('keeps envelope.from on the wire and still refuses a bad intent inside it', () => {
+        expect(
+            parseIntentEnvelope({
+                from: 'peer-b',
+                sentAt: 1000,
+                intent: { kind: 'wait' },
+            }),
+        ).toEqual({ from: 'peer-b', sentAt: 1000, intent: { kind: 'wait' } });
+        expect(
+            parseIntentEnvelope({ from: 'peer-b', sentAt: 1000, intent: { kind: 'explode' } }),
+        ).toBeNull();
+        expect(parseIntentEnvelope({ from: 'peer-b', intent: { kind: 'wait' } })).toBeNull();
+    });
+});
+
+describe('parse gate — floor events', () => {
+    it('passes every event the host actually emits, unchanged', () => {
+        const bodies: FloorEventBody[] = [
+            { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
+            { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
+            { kind: 'peerWaited', peerId: 'p', spd: 1 },
+            { kind: 'roundAdvanced', round: 4 },
+            { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 2 }, itemKey: 'oran_berry' },
+            { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
+            { kind: 'peerItemApplied', targetPeerId: 'p', byPeerId: 'q', itemKey: 'reviver_seed' },
+            {
+                kind: 'peerAttackApplied',
+                targetPeerId: 'p',
+                byPeerId: 'q',
+                damage: 12,
+                moveName: 'Surf',
+                status: ['burn'],
+                crit: false,
+                eff: 2,
+            },
+            { kind: 'peerFainted', peerId: 'p', by: 'q' },
+            { kind: 'peerForfeited', peerId: 'p', reason: 'disconnect' },
+            { kind: 'matchEnded', winnerTeam: null, reason: 'turnLimit', game: 2 },
+            { kind: 'matchRestarted', game: 2, round: 7 },
+            { kind: 'enemyDefeated', enemyId: 'e', byPeerId: 'p' },
+            {
+                kind: 'enemyReinforced',
+                enemyId: 'e',
+                species: 'Caterpie',
+                level: 12,
+                at: { x: 5, y: 5 },
+                shiny: false,
+            },
+            {
+                kind: 'enemyActed',
+                enemyId: 'e',
+                action: 'attack',
+                direction: 'left',
+                at: { x: 5, y: 5 },
+                moveName: 'Tackle',
+                hits: [{ targetPeerId: 'p', damage: 6, eff: 1, miss: false, heal: 0 }],
+            },
+            { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
+            { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
+            { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
+            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red' },
+            { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
+            { kind: 'peerLeftFloor', peerId: 'p' },
+            { kind: 'hostChanged', hostId: 'q' },
+            { kind: 'stateHash', hash: 4294967295 },
+        ];
+        for (const body of bodies) {
+            const event = { seq: 3, floor: 2, body };
+            expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        }
+    });
+
+    it('passes a real FloorHost batch through untouched', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, 'aaa');
+        state = upsertPeer(state, 'aaa', { x: 5, y: 5 }, 0);
+        const events = host.validate(state, 'aaa', {
+            kind: 'dropItem',
+            at: { x: 5, y: 6 },
+            itemKey: 'oran_berry',
+        });
+        expect(events).toHaveLength(1);
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(events[0])))).toEqual(events[0]);
+    });
+
+    it('never throws, and refuses an unknown or malformed body', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseFloorEvent(raw)).not.toThrow();
+            expect(parseFloorEvent(raw)).toBeNull();
+        }
+        expect(
+            parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'giveMeEverything' } }),
+        ).toBeNull();
+        expect(parseFloorEvent({ seq: -1, floor: 1, body: { kind: 'peerLeftFloor', peerId: 'p' } }))
+            .toBeNull();
+        // A forged drop of an item that does not exist dies at the boundary,
+        // whether or not the sender bothered to pretend to be the host.
+        expect(
+            parseFloorEvent({
+                seq: 2,
+                floor: 1,
+                body: { kind: 'itemDropped', byPeerId: 'p', at: { x: 1, y: 1 }, itemKey: 'x_cash' },
+            }),
+        ).toBeNull();
+    });
+});
+
+describe('parse gate — floor snapshots', () => {
+    function sampleState(): FloorSimState {
+        let state = initialFloorState(3, 'aaa');
+        state = upsertPeer(state, 'aaa', { x: 5, y: 5 }, 1);
+        state = upsertPeer(state, 'bbb', { x: 6, y: 5 }, 1);
+        return {
+            ...state,
+            seq: 11,
+            round: 4,
+            freeMoves: 2,
+            claimedItems: ['5,6', '7,8'],
+            defeatedEnemies: ['enemy-1'],
+            reinforcements: [
+                { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
+            ],
+            enemies: { 'enemy-2': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1 } },
+        };
+    }
+
+    /**
+     * The gate must be invisible to honest traffic: a snapshot that survives
+     * it has to hash identically, or the desync detector would start chasing
+     * a divergence the parser itself introduced.
+     */
+    it('round-trips a real snapshot with an identical state hash', () => {
+        const state = sampleState();
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('round-trips a sparring snapshot, match and all', () => {
+        const state = startSparringMatch(sampleState(), DOJO_DEFAULT_RULESET, ['aaa', 'bbb']);
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('leaves absent optional fields absent — a co-op floor must hash as one', () => {
+        const state = initialFloorState(1, 'aaa');
+        const bare = {
+            floor: 1,
+            seq: 0,
+            hostId: 'aaa',
+            peers: {},
+            round: 0,
+            claimedItems: [],
+            defeatedEnemies: [],
+            reinforcements: [],
+        };
+        const parsed = parseFloorSnapshot(bare)!;
+        expect('teams' in parsed).toBe(false);
+        expect('match' in parsed).toBe(false);
+        expect('freeMoves' in parsed).toBe(false);
+        expect(floorStateHash(parsed)).toBe(
+            floorStateHash({ ...state, freeMoves: undefined, enemies: undefined }),
+        );
+    });
+
+    /**
+     * The robustness half of F3: `peers: null` reached
+     * `Object.values(this.state.peers)` inside a WebRTC message handler, where
+     * a throw has nowhere to go.
+     */
+    it('refuses a snapshot with no peer map rather than throwing later', () => {
+        const state: Record<string, unknown> = { ...sampleState(), peers: null };
+        expect(() => parseFloorSnapshot(state)).not.toThrow();
+        expect(parseFloorSnapshot(state)).toBeNull();
+        expect(parseFloorSnapshot({ ...sampleState(), claimedItems: 'all of them' })).toBeNull();
+        expect(parseFloorSnapshot({ ...sampleState(), claimedItems: ['; DROP TABLE'] })).toBeNull();
+        for (const raw of HOSTILE) expect(parseFloorSnapshot(raw)).toBeNull();
+    });
+
+    it('refuses a match on a floor with no teams — that is not a state we reduce', () => {
+        const sparring = startSparringMatch(sampleState(), DOJO_DEFAULT_RULESET, ['aaa', 'bbb']);
+        const noTeams: Record<string, unknown> = { ...sparring };
+        delete noTeams['teams'];
+        expect(parseFloorSnapshot(noTeams)).toBeNull();
+    });
+});
+
+describe('parse gate — runStart', () => {
+    const mission = {
+        id: 'm-1',
+        kind: 'daily',
+        type: 'find-item',
+        dungeonId: 'tiny-woods',
+        targetFloor: 2,
+        client: 'Bidoof',
+        target: 'oran_berry',
+        difficulty: 1,
+        reward: { money: 100, rp: 10 },
+    };
+
+    it('passes a real run start, missions included', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 12345,
+            floor: 3,
+            missions: [mission],
+            raidWeekKey: '2026-W37',
+        };
+        expect(parseRunStart(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1 })).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 1,
+        });
+    });
+
+    it('refuses a mission list that is not a list of missions', () => {
+        for (const missions of [
+            'all of them',
+            [{ ...mission, targetFloor: 99 }],
+            [{ ...mission, type: 'mint-me-an-item' }],
+            [{ ...mission, reward: { money: -1, rp: 0 } }],
+            [null],
+            [mission, 'and one more'],
+            Array.from({ length: 33 }, (_, i) => ({ ...mission, id: `m-${i}` })),
+        ]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions })).toBeNull();
+        }
+    });
+
+    it('never throws, and refuses a run start with no dungeon or seed', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseRunStart(raw)).not.toThrow();
+            expect(parseRunStart(raw)).toBeNull();
+        }
+        expect(parseRunStart({ dungeonId: 'tiny-woods' })).toBeNull();
+        expect(parseRunStart({ runSeed: 1 })).toBeNull();
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: Number.POSITIVE_INFINITY }))
+            .toBeNull();
+    });
+});
+
+describe('parse gate — tables (doc 26 §2)', () => {
+    it('passes real table intents and events, opaque move and all', () => {
+        const envelope: TableIntentEnvelope = {
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'move', move: { from: 12, to: 28 } },
+        };
+        expect(parseTableIntentEnvelope(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+
+        const event: TableEvent = {
+            tableId: 'yard:chess',
+            seq: 4,
+            body: { kind: 'moved', seat: 1, move: { from: 12, to: 28 } },
+        };
+        expect(parseTableEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        expect(
+            parseTableEvent({
+                tableId: 'yard:chess',
+                seq: 5,
+                body: { kind: 'ended', outcome: { winner: null, reasonKey: 'story.yard.end.x' } },
+            }),
+        ).toEqual({
+            tableId: 'yard:chess',
+            seq: 5,
+            body: { kind: 'ended', outcome: { winner: null, reasonKey: 'story.yard.end.x' } },
+        });
+    });
+
+    it('never throws, and refuses unknown kinds or a missing table id', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseTableEvent(raw)).not.toThrow();
+            expect(parseTableEvent(raw)).toBeNull();
+            expect(parseTableIntentEnvelope(raw)).toBeNull();
+            expect(parseTableSnapshot(raw)).toBeNull();
+        }
+        expect(parseTableIntentEnvelope({ from: 'p', intent: { kind: 'sit' } })).toBeNull();
+        expect(
+            parseTableEvent({ tableId: 't', seq: 1, body: { kind: 'payMeTickets' } }),
+        ).toBeNull();
+        expect(
+            parseTableEvent({ tableId: 't', seq: 1, body: { kind: 'moved', seat: -1, move: 1 } }),
+        ).toBeNull();
+    });
+
+    it('round-trips a table snapshot and refuses one that names another table', () => {
+        const state = initialTableState('yard:chess', 'chess', 'aaa');
+        const snapshot: TableSnapshot = { tableId: 'yard:chess', state };
+        expect(parseTableSnapshot(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, tableId: 'yard:other' } }),
+        ).toBeNull();
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, phase: 'winning' } }),
+        ).toBeNull();
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, seats: null } }),
+        ).toBeNull();
+    });
+});
