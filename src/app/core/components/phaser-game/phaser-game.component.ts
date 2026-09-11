@@ -18,6 +18,7 @@ import { AudioSettingsService } from '../../services/audio-settings/audio-settin
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
+import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 
 @Component({
@@ -25,7 +26,7 @@ import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser
     templateUrl: 'phaser-game.component.html',
     styleUrls: ['./phaser-game.component.scss'],
     standalone: true,
-    imports: [CommonModule, BaseUiOverlayComponent, TouchControlsComponent, DungeonMoveWheelComponent],
+    imports: [CommonModule, BaseUiOverlayComponent, TouchControlsComponent, DungeonMoveWheelComponent, ChatWidgetComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit, OnDestroy {
