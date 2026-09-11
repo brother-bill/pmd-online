@@ -1,0 +1,359 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { MODEL_HOMES } from '../../../shared/config/model-homes';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import {
+    boundHomeSnapshot,
+    normalizeVisibility,
+    sanitizeHomeSnapshot,
+} from '../../../shared/lib/home/home-snapshot';
+import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
+import { EXTERIOR_ID, EXTERIOR_SIZE, roomsForTier } from '../../../shared/lib/home/placement';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { HomeResidentsService } from './home-residents.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { SaveService } from '../save/save.service';
+
+/**
+ * Async home visiting — the account layer (design doc 22 §6.2, T2c).
+ *
+ * The server half (`pmd_home_snapshot` + the four routes) is its own
+ * api-time ticket; **this client is written against it and works without
+ * it**. Every read follows `RaidScheduleService`: server-preferred, local
+ * fallback, `source` carried through, never throws (doc 19 §7). With the API
+ * absent the directory is the three model homes and a line about a quiet
+ * road — never an error dialog, never a spinner.
+ *
+ * Writes are gated exactly like `RescueService.request`: no token, no call.
+ * A guest loses nothing they had — live visits (doc 22 §6.1) do not come
+ * through here at all.
+ */
+
+/** One row of the directory — doc 19 §4's player card, plus where it came from. */
+export interface HomeDirectoryEntry {
+    /**
+     * Visit target key: `async:<userId>` for a real player's home,
+     * `model:<id>` for an authored neighbour. The prefix is what keeps a
+     * rendered copy from colliding with a live peer id in presence.
+     */
+    key: string;
+    kind: 'account' | 'model';
+    teamName: string;
+    leaderSpecies: string;
+    /** Rank badge glyph — never the only carrier of meaning (WCAG 1.4.1). */
+    badge: string;
+    tier: number;
+    updatedAt: string;
+    /** Model homes only: the authored flavour line. */
+    blurbKey?: string;
+}
+
+export interface HomeDirectoryPage {
+    entries: HomeDirectoryEntry[];
+    /** Next page token, or null at the end. Model rows are never paged. */
+    cursor: string | null;
+    source: 'server' | 'local';
+}
+
+/**
+ * Friend-scoped browsing needs `pmd_friend` and the doc 19 §4 friend-code
+ * routes, which do not exist yet. The Friends tab is DATA-driven off this
+ * flag, so the day those routes land the tab appears by flipping it — and
+ * until then it is hidden rather than shown broken.
+ */
+export const HOME_FRIENDS_AVAILABLE = false;
+
+/** The authored rows, projected as directory cards. Always available. */
+export function modelHomeEntries(): HomeDirectoryEntry[] {
+    return MODEL_HOMES.map(home => ({
+        key: `model:${home.id}`,
+        kind: 'model' as const,
+        teamName: home.snapshot.teamName,
+        leaderSpecies: home.snapshot.leaderSpecies,
+        badge: home.snapshot.badge,
+        tier: home.snapshot.tier,
+        updatedAt: home.snapshot.updatedAt,
+        blurbKey: home.blurbKey,
+    }));
+}
+
+@Injectable({ providedIn: 'root' })
+export class HomeService {
+    private readonly auth = inject(PmdAuthService);
+    private readonly save = inject(SaveService);
+    private readonly residentsService = inject(HomeResidentsService);
+
+    /** Last directory result, so re-opening the sign does not re-fetch. */
+    readonly lastDirectory = signal<HomeDirectoryPage | null>(null);
+
+    private lastPublishAt = 0;
+    private publishTimer: ReturnType<typeof setTimeout> | null = null;
+
+    readonly friendsAvailable = HOME_FRIENDS_AVAILABLE;
+
+    private apiUrl(path: string): string {
+        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
+    }
+
+    // ─── the local house, as a snapshot ───
+
+    /**
+     * Build MY house as a visitor would see it. A pure local read: the save,
+     * the roster and the profile, with no network on the path — which is why
+     * a guest can host a live visit (doc 22 §6.1) and why publishing is the
+     * only thing sign-in gates.
+     */
+    async buildMine(): Promise<HomeSnapshot | null> {
+        const [home, profile, leader, residents] = await Promise.all([
+            this.save.getHome(),
+            this.save.getProfile(),
+            this.save.getLeader(),
+            this.residentsService.residents(),
+        ]);
+        const tier = home.tier ?? 0;
+        const shapes = roomsForTier(tier);
+        // Tier 0 is a tent: no grid, nothing to walk through, nothing to send.
+        if (shapes.length === 0) return null;
+
+        const saved = new Map<string, Record<string, unknown>>();
+        for (const raw of home.rooms ?? []) {
+            if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
+        }
+        const rooms: RoomLayout[] = [
+            ...shapes.map((shape, index) => {
+                const id = index === 0 ? 'main' : 'ext';
+                return roomFrom(saved.get(id), id, shape.w, shape.h);
+            }),
+            roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, EXTERIOR_SIZE.w, EXTERIOR_SIZE.h),
+        ];
+
+        const draft: HomeSnapshot = {
+            tier,
+            rooms,
+            residents: residents.map(entry => ({
+                species: entry.species,
+                shiny: !!entry.shiny,
+            })),
+            teamName: profile.teamName,
+            leaderSpecies: leader?.species ?? 'Unknown',
+            badge: rankForRp(profile.rankPoints).badge,
+            visibility: normalizeVisibility(home.visibility),
+            updatedAt: home.updatedAt ?? '',
+        };
+        // Through the same gate a peer's payload goes through: one shape
+        // check, one set of caps, and the send path stays a plain JSON write.
+        //
+        // A refusal returns null rather than falling back to the raw draft.
+        // This is OUR house, so it is not a trust boundary — but it is the
+        // payload other people receive, and "a corrupt local doc could ship
+        // junk to a peer" is not a sentence worth being true to save a line.
+        const clean = sanitizeHomeSnapshot(draft);
+        return clean ? boundHomeSnapshot(clean) : null;
+    }
+
+    async visibility(): Promise<HomeVisibility> {
+        return normalizeVisibility((await this.save.getHome()).visibility);
+    }
+
+    /**
+     * Change who may walk through. Going private also asks the server to
+     * forget the copy it holds — "private" that leaves a public row behind
+     * is not private.
+     */
+    async setVisibility(visibility: HomeVisibility): Promise<void> {
+        await this.save.updateHome({ visibility });
+        if (visibility === 'private') {
+            await this.goPrivate();
+            return;
+        }
+        await this.publishNow();
+    }
+
+    // ─── publishing (doc 22 §6.2) ───
+
+    /**
+     * The editor's Done (doc 22 §6.2: "called from the editor's Done through
+     * the sync throttle, never per-placement"). Bursts of commits coalesce
+     * into one PUT per window, mirroring `SyncService.markDirty`.
+     */
+    markDirty(): void {
+        if (this.publishTimer) return;
+        const wait = Math.max(
+            0,
+            this.lastPublishAt + BALANCE.homePublishThrottleMs - Date.now(),
+        );
+        this.publishTimer = setTimeout(() => {
+            this.publishTimer = null;
+            void this.publishNow();
+        }, wait);
+    }
+
+    /**
+     * `PUT /pmd/homes/mine`. Signed out, offline, tier 0, or private → a
+     * quiet false. A private home is simply never uploaded (doc 22 §6.2).
+     */
+    async publishNow(): Promise<boolean> {
+        const token = await this.auth.getValidAccessToken();
+        if (!token) return false;
+        const snapshot = await this.buildMine();
+        if (!snapshot || snapshot.visibility === 'private') return false;
+        try {
+            const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    layout: snapshot,
+                    visibility: snapshot.visibility,
+                }),
+            });
+            if (res.ok) this.lastPublishAt = Date.now();
+            return res.ok;
+        } catch {
+            // Offline is not a failure state for a house that lives locally
+            return false;
+        }
+    }
+
+    /** `DELETE /pmd/homes/mine` — take the copy down. Best-effort. */
+    async goPrivate(): Promise<boolean> {
+        const token = await this.auth.getValidAccessToken();
+        if (!token) return false;
+        try {
+            const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            return res.ok;
+        } catch {
+            return false;
+        }
+    }
+
+    // ─── reading (doc 22 §6.2 — @Public, so guests browse) ───
+
+    /**
+     * `GET /pmd/homes?cursor&limit`. Public homes, newest first.
+     *
+     * The model homes are ALWAYS in the list, at the end of the first page:
+     * they are part of the road, not a fallback that disappears when the
+     * server answers. What the network changes is how many neighbours stand
+     * beside them — and `source` says which happened.
+     */
+    async directory(cursor?: string): Promise<HomeDirectoryPage> {
+        const models = cursor ? [] : modelHomeEntries();
+        const offline: HomeDirectoryPage = {
+            entries: models,
+            cursor: null,
+            source: 'local',
+        };
+        try {
+            const params = new URLSearchParams({
+                limit: String(BALANCE.homeDirectoryPageSize),
+            });
+            if (cursor) params.set('cursor', cursor);
+            const res = await fetch(this.apiUrl(`/pmd/homes?${params}`), {
+                headers: await this.optionalAuthHeaders(),
+            });
+            if (!res.ok) {
+                this.lastDirectory.set(offline);
+                return offline;
+            }
+            const body = (await res.json()) as {
+                homes?: unknown[];
+                nextCursor?: string | null;
+            };
+            const entries = [
+                ...(Array.isArray(body.homes) ? body.homes : [])
+                    .map(row => toDirectoryEntry(row))
+                    .filter((row): row is HomeDirectoryEntry => row !== null),
+                ...models,
+            ];
+            const page: HomeDirectoryPage = {
+                entries,
+                cursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
+                source: 'server',
+            };
+            this.lastDirectory.set(page);
+            return page;
+        } catch {
+            this.lastDirectory.set(offline);
+            return offline;
+        }
+    }
+
+    /**
+     * `GET /pmd/homes/:userId` — a rendered copy to walk through. Null for
+     * offline, 404 (which is also what a private or non-friend home returns:
+     * never 403, doc 22 §6.2 — do not confirm a home exists), and for any
+     * payload that does not survive sanitising.
+     */
+    async fetchHome(userId: string): Promise<HomeSnapshot | null> {
+        try {
+            const res = await fetch(
+                this.apiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
+                { headers: await this.optionalAuthHeaders() },
+            );
+            if (!res.ok) return null;
+            const body = (await res.json()) as { layout?: unknown };
+            return sanitizeHomeSnapshot(body?.layout ?? body);
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * A token when we have one, nothing when we do not. The reads are
+     * `@Public()`, so a guest gets the public rows and a signed-in caller
+     * additionally gets the friends-only ones — same request either way.
+     */
+    private async optionalAuthHeaders(): Promise<Record<string, string>> {
+        const token = await this.auth.getValidAccessToken().catch(() => null);
+        return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+}
+
+/** One server row → a card, or null if it is not shaped like one. */
+function toDirectoryEntry(row: unknown): HomeDirectoryEntry | null {
+    if (typeof row !== 'object' || row === null) return null;
+    const raw = row as Record<string, unknown>;
+    const userId = typeof raw['userId'] === 'string' ? raw['userId'] : '';
+    if (!userId) return null;
+    return {
+        key: `async:${userId}`,
+        kind: 'account',
+        teamName: typeof raw['teamName'] === 'string' ? raw['teamName'] : 'Rescue Team',
+        leaderSpecies:
+            typeof raw['leaderSpecies'] === 'string' ? raw['leaderSpecies'] : 'Unknown',
+        badge: typeof raw['badge'] === 'string' ? raw['badge'] : '⚪',
+        tier: typeof raw['tier'] === 'number' ? raw['tier'] : 0,
+        updatedAt: typeof raw['updatedAt'] === 'string' ? raw['updatedAt'] : '',
+    };
+}
+
+/**
+ * Read one saved room into a layout. Deliberately tolerant in the same way
+ * `HomeEditorStore.roomFrom` is: a save that names a piece this build does
+ * not know loses the row, never the room. `sanitizeHomeSnapshot` does the
+ * real enforcement downstream.
+ */
+function roomFrom(
+    raw: Record<string, unknown> | undefined,
+    id: string,
+    w: number,
+    h: number,
+): RoomLayout {
+    return {
+        id,
+        w,
+        h,
+        wallpaper: raw?.['wallpaper'] as RoomLayout['wallpaper'],
+        floor: raw?.['floor'] as RoomLayout['floor'],
+        placed: (Array.isArray(raw?.['placed'])
+            ? (raw['placed'] as RoomLayout['placed'])
+            : []) as RoomLayout['placed'],
+    };
+}

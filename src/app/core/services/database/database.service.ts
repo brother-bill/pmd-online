@@ -190,8 +190,14 @@ export interface PmdHome {
     id: string;
     /** Owned tier (home.config HOME_TIERS index); absent = no home yet. */
     tier?: number;
-    /** Who may visit (T2c). */
-    visibility?: 'private' | 'party' | 'open';
+    /**
+     * Who may visit (doc 22 §4). T2a's comment sketched `'party' | 'open'`
+     * but nothing ever wrote either value; T2c settles on the doc's
+     * vocabulary. `normalizeVisibility` still reads the old spellings, so a
+     * save written by a half-landed build is never rejected — which is why
+     * this needs no schema version bump (the stored type is `string`).
+     */
+    visibility?: 'private' | 'friends' | 'public';
     rooms?: Record<string, unknown>[];
     placed?: Record<string, unknown>[];
     /** Roster ids of the Pokémon living here (doc 22 §7). */
