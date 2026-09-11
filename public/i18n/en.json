@@ -1113,6 +1113,170 @@
                 "4": "Well alrighty then..."
             }
         },
+        "dojo": {
+            "tab": {
+                "mazes": "Mazes",
+                "spar": "Spar",
+                "belts": "Belts & Prizes"
+            },
+            "lobby": {
+                "title": "Sparring Grounds",
+                "blurb": "A friendly match with your party. Nothing here changes your team — win or lose, everyone walks out exactly as they walked in.",
+                "seats": "Seats",
+                "seats-empty": "No one has sat down yet.",
+                "take-seat": "Take a seat",
+                "leave-seat": "Leave seat",
+                "seat-you": "You",
+                "spectators": "Watching",
+                "spectators-none": "Nobody is watching.",
+                "spectator-note": "Watching only — spectators never join the fight.",
+                "ready": "Ready",
+                "not-ready": "Not ready",
+                "ready-toggle": "I am ready",
+                "start": "Begin the match",
+                "team-label": "Team {{team}}",
+                "tickets": "{{left}} of {{cap}} passes left today",
+                "tickets-shared": "Passes are shared with the training mazes.",
+                "blocked-no-party": "Sparring needs a party. Create or join one first.",
+                "blocked-seats": "That is not a full match yet — fill every seat.",
+                "blocked-not-ready": "Waiting for everyone to say they are ready.",
+                "blocked-tickets": "No passes left today. Come back tomorrow!",
+                "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
+                "offline": "The signal is down, so a party cannot be formed — everything else here still works."
+            },
+            "rules": {
+                "title": "Match rules",
+                "mode": "Format",
+                "mode-1v1": "One on one",
+                "mode-2v2": "Two on two",
+                "mode-ffa": "Free-for-all",
+                "level-cap": "Level sync",
+                "level-cap-note": "Everyone fights at this level. Your Pokémon are copied for the match — nothing that happens here touches them.",
+                "items": "Items",
+                "items-none": "No items",
+                "items-kit": "Matching kit",
+                "hazards": "Arena",
+                "hazards-none": "Bare floor",
+                "hazards-traps": "Traps",
+                "hazards-terrain": "Terrain",
+                "hazards-both": "Traps and terrain",
+                "turn-limit": "Turn limit",
+                "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
+                "turn-limit-none": "No turn limit",
+                "best-of": "Best of {{games}}"
+            },
+            "match": {
+                "round": "Round {{round}}",
+                "game": "Match {{game}} of {{total}}",
+                "your-move": "Your move!",
+                "waiting": "Waiting for {{names}}…",
+                "you-down": "You are out of this match. Watch the rest!",
+                "fainted": "{{name}} is out!",
+                "forfeited": "{{name}} bowed out.",
+                "forfeited-gone": "{{name}} lost the connection and bowed out.",
+                "forfeit": "Bow out",
+                "forfeit-confirm": "Bow out of this match? Your friend takes the win.",
+                "spectating": "You are watching this match."
+            },
+            "result": {
+                "win-team": "Team {{team}} takes it!",
+                "win-you": "You take it!",
+                "draw": "A draw — both sides fought to a standstill.",
+                "by-ko": "The last one standing wins.",
+                "by-turn-limit": "Time! The healthier team takes it.",
+                "by-forfeit": "Won by bow-out.",
+                "claimed": "Recorded as a claimed result. Sparring is for fun — nothing about it is official.",
+                "series": "Series: {{tally}}",
+                "series-won": "Team {{team}} takes the series!",
+                "rematch": "Rematch",
+                "done": "Done",
+                "announce": "{{outcome}} {{reason}}"
+            },
+            "title": "Marowak Dojo",
+            "leave": "Leave the mat",
+            "belt": {
+                "white": "White Belt",
+                "yellow": "Yellow Belt",
+                "orange": "Orange Belt",
+                "green": "Green Belt",
+                "blue": "Blue Belt",
+                "brown": "Brown Belt",
+                "black": "Black Belt"
+            },
+            "ruleset": {
+                "bare": "the bare mat",
+                "pillars": "pillars",
+                "hazard": "pillars and traps",
+                "tide": "pillars and water",
+                "master": "the master's mat"
+            },
+            "rule": {
+                "bare": "nothing to hide behind",
+                "pillars": "pillars",
+                "water": "water",
+                "traps": "traps"
+            },
+            "mazes": {
+                "lede": "Every fighter here is somebody you know. That is the point.",
+                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
+                "ruleset": "Level cap {{cap}} · {{hazards}}",
+                "fight": "Step up",
+                "fight-a11y": "Fight {{name}}",
+                "won": "· won {{count}}×",
+                "locked": "Locked — earn the {{belt}} first"
+            },
+            "spar": {
+                "empty": "The mats are empty."
+            },
+            "belts": {
+                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
+                "held": "— earned",
+                "not-held": "— not yet",
+                "opens": "Opens: {{rulesets}}",
+                "opens-nothing": "Opens nothing further — the wall ends here.",
+                "prizes": "First-clear prizes",
+                "prize": "{{item}} ×{{qty}}"
+            },
+            "results": {
+                "title": "Bout results",
+                "subtitle": "Marowak Dojo",
+                "won": "A clean win.",
+                "lost": "Down on the mat.",
+                "won-body": "Marowak nods once. That is the whole ceremony.",
+                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
+                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
+                "belt": "Earned the {{belt}}",
+                "prize": "First-clear prize: {{item}} ×{{qty}}",
+                "tickets": "Earned {{count}} dojo ticket(s)",
+                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
+                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
+                "team": "On the mat",
+                "leave": "Leave the mat"
+            },
+            "bout": {
+                "marowak-first": {
+                    "name": "Marowak, the first lesson"
+                },
+                "bidoof-gang": {
+                    "name": "The Bidoof gang, all four"
+                },
+                "magnemite-patrol": {
+                    "name": "Magnemite's patrol drill"
+                },
+                "kecleon-dispute": {
+                    "name": "The Kecleon brothers' berry dispute"
+                },
+                "team-rascal": {
+                    "name": "Team Rascal, allegedly training"
+                },
+                "team-alakazam": {
+                    "name": "Team Alakazam, visiting"
+                },
+                "marowak-last": {
+                    "name": "Marowak, the last lesson"
+                }
+            }
+        },
         "register": {
             "title": "Team & Guild Register",
             "tabs_label": "Team desk sections",
@@ -1202,97 +1366,6 @@
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
                 "no_room": "Your roster is still full — {{species}} will keep waiting."
-            }
-        },
-        "dojo": {
-            "title": "Marowak Dojo",
-            "leave": "Leave the mat",
-            "tab": {
-                "mazes": "Mazes",
-                "spar": "Spar",
-                "belts": "Belts & Prizes"
-            },
-            "belt": {
-                "white": "White Belt",
-                "yellow": "Yellow Belt",
-                "orange": "Orange Belt",
-                "green": "Green Belt",
-                "blue": "Blue Belt",
-                "brown": "Brown Belt",
-                "black": "Black Belt"
-            },
-            "ruleset": {
-                "bare": "the bare mat",
-                "pillars": "pillars",
-                "hazard": "pillars and traps",
-                "tide": "pillars and water",
-                "master": "the master's mat"
-            },
-            "rule": {
-                "bare": "nothing to hide behind",
-                "pillars": "pillars",
-                "water": "water",
-                "traps": "traps"
-            },
-            "mazes": {
-                "lede": "Every fighter here is somebody you know. That is the point.",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "ruleset": "Level cap {{cap}} · {{hazards}}",
-                "fight": "Step up",
-                "fight-a11y": "Fight {{name}}",
-                "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first"
-            },
-            "spar": {
-                "empty": "The mats are empty."
-            },
-            "belts": {
-                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
-                "held": "— earned",
-                "not-held": "— not yet",
-                "opens": "Opens: {{rulesets}}",
-                "opens-nothing": "Opens nothing further — the wall ends here.",
-                "prizes": "First-clear prizes",
-                "prize": "{{item}} ×{{qty}}"
-            },
-            "results": {
-                "title": "Bout results",
-                "subtitle": "Marowak Dojo",
-                "won": "A clean win.",
-                "lost": "Down on the mat.",
-                "won-body": "Marowak nods once. That is the whole ceremony.",
-                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
-                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
-                "belt": "Earned the {{belt}}",
-                "prize": "First-clear prize: {{item}} ×{{qty}}",
-                "tickets": "Earned {{count}} dojo ticket(s)",
-                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
-                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
-                "team": "On the mat",
-                "leave": "Leave the mat"
-            },
-            "bout": {
-                "marowak-first": {
-                    "name": "Marowak, the first lesson"
-                },
-                "bidoof-gang": {
-                    "name": "The Bidoof gang, all four"
-                },
-                "magnemite-patrol": {
-                    "name": "Magnemite's patrol drill"
-                },
-                "kecleon-dispute": {
-                    "name": "The Kecleon brothers' berry dispute"
-                },
-                "team-rascal": {
-                    "name": "Team Rascal, allegedly training"
-                },
-                "team-alakazam": {
-                    "name": "Team Alakazam, visiting"
-                },
-                "marowak-last": {
-                    "name": "Marowak, the last lesson"
-                }
             }
         },
         "square": {

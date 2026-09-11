@@ -162,6 +162,9 @@ import type { RunRecruitReport } from '../../../shared/lib/registry/registry-typ
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
+import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
+import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 
 /** Wait-for-party window after stepping stairs in a party run (doc 10 §3). */
 const STAIRS_VOTE_MS = 30_000;
@@ -1058,7 +1061,42 @@ export class DungeonScene extends BaseScene {
                 }
             }
             applyPeerPresenceToMirror(mirror, peer);
+            // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
+            // on every presence tick alongside the stats, so a mirror rebuilt
+            // mid-match (species arriving late) never comes back friendly.
+            // In co-op both sides read undefined and the mirror stays an ally.
+            mirror.setSparringTeams(
+                this.floorSync.isSparringFloor()
+                    ? this.floorSync.teamFor(peer.peerId)
+                    : undefined,
+                this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
+            );
         }
+    }
+
+    /**
+     * Sparring result (doc 25 §6). Offered to everyone — fighters and
+     * spectators alike — but only the host can actually open the next game
+     * of a series, so only the host is shown Rematch.
+     */
+    private async showSparResult(result: DojoMatchResult): Promise<void> {
+        const match = this.floorSync.match();
+        if (!match) return;
+        const choice = await firstValueFrom(
+            this.dialogService.open<SparResultDialogComponent, SparResultData>(
+                SparResultDialogComponent,
+                {
+                    disableClose: true,
+                    data: {
+                        result,
+                        match,
+                        myTeam: this.floorSync.myTeam(),
+                        canRematch: this.floorSync.isHosting(),
+                    },
+                },
+            ).closed,
+        );
+        if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
     }
 
     /**
@@ -1851,6 +1889,14 @@ export class DungeonScene extends BaseScene {
                 );
             }
             this.seedFloorSyncEnemies();
+            // Sparring (doc 25 §5): the host validates a KO against HP it can
+            // see, and presence never carries our OWN entry — so hand it the
+            // live pair straight from the engine.
+            this.floorSync.selfVitals = () => ({
+                hp: this.playerAdapter?.stats.hp ?? 0,
+                maxHp: this.playerAdapter?.stats.maxHp ?? 0,
+            });
+            this.floorSync.onMatchEnded = result => void this.showSparResult(result);
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
                 // the money, not the bag, or racing a pile duplicates it
@@ -1947,12 +1993,20 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             // Down-not-out (doc 10 §5): while any teammate still stands in
-            // the dungeon, our faint spectates instead of collapsing
-            this.turnEngine.mpSpectatorDown = () =>
-                this.session.isActive() &&
-                this.session
+            // the dungeon, our faint spectates instead of collapsing.
+            // In a spar it is ALWAYS down-not-out: losing a match must never
+            // collapse a team or end a run (doc 25 §5) — you sit the rest of
+            // the game out and watch, then walk away exactly as you arrived.
+            this.turnEngine.mpSpectatorDown = () => {
+                if (!this.session.isActive()) return false;
+                if (this.floorSync.isSparringFloor()) {
+                    this.floorSync.reportSelfFainted();
+                    return true;
+                }
+                return this.session
                     .peers()
                     .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
+            };
             // Waiting on the stairs = done with the floor: idle safely aside
             this.turnEngine.mpFloorDone = () => this.waitingAtStairs;
             this.turnEngine.onEnemyActed = (enemy, action, hits) => {
@@ -2896,6 +2950,10 @@ export class DungeonScene extends BaseScene {
                     status: data.status,
                     crit: data.crit,
                     eff: data.eff,
+                    // Sparring (doc 25 §6): our SPEED stat decides where this
+                    // hit lands in the round's flush order. Harmless in co-op
+                    // — friendly fire is applied the moment it is reported.
+                    speed: this.playerAdapter?.stats.speed,
                 },
                 data.moveName,
             );

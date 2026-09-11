@@ -113,6 +113,15 @@ for (const base of personaBases) referenced.delete(base);
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Sparring (doc 25 §6): the lobby builds these from the live ruleset,
+    // and the Start refusal from whichever check failed. Listing them here
+    // is what keeps a ruleset option from shipping without its label.
+    ...['1v1', '2v2', 'ffa'].map(v => `story.dojo.rules.mode-${v}`),
+    ...['none', 'kit'].map(v => `story.dojo.rules.items-${v}`),
+    ...['none', 'traps', 'terrain', 'both'].map(v => `story.dojo.rules.hazards-${v}`),
+    ...['no-party', 'seats', 'not-ready', 'tickets', 'unattested'].map(
+        v => `story.dojo.lobby.blocked-${v}`,
+    ),
     // Guild Register (doc 28): tab/filter/sort/origin labels are built from
     // the enum member, so the scanner can't see them.
     ...['team', 'register'].flatMap(tab => [

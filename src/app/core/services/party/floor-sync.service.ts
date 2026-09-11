@@ -7,14 +7,23 @@ import {
     engagedPeers,
     floorStateHash,
     initialFloorState,
+    isSparring,
     peersInDanger,
     roundComplete,
     roundLaggards,
     seedEnemies,
+    startSparringMatch,
+    stepSpendsAction,
+    teamOf,
     upsertPeer,
     presenceSweepVerdict,
+    CO_OP_TEAM,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
+import type { DojoMatchResult, DojoMatchState } from '../../../shared/lib/multiplayer/dojo-match';
+import { seriesComplete, seriesWinner } from '../../../shared/lib/multiplayer/dojo-match';
+import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import type {
     FloorEvent,
     FloorIntent,
@@ -25,6 +34,7 @@ import type {
 import {
     FLOOR_SWEEP_INTERVAL_MS,
     ROUND_TIMER_MS,
+    SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
     SWEEP_STRIKES_OTHER_FLOOR,
@@ -46,6 +56,8 @@ export interface RoundPeerStatus {
     inDanger: boolean;
     /** The round is gated on this player (in danger, or they acted). */
     engaged: boolean;
+    /** Sparring team id (doc 25 §4); absent in co-op and for spectators. */
+    team?: string;
 }
 
 /**
@@ -86,6 +98,8 @@ export class FloorSyncService {
     private readonly _myTurn = signal(true);
     private readonly _roundPeers = signal<RoundPeerStatus[]>([]);
     private readonly _syncing = signal(false);
+    /** Live sparring match (doc 25 §4), or null on a co-op floor. */
+    private readonly _match = signal<DojoMatchState | null>(null);
     /** Last action label per peer, reset each round (HUD flavor). */
     private lastActions = new Map<string, string>();
 
@@ -98,6 +112,8 @@ export class FloorSyncService {
     /** A floor is being synced. A real signal — `this.state` is a plain
      *  field, so a computed over it would never recompute. */
     readonly isSyncing = this._syncing.asReadonly();
+    /** The live sparring match, or null in co-op (doc 25 §4). */
+    readonly match = this._match.asReadonly();
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
@@ -109,7 +125,14 @@ export class FloorSyncService {
     onPeerAttackApplied?: (
         targetPeerId: string,
         byPeerId: string,
-        hit: { damage: number; status?: string[]; crit?: boolean; eff?: number },
+        hit: {
+            damage: number;
+            status?: string[];
+            crit?: boolean;
+            eff?: number;
+            /** Attacker's move VFX — a spar's hits ARE the show (doc 25 §6). */
+            vfx?: PeerVfxHit[];
+        },
         moveName?: string,
     ) => void;
     /**
@@ -175,9 +198,69 @@ export class FloorSyncService {
      * broadcasts the resulting enemyActed events.
      */
     onRoundAdvanced?: (round: number) => void;
+    /** Sparring: a seat went down (doc 25 §5) — the arena narrates it. */
+    onPeerFainted?: (peerId: string, byPeerId?: string) => void;
+    /** Sparring: a seat gave up, or the sweep proved them gone. */
+    onPeerForfeited?: (peerId: string, reason: 'quit' | 'disconnect') => void;
+    /**
+     * Sparring: the game is decided. Fired on EVERY client with the same
+     * arguments — the result screen and its live-region announcement hang
+     * off this, not off local guesswork about who is still standing.
+     */
+    onMatchEnded?: (result: DojoMatchResult, game: number) => void;
+    /** Sparring: the next game of a best-of series began. */
+    onMatchRestarted?: (game: number) => void;
+    /**
+     * Our own live HP, for the host's faint cross-check and the turn-limit
+     * tiebreak. Owner-authoritative HP reaches the host through presence for
+     * everyone ELSE; presence never carries our OWN entry, and even if it
+     * did it would be a 3-second echo of a number the local engine already
+     * owns — so the scene supplies the live pair here.
+     */
+    selfVitals?: () => { hp: number; maxHp: number };
 
     isHosting(): boolean {
         return this.host !== null;
+    }
+
+    // ─── sparring queries (doc 25 §4) ───
+
+    /** Is this floor an arena rather than a co-op run? */
+    isSparringFloor(): boolean {
+        return this.state !== null && isSparring(this.state);
+    }
+
+    /** Team a peer fights for; co-op and spectators read as the ally team. */
+    teamFor(peerId: string): string {
+        return this.state ? teamOf(this.state, peerId) : CO_OP_TEAM;
+    }
+
+    /** Our own team id. */
+    myTeam(): string {
+        return this.teamFor(this.session.selfId);
+    }
+
+    /** Do we fight alongside this peer? Drives mirrors, HUD and targeting. */
+    isTeammate(peerId: string): boolean {
+        return this.teamFor(peerId) === this.myTeam();
+    }
+
+    /** Seated fighters in seat order ([] in co-op). */
+    seats(): string[] {
+        return this.state?.match?.seats ?? [];
+    }
+
+    /** Are we watching rather than fighting? (unseated peer in an arena) */
+    isSpectator(): boolean {
+        if (!this.state?.match) return false;
+        return !this.state.match.seats.includes(this.session.selfId);
+    }
+
+    /** Is this seat out of the current game (KO'd or forfeited)? */
+    isEliminated(peerId: string): boolean {
+        const match = this.state?.match;
+        if (!match) return false;
+        return match.fainted.includes(peerId) || match.forfeited.includes(peerId);
     }
 
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
@@ -208,11 +291,22 @@ export class FloorSyncService {
         return pos ? { ...pos } : null;
     }
 
-    /** Begin syncing a floor (call on every floor build in a party run). */
-    startFloor(floor: number): void {
+    /**
+     * Begin syncing a floor (call on every floor build in a party run).
+     *
+     * `sparring` turns the floor into an arena (doc 25 §6). It is applied
+     * locally rather than announced, because every seat already received
+     * the identical `dojoStart` payload before the floor was built — the
+     * same trick the shared run seed uses. A spectator who arrives late
+     * gets the match from the host snapshot instead.
+     */
+    startFloor(floor: number, sparring?: { ruleset: DojoRuleset; seats: string[] }): void {
         this.stopFloor();
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId);
+        if (sparring) {
+            this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
+        }
         if (hostId === this.session.selfId) {
             this.host = new FloorHost(floor);
         }
@@ -282,6 +376,7 @@ export class FloorSyncService {
         this._myTurn.set(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
+        this._match.set(null);
         if (this.roundTimer) clearTimeout(this.roundTimer);
         if (this.hashTimer) clearInterval(this.hashTimer);
         if (this.sweepTimer) clearInterval(this.sweepTimer);
@@ -324,8 +419,9 @@ export class FloorSyncService {
                 return true;
             case 'move': {
                 // Mirrors the reducer: steps only spend while we START in
-                // combat range; free-roam steps must not hold the gate
-                if (!this.state || !peersInDanger(this.state).has(this.session.selfId)) {
+                // combat range (or hold an arena seat); free-roam steps must
+                // not hold the gate
+                if (!this.state || !stepSpendsAction(this.state, this.session.selfId)) {
                     return false;
                 }
                 const me = this.state.peers[this.session.selfId];
@@ -341,11 +437,20 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
     }
 
-    /** My attack struck a teammate (confusion / room-wide move) — route the
-     *  real numbers to their owner; my local mirror hit was cosmetic. */
+    /** My attack struck another player — a teammate (confusion / room-wide
+     *  move) or a sparring opponent. Either way I resolved it against my
+     *  cosmetic mirror of them and only their client can make it real. */
     reportAttackHitPeer(
         targetPeerId: string,
-        hit: { damage: number; status?: string[]; crit?: boolean; eff?: number },
+        hit: {
+            damage: number;
+            status?: string[];
+            crit?: boolean;
+            eff?: number;
+            vfx?: PeerVfxHit[];
+            /** Attacker's SPEED stat — the sparring hit order (doc 25 §6). */
+            speed?: number;
+        },
         moveName?: string,
     ): void {
         this.submitIntent({
@@ -356,7 +461,46 @@ export class FloorSyncService {
             status: hit.status,
             crit: hit.crit,
             eff: hit.eff,
+            vfx: hit.vfx,
+            speed: hit.speed,
         });
+    }
+
+    // ─── sparring reports (doc 25 §5) ───
+
+    /**
+     * We went down. The host confirms it against its own presence view
+     * before ordering `peerFainted` — see FloorHost.faintPeer.
+     */
+    reportSelfFainted(byPeerId?: string): void {
+        if (!this.isSparringFloor()) return;
+        this.submitIntent({ kind: 'faint', by: byPeerId });
+    }
+
+    /** Give up the current game. Never refused. */
+    forfeitMatch(): void {
+        if (!this.isSparringFloor()) return;
+        this.submitIntent({ kind: 'forfeit' });
+    }
+
+    /**
+     * Host only: start the next game of a best-of series. Refused once the
+     * series is complete — a rematch there is a NEW match with fresh
+     * tickets, not another game on the same ledger entry.
+     */
+    requestRematch(): boolean {
+        if (!this.host || !this.state?.match) return false;
+        if (seriesComplete(this.state.match)) return false;
+        const events = this.host.restartMatch(this.state);
+        if (events.length === 0) return false;
+        this.broadcastAndApply(events);
+        return true;
+    }
+
+    /** Series verdict once a best-of has been taken, else null. */
+    seriesWinnerTeam(): string | null {
+        const match = this.state?.match;
+        return match ? seriesWinner(match) : null;
     }
 
     /** Optimistic pickup: remember it (with the FULL picked-up count —
@@ -445,6 +589,29 @@ export class FloorSyncService {
 
     // ─── internals ───
 
+    /**
+     * The host's view of a peer's live HP. Everyone else arrives through
+     * presence; our OWN entry does not (presence is a 3s echo of a number
+     * the local engine already owns), so the scene's `selfHp` wins for self.
+     * `undefined` means "no evidence" — the faint check refuses on it rather
+     * than guessing a KO for someone we simply cannot see.
+     */
+    private hpFor(peerId: string): number | undefined {
+        if (peerId === this.session.selfId) return this.selfVitals?.().hp;
+        return this.session.peers().find(p => p.peerId === peerId)?.hp;
+    }
+
+    /** Presence vitals for the seated fighters — the turn-limit tiebreak. */
+    private matchVitals(): PeerVitals {
+        const vitals: PeerVitals = {};
+        for (const peer of this.session.peers()) {
+            vitals[peer.peerId] = { hp: peer.hp, maxHp: peer.maxHp };
+        }
+        const own = this.selfVitals?.();
+        if (own) vitals[this.session.selfId] = own;
+        return vitals;
+    }
+
     private electFloorHost(floor: number): string {
         const onFloor = this.session
             .peersOnFloor(floor)
@@ -460,6 +627,14 @@ export class FloorSyncService {
         // authoritative HP via hostSetEnemyHp
         if (intent.kind === 'damageEnemy') {
             this.onEnemyDamageIntent?.(intent.enemyId, intent.damage, from);
+            return;
+        }
+        // Sparring KO (doc 25 §5): HP is owner-authoritative, but a faint
+        // decides a match — so the host orders it only against HP it can
+        // see for itself, never on the reporter's say-so.
+        if (intent.kind === 'faint') {
+            const events = this.host.faintPeer(this.state, from, intent.by, this.hpFor(from));
+            if (events.length > 0) this.broadcastAndApply(events);
             return;
         }
         // Make sure the peer exists in shared state before validating moves
@@ -578,9 +753,29 @@ export class FloorSyncService {
                     status: body.status,
                     crit: body.crit,
                     eff: body.eff,
+                    vfx: body.vfx,
                 },
                 body.moveName,
             );
+        }
+
+        // ─── sparring (doc 25 §5) ───
+        if (event.body.kind === 'peerFainted') {
+            this.onPeerFainted?.(event.body.peerId, event.body.by);
+        }
+        if (event.body.kind === 'peerForfeited') {
+            this.onPeerForfeited?.(event.body.peerId, event.body.reason);
+        }
+        if (event.body.kind === 'matchEnded') {
+            const body = event.body;
+            mplog('turn', `match ${body.game} ended — ${body.winnerTeam ?? 'draw'} (${body.reason})`);
+            this.onMatchEnded?.(
+                { winnerTeam: body.winnerTeam, reason: body.reason },
+                body.game,
+            );
+        }
+        if (event.body.kind === 'matchRestarted') {
+            this.onMatchRestarted?.(event.body.game);
         }
 
         // Optimistic-move rollback (doc 10 §4): only the SENDER reacts
@@ -657,6 +852,13 @@ export class FloorSyncService {
             this.pendingSpends = [];
             this.armRoundTimer();
             this.onRoundAdvanced?.(event.body.round);
+            // Turn limit (doc 25 §6): checked AFTER the advance landed, so
+            // the round it compares against is the one every client sees.
+            // Host only — it reads presence HP, which is not shared state.
+            if (this.host && this.state) {
+                const limit = this.host.checkTurnLimit(this.state, this.matchVitals());
+                if (limit.length > 0) this.broadcastAndApply(limit);
+            }
         }
 
         if (
@@ -752,6 +954,24 @@ export class FloorSyncService {
             }
             const strikes = (this.sweepStrikes.get(peerId) ?? 0) + 1;
             this.sweepStrikes.set(peerId, strikes);
+            // Sparring (doc 25 §6): a seat that leaves mid-fight FORFEITS
+            // before it is dropped from the roster. Without this the match
+            // would just quietly stop being a match — the survivor would be
+            // left standing in an arena with no verdict and no record. The
+            // forfeit is ordered first so `matchEnded` can ride the same
+            // batch; the peerLeftFloor below still removes them.
+            if (
+                this.state.match !== undefined &&
+                this.state.match.result === undefined &&
+                this.state.match.seats.includes(peerId) &&
+                strikes >= SPAR_SWEEP_STRIKES_FORFEIT
+            ) {
+                const forfeit = this.host.forfeitPeer(this.state, peerId, 'disconnect');
+                if (forfeit.length > 0) {
+                    mplog('turn', `presence sweep: ${sid(peerId)} ${verdict} — forfeits the match`);
+                    this.broadcastAndApply(forfeit);
+                }
+            }
             // How long we hold a round open for someone who isn't here.
             // 'other-floor' is POSITIVE evidence (their presence names a
             // different floor) — it used to sit through the full hub grace
@@ -774,6 +994,12 @@ export class FloorSyncService {
         let scratch = this.state;
         for (const event of events) scratch = applyEvent(scratch, event);
         if (roundComplete(scratch)) {
+            // Sparring: the round's buffered peer hits resolve before it
+            // turns over, exactly as they do on every other advance path
+            for (const hit of this.host.flushPeerHits()) {
+                events.push(hit);
+                scratch = applyEvent(scratch, hit);
+            }
             events.push(this.host.advanceRound(scratch.round + 1));
         }
         this.broadcastAndApply(events);
@@ -806,12 +1032,13 @@ export class FloorSyncService {
         // Danger-scoped gate (2026-07-15): only ENGAGED players wait for
         // the round — in combat range, or having already acted this round.
         // Cleared floors/free-roamers act freely (the "stuck in turn-based
-        // after the room was cleared" fix).
+        // after the room was cleared" fix). In an arena `engagedPeers`
+        // answers "do I hold a live seat" instead, which is the same gate
+        // asked the way a spar means it.
+        const engagedNow = engagedPeers(this.state);
         const selfEngaged =
             me !== undefined &&
-            (peersInDanger(this.state).has(this.session.selfId) ||
-                me.spent > 0 ||
-                this.pendingSpends.length > 0);
+            (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
         const canAct =
             !me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance;
         if (this._myTurn() !== canAct) {
@@ -824,8 +1051,8 @@ export class FloorSyncService {
         }
         this._myTurn.set(canAct);
         this._round.set(this.state.round);
+        this._match.set(this.state.match ?? null);
         const danger = peersInDanger(this.state);
-        const engaged = engagedPeers(this.state);
         this._roundPeers.set(
             Object.values(this.state.peers).map(p => ({
                 peerId: p.peerId,
@@ -833,7 +1060,8 @@ export class FloorSyncService {
                 allowance: clampAllowance(undefined, p.allowance),
                 lastAction: this.lastActions.get(p.peerId) ?? null,
                 inDanger: danger.has(p.peerId),
-                engaged: engaged.has(p.peerId),
+                engaged: engagedNow.has(p.peerId),
+                team: this.state?.teams?.[p.peerId],
             })),
         );
     }
