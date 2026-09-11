@@ -35,6 +35,11 @@ import type { Page } from '@playwright/test';
  * `turn-pacing.spec.ts` (unit) pins the counter itself: a never-settling
  * animation registers exactly one stall and releases the loop at the bound.
  *
+ * The walk is bounded the same way — by turns taken, not by presses made or
+ * seconds spent — so a contended host makes this probe slower rather than
+ * redder, and it gathers the same evidence either way. What it refuses to do
+ * is pass silently having measured nothing: it asserts the rounds happened.
+ *
  * Run it alone:
  *   cd e2e && npx playwright test tests/turn-pacing-probe.spec.ts
  */
