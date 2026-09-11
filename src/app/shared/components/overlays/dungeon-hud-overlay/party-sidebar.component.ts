@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import {
+    PartySessionService,
+    type PeerPresence,
+} from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
@@ -25,6 +28,11 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
  * card edge for opponents): three non-colour cues, because a match where
  * you cannot tell friend from foe in greyscale is a match a colour-blind
  * player cannot play.
+ *
+ * Every string here is keyed (`story.party.*`, plus `story.dojo.match.*`
+ * for the arena half) — the accessible names most of all: they were the
+ * last inline English in the rail, so a screen reader in es/ja announced
+ * English labels for the only controls that describe the party.
  */
 @Component({
     selector: 'app-party-sidebar',
@@ -34,17 +42,21 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
-        <aside class="sidebar" aria-label="Combat status">
+        <aside class="sidebar" [attr.aria-label]="t('story.party.sidebar.solo')">
             <div class="turn-banner" role="status" [class.roam]="!soloInCombat()">
                 @if (soloInCombat()) {
-                ⚔ in combat
+                {{ t('story.party.in-combat') }}
                 } @else {
-                🚶 exploring — move freely
+                {{ t('story.party.exploring') }}
                 }
             </div>
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
-        <aside class="sidebar" [attr.aria-label]="sparring() ? 'Sparring match' : 'Party members'">
+        <aside
+            class="sidebar"
+            [attr.aria-label]="
+                t(sparring() ? 'story.party.sidebar.match' : 'story.party.sidebar.members')
+            ">
             @if (floorSync.isSyncing()) {
             <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
                 @if (sparring()) {
@@ -62,15 +74,26 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
                 }}
                 }
                 } @else if (selfDown()) {
-                💀 Down — a Reviver Seed or the next floor revives you
+                {{ t('story.party.down') }}
                 } @else if (!anyEngaged()) {
-                🚶 exploring — move freely
+                {{ t('story.party.exploring') }}
                 } @else {
-                <span class="round-no">Round {{ floorSync.round() + 1 }}</span>
-                {{ floorSync.myTurn() ? '— your move!' : '— waiting for ' + waitingLabel() + '…' }}
+                <span class="round-no">{{
+                    t('story.party.round', { round: floorSync.round() + 1 })
+                }}</span>
+                {{
+                    floorSync.myTurn()
+                        ? '— ' + t('story.party.your-move')
+                        : '— ' + t('story.party.waiting', { names: waitingLabel() })
+                }}
                 }
                 @if (selfInDanger()) {
-                <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔ enemy near</span>
+                <span
+                    class="danger-chip"
+                    role="img"
+                    [attr.aria-label]="t('story.party.enemy-near-label')"
+                    >{{ t('story.party.enemy-near') }}</span
+                >
                 }
             </div>
             }
@@ -102,12 +125,17 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
                         [class.active]="chat.isMuted(peer.name)"
                         (click)="chat.toggleMute(peer.name)"
                         [attr.aria-pressed]="chat.isMuted(peer.name)"
-                        [attr.aria-label]="'Mute ' + peer.name + ' in chat'">
+                        [attr.aria-label]="t('story.party.mute', { name: peer.name })">
                         {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
                     </button>
                     }
                     @if (inDanger(peer.peerId)) {
-                    <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔</span>
+                    <span
+                        class="danger-chip"
+                        role="img"
+                        [attr.aria-label]="t('story.party.enemy-near-label')"
+                        >⚔</span
+                    >
                     }
                     @if (roundChipFor(peer.peerId); as chip) {
                     <span class="round-chip" [class.done]="chip.done">{{ chip.label }}</span>
@@ -118,15 +146,17 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
                     {{ peer.species }} · {{ seatStateFor(peer.peerId) }}
                     } @else {
                     <span class="peer-where">
-                        {{ peer.species }} ·
-                        {{ peer.location === 'hub' ? 'Square' : peer.location === 'plot' ? 'West Road' : 'B' + peer.floor + 'F' }}
-                        @if (peer.inCutscene) { · 🎬 in a scene }
+                        {{ peer.species }} · {{ locationLabel(peer) }}
+                        @if (peer.inCutscene) { · {{ t('story.party.in-scene') }} }
                     </span>
                     }
                     <!-- Guild seal (doc 28 §2): glyph AND word, both states -->
                     <app-registered-seal class="seal" [registered]="peer.vf === 1" />
                 </div>
-                <div class="hp-bar" role="img" [attr.aria-label]="peer.hp + ' of ' + peer.maxHp + ' HP'">
+                <div
+                    class="hp-bar"
+                    role="img"
+                    [attr.aria-label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })">
                     <div
                         class="hp-fill"
                         [class.low]="peer.maxHp > 0 && peer.hp / peer.maxHp <= 0.25"
@@ -311,6 +341,13 @@ export class PartySidebarComponent {
         return String(this.trans.instant(key, params));
     }
 
+    /** Where a teammate is: the Square, the West Road, or a dungeon floor. */
+    protected locationLabel(peer: PeerPresence): string {
+        if (peer.location === 'hub') return this.t('story.party.location.hub');
+        if (peer.location === 'plot') return this.t('story.party.location.plot');
+        return this.t('story.party.location.floor', { floor: peer.floor });
+    }
+
     /** "Round N" — plus "Match g of n" once a best-of series is running. */
     protected matchLabel(): string {
         const round = this.t('story.dojo.match.round', { round: this.floorSync.round() + 1 });
@@ -441,9 +478,9 @@ export class PartySidebarComponent {
             if (!p.engaged || p.spent >= p.allowance) continue;
             if (p.peerId === this.session.selfId) continue;
             const peer = this.session.peers().find(x => x.peerId === p.peerId);
-            names.push(peer?.name ?? 'teammate');
+            names.push(peer?.name ?? this.t('story.party.teammate'));
         }
-        return names.length > 0 ? names.join(', ') : 'teammates';
+        return names.length > 0 ? names.join(', ') : this.t('story.party.teammates');
     }
 
     /** Per-peer round status chip — only players the round is gated on. */
@@ -455,6 +492,9 @@ export class PartySidebarComponent {
         const done = status.spent >= status.allowance;
         const progress = status.allowance > 1 ? ` ${status.spent}/${status.allowance}` : '';
         if (!done) return { label: `…${progress}`, done: false };
-        return { label: `✓ ${status.lastAction ?? 'done'}${progress}`, done: true };
+        return {
+            label: `✓ ${status.lastAction ?? this.t('story.party.done')}${progress}`,
+            done: true,
+        };
     }
 }

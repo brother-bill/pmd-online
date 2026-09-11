@@ -41,7 +41,7 @@ interface LogRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="t('story.fishing.ui.title')" scroll="child">
+        <app-pmd-dialog-frame [label]="t('story.fishing.ui.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.fishing.ui.title') }}</h2>
             <p class="tickets" role="status" pmdDialogHeader>
                 🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}

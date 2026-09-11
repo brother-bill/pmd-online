@@ -118,7 +118,7 @@ function resolveItemId(text: string): string {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="t('story.market.title')" scroll="child">
+        <app-pmd-dialog-frame [label]="t('story.market.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.market.title') }}</h2>
             <div class="tabs" role="tablist" [attr.aria-label]="t('story.market.title')" pmdDialogHeader>
                 @for (entry of tabs; track entry.key) {

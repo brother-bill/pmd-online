@@ -21,7 +21,7 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent, SparLobbyComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Play together">
+        <app-pmd-dialog-frame label="Play together">
             <div class="content">
             <h2 class="title">Play Together</h2>
 

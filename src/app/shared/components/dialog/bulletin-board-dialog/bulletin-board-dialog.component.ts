@@ -44,7 +44,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Bulletin board" scroll="child">
+        <app-pmd-dialog-frame label="Bulletin board" scroll="child">
             <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (t of tabs; track t.key) {

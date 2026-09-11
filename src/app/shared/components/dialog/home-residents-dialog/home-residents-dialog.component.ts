@@ -21,7 +21,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="t('story.home.residents.title')" scroll="child">
+        <app-pmd-dialog-frame [label]="t('story.home.residents.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.residents.title') }}</h2>
             <p class="count" role="status" pmdDialogHeader>
                 {{ t('story.home.residents.count', countParams()) }}

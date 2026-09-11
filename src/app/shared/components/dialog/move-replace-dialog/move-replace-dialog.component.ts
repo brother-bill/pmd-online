@@ -19,7 +19,7 @@ export interface MoveReplaceData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="alertdialog" aria-label="Learn a new move">
+        <app-pmd-dialog-frame label="Learn a new move">
             <h2 class="title" pmdDialogHeader>Learn {{ data.newMove }}?</h2>
             <p class="body">
                 {{ data.speciesName }} wants to learn <strong>{{ data.newMove }}</strong> but

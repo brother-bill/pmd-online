@@ -40,8 +40,7 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
-            role="dialog"
-            [attr.aria-label]="t('story.dojo.title')"
+            [label]="t('story.dojo.title')"
             scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.dojo.title') }}</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>

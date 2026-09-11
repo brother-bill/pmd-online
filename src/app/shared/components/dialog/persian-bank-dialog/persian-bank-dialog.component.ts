@@ -18,7 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Persian Bank">
+        <app-pmd-dialog-frame label="Persian Bank">
             <h2 class="title">Persian Bank</h2>
             <p class="balances">
                 <span class="balance" role="status">👜 Carried: {{ money() }} Poké</span>
