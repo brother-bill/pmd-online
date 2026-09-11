@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
+    PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
     PmdProfile,
@@ -24,7 +25,6 @@ import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
-const TOWN_RECORDS_ID = 'town';
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -76,6 +76,33 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
+    // ─── home (doc 22 §4: the west-road plot) ───
+
+    /**
+     * The singleton home doc. Reads never write: a missing doc returns the
+     * bare default (no tier — the player has no home until Persian grants
+     * the campsite and updateHome stamps tier 0).
+     */
+    async getHome(): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdHome.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdHome;
+        return { id: 'main' };
+    }
+
+    async updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const current = await this.getHome();
+        const updated: PmdHome = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdHome.upsert(updated);
+        return updated;
     }
 
     /**
@@ -148,7 +175,14 @@ export class SaveService {
     async addToRoster(
         species: string,
         level: number,
-        opts: { moves?: string[]; isBossRecruit?: boolean; shiny?: boolean; toStorage?: boolean } = {},
+        opts: {
+            moves?: string[];
+            isBossRecruit?: boolean;
+            shiny?: boolean;
+            toStorage?: boolean;
+            /** Provenance ('pond' = fished, doc 27 §5); absent = dungeon. */
+            origin?: string;
+        } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
@@ -166,6 +200,7 @@ export class SaveService {
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
+            ...(opts.origin ? { origin: opts.origin } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -605,6 +640,39 @@ export class SaveService {
         return true;
     }
 
+    // ─── town records (doc 19) ───
+
+    /**
+     * The town-feature doc (tickets, chat prefs, later feature records).
+     * NOT part of the synced save blob yet: PmdSaveBlobSchema strips
+     * unknown keys (doc 21 §3.6), so this survives offline play perfectly
+     * but not a cloud restore — milestone M-A adds it to the contracts
+     * blob and importBlob together.
+     */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(PROFILE_ID).exec();
+        if (existing) return existing.toJSON() as PmdTownRecords;
+        const fresh: PmdTownRecords = { id: PROFILE_ID, updatedAt: new Date().toISOString() };
+        await collections.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    async updateTownRecords(
+        patch: Partial<Omit<PmdTownRecords, 'id'>>,
+    ): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: PROFILE_ID,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.upsert(updated);
+        return updated;
+    }
+
     // ─── missions (doc 05) ───
 
     async getMissions(): Promise<PmdMissionDoc[]> {
@@ -761,6 +829,23 @@ export class SaveService {
         return true;
     }
 
+    /**
+     * Spend BANKED Poké directly, without it passing through the bag
+     * (doc 22 §1.1): a home deed is bought from the vault, so a team
+     * collapse on the way to the bank can never cost you a house. Deliberately
+     * not `withdrawMoney` + `spendMoney` — that pair leaves a window where
+     * the money is carried, which is exactly the risk the rule removes.
+     */
+    async spendBankMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        const banked = profile.bankMoney ?? 0;
+        if (clean < 0) return false;
+        if (banked < clean) return false;
+        await this.updateProfile({ bankMoney: banked - clean });
+        return true;
+    }
+
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);
@@ -774,21 +859,6 @@ export class SaveService {
         return true;
     }
 
-    // ─── town records (doc 19 §1) ───
-
-    /** The town-records singleton, created empty on first read. */
-    async getTownRecords(): Promise<PmdTownRecords> {
-        const collections = await this.db.collections();
-        const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
-        if (existing) return existing.toJSON() as PmdTownRecords;
-        const fresh: PmdTownRecords = {
-            id: TOWN_RECORDS_ID,
-            updatedAt: new Date().toISOString(),
-        };
-        await collections.pmdTownRecords.insert(fresh);
-        return fresh;
-    }
-
     /** Play Yard records, defaulted for saves that have never visited it. */
     async getYardRecords(): Promise<YardRecords> {
         return (await this.getTownRecords()).yard ?? emptyYardRecords();
@@ -800,14 +870,7 @@ export class SaveService {
      * about a result reaches this method.
      */
     async setYardRecords(yard: YardRecords): Promise<YardRecords> {
-        const collections = await this.db.collections();
-        const current = await this.getTownRecords();
-        await collections.pmdTownRecords.upsert({
-            ...current,
-            id: TOWN_RECORDS_ID,
-            yard,
-            updatedAt: new Date().toISOString(),
-        });
+        await this.updateTownRecords({ yard });
         return yard;
     }
 }

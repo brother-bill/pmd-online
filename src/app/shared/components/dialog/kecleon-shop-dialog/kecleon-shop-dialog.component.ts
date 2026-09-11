@@ -3,13 +3,14 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { SHOP_PRICING, dailyShopStock } from '../../../config/shop.config';
+import { SHOP_PRICING, dailyShopStock, swatchShelf } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { ITEM_REGISTRY, describeItem, getItemDef } from '../../../config/item-registry';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
 
 interface BagRow {
     itemId: string;
@@ -48,6 +49,17 @@ export interface KecleonShopDialogData {
                     (click)="tab.set('buy')">
                     Buy
                 </button>
+                @if (kind === 'wares') {
+                <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="tab() === 'swatches'"
+                    class="tab"
+                    [class.active]="tab() === 'swatches'"
+                    (click)="tab.set('swatches')">
+                    Swatches
+                </button>
+                }
                 <button
                     type="button"
                     role="tab"
@@ -59,7 +71,34 @@ export interface KecleonShopDialogData {
                 </button>
             </div>
 
-            @if (tab() === 'buy') {
+            @if (tab() === 'swatches') {
+            <ul class="rows">
+                @for (entry of swatches(); track entry.itemKey) {
+                <li class="row" [class.selected]="hovered() === entry.itemKey">
+                    <span
+                        class="name"
+                        (mouseenter)="hovered.set(entry.itemKey)"
+                        (focus)="hovered.set(entry.itemKey)">
+                        {{ entry.name }}</span>
+                    <span class="price">{{ entry.buyPrice }}P</span>
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
+                        (mouseenter)="hovered.set(entry.itemKey)"
+                        (focus)="hovered.set(entry.itemKey)"
+                        (click)="buy(entry)">
+                        Buy
+                    </button>
+                </li>
+                } @empty {
+                <li class="row">
+                    Kecleon: “Swatches? Clear a dungeon and bring me the memory of
+                    it — that's how a wallpaper gets made.”
+                </li>
+                }
+            </ul>
+            } @else if (tab() === 'buy') {
             <ul class="rows">
                 @for (entry of pricedStock(); track entry.itemKey) {
                 <li class="row" [class.selected]="hovered() === entry.itemKey">
@@ -248,6 +287,7 @@ export class KecleonShopDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
+    private readonly progress = inject(ProgressService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     protected readonly title =
@@ -255,15 +295,25 @@ export class KecleonShopDialogComponent {
             ? 'Kecleon TM Shop'
             : this.kind === 'megas'
               ? 'Mega Stones'
-              : 'Kecleon Shop';
+              : this.kind === 'wares'
+                ? 'Kecleon Wares'
+                : 'Kecleon Shop';
 
-    protected readonly tab = signal<'buy' | 'sell'>('buy');
+    protected readonly tab = signal<'buy' | 'sell' | 'swatches'>('buy');
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
     /** Item key the cursor rests on — drives the info pane. */
     protected readonly hovered = signal<string>('');
+
+    /**
+     * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
+     * always the whole catalogue this save has EARNED by clearing dungeons.
+     */
+    protected readonly swatches = computed(() =>
+        this.kind === 'wares' ? swatchShelf(this.progress.clearedIds()) : [],
+    );
 
     /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
     private readonly hagglerDiscount = signal(0);
@@ -286,7 +336,11 @@ export class KecleonShopDialogComponent {
     protected readonly infoText = computed(() => {
         const key =
             this.hovered() ||
-            (this.tab() === 'buy' ? this.stock()[0]?.itemKey : this.bag()[0]?.itemId) ||
+            (this.tab() === 'buy'
+                ? this.stock()[0]?.itemKey
+                : this.tab() === 'swatches'
+                  ? this.swatches()[0]?.itemKey
+                  : this.bag()[0]?.itemId) ||
             '';
         return key ? describeItem(key) : '';
     });
@@ -342,14 +396,19 @@ export class KecleonShopDialogComponent {
             ? 'You have no TMs to sell.'
             : this.kind === 'megas'
               ? 'You have no Mega Stones to sell.'
-              : 'Your bag is empty.';
+              : this.kind === 'wares'
+                ? 'You have no furniture to sell.'
+                : 'Your bag is empty.';
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
         const item = ITEM_REGISTRY[itemId];
         if (this.kind === 'megas') return item?.megaStone === true;
         if (this.kind === 'tms') return item?.category === 'tm';
-        return item?.category !== 'tm' && !item?.megaStone;
+        if (this.kind === 'wares') return item?.category === 'furniture';
+        // The green counter never buys back furniture — that is the cousin's
+        // trade, and the split is what keeps each counter's list readable.
+        return item?.category !== 'tm' && item?.category !== 'furniture' && !item?.megaStone;
     }
 
     protected async sell(row: BagRow): Promise<void> {

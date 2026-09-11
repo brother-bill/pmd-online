@@ -12,13 +12,14 @@ import type {
     TableIntentEnvelope,
     TableSnapshot,
 } from '../../../shared/lib/multiplayer/seq-table';
+import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
- * 'hub' positions are hub-world pixels. Missing (older payloads) reads as
- * 'dungeon' to keep floor-ghost behavior.
+ * 'hub' and 'plot' positions are scene pixels. Missing (older payloads)
+ * reads as 'dungeon' to keep floor-ghost behavior.
  */
-export type PresenceLocation = 'hub' | 'dungeon';
+export type PresenceLocation = 'hub' | 'dungeon' | 'plot';
 
 export interface PeerPresence {
     peerId: string;
@@ -26,6 +27,18 @@ export interface PeerPresence {
     species: string;
     badge: string;
     location?: PresenceLocation;
+    /**
+     * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
+     * id, so a player at home reports their own `selfId` and a visitor
+     * reports whose home they walked into. Async and model visits use the
+     * `async:<userId>` / `model:<id>` forms so a rendered copy never
+     * collides with a live plot.
+     *
+     * Absent or '' means "not on a plot"; every plot-side filter treats it
+     * that way, which is what keeps older peers from ghosting into a house
+     * they were never in.
+     */
+    homeOwner?: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -70,6 +83,13 @@ export interface PeerPresence {
      * which is the generous direction — worst case an extra candidate.
      */
     rc?: number;
+    /**
+     * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
+     * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
+     * — party ghosts show the pose; nothing a peer asserts here writes any
+     * local state (MP-1). Absent on older peers reads as not fishing.
+     */
+    fs?: number;
     lastSeen: number;
 }
 
@@ -79,6 +99,8 @@ interface PresencePayload {
     species: string;
     badge: string;
     location: PresenceLocation;
+    /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
+    homeOwner: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -106,6 +128,8 @@ interface PresencePayload {
     mega: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
+    /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
+    fs: number;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -179,6 +203,7 @@ export class PartySessionService {
         species: 'Unknown',
         badge: '⚪',
         location: 'hub',
+        homeOwner: '',
         floor: 0,
         hp: 0,
         maxHp: 0,
@@ -197,6 +222,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         rc: 0,
+        fs: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -226,6 +252,14 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
+    /**
+     * An owner sent us their house to walk through (doc 22 §6.1). The
+     * payload is UNTRUSTED: it goes through `sanitizeHomeSnapshot` before
+     * anything draws it, and it never reaches a save (MP-1).
+     */
+    onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
+    /** A party member sent chat (doc 23) — ChatService validates + logs it. */
+    onChat?: (payload: ChatPayload, fromPeerId: string) => void;
 
     // ─── Play Yard tables (doc 26 §2) ───
     /** Table host: validate an incoming table intent. */
@@ -254,6 +288,8 @@ export class PartySessionService {
     private sendTableByeAction?: (payload: TableByePayload) => void;
     private sendTableSnapReqAction?: (payload: TableSnapshotRequestPayload) => void;
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
+    private sendHomeSnapAction?: (payload: unknown, to: string) => void;
+    private sendChatAction?: (payload: ChatPayload) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -337,6 +373,21 @@ export class PartySessionService {
             this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
         tableSnap.onMessage = payload =>
             this.onTableSnapshot?.(payload as unknown as TableSnapshot);
+        // Home visiting (doc 22 §6.1): the owner sends their layout to the
+        // ONE peer who walked onto their plot. Targeted like `snap`, and for
+        // the same reason — a house is 12 KB and only the visitor wants it.
+        const homeSnap = this.room.makeAction('homeSnap');
+        this.sendHomeSnapAction = (payload, to) =>
+            void homeSnap.send(payload as never, { target: to } as never);
+        homeSnap.onMessage = (payload, context) => this.onHomeSnap?.(payload, context.peerId);
+        // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
+        // one action. Payloads are UNTRUSTED — ChatService's receive path
+        // validates, filters and rate-shapes; this layer only transports.
+        const chat = this.room.makeAction<ChatPayload>('chat');
+        this.sendChatAction = payload => void chat.send(payload);
+        chat.onMessage = (payload, context) => {
+            this.onChat?.(payload, context.peerId);
+        };
 
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
@@ -386,6 +437,8 @@ export class PartySessionService {
         this.sendTableByeAction = undefined;
         this.sendTableSnapReqAction = undefined;
         this.sendTableSnapAction = undefined;
+        this.sendHomeSnapAction = undefined;
+        this.sendChatAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -413,6 +466,7 @@ export class PartySessionService {
             Pick<
                 PresencePayload,
                 | 'location'
+                | 'homeOwner'
                 | 'floor'
                 | 'hp'
                 | 'maxHp'
@@ -431,6 +485,7 @@ export class PartySessionService {
                 | 'st'
                 | 'stg'
                 | 'rc'
+                | 'fs'
             >
         >,
     ): void {
@@ -455,6 +510,20 @@ export class PartySessionService {
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
+    }
+
+    /**
+     * Owner → one visitor: the house they walked into (doc 22 §6.1).
+     * Targeted, so a party of eight does not carry seven copies of a home
+     * nobody is standing in.
+     */
+    sendHomeSnap(snapshot: unknown, toPeerId: string): void {
+        this.sendHomeSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Party chat broadcast (doc 23) — ChatService owns validation/throttle. */
+    sendChat(payload: ChatPayload): void {
+        this.sendChatAction?.(payload);
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
@@ -532,6 +601,25 @@ export class PartySessionService {
     /** Peers currently in the hub world (hub ghost rendering); x/y are pixels. */
     peersInHub(): PeerPresence[] {
         return this.peers().filter(p => p.location === 'hub');
+    }
+
+    /**
+     * Peers standing on ONE plot (doc 22 §6.1 ghost rule): two teammates
+     * visiting two different homes do not see each other, because the plot
+     * they are on is part of their presence, not an assumption.
+     */
+    peersOnPlot(homeOwner: string): PeerPresence[] {
+        return this.peers().filter(
+            p => p.location === 'plot' && (p.homeOwner ?? '') === homeOwner,
+        );
+    }
+
+    /**
+     * Party members who have walked onto MY plot — the owner's cue to send
+     * a `homeSnap` (doc 22 §6.1).
+     */
+    visitorsOnMyPlot(): PeerPresence[] {
+        return this.peersOnPlot(selfId);
     }
 
     private broadcastPresence(): void {
