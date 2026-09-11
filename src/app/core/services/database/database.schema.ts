@@ -395,6 +395,57 @@ export const pmdTownRecordsSchema = {
     required: ['id'],
 };
 
+/**
+ * The player's home on the west-road plot (doc 22 §4): singleton doc
+ * (id 'main'), everything optional beyond the id so later tickets (T2b
+ * placement, T2c visiting, residents) can add writes without a migration.
+ * T2a writes only `tier` and `visibility`.
+ */
+export const pmdHomeSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Owned home tier (home.config HOME_TIERS index); absent = no home yet. */
+        tier: {
+            type: 'number',
+        },
+        /** Who may visit (T2c): 'private' | 'party' | 'open'. */
+        visibility: {
+            type: 'string',
+        },
+        /** Room layout records (T2b+). */
+        rooms: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        /** Placed furniture records (T2b). */
+        placed: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        /** Resident records (post-T2c). */
+        residents: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id'],
+};
+
 export const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',
