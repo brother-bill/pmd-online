@@ -105,11 +105,16 @@ test.describe('turn pacing probe', () => {
             () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
             { timeout: 60_000 },
         );
-        // Wait for the engine to hand control over, rather than guessing with
-        // a sleep: on a loaded host the floor is still opening 1.5s in, and
-        // every key press before that lands on nothing at all.
+        // Wait for the floor to be live, rather than guessing with a sleep:
+        // on a loaded host it is still opening 1.5s in, and presses before
+        // that land on nothing. The signal is the ENGINE's registration, not
+        // the store's phase — `startDungeon()` sets phase 'player' the moment
+        // the run starts, well before the scene has built a turn engine.
         await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+            () => {
+                const api = (window as any).__pmdTestApi;
+                return api.turnPacing() !== null && !!api.dungeonState().player;
+            },
             { timeout: 60_000 },
         );
 
@@ -165,15 +170,22 @@ test.describe('turn pacing probe', () => {
         const turnNumber = () =>
             page.evaluate(() => (window as any).__pmdTestApi.dungeonState().turnNumber as number);
         const startTurn = await turnNumber();
+        // Poll the turn counter every few presses, not every press: the
+        // round trip into the page costs more than the press does on a
+        // loaded host (measured 287ms against the press's own 130ms), and
+        // overshooting the target by three taps costs nothing.
+        const POLL_EVERY = 4;
         let presses = 0;
         let roundsWalked = 0;
         while (presses < PRESS_BUDGET && roundsWalked < TARGET_ROUNDS) {
-            const key = presses % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
-            await page.keyboard.down(key);
-            await page.waitForTimeout(90);
-            await page.keyboard.up(key);
-            await page.waitForTimeout(40);
-            presses++;
+            for (let i = 0; i < POLL_EVERY && presses < PRESS_BUDGET; i++) {
+                const key = presses % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
+                await page.keyboard.down(key);
+                await page.waitForTimeout(90);
+                await page.keyboard.up(key);
+                await page.waitForTimeout(40);
+                presses++;
+            }
             roundsWalked = (await turnNumber()) - startTurn;
         }
 
