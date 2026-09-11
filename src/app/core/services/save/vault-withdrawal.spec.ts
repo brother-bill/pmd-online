@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PmdProfileSchema } from '@singularity/pmd-contracts';
 import type { RegisteredPokemon, Withdrawal } from '@singularity/pmd-contracts';
-import { SaveService } from './save.service';
+import { SaveService, rosterOriginFor } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { MARKET_UI } from '../../../shared/config/balance.config';
@@ -206,8 +206,12 @@ describe('vault withdrawal (doc 24 §5)', () => {
             const roster = await save.getRoster();
             expect(roster).toHaveLength(1);
             expect(roster[0]).toMatchObject({
+                // The register uuid IS the roster id (doc 28), so there is no
+                // second copy of it under another name
                 id: 'srv-7f3a-pikachu',
-                vaultId: 'srv-7f3a-pikachu',
+                // …and it arrives already sealed: a withdrawal is a register
+                // row, so it must not queue for a mint it already has
+                registered: true,
                 species: 'Pikachu',
                 dexNo: 25,
                 shiny: true,
@@ -225,11 +229,26 @@ describe('vault withdrawal (doc 24 §5)', () => {
             });
         });
 
-        it('keeps the register provenance instead of flattening it to "vault"', async () => {
+        it('keeps the provenance instead of flattening it to "came from the Post"', async () => {
             await save.applyVaultWithdrawal(pokemonWithdrawal());
             // A raid prize that travelled through the Post is still a raid
-            // prize — origin is the register's vocabulary, not the market's.
+            // prize, mapped onto the roster's own vocabulary (doc 28 §3).
             expect((await save.getRoster())[0].origin).toBe('raid');
+        });
+
+        it('maps every register origin onto a roster one', async () => {
+            // The two vocabularies describe the same fact from two sides; the
+            // Post is the only place both are in scope, so the mapping lives
+            // with it rather than being guessed at each call site.
+            expect(rosterOriginFor('starter')).toBe('quiz');
+            expect(rosterOriginFor('partner')).toBe('partner');
+            expect(rosterOriginFor('raid')).toBe('raid');
+            expect(rosterOriginFor('recruit')).toBe('wild');
+            // 'vault'/'event'/'filed' say the server granted it, not how it
+            // was earned — which is what 'unfiled' means.
+            expect(rosterOriginFor('vault')).toBe('unfiled');
+            expect(rosterOriginFor('event')).toBe('unfiled');
+            expect(rosterOriginFor('filed')).toBe('unfiled');
         });
 
         it('falls back to the starting level for a row that has never been played', async () => {

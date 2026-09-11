@@ -37,8 +37,13 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
+import {
+    REGISTERED_LABEL_KEY,
+    REGISTERED_SEAL_EMOJI,
+} from '../../../shared/config/registry.config';
 import { runDisplayName } from '../../../shared/config/run-display-name';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
+import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
 import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
@@ -174,6 +179,7 @@ export class HubWorldScene extends BaseScene {
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly guildRegistry = inject(RegistryService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly trans = inject(TranslationService);
@@ -400,6 +406,18 @@ export class HubWorldScene extends BaseScene {
         // Walk the square as the team leader (quiz starter / promoted member)
         const leader = await this.save.getLeader();
         const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+
+        // Guild Register (doc 28): hub entry is the checkpoint where anything
+        // the register missed catches up — queued mints/releases/field reports
+        // replay, and the signed attestation refreshes for T5b's lobby. Both
+        // are fire-and-forget and no-op when signed out or offline: the square
+        // must never wait on, or be blocked by, the register (doc 19 §7).
+        void this.guildRegistry.syncPending();
+        void this.guildRegistry.refreshAttestation();
+        // Presence carries the leader's seal so teammates' sidebars and hub
+        // ghosts read it (cosmetic — MP-1 keeps the real gate on the
+        // attestation, never on a peer's own claim).
+        this.session.updateLocalStatus({ vf: leader?.registered === true ? 1 : 0 });
 
         // Create player and wait for initialization
         this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
@@ -1091,15 +1109,8 @@ export class HubWorldScene extends BaseScene {
                     existing.snaps.push(snap);
                     if (existing.snaps.length > 20) existing.snaps.shift();
                 }
-                // Cutscene marker (doc 13): teammates see why this player is idle.
-                // Fishing pose (doc 27, presence fs): the ghost shows the rod.
-                existing.label.setText(
-                    peer.inCutscene
-                        ? `${peer.name} 🎬 in a scene…`
-                        : (peer.fs ?? 0) > 0
-                          ? `${peer.name} 🎣`
-                          : peer.name,
-                );
+                // Cutscene marker (doc 13): teammates see why this player is idle
+                existing.label.setText(this.hubGhostLabel(peer));
                 // Splash edge (fs 2 = bite/landing): same '!' the owner sees
                 const fs = peer.fs ?? 0;
                 if (fs !== existing.fs) {
@@ -1113,12 +1124,38 @@ export class HubWorldScene extends BaseScene {
             void this.spawnHubGhost(
                 peer.peerId,
                 peer.species,
-                peer.name,
+                this.hubGhostLabel(peer),
                 peer.x,
                 peer.y,
                 (peer.dir as Direction8) || 'down',
             );
         }
+    }
+
+    /**
+     * A hub ghost's floating label: team name, the cutscene marker, and the
+     * guild seal (doc 28 §2).
+     *
+     * Canvas text can't host the SVG seal the Angular surfaces draw, so this
+     * is the emoji glyph AND the keyed word — the same "never colour or icon
+     * alone" rule, met with the only two ingredients Phaser text has.
+     * Unsealed peers get no marker: absence of a credential is the quiet
+     * state, and every roster/register surface spells it out in full.
+     */
+    private hubGhostLabel(peer: {
+        name: string;
+        inCutscene?: number;
+        vf?: number;
+        fs?: number;
+    }): string {
+        const seal =
+            peer.vf === 1
+                ? ` ${REGISTERED_SEAL_EMOJI} ${this.storyText(REGISTERED_LABEL_KEY)}`
+                : '';
+        if (peer.inCutscene) return `${peer.name} 🎬 in a scene…${seal}`;
+        // Fishing pose (doc 27, presence fs): the ghost shows the rod.
+        if ((peer.fs ?? 0) > 0) return `${peer.name} 🎣${seal}`;
+        return `${peer.name}${seal}`;
     }
 
     private async spawnHubGhost(

@@ -47,6 +47,10 @@ function baseBlob(overrides: Record<string, unknown> = {}) {
 describe('save blob round trip', () => {
     it('carries the dojo record through verbatim — belts included', () => {
         const townRecords: PmdTownRecords = {
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
             id: 'main',
             dojo: {
                 ...emptyDojoRecord(),
