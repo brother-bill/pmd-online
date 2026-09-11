@@ -193,6 +193,39 @@ describe('sprite manager eviction', () => {
         expect(fake.liveCacheKeys()).toEqual([]);
     });
 
+    /**
+     * Holders are counted per REGISTRY, not per process.
+     *
+     * Two scenes that do not share a Phaser game use the same cache keys for
+     * different registries: a live manager in one must not veto eviction in
+     * the other. This is not hypothetical — it is how the two specs around
+     * it failed in CI (run 34655562938). The manager's holder count is a
+     * `static`, the test bundle hands every spec in a chunk the same one,
+     * and sibling spec files build Pikachus on their own fake scenes and
+     * never destroy them. With a process-wide count those foreign holders
+     * pinned `Walk_Anim_0025_0000` here, so `destroy()` decremented to 1
+     * and freed nothing — visible only when file order put a sibling first.
+     *
+     * The foreign holder below is deliberately never destroyed, because
+     * that is what the sibling specs do.
+     */
+    it('counts holders per registry, so another scene cannot pin this one', async () => {
+        const foreign = fakePhaserScene(MANIFEST);
+        const undestroyed = await loadManager(foreign, HUB_NPC_ANIMATIONS);
+
+        const fake = fakePhaserScene(MANIFEST);
+        const manager = await loadManager(fake, HUB_NPC_ANIMATIONS);
+        manager.destroy();
+
+        expect(fake.liveTextureKeys()).toEqual([]);
+        expect(fake.liveAnimKeys()).toEqual([]);
+        expect(fake.liveCacheKeys()).toEqual([]);
+
+        // …and the other scene kept every one of its own, unharmed.
+        expect(undestroyed.getAnimationNames().sort()).toEqual(['Idle', 'Walk']);
+        expect(foreign.liveTextureKeys().length).toBeGreaterThan(0);
+    });
+
     it('leaves shared art alone while another manager of the species is live', async () => {
         const fake = fakePhaserScene(MANIFEST);
 
