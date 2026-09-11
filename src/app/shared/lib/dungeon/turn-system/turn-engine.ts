@@ -82,6 +82,49 @@ const BELLY_WARNING_THRESHOLD_LOW = 10;
 const STATUS_SKIP_DELAY_MS = 350;
 
 /**
+ * How long the turn loop will wait on a UI animation before giving up on it
+ * (see awaitAnimation). Every real tween is an order of magnitude shorter —
+ * a walk step is ~250ms, an attack with its hit-blink ~750ms — so reaching
+ * this bound never means "slow", it means the completion callback is never
+ * coming.
+ */
+const ANIMATION_BOUND_MS = 2000;
+
+/** Which await hit the bound — the labels `getPacingReport()` reports. */
+export type AnimationAwaitLabel =
+    | 'player-action'
+    | 'player-attack'
+    | 'mp-player-move'
+    | 'puppet-player-move'
+    | 'puppet-enemy-attack'
+    | 'entity-attack'
+    | 'movement-batch'
+    | 'speed-movement-batch'
+    | 'enemy-attack';
+
+/**
+ * What the turn loop lost to animations that never finished.
+ *
+ * `stalls` is the number of awaits the bound had to cut short. It is a
+ * property of the code, not of the host: the promise and the timeout sit in
+ * the same event loop, so a busy machine delays both equally, and the bound
+ * is ~8x the longest animation the game actually plays. Wall-clock round
+ * timings cannot make that distinction — a round with three sequential enemy
+ * strikes legitimately runs ~1.8s — which is why this is what the pacing
+ * probe asserts on.
+ */
+export interface TurnPacingReport {
+    /** Total UI awaits the round loop has made. */
+    awaits: number;
+    /** How many of them the bound had to cut short. */
+    stalls: number;
+    /** Stall count per await site, present only for sites that stalled. */
+    stallsByLabel: Partial<Record<AnimationAwaitLabel, number>>;
+    /** The bound itself, so callers don't restate it. */
+    boundMs: number;
+}
+
+/**
  * Which half of the world phase a tick runs (see processWorldPhase).
  * 'all' is solo/classic; a party splits the personal and shared clocks.
  */
@@ -110,6 +153,10 @@ export class TurnEngine implements TurnEngineContext {
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
+
+    /** Animation-stall tally — see TurnPacingReport / awaitAnimation. */
+    private animationAwaits = 0;
+    private readonly animationStalls = new Map<AnimationAwaitLabel, number>();
 
     /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
     private annihilationVictory = false;
@@ -605,7 +652,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
             } else {
                 // Wait/other actions
-                await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
+                await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'player-action');
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -619,7 +666,7 @@ export class TurnEngine implements TurnEngineContext {
             if (this.mpRoundMode?.() && !playerAction.synthetic) {
                 if (playerAction.type === 'move') {
                     // The step's walk animation still has to finish
-                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
+                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'mp-player-move');
                 }
                 // Free-roam personal clock (doc 10 §3): out of combat our own
                 // actions — and ONLY our own — age this body. The shared world
@@ -671,7 +718,7 @@ export class TurnEngine implements TurnEngineContext {
                 // MP non-host: enemies are replayed from host events — only
                 // the player's own pending move animation runs here
                 if (playerAction.type === 'move') {
-                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this));
+                    await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'puppet-player-move');
                 }
             } else {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
@@ -738,7 +785,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             if (movementPromises.length > 0) {
-                await this.awaitAnimation(Promise.all(movementPromises));
+                await this.awaitAnimation(Promise.all(movementPromises), 'movement-batch');
             }
 
             // Ally attacks land BEFORE enemy strikes (your team acts with
@@ -808,7 +855,7 @@ export class TurnEngine implements TurnEngineContext {
                 // these tails to shave wall-clock made every attacker swing
                 // at once, which reads as a single confused blur rather than
                 // a round of combat. The pacing is the feature.
-                await this.awaitAnimation(animDone);
+                await this.awaitAnimation(animDone, 'enemy-attack');
 
                 // Check if player was defeated (faint cascade, doc 03 §4)
                 if (this.playerAdapter.stats.hp <= 0) {
@@ -1346,7 +1393,7 @@ export class TurnEngine implements TurnEngineContext {
 
             // Animate all speed round movements in parallel
             if (movementPromises.length > 0) {
-                await this.awaitAnimation(Promise.all(movementPromises));
+                await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');
             }
 
             this.store.syncEntities(this.snapshotEntities());
@@ -1437,7 +1484,7 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         // Wait for attack animation to finish if it hasn't already
-        await this.awaitAnimation(animDone);
+        await this.awaitAnimation(animDone, 'player-attack');
 
         // Self-KO (Explosion, recoil): resolve the down NOW — the round
         // loop's own checks only fire on enemy-inflicted faints, and a solo
@@ -1647,7 +1694,12 @@ export class TurnEngine implements TurnEngineContext {
         );
         await this.playDamageFlashes(results);
         await this.handleDefeatedEntities(results, entity);
-        await animDone;
+        // Bounded like every other animation await (2026-09-11): this one was
+        // a bare `await animDone`, so an ally strike whose tween never
+        // completed wedged the round loop with no bound at all — the ally
+        // phase is where the reported "swallowed input" lived, and an
+        // unbounded await there is worse than the 2s one it sat next to.
+        await this.awaitAnimation(animDone, 'entity-attack');
     }
 
     private async processEntity(
@@ -1790,10 +1842,37 @@ export class TurnEngine implements TurnEngineContext {
      * UI-animation awaits must never wedge the turn loop: a stalled tween
      * or dropped completion callback costs a skipped animation, not the
      * run (the warp-trap input freeze was exactly this class of hang).
+     *
+     * Hitting the bound is silent to the player by design — that is the
+     * point of the bound — so it is counted here instead. `getPacingReport()`
+     * is how the pacing probe sees the freeze the bound just absorbed.
      */
-    private async awaitAnimation(p: Promise<unknown> | undefined, timeoutMs = 2000): Promise<void> {
+    private async awaitAnimation(
+        p: Promise<unknown> | undefined,
+        label: AnimationAwaitLabel,
+        timeoutMs = ANIMATION_BOUND_MS,
+    ): Promise<void> {
         if (!p) return;
-        await Promise.race([p, this.delayMs(timeoutMs)]);
+        this.animationAwaits++;
+        const stalled = Symbol('stalled');
+        const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
+        if (outcome === stalled) {
+            this.animationStalls.set(label, (this.animationStalls.get(label) ?? 0) + 1);
+        }
+    }
+
+    /**
+     * Animation stalls absorbed so far (cumulative for the engine's life —
+     * callers that care about a window diff two snapshots).
+     */
+    getPacingReport(): TurnPacingReport {
+        let stalls = 0;
+        const stallsByLabel: Partial<Record<AnimationAwaitLabel, number>> = {};
+        for (const [label, n] of this.animationStalls) {
+            stalls += n;
+            stallsByLabel[label] = n;
+        }
+        return { awaits: this.animationAwaits, stalls, stallsByLabel, boundMs: ANIMATION_BOUND_MS };
     }
 
     // TurnEngineContext implementation
@@ -2144,7 +2223,7 @@ export class TurnEngine implements TurnEngineContext {
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
         this.checkWeatherMove(resolvedMove);
-        await this.awaitAnimation(animDone);
+        await this.awaitAnimation(animDone, 'puppet-enemy-attack');
         enemy.returnToIdle?.();
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
