@@ -2,7 +2,19 @@
  * The pond Log as pure data + transitions (doc 27 §7). Persistence lives in
  * TownRecordsService; everything here is immutable-in/immutable-out so the
  * day-key, ticket-cap and contest rules can be specced without a database.
+ *
+ * Two day keys live in this record, and they are different ON PURPOSE — the
+ * one place in the save where that is true, and it is stated here so nobody
+ * has to guess (day-key.ts in pmd-contracts has the rule):
+ *
+ * - `ticketDayKey` is a pacing cap, so it is the player's LOCAL calendar day.
+ * - `contestDayKey` tracks a bonus for catching the day's CONTEST species,
+ *   and that species is generated from the shared UTC day key so every
+ *   client and api-time name the same fish. The claim has to be stamped on
+ *   the same boundary as the thing it claims, so it stays UTC.
  */
+
+import { healDayKey } from '@singularity/pmd-contracts';
 
 /** One species' line in the pond Log. */
 export interface PmdFishingSpeciesRecord {
@@ -22,7 +34,7 @@ export interface PmdFishingRecord {
     linesFound: number;
     /** Pond ticket balance (doc 27 §7 prizes). */
     tickets: number;
-    /** UTC day key the ticket counter below belongs to. */
+    /** LOCAL day key the ticket counter below belongs to (a pacing cap). */
     ticketDayKey?: string;
     /** Tickets earned under ticketDayKey (daily cap). */
     ticketsToday?: number;
@@ -59,8 +71,24 @@ export function applyCatch(
 }
 
 /**
- * Ticket earnings under the daily cap. A new day key resets the counter —
- * offline-identical because the key is the shared UTC day (utcDayKey).
+ * The record as of `now`, with a stored ticket stamp healed onto the
+ * local-day boundary (`healDayKey`). The pond stamped UTC before the two
+ * boundaries were reconciled, so read through this and an existing save is
+ * never read as a day it does not belong to.
+ */
+export function fishingRecordForDay(
+    rec: PmdFishingRecord,
+    now: Date = new Date(),
+): PmdFishingRecord {
+    const healed = healDayKey(rec.ticketDayKey, now);
+    return healed === rec.ticketDayKey ? rec : { ...rec, ticketDayKey: healed };
+}
+
+/**
+ * Ticket earnings under the daily cap. A new day key resets the counter. The
+ * key is the player's LOCAL day (a pacing cap paces one player) — unlike
+ * `claimContest` below, which is stamped on the shared UTC day because the
+ * contest species it pays for is generated from that day.
  */
 export function awardTickets(
     rec: PmdFishingRecord,

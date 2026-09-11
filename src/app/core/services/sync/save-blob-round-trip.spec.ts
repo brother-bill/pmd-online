@@ -1,5 +1,5 @@
 import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
-import { emptyDojoRecord } from '../town-records/town-records.service';
+import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdTownRecords } from '../database/database.service';
 
 /**

@@ -58,11 +58,9 @@ import { CombatResolver } from '../turn-system/combat-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import {
-    TownRecordsService,
-    emptyDojoRecord,
-} from '../../../../core/services/town-records/town-records.service';
-import { DatabaseService } from '../../../../core/services/database/database.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { emptyDojoRecord } from '../../economy/dojo-tickets';
+import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import { getDojoBout, getDojoRuleset } from '../../../config/dojo.config';
 import { BALANCE } from '../../../config/balance.config';
@@ -274,8 +272,12 @@ describe('a dojo bout is its own run mode', () => {
 });
 
 describe('a dojo bout persists only its own records', () => {
-    /** Records every collection touched, so a stray write is visible. */
-    function makeDb() {
+    /**
+     * A SaveService double — the town-records doc has exactly one owner now,
+     * and the dojo reaches it through that owner's serialised mutator. It
+     * records every save-side call, so a stray write is visible.
+     */
+    function makeSave() {
         let stored: PmdTownRecords = {
             id: 'main',
             pendingRegistrations: [],
@@ -285,41 +287,53 @@ describe('a dojo bout persists only its own records', () => {
             updatedAt: '2026-09-09T00:00:00.000Z',
         };
         const touched: string[] = [];
-        const db = {
+        const save = {
             async getTownRecords() {
                 touched.push('townRecords:read');
                 return stored;
             },
-            async updateTownRecords(patch: Partial<PmdTownRecords>) {
-                touched.push('townRecords:write');
-                stored = { ...stored, ...patch, id: 'main', updatedAt: 'now' };
-                return stored;
+            async mutateTownRecords<T>(
+                mutate: (current: PmdTownRecords) => {
+                    patch: Partial<PmdTownRecords>;
+                    result: T;
+                },
+            ) {
+                touched.push('townRecords:read');
+                const { patch, result } = mutate(stored);
+                if (Object.keys(patch).length > 0) {
+                    touched.push('townRecords:write');
+                    stored = { ...stored, ...patch, id: 'main', updatedAt: 'now' };
+                }
+                return result;
             },
-            async collections() {
-                touched.push('collections');
+            async updateProfile() {
+                touched.push('profile');
                 return {} as never;
             },
-            async getProgress() {
-                touched.push('progress');
+            async getProfile() {
+                touched.push('profile');
                 return {} as never;
+            },
+            async addToRoster() {
+                touched.push('roster');
             },
             async saveRunState() {
                 touched.push('runState');
             },
         };
-        return { db, touched, read: () => stored };
+        return { save, touched, read: () => stored };
     }
 
-    function makeService(db: unknown): TownRecordsService {
+    function makeService(save: unknown): TownRecordsService {
         TestBed.configureTestingModule({
-            providers: [{ provide: DatabaseService, useValue: db }],
+            providers: [{ provide: SaveService, useValue: save }],
         });
         return TestBed.inject(TownRecordsService);
     }
 
     it('records the belt, the clear and the tickets — and nothing else', async () => {
-        const { db, touched, read } = makeDb();
-        const service = makeService(db);
+        const { save, touched, read } = makeSave();
+        const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
 
         const credit = await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
@@ -338,8 +352,8 @@ describe('a dojo bout persists only its own records', () => {
     });
 
     it('awards a belt once — a repeat clear pays tickets only', async () => {
-        const { db, read } = makeDb();
-        const service = makeService(db);
+        const { save, read } = makeSave();
+        const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
 
         await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
@@ -353,8 +367,8 @@ describe('a dojo bout persists only its own records', () => {
     });
 
     it('keeps belts in ladder order however they were earned', async () => {
-        const { db, read } = makeDb();
-        const service = makeService(db);
+        const { save, read } = makeSave();
+        const service = makeService(save);
         // Clear the third bout's belt first (a save imported mid-ladder)
         await service.recordDojoWin(getDojoBout('magnemite-patrol')!);
         await service.recordDojoWin(getDojoBout('marowak-first')!);
@@ -362,8 +376,8 @@ describe('a dojo bout persists only its own records', () => {
     });
 
     it('caps the shared daily ticket earn, and reports what it withheld', async () => {
-        const { db, read } = makeDb();
-        const service = makeService(db);
+        const { save, read } = makeSave();
+        const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
         const day = new Date('2026-09-09T10:00:00Z');
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
@@ -381,8 +395,8 @@ describe('a dojo bout persists only its own records', () => {
     });
 
     it('rolls the cap over at the local day boundary', async () => {
-        const { db } = makeDb();
-        const service = makeService(db);
+        const { save } = makeSave();
+        const service = makeService(save);
         const bout = getDojoBout('marowak-first')!;
         const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
         for (let i = 0; i < wins; i++) {

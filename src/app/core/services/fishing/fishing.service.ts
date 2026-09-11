@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { utcDayKey } from '@singularity/pmd-contracts';
+import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -30,7 +30,6 @@ import {
     buyPrize,
     claimContest,
     awardTickets,
-    type PmdFishingRecord,
 } from '../../../shared/lib/fishing/fishing-records';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
@@ -152,8 +151,10 @@ export class FishingService {
         const rod = bestRod(ctx);
         if (!rod) return;
         // The ladder is progress-derived; keep the Log's rod field current.
-        const rec = await this.records.getFishing();
-        if (applyRod(rec, rod) !== rec) await this.records.saveFishing(applyRod(rec, rod));
+        // `applyRod` hands the record straight back when the ladder did not
+        // move, and an updater that does that writes nothing — so casting a
+        // line does not upsert the town doc on every cast.
+        await this.records.updateFishing(rec => applyRod(rec, rod));
         this._rod.set(rod);
         this._messages.set([this.t('story.fishing.msg.cast')]);
         this.pendingCatch = null;
@@ -320,17 +321,36 @@ export class FishingService {
             origin: 'pond',
         });
 
-        let rec = await this.records.getFishing();
-        rec = applyCatch(rec, entry.species, sizeCm, shiny);
+        // The whole landing — catch, tickets, contest bonus — is ONE
+        // serialised town-records mutation: the read it is computed from and
+        // the write that stores it cannot be split by the dojo or the yard.
+        const now = new Date();
+        const landed = await this.records.mutateFishing(before => {
+            let rec = applyCatch(before, entry.species, sizeCm, shiny);
 
-        const dayKey = utcDayKey(new Date());
-        const ticketResult = awardTickets(
-            rec,
-            dayKey,
-            BALANCE.fishTicketsPerCatch,
-            BALANCE.fishTicketCapPerDay,
-        );
-        rec = ticketResult.rec;
+            // The earn cap paces one player, so it counts the player's LOCAL
+            // day; the contest bonus below is stamped on the shared UTC day,
+            // because the species it pays for is generated from that day.
+            const ticketResult = awardTickets(
+                rec,
+                localDayKey(now),
+                BALANCE.fishTicketsPerCatch,
+                BALANCE.fishTicketCapPerDay,
+            );
+            rec = ticketResult.rec;
+
+            let contestClaimed = false;
+            if (isContest) {
+                const contest = claimContest(rec, utcDayKey(now));
+                rec = contest.rec;
+                contestClaimed = contest.claimed;
+                // The once-a-day bonus deliberately ignores the daily cap.
+                if (contestClaimed) {
+                    rec = { ...rec, tickets: rec.tickets + BALANCE.fishContestBonus };
+                }
+            }
+            return { rec, result: { rec, awarded: ticketResult.awarded, contestClaimed } };
+        }, now);
 
         this.pushMessage(
             this.t('story.fishing.msg.landed', {
@@ -339,29 +359,19 @@ export class FishingService {
             }),
         );
         if (shiny) this.pushMessage(this.t('story.fishing.msg.shiny'));
-        if (ticketResult.awarded > 0) {
+        if (landed.awarded > 0) {
+            this.pushMessage(this.t('story.fishing.msg.tickets', { n: String(landed.awarded) }));
+        }
+        if (landed.contestClaimed) {
             this.pushMessage(
-                this.t('story.fishing.msg.tickets', { n: String(ticketResult.awarded) }),
+                this.t('story.fishing.msg.contest', {
+                    species: entry.species,
+                    n: String(BALANCE.fishContestBonus),
+                }),
             );
         }
 
-        if (isContest) {
-            const contest = claimContest(rec, dayKey);
-            rec = contest.rec;
-            if (contest.claimed) {
-                // The once-a-day bonus deliberately ignores the daily cap.
-                rec = { ...rec, tickets: rec.tickets + BALANCE.fishContestBonus };
-                this.pushMessage(
-                    this.t('story.fishing.msg.contest', {
-                        species: entry.species,
-                        n: String(BALANCE.fishContestBonus),
-                    }),
-                );
-            }
-        }
-
-        await this.records.saveFishing(rec);
-        await this.announceRodUnlocks(rec);
+        await this.announceRodUnlocks();
     }
 
     private async resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<void> {
@@ -386,9 +396,17 @@ export class FishingService {
                 break;
             }
             case 'furniture': {
-                let rec = await this.records.getFishing();
-                const owned = rec.prizesOwned ?? [];
-                if (owned.includes(junk.id)) {
+                const kept = await this.records.mutateFishing(rec => {
+                    const owned = rec.prizesOwned ?? [];
+                    if (owned.includes(junk.id)) return { rec, result: false };
+                    return {
+                        rec: { ...rec, prizesOwned: [...owned, junk.id] },
+                        result: true,
+                    };
+                });
+                if (kept) {
+                    this.pushMessage(this.t(junk.nameKey));
+                } else {
                     // A duplicate piece: Whiscash trades it for pearl money.
                     await this.save.earnMoney(BALANCE.fishPearlMoney);
                     this.pushMessage(
@@ -396,18 +414,15 @@ export class FishingService {
                             n: String(BALANCE.fishPearlMoney),
                         }),
                     );
-                } else {
-                    rec = { ...rec, prizesOwned: [...owned, junk.id] };
-                    await this.records.saveFishing(rec);
-                    this.pushMessage(this.t(junk.nameKey));
                 }
                 break;
             }
             case 'lines': {
-                const rec = await this.records.getFishing();
-                const result = applyLineFound(rec, BALANCE.fishLinesTotal);
+                const result = await this.records.mutateFishing(rec => {
+                    const found = applyLineFound(rec, BALANCE.fishLinesTotal);
+                    return { rec: found.rec, result: found };
+                });
                 if (result.found) {
-                    await this.records.saveFishing(result.rec);
                     this.pushMessage(
                         this.t('story.fishing.junk.lines', {
                             n: String(result.rec.linesFound),
@@ -433,22 +448,29 @@ export class FishingService {
     }
 
     /** After a catch, tell the player when a better rod just opened. */
-    private async announceRodUnlocks(latest: PmdFishingRecord): Promise<void> {
+    private async announceRodUnlocks(): Promise<void> {
         const ctx = await this.gateContext();
         const unlockKeys = {
             good: 'story.fishing.msg.rodUnlocked.good',
             super: 'story.fishing.msg.rodUnlocked.super',
         } as const;
-        let rec = latest;
-        for (const rod of ['good', 'super'] as const) {
-            if (!rodUnlocked(rod, ctx)) continue;
-            const upgraded = applyRod(rec, rod);
-            if (upgraded !== rec) {
-                rec = upgraded;
-                await this.records.saveFishing(rec);
-                this.pushMessage(this.t(unlockKeys[rod]));
+        // One mutation for both rungs: the ladder only moves up, so applying
+        // them in order inside the lock gives the same record as two writes
+        // and cannot be interleaved between them.
+        const unlocked = await this.records.mutateFishing(before => {
+            let rec = before;
+            const announced: ('good' | 'super')[] = [];
+            for (const rod of ['good', 'super'] as const) {
+                if (!rodUnlocked(rod, ctx)) continue;
+                const upgraded = applyRod(rec, rod);
+                if (upgraded !== rec) {
+                    rec = upgraded;
+                    announced.push(rod);
+                }
             }
-        }
+            return { rec, result: announced };
+        });
+        for (const rod of unlocked) this.pushMessage(this.t(unlockKeys[rod]));
     }
 
     // ─── Prizes ───
@@ -456,10 +478,10 @@ export class FishingService {
     async buyPrize(prizeId: string): Promise<boolean> {
         const prize = FISHING_PRIZES.find(p => p.id === prizeId);
         if (!prize) return false;
-        const rec = await this.records.getFishing();
-        const result = buyPrize(rec, prize.id, prize.costTickets);
-        if (result.bought) await this.records.saveFishing(result.rec);
-        return result.bought;
+        return this.records.mutateFishing(rec => {
+            const result = buyPrize(rec, prize.id, prize.costTickets);
+            return { rec: result.rec, result: result.bought };
+        });
     }
 
     // ─── Helpers ───

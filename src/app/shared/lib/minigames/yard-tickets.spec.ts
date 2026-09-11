@@ -1,11 +1,12 @@
 import { BALANCE } from '../../config/balance.config';
 import { YARD_PRIZES, getYardPrize } from '../../config/yard-prizes';
+import { localDayKey } from '@singularity/pmd-contracts';
 import {
     claimYardPrize,
     emptyYardRecords,
-    localDayKey,
     recordYardResult,
     ticketsRemainingToday,
+    yardRecordsForDay,
 } from './yard-tickets';
 import type { YardRecords } from './yard-tickets';
 
@@ -104,9 +105,38 @@ describe('Play Yard tickets (doc 19 §5.1)', () => {
         expect(JSON.stringify(records)).toBe(snapshot);
     });
 
-    it('localDayKey is a plain YYYY-MM-DD on the device clock (never throws offline)', () => {
-        expect(localDayKey(new Date('2026-09-09T23:30:00Z'))).toBe('2026-09-09');
+    it('stamps the LOCAL calendar day, not the UTC one', () => {
+        // The yard used to stamp `toISOString()`, which is UTC: at UTC-7 an
+        // 18:00-Monday table was recorded as Tuesday and bought a second
+        // full allowance seven hours early, every day. `localDayKey` reads
+        // the device's own calendar, so the stamp is whatever the player's
+        // wall clock says the date is.
+        const evening = new Date(2026, 8, 9, 23, 30);
+        expect(localDayKey(evening)).toBe('2026-09-09');
+        expect(localDayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
         expect(localDayKey()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('heals a UTC stamp from the future rather than paying a second allowance', () => {
+        // What a save written by the old build looks like west of UTC: the
+        // counter is full and stamped with TOMORROW's date. Reading that as
+        // "not today" is exactly the free reset this must not hand out.
+        const now = new Date(2026, 8, 9, 18, 0);
+        const stale: YardRecords = {
+            ...emptyYardRecords(),
+            day: '2026-09-10',
+            earnedToday: BALANCE.yardTicketCapPerDay,
+            tickets: BALANCE.yardTicketCapPerDay,
+        };
+        const healed = yardRecordsForDay(stale, now);
+        expect(healed.day).toBe('2026-09-09');
+        expect(ticketsRemainingToday(healed, localDayKey(now))).toBe(0);
+
+        // …and the genuinely old stamp still rolls over.
+        const yesterday = yardRecordsForDay({ ...stale, day: '2026-09-08' }, now);
+        expect(ticketsRemainingToday(yesterday, localDayKey(now))).toBe(
+            BALANCE.yardTicketCapPerDay,
+        );
     });
 });
 

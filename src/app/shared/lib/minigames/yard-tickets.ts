@@ -1,12 +1,17 @@
+import { healDayKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 
 /**
  * Play-ticket accounting for the Play Yard (design doc 19 §5.1 / doc 26 §5).
  *
- * Pure and total: one function, no I/O, no clock of its own — the caller
- * passes the day key it resolved (server-preferred, local fallback, exactly
- * as `RaidScheduleService` does), so an offline player earns tickets on
- * their own clock and nothing here can throw or block.
+ * Pure and total: no I/O, no clock of its own — the caller passes the day key
+ * it resolved, so an offline player earns tickets on their own clock and
+ * nothing here can throw or block. That key is the player's LOCAL calendar
+ * day (`localDayKey`, pmd-contracts): the yard's cap paces one player, and
+ * `day-key.ts` states why every pacing cap uses the local boundary while
+ * shared content uses UTC. It used to be `toISOString()`, which is UTC —
+ * named local, documented local, UTC in fact — so a player west of UTC got a
+ * second full allowance hours early, every day.
  *
  * The rule this module exists to make unbreakable: **NPC and peer wins pay
  * exactly the same.** There is no opponent parameter to differ on. The yard
@@ -29,7 +34,10 @@ export interface YardGameRecord {
 export interface YardRecords {
     /** Unspent play tickets. */
     tickets: number;
-    /** Day key `earnedToday` belongs to; a different key resets the counter. */
+    /**
+     * LOCAL day key `earnedToday` belongs to; a different key resets the
+     * counter. Local, never UTC — this is a pacing cap (see day-key.ts).
+     */
     day: string;
     /** Tickets earned under the current day key (cap check). */
     earnedToday: number;
@@ -45,9 +53,14 @@ export function emptyYardRecords(): YardRecords {
     return { tickets: 0, day: '', earnedToday: 0, games: {}, prizes: [] };
 }
 
-/** Local day key. The caller may pass a server-preferred one instead. */
-export function localDayKey(now: Date = new Date()): string {
-    return now.toISOString().slice(0, 10);
+/**
+ * The records as of `now`, with a stored stamp healed onto the local-day
+ * boundary (`healDayKey`). Read through this and a save written by a build
+ * that stamped UTC is never mistaken for a day it does not belong to.
+ */
+export function yardRecordsForDay(records: YardRecords, now: Date = new Date()): YardRecords {
+    const healed = healDayKey(records.day, now) ?? '';
+    return healed === records.day ? records : { ...records, day: healed };
 }
 
 /** Tickets left before today's cap, given a (possibly stale) record. */

@@ -11,7 +11,6 @@ import type {
     MinigameView,
 } from '../../../shared/lib/minigames/minigame-def';
 import type { YardAward } from '../../../shared/lib/minigames/yard-tickets';
-import { localDayKey, recordYardResult } from '../../../shared/lib/minigames/yard-tickets';
 import type {
     TableEvent,
     TableIntent,
@@ -418,13 +417,17 @@ export class TableSessionService {
         const result =
             state.outcome.winner === seat ? 'win' : state.outcome.winner === null ? 'draw' : 'loss';
         try {
-            const records = await this.save.getYardRecords();
-            // Day key is LOCAL today. `GET pmd/day` (doc 21 §4.2) plugs in
-            // here when it lands; until then — and whenever it is
-            // unreachable — the device clock is the answer, never a block.
-            const award = recordYardResult(records, state.gameId, result, localDayKey());
-            await this.save.setYardRecords(award.records);
-            this._award.set(award);
+            // One serialised town-records mutation: the ledger is read and
+            // paid inside the same critical section, so a yard win and a dojo
+            // win in the same session cannot clobber each other.
+            //
+            // The day key is the player's LOCAL day, resolved in there — it
+            // used to be `toISOString()`, which is UTC, and a player west of
+            // UTC collected a second full allowance hours early every day.
+            // `GET pmd/day` (doc 21 §4.2) plugs in when it lands; until then —
+            // and whenever it is unreachable — the device clock is the answer,
+            // never a block.
+            this._award.set(await this.save.recordYardTable(state.gameId, result));
         } catch {
             // A save failure must not eat the result the player just watched.
             this._award.set(null);
