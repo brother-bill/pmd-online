@@ -1,0 +1,315 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PartySessionService } from '../party/party-session.service';
+import { SaveService } from '../save/save.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import {
+    baseQuickChatIds,
+    findQuickChatGroup,
+    quickChatKey,
+} from '../../../shared/config/quick-chat.config';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { ChatLog } from '../../../shared/lib/chat/chat-log';
+import {
+    CHAT_SELF,
+    ChatSendThrottle,
+    hashTeamName,
+} from '../../../shared/lib/chat/chat-protocol';
+import type { ChatEntry, ChatPayload } from '../../../shared/lib/chat/chat-protocol';
+import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-types';
+
+/** profile.settings keys (flat scalars — the settings object is Record<string, scalar>). */
+const SETTING_TEAM_TALK = 'teamTalkOptIn';
+const SETTING_TEAM_TALK_SEEN = 'teamTalkExplained';
+const SETTING_MUTES = 'chatMutedNameHashes';
+// TODO(T0): move to pmdTownRecords.quickChatUnlocked once the town-records
+// collection lands — profile.settings is the documented interim home.
+const SETTING_UNLOCKED = 'quickChatUnlocked';
+
+/**
+ * Party chat state (doc 23): one service owns the session log, the Team
+ * Talk opt-in, mutes, the send throttle, and phrase unlocks. The widget
+ * renders its signals; scenes float bubbles off the CHAT_BUBBLE bus event.
+ *
+ * Hard rules: session log only (never persisted, cleared with the party),
+ * filter on send AND receive, Team Talk off by default, P2P never writes
+ * saves (MP-1 — mutes/opt-in are OUR profile, nothing a peer asserts).
+ */
+@Injectable({ providedIn: 'root' })
+export class ChatService {
+    private readonly session = inject(PartySessionService);
+    private readonly save = inject(SaveService);
+    private readonly trans = inject(TranslationService);
+
+    /** Chat feature gate — flips to FeatureGateService.isRemembered('chat')
+     *  when T0 lands (BALANCE.chatEnabled is the interim switch). */
+    readonly chatEnabled = BALANCE.chatEnabled;
+
+    private readonly log = new ChatLog(
+        phraseId => this.trans.instant(quickChatKey(phraseId)) as string,
+    );
+    private readonly throttle = new ChatSendThrottle();
+    private seq = 0;
+
+    private readonly _entries = signal<readonly ChatEntry[]>([]);
+    readonly entries = this._entries.asReadonly();
+
+    /** Unread lines while the widget is collapsed (pill badge). */
+    private readonly _unread = signal(0);
+    readonly unread = this._unread.asReadonly();
+    readonly panelOpen = signal(false);
+    /** Quick Chat wheel open (widget-mirrored) — arrows navigate phrases,
+     *  so movement must be captured exactly like the dungeon move wheel. */
+    readonly wheelOpen = signal(false);
+
+    readonly teamTalkOptIn = signal(false);
+    private teamTalkExplained = false;
+    private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
+    readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
+
+    /** Our own name/badge for local log lines (mirrors presence identity). */
+    private selfName = 'Rescue Team';
+    private selfBadge = '⚪';
+
+    private readonly _inputFocused = signal(false);
+    private inputReleasedAt = 0;
+
+    /** EventBus pulls Phaser in — lazy-load so jsdom unit suites that
+     *  (transitively) inject this service don't drag the engine along. */
+    private bus?: {
+        EventBus: TypedEventEmitter<EventMap>;
+        AppEvents: { CHAT_BUBBLE: 'chat-bubble' };
+    };
+
+    constructor() {
+        void import('../../../shared/events').then(m => (this.bus = m));
+        this.session.onChat = (payload, fromPeerId) => this.receive(payload, fromPeerId);
+        void this.loadSettings();
+
+        // Session log only (doc 23): joining/leaving a party wipes the log —
+        // there is deliberately no history across parties or reloads.
+        effect(() => {
+            this.session.shareCode();
+            this.log.clear();
+            this._entries.set([]);
+            this._unread.set(0);
+        });
+    }
+
+    // ─── input capture (doc 23 §4) ───
+
+    setInputFocused(focused: boolean): void {
+        if (!focused && this._inputFocused()) this.inputReleasedAt = Date.now();
+        this._inputFocused.set(focused);
+    }
+
+    /**
+     * The widget calls this when a keypress closes any chat UI (input,
+     * panel, wheel). Its document-level handler runs BEFORE Phaser's
+     * window-level keydown, so without this grace the same Esc would see
+     * "chat closed" and fall through to the hub's audio-settings handler.
+     */
+    noteUiClose(): void {
+        this.inputReleasedAt = Date.now();
+    }
+
+    /**
+     * True while typing owns input — scenes add this to their isUiCaptured
+     * closures so keystrokes never walk the player. Includes a short grace
+     * after release: the Esc that closes the input reaches the Phaser
+     * keydown listeners on the SAME event, and without the grace it would
+     * fall through to the hub's Esc → audio-settings handler.
+     */
+    inputCaptured(): boolean {
+        return (
+            this._inputFocused() ||
+            this.wheelOpen() ||
+            Date.now() - this.inputReleasedAt < 200
+        );
+    }
+
+    // ─── sending ───
+
+    /** Send a Quick Chat phrase ('context.wait'). False = not sent. */
+    sendQuickChat(phraseId: string): boolean {
+        if (!this.chatEnabled || !this.session.isActive()) return false;
+        if (!findQuickChatGroup(phraseId)) return false;
+        if (!this.unlockedPhraseIds().has(phraseId)) return false;
+        const now = Date.now();
+        if (!this.throttle.tryAcquire(now)) return false;
+        const seq = this.seq++;
+        this.session.sendChat({ k: 'q', p: phraseId, t: '', ts: now, seq });
+        const entry = this.log.addLocal(
+            'q',
+            { phraseId },
+            { name: this.selfName, badge: this.selfBadge },
+            now,
+            seq,
+        );
+        if (entry) this.onEntryAdded(entry, CHAT_SELF);
+        return entry !== null;
+    }
+
+    /**
+     * Send Team Talk free text. `force` is the __pmdTestApi hook's bypass
+     * of the opt-in gate (never the UI's) — receive-side opt-in still holds.
+     */
+    sendTeamTalk(text: string, force = false): boolean {
+        if (!this.chatEnabled || !this.session.isActive()) return false;
+        if (!this.teamTalkOptIn() && !force) return false;
+        const trimmed = text.trim().slice(0, BALANCE.chatMaxChars);
+        if (!trimmed) return false;
+        const now = Date.now();
+        if (!this.throttle.tryAcquire(now)) return false;
+        const seq = this.seq++;
+        // Filter on SEND too (doc 19 §6) — receive-side filtering protects
+        // us from modified clients; this pass protects everyone else.
+        const entry = this.log.addLocal(
+            't',
+            { text: trimmed },
+            { name: this.selfName, badge: this.selfBadge },
+            now,
+            seq,
+        );
+        if (!entry) return false;
+        this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
+        this.onEntryAdded(entry, CHAT_SELF);
+        return true;
+    }
+
+    // ─── receiving ───
+
+    private receive(payload: ChatPayload, fromPeerId: string): void {
+        if (!this.chatEnabled) return;
+        const peer = this.session.peers().find(p => p.peerId === fromPeerId);
+        // Presence hasn't landed yet — no name means no mute check is
+        // possible, so the safe move is to drop rather than render
+        if (!peer) return;
+        const entry = this.log.addRemote(payload, fromPeerId, {
+            name: peer.name,
+            badge: peer.badge,
+        });
+        if (entry) this.onEntryAdded(entry, fromPeerId);
+    }
+
+    private onEntryAdded(entry: ChatEntry, speakerId: string): void {
+        this._entries.set([...this.log.list()]);
+        if (!this.panelOpen()) this._unread.update(n => n + 1);
+        this.bus?.EventBus.emit(this.bus.AppEvents.CHAT_BUBBLE, {
+            speakerId,
+            // Muted Quick Chat is glyph-only ('' text) — bubble the glyph
+            text: entry.text || entry.glyph,
+        });
+    }
+
+    markRead(): void {
+        this._unread.set(0);
+    }
+
+    // ─── mutes (stored by team-name hash — selfId is per page load) ───
+
+    isMuted(name: string): boolean {
+        return this.mutedHashes().has(hashTeamName(name));
+    }
+
+    toggleMute(name: string): void {
+        if (!name || name === this.selfName) return;
+        const hash = hashTeamName(name);
+        const next = new Set(this.mutedHashes());
+        if (next.has(hash)) next.delete(hash);
+        else next.add(hash);
+        this.mutedHashes.set(next);
+        this.log.setMutes(next);
+        void this.patchSettings({ [SETTING_MUTES]: [...next].join(',') });
+    }
+
+    // ─── Team Talk opt-in ───
+
+    /** Whether the first-open explainer has been acknowledged already. */
+    needsTeamTalkExplainer(): boolean {
+        return !this.teamTalkExplained;
+    }
+
+    async setTeamTalkOptIn(optIn: boolean): Promise<void> {
+        this.teamTalkOptIn.set(optIn);
+        this.log.teamTalkEnabled = optIn;
+        this.teamTalkExplained = true;
+        await this.patchSettings({
+            [SETTING_TEAM_TALK]: optIn,
+            [SETTING_TEAM_TALK_SEEN]: true,
+        });
+    }
+
+    // ─── phrase unlocks ───
+
+    readonly quickChatReady = computed(
+        () => this.chatEnabled && this.unlockedPhraseIds().size > 0,
+    );
+
+    /**
+     * Base set + everything the rank ladder has granted so far, unioned
+     * into the stored list (unlocks are one-way; a future unlock source
+     * that isn't rank-derivable lands in the same stored set).
+     */
+    private async refreshUnlocks(): Promise<void> {
+        try {
+            const profile = await this.save.getProfile();
+            const stored = String(profile.settings?.[SETTING_UNLOCKED] ?? '')
+                .split(',')
+                .filter(Boolean);
+            const unlocked = new Set<string>(this.chatEnabled ? baseQuickChatIds() : []);
+            for (const id of stored) unlocked.add(id);
+            for (const tier of RANK_TIERS) {
+                if (tier.rpNeeded <= profile.rankPoints) {
+                    for (const id of tier.unlocksPhrases ?? []) unlocked.add(id);
+                }
+            }
+            this.unlockedPhraseIds.set(unlocked);
+            const serialised = [...unlocked].sort().join(',');
+            if (serialised !== String(profile.settings?.[SETTING_UNLOCKED] ?? '')) {
+                await this.patchSettings({ [SETTING_UNLOCKED]: serialised });
+            }
+        } catch {
+            /* offline-safe default: base set only */
+            this.unlockedPhraseIds.set(new Set(this.chatEnabled ? baseQuickChatIds() : []));
+        }
+    }
+
+    // ─── settings/profile plumbing ───
+
+    private async loadSettings(): Promise<void> {
+        try {
+            const profile = await this.save.getProfile();
+            const settings = profile.settings ?? {};
+            this.teamTalkOptIn.set(settings[SETTING_TEAM_TALK] === true);
+            this.teamTalkExplained = settings[SETTING_TEAM_TALK_SEEN] === true;
+            this.log.teamTalkEnabled = this.teamTalkOptIn();
+            const mutes = new Set(
+                String(settings[SETTING_MUTES] ?? '')
+                    .split(',')
+                    .filter(Boolean),
+            );
+            this.mutedHashes.set(mutes);
+            this.log.setMutes(mutes);
+            this.selfName = profile.teamName;
+            this.selfBadge = rankForRp(profile.rankPoints).badge;
+        } catch {
+            /* defaults hold — chat still works with Quick Chat basics */
+        }
+        await this.refreshUnlocks();
+    }
+
+    private async patchSettings(
+        patch: Record<string, string | number | boolean>,
+    ): Promise<void> {
+        try {
+            const profile = await this.save.getProfile();
+            await this.save.updateProfile({
+                settings: { ...(profile.settings ?? {}), ...patch },
+            });
+        } catch {
+            /* settings write failed — in-memory state still applies */
+        }
+    }
+}

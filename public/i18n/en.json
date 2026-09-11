@@ -1113,7 +1113,119 @@
                 "4": "Well alrighty then..."
             }
         },
+        "quickchat": {
+            "context": {
+                "stairs-here": "Stairs here!",
+                "wait": "Wait!",
+                "follow-me": "Follow me!",
+                "ready": "Ready!",
+                "not-yet": "Not yet!",
+                "rest-here": "Let's rest here."
+            },
+            "navigation": {
+                "over-here": "Over here!",
+                "this-way": "This way!",
+                "wait-up": "Wait up!",
+                "go-ahead": "Go ahead.",
+                "coming": "Coming!",
+                "on-my-way": "On my way!",
+                "im-lost": "I'm lost…",
+                "hold-position": "Hold position.",
+                "lets-move-on": "Let's move on.",
+                "explore-more": "Let's explore some more.",
+                "back-to-town": "Let's head back to town.",
+                "lets-split-up": "Let's split up."
+            },
+            "combat": {
+                "attack": "Attack!",
+                "help-me": "Help me!",
+                "in-trouble": "I'm in trouble!",
+                "watch-out": "Watch out!",
+                "focus-this-one": "Focus this one!",
+                "low-hp": "My HP is low…",
+                "healing-up": "Healing up.",
+                "boss-ahead": "Boss ahead!",
+                "monster-house": "It's a Monster House!",
+                "retreat": "Retreat!",
+                "nice-hit": "Nice hit!",
+                "got-it": "Got it!"
+            },
+            "items": {
+                "need-oran": "I need an Oran Berry.",
+                "need-apple": "I need an Apple.",
+                "take-this": "Take this!",
+                "item-here": "There's an item here.",
+                "bag-full": "My bag is full.",
+                "save-your-items": "Save your items.",
+                "found-something": "I found something!",
+                "trap-here": "There's a trap here!",
+                "shop-visit": "Let's visit the shop.",
+                "sharing-loot": "I'll share the loot."
+            },
+            "social": {
+                "hello": "Hello!",
+                "goodbye": "Goodbye!",
+                "thanks": "Thank you!",
+                "sorry": "Sorry!",
+                "yes": "Yes!",
+                "no": "No.",
+                "good-job": "Good job!",
+                "no-problem": "No problem!",
+                "one-moment": "One moment…",
+                "im-back": "I'm back!",
+                "gotta-go": "I've got to go.",
+                "welcome": "Welcome!",
+                "nice-to-meet-you": "Nice to meet you!",
+                "lets-play-again": "Let's play again sometime!",
+                "cheer": "You can do it!",
+                "haha": "Hahaha!"
+            }
+        },
+        "chat": {
+            "open": "Open chat",
+            "title": "Team Chat",
+            "close": "Close chat",
+            "quick": "Quick Chat",
+            "quickTitle": "Quick Chat phrases",
+            "empty": "No messages yet. Quick Chat reaches everyone in the party.",
+            "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
+            "mutedChip": "muted",
+            "mute": "mute this player",
+            "unmute": "unmute this player",
+            "on": "On",
+            "off": "Off",
+            "settingsTitle": "Chat",
+            "settingsHint": "Team Talk is free-text chat with your party. Off by default; filtered on every screen, never saved, no report system — mute anyone with one tap.",
+            "groups": {
+                "context": "Right now",
+                "navigation": "Navigation",
+                "combat": "Combat",
+                "items": "Items",
+                "social": "Social"
+            },
+            "teamtalk": {
+                "label": "Team Talk (free text)",
+                "placeholder": "Message your team…",
+                "send": "Send",
+                "enable": "Team Talk…",
+                "explainTitle": "Turn on Team Talk?",
+                "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
+                "explainConfirm": "Turn it on",
+                "explainCancel": "Not now"
+            }
+        },
         "square": {
+            "chat": {
+                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "ambient": {
+                    "1": "A good word at the right moment carries further than any move I know.",
+                    "2": "The guild's first rule of talk: light, never heat."
+                },
+                "name": "Guild Chat",
+                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
+                "open": "The guild relay is back in service — other teams' voices on the evening air.",
+                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+            },
             "log": {
                 "title": "Team Log",
                 "close": "Close",
@@ -1142,12 +1254,6 @@
                 "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
-            },
-            "chat": {
-                "name": "Guild Chat",
-                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
-                "open": "The guild relay is back in service — other teams' voices on the evening air.",
-                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
             },
             "pond": {
                 "name": "The Old Pond",
