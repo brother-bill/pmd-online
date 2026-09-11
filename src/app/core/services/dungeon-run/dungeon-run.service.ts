@@ -24,6 +24,12 @@ import {
     raidEnemyLevel,
 } from '../../../shared/config/raid-config';
 import type { ResolvedRaidWeek } from '../raid/raid-schedule.service';
+import {
+    dojoDungeonDef,
+    getDojoBout,
+    getDojoRuleset,
+    type DojoBout,
+} from '../../../shared/config/dojo.config';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -65,6 +71,8 @@ export class DungeonRunService {
     private readonly _pitFloor = signal(0);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
+    /** Dojo state (dojo-config): the bout id being fought, or null. */
+    private readonly _dojoBoutId = signal<string | null>(null);
     private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
@@ -72,13 +80,39 @@ export class DungeonRunService {
     readonly isActive = computed(() => this._dungeon() !== null);
     readonly isPit = computed(() => this._pitFloor() > 0);
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
+    readonly isDojo = computed(() => this._dojoBoutId() !== null);
 
     startRun(def: DungeonDef, runSeed?: number): void {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
+        this._dojoBoutId.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+    }
+
+    /**
+     * Enter a Marowak Dojo bout (dojo-config) — the third run mode, and the
+     * strictest. One symmetric arena, an authored opponent team, and every
+     * write path gated off in the scene: no XP, no recruits, no belly, no
+     * bag, no quicksave. Returns false for an unknown bout id.
+     */
+    startDojoBout(mazeId: string, runSeed?: number): boolean {
+        const bout = getDojoBout(mazeId);
+        if (!bout) return false;
+        this._dungeon.set(dojoDungeonDef(bout));
+        this._onBossFloor.set(false);
+        this._pitFloor.set(0);
+        this._raidWeekKey.set(null);
+        this._dojoBoutId.set(bout.id);
+        this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
+        return true;
+    }
+
+    /** The bout being fought (null outside the dojo). */
+    dojoBout(): DojoBout | null {
+        const id = this._dojoBoutId();
+        return id ? (getDojoBout(id) ?? null) : null;
     }
 
     /**
@@ -97,6 +131,7 @@ export class DungeonRunService {
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
+        this._dojoBoutId.set(null);
         this._raidWeekKey.set(week.weekKey);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
         return true;
@@ -113,6 +148,7 @@ export class DungeonRunService {
         this._onBossFloor.set(false);
         this._pitFloor.set(1);
         this._raidWeekKey.set(null);
+        this._dojoBoutId.set(null);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
     }
 
@@ -147,6 +183,7 @@ export class DungeonRunService {
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
+        this._dojoBoutId.set(null);
         this._resume = null;
     }
 
@@ -213,6 +250,11 @@ export class DungeonRunService {
     /** Dungeon level (DL) for the active run; the pit's scales with depth. */
     dl(): number {
         if (this.isPit()) return pitDungeonLevel(this._pitFloor());
+        // The dojo's "depth" is its ruleset level cap: it drives the AI's
+        // base-power cap and nothing else, because a bout has no floors to
+        // scale, no loot to weight and no penalty to compute.
+        const bout = this.dojoBout();
+        if (bout) return getDojoRuleset(bout.ruleset).levelCap;
         // Raids sit at a fixed endgame DL regardless of the week's skin, so
         // the mode stays a wall instead of tracking story progress.
         if (this.isRaid()) return RAID_DUNGEON_LEVEL;
@@ -239,6 +281,8 @@ export class DungeonRunService {
 
     /** Whether stepping on this floor's stairs leads to the boss arena. */
     stairsLeadToBoss(currentFloor: number): boolean {
+        // A dojo arena has no stairs at all — nothing to route.
+        if (this.isDojo()) return false;
         if (this.isPit()) return isPitBossFloor(currentFloor + 1);
         const def = this._dungeon();
         return !!def && currentFloor >= def.floors;
