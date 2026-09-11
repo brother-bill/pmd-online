@@ -69,9 +69,9 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
                  *
                  * Consumers set a fixed px width (440px is the common one) and
                  * the pane then multiplies it by the pane zoom
-                 * (--ui-dialog-zoom). On
-                 * a portrait phone that zoom is floored at 1.3 for
-                 * readability, so a 440px dialog renders at 572 CSS px — into
+                 * (--ui-magnification — see shared/config/ui-scale.config.ts).
+                 * On a portrait phone that is at the legibility floor, 1.3,
+                 * so a 440px dialog renders at 572 CSS px — into
                  * a 390px-wide screen. It overflowed off the right edge with
                  * nothing to scroll, which is why portrait was unusable while
                  * landscape (844px wide) looked fine.

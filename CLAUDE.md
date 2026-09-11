@@ -43,6 +43,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-menu-border`,
   `UI_SFX_VOLUME` (ui-sfx.config.ts), `LibGamepadButton` for pad indices.
+- UI magnification: one model, `shared/config/ui-scale.config.ts` — read it
+  before touching any scaling. `--ui-magnification` is the source of truth
+  and there is exactly one legibility floor (`MIN_UI_MAGNIFICATION`). Two
+  mount points reach it two ways, and which one a component is in decides
+  how it authors lengths:
+  - *design space* — inside `.overlay-wrapper`: author raw 1920×1080 px,
+    multiply **font sizes only** by `--ui-font-scale`. Never reference
+    `--ui-scale` (the wrapper transform already applied it — you'd square
+    it) and never use `vh`/`vw` (measure `--ui-box-w/h` instead).
+  - *screen space* — CDK panes and the overlay's siblings in
+    `phaser-game.component.html`: author real px, `--ui-font-scale` is 1,
+    and viewport units inside a pane multiply by `--ui-dialog-zoom-inv`.
+  `ui-scale.config.spec.ts` locks HUD/dialog parity; don't add a second
+  scale, multiplier or floor without it going red.
 
 ## Content rules
 

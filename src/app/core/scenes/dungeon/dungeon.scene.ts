@@ -3156,7 +3156,7 @@ export class DungeonScene extends BaseScene {
                 // default, user-resizable with the size persisted)
             },
             // Screen-space dialog: sized in real px, opts out of the
-            // canvas-follow zoom (--ui-dialog-zoom) which would push it off
+            // canvas-follow zoom (--ui-magnification) which would push it off
             { scaled: false },
         );
     }
