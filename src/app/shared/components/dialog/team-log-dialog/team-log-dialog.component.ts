@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
 import type { TownFeatureState } from '../../../../core/services/town/feature-gate.service';
+import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
 
 /**
  * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
@@ -13,8 +14,10 @@ import type { TownFeatureState } from '../../../../core/services/town/feature-ga
  * back. This is how players learn what there is to unlock; the ledger
  * itself is recovered in the `square.charter` hub scene.
  *
- * The TOWN page is reserved for doc 20 §7's "What the town thinks"
- * (standings in prose) — one authored placeholder line until that ticket.
+ * The TOWN page is what the town SAID: the session log of ambient chatter
+ * (doc 20 §5), which is also the accessible copy of a layer that otherwise
+ * exists only as timed bubbles on a canvas. Doc 20 §7's standings-in-prose
+ * join this page when something finally writes a standing.
  *
  * Rows are plain focusable buttons: DialogService's roving focus walk
  * gives keyboard and d-pad navigation for free; state is carried as text
@@ -79,11 +82,24 @@ import type { TownFeatureState } from '../../../../core/services/town/feature-ga
                     </li>
                     }
                 </ul>
-                } @else {
+                } @else { @if (overheard().length === 0) {
                 <p class="town-placeholder">
                     {{ t('story.square.log.town.placeholder') }}
                 </p>
-                }
+                } @else {
+                <p class="town-hint">{{ t('story.square.log.town.hint') }}</p>
+                <ul
+                    class="overheard"
+                    role="log"
+                    [attr.aria-label]="t('story.square.log.town.heading')">
+                    @for (line of overheard(); track $index) {
+                    <li>
+                        <span class="overheard-speaker">{{ line.speakerName }}</span>
+                        <span class="overheard-text">{{ line.text }}</span>
+                    </li>
+                    }
+                </ul>
+                } }
             </div>
             <button
                 type="button"
@@ -192,6 +208,42 @@ import type { TownFeatureState } from '../../../../core/services/town/feature-ga
                 opacity: 0.8;
             }
 
+            .town-hint {
+                margin: 0 0 6px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+                opacity: 0.75;
+            }
+
+            .overheard {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .overheard li {
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+            }
+
+            .overheard-speaker {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                /* Screen space: an explicit line box, never the normal keyword */
+                line-height: 1.4;
+                color: #80d8ff;
+            }
+
+            .overheard-text {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.45;
+                opacity: 0.9;
+            }
+
             .close {
                 margin-top: 10px;
                 align-self: flex-end;
@@ -205,6 +257,15 @@ export class TeamLogDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly gates = inject(FeatureGateService);
+    private readonly chatter = inject(HubChatterService);
+
+    /**
+     * Everything the square said in earshot this session (doc 20 §5).
+     * Ambient lines float in bubbles on a timer, over a canvas no screen
+     * reader can reach — this page is the channel that makes that
+     * acceptable: the same words, in text, readable at any pace.
+     */
+    protected readonly overheard = this.chatter.overheard;
 
     protected readonly tabs = [
         { key: 'charter' as const, labelKey: 'story.square.log.tab.charter' },

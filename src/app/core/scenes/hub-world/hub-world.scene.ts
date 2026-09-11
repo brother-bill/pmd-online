@@ -104,6 +104,10 @@ import {
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { HubChatterService } from '../../services/story/hub-chatter.service';
+import type { ChatterPlay } from '../../services/story/hub-chatter.service';
+import { HUB_CAST } from '../../../shared/config/hub-chatter';
+import type { HubCastId } from '../../../shared/config/hub-chatter';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
@@ -197,6 +201,16 @@ interface HubStation {
 const STATION_RADIUS = 56;
 
 /**
+ * How long one ambient line holds the square's single chatter bubble: long
+ * enough to read, capped so a four-line argument doesn't outlast the walk
+ * past it. Same per-character rate as chat, so the two read at one speed.
+ */
+function chatterLineDelay(text: string): number {
+    return Math.min(
+        BALANCE.hubChatterLineMaxMs,
+        BALANCE.hubChatterLineGapMs + text.length * BALANCE.chatBubblePerCharMs,
+    );
+}
  * Where the day's visitor stands (doc 20 §8) — the north rim of the
  * crossroads medallion, which is the one spot in the square everybody walks
  * past on the way to everywhere else.
@@ -236,6 +250,7 @@ export class HubWorldScene extends BaseScene {
     private readonly trans = inject(TranslationService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
+    private readonly chatter = inject(HubChatterService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -349,6 +364,19 @@ export class HubWorldScene extends BaseScene {
     private lastHubPresenceSync = 0;
     /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /**
+     * Ambient town chatter (doc 20 §5) — a SECOND bubble layer, over the
+     * station NPCs. Separate from `chatBubbles` because the two have
+     * different anchors and different lifetimes, and because a teammate's
+     * message must never be evicted by Kecleon having an opinion.
+     */
+    private chatterBubbles?: ChatBubbleManager;
+    /** Wall-clock ms before which the town stays quiet (cooldown + entry grace). */
+    private chatterQuietUntil = 0;
+    /** An exchange is mid-flight — nothing else may start. */
+    private chatterSpeaking = false;
+    /** The one pending next-line timer (exchanges never overlap). */
+    private chatterTimer?: Phaser.Time.TimerEvent;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -647,13 +675,45 @@ export class HubWorldScene extends BaseScene {
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
+        // Ambient chatter (doc 20 §5): the town talking without being asked.
+        // Same bubble craft as chat, anchored ABOVE the station sign so the
+        // label stays readable, and glued on postupdate for the same reason
+        // the interact prompt is — update() lags a physics step and the text
+        // visibly shakes. (The NPCs are static today; a wandering cast is
+        // coming, and an anchor that only works for furniture is a trap.)
+        this.chatterBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 62,
+                maxWidthPx: 130,
+                reducedMotion,
+            }),
+        );
+        this.events.on('postupdate', () =>
+            this.chatterBubbles?.updatePositions(key => this.chatterAnchor(key)),
+        );
+        this.events.on('update', () => this.updateAmbientChatter());
+        // One cooldown of quiet on arrival: the square fades in, story beats
+        // get first refusal, and nobody bickers over a cutscene.
+        this.chatterQuietUntil = Date.now() + BALANCE.hubChatterCooldownMs;
+        void this.chatter.refresh();
+
         // Team management / Luminous Spring can change WHO the leader is or
         // what species they are — when any UI closes, re-check and swap the
         // walking sprite in place (evolution + leader-change sprite bug).
         let uiWasCaptured = false;
         this.events.on('update', () => {
             const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
-            if (uiWasCaptured && !captured) void this.refreshLeaderSprite();
+            if (uiWasCaptured && !captured) {
+                void this.refreshLeaderSprite();
+                // A station visit can change rank, party or a story beat —
+                // all of them gate chatter, so re-snapshot on the way out.
+                void this.chatter.refresh();
+            }
             uiWasCaptured = captured;
         });
 
@@ -2182,6 +2242,120 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
+    // ─── Ambient chatter (doc 20 §5) ───
+
+    /** Every cast id the hub knows how to stage a line for. */
+    private static readonly CHATTER_CAST_IDS: ReadonlySet<string> = new Set(
+        HUB_CAST.map(member => member.id),
+    );
+
+    /**
+     * Where an ambient bubble hangs: above the NPC AND above its station
+     * sign (labels sit at y-30 with a 12px box), so a line never covers the
+     * name of the shop it is about.
+     */
+    private chatterAnchor(castId: string): { x: number; y: number } | null {
+        const npc = this.stationNpcSprites.get(castId);
+        if (!npc || !npc.sprite.visible) return null;
+        return { x: npc.sprite.x, y: npc.sprite.y - 46 };
+    }
+
+    /** Cast members whose sprite is standing within earshot of the player. */
+    private castInEarshot(): Set<HubCastId> {
+        const sprite = this.player?.sprite;
+        const present = new Set<HubCastId>();
+        if (!sprite) return present;
+        for (const [key, npc] of this.stationNpcSprites) {
+            if (!HubWorldScene.CHATTER_CAST_IDS.has(key) || !npc.sprite.visible) continue;
+            const distance = Phaser.Math.Distance.Between(
+                sprite.x,
+                sprite.y,
+                npc.sprite.x,
+                npc.sprite.y,
+            );
+            if (distance <= BALANCE.hubChatterRadiusPx) present.add(key as HubCastId);
+        }
+        return present;
+    }
+
+    /**
+     * The ambient poll. Chatter is SCENERY: it yields to every other surface,
+     * never opens a dialog, never touches input, and stays quiet rather than
+     * repeating itself (the service returns null when everything eligible was
+     * said too recently).
+     */
+    private updateAmbientChatter(): void {
+        if (!this.chatterBubbles || this.chatterSpeaking) return;
+        const now = Date.now();
+        if (now < this.chatterQuietUntil) return;
+
+        // Somebody else owns the square — reset the clock and try later.
+        if (
+            this.cutsceneActive ||
+            this.dialogBusy ||
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.chat.panelOpen() ||
+            this.fishing.active()
+        ) {
+            this.chatterQuietUntil = now + BALANCE.hubChatterCooldownMs;
+            return;
+        }
+        if (!this.chatter.ready()) return;
+
+        const present = this.castInEarshot();
+        // Nothing in earshot is not a cooldown — walk up to a counter and the
+        // shopkeeper should have something to say without a 14s penalty.
+        if (present.size === 0) return;
+
+        this.chatterQuietUntil = now + BALANCE.hubChatterCooldownMs;
+        const play = this.chatter.pick(present, now);
+        if (play) this.playChatter(play);
+    }
+
+    /**
+     * Stage one entry: bubbles in turn over their speakers, each replacing
+     * the last so only one ambient line is ever on screen. Input is never
+     * captured and nothing is awaited — the player can walk off mid-argument
+     * and the argument finishes behind them, which is what a town does.
+     */
+    private playChatter(play: ChatterPlay): void {
+        this.chatterSpeaking = true;
+        const showLine = (index: number): void => {
+            const line = play.lines[index];
+            // A cutscene or a dialog opening mid-exchange takes the square:
+            // drop the rest, and the log keeps only what was actually shown.
+            if (
+                !line ||
+                !this.chatterBubbles ||
+                !this.scene.isActive() ||
+                this.cutsceneActive ||
+                this.dialogBusy
+            ) {
+                this.chatterSpeaking = false;
+                return;
+            }
+            if (!this.chatterAnchor(line.speaker)) {
+                this.chatterSpeaking = false;
+                return;
+            }
+            this.chatterBubbles.destroyAll();
+            this.chatterBubbles.show(line.speaker, line.text);
+            this.chatterBubbles.updatePositions(key => this.chatterAnchor(key));
+            this.chatter.noteHeard(line);
+
+            if (index + 1 >= play.lines.length) {
+                this.chatterSpeaking = false;
+                this.chatterQuietUntil = Date.now() + BALANCE.hubChatterCooldownMs;
+                return;
+            }
+            this.chatterTimer = this.time.delayedCall(chatterLineDelay(line.text), () =>
+                showLine(index + 1),
+            );
+        };
+        showLine(0);
+    }
+
     private interactWithNearestStation(): void {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
@@ -2732,6 +2906,13 @@ export class HubWorldScene extends BaseScene {
         // Bubbles must never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
         this.chatBubbles = undefined;
+        // …and neither may a half-finished argument: the pending line timer
+        // holds a closure over sprites this teardown is about to destroy.
+        this.chatterTimer?.remove(false);
+        this.chatterTimer = undefined;
+        this.chatterSpeaking = false;
+        this.chatterBubbles?.destroyAll();
+        this.chatterBubbles = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;

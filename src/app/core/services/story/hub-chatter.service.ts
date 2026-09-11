@@ -1,0 +1,229 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { hubVisitorForDayKey, utcDayKey } from '@singularity/pmd-contracts';
+import { SaveService } from '../save/save.service';
+import { StoryStateService } from './story-state.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import {
+    HUB_CHATTER,
+    chatterLineKeys,
+    chatterSpeakerAt,
+    eligibleChatter,
+    hubCast,
+    pickChatter,
+    suppressedChatterIds,
+} from '../../../shared/config/hub-chatter';
+import type {
+    ChatterDef,
+    ChatterHistoryEntry,
+    ChatterState,
+    HubCastId,
+} from '../../../shared/config/hub-chatter';
+
+/** One resolved line of an exchange, ready to float over its speaker. */
+export interface ChatterLine {
+    speaker: HubCastId;
+    text: string;
+}
+
+/** A selected entry with its prose resolved — what the hub scene stages. */
+export interface ChatterPlay {
+    id: string;
+    lines: readonly ChatterLine[];
+}
+
+/** A line the player was actually shown, for the Team Log's readable copy. */
+export interface OverheardLine {
+    speaker: HubCastId;
+    speakerName: string;
+    text: string;
+}
+
+/** How much history the suppression rules can ever look at. */
+const HISTORY_CAP = 32;
+
+/**
+ * The ambient layer's brain (doc 20 §5): what the town is allowed to say
+ * right now, which of it was said recently, and what the player has already
+ * overheard this session.
+ *
+ * Everything here is LOCAL — the RxDB profile and roster, the pure tables in
+ * `hub-chatter.ts`, and the device clock for the day key. There is no server
+ * read in the ambient layer at all, so there is no offline fallback to author:
+ * an offline player hears the same town, argued about in the same order, and
+ * a failed read makes the square quiet rather than broken (`refresh()` can
+ * only ever leave `state` null, and a null state says nothing).
+ *
+ * The scene owns presentation and timers; this service owns eligibility,
+ * selection and the log. Both halves are pure enough to test without Phaser.
+ */
+@Injectable({ providedIn: 'root' })
+export class HubChatterService {
+    private readonly save = inject(SaveService);
+    private readonly storyState = inject(StoryStateService);
+    private readonly trans = inject(TranslationService);
+
+    /** Snapshot minus presence, rebuilt per hub entry; null = say nothing. */
+    private snapshot: Omit<ChatterState, 'present'> | null = null;
+    /** UTC day key of the snapshot — half of the deterministic seed. */
+    private dayKey = '';
+    /** Interpolation params injected into every line ({{player}} and friends). */
+    private params: Record<string, string> = {};
+    /** What the town has said, newest last. */
+    private history: ChatterHistoryEntry[] = [];
+    /** Times each speaker pair has spoken this session — the seed's `round`. */
+    private readonly rounds = new Map<string, number>();
+
+    private readonly _overheard = signal<readonly OverheardLine[]>([]);
+    /**
+     * Session log of everything the player was shown, oldest first. Bubbles
+     * are on a timer and live on a canvas no screen reader can reach, so this
+     * is the channel that makes the layer WCAG-safe: the Team Log's town page
+     * renders it, and nothing ambient is ever only readable in a bubble.
+     */
+    readonly overheard = this._overheard.asReadonly();
+
+    /**
+     * Rebuild the condition snapshot from the local save. Call on hub entry
+     * and whenever something that gates a line may have changed (a station
+     * dialog closing, a story beat landing). Never throws: a read that fails
+     * leaves the town silent, which is a thing towns do.
+     */
+    async refresh(now: Date = new Date()): Promise<boolean> {
+        try {
+            const [profile, party, cast] = await Promise.all([
+                this.save.getProfile(),
+                this.save.getParty(),
+                this.storyState.cast(),
+            ]);
+            const record = profile.story ?? { beats: {}, choices: {}, witnessed: {} };
+            // `standing` is doc 20 §7 class 2 — declared by the content model,
+            // written by nobody yet. The record schema is passthrough, so a
+            // future writer needs no migration and this reader no change.
+            const standing = (record as { standing?: Record<string, number> }).standing ?? {};
+
+            this.dayKey = utcDayKey(now);
+            this.params = {
+                team: profile.teamName ?? '',
+                player: cast?.hero.name ?? '',
+                partner: cast?.partner.name ?? '',
+            };
+            this.snapshot = {
+                rankTier: rankForRp(profile.rankPoints ?? 0).tier,
+                beats: stripPrefix(record.beats),
+                choices: stripChoicePrefix(record.choices),
+                standing,
+                weekday: now.getUTCDay(),
+                // Deterministic from the shared table — the same answer
+                // api-time would give, computed here, with no request.
+                visitor: hubVisitorForDayKey(this.dayKey)?.species ?? null,
+                partySize: party.length,
+                partySpecies: new Set(party.map(entry => entry.species)),
+                hasCast: cast !== null,
+            };
+            return true;
+        } catch (error) {
+            console.error('[HubChatter] snapshot failed — the square stays quiet', error);
+            this.snapshot = null;
+            return false;
+        }
+    }
+
+    /** True once a snapshot exists (i.e. the town has anything to say). */
+    ready(): boolean {
+        return this.snapshot !== null;
+    }
+
+    /**
+     * Choose the next thing the square says, given who is standing in it.
+     * Returns null when nothing is eligible or everything eligible was said
+     * too recently — silence is always an acceptable answer here.
+     */
+    pick(present: Iterable<HubCastId>, now: number = Date.now()): ChatterPlay | null {
+        if (!this.snapshot) return null;
+        const state: ChatterState = { ...this.snapshot, present: new Set(present) };
+        const pool = eligibleChatter(state, HUB_CHATTER);
+        if (pool.length === 0) return null;
+
+        const suppressed = suppressedChatterIds(
+            this.history,
+            now,
+            BALANCE.hubChatterRepeatWindowMs,
+            BALANCE.hubChatterRecentMemory,
+        );
+        // Seeding on the whole eligible pool (not one pair) keeps the draw
+        // stable for a player standing in the middle of the square, where
+        // several pairs are in range at once.
+        const round = this.rounds.get(this.dayKey) ?? 0;
+        const def = pickChatter(pool, { seed: `${this.dayKey}:${round}`, suppressed });
+        if (!def) return null;
+
+        this.rounds.set(this.dayKey, round + 1);
+        this.history.push({ id: def.id, at: now });
+        if (this.history.length > HISTORY_CAP) this.history = this.history.slice(-HISTORY_CAP);
+        return { id: def.id, lines: this.resolve(def) };
+    }
+
+    /**
+     * Record that a line was actually shown. The scene calls this as each
+     * bubble appears, so the readable log never claims a line the player
+     * never got (an exchange cut short by a cutscene stops here too).
+     */
+    noteHeard(line: ChatterLine): void {
+        const entry: OverheardLine = {
+            speaker: line.speaker,
+            speakerName: this.castName(line.speaker),
+            text: line.text,
+        };
+        const next = [...this._overheard(), entry];
+        this._overheard.set(
+            next.length > BALANCE.hubChatterLogCap
+                ? next.slice(-BALANCE.hubChatterLogCap)
+                : next,
+        );
+    }
+
+    /** Display name for a cast member — `story.cast.<id>.name`, species fallback. */
+    castName(id: HubCastId): string {
+        const member = hubCast(id);
+        if (!member) return id;
+        const key = `${member.keyBase}.name`;
+        const value = this.trans.instant(key);
+        return typeof value === 'string' && value !== key
+            ? value
+            : this.storyState.speciesName(member.species);
+    }
+
+    private resolve(def: ChatterDef): ChatterLine[] {
+        return chatterLineKeys(def).map((key, index) => ({
+            speaker: chatterSpeakerAt(def, index),
+            text: this.text(key),
+        }));
+    }
+
+    /** A missing key renders AS the key — authors see the gap (doc 14 §3). */
+    private text(key: string): string {
+        const value = this.trans.instant(key, this.params);
+        return typeof value === 'string' ? value : key;
+    }
+}
+
+/** `spine.act1.lugia` → `act1.lugia`, dropping anything else in the record. */
+function stripPrefix(beats: Readonly<Record<string, boolean>>): Set<string> {
+    const out = new Set<string>();
+    for (const [key, value] of Object.entries(beats)) {
+        if (value && key.startsWith('spine.')) out.add(key.slice('spine.'.length));
+    }
+    return out;
+}
+
+function stripChoicePrefix(
+    choices: Readonly<Record<string, string>>,
+): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(choices)) {
+        out[key.startsWith('spine.') ? key.slice('spine.'.length) : key] = value;
+    }
+    return out;
+}
