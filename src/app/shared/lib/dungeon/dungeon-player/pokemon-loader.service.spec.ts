@@ -130,3 +130,64 @@ describe('PokemonLoaderService animation-set cache keys', () => {
         expect(b).toBe(a);
     });
 });
+
+/**
+ * Scene-boundary eviction. Narrowing only pays off if the narrowed
+ * managers are also let go — a species can hold several cache entries at
+ * once (a shiny, a mega, one per animation set), and they all have to go
+ * together or the sweep leaves a sprite half-evicted.
+ */
+describe('PokemonLoaderService eviction', () => {
+    let service: PokemonLoaderService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(PokemonLoaderService);
+    });
+
+    /** Every entry a species holds, narrow + shiny + wide. */
+    async function loadThreeWays(scene: Phaser.Scene, id: string): Promise<unknown[]> {
+        return [
+            await service.loadPokemon(scene, id, 'Kecleon', { animations: ['Idle', 'Walk'] }),
+            await service.loadPokemon(scene, id, 'Kecleon', { shiny: true }),
+            await service.loadPokemon(scene, id, 'Kecleon'),
+        ];
+    }
+
+    it('drops every variant and every animation set of an evicted species', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
+        const managers = await loadThreeWays(scene, '0352');
+        const destroys = managers.map(m => vi.spyOn(m as { destroy(): void }, 'destroy'));
+
+        service.unloadAllExcept(['0025']);
+
+        for (const destroy of destroys) expect(destroy).toHaveBeenCalled();
+    });
+
+    it('keeps the party across the boundary, unpadded ids included', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const kept = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: ['Idle', 'Walk'],
+        });
+        const destroy = vi.spyOn(kept as unknown as { destroy(): void }, 'destroy');
+
+        // '352' is what a caller holding a raw dex number passes.
+        service.unloadAllExcept(['352']);
+
+        expect(destroy).not.toHaveBeenCalled();
+        const again = await service.loadPokemon(scene, '0352', 'Kecleon', {
+            animations: ['Idle', 'Walk'],
+        });
+        expect(again).toBe(kept);
+    });
+
+    it('unloadPokemon takes the whole species, not just the default entry', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
+        const managers = await loadThreeWays(scene, '0352');
+        const destroys = managers.map(m => vi.spyOn(m as { destroy(): void }, 'destroy'));
+
+        service.unloadPokemon('0352');
+
+        for (const destroy of destroys) expect(destroy).toHaveBeenCalled();
+    });
+});

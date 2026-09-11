@@ -5,6 +5,16 @@ import { BehaviorSubject } from 'rxjs';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { AssetService } from '../../../../core/services/asset.service';
 
+/**
+ * The padded dex id a cache key belongs to. Keys are
+ * `<id>[:shiny|:mega:<forme>][:anims:<names>]`, so the species is always
+ * the part before the first colon.
+ */
+function baseSpeciesOf(cacheKey: string): string {
+    const colon = cacheKey.indexOf(':');
+    return colon === -1 ? cacheKey : cacheKey.slice(0, colon);
+}
+
 interface LoadedPokemon {
     id: string;
     name: string;
@@ -161,34 +171,44 @@ export class PokemonLoaderService {
     }
 
     /**
-     * Clear a Pokemon from memory (for memory management)
+     * Drop every cached manager for a species — all of them, not just the
+     * default-variant one. A species can hold several entries at once (a
+     * shiny, a mega, one per animation set), and they all key off the same
+     * base id, so unloading "Pikachu" has to mean all the Pikachus.
      */
     unloadPokemon(pokemonId: string): void {
         const paddedId = pokemonId.padStart(4, '0');
-        const pokemon = this.loadedPokemon.get(paddedId);
-
-        if (pokemon?.manager) {
-            pokemon.manager.destroy();
+        for (const [key, pokemon] of this.loadedPokemon.entries()) {
+            if (baseSpeciesOf(key) !== paddedId) continue;
+            pokemon.manager?.destroy();
+            this.loadedPokemon.delete(key);
         }
-
-        this.loadedPokemon.delete(paddedId);
         this.loadingState$.next(new Map(this.loadedPokemon));
     }
 
     /**
-     * Clear all except specified Pokemon (for memory management)
+     * Evict every cached manager whose species is not in `keepIds` — the
+     * scene-boundary sweep (hub ↔ dungeon).
+     *
+     * Managers are cached per species AND per variant AND per animation
+     * set, so without this a session that walks hub → dungeon → hub keeps
+     * the hub's twelve counter NPCs alive behind the dungeon's cast and
+     * accumulates a new narrowed manager for every set it ever asks for.
+     * `PokemonSpriteManager.destroy()` is what makes the eviction real:
+     * it hands the atlases and animations back to Phaser.
+     *
+     * Pass the species the NEXT scene will certainly want (the party) —
+     * everything else is cheaper to re-request than to hold.
      */
     unloadAllExcept(keepIds: string[]): void {
         const keepSet = new Set(keepIds.map(id => id.padStart(4, '0')));
 
-        for (const [id, pokemon] of this.loadedPokemon.entries()) {
-            // ':shiny' cache entries survive with their base species
-            if (!keepSet.has(id.split(':')[0])) {
-                if (pokemon.manager) {
-                    pokemon.manager.destroy();
-                }
-                this.loadedPokemon.delete(id);
-            }
+        for (const [key, pokemon] of this.loadedPokemon.entries()) {
+            // ':shiny', ':mega:…' and ':anims:…' entries survive with their
+            // base species, and are evicted with it.
+            if (keepSet.has(baseSpeciesOf(key))) continue;
+            pokemon.manager?.destroy();
+            this.loadedPokemon.delete(key);
         }
 
         this.loadingState$.next(new Map(this.loadedPokemon));

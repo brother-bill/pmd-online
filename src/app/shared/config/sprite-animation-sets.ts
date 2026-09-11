@@ -2,8 +2,9 @@
  * Named animation sets for scoping PokemonSpriteManager loads.
  *
  * A full variant load queues every animation in the manifest (~35 for a
- * mainline species, ~176 requests / ~271 KB for Pikachu) even though most
- * roles play a handful. Passing one of these sets to
+ * mainline species — 177 requests and 318 KB on the wire for Pikachu, of
+ * which the two a counter NPC plays are 12 requests and 23 KB) even though
+ * most roles play a handful. Passing one of these sets to
  * `PokemonLoaderService.loadPokemon` / `PokemonSpriteManager.loadVariant`
  * narrows the load to the named animations plus `AnimData.xml` (always
  * loaded — `parseAnimationData` needs the full XML to resolve `CopyOf`
@@ -26,33 +27,35 @@
  * - hub-world.scene.ts station NPCs (createStations): setIdle('down')
  *   only → 'Idle' plus its 'Walk' fallback.
  * - hub-world.scene.ts ghosts + cutscene-stage.ts: script data / peer
- *   emotes can play arbitrary animations, so these load FULL unless the
- *   scene DECLARES what it needs (`CutsceneStage.ensureLoaded`). The
- *   safety net under both: `PMDAnimationDriver` falls back to a loaded
- *   animation and calls `PokemonSpriteManager.loadAnimations()` for the
- *   real one, so a wrong set degrades and repairs itself rather than
- *   rendering nothing.
+ *   emotes can play arbitrary animations. Ghosts take the WIDE set for
+ *   their role (a peer's moveset is not ours to read); cutscenes DECLARE
+ *   what they need (`CutsceneStage.ensureLoaded`). The safety net under
+ *   both: `PMDAnimationDriver` falls back to a loaded animation and calls
+ *   `PokemonSpriteManager.loadAnimations()` for the real one, so a wrong
+ *   set degrades and repairs itself rather than rendering nothing.
  * - combat-vfx.ts / particle pipeline: particles only, no sprite
  *   animation names.
  *
  * Re-run the grep above before trusting these after an animation-code
- * change.
+ * change, and re-run the NUMBERS with
+ * `pnpm run measure:sprite-load` (offline, against the live CDN) or
+ * `__pmdTestApi.spriteLoadStats()` (in a real scene entry, behind ?debug).
  */
 
 /** A list of manifest animation names to load, or undefined for all of them. */
 export type SpriteAnimationSet = readonly string[] | undefined;
 
 /** Hub station NPCs: they stand at a counter and idle (setIdle only). */
-export const HUB_NPC_ANIMATIONS: SpriteAnimationSet = ['Idle', 'Walk'];
+export const HUB_NPC_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 
 /**
- * Hub-local player: walk/idle plus move-flourish emotes
- * (resolveAttackAnim → Attack/Shoot/Charge fallbacks).
- * NOT wired yet — the hub player still loads FULL. The on-demand safety
- * net now exists, so wiring this is a decision about load cost, not a
- * risk of a sprite rendering nothing.
+ * Hub-local player and peer ghosts: walk/idle plus the move-flourish
+ * emotes (doc 08), which land on resolveAttackAnim's Attack/Shoot/Charge
+ * fallbacks. A flourish whose move NAMES an animation (see
+ * `animationsForMoves`) is added on top when the roster is known, and
+ * repaired on demand when it isn't.
  */
-export const HUB_PLAYER_ANIMATIONS: SpriteAnimationSet = [
+export const HUB_PLAYER_ANIMATIONS: readonly string[] = [
     'Idle',
     'Walk',
     'Attack',
@@ -61,10 +64,16 @@ export const HUB_PLAYER_ANIMATIONS: SpriteAnimationSet = [
 ];
 
 /**
- * Dungeon combatants: everything the turn system plays by name.
- * NOT wired yet — see HUB_PLAYER_ANIMATIONS.
+ * Dungeon combatants: everything the turn system plays by NAME regardless
+ * of moveset — traversal (Walk/Idle), the attack flourishes every
+ * resolveAttackAnim path can fall back to (Attack/Shoot/Charge), and the
+ * two reactions any entity can be made to play by someone else's turn
+ * (Hurt on damage, Double on a stat drop).
+ *
+ * This is the floor, not the whole set: a combatant also loads whatever
+ * its own move pool can name — `animationsForMoves`.
  */
-export const DUNGEON_ACTOR_ANIMATIONS: SpriteAnimationSet = [
+export const DUNGEON_ACTOR_ANIMATIONS: readonly string[] = [
     'Idle',
     'Walk',
     'Attack',
@@ -75,13 +84,65 @@ export const DUNGEON_ACTOR_ANIMATIONS: SpriteAnimationSet = [
 ];
 
 /**
+ * The animation name a move can resolve to by NAME — step 1 of
+ * `PMDAnimationDriver.resolveAttackAnim`, spelled the same way so the two
+ * cannot drift: capitalise the first letter, lowercase the rest.
+ *
+ * Most move names come out as something no manifest has ("Quick Attack" →
+ * "Quick attack") and are simply filtered away by `loadVariant`, which
+ * only queues names the variant actually lists. The ones that land are the
+ * single-word moves PMD also has art for — Bite, Withdraw, Scratch,
+ * Charge, Stomp — and those are exactly the animations a narrowed
+ * combatant would otherwise miss on its first attack.
+ */
+export function moveAnimationName(moveName: string): string {
+    return moveName.charAt(0).toUpperCase() + moveName.slice(1).toLowerCase();
+}
+
+/**
+ * What a combatant with this move pool can play: the shared
+ * traversal/reaction floor plus one candidate animation per move.
+ *
+ * Pass the moves an actor will actually carry into battle — the resolved
+ * moveset, not the species' whole learnset. Sorted and deduped because the
+ * result is part of `PokemonLoaderService.loadPokemon`'s cache key: two
+ * spawns of one species with the same pool must land on the same manager
+ * instead of two.
+ *
+ * When the pool is NOT knowable at load time (a peer's ghost, a script
+ * that can emote anything) pass no moves and take the base set — it is the
+ * wider, safer answer, and `PMDAnimationDriver` repairs the rest on
+ * demand.
+ */
+export function animationsForMoves(
+    moves: readonly string[] | undefined,
+    base: readonly string[] = DUNGEON_ACTOR_ANIMATIONS,
+): readonly string[] {
+    const names = new Set(base);
+    for (const move of moves ?? []) {
+        if (move) names.add(moveAnimationName(move));
+    }
+    return [...names].sort();
+}
+
+/**
  * Cutscene actors that only stand and walk between waypoints — the common
  * case for staged casts (`CutsceneStage` declarations). A scene that also
  * plays flourishes declares them on top of this. Typed narrower than
  * `SpriteAnimationSet` (no `undefined`) because a cutscene declaration is
  * always a concrete list.
+ *
+ * Every hub cutscene currently declares exactly this: checked script by
+ * script, all of them only `walkTo`/`face`/`faceToward`, and the flash,
+ * the '!' and the spit are director effects, not sprite animations.
  */
 export const CUTSCENE_WALK_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 
-/** Everything in the manifest — undeclared cutscene casts, peer ghosts, and every caller that doesn't opt in. */
+/**
+ * Everything in the manifest.
+ *
+ * One caller left, on purpose: the Pokémon selector dialog, which IS the
+ * animation browser — it lists `getAnimationNames()` and previews them, so
+ * a narrowed load would be a list with holes in it.
+ */
 export const FULL_ANIMATIONS: SpriteAnimationSet = undefined;

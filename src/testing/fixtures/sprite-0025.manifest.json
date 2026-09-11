@@ -1,0 +1,616 @@
+{
+    "id": "0025",
+    "name": "Pikachu",
+    "default_variant": "0000",
+    "variants": {
+        "0000": {
+            "metadata": {
+                "id": "0000",
+                "name": "0000",
+                "is_shiny": false,
+                "is_female": false,
+                "is_mega": false,
+                "is_gigantamax": false,
+                "is_altcolor": false,
+                "path": "0000"
+            },
+            "animations": {
+                "Walk": {
+                    "files": {
+                        "Anim": {
+                            "image": "Walk-Anim.png",
+                            "json": "Walk-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Walk-Offsets.png",
+                            "json": "Walk-Offsets.json"
+                        },
+                        "offset_data": "Walk-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Walk-Shadow.png",
+                            "json": "Walk-Shadow.json"
+                        }
+                    }
+                },
+                "Attack": {
+                    "files": {
+                        "Anim": {
+                            "image": "Attack-Anim.png",
+                            "json": "Attack-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Attack-Offsets.png",
+                            "json": "Attack-Offsets.json"
+                        },
+                        "offset_data": "Attack-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Attack-Shadow.png",
+                            "json": "Attack-Shadow.json"
+                        }
+                    }
+                },
+                "QuickStrike": {
+                    "files": {
+                        "Anim": {
+                            "image": "QuickStrike-Anim.png",
+                            "json": "QuickStrike-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "QuickStrike-Offsets.png",
+                            "json": "QuickStrike-Offsets.json"
+                        },
+                        "offset_data": "QuickStrike-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "QuickStrike-Shadow.png",
+                            "json": "QuickStrike-Shadow.json"
+                        }
+                    }
+                },
+                "Shoot": {
+                    "files": {
+                        "Anim": {
+                            "image": "Shoot-Anim.png",
+                            "json": "Shoot-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Shoot-Offsets.png",
+                            "json": "Shoot-Offsets.json"
+                        },
+                        "offset_data": "Shoot-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Shoot-Shadow.png",
+                            "json": "Shoot-Shadow.json"
+                        }
+                    }
+                },
+                "Shock": {
+                    "files": {
+                        "Anim": {
+                            "image": "Shock-Anim.png",
+                            "json": "Shock-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Shock-Offsets.png",
+                            "json": "Shock-Offsets.json"
+                        },
+                        "offset_data": "Shock-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Shock-Shadow.png",
+                            "json": "Shock-Shadow.json"
+                        }
+                    }
+                },
+                "Sleep": {
+                    "files": {
+                        "Anim": {
+                            "image": "Sleep-Anim.png",
+                            "json": "Sleep-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Sleep-Offsets.png",
+                            "json": "Sleep-Offsets.json"
+                        },
+                        "offset_data": "Sleep-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Sleep-Shadow.png",
+                            "json": "Sleep-Shadow.json"
+                        }
+                    }
+                },
+                "Hurt": {
+                    "files": {
+                        "Anim": {
+                            "image": "Hurt-Anim.png",
+                            "json": "Hurt-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Hurt-Offsets.png",
+                            "json": "Hurt-Offsets.json"
+                        },
+                        "offset_data": "Hurt-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Hurt-Shadow.png",
+                            "json": "Hurt-Shadow.json"
+                        }
+                    }
+                },
+                "Idle": {
+                    "files": {
+                        "Anim": {
+                            "image": "Idle-Anim.png",
+                            "json": "Idle-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Idle-Offsets.png",
+                            "json": "Idle-Offsets.json"
+                        },
+                        "offset_data": "Idle-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Idle-Shadow.png",
+                            "json": "Idle-Shadow.json"
+                        }
+                    }
+                },
+                "Swing": {
+                    "files": {
+                        "Anim": {
+                            "image": "Swing-Anim.png",
+                            "json": "Swing-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Swing-Offsets.png",
+                            "json": "Swing-Offsets.json"
+                        },
+                        "offset_data": "Swing-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Swing-Shadow.png",
+                            "json": "Swing-Shadow.json"
+                        }
+                    }
+                },
+                "Double": {
+                    "files": {
+                        "Anim": {
+                            "image": "Double-Anim.png",
+                            "json": "Double-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Double-Offsets.png",
+                            "json": "Double-Offsets.json"
+                        },
+                        "offset_data": "Double-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Double-Shadow.png",
+                            "json": "Double-Shadow.json"
+                        }
+                    }
+                },
+                "Hop": {
+                    "files": {
+                        "Anim": {
+                            "image": "Hop-Anim.png",
+                            "json": "Hop-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Hop-Offsets.png",
+                            "json": "Hop-Offsets.json"
+                        },
+                        "offset_data": "Hop-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Hop-Shadow.png",
+                            "json": "Hop-Shadow.json"
+                        }
+                    }
+                },
+                "Charge": {
+                    "files": {
+                        "Anim": {
+                            "image": "Charge-Anim.png",
+                            "json": "Charge-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Charge-Offsets.png",
+                            "json": "Charge-Offsets.json"
+                        },
+                        "offset_data": "Charge-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Charge-Shadow.png",
+                            "json": "Charge-Shadow.json"
+                        }
+                    }
+                },
+                "Rotate": {
+                    "files": {
+                        "Anim": {
+                            "image": "Rotate-Anim.png",
+                            "json": "Rotate-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Rotate-Offsets.png",
+                            "json": "Rotate-Offsets.json"
+                        },
+                        "offset_data": "Rotate-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Rotate-Shadow.png",
+                            "json": "Rotate-Shadow.json"
+                        }
+                    }
+                },
+                "EventSleep": {
+                    "files": {
+                        "Anim": {
+                            "image": "EventSleep-Anim.png",
+                            "json": "EventSleep-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "EventSleep-Offsets.png",
+                            "json": "EventSleep-Offsets.json"
+                        },
+                        "offset_data": "EventSleep-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "EventSleep-Shadow.png",
+                            "json": "EventSleep-Shadow.json"
+                        }
+                    }
+                },
+                "Wake": {
+                    "files": {
+                        "Anim": {
+                            "image": "Wake-Anim.png",
+                            "json": "Wake-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Wake-Offsets.png",
+                            "json": "Wake-Offsets.json"
+                        },
+                        "offset_data": "Wake-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Wake-Shadow.png",
+                            "json": "Wake-Shadow.json"
+                        }
+                    }
+                },
+                "Eat": {
+                    "files": {
+                        "Anim": {
+                            "image": "Eat-Anim.png",
+                            "json": "Eat-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Eat-Offsets.png",
+                            "json": "Eat-Offsets.json"
+                        },
+                        "offset_data": "Eat-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Eat-Shadow.png",
+                            "json": "Eat-Shadow.json"
+                        }
+                    }
+                },
+                "Tumble": {
+                    "files": {
+                        "Anim": {
+                            "image": "Tumble-Anim.png",
+                            "json": "Tumble-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Tumble-Offsets.png",
+                            "json": "Tumble-Offsets.json"
+                        },
+                        "offset_data": "Tumble-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Tumble-Shadow.png",
+                            "json": "Tumble-Shadow.json"
+                        }
+                    }
+                },
+                "Pose": {
+                    "files": {
+                        "Anim": {
+                            "image": "Pose-Anim.png",
+                            "json": "Pose-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Pose-Offsets.png",
+                            "json": "Pose-Offsets.json"
+                        },
+                        "offset_data": "Pose-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Pose-Shadow.png",
+                            "json": "Pose-Shadow.json"
+                        }
+                    }
+                },
+                "Pull": {
+                    "files": {
+                        "Anim": {
+                            "image": "Pull-Anim.png",
+                            "json": "Pull-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Pull-Offsets.png",
+                            "json": "Pull-Offsets.json"
+                        },
+                        "offset_data": "Pull-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Pull-Shadow.png",
+                            "json": "Pull-Shadow.json"
+                        }
+                    }
+                },
+                "Pain": {
+                    "files": {
+                        "Anim": {
+                            "image": "Pain-Anim.png",
+                            "json": "Pain-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Pain-Offsets.png",
+                            "json": "Pain-Offsets.json"
+                        },
+                        "offset_data": "Pain-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Pain-Shadow.png",
+                            "json": "Pain-Shadow.json"
+                        }
+                    }
+                },
+                "Float": {
+                    "files": {
+                        "Anim": {
+                            "image": "Float-Anim.png",
+                            "json": "Float-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Float-Offsets.png",
+                            "json": "Float-Offsets.json"
+                        },
+                        "offset_data": "Float-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Float-Shadow.png",
+                            "json": "Float-Shadow.json"
+                        }
+                    }
+                },
+                "DeepBreath": {
+                    "files": {
+                        "Anim": {
+                            "image": "DeepBreath-Anim.png",
+                            "json": "DeepBreath-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "DeepBreath-Offsets.png",
+                            "json": "DeepBreath-Offsets.json"
+                        },
+                        "offset_data": "DeepBreath-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "DeepBreath-Shadow.png",
+                            "json": "DeepBreath-Shadow.json"
+                        }
+                    }
+                },
+                "Nod": {
+                    "files": {
+                        "Anim": {
+                            "image": "Nod-Anim.png",
+                            "json": "Nod-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Nod-Offsets.png",
+                            "json": "Nod-Offsets.json"
+                        },
+                        "offset_data": "Nod-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Nod-Shadow.png",
+                            "json": "Nod-Shadow.json"
+                        }
+                    }
+                },
+                "Sit": {
+                    "files": {
+                        "Anim": {
+                            "image": "Sit-Anim.png",
+                            "json": "Sit-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Sit-Offsets.png",
+                            "json": "Sit-Offsets.json"
+                        },
+                        "offset_data": "Sit-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Sit-Shadow.png",
+                            "json": "Sit-Shadow.json"
+                        }
+                    }
+                },
+                "LookUp": {
+                    "files": {
+                        "Anim": {
+                            "image": "LookUp-Anim.png",
+                            "json": "LookUp-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "LookUp-Offsets.png",
+                            "json": "LookUp-Offsets.json"
+                        },
+                        "offset_data": "LookUp-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "LookUp-Shadow.png",
+                            "json": "LookUp-Shadow.json"
+                        }
+                    }
+                },
+                "Sink": {
+                    "files": {
+                        "Anim": {
+                            "image": "Sink-Anim.png",
+                            "json": "Sink-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Sink-Offsets.png",
+                            "json": "Sink-Offsets.json"
+                        },
+                        "offset_data": "Sink-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Sink-Shadow.png",
+                            "json": "Sink-Shadow.json"
+                        }
+                    }
+                },
+                "Trip": {
+                    "files": {
+                        "Anim": {
+                            "image": "Trip-Anim.png",
+                            "json": "Trip-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Trip-Offsets.png",
+                            "json": "Trip-Offsets.json"
+                        },
+                        "offset_data": "Trip-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Trip-Shadow.png",
+                            "json": "Trip-Shadow.json"
+                        }
+                    }
+                },
+                "Laying": {
+                    "files": {
+                        "Anim": {
+                            "image": "Laying-Anim.png",
+                            "json": "Laying-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Laying-Offsets.png",
+                            "json": "Laying-Offsets.json"
+                        },
+                        "offset_data": "Laying-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Laying-Shadow.png",
+                            "json": "Laying-Shadow.json"
+                        }
+                    }
+                },
+                "LeapForth": {
+                    "files": {
+                        "Anim": {
+                            "image": "LeapForth-Anim.png",
+                            "json": "LeapForth-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "LeapForth-Offsets.png",
+                            "json": "LeapForth-Offsets.json"
+                        },
+                        "offset_data": "LeapForth-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "LeapForth-Shadow.png",
+                            "json": "LeapForth-Shadow.json"
+                        }
+                    }
+                },
+                "Head": {
+                    "files": {
+                        "Anim": {
+                            "image": "Head-Anim.png",
+                            "json": "Head-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Head-Offsets.png",
+                            "json": "Head-Offsets.json"
+                        },
+                        "offset_data": "Head-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Head-Shadow.png",
+                            "json": "Head-Shadow.json"
+                        }
+                    }
+                },
+                "Cringe": {
+                    "files": {
+                        "Anim": {
+                            "image": "Cringe-Anim.png",
+                            "json": "Cringe-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Cringe-Offsets.png",
+                            "json": "Cringe-Offsets.json"
+                        },
+                        "offset_data": "Cringe-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Cringe-Shadow.png",
+                            "json": "Cringe-Shadow.json"
+                        }
+                    }
+                },
+                "LostBalance": {
+                    "files": {
+                        "Anim": {
+                            "image": "LostBalance-Anim.png",
+                            "json": "LostBalance-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "LostBalance-Offsets.png",
+                            "json": "LostBalance-Offsets.json"
+                        },
+                        "offset_data": "LostBalance-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "LostBalance-Shadow.png",
+                            "json": "LostBalance-Shadow.json"
+                        }
+                    }
+                },
+                "TumbleBack": {
+                    "files": {
+                        "Anim": {
+                            "image": "TumbleBack-Anim.png",
+                            "json": "TumbleBack-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "TumbleBack-Offsets.png",
+                            "json": "TumbleBack-Offsets.json"
+                        },
+                        "offset_data": "TumbleBack-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "TumbleBack-Shadow.png",
+                            "json": "TumbleBack-Shadow.json"
+                        }
+                    }
+                },
+                "Faint": {
+                    "files": {
+                        "Anim": {
+                            "image": "Faint-Anim.png",
+                            "json": "Faint-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "Faint-Offsets.png",
+                            "json": "Faint-Offsets.json"
+                        },
+                        "offset_data": "Faint-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "Faint-Shadow.png",
+                            "json": "Faint-Shadow.json"
+                        }
+                    }
+                },
+                "HitGround": {
+                    "files": {
+                        "Anim": {
+                            "image": "HitGround-Anim.png",
+                            "json": "HitGround-Anim.json"
+                        },
+                        "Offsets": {
+                            "image": "HitGround-Offsets.png",
+                            "json": "HitGround-Offsets.json"
+                        },
+                        "offset_data": "HitGround-Offsets-Data.json",
+                        "Shadow": {
+                            "image": "HitGround-Shadow.png",
+                            "json": "HitGround-Shadow.json"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

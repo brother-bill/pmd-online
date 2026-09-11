@@ -1137,6 +1137,11 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
             pokemon.isLoading = true;
             this.cdr.markForCheck();
 
+            // Deliberately UNNARROWED, unlike every other load site: this
+            // dialog is the animation browser — it lists
+            // `getAnimationNames()` and previews them, so a set that left
+            // any out would be a list with holes in it. The player opened
+            // it to look at all thirty-five.
             const mgr = await this.data.loader.loadPokemon(
                 this.data.scene,
                 pokemon.id,

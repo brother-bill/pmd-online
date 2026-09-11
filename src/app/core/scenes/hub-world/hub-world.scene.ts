@@ -49,7 +49,11 @@ import { MusicService } from '../../services/music/music.service';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import { PersonalityQuizScene } from '../index';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import {
+    HUB_NPC_ANIMATIONS,
+    HUB_PLAYER_ANIMATIONS,
+    animationsForMoves,
+} from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
@@ -68,6 +72,7 @@ import type {
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import {
     playTeamAlakazamIntro,
+    teamAlakazamAnimations,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import {
@@ -75,13 +80,29 @@ import {
     awakeningAnimations,
     AWAKENING_CHOICE_ID,
 } from './awakening-cutscene';
-import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
-import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import {
+    playGuildInduction,
+    guildInductionAnimations,
+    GUILD_DEX_NOS,
+} from './guild-induction-cutscene';
+import {
+    playVignetteBell,
+    vignetteBellAnimations,
+    BELL_CHOICE_ID,
+} from './vignette-bell-cutscene';
 import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
 import { PlotScene } from '../plot/plot.scene';
-import { playPondUnlock, POND_CUTSCENE_DEX_NOS } from './pond-cutscene';
+import {
+    playPondUnlock,
+    pondCutsceneAnimations,
+    POND_CUTSCENE_DEX_NOS,
+} from './pond-cutscene';
 import { FishingService } from '../../services/fishing/fishing.service';
-import { playCharterScene, CHARTER_DEX_NOS } from './charter-cutscene';
+import {
+    playCharterScene,
+    charterAnimations,
+    CHARTER_DEX_NOS,
+} from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
@@ -102,6 +123,7 @@ import {
     YARD_OPENING_BEAT,
     YARD_OPENING_DEX_NOS,
     playYardOpening,
+    yardOpeningAnimations,
 } from './yard-opening-cutscene';
 import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRunState } from '../../services/database/database.service';
@@ -419,6 +441,14 @@ export class HubWorldScene extends BaseScene {
         const leader = await this.save.getLeader();
         const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
 
+        // Sprite eviction at the hub↔dungeon boundary, on the ENTRY side.
+        // A Phaser transition starts the incoming scene before the outgoing
+        // one shuts down, so sweeping on the way OUT would destroy managers
+        // the next scene had already begun loading. Here the run's cast —
+        // every enemy, boss, outlaw and escort of the floor just left — is
+        // still cached and nothing of this visit is loaded yet.
+        this.pokemonLoader.unloadAllExcept([leaderDexId]);
+
         // Guild Register (doc 28): hub entry is the checkpoint where anything
         // the register missed catches up — queued mints/releases/field reports
         // replay, and the signed attestation refreshes for T5b's lobby. Both
@@ -431,12 +461,15 @@ export class HubWorldScene extends BaseScene {
         // attestation, never on a peer's own claim).
         this.session.updateLocalStatus({ vf: leader?.registered === true ? 1 : 0 });
 
-        // Create player and wait for initialization
+        // Create player and wait for initialization. The walker idles, walks
+        // and flourishes the leader's own moves (doc 08) — nothing else — so
+        // it loads that set rather than the ~35-animation full manifest.
         this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
             this,
             spawnX,
             spawnY,
             leaderDexId,
+            animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS),
         ]);
 
         // Wait for player to be fully initialized. A fast dungeon entry can
@@ -782,6 +815,7 @@ export class HubWorldScene extends BaseScene {
                         endSting: () => this.musicService.crossfadeTo(HUB_BGM, 900),
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
+                    teamAlakazamAnimations(),
                 );
                 await this.save.setStoryFlag('team-alakazam-intro');
                 await this.storyState.markBeat('act1.alakazam-sighting');
@@ -812,6 +846,7 @@ export class HubWorldScene extends BaseScene {
                             crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
                             restoreCamera: () => this.restoreCameraFollow(),
                         }),
+                    vignetteBellAnimations(script),
                 );
                 const tone = picks?.[BELL_CHOICE_ID];
                 if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
@@ -852,6 +887,7 @@ export class HubWorldScene extends BaseScene {
                                 playSfx: key => void this.battleSfx.play(key),
                                 restoreCamera: () => this.restoreCameraFollow(),
                             }),
+                            pondCutsceneAnimations(),
                         );
                         await this.storyState.markBeat('square.pond');
                         this.pondUnlocked = true;
@@ -884,6 +920,7 @@ export class HubWorldScene extends BaseScene {
                         playSfx: key => void this.battleSfx.play(key),
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
+                    charterAnimations(),
                 );
                 await this.storyState.markBeat('square.charter');
                 // The recovered charter opens the Team Log, once, right here
@@ -1197,7 +1234,16 @@ export class HubWorldScene extends BaseScene {
     ): Promise<void> {
         try {
             const spriteInfo = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species);
+            // A ghost walks and flourishes like the local player, but its
+            // owner's moveset is not ours to read — so it takes the WIDE
+            // hub-player set, not a guessed narrow one, and playGhostEmote's
+            // driver loads anything else the emote names on demand.
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                spriteInfo.spriteId,
+                species,
+                { animations: HUB_PLAYER_ANIMATIONS },
+            );
             if (!manager || this.hubGhosts.has(peerId)) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(x, y);
@@ -2063,6 +2109,7 @@ export class HubWorldScene extends BaseScene {
                             playSfx: key => void this.battleSfx.play(key),
                             restoreCamera: () => this.restoreCameraFollow(),
                         }),
+                        yardOpeningAnimations(),
                     );
                     await this.storyState.markBeat(YARD_OPENING_BEAT);
                 }
@@ -2179,6 +2226,7 @@ export class HubWorldScene extends BaseScene {
                     crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
                     restoreCamera: () => this.restoreCameraFollow(),
                 }),
+                guildInductionAnimations(script),
             );
             await this.storyState.markBeat('act1.guild-induction');
         } catch (error) {
@@ -2360,7 +2408,10 @@ export class HubWorldScene extends BaseScene {
             if (!leader || !this.scene.isActive()) return;
             const dexId = String(leader.dexNo).padStart(4, '0');
             if (dexId === this.player.currentPokemonId) return;
-            await this.player.switchPokemon(dexId);
+            await this.player.switchPokemon(
+                dexId,
+                animationsForMoves(leader.moves, HUB_PLAYER_ANIMATIONS),
+            );
             if (!this.scene.isActive() || !this.player?.sprite) return;
             this.playerCollider?.destroy();
             this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);

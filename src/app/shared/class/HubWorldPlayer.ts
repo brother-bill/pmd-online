@@ -32,8 +32,23 @@ export class HubWorldPlayer {
      */
     private oneShotAnimUntil = 0;
 
-    constructor(private scene: Scene, startX: number, startY: number, private pokemonId = '0001') {
+    /**
+     * The animation names this walker loads (see sprite-animation-sets).
+     * Undefined keeps the original full-manifest load — the hub scene passes
+     * the leader's own set, and anything a flourish names beyond it is
+     * loaded on demand by PMDAnimationDriver.
+     */
+    private animations?: readonly string[];
+
+    constructor(
+        private scene: Scene,
+        startX: number,
+        startY: number,
+        private pokemonId = '0001',
+        animations?: readonly string[],
+    ) {
         this.pokemonId = pokemonId.padStart(4, '0');
+        this.animations = animations;
         // Start async initialization
         this.initialize(startX, startY).catch(err => {
             console.error('Failed to initialize HubWorldPlayer:', err);
@@ -44,6 +59,7 @@ export class HubWorldPlayer {
         // Create sprite manager
         this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations: this.animations,
         });
 
         // Preload manifest and initialize
@@ -275,7 +291,12 @@ export class HubWorldPlayer {
         return this.pokemonId;
     }
 
-    public async switchPokemon(pokemonId: string) {
+    /**
+     * Swap the walking sprite to another species. `animations` is the new
+     * leader's set — a swap changes whose moves are in the pool, so the set
+     * is re-stated rather than carried over from the previous walker.
+     */
+    public async switchPokemon(pokemonId: string, animations = this.animations) {
         // Clean up current sprites
         this.sprite.off('animationcomplete', this.onAnimationComplete, this);
         const oldX = this.sprite.x;
@@ -283,11 +304,18 @@ export class HubWorldPlayer {
 
         this.sprite.destroy();
         this.shadow.destroy();
+        // The old walker's atlases go back to Phaser with it. Its sprites
+        // are gone a line above, and any still-live manager of the same
+        // species keeps its own hold on the shared keys, so this frees the
+        // previous leader and nothing else.
+        this.pokemonManager?.destroy();
 
         // Initialize new pokemon
         this.pokemonId = pokemonId.padStart(4, '0');
+        this.animations = animations;
         this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations: this.animations,
         });
 
         this.pokemonManager.preloadManifest();

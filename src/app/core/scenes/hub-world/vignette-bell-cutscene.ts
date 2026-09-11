@@ -1,8 +1,10 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -27,6 +29,19 @@ export interface VignetteBellContext {
 
 /** The tone choice this vignette records (doc 15 A1-6). */
 export const BELL_CHOICE_ID = 'bell-response';
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * The quiet scene is quiet on the sprite sheet too: the hero walks a few
+ * pixels along the hill and both of them face down. Idle and Walk.
+ */
+export function vignetteBellAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [script.cast.hero.species, script.cast.partner.species].map(species => ({
+        species,
+        animations: CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
 
 /**
  * Doc 15 A1-6 `vignette-bell` — Partner vignette #1 and the format template

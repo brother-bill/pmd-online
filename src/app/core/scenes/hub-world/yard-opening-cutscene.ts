@@ -1,8 +1,10 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -36,6 +38,26 @@ const CAST = {
 
 /** Portrait/sprite dex numbers for the caller's pre-warm. */
 export const YARD_OPENING_DEX_NOS = Object.values(CAST).map(member => member.dexNo);
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * Nobody walks: the host stands at the notice board and the two players
+ * sit at their tables, all three only turning to face the player. Idle,
+ * with Walk as `setIdle`'s fallback.
+ *
+ * All three are declared even though the two table-sitters are spawned
+ * only when their table exists — every shipped station table has them, and
+ * a declaration for a species the scene skips costs one manager that is
+ * never staged, which is what this scene already paid before it declared
+ * anything.
+ */
+export function yardOpeningAnimations(): CutsceneAnimationDecl {
+    return Object.values(CAST).map(member => ({
+        species: member.species,
+        animations: CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
 
 /**
  * `square.yard` (design doc 26 §6) — Munchlax opens the Play Yard.
