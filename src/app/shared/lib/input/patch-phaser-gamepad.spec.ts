@@ -1,16 +1,12 @@
 import { vi } from 'vitest';
 
-// The patch only needs the GamepadPlugin prototype and the UPDATE event key —
-// mock the phaser entry so the spec doesn't boot the real engine.
-vi.mock('phaser', () => {
-    const phaser = {
-        Input: {
-            Events: { UPDATE: 'update' },
-            Gamepad: { GamepadPlugin: class {} },
-        },
-    };
-    return { default: phaser, ...phaser };
-});
+// The subject patches `Phaser.Input.Gamepad.GamepadPlugin`; the real bundle
+// can't boot under jsdom. Shared stub + the gamepad surface this spec needs.
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock({
+        Input: { Events: { UPDATE: 'update' }, Gamepad: { GamepadPlugin: class {} } },
+    }),
+);
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import Phaser from 'phaser';

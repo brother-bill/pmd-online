@@ -1,52 +1,12 @@
 import { vi } from 'vitest';
 
-/**
- * EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
- * jsdom, so the package is stubbed. Deliberately a WORKING emitter (the
- * shape base.scene.spec.ts installs) rather than the no-op one seventeen
- * other specs use: the Angular unit-test builder bundles specs, so EventBus
- * — a module singleton — lands in a shared chunk and binds to whichever
- * mock the chunking hoisted. A no-op mock winning that race is ticket #158.
- * A functioning one is safe to win.
- */
-vi.mock('phaser', () => {
-    class EventEmitter {
-        private readonly listeners = new Map<string, ((args: unknown) => void)[]>();
-
-        on(event: string, fn: (args: unknown) => void): this {
-            this.listeners.set(event, [...(this.listeners.get(event) ?? []), fn]);
-            return this;
-        }
-
-        off(event: string, fn?: (args: unknown) => void): this {
-            if (!fn) {
-                this.listeners.delete(event);
-                return this;
-            }
-            this.listeners.set(
-                event,
-                (this.listeners.get(event) ?? []).filter(listener => listener !== fn),
-            );
-            return this;
-        }
-
-        emit(event: string, args?: unknown): boolean {
-            const list = this.listeners.get(event) ?? [];
-            for (const fn of [...list]) fn(args);
-            return list.length > 0;
-        }
-
-        removeAllListeners(event?: string): this {
-            if (event) this.listeners.delete(event);
-            else this.listeners.clear();
-            return this;
-        }
-    }
-    class Scene {
-        constructor(_config?: unknown) {}
-    }
-    return { Scene, Events: { EventEmitter }, default: { Scene, Events: { EventEmitter } } };
-});
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

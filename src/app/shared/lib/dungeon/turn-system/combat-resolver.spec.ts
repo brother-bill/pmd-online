@@ -1,22 +1,12 @@
 import { vi } from 'vitest';
 
-// EventBus wraps a Phaser EventEmitter; importing the real phaser bundle
-// crashes under jsdom (no canvas 2d context), so stub the package.
-vi.mock('phaser', () => ({
-    Events: {
-        EventEmitter: class {
-            emit(): boolean {
-                return true;
-            }
-            on(): this {
-                return this;
-            }
-            off(): this {
-                return this;
-            }
-        },
-    },
-}));
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
 import { CombatResolver } from './combat-resolver';
 import { resetGameplayRng, setGameplayRng } from '../rng';
