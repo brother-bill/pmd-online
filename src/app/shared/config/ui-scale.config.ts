@@ -90,6 +90,86 @@ export const UI_DESIGN_FONT_SCALE = 3;
 export const MIN_UI_MAGNIFICATION = 1.3;
 
 /**
+ * The player's own magnification preference (WCAG 2.2 SC 1.4.4, Resize
+ * Text), as a multiplier on the automatic magnification above.
+ *
+ * ## Why there is a preference at all
+ *
+ * Everything above this point derives magnification from the CONTAINER.
+ * That is the whole of what the app can know, and it is not the whole of
+ * the question: "big enough" is a property of the player's monitor size,
+ * how far away they sit and how well they see. A 1440p desktop and a 1440p
+ * TV across a room compute the identical magnification 4 and are not
+ * remotely the same reading experience. So the fit-derived number is the
+ * app's best guess and this is the player's correction to it.
+ *
+ * ## Why a multiplier and not a second scale
+ *
+ * It folds into `computeUiScaleVars()` before the properties are published,
+ * so it reaches BOTH mount points through the one number they already
+ * share. There is still exactly one magnification model, one set of custom
+ * properties and one legibility floor — a component never learns that the
+ * preference exists, and the parity spec's invariant
+ * (`--ui-font-scale x geometric scale === --ui-magnification`) is untouched
+ * because the preference lands upstream of the split.
+ *
+ * ## The range
+ *
+ * 0.75x to 2x in 0.25 steps, default 1 (which computes byte-identical
+ * properties to before the preference existed — the no-regression lock in
+ * ui-scale.config.spec.ts).
+ *
+ * - **The top.** 2x is SC 1.4.4's 200%, and it is safe at the top of the
+ *   range rather than merely allowed there: a CDK pane is capped at
+ *   `96dvw`/`92dvh` x `--ui-dialog-zoom-inv` (pmd-dialog-frame), so a dialog
+ *   is held inside the real viewport at any magnification, and design space
+ *   is sized to the container (`--ui-box-w/h`), so the HUD's edge anchors
+ *   keep landing on the real edges — magnifying costs design-space AREA
+ *   (1920x1080 design px become 960x540 at 2x on a 1080p container) instead
+ *   of pushing anything off-screen. That is the same trade the legibility
+ *   floor already makes on a phone, where the box is 738x1108 today.
+ * - **The bottom.** 0.75x is a real want on a large monitor (more of the
+ *   dungeon visible per screen), and it cannot cost legibility because the
+ *   floor is re-applied AFTER the multiplication — see `computeUiScaleVars`.
+ */
+export const UI_SCALE_PREF_DEFAULT = 1;
+export const UI_SCALE_PREF_MIN = 0.75;
+export const UI_SCALE_PREF_MAX = 2;
+export const UI_SCALE_PREF_STEP = 0.25;
+
+/**
+ * Every selectable preference value, low to high — the setting is a short
+ * ordered list, not a continuum, so the control, the service and the spec
+ * all enumerate the same steps rather than each re-deriving them.
+ */
+export const UI_SCALE_PREF_STEPS: readonly number[] = Array.from(
+    { length: Math.round((UI_SCALE_PREF_MAX - UI_SCALE_PREF_MIN) / UI_SCALE_PREF_STEP) + 1 },
+    (_, index) => round2(UI_SCALE_PREF_MIN + index * UI_SCALE_PREF_STEP),
+);
+
+/**
+ * Clamp an arbitrary number onto the step grid above.
+ *
+ * Applied in two places on purpose: the service clamps what it stores (so
+ * hand-edited or stale localStorage cannot persist an off-grid value) and
+ * `computeUiScaleVars` clamps what it consumes (so nothing downstream of a
+ * corrupted read can publish a 40x interface).
+ */
+export function clampUiScalePref(value: number): number {
+    if (!Number.isFinite(value)) return UI_SCALE_PREF_DEFAULT;
+    const clamped = Math.min(UI_SCALE_PREF_MAX, Math.max(UI_SCALE_PREF_MIN, value));
+    const stepped =
+        UI_SCALE_PREF_MIN +
+        Math.round((clamped - UI_SCALE_PREF_MIN) / UI_SCALE_PREF_STEP) * UI_SCALE_PREF_STEP;
+    return round2(stepped);
+}
+
+/** Two decimals — 0.25 steps off a 0.75 base are exact there, floats are not. */
+function round2(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+/**
  * The UI font's own line box, as a unitless `line-height`, stated once so
  * the browser never re-derives it.
  *
@@ -192,10 +272,14 @@ export type UiScaleVarName = (typeof UI_SCALE_VARS)[number];
  *
  * @param containerWidth  width of the canvas container, in real px
  * @param containerHeight height of the canvas container, in real px
+ * @param scalePref       the player's magnification preference (WCAG 1.4.4);
+ *                        defaults to 1, which computes exactly what this
+ *                        returned before the preference existed
  */
 export function computeUiScaleVars(
     containerWidth: number,
     containerHeight: number,
+    scalePref: number = UI_SCALE_PREF_DEFAULT,
 ): Record<UiScaleVarName, string> {
     // Fit the 1920x1080 design canvas into the container; the smaller factor
     // is the one that keeps the overlay from overflowing.
@@ -203,8 +287,23 @@ export function computeUiScaleVars(
         containerWidth / UI_DESIGN_WIDTH,
         containerHeight / UI_DESIGN_HEIGHT,
     );
-    // THE source of truth. Floored once, here, in magnification terms.
-    const magnification = Math.max(fitScale * UI_DESIGN_FONT_SCALE, MIN_UI_MAGNIFICATION);
+    // What the container alone asks for, floored for legibility.
+    const automatic = Math.max(fitScale * UI_DESIGN_FONT_SCALE, MIN_UI_MAGNIFICATION);
+    // THE source of truth: the automatic magnification times what the player
+    // asked for, and never below the legibility floor.
+    //
+    // The floor appears twice and is still ONE floor — the same constant,
+    // both times a statement that magnification may not go under it. The
+    // inner application is what makes the preference meaningful on a small
+    // screen: multiply the RAW fit instead and a phone (raw 0.5) would sit
+    // at the floor from 1x all the way to 2.6x, so the player's setting
+    // would do nothing at exactly the size where they most need it. The
+    // outer one is what keeps a REDUCTION honest: 0.75x of a floored 1.3 is
+    // 0.975, which is back under the floor the model exists to defend.
+    const magnification = Math.max(
+        automatic * clampUiScalePref(scalePref),
+        MIN_UI_MAGNIFICATION,
+    );
     // Design space's geometric half, derived — never floored a second time.
     const scale = magnification / UI_DESIGN_FONT_SCALE;
 

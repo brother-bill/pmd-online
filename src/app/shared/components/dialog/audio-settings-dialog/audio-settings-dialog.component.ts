@@ -1,15 +1,29 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import {
+    UI_SCALE_PREF_DEFAULT,
+    UI_SCALE_PREF_MAX,
+    UI_SCALE_PREF_MIN,
+    UI_SCALE_PREF_STEP,
+} from '../../../config/ui-scale.config';
 
 /**
- * Main menu → Settings → Audio. Sliders apply live (music reacts while
- * you drag) and persist via AudioSettingsService (localStorage).
+ * Main menu → Settings. Every control applies live (music reacts while you
+ * drag, the interface resizes under the dialog itself) and persists to
+ * localStorage — audio via AudioSettingsService, UI size via
+ * UiSettingsService.
+ *
+ * All three input worlds reach the sliders without anything extra here:
+ * keyboard through the native range input, gamepad through
+ * `DialogService.adjustFocusedRange` (the d-pad nudges a focused range and
+ * dispatches a real `input` event), touch through the thumb drag.
  */
 @Component({
     selector: 'app-audio-settings-dialog',
@@ -17,7 +31,10 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="Audio settings">
+        <!-- The accessible name is the menu entry that opens it: the dialog
+             has held audio, chat and the control reference for a while, and
+             now interface size too — "Audio settings" named one section. -->
+        <app-pmd-dialog-frame [label]="t('common_settings')">
             <h2 class="title">Audio</h2>
 
             <div class="row">
@@ -58,6 +75,39 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
                     (input)="onSfx($event)" />
                 <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
             </div>
+
+            <h2 class="title controls-title">{{ t('story.settings.interface.title') }}</h2>
+
+            <div class="row">
+                <label for="ui-scale">{{ t('story.settings.interface.scaleLabel') }}</label>
+                <input
+                    id="ui-scale"
+                    type="range"
+                    [min]="scaleMinPct"
+                    [max]="scaleMaxPct"
+                    [step]="scaleStepPct"
+                    [value]="scalePct()"
+                    [attr.aria-valuetext]="scaleValueText()"
+                    aria-describedby="ui-scale-hint"
+                    (input)="onUiScale($event)" />
+                <span class="pct" aria-hidden="true">{{ scalePct() }}%</span>
+            </div>
+            <p id="ui-scale-hint" class="chat-hint scale-hint">
+                {{ t('story.settings.interface.scaleHint') }}
+            </p>
+            <div class="scale-actions">
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [disabled]="scaleIsDefault()"
+                    (click)="onResetScale()">
+                    {{ t('story.settings.interface.scaleReset') }}
+                </button>
+            </div>
+            <!-- The slider announces itself natively on arrow keys; this is
+                 for the changes that are NOT a keypress on the input — the
+                 d-pad nudge DialogService dispatches, and a touch drag. -->
+            <p class="sr-only" role="status" aria-live="polite">{{ scaleAnnouncement() }}</p>
 
             @if (chat.chatEnabled) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
@@ -169,15 +219,86 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.7;
             }
+
+            .scale-hint {
+                margin-bottom: 8px;
+            }
+
+            .scale-actions {
+                display: flex;
+                justify-content: flex-start;
+                margin-bottom: 12px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                padding: 0;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
         `,
     ],
 })
 export class AudioSettingsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
+    protected readonly uiSettings = inject(UiSettingsService);
     protected readonly chat = inject(ChatService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
+
+    /**
+     * The slider works in whole percent, like the volume rows above it — so
+     * the step grid is expressed there too and DialogService's d-pad nudge
+     * (which reads min/max/step off the element) lands on exact steps.
+     */
+    protected readonly scaleMinPct = Math.round(UI_SCALE_PREF_MIN * 100);
+    protected readonly scaleMaxPct = Math.round(UI_SCALE_PREF_MAX * 100);
+    protected readonly scaleStepPct = Math.round(UI_SCALE_PREF_STEP * 100);
+
+    protected readonly scalePct = computed(() => this.pct(this.uiSettings.scale()));
+    protected readonly scaleIsDefault = computed(
+        () => this.uiSettings.scale() === UI_SCALE_PREF_DEFAULT,
+    );
+
+    /**
+     * What a screen reader reads for the slider itself — "125%", not the
+     * bare "125" the raw value would give — with the default called out so
+     * "where was I before I started fiddling" is answerable without sight.
+     *
+     * A method rather than a `computed`, like `t()` beside it: the lookup
+     * depends on the active language, which is not a signal here, so a
+     * cached value would outlive a language switch.
+     */
+    protected scaleValueText(): string {
+        // Keys spelled out rather than assembled: validate-story-keys.ts
+        // scans for string literals, and a template literal built out of a
+        // ternary is invisible to it.
+        return this.scaleText(
+            this.scaleIsDefault()
+                ? 'story.settings.interface.scaleValueDefault'
+                : 'story.settings.interface.scaleValue',
+        );
+    }
+
+    /** The live-region sentence, for changes that aren't a keypress. */
+    protected scaleAnnouncement(): string {
+        return this.scaleText(
+            this.scaleIsDefault()
+                ? 'story.settings.interface.scaleAnnounceDefault'
+                : 'story.settings.interface.scaleAnnounce',
+        );
+    }
+
+    private scaleText(key: string): string {
+        return this.trans.instant(key, { pct: this.scalePct() }) as string;
+    }
 
     protected t(key: string): string {
         return this.trans.instant(key) as string;
@@ -207,6 +328,16 @@ export class AudioSettingsDialogComponent {
 
     protected onSfx(event: Event): void {
         this.settings.setSfx(this.read(event));
+        this.blip();
+    }
+
+    protected onUiScale(event: Event): void {
+        this.uiSettings.setScale(this.read(event));
+        this.blip();
+    }
+
+    protected onResetScale(): void {
+        this.uiSettings.resetScale();
         this.blip();
     }
 
