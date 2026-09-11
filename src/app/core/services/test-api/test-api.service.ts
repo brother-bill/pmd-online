@@ -23,6 +23,10 @@ import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
+import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { HomeService } from '../home/home.service';
+import { HomeVisitStore } from '../home/home-visit.store';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -43,7 +47,8 @@ const HUB_STATION_DIALOGS: Record<
     | 'party'
     | 'post'
     | 'pond'
-    | 'log',
+    | 'log'
+    | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -56,6 +61,9 @@ const HUB_STATION_DIALOGS: Record<
     party: { component: PartyDialogComponent },
     /** Pelipper's Trade Post (doc 24): market/vault/parcel e2e, DOM-only. */
     post: { component: TradePostDialogComponent },
+    // Play Yard (doc 26): no `data`, so it opens on the table picker — the
+    // same surface the yard's notice board opens.
+    yard: { component: TableDialogComponent },
     pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
@@ -81,6 +89,8 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly homes = inject(HomeService);
+    private readonly homeVisits = inject(HomeVisitStore);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
@@ -310,6 +320,40 @@ export class TestApiService {
                     entry.component,
                     entry.data === undefined ? undefined : { data: entry.data },
                 );
+                return true;
+            },
+            /**
+             * Open the road sign's Visit dialog (doc 22 §6) without walking
+             * to it, so directory/offline-face e2e is DOM-only.
+             */
+            openVisitDialog: () => {
+                this.dialogs.open(HomeVisitDialogComponent);
+                return true;
+            },
+            /**
+             * The directory as the dialog sees it — `source` included, so a
+             * Playwright probe can assert the offline face (model homes +
+             * `source: 'local'`) without guessing from pixels.
+             */
+            homeDirectory: async () => this.homes.directory(),
+            /**
+             * Walk into a home. `model:<id>` and `async:<userId>` resolve
+             * without a peer; a live visit needs a party, so e2e uses the
+             * model homes. Returns the resolved state, never throws.
+             */
+            visitHome: async (key: string) => {
+                const [prefix, ...rest] = key.split(':');
+                const id = rest.join(':');
+                const target =
+                    prefix === 'async'
+                        ? ({ kind: 'async', userId: id, teamName: '' } as const)
+                        : ({ kind: 'model', id, teamName: '' } as const);
+                const state = await this.homeVisits.begin(target);
+                return { status: state.status, source: state.source, plotKey: state.plotKey };
+            },
+            /** Leave whatever house we are in and stand on our own plot. */
+            leaveHomeVisit: () => {
+                this.homeVisits.end();
                 return true;
             },
             /**

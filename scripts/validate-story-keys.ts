@@ -27,6 +27,8 @@ const RESIDENT_REFUSALS = [
 const DEED_REFUSALS = ['no-next-tier', 'gate-locked', 'not-enough-banked'];
 const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
 const RESIDENT_LINE_COUNT = 2;
+/** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
+const HOME_VISIBILITIES = ['private', 'friends', 'public'];
 
 /**
  * Furniture ids, read out of the registry's own rows.
@@ -90,9 +92,28 @@ if (referenced.size === 0) {
     fail('no story.* keys found in src — the scanner regex is probably broken');
 }
 
+/**
+ * Play Yard personas (doc 26 §4) declare a `keyBase` and every line hangs off
+ * it as `${keyBase}.${suffix}` — invisible to the scanner. Read the bases
+ * out of the config so a persona added without its lines fails HERE rather
+ * than shipping raw keys into Munchlax's mouth.
+ */
+const PERSONA_FILE = join(SRC, 'app/shared/config/yard-personas.ts');
+const PERSONA_SUFFIXES = ['name', 'greet', 'tell', 'win', 'lose', 'draw'];
+const personaBases = [
+    ...readFileSync(PERSONA_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
+].map(match => match[1]);
+if (personaBases.length === 0) {
+    fail('no persona keyBase values found in yard-personas.ts — the reader is broken');
+}
+// A keyBase is a PREFIX, not a key: it resolves to an object, so drop it
+// from the scanned set or every persona would report as "missing".
+for (const base of personaBases) referenced.delete(base);
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     // Home building (doc 22). Listing these by hand is the point: a new
     // furniture piece, placement rule or resident mood cannot ship without
     // its line, because the family is enumerated here and checked below.
@@ -105,6 +126,10 @@ const VARIANTS = [
     ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
     ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),
     ...[1, 2, 3, 4].map(t => `story.home.persian.tier${t}.buy`),
+    // Visiting (doc 22 §6): the visibility chips and their announcements are
+    // built from the union, so both families are enumerated here.
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.${v}`),
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.set.${v}`),
     ...RESIDENT_MOODS.flatMap(mood =>
         Array.from({ length: RESIDENT_LINE_COUNT }, (_, i) => `story.home.resident.${mood}.${i + 1}`),
     ),

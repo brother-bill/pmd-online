@@ -14,6 +14,7 @@ import type { RegisterOrigin } from '@singularity/pmd-contracts';
 export type RosterOrigin = RegisterOrigin | 'pond';
 import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
@@ -202,9 +203,10 @@ export interface PmdTownRecords {
     collectedIds?: string[];
     /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
     fishing?: PmdFishingRecord;
+    /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
+    yard?: YardRecords;
     /** Opaque records owned by the later feature tickets. */
     dojo?: Record<string, unknown>;
-    yard?: Record<string, unknown>;
     updatedAt?: string;
 }
 
@@ -217,8 +219,14 @@ export interface PmdHome {
     id: string;
     /** Owned tier (home.config HOME_TIERS index); absent = no home yet. */
     tier?: number;
-    /** Who may visit (T2c). */
-    visibility?: 'private' | 'party' | 'open';
+    /**
+     * Who may visit (doc 22 §4). T2a's comment sketched `'party' | 'open'`
+     * but nothing ever wrote either value; T2c settles on the doc's
+     * vocabulary. `normalizeVisibility` still reads the old spellings, so a
+     * save written by a half-landed build is never rejected — which is why
+     * this needs no schema version bump (the stored type is `string`).
+     */
+    visibility?: 'private' | 'friends' | 'public';
     rooms?: Record<string, unknown>[];
     placed?: Record<string, unknown>[];
     /** Roster ids of the Pokémon living here (doc 22 §7). */

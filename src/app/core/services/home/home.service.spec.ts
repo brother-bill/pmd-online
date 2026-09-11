@@ -1,0 +1,363 @@
+import { TestBed } from '@angular/core/testing';
+import { MODEL_HOMES } from '../../../shared/config/model-homes';
+import { HomeService } from './home.service';
+import { HomeResidentsService } from './home-residents.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { SaveService } from '../save/save.service';
+
+/**
+ * The offline face (doc 19 §7, doc 22 §6.3), proven rather than asserted.
+ *
+ * "Airplane mode: directory shows the model homes and the quiet line" is
+ * T2c's acceptance criterion, and the shape that delivers it is
+ * `RaidScheduleService`'s: server-preferred, local fallback, `source`
+ * carried through, **never throws**. Every test here that kills the network
+ * expects a usable answer, not an error.
+ */
+
+class FakeAuth {
+    token: string | null = null;
+    async getValidAccessToken(): Promise<string | null> {
+        return this.token;
+    }
+}
+
+class FakeSave {
+    home: Record<string, unknown> = {
+        id: 'main',
+        tier: 1,
+        visibility: 'public',
+        rooms: [
+            {
+                id: 'main',
+                w: 8,
+                h: 6,
+                placed: [
+                    { instanceId: 'chest-1', furnitureId: 'chest', x: 2, y: 2, rot: 0 },
+                ],
+            },
+        ],
+        updatedAt: '2026-09-09T00:00:00.000Z',
+    };
+
+    async getHome() {
+        return this.home as never;
+    }
+
+    async updateHome(patch: Record<string, unknown>) {
+        this.home = { ...this.home, ...patch };
+        return this.home as never;
+    }
+
+    async getProfile() {
+        return { teamName: 'Team Test', rankPoints: 0 } as never;
+    }
+
+    async getLeader() {
+        return { species: 'Pikachu' } as never;
+    }
+}
+
+class FakeResidents {
+    entries: { species: string; shiny?: boolean }[] = [{ species: 'Bidoof' }];
+    async residents() {
+        return this.entries as never;
+    }
+}
+
+/** A fetch that is not there — the airplane-mode case. */
+const offlineFetch = () => Promise.reject(new TypeError('Failed to fetch'));
+
+function jsonResponse(body: unknown, ok = true, status = 200): Response {
+    return {
+        ok,
+        status,
+        json: async () => body,
+    } as Response;
+}
+
+describe('HomeService (doc 22 §6.2)', () => {
+    let service: HomeService;
+    let auth: FakeAuth;
+    let save: FakeSave;
+    let residents: FakeResidents;
+    let fetchSpy: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        auth = new FakeAuth();
+        save = new FakeSave();
+        residents = new FakeResidents();
+        fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+
+        TestBed.configureTestingModule({
+            providers: [
+                HomeService,
+                { provide: PmdAuthService, useValue: auth },
+                { provide: SaveService, useValue: save },
+                { provide: HomeResidentsService, useValue: residents },
+            ],
+        });
+        service = TestBed.inject(HomeService);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    describe('the directory, offline', () => {
+        it('shows the model homes and never throws', async () => {
+            fetchSpy.mockImplementation(offlineFetch);
+
+            const page = await service.directory();
+
+            expect(page.source).toBe('local');
+            expect(page.entries).toHaveLength(MODEL_HOMES.length);
+            expect(page.entries.every(entry => entry.kind === 'model')).toBe(true);
+            expect(page.entries.map(e => e.key)).toEqual(
+                MODEL_HOMES.map(home => `model:${home.id}`),
+            );
+            expect(page.cursor).toBeNull();
+        });
+
+        it('falls back the same way on a server error', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({}, false, 503));
+
+            const page = await service.directory();
+
+            expect(page.source).toBe('local');
+            expect(page.entries).toHaveLength(MODEL_HOMES.length);
+        });
+
+        it('falls back on a body that is not a directory', async () => {
+            fetchSpy.mockResolvedValue({
+                ok: true,
+                json: async () => {
+                    throw new SyntaxError('Unexpected token <');
+                },
+            } as unknown as Response);
+
+            const page = await service.directory();
+            expect(page.source).toBe('local');
+            expect(page.entries).toHaveLength(MODEL_HOMES.length);
+        });
+
+        it('carries the model homes even when the server answers', async () => {
+            fetchSpy.mockResolvedValue(
+                jsonResponse({
+                    homes: [
+                        {
+                            userId: 'u1',
+                            teamName: 'Real Team',
+                            leaderSpecies: 'Totodile',
+                            badge: '🥇',
+                            tier: 3,
+                            updatedAt: '2026-09-08T00:00:00.000Z',
+                        },
+                    ],
+                    nextCursor: 'c2',
+                }),
+            );
+
+            const page = await service.directory();
+
+            expect(page.source).toBe('server');
+            expect(page.cursor).toBe('c2');
+            expect(page.entries[0]).toMatchObject({
+                key: 'async:u1',
+                kind: 'account',
+                teamName: 'Real Team',
+            });
+            // The neighbours are part of the road, not a fallback that
+            // disappears the moment the server is reachable (doc 22 §6.3)
+            expect(page.entries.filter(e => e.kind === 'model')).toHaveLength(
+                MODEL_HOMES.length,
+            );
+        });
+
+        it('drops server rows that are not shaped like a card', async () => {
+            fetchSpy.mockResolvedValue(
+                jsonResponse({ homes: [null, 42, {}, { userId: 'ok' }] }),
+            );
+            const page = await service.directory();
+            expect(page.entries.filter(e => e.kind === 'account')).toHaveLength(1);
+        });
+
+        it('does not repeat the model homes on later pages', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({ homes: [], nextCursor: null }));
+            const page = await service.directory('c2');
+            expect(page.entries).toHaveLength(0);
+        });
+
+        it('browses as a guest, with no Authorization header', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({ homes: [] }));
+            await service.directory();
+            const init = fetchSpy.mock.calls[0][1] as RequestInit;
+            expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
+        });
+
+        it('sends the token when there is one (friends-only rows)', async () => {
+            auth.token = 'abc';
+            fetchSpy.mockResolvedValue(jsonResponse({ homes: [] }));
+            await service.directory();
+            const init = fetchSpy.mock.calls[0][1] as RequestInit;
+            expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer abc');
+        });
+    });
+
+    describe('fetching one home', () => {
+        it('returns null on 404 rather than throwing (never 403, doc 22 §6.2)', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({}, false, 404));
+            expect(await service.fetchHome('u1')).toBeNull();
+        });
+
+        it('returns null offline', async () => {
+            fetchSpy.mockImplementation(offlineFetch);
+            expect(await service.fetchHome('u1')).toBeNull();
+        });
+
+        it('sanitises what the server sends', async () => {
+            fetchSpy.mockResolvedValue(
+                jsonResponse({
+                    layout: {
+                        tier: 1,
+                        rooms: [
+                            {
+                                id: 'main',
+                                w: 8,
+                                h: 6,
+                                placed: [
+                                    { furnitureId: 'chest', x: 1, y: 1, rot: 0 },
+                                    { furnitureId: 'not_real', x: 2, y: 2, rot: 0 },
+                                ],
+                            },
+                        ],
+                        teamName: 'Server Team',
+                    },
+                }),
+            );
+
+            const home = await service.fetchHome('u1');
+            expect(home!.teamName).toBe('Server Team');
+            expect(home!.rooms[0].placed.map(p => p.furnitureId)).toEqual(['chest']);
+        });
+
+        it('url-encodes the id', async () => {
+            fetchSpy.mockResolvedValue(jsonResponse({}, false, 404));
+            await service.fetchHome('a/../b');
+            expect(fetchSpy.mock.calls[0][0]).toContain('a%2F..%2Fb');
+        });
+    });
+
+    describe('building my house', () => {
+        it('includes the yard and the residents', async () => {
+            const snapshot = (await service.buildMine())!;
+            expect(snapshot.rooms.map(r => r.id)).toEqual(['main', 'yard']);
+            expect(snapshot.residents).toEqual([{ species: 'Bidoof', shiny: false }]);
+            expect(snapshot.teamName).toBe('Team Test');
+        });
+
+        it('is null at tier 0 — a tent has nothing to walk through', async () => {
+            save.home = { id: 'main', tier: 0 };
+            expect(await service.buildMine()).toBeNull();
+        });
+
+        it('drops a piece the registry does not know before it reaches a peer', async () => {
+            save.home = {
+                ...save.home,
+                rooms: [
+                    {
+                        id: 'main',
+                        w: 8,
+                        h: 6,
+                        placed: [
+                            { furnitureId: 'chest', x: 1, y: 1, rot: 0 },
+                            { furnitureId: 'from_a_newer_build', x: 2, y: 2, rot: 0 },
+                        ],
+                    },
+                ],
+            };
+            const snapshot = (await service.buildMine())!;
+            expect(snapshot.rooms[0].placed.map(p => p.furnitureId)).toEqual(['chest']);
+        });
+
+        it('reads T2a\'s visibility spelling', async () => {
+            save.home = { ...save.home, visibility: 'open' };
+            expect((await service.buildMine())!.visibility).toBe('public');
+        });
+    });
+
+    describe('publishing', () => {
+        it('does nothing at all when signed out', async () => {
+            expect(await service.publishNow()).toBe(false);
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it('never uploads a private home (doc 22 §6.2)', async () => {
+            auth.token = 'abc';
+            save.home = { ...save.home, visibility: 'private' };
+            expect(await service.publishNow()).toBe(false);
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it('PUTs the layout and the visibility together', async () => {
+            auth.token = 'abc';
+            fetchSpy.mockResolvedValue(jsonResponse({}));
+
+            expect(await service.publishNow()).toBe(true);
+            const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+            expect(url).toContain('/pmd/homes/mine');
+            expect(init.method).toBe('PUT');
+            const body = JSON.parse(init.body as string);
+            expect(body.visibility).toBe('public');
+            expect(body.layout.rooms[0].placed[0].furnitureId).toBe('chest');
+        });
+
+        it('returns false offline instead of throwing', async () => {
+            auth.token = 'abc';
+            fetchSpy.mockImplementation(offlineFetch);
+            expect(await service.publishNow()).toBe(false);
+        });
+
+        it('coalesces a burst of markDirty into one PUT (doc 22 §6.2)', async () => {
+            vi.useFakeTimers();
+            try {
+                auth.token = 'abc';
+                fetchSpy.mockResolvedValue(jsonResponse({}));
+
+                for (let i = 0; i < 20; i++) service.markDirty();
+                await vi.runOnlyPendingTimersAsync();
+
+                const puts = fetchSpy.mock.calls.filter(
+                    call => (call[1] as RequestInit).method === 'PUT',
+                );
+                expect(puts).toHaveLength(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('going private saves locally and asks the server to forget', async () => {
+            auth.token = 'abc';
+            fetchSpy.mockResolvedValue(jsonResponse({}));
+
+            await service.setVisibility('private');
+
+            expect(await service.visibility()).toBe('private');
+            const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+            expect(url).toContain('/pmd/homes/mine');
+            expect(init.method).toBe('DELETE');
+        });
+
+        it('going private works offline too — the local save is the truth', async () => {
+            auth.token = 'abc';
+            fetchSpy.mockImplementation(offlineFetch);
+            await service.setVisibility('private');
+            expect(await service.visibility()).toBe('private');
+        });
+    });
+
+    it('hides the Friends tab until doc 19 §4\'s routes exist', () => {
+        expect(service.friendsAvailable).toBe(false);
+    });
+});
