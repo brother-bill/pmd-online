@@ -1113,7 +1113,174 @@
                 "4": "Well alrighty then..."
             }
         },
+        "home": {
+            "closed": {
+                "1": "A grass-grown road runs west out of the square. The town has forgotten where it goes — and it is not telling you yet."
+            },
+            "plot": {
+                "tent": "Your Tent",
+                "leave": "Leave",
+                "sign": {
+                    "1": "The paint has washed to a whisper: …OME. Someone has carved fresh letters beneath it: YOURS.",
+                    "label": "Weathered Sign"
+                },
+                "pond": {
+                    "1": "A quiet dip in the ground holds last night's rain. It looks like it is waiting to be a pond.",
+                    "label": "Rain Hollow"
+                }
+            },
+            "persian": {
+                "tier0": {
+                    "1": "You. The small team. The guild bunks are full — Ampharos has started stacking recruits like firewood.",
+                    "2": "West of the square there is a road nobody has walked in years. At the end of it, a plot. I hold the deed.",
+                    "3": "A plot of… grass?",
+                    "4": "A plot of POTENTIAL. And a tent. The tent is free — it would embarrass this bank to charge for canvas.",
+                    "5": "Walls come later, and walls cost. A cabin. A house. An extension, if you insist on breeding ambition. The bank will remember the terms when you are ready.",
+                    "6": "We will take it! …We will take it?",
+                    "7": "Interest is only the world remembering it lent you something. Walk west. Try not to get forgotten again."
+                },
+                "tier1": {
+                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once."
+                },
+                "tier2": {
+                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose."
+                },
+                "tier3": {
+                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is."
+                },
+                "tier4": {
+                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back."
+                }
+            },
+            "tier0": {
+                "name": "Campsite"
+            },
+            "tier1": {
+                "name": "Cabin"
+            },
+            "tier2": {
+                "name": "House"
+            },
+            "tier3": {
+                "name": "Extension"
+            },
+            "tier4": {
+                "name": "Yard"
+            }
+        },
+        "quickchat": {
+            "context": {
+                "stairs-here": "Stairs here!",
+                "wait": "Wait!",
+                "follow-me": "Follow me!",
+                "ready": "Ready!",
+                "not-yet": "Not yet!",
+                "rest-here": "Let's rest here."
+            },
+            "navigation": {
+                "over-here": "Over here!",
+                "this-way": "This way!",
+                "wait-up": "Wait up!",
+                "go-ahead": "Go ahead.",
+                "coming": "Coming!",
+                "on-my-way": "On my way!",
+                "im-lost": "I'm lost…",
+                "hold-position": "Hold position.",
+                "lets-move-on": "Let's move on.",
+                "explore-more": "Let's explore some more.",
+                "back-to-town": "Let's head back to town.",
+                "lets-split-up": "Let's split up."
+            },
+            "combat": {
+                "attack": "Attack!",
+                "help-me": "Help me!",
+                "in-trouble": "I'm in trouble!",
+                "watch-out": "Watch out!",
+                "focus-this-one": "Focus this one!",
+                "low-hp": "My HP is low…",
+                "healing-up": "Healing up.",
+                "boss-ahead": "Boss ahead!",
+                "monster-house": "It's a Monster House!",
+                "retreat": "Retreat!",
+                "nice-hit": "Nice hit!",
+                "got-it": "Got it!"
+            },
+            "items": {
+                "need-oran": "I need an Oran Berry.",
+                "need-apple": "I need an Apple.",
+                "take-this": "Take this!",
+                "item-here": "There's an item here.",
+                "bag-full": "My bag is full.",
+                "save-your-items": "Save your items.",
+                "found-something": "I found something!",
+                "trap-here": "There's a trap here!",
+                "shop-visit": "Let's visit the shop.",
+                "sharing-loot": "I'll share the loot."
+            },
+            "social": {
+                "hello": "Hello!",
+                "goodbye": "Goodbye!",
+                "thanks": "Thank you!",
+                "sorry": "Sorry!",
+                "yes": "Yes!",
+                "no": "No.",
+                "good-job": "Good job!",
+                "no-problem": "No problem!",
+                "one-moment": "One moment…",
+                "im-back": "I'm back!",
+                "gotta-go": "I've got to go.",
+                "welcome": "Welcome!",
+                "nice-to-meet-you": "Nice to meet you!",
+                "lets-play-again": "Let's play again sometime!",
+                "cheer": "You can do it!",
+                "haha": "Hahaha!"
+            }
+        },
+        "chat": {
+            "open": "Open chat",
+            "title": "Team Chat",
+            "close": "Close chat",
+            "quick": "Quick Chat",
+            "quickTitle": "Quick Chat phrases",
+            "empty": "No messages yet. Quick Chat reaches everyone in the party.",
+            "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
+            "mutedChip": "muted",
+            "mute": "mute this player",
+            "unmute": "unmute this player",
+            "on": "On",
+            "off": "Off",
+            "settingsTitle": "Chat",
+            "settingsHint": "Team Talk is free-text chat with your party. Off by default; filtered on every screen, never saved, no report system — mute anyone with one tap.",
+            "groups": {
+                "context": "Right now",
+                "navigation": "Navigation",
+                "combat": "Combat",
+                "items": "Items",
+                "social": "Social"
+            },
+            "teamtalk": {
+                "label": "Team Talk (free text)",
+                "placeholder": "Message your team…",
+                "send": "Send",
+                "enable": "Team Talk…",
+                "explainTitle": "Turn on Team Talk?",
+                "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
+                "explainConfirm": "Turn it on",
+                "explainCancel": "Not now"
+            }
+        },
         "square": {
+            "chat": {
+                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "ambient": {
+                    "1": "A good word at the right moment carries further than any move I know.",
+                    "2": "The guild's first rule of talk: light, never heat."
+                },
+                "name": "Guild Chat",
+                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
+                "open": "The guild relay is back in service — other teams' voices on the evening air.",
+                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+            },
             "log": {
                 "title": "Team Log",
                 "close": "Close",
@@ -1142,12 +1309,6 @@
                 "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
-            },
-            "chat": {
-                "name": "Guild Chat",
-                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
-                "open": "The guild relay is back in service — other teams' voices on the evening air.",
-                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
             },
             "pond": {
                 "name": "The Old Pond",
@@ -1271,7 +1432,9 @@
             "status": {
                 "open": "For sale",
                 "sold": "Sold",
-                "expired": "Expired"
+                "expired": "Expired",
+                "active": "For sale",
+                "cancelled": "Taken down"
             },
             "sort": {
                 "action": "Sort by {{column}} — currently {{order}}",
@@ -1321,10 +1484,11 @@
                 },
                 "confirm": {
                     "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P?"
+                    "body": "Put {{good}} on the market at {{price}}P? The {{fee}}P listing fee is payable now, whether or not it sells."
                 },
                 "ok": "{{good}} is on the market for {{price}}P.",
-                "fail": "Pelipper stamps the form REJECTED. Nothing was listed."
+                "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
+                "fee": "Listing fee: {{fee}}P, payable now."
             },
             "cancel": {
                 "action": "Take down the listing for {{good}}",
@@ -1373,25 +1537,22 @@
                     "heading": "Sell to the brothers",
                     "confirm": {
                         "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter?"
+                        "body": "Hand {{good}} over the counter for {{price}}P?"
                     },
                     "ok": "Sold. {{good}} is off your hands."
-                }
+                },
+                "stock": "{{qty}} left today"
             },
             "parcels": {
                 "compose": "Send a parcel",
                 "accept": "Accept",
                 "decline": "Decline",
                 "send": "Send",
-                "code": {
-                    "label": "Friend code",
-                    "hint": "The code of the team you're sending to. They accept it at their own Post."
-                },
-                "from": "from {{code}}",
-                "to": "to {{code}}",
+                "from": "from player {{who}}",
+                "to": "to player {{who}}",
                 "confirm": {
                     "title": "Send this parcel?",
-                    "body": "Send {{good}} to {{code}}?"
+                    "body": "Send {{good}} to player {{who}}?"
                 },
                 "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
                 "accepted": "Parcel accepted — the goods are in your vault.",
@@ -1401,8 +1562,23 @@
                     "pending": "Waiting",
                     "accepted": "Accepted",
                     "declined": "Declined",
-                    "collected": "Collected"
+                    "collected": "Collected",
+                    "cancelled": "Cancelled",
+                    "expired": "Expired"
+                },
+                "inbox": "Waiting for you",
+                "outbox": "Sent",
+                "a-pokemon": "a registered Pokémon",
+                "empty-side": "nothing",
+                "recipient": {
+                    "label": "Recipient",
+                    "hint": "The player number of the team you're sending to. They accept it at their own Post."
                 }
+            },
+            "wallet": "Vault wallet: {{poke}}P",
+            "frozen": "(trading suspended — you may still browse and withdraw)",
+            "seller": {
+                "unknown": "A quiet team"
             }
         }
     },

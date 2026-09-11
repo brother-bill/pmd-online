@@ -14,3 +14,9 @@
 @if (uiOverlayReady$ | async) {
     <app-dungeon-move-wheel></app-dungeon-move-wheel>
 }
+<!-- Party chat (doc 23): screen space like the move wheel — the corner
+     pill/panel and the portrait deck tab position against the real
+     viewport, not the canvas box. -->
+@if (uiOverlayReady$ | async) {
+    <app-chat-widget></app-chat-widget>
+}

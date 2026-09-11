@@ -26,6 +26,8 @@ import { TradePostDialogComponent } from '../../../shared/components/dialog/trad
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
+import { ChatService } from '../chat/chat.service';
+import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -77,6 +79,7 @@ export class TestApiService {
     private readonly dialogs = inject(DialogService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
+    private readonly chat = inject(ChatService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -169,6 +172,35 @@ export class TestApiService {
             /** Main-camera zoom of the active scene — pinch/wheel zoom asserts. */
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
+
+            // ─── party chat (doc 23) ───
+            /**
+             * Send chat as the local player: a Quick Chat phrase id
+             * ('context.wait' or its full story.quickchat.* key) sends
+             * Quick Chat; anything else is Team Talk (opt-in bypassed —
+             * this is the e2e hook, receive-side opt-in still applies).
+             */
+            sendChat: (input: string): boolean => {
+                // quickChatKey('') yields the story.quickchat key prefix
+                // (built, not a literal — the story-key validator scans literals)
+                const prefix = quickChatKey('');
+                const phraseId = input.startsWith(prefix)
+                    ? input.slice(prefix.length)
+                    : input;
+                if (findQuickChatGroup(phraseId)) return this.chat.sendQuickChat(phraseId);
+                return this.chat.sendTeamTalk(input, true);
+            },
+            /** The session chat log (ordered, capped) — two-peer e2e asserts. */
+            chatLog: () =>
+                this.chat.entries().map(e => ({
+                    peerId: e.peerId,
+                    name: e.name,
+                    kind: e.kind,
+                    phraseId: e.phraseId,
+                    text: e.text,
+                    ts: e.ts,
+                    seq: e.seq,
+                })),
 
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),

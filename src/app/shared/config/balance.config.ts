@@ -234,44 +234,62 @@ export const BALANCE = {
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
+
+    // ─── Home tiers (doc 22, home.config) ───
+    /**
+     * Persian Bank loan for each home tier past the free campsite (tier 0).
+     * First-pass numbers scaled against early-game money flow — the cabin
+     * lands mid Act 1, the yard is a long-game sink.
+     */
+    homeLoanTier1: 3500,
+    homeLoanTier2: 9000,
+    homeLoanTier3: 20000,
+    homeLoanTier4: 45000,
+
+    // ─── Party chat (doc 23) ───
+    /**
+     * Chat availability gate. T0's FeatureGateService ('chat' remembered
+     * with the Charter) has not landed yet — until it does, this flag is
+     * the one switch that shows/hides every chat surface.
+     */
+    chatEnabled: true,
+    /** Team Talk hard length cap — enforced on send AND on receive. */
+    chatMaxChars: 140,
+    /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */
+    chatRateLimitMs: 1000,
+    /** Session log line cap — chat is never persisted, this bounds memory. */
+    chatLogCap: 200,
+    /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
+    chatBubbleMinMs: 2500,
+    chatBubblePerCharMs: 40,
 } as const;
 
 /**
- * Trade Post economy (design doc 24 §5–§7). Client-side tuning only: the
- * server quotes the real fee on every listing (`MarketListing.fee`) and its
- * quote always wins — these numbers drive the PREVIEW the player sees before
- * a request goes out, and the price-input bounds the Compose/List forms hint
- * at, so an obviously-rejected price never leaves the dialog.
+ * Trade Post — the CLIENT-SIDE half of the tuning only (doc 24 §4.1).
+ *
+ * Everything economic — fees, markup, buyback, price factors, stall slots,
+ * daily caps, expiry — lives in `MARKET_CONFIG` in @singularity/pmd-contracts,
+ * shared with api-time, because the client shows every fee before the server
+ * charges it and the two must agree. A second copy here is a number that can
+ * disagree with the one being enforced, so there isn't one.
+ *
+ * What remains is genuinely local: how often an open dialog refreshes, how long
+ * it waits before showing the delayed-courier line, and how many rows a page
+ * asks for.
  */
-export const MARKET = {
-    /** Listings per Market page. */
+export const MARKET_UI = {
+    /** Listings per page — the shared `PAGE_LIMIT_MAX` is the ceiling. */
     pageSize: 12,
-    /** Vault / Parcel rows per page. */
-    vaultPageSize: 10,
     /** Dialog-scoped refresh cadence while the Post is open (doc 24 §6). */
     pollIntervalMs: 15_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
     /**
-     * House cut the BUYER pays on top of the asking price, previewed in the
-     * buy-confirm breakdown. Superseded by the server's `fee` when present.
-     */
-    feeRate: 0.05,
-    /**
-     * Asking-price bounds as multiples of Kecleon Imports' reference price —
-     * the "sensible price" hint under the price input. A good with no
-     * reference price falls back to the absolute bounds below.
-     */
-    minPriceMultiplier: 0.25,
-    maxPriceMultiplier: 4,
-    minPrice: 1,
-    maxPrice: 999_999,
-    /**
      * Level given to a withdrawn register row that has never been played, so
-     * has no mirror to read one from (doc 28: the mirror is the half the
-     * player earns). A freshly minted starter/partner is level 5, which is
-     * what `completeQuiz` creates, so a mint collected straight out of the
-     * Vault arrives exactly as it would have from the quiz tent.
+     * has no mirror to read one from (doc 28: the mirror is the half the player
+     * earns). A freshly minted starter/partner is level 5, which is what
+     * `completeQuiz` creates, so a mint collected straight out of the Vault
+     * arrives exactly as it would have from the quiz tent.
      */
     withdrawnLevelFallback: 5,
 } as const;

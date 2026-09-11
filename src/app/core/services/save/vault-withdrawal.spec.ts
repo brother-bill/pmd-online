@@ -4,7 +4,7 @@ import type { RegisteredPokemon, Withdrawal } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
-import { MARKET } from '../../../shared/config/balance.config';
+import { MARKET_UI } from '../../../shared/config/balance.config';
 
 /**
  * Trade Post withdrawal (doc 24 §5) — the ONE door from the server-side Vault
@@ -97,11 +97,22 @@ function makeDb() {
     };
 }
 
-const itemWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal => ({
-    id: 'ack-item-1',
-    good: { kind: 'item', itemId: 'reviver_seed', qty: 2 },
+/** #233's two-phase row: the server claims it, the client applies and acks. */
+const withdrawal = (
+    payload: Withdrawal['payload'],
+    overrides: Partial<Withdrawal> = {},
+): Withdrawal => ({
+    id: 1,
+    kind: payload.kind,
+    payload,
+    status: 'claimed',
+    claimedAt: '2026-09-11T00:00:00.000Z',
+    ackedAt: null,
     ...overrides,
 });
+
+const itemWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal =>
+    withdrawal({ kind: 'item', itemId: 'reviver_seed', qty: 2 }, overrides);
 
 /**
  * A Vault Pokémon is a REGISTER ROW (doc 28), not a market-shaped copy of
@@ -131,15 +142,10 @@ const registeredPikachu: RegisteredPokemon = {
     createdAt: '2026-09-01T00:00:00.000Z',
 };
 
-const pokemonWithdrawal = (pokemon: RegisteredPokemon = registeredPikachu): Withdrawal => ({
-    id: 'ack-mon-1',
-    good: { kind: 'pokemon', pokemon },
-});
+const pokemonWithdrawal = (pokemon: RegisteredPokemon = registeredPikachu): Withdrawal =>
+    withdrawal({ kind: 'pokemon', pokemon }, { id: 2 });
 
-const pokeWithdrawal = (): Withdrawal => ({
-    id: 'ack-poke-1',
-    good: { kind: 'poke', amount: 1500 },
-});
+const pokeWithdrawal = (): Withdrawal => withdrawal({ kind: 'poke', poke: 1500 }, { id: 3 });
 
 describe('vault withdrawal (doc 24 §5)', () => {
     let save: SaveService;
@@ -181,11 +187,11 @@ describe('vault withdrawal (doc 24 §5)', () => {
 
         it('refuses an item this build has never heard of, leaving the ack unclaimed', async () => {
             const outcome = await save.applyVaultWithdrawal(
-                itemWithdrawal({ good: { kind: 'item', itemId: 'not_a_real_item', qty: 1 } }),
+                withdrawal({ kind: 'item', itemId: 'not_a_real_item', qty: 1 }),
             );
             expect(outcome).toEqual({ applied: false, reason: 'unsupported-item' });
             // Unclaimed: a later build that knows the item can still collect it
-            expect(await save.hasCollected('ack-item-1')).toBe(false);
+            expect(await save.hasCollected('1')).toBe(false);
         });
     });
 
@@ -231,7 +237,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
                 pokemonWithdrawal({ ...registeredPikachu, mirror: null, mirrorHash: null }),
             );
             const entry = (await save.getRoster())[0];
-            expect(entry.level).toBe(MARKET.withdrawnLevelFallback);
+            expect(entry.level).toBe(MARKET_UI.withdrawnLevelFallback);
             expect(entry.xp).toBe(0);
             expect(entry.moves).toEqual([]);
         });
@@ -256,7 +262,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
                 // Refused, and the ack stays unclaimed so the Poké is still
                 // withdrawable the day M-A lands.
                 expect(outcome).toEqual({ applied: false, reason: 'poke-gated' });
-                expect(await save.hasCollected('ack-poke-1')).toBe(false);
+                expect(await save.hasCollected('3')).toBe(false);
                 expect((await save.getProfile()).bankMoney ?? 0).toBe(0);
             }
         });
@@ -301,15 +307,15 @@ describe('vault withdrawal (doc 24 §5)', () => {
 
         it('distinguishes acks: a different id for the same goods is a real second delivery', async () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
-            const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 'ack-item-2' }));
+            const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 99 }));
             expect(second).toMatchObject({ applied: true, toBag: 2 });
             expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 4 }]);
         });
 
         it('records the ack id in the town-records ledger', async () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
-            expect(await save.hasCollected('ack-item-1')).toBe(true);
-            expect((await save.getTownRecords()).collectedIds).toEqual(['ack-item-1']);
+            expect(await save.hasCollected('1')).toBe(true);
+            expect((await save.getTownRecords()).collectedIds).toEqual(['1']);
         });
     });
 

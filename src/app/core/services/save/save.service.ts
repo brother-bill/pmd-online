@@ -7,6 +7,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
+    PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
     PmdProfile,
@@ -14,7 +15,7 @@ import type {
     PmdTownRecords,
 } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
-import { MARKET } from '../../../shared/config/balance.config';
+import { MARKET_UI } from '../../../shared/config/balance.config';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -99,6 +100,33 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
+    // ─── home (doc 22 §4: the west-road plot) ───
+
+    /**
+     * The singleton home doc. Reads never write: a missing doc returns the
+     * bare default (no tier — the player has no home until Persian grants
+     * the campsite and updateHome stamps tier 0).
+     */
+    async getHome(): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdHome.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdHome;
+        return { id: 'main' };
+    }
+
+    async updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const current = await this.getHome();
+        const updated: PmdHome = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdHome.upsert(updated);
+        return updated;
     }
 
     /**
@@ -886,49 +914,53 @@ export class SaveService {
      * deliberately doesn't inject SyncService — SyncService injects IT).
      */
     async applyVaultWithdrawal(withdrawal: Withdrawal): Promise<VaultWithdrawalOutcome> {
-        const { id, good } = withdrawal;
+        const { payload } = withdrawal;
+        // The ack id is the server's withdrawal row id (doc 24 §3.5).
+        const ackId = String(withdrawal.id);
 
-        // Validate BEFORE claiming the ack, so a good this build can't place
-        // stays in the Vault and can be withdrawn again after an update.
-        if (good.kind === 'item' && !getItemDef(good.itemId)) {
+        // Validate BEFORE claiming the ack, so a payload this build can't place
+        // stays claimable and can be collected after an update.
+        if (payload.kind === 'item' && !getItemDef(payload.itemId)) {
             return { applied: false, reason: 'unsupported-item' };
         }
-        if (good.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
+        if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
         }
-        if (!(await this.claimCollected(id))) {
+        if (!(await this.claimCollected(ackId))) {
             return { applied: false, reason: 'duplicate' };
         }
 
-        switch (good.kind) {
+        switch (payload.kind) {
             case 'item': {
-                const toBag = (await this.addToBag(good.itemId, good.qty, { enforceCap: true }))
-                    ? good.qty
+                const toBag = (await this.addToBag(payload.itemId, payload.qty, {
+                    enforceCap: true,
+                }))
+                    ? payload.qty
                     : 0;
                 if (toBag === 0) {
                     // Bag is out of stack slots — the delivery waits in the
                     // locked storage bin instead of being dropped.
-                    await this.bankToStorage(good.itemId, good.qty);
+                    await this.bankToStorage(payload.itemId, payload.qty);
                 }
                 return {
                     applied: true,
                     kind: 'item',
-                    itemId: good.itemId,
+                    itemId: payload.itemId,
                     toBag,
-                    toStorage: good.qty - toBag,
+                    toStorage: payload.qty - toBag,
                 };
             }
             case 'pokemon': {
-                // The Vault row IS a register row (doc 28): its immutable half
+                // The payload IS a register row (doc 28): its immutable half
                 // (id/species/dexNo/shiny) is the server's, and `mirror` holds
-                // the values the player earned by playing. A row that has
-                // never been played has no mirror at all, hence the fallback
-                // level — everything else simply starts empty.
-                const { pokemon } = good;
+                // the values the player earned by playing. A row that has never
+                // been played has no mirror at all, hence the fallback level —
+                // everything else simply starts empty.
+                const { pokemon } = payload;
                 const mirror = pokemon.mirror;
                 const entry = await this.addToRoster(
                     pokemon.species,
-                    mirror?.level ?? MARKET.withdrawnLevelFallback,
+                    mirror?.level ?? MARKET_UI.withdrawnLevelFallback,
                     {
                         id: pokemon.id,
                         dexNo: pokemon.dexNo,
@@ -951,12 +983,12 @@ export class SaveService {
             case 'poke': {
                 const profile = await this.getProfile();
                 const updated = await this.updateProfile({
-                    bankMoney: (profile.bankMoney ?? 0) + good.amount,
+                    bankMoney: (profile.bankMoney ?? 0) + payload.poke,
                 });
                 return {
                     applied: true,
                     kind: 'poke',
-                    amount: good.amount,
+                    amount: payload.poke,
                     bankMoney: updated.bankMoney ?? 0,
                 };
             }

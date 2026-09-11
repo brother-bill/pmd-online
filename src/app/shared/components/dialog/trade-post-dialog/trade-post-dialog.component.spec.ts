@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { MarketPage, VaultPage } from '@singularity/pmd-contracts';
+import type { MarketPage, VaultResponse } from '@singularity/pmd-contracts';
 import { TradePostDialogComponent } from './trade-post-dialog.component';
 import { MarketService } from '../../../../core/services/market/market.service';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -44,19 +44,30 @@ const transStub = {
 };
 
 const emptyMarketPage: MarketPage = { items: [], nextCursor: null, hasMore: false };
-const emptyVaultPage: VaultPage = { items: [], nextCursor: null, hasMore: false };
+const emptyVault: VaultResponse = {
+    items: [],
+    pokemon: [],
+    wallet: 0,
+    frozen: false,
+    serverTime: '2026-09-11T00:00:00.000Z',
+};
 
 function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
     return {
         signedIn: false,
         browse: async () => ({ data: emptyMarketPage, source: 'local' as const }),
         myListings: async () => ({ data: emptyMarketPage, source: 'local' as const }),
-        vault: async () => ({ data: emptyVaultPage, source: 'local' as const }),
+        vault: async () => ({ data: emptyVault, source: 'local' as const }),
         imports: async () => ({
-            data: { offers: [], refreshedAt: '' },
+            data: { dayKey: '', serverTime: '', rows: [] },
             source: 'local' as const,
         }),
-        parcels: async () => ({ data: [], source: 'local' as const }),
+        parcels: async () => ({
+            data: { inbox: [], outbox: [] },
+            source: 'local' as const,
+        }),
+        pendingWithdrawals: async () => [],
+        ackWithdrawal: async () => true,
         ...overrides,
     };
 }
@@ -172,15 +183,25 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 signedIn: true,
                 vault: async () => ({
                     data: {
+                        ...emptyVault,
                         items: [
                             {
-                                id: 'row-1',
-                                good: { kind: 'item' as const, itemId: 'reviver_seed', qty: 1 },
-                                acquiredAt: '2026-09-10T00:00:00.000Z',
+                                id: 1,
+                                itemId: 'reviver_seed',
+                                qty: 1,
+                                provenance: {
+                                    mint: {
+                                        source: 'board' as const,
+                                        sourceId: 'daily-1',
+                                        dayKey: '2026-09-11',
+                                        mintedFor: 7,
+                                        at: '2026-09-11T00:00:00.000Z',
+                                    },
+                                    chain: [],
+                                },
+                                updatedAt: '2026-09-11T00:00:00.000Z',
                             },
                         ],
-                        nextCursor: null,
-                        hasMore: false,
                     },
                     source: 'server' as const,
                 }),

@@ -7,13 +7,14 @@ import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
 import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
- * 'hub' positions are hub-world pixels. Missing (older payloads) reads as
- * 'dungeon' to keep floor-ghost behavior.
+ * 'hub' and 'plot' positions are scene pixels. Missing (older payloads)
+ * reads as 'dungeon' to keep floor-ghost behavior.
  */
-export type PresenceLocation = 'hub' | 'dungeon';
+export type PresenceLocation = 'hub' | 'dungeon' | 'plot';
 
 export interface PeerPresence {
     peerId: string;
@@ -197,6 +198,8 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
+    /** A party member sent chat (doc 23) — ChatService validates + logs it. */
+    onChat?: (payload: ChatPayload, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -205,6 +208,7 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendChatAction?: (payload: ChatPayload) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -261,6 +265,15 @@ export class PartySessionService {
             this.onEmote?.(payload.move, context.peerId);
         };
 
+        // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
+        // one action. Payloads are UNTRUSTED — ChatService's receive path
+        // validates, filters and rate-shapes; this layer only transports.
+        const chat = this.room.makeAction<ChatPayload>('chat');
+        this.sendChatAction = payload => void chat.send(payload);
+        chat.onMessage = (payload, context) => {
+            this.onChat?.(payload, context.peerId);
+        };
+
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
@@ -303,6 +316,7 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
+        this.sendChatAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -372,6 +386,11 @@ export class PartySessionService {
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
+    }
+
+    /** Party chat broadcast (doc 23) — ChatService owns validation/throttle. */
+    sendChat(payload: ChatPayload): void {
+        this.sendChatAction?.(payload);
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
