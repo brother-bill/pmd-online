@@ -304,10 +304,13 @@ export class ChatService {
         patch: Record<string, string | number | boolean>,
     ): Promise<void> {
         try {
-            const profile = await this.save.getProfile();
-            await this.save.updateProfile({
-                settings: { ...(profile.settings ?? {}), ...patch },
-            });
+            // The settings map is spread, so it is read inside the lock:
+            // fishing writes its own keys into the same map and the two
+            // would otherwise erase each other.
+            await this.save.mutateProfile(current => ({
+                patch: { settings: { ...(current.settings ?? {}), ...patch } },
+                result: null,
+            }));
         } catch {
             /* settings write failed — in-memory state still applies */
         }
