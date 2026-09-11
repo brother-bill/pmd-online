@@ -22,6 +22,7 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
@@ -29,7 +30,7 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party',
+    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'log',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -40,6 +41,8 @@ const HUB_STATION_DIALOGS: Record<
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
     party: { component: PartyDialogComponent },
+    /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
+    log: { component: TeamLogDialogComponent },
 };
 
 /**

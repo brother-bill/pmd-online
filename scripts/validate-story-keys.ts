@@ -77,6 +77,56 @@ const VARIANTS = [
         fail('quick-chat.config.ts yielded no phrases — the extractor regex is broken');
     }
 }
+// ─── config-module keyBase families (doc 20 §9) ───
+//
+// Town features and board notices build their keys from config `keyBase`
+// values, so the literal scanner above never sees them. Scrape the config
+// modules for the bases and expand the documented suffix families here.
+// (Importing the modules would be nicer, but app source uses extensionless
+// relative imports, which node --experimental-strip-types can't resolve.)
+
+const KEYBASE_RE = /keyBase:\s*'(story\.[a-z0-9_.-]+)'/g;
+const STATION_RE = /station:\s*'([a-z0-9-]+)'/g;
+
+function scrape(path: string, re: RegExp): string[] {
+    const text = readFileSync(join(SRC, path), 'utf-8');
+    return [...text.matchAll(re)].map(m => m[1]);
+}
+
+const CONFIG_KEYS: { key: string; from: string }[] = [];
+
+// town-features.ts: every feature has .name/.hint/.open/.notice; stationed
+// features (station value === feature id) add .closed and .soon.
+{
+    const file = 'app/shared/config/town-features.ts';
+    const bases = scrape(file, KEYBASE_RE);
+    const stationed = new Set(scrape(file, STATION_RE));
+    if (bases.length === 0) fail(`${file}: no keyBase values found — scraper broken?`);
+    for (const base of bases) {
+        const id = base.split('.').pop()!;
+        const suffixes = ['name', 'hint', 'open', 'notice'];
+        if (stationed.has(id)) suffixes.push('closed', 'soon');
+        for (const suffix of suffixes) {
+            CONFIG_KEYS.push({ key: `${base}.${suffix}`, from: file });
+        }
+    }
+}
+
+// board-notices.ts: every notice renders `${keyBase}.notice`.
+{
+    const file = 'app/shared/config/board-notices.ts';
+    const bases = scrape(file, KEYBASE_RE);
+    if (bases.length === 0) fail(`${file}: no keyBase values found — scraper broken?`);
+    for (const base of bases) {
+        CONFIG_KEYS.push({ key: `${base}.notice`, from: file });
+    }
+}
+
+// The bases themselves are subtree roots, not leaf keys — the literal
+// scanner above will have picked them up as `story.*` strings; drop them.
+for (const { key } of CONFIG_KEYS) {
+    referenced.delete(key.slice(0, key.lastIndexOf('.')));
+}
 // Choice prompts → their `-opt` option-label subtrees (doc 14 §4):
 const CHOICE_OPTIONS: Record<string, string[]> = {
     'story.act1.awakening.anthony': ['yes', 'no'],
@@ -104,6 +154,7 @@ for (const lang of ['en', 'es', 'ja']) {
 const allKeys = [
     ...[...referenced.keys()].map(key => ({ key, from: referenced.get(key)! })),
     ...VARIANTS.map(key => ({ key, from: '(dynamic variant list)' })),
+    ...CONFIG_KEYS,
     ...Object.entries(CHOICE_OPTIONS).flatMap(([prompt, options]) =>
         options.map(option => ({
             key: `${prompt}-opt.${option}`,

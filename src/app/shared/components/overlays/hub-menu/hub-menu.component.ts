@@ -16,6 +16,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
+import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
@@ -33,7 +34,7 @@ const PAD_ACTIONS = {
     BACK: 'hubMenuBack',
 } as const;
 
-const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
+const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
 
 /**
  * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the square.
@@ -82,6 +83,13 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Options'] as const;
                 class="menu-item"
                 [class.selected]="selectedIndex() === 3"
                 (mouseenter)="selectIndex(3)"
+                (click)="openTeamLog()">
+                Team Log
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 4"
+                (mouseenter)="selectIndex(4)"
                 (click)="openAudioSettings()">
                 Options
             </button>
@@ -327,6 +335,12 @@ export class HubMenuComponent {
         this.dialogService.open(TeamManagementDialogComponent);
     }
 
+    /** The Team Log (doc 19): the Charter page of town features. */
+    protected openTeamLog(): void {
+        this.closeMenu();
+        this.dialogService.open(TeamLogDialogComponent);
+    }
+
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.open(AudioSettingsDialogComponent);
@@ -362,7 +376,8 @@ export class HubMenuComponent {
                 if (idx === 0) this.openItems();
                 else if (idx === 1) this.openMoves();
                 else if (idx === 2) this.openTeam();
-                else if (idx === 3) this.openAudioSettings();
+                else if (idx === 3) this.openTeamLog();
+                else if (idx === 4) this.openAudioSettings();
                 break;
             case 'moves': {
                 const move = this.moves()[idx];
