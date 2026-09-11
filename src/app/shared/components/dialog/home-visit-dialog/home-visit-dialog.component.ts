@@ -53,7 +53,7 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                 <button
                     type="button"
                     role="tab"
-                    class="tab"
+                    class="pmd-button tab"
                     [attr.aria-selected]="tab() === entry.key"
                     [class.active]="tab() === entry.key"
                     (click)="tab.set(entry.key)">
@@ -196,6 +196,9 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                 margin-bottom: 6px;
             }
 
+            /* Overrides only — the chrome (background, border, inherited
+               colour/font, hover, disabled, gold :focus-visible ring) comes
+               from the global .pmd-button, exactly as .chip below does. */
             .tab {
                 flex: 1;
                 font-size: calc(11px * var(--ui-font-scale, 1));

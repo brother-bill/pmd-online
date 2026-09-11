@@ -61,7 +61,7 @@ export function artKey(art: MinigameArt): string {
                             role="gridcell"
                             [class.is-hint]="cell.data.hint"
                             [class.is-selected]="cell.data.selected"
-                            [class.is-dark]="(row.index + cell.index) % 2 === 1"
+                            [class.is-dark]="(row.index + cell.column) % 2 === 1"
                             [class.is-playable]="interactive() && cell.data.selectable"
                             [attr.tabindex]="cell.index === focused() ? 0 : -1"
                             [attr.aria-label]="label(cell.data)"
@@ -196,13 +196,24 @@ export class BoardGridComponent {
 
     protected readonly rows = computed(() => {
         const view = this.view();
-        const rows: { index: number; cells: { index: number; data: MinigameCell }[] }[] = [];
+        const rows: {
+            index: number;
+            cells: { index: number; column: number; data: MinigameCell }[];
+        }[] = [];
         for (let row = 0; row < view.rows; row++) {
             rows.push({
                 index: row,
                 cells: view.cells
                     .slice(row * view.cols, (row + 1) * view.cols)
-                    .map((data, column) => ({ index: row * view.cols + column, data })),
+                    // `index` is row-major (focus, activation); `column` is
+                    // carried alongside it because the checkerboard parity
+                    // needs the COLUMN — (row + rowMajorIndex) reduces to
+                    // column-only stripes on any odd column count.
+                    .map((data, column) => ({
+                        index: row * view.cols + column,
+                        column,
+                        data,
+                    })),
             });
         }
         return rows;

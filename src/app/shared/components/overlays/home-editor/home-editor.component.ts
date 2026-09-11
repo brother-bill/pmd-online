@@ -6,7 +6,9 @@ import {
     computed,
     inject,
     signal,
+    viewChildren,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -42,10 +44,18 @@ type Pane = 'cursor' | 'palette' | 'swatches';
  * sprites and the real depth sorting; this is the PALETTE, docked in screen
  * space, plus every input binding. Both are views of `HomeEditorStore`.
  *
- * Accessibility is structural here, not decorative: the palette is a listbox
- * with roving focus, validity is announced as words in a live region as well
- * as tinted on the cursor, and every operation has a keyboard, a pad and a
- * touch route — no drag-only anything (WCAG 2.5.7).
+ * Accessibility is structural here, not decorative. Every operation has a
+ * keyboard, a pad and a touch route — no drag-only and no pointer-only
+ * anything (WCAG 2.1.1 / 2.5.7) — and the two worlds run the SAME methods:
+ * `moveHighlight`, `activate`, `cyclePane` are called from `onKeydown` and
+ * from the pad subscription alike, so neither can grow an ability the other
+ * lacks. Validity is announced as words in a live region as well as tinted
+ * on the cursor.
+ *
+ * The palette is a list of buttons with a roving tabindex: the highlight and
+ * the DOM focus are the same thing, so arrows/d-pad move both and a screen
+ * reader reads each row as it is reached. Tab is deliberately NOT bound —
+ * it belongs to the browser's focus order (2.1.2); `P` cycles the panes.
  */
 @Component({
     selector: 'app-home-editor',
@@ -97,21 +107,24 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 </div>
 
                 @switch (activePane()) { @case ('palette') {
-                <ul
-                    class="rows"
-                    role="listbox"
-                    [attr.aria-label]="t('story.home.editor.tab.palette')">
-                    @for (row of store.catalogue(); track row.furnitureId) {
+                <!-- A list of BUTTONS, not a listbox: role="option" may not
+                     own an interactive descendant, and the row has to stay a
+                     real button so Enter/Space/click are the browser's. The
+                     roving tabindex is what makes it one tab stop. -->
+                <ul class="rows" role="list" [attr.aria-label]="t('story.home.editor.tab.palette')">
+                    @for (row of store.catalogue(); track row.furnitureId; let i = $index) {
                     <li
                         class="row"
-                        role="option"
-                        [attr.aria-selected]="row.furnitureId === store.heldFurnitureId()"
                         [class.selected]="row.furnitureId === store.heldFurnitureId()">
                         <button
+                            #rowButton
                             type="button"
                             class="row-button"
+                            [attr.tabindex]="i === highlight() ? 0 : -1"
+                            [attr.aria-pressed]="row.furnitureId === store.heldFurnitureId()"
                             [attr.aria-label]="rowLabel(row.def.nameKey, row.def.layer, row.owned)"
-                            (click)="store.select(row.furnitureId)">
+                            (focus)="highlightRow(i)"
+                            (click)="selectRow(row.furnitureId)">
                             @if (row.def.baseTexture && !isBroken(row.furnitureId)) {
                             <img
                                 class="thumb"
@@ -136,16 +149,16 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                     }
                 </ul>
                 } @case ('swatches') {
-                <ul
-                    class="rows"
-                    role="listbox"
-                    [attr.aria-label]="t('story.home.editor.tab.swatches')">
-                    @for (row of store.swatches(); track row.swatchId) {
-                    <li class="row" role="option" [attr.aria-selected]="false">
+                <ul class="rows" role="list" [attr.aria-label]="t('story.home.editor.tab.swatches')">
+                    @for (row of store.swatches(); track row.swatchId; let i = $index) {
+                    <li class="row">
                         <button
+                            #rowButton
                             type="button"
                             class="row-button"
+                            [attr.tabindex]="i === highlight() ? 0 : -1"
                             [attr.aria-label]="swatchLabel(row.def.themeName, row.def.section)"
+                            (focus)="highlightRow(i)"
                             (click)="applySwatch(row.swatchId)">
                             <span class="row-name">{{ row.def.themeName }}</span>
                             <span class="row-layer">
@@ -215,12 +228,38 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             @if (isTouch()) {
             <!-- Tap-to-move d-pad: the touch twin of the arrow keys, so the
-                 cursor is reachable without dragging anything -->
+                 cursor is reachable without dragging anything. The group's
+                 aria-label names the GROUP; each button still needs its own,
+                 or its accessible name is the character "▲" (4.1.2). -->
             <div class="touch-dpad" role="group" [attr.aria-label]="t('story.home.editor.move')">
-                <button type="button" class="pad up" (click)="store.moveCursor(0, -1)">▲</button>
-                <button type="button" class="pad left" (click)="store.moveCursor(-1, 0)">◀</button>
-                <button type="button" class="pad right" (click)="store.moveCursor(1, 0)">▶</button>
-                <button type="button" class="pad down" (click)="store.moveCursor(0, 1)">▼</button>
+                <button
+                    type="button"
+                    class="pad up"
+                    [attr.aria-label]="t('story.home.editor.move-up')"
+                    (click)="store.moveCursor(0, -1)">
+                    ▲
+                </button>
+                <button
+                    type="button"
+                    class="pad left"
+                    [attr.aria-label]="t('story.home.editor.move-left')"
+                    (click)="store.moveCursor(-1, 0)">
+                    ◀
+                </button>
+                <button
+                    type="button"
+                    class="pad right"
+                    [attr.aria-label]="t('story.home.editor.move-right')"
+                    (click)="store.moveCursor(1, 0)">
+                    ▶
+                </button>
+                <button
+                    type="button"
+                    class="pad down"
+                    [attr.aria-label]="t('story.home.editor.move-down')"
+                    (click)="store.moveCursor(0, 1)">
+                    ▼
+                </button>
             </div>
             }
         </div>
@@ -237,17 +276,17 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             .house-dock {
                 position: absolute;
-                right: calc(16px * var(--ui-scale, 1));
-                bottom: calc(16px * var(--ui-scale, 1));
+                right: 16px;
+                bottom: 16px;
                 display: flex;
-                gap: calc(6px * var(--ui-scale, 1));
+                gap: 6px;
                 z-index: 40;
             }
 
             .dock-button {
-                font-size: calc(11px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
-                padding: calc(6px * var(--ui-scale, 1)) calc(14px * var(--ui-scale, 1));
-                min-height: calc(28px * var(--ui-scale, 1));
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 6px 14px;
+                min-height: 28px;
             }
 
             .sr-only {
@@ -259,26 +298,35 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 white-space: nowrap;
             }
 
-            /* Docked to one edge in SCREEN space (the move-wheel pattern) so
-               the room stays visible while decorating it. */
+            /* Docked to one edge of the DESIGN box so the room stays visible
+               while decorating it.
+
+               Design space, not screen space: this component is mounted
+               inside .overlay-wrapper, which already applies
+               transform: scale(--ui-scale). Lengths in here are therefore
+               raw 1920x1080 px (multiplying by --ui-scale again squares it),
+               only font sizes take --ui-font-scale, and "a share of the
+               screen" is a share of --ui-box-h/w — the design box, which IS
+               the container measured in design px. Raw dvh/vw would measure
+               the real viewport and then get scaled on top. */
             .palette-frame {
                 position: absolute;
-                top: calc(16px * var(--ui-scale, 1));
-                right: calc(16px * var(--ui-scale, 1));
-                width: calc(300px * var(--ui-scale, 1));
-                max-height: calc(80dvh);
+                top: 16px;
+                right: 16px;
+                width: 300px;
+                max-height: calc(var(--ui-box-h, 1080px) * 0.8);
                 pointer-events: auto;
             }
 
             .title {
                 margin: 0;
-                font-size: calc(15px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(15px * var(--ui-font-scale, 1));
             }
 
             .status {
                 margin: 2px 0 6px;
                 color: var(--pmd-gold-bright);
-                font-size: calc(10px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .tabs {
@@ -294,7 +342,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 border-radius: 4px 4px 0 0;
                 color: inherit;
                 font: inherit;
-                font-size: calc(9px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(9px * var(--ui-font-scale, 1));
                 padding: 3px;
                 cursor: pointer;
             }
@@ -309,7 +357,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 padding: 0;
                 flex: 1;
                 min-height: 0;
-                max-height: calc(42dvh);
+                max-height: calc(var(--ui-box-h, 1080px) * 0.42);
                 overflow-y: auto;
             }
 
@@ -319,7 +367,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             .row.empty {
                 padding: 6px;
-                font-size: calc(9px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(9px * var(--ui-font-scale, 1));
                 color: rgba(255, 255, 255, 0.75);
             }
 
@@ -333,7 +381,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 border-radius: 4px;
                 color: inherit;
                 font: inherit;
-                font-size: calc(10px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 3px 6px;
                 cursor: pointer;
                 text-align: left;
@@ -351,8 +399,8 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             }
 
             .thumb {
-                width: calc(20px * var(--ui-scale, 1));
-                height: calc(20px * var(--ui-scale, 1));
+                width: 20px;
+                height: 20px;
                 flex: 0 0 auto;
                 image-rendering: pixelated;
                 object-fit: contain;
@@ -364,7 +412,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 justify-content: center;
                 border: 1px solid rgba(255, 255, 255, 0.4);
                 border-radius: 2px;
-                font-size: calc(6px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(6px * var(--ui-font-scale, 1));
                 color: #10121c;
             }
 
@@ -375,12 +423,12 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             .row-layer,
             .row-count {
                 color: rgba(255, 255, 255, 0.7);
-                font-size: calc(8px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(8px * var(--ui-font-scale, 1));
             }
 
             .cursor-pane p {
                 margin: 3px 0;
-                font-size: calc(10px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .validity {
@@ -394,7 +442,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             .hint,
             .cursor-pos {
                 color: rgba(255, 255, 255, 0.7);
-                font-size: calc(9px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(9px * var(--ui-font-scale, 1));
             }
 
             .footer {
@@ -413,14 +461,14 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             .action {
                 flex: 1 1 auto;
-                font-size: calc(9px * var(--ui-font-scale, 1) * var(--ui-scale, 1));
+                font-size: calc(9px * var(--ui-font-scale, 1));
                 padding: 3px 8px;
             }
 
             .actions.touch .action {
                 /* 24×24 CSS px minimum target (WCAG 2.5.8) */
-                min-width: calc(44px * var(--ui-scale, 1));
-                min-height: calc(28px * var(--ui-scale, 1));
+                min-width: 44px;
+                min-height: 28px;
             }
 
             .action.active {
@@ -429,22 +477,28 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 
             .touch-dpad {
                 position: absolute;
-                left: calc(20px * var(--ui-scale, 1));
-                bottom: calc(20px * var(--ui-scale, 1));
+                left: 20px;
+                bottom: 20px;
                 display: grid;
                 grid-template-areas: '. up .' 'left . right' '. down .';
-                gap: calc(4px * var(--ui-scale, 1));
+                gap: 4px;
                 pointer-events: auto;
             }
 
             .touch-dpad .pad {
-                width: calc(40px * var(--ui-scale, 1));
-                height: calc(40px * var(--ui-scale, 1));
+                width: 40px;
+                height: 40px;
                 background: rgba(20, 24, 40, 0.75);
-                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.4));
+                /* --hud-panel-border, NOT --pmd-menu-border: the latter is a
+                   border-IMAGE value (url(...) 8), and substituting it into a
+                   border shorthand makes the whole declaration invalid at
+                   computed-value time — every longhand resets and
+                   border-style lands on its initial "none". So the d-pad had
+                   a border only until the CDN asset finished loading. */
+                border: var(--hud-panel-border, 1px solid rgba(255, 255, 255, 0.4));
                 border-radius: 6px;
                 color: #fff;
-                font-size: calc(14px * var(--ui-scale, 1));
+                font-size: 14px;
             }
 
             .pad.up {
@@ -471,12 +525,44 @@ export class HomeEditorComponent {
     private readonly touch = inject(TouchDeviceService);
     private readonly destroyRef = inject(DestroyRef);
 
-    protected readonly panes: Pane[] = ['cursor', 'palette', 'swatches'];
+    /**
+     * Tab-strip order, and therefore the order P and pad Y cycle in. The
+     * palette comes first because it is where the editor opens and because
+     * "pick a piece, then put it down" is one step forward, not two.
+     */
+    protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches'];
     protected readonly activePane = signal<Pane>('palette');
     protected readonly isTouch = this.touch.isTouchDevice;
 
+    /** The rows of whichever list pane is showing — one tab stop between them. */
+    private readonly rowButtons = viewChildren<ElementRef<HTMLButtonElement>>('rowButton');
+
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
+
+    /** How many rows the active pane has; 0 on the cursor pane. */
+    protected readonly rowCount = computed(() => {
+        switch (this.activePane()) {
+            case 'palette':
+                return this.store.catalogue().length;
+            case 'swatches':
+                return this.store.swatches().length;
+            default:
+                return 0;
+        }
+    });
+
+    private readonly wantedHighlight = signal(0);
+
+    /**
+     * The row the arrows/d-pad are on. Clamped rather than stored raw: the
+     * catalogue shrinks under the player (the last copy of a piece is spent
+     * by placing it), and an index left dangling past the end would take the
+     * whole list out of the tab order.
+     */
+    protected readonly highlight = computed(() =>
+        Math.min(this.wantedHighlight(), Math.max(0, this.rowCount() - 1)),
+    );
 
     protected readonly announcement = computed(() => {
         const next = this.store.announcement();
@@ -535,12 +621,15 @@ export class HomeEditorComponent {
                     }
                     return;
                 }
+                // Same four methods the keyboard calls, so the pad cannot be
+                // missing an ability the keyboard has (which is exactly how
+                // "no pad route to the palette" happened).
                 switch (event.action) {
                     case PAD_ACTIONS.UP:
-                        this.store.moveCursor(0, -1);
+                        this.navigate(-1);
                         break;
                     case PAD_ACTIONS.DOWN:
-                        this.store.moveCursor(0, 1);
+                        this.navigate(1);
                         break;
                     case PAD_ACTIONS.LEFT:
                         this.store.moveCursor(-1, 0);
@@ -549,7 +638,7 @@ export class HomeEditorComponent {
                         this.store.moveCursor(1, 0);
                         break;
                     case PAD_ACTIONS.PLACE:
-                        this.confirm();
+                        this.activate();
                         break;
                     case PAD_ACTIONS.PICK_UP:
                         this.pickUp();
@@ -558,7 +647,7 @@ export class HomeEditorComponent {
                         this.rotate();
                         break;
                     case PAD_ACTIONS.PALETTE:
-                        this.cyclePane();
+                        this.cyclePane(1);
                         break;
                     case PAD_ACTIONS.DONE:
                         this.done();
@@ -588,20 +677,27 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Keyboard (doc 22 §5.5): arrows move, R rotates, Enter places or picks
-     * up, Backspace undoes, Tab cycles the panes, Esc is done. Typing in a
-     * field is not a thing this overlay has, so the bindings are unguarded
-     * apart from an open dialog.
+     * Keyboard (doc 22 §5.5): up/down walk the palette on a list pane and
+     * move the cursor on the cursor pane, left/right always move the cursor,
+     * R rotates, Enter takes the pane's action (pick a row / place or pick
+     * up), P cycles the panes (Shift+P backwards), Backspace undoes, Esc is
+     * done. Typing in a field is not a thing this overlay has, so the
+     * bindings are unguarded apart from an open dialog.
+     *
+     * Tab is NOT here on purpose. It used to cycle the panes and was
+     * `preventDefault`ed, which trapped the keyboard inside an overlay whose
+     * own opening had just destroyed the button that had focus (WCAG 2.1.2).
+     * Tab is the browser's; P is ours.
      */
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.store.open() || this.dialogService.hasOpenDialogs()) return;
         switch (event.key) {
             case 'ArrowUp':
-                this.store.moveCursor(0, -1);
+                this.navigate(-1);
                 break;
             case 'ArrowDown':
-                this.store.moveCursor(0, 1);
+                this.navigate(1);
                 break;
             case 'ArrowLeft':
                 this.store.moveCursor(-1, 0);
@@ -613,14 +709,22 @@ export class HomeEditorComponent {
             case 'R':
                 this.rotate();
                 break;
+            case 'p':
+            case 'P':
+                this.cyclePane(event.shiftKey ? -1 : 1);
+                break;
             case 'Enter':
-                this.confirm();
+                // Enter belongs to whatever the player has TABBED to — a
+                // focused footer button must not both activate itself and
+                // fire the overlay's action. The palette rows are the one
+                // exception: they are driven from here so that the keyboard
+                // and the pad take the identical path, and `preventDefault`
+                // below suppresses the native click that would double it.
+                if (!this.ownsEnter(event)) return;
+                this.activate();
                 break;
             case 'Backspace':
                 this.undo();
-                break;
-            case 'Tab':
-                this.cyclePane();
                 break;
             case 'Escape':
                 this.done();
@@ -629,6 +733,15 @@ export class HomeEditorComponent {
                 return;
         }
         event.preventDefault();
+    }
+
+    private ownsEnter(event: KeyboardEvent): boolean {
+        const target = event.target;
+        if (!(target instanceof Element)) return true;
+        const control = target.closest(
+            'button, [href], input, select, textarea, [contenteditable="true"]',
+        );
+        return control === null || control.classList.contains('row-button');
     }
 
     // ─── operations (one route each for keyboard, pad and touch) ───
@@ -668,9 +781,74 @@ export class HomeEditorComponent {
         void this.store.applySwatch(swatchId);
     }
 
-    private cyclePane(): void {
+    /**
+     * Take a piece out of the palette. The ONLY route there used to be this
+     * row's `(click)`, which is what made the editor unusable without a
+     * mouse; it is now shared with `activate()` below, so the click, the
+     * Enter and the pad's A button all run the same line.
+     */
+    protected selectRow(furnitureId: string): void {
+        this.store.select(furnitureId);
+    }
+
+    /** Focus and highlight are the same thing — a Tab into the list moves it. */
+    protected highlightRow(index: number): void {
+        this.wantedHighlight.set(index);
+    }
+
+    /**
+     * Up/down: the rows on a list pane, the cursor on the cursor pane. The
+     * pane the player is looking at is the thing the arrows steer.
+     */
+    private navigate(step: number): void {
+        if (this.rowCount() === 0) {
+            this.store.moveCursor(0, step);
+            return;
+        }
+        this.moveHighlight(step);
+    }
+
+    /** Wraps, like the hub menu's list. Focus follows, so AT reads the row. */
+    private moveHighlight(step: number): void {
+        const count = this.rowCount();
+        if (count === 0) return;
+        const buttons = this.rowButtons();
+        const current = this.highlight();
+        // Opening the editor destroys the dock button that had focus, so the
+        // first arrow press usually arrives with focus on <body>. It should
+        // ENTER the list at the highlighted row, not skip past it.
+        const inside = buttons.some(row => row.nativeElement === document.activeElement);
+        const next = inside ? (current + step + count) % count : current;
+        this.wantedHighlight.set(next);
+        buttons[next]?.nativeElement.focus();
+    }
+
+    /** Enter / pad A: what the active pane does with "yes". */
+    private activate(): void {
+        switch (this.activePane()) {
+            case 'palette': {
+                const row = this.store.catalogue()[this.highlight()];
+                if (row) this.selectRow(row.furnitureId);
+                break;
+            }
+            case 'swatches': {
+                const row = this.store.swatches()[this.highlight()];
+                if (row) this.applySwatch(row.swatchId);
+                break;
+            }
+            default:
+                this.confirm();
+        }
+    }
+
+    private cyclePane(step: number): void {
         const index = this.panes.indexOf(this.activePane());
-        this.activePane.set(this.panes[(index + 1) % this.panes.length]);
+        const count = this.panes.length;
+        this.activePane.set(this.panes[(index + step + count) % count]);
+        // Land on the piece in hand rather than back at the top of the list.
+        const held = this.store.heldFurnitureId();
+        const at = this.store.catalogue().findIndex(r => r.furnitureId === held);
+        this.wantedHighlight.set(this.activePane() === 'palette' && at >= 0 ? at : 0);
     }
 
     // ─── presentation helpers ───
