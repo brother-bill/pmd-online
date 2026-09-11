@@ -57,6 +57,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     and viewport units inside a pane multiply by `--ui-dialog-zoom-inv`.
   `ui-scale.config.spec.ts` locks HUD/dialog parity; don't add a second
   scale, multiplier or floor without it going red.
+- Line boxes in screen space: `zoom` multiplies the *used* font size, and
+  `line-height: normal` is re-resolved — and re-rounded to whole **device**
+  pixels — at every used size, so pane text stops tracking the viewport.
+  Author an explicit unitless `line-height` for screen-space text; never
+  leave `normal` to a font size that varies. Design space is immune
+  (constant font size + `transform`), so this is not a rule there.
+  `UI_FONT_LINE_HEIGHT` (0.625 — the shipped font's own `(576+64)/1024`) is
+  the value for game-font text, and styles.scss applies it to `h2.title`,
+  the dialog-heading idiom all 23 dialogs share. Read that constant's doc
+  before widening it: a line whose text contains a glyph Pokemon-MD lacks
+  (`💰 × · 🎟 ✨`) is currently sized by the *fallback* face and needs a
+  bigger box, which is why this is not declared pane-wide.
 
 ## Content rules
 
