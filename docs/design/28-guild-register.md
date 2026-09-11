@@ -311,7 +311,7 @@ index, so the DB pages, not the component. Filters: species text, type,
 registered/unregistered, origin, level band, shiny; sort: level, name,
 recruited date, registered first. The store is one shared piece used by all
 three dialogs. CDK virtual scroll is deliberately not used: it fights the
-cursor model and the `--ui-dialog-zoom` sizing (doc 22 §5.4 makes the same
+cursor model and the `--ui-magnification` pane sizing (doc 22 §5.4 makes the same
 call for the palette).
 
 **Server — keyset (cursor) pagination, one helper.** Every list route in this

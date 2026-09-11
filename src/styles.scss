@@ -44,6 +44,25 @@
     --hud-panel-border: 2px solid rgba(255, 255, 255, 0.28);
     --hud-text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
 
+    // UI magnification — how much bigger than authored the UI renders.
+    // ONE model, defined in shared/config/ui-scale.config.ts and published
+    // here by base-ui-overlay.component.ts on every canvas resize; these two
+    // declarations are the pre-measurement defaults (and a 16:9 desktop
+    // lands on exactly these values anyway). The invariant every surface
+    // satisfies — locked by ui-scale.config.spec.ts — is:
+    //
+    //     --ui-font-scale x the context's geometric scale == --ui-magnification
+    //
+    // Screen space (CDK panes, screen-space overlays) is this row: the font
+    // multiplier is 1 and the magnification arrives whole, from `zoom`.
+    // Design space (.overlay-wrapper) is the other: `transform:
+    // scale(--ui-scale)` carries the geometry and --ui-font-scale carries
+    // the rest. --ui-font-scale is declared HERE, rather than left to each
+    // component's `var(--ui-font-scale, 1)` fallback, so a component renders
+    // at the same size whichever container it is portalled into.
+    --ui-magnification: 3;
+    --ui-font-scale: 1;
+
     // The app-level reduced-motion opt-out. Every decorative movement
     // multiplies its travel/scale offset by this, so 0 removes the MOTION
     // while leaving the fade (and therefore the thing the animation exists
@@ -64,15 +83,14 @@
 }
 
 // Screen-space game UI. CDK dialogs render in the body-level overlay
-// container, outside .overlay-wrapper's transform, so they scale via zoom
-// instead: 3x the canvas scale, matching the wrapper's effective
-// magnification (--ui-scale transform x local --ui-font-scale: 3).
-// base-ui-overlay.component.ts keeps --ui-dialog-zoom on :root in sync with
-// the canvas size. Caveat: zoom multiplies vh/vw lengths too, so
-// viewport-relative caps inside a pane must multiply by
-// --ui-dialog-zoom-inv to stay relative to the real viewport.
+// container, outside .overlay-wrapper's transform, so they take the
+// magnification whole, as zoom — no derived second number, no second floor:
+// this IS --ui-magnification. Caveat, and the reason `zoom` is not used in
+// design space too: zoom multiplies vh/vw lengths as well, so
+// viewport-relative caps inside a pane must multiply by --ui-dialog-zoom-inv
+// (1 / --ui-magnification) to stay relative to the real viewport.
 .pmd-dialog-pane {
-    zoom: var(--ui-dialog-zoom, 3);
+    zoom: var(--ui-magnification);
 }
 
 // The one dialog/overlay action button. ~15 dialogs used to paste this

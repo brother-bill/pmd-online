@@ -7,20 +7,20 @@ import type { Page } from '@playwright/test';
  * The reported bug: in PORTRAIT every hub dialog ran off the right edge of
  * the screen with no way to scroll to the cut-off content, while landscape
  * looked fine. Cause: dialogs set a fixed px width and the pane multiplies it
- * by `zoom: --ui-dialog-zoom`, which is floored at 1.3 on touch for
- * readability — so a 440px dialog rendered at 572 CSS px into a 390px-wide
- * screen. Landscape only "worked" because that viewport is 844px wide.
+ * by `zoom: --ui-magnification`, which is floored at 1.3 (MIN_UI_MAGNIFICATION,
+ * shared/config/ui-scale.config.ts) for readability — so a 440px dialog
+ * rendered at 572 CSS px into a 390px-wide screen. Landscape only "worked"
+ * because that viewport is 844px wide.
  */
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
 /**
- * A real phone context, not just a small window. The dialog zoom is floored
- * for readability only when `(hover: none) and (pointer: coarse)` matches
- * (TouchDeviceService), and that floor is what pushes a 440px dialog past a
- * 390px screen. A default desktop context resolves the query to false, takes
- * the un-floored zoom, renders everything SMALLER and never reproduces the
- * bug — so these must run with touch emulation on.
+ * A real phone context, not just a small window. The floor is no longer
+ * touch-gated — it is one floor on --ui-magnification for every device — but
+ * these still run with touch emulation on, because a phone viewport is where
+ * the fit scale actually falls under it and where the 440px-into-390px
+ * overflow this file guards against reproduces.
  */
 test.use({ hasTouch: true, isMobile: true });
 
@@ -109,9 +109,10 @@ for (const [label, viewport] of [
  * panel came out 38x28, the minimap 56x33, the party rail 28x15. A 12px
  * label (x3 --ui-font-scale = 36 design px) landed at SIX real pixels.
  *
- * --ui-scale is now floored (MIN_HUD_SCALE) and the design box is sized to
- * the container, so panels are legible AND right/bottom anchors resolve to
- * the real screen edges instead of the edge of an oversized box.
+ * Magnification is now floored (MIN_UI_MAGNIFICATION, from which --ui-scale
+ * derives) and the design box is sized to the container, so panels are
+ * legible AND right/bottom anchors resolve to the real screen edges instead
+ * of the edge of an oversized box.
  */
 test.describe('portrait HUD fits and stays legible', () => {
     test.use({ hasTouch: true, isMobile: true });

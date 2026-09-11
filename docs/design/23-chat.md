@@ -182,7 +182,8 @@ log, the throttle and the mute set, and talks to
 
 **Desktop.** Collapsed: a pill in the **bottom-right** corner showing the
 newest sender's badge glyph and an unread count. Expanded: a panel 320×220 CSS
-px (× `--ui-scale`, floor 0.42 — `base-ui-overlay.component.ts:24`) with the
+px (× `--ui-scale`, whose floor is `MIN_UI_MAGNIFICATION / UI_DESIGN_FONT_SCALE`
+≈ 0.433 — `shared/config/ui-scale.config.ts`) with the
 log above a one-line input row. Bottom-right is chosen because the dungeon
 message log owns bottom-left (`dungeon-message-log.component.ts:61-63`) and
 the party sidebar / mission tracker own the top-right rail; bottom-right is

@@ -14,7 +14,7 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 
 export interface PmdDialogOptions {
     /**
-     * Opt out of the canvas-follow zoom (--ui-dialog-zoom) for legacy
+     * Opt out of the canvas-follow zoom (--ui-magnification) for legacy
      * screen-space dialogs that size themselves in real pixels — zooming
      * those pushes them off-screen. Defaults to scaled.
      */
@@ -155,8 +155,9 @@ export class DialogService {
         // one still open — is a CONTINUATION and gets a bare fade instead.
         const continuation =
             this.openRefs.length > 0 || Date.now() - this.lastClosedAt < 300;
-        // Every game dialog pane zooms with the canvas via --ui-dialog-zoom
-        // (see base-ui-overlay + .pmd-dialog-pane in styles.scss).
+        // Every game dialog pane zooms with the canvas via --ui-magnification
+        // (see shared/config/ui-scale.config.ts + .pmd-dialog-pane in
+        // styles.scss) — the same effective magnification the HUD gets.
         const mergedConfig: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet> = {
             ...config,
             panelClass: [

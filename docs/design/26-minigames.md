@@ -492,9 +492,9 @@ only), and Leave. The dialog announces every state change (§8).
   convention (`PAD_ACTIONS` in `hub-menu.component.ts:28`): `yard.up/down/
   left/right/confirm/back`; D-pad moves, A selects, B clears/backs out.
 - *Touch* — tap a piece, tap a destination; cells are at least 44 px at the
-  portrait dialog zoom (`--ui-dialog-zoom` floors at 1.3 on touch,
-  `base-ui-overlay.component.ts:89-91`), which a 8×8 board fits inside a
-  390 px portrait width at `calc(96dvw * var(--ui-dialog-zoom-inv))`
+  portrait dialog zoom (`--ui-magnification` floors at 1.3,
+  `MIN_UI_MAGNIFICATION` in `shared/config/ui-scale.config.ts`), which a 8×8
+  board fits inside a 390 px portrait width at `calc(96dvw * var(--ui-dialog-zoom-inv))`
   (`pmd-dialog-frame.component.ts:73-75`). Drag is not used; tap-tap is the
   only gesture, so there is nothing for 2.5.7 to require an alternative for.
 
