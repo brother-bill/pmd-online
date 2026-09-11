@@ -6,6 +6,7 @@ import type {
     PmdMissionStatus,
     PmdProfile,
     PmdRosterEntry,
+    PmdTownRecords,
 } from '../database/database.service';
 import {
     getPMDSpriteInfo,
@@ -722,10 +723,26 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
-        // Town records (doc 19) — absent on pre-dojo blobs, in which case the
-        // doc is simply re-created empty on the next facility visit.
-        if (blob.townRecords) {
-            await collections.pmdTownRecords.insert({ ...blob.townRecords, id: 'main' });
+        // Town records (doc 19 §8) — absent on pre-dojo blobs, in which case
+        // the doc is re-created empty on the next facility visit.
+        //
+        // The blob carries this key as `z.unknown()` on purpose (contracts
+        // save-schema): the server stores it opaquely so a client-only shape
+        // change ships without an api-time redeploy. That opacity is what
+        // makes the narrowing below the CLIENT's job — and why it is
+        // defensive rather than a bare cast. Unrecognised facility keys are
+        // spread through untouched, which is the whole point of the opacity;
+        // only the two fields RxDB itself requires are repaired.
+        const townRecords = blob.townRecords as Partial<PmdTownRecords> | undefined | null;
+        if (townRecords && typeof townRecords === 'object') {
+            await collections.pmdTownRecords.insert({
+                ...townRecords,
+                id: 'main',
+                updatedAt:
+                    typeof townRecords.updatedAt === 'string'
+                        ? townRecords.updatedAt
+                        : new Date().toISOString(),
+            });
         }
     }
 
