@@ -6,6 +6,7 @@ import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
     id: string;
@@ -72,6 +73,8 @@ export interface PmdRosterEntry {
      * §4) — applied on top of computed stats at dungeon entry; absent = none.
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    /** Where the Pokémon came from ('pond' = fished, doc 27 §5); absent = dungeon. */
+    origin?: string;
     recruitedAt: string;
 }
 
@@ -170,8 +173,9 @@ export interface PmdTownRecords {
     quickChatUnlocked?: string[];
     mutedPeers?: string[];
     chatOptIn?: boolean;
+    /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
+    fishing?: PmdFishingRecord;
     /** Opaque records owned by the later feature tickets. */
-    fishing?: Record<string, unknown>;
     dojo?: Record<string, unknown>;
     yard?: Record<string, unknown>;
     updatedAt?: string;
@@ -275,14 +279,15 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts —
-                    // all optional, no transform.
+                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
+                    // v6 origin — all optional, no transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
                 },
                 pmdBag: {

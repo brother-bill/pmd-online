@@ -173,7 +173,14 @@ export class SaveService {
     async addToRoster(
         species: string,
         level: number,
-        opts: { moves?: string[]; isBossRecruit?: boolean; shiny?: boolean; toStorage?: boolean } = {},
+        opts: {
+            moves?: string[];
+            isBossRecruit?: boolean;
+            shiny?: boolean;
+            toStorage?: boolean;
+            /** Provenance ('pond' = fished, doc 27 §5); absent = dungeon. */
+            origin?: string;
+        } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
@@ -191,6 +198,7 @@ export class SaveService {
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
+            ...(opts.origin ? { origin: opts.origin } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);

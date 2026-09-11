@@ -14,6 +14,7 @@
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",
         "test:coverage": "bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
         "generate:spawn-tables": "node --experimental-strip-types scripts/generate-spawn-tables.ts",
+        "generate:fishing-pools": "node --experimental-strip-types scripts/generate-fishing-pools.ts",
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
         "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",
         "validate:content": "node --experimental-strip-types scripts/validate-dungeon-registry.ts && node --experimental-strip-types scripts/audit-item-assets.ts && node --experimental-strip-types scripts/validate-story-keys.ts",

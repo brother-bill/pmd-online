@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -117,6 +117,14 @@ export const pmdRosterSchema = {
                 speed: { type: 'number' },
                 maxHp: { type: 'number' },
             },
+        },
+        /**
+         * v6 (2026-09-09): where the Pokémon came from ('pond' for Whiscash
+         * Pond catches, doc 27 §5); absent = dungeon recruit.
+         */
+        origin: {
+            type: 'string',
+            maxLength: 32,
         },
         recruitedAt: {
             type: 'string',
