@@ -1,0 +1,478 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { utcDayKey } from '@singularity/pmd-contracts';
+
+import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    FISHING_PRIZES,
+    bestRod,
+    contestSpeciesForDayKey,
+    type FishingRodId,
+    type RodGateContext,
+    rodUnlocked,
+} from '../../../shared/config/fishing.config';
+import { FISHING_POOLS } from '../../../shared/config/fishing-pools.generated';
+import { getItemDef } from '../../../shared/config/item-registry';
+import {
+    FishingMachine,
+    type FishingPhase,
+    type FishingSnapshot,
+} from '../../../shared/lib/fishing/fishing-machine';
+import {
+    DRAWS_PER_ROLL,
+    type FishingCatch,
+    rollBite,
+} from '../../../shared/lib/fishing/fishing-roll';
+import {
+    applyCatch,
+    applyLineFound,
+    applyRod,
+    buyPrize,
+    claimContest,
+    awardTickets,
+    type PmdFishingRecord,
+} from '../../../shared/lib/fishing/fishing-records';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { ProgressService } from '../progress/progress.service';
+import { PartySessionService } from '../party/party-session.service';
+import { SaveService } from '../save/save.service';
+import { StoryStateService } from '../story/story-state.service';
+import { TownRecordsService } from '../town-records/town-records.service';
+
+/** Overlay-facing phase: machine phases plus idle (no session) and result. */
+export type FishingUiPhase = 'idle' | FishingPhase;
+
+const TICK_MS = 33;
+
+/**
+ * Whiscash Pond session orchestration (doc 27, T3). Owns the minigame
+ * machine, resolves the bite roll into save-side effects (roster, records,
+ * tickets, junk), narrates every outcome through story.fishing.* keys, and
+ * mirrors the pose into presence `fs` (0 none / 1 line in water / 2 splash).
+ *
+ * Owner-authoritative, doc 10 bucket 2: everything a catch changes is OUR
+ * save; peers only ever see the cosmetic pose (MP-1).
+ */
+@Injectable({ providedIn: 'root' })
+export class FishingService {
+    private readonly save = inject(SaveService);
+    private readonly records = inject(TownRecordsService);
+    private readonly progress = inject(ProgressService);
+    private readonly storyState = inject(StoryStateService);
+    private readonly session = inject(PartySessionService);
+    private readonly trans = inject(TranslationService);
+    private readonly destroyRef = inject(DestroyRef);
+
+    private machine: FishingMachine | null = null;
+    private timer: ReturnType<typeof setInterval> | null = null;
+    private pendingCatch: FishingCatch | null = null;
+    private lastPhase: FishingPhase | null = null;
+    private resolving = false;
+
+    private readonly _phase = signal<FishingUiPhase>('idle');
+    private readonly _snapshot = signal<FishingSnapshot | null>(null);
+    private readonly _messages = signal<readonly string[]>([]);
+    private readonly _rod = signal<FishingRodId | null>(null);
+    private readonly _patient = signal(false);
+    private readonly _simpleReel = signal(false);
+
+    /** The minigame is on screen (hub scene locks player input on this). */
+    readonly active = computed(() => this._phase() !== 'idle');
+    readonly phase = this._phase.asReadonly();
+    readonly snapshot = this._snapshot.asReadonly();
+    /** Session log — the overlay renders this as its live region. */
+    readonly messages = this._messages.asReadonly();
+    readonly rod = this._rod.asReadonly();
+    readonly patientFishing = this._patient.asReadonly();
+    readonly simpleReel = this._simpleReel.asReadonly();
+
+    constructor() {
+        this.destroyRef.onDestroy(() => this.stopTimer());
+    }
+
+    // ─── Settings (profile.settings — synced, no schema change needed) ───
+
+    /** Load both toggles; Patient fishing defaults ON for coarse pointers. */
+    async loadSettings(): Promise<void> {
+        const profile = await this.save.getProfile();
+        const settings = profile.settings ?? {};
+        const coarse =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(pointer: coarse)').matches;
+        this._patient.set(
+            typeof settings['patientFishing'] === 'boolean'
+                ? (settings['patientFishing'] as boolean)
+                : coarse,
+        );
+        this._simpleReel.set(settings['simpleReel'] === true);
+    }
+
+    async setPatientFishing(on: boolean): Promise<void> {
+        this._patient.set(on);
+        await this.persistSetting('patientFishing', on);
+    }
+
+    async setSimpleReel(on: boolean): Promise<void> {
+        this._simpleReel.set(on);
+        await this.persistSetting('simpleReel', on);
+    }
+
+    private async persistSetting(key: string, value: boolean): Promise<void> {
+        const profile = await this.save.getProfile();
+        await this.save.updateProfile({ settings: { ...profile.settings, [key]: value } });
+    }
+
+    // ─── Rod / gate context ───
+
+    async gateContext(): Promise<RodGateContext> {
+        const [profile, fishing, pondUnlocked, hasLinesBeat] = await Promise.all([
+            this.save.getProfile(),
+            this.records.getFishing(),
+            this.storyState.hasBeat('square.pond'),
+            this.storyState.hasBeat('square.pond.lines'),
+        ]);
+        return {
+            pondUnlocked,
+            rankTier: rankForRp(profile.rankPoints).tier,
+            totalCatches: fishing.totalCatches,
+            hasLinesBeat,
+        };
+    }
+
+    // ─── Session ───
+
+    /** Cast the line. Resolves the rod from live progress; no-op if none. */
+    async start(): Promise<void> {
+        if (this.active()) return;
+        await this.progress.whenLoaded();
+        await this.loadSettings();
+        const ctx = await this.gateContext();
+        const rod = bestRod(ctx);
+        if (!rod) return;
+        // The ladder is progress-derived; keep the Log's rod field current.
+        const rec = await this.records.getFishing();
+        if (applyRod(rec, rod) !== rec) await this.records.saveFishing(applyRod(rec, rod));
+        this._rod.set(rod);
+        this._messages.set([this.t('story.fishing.msg.cast')]);
+        this.pendingCatch = null;
+        this.lastPhase = null;
+        this.machine = new FishingMachine(
+            {
+                waitMinMs: BALANCE.fishWaitMinMs,
+                waitMaxMs: BALANCE.fishWaitMaxMs,
+                strikeWindowMs: BALANCE.fishStrikeWindowMs,
+                reelDurationMs: BALANCE.fishReelDurationMs,
+                tensionBreak: BALANCE.fishTensionBreak,
+                pullBursts: BALANCE.fishPullBursts,
+                pullBurstMs: BALANCE.fishPullBurstMs,
+                tensionRisePerSec: BALANCE.fishTensionRisePerSec,
+                tensionDecayPerSec: BALANCE.fishTensionDecayPerSec,
+                reelTimeoutMs: BALANCE.fishReelTimeoutMs,
+                patient: this._patient(),
+                simpleReel: this._simpleReel(),
+            },
+            performance.now(),
+        );
+        this._phase.set('wait');
+        this._snapshot.set(this.machine.snapshot());
+        this.session.updateLocalStatus({ fs: 1 });
+        this.timer = setInterval(() => this.step(), TICK_MS);
+    }
+
+    press(): void {
+        if (!this.machine) return;
+        this.onPhase(this.machine.press(performance.now()));
+    }
+
+    release(): void {
+        if (!this.machine) return;
+        this.onPhase(this.machine.release(performance.now()));
+    }
+
+    /** Leave the pond / dismiss a result. Always safe to call. */
+    end(): void {
+        this.stopTimer();
+        this.machine = null;
+        this.pendingCatch = null;
+        this.lastPhase = null;
+        this._phase.set('idle');
+        this._snapshot.set(null);
+        this.session.updateLocalStatus({ fs: 0 });
+    }
+
+    private stopTimer(): void {
+        if (this.timer !== null) clearInterval(this.timer);
+        this.timer = null;
+    }
+
+    private step(): void {
+        if (!this.machine) return;
+        this.onPhase(this.machine.tick(performance.now()));
+        this._snapshot.set(this.machine.snapshot());
+    }
+
+    private onPhase(phase: FishingPhase): void {
+        if (!this.machine || phase === this.lastPhase) {
+            this._phase.set(phase);
+            return;
+        }
+        this.lastPhase = phase;
+        this._phase.set(phase);
+        switch (phase) {
+            case 'bite':
+                // Rarity is decided NOW, independent of the player's reaction.
+                void this.rollAtBite();
+                this.pushMessage(this.t('story.fishing.msg.bite'));
+                this.session.updateLocalStatus({ fs: 2 });
+                break;
+            case 'reel':
+                this.pushMessage(this.t('story.fishing.msg.reel'));
+                this.session.updateLocalStatus({ fs: 1 });
+                break;
+            case 'missed':
+                this.stopTimer();
+                this.pendingCatch = null;
+                this.pushMessage(this.t('story.fishing.msg.missed'));
+                this.session.updateLocalStatus({ fs: 1 });
+                break;
+            case 'escaped':
+                this.stopTimer();
+                this.pendingCatch = null;
+                this.pushMessage(this.t('story.fishing.msg.escaped'));
+                this.session.updateLocalStatus({ fs: 1 });
+                break;
+            case 'landed':
+                this.stopTimer();
+                this.session.updateLocalStatus({ fs: 2 });
+                void this.resolveLanding();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private async rollAtBite(): Promise<void> {
+        const rod = this._rod();
+        if (!rod) return;
+        const dayKey = utcDayKey(new Date());
+        const contest = contestSpeciesForDayKey(dayKey, {
+            common: FISHING_POOLS.common,
+            uncommon: FISHING_POOLS.uncommon,
+        });
+        this.pendingCatch = rollBite({
+            rod,
+            pools: FISHING_POOLS,
+            isKeeperFreed: id => this.progress.isCleared(id),
+            contestSpecies: contest?.species ?? null,
+        });
+    }
+
+    /** Today's contest species (Log tab shows it; identical offline). */
+    contestSpeciesToday(): string | null {
+        return (
+            contestSpeciesForDayKey(utcDayKey(new Date()), {
+                common: FISHING_POOLS.common,
+                uncommon: FISHING_POOLS.uncommon,
+            })?.species ?? null
+        );
+    }
+
+    // ─── Landing → save effects ───
+
+    private async resolveLanding(): Promise<void> {
+        const caught = this.pendingCatch;
+        this.pendingCatch = null;
+        if (!caught || this.resolving) return;
+        this.resolving = true;
+        try {
+            if (caught.kind === 'junk') await this.resolveJunk(caught);
+            else await this.resolvePokemon(caught);
+        } catch (error) {
+            console.error('[Fishing] landing resolution failed', error);
+        } finally {
+            this.resolving = false;
+        }
+    }
+
+    private async resolvePokemon(
+        caught: Extract<FishingCatch, { kind: 'pokemon' }>,
+    ): Promise<void> {
+        const { entry, shiny, sizeCm, isContest } = caught;
+
+        // Refuse, never silently lose: the pond checks the roster-storage cap.
+        const roster = await this.save.getRoster();
+        const stored = roster.filter(r => r.partySlot === -1).length;
+        if (stored >= BALANCE.rosterStorageCap) {
+            this.pushMessage(
+                this.t('story.fishing.msg.storageFull', { species: entry.species }),
+            );
+            return;
+        }
+
+        // All catches are level 5 (doc 27 §5) with the level-5 learnset.
+        const moves = await getDefaultMoveset(entry.species, 5);
+        await this.save.addToRoster(entry.species, 5, {
+            moves,
+            shiny,
+            toStorage: true,
+            origin: 'pond',
+        });
+
+        let rec = await this.records.getFishing();
+        rec = applyCatch(rec, entry.species, sizeCm, shiny);
+
+        const dayKey = utcDayKey(new Date());
+        const ticketResult = awardTickets(
+            rec,
+            dayKey,
+            BALANCE.fishTicketsPerCatch,
+            BALANCE.fishTicketCapPerDay,
+        );
+        rec = ticketResult.rec;
+
+        this.pushMessage(
+            this.t('story.fishing.msg.landed', {
+                species: entry.species,
+                size: String(sizeCm),
+            }),
+        );
+        if (shiny) this.pushMessage(this.t('story.fishing.msg.shiny'));
+        if (ticketResult.awarded > 0) {
+            this.pushMessage(
+                this.t('story.fishing.msg.tickets', { n: String(ticketResult.awarded) }),
+            );
+        }
+
+        if (isContest) {
+            const contest = claimContest(rec, dayKey);
+            rec = contest.rec;
+            if (contest.claimed) {
+                // The once-a-day bonus deliberately ignores the daily cap.
+                rec = { ...rec, tickets: rec.tickets + BALANCE.fishContestBonus };
+                this.pushMessage(
+                    this.t('story.fishing.msg.contest', {
+                        species: entry.species,
+                        n: String(BALANCE.fishContestBonus),
+                    }),
+                );
+            }
+        }
+
+        await this.records.saveFishing(rec);
+        await this.announceRodUnlocks(rec);
+    }
+
+    private async resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<void> {
+        const { junk, berryItemId } = caught;
+        switch (junk.kind) {
+            case 'money': {
+                await this.save.earnMoney(junk.money ?? 0);
+                this.pushMessage(
+                    this.t(junk.nameKey, { n: String(junk.money ?? 0) }),
+                );
+                break;
+            }
+            case 'berry': {
+                const itemId = berryItemId ?? 'oran_berry';
+                const added = await this.save.addToBag(itemId, 1, { enforceCap: true });
+                const name = getItemDef(itemId)?.name ?? itemId;
+                this.pushMessage(
+                    added
+                        ? this.t(junk.nameKey, { item: name })
+                        : this.t('story.fishing.junk.berryFull', { item: name }),
+                );
+                break;
+            }
+            case 'furniture': {
+                let rec = await this.records.getFishing();
+                const owned = rec.prizesOwned ?? [];
+                if (owned.includes(junk.id)) {
+                    // A duplicate piece: Whiscash trades it for pearl money.
+                    await this.save.earnMoney(BALANCE.fishPearlMoney);
+                    this.pushMessage(
+                        this.t('story.fishing.junk.furnitureDup', {
+                            n: String(BALANCE.fishPearlMoney),
+                        }),
+                    );
+                } else {
+                    rec = { ...rec, prizesOwned: [...owned, junk.id] };
+                    await this.records.saveFishing(rec);
+                    this.pushMessage(this.t(junk.nameKey));
+                }
+                break;
+            }
+            case 'lines': {
+                const rec = await this.records.getFishing();
+                const result = applyLineFound(rec, BALANCE.fishLinesTotal);
+                if (result.found) {
+                    await this.records.saveFishing(result.rec);
+                    this.pushMessage(
+                        this.t('story.fishing.junk.lines', {
+                            n: String(result.rec.linesFound),
+                            total: String(BALANCE.fishLinesTotal),
+                        }),
+                    );
+                    if (result.complete) {
+                        await this.storyState.markBeat('square.pond.lines');
+                        this.pushMessage(this.t('story.fishing.msg.linesComplete'));
+                    }
+                } else {
+                    // All lines already found — the pond gives pearls instead.
+                    await this.save.earnMoney(BALANCE.fishPearlMoney);
+                    this.pushMessage(
+                        this.t('story.fishing.junk.furnitureDup', {
+                            n: String(BALANCE.fishPearlMoney),
+                        }),
+                    );
+                }
+                break;
+            }
+        }
+    }
+
+    /** After a catch, tell the player when a better rod just opened. */
+    private async announceRodUnlocks(latest: PmdFishingRecord): Promise<void> {
+        const ctx = await this.gateContext();
+        const unlockKeys = {
+            good: 'story.fishing.msg.rodUnlocked.good',
+            super: 'story.fishing.msg.rodUnlocked.super',
+        } as const;
+        let rec = latest;
+        for (const rod of ['good', 'super'] as const) {
+            if (!rodUnlocked(rod, ctx)) continue;
+            const upgraded = applyRod(rec, rod);
+            if (upgraded !== rec) {
+                rec = upgraded;
+                await this.records.saveFishing(rec);
+                this.pushMessage(this.t(unlockKeys[rod]));
+            }
+        }
+    }
+
+    // ─── Prizes ───
+
+    async buyPrize(prizeId: string): Promise<boolean> {
+        const prize = FISHING_PRIZES.find(p => p.id === prizeId);
+        if (!prize) return false;
+        const rec = await this.records.getFishing();
+        const result = buyPrize(rec, prize.id, prize.costTickets);
+        if (result.bought) await this.records.saveFishing(result.rec);
+        return result.bought;
+    }
+
+    // ─── Helpers ───
+
+    /** Draws consumed per bite roll — exposed for the determinism spec. */
+    static readonly drawsPerRoll = DRAWS_PER_ROLL;
+
+    private pushMessage(text: string): void {
+        this._messages.set([...this._messages(), text].slice(-8));
+    }
+
+    private t(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}

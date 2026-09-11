@@ -66,6 +66,13 @@ export interface PeerPresence {
      * which is the generous direction — worst case an extra candidate.
      */
     rc?: number;
+    /**
+     * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
+     * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
+     * — party ghosts show the pose; nothing a peer asserts here writes any
+     * local state (MP-1). Absent on older peers reads as not fishing.
+     */
+    fs?: number;
     lastSeen: number;
 }
 
@@ -102,6 +109,8 @@ interface PresencePayload {
     mega: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
+    /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
+    fs: number;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -169,6 +178,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         rc: 0,
+        fs: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -362,6 +372,7 @@ export class PartySessionService {
                 | 'st'
                 | 'stg'
                 | 'rc'
+                | 'fs'
             >
         >,
     ): void {
