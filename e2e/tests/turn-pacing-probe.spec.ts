@@ -118,12 +118,23 @@ test.describe('turn pacing probe', () => {
             { timeout: 60_000 },
         );
 
-        // Stall tally BEFORE the walk. It is cumulative for the engine's
-        // life, and the floor's entry animations are already behind us, so
-        // the window we assert on is the diff across the walk.
-        const pacingBefore = await page.evaluate(
-            () => (window as any).__pmdTestApi.turnPacing() as PacingReport,
-        );
+        // One trip for everything the walk loop steers on. `pacing` is the
+        // stall tally, cumulative for the ENGINE's life — and the engine is
+        // per floor, which is why `floor` is sampled alongside it.
+        const probeState = () =>
+            page.evaluate(() => {
+                const api = (window as any).__pmdTestApi;
+                const s = api.dungeonState();
+                return {
+                    turn: s.turnNumber as number,
+                    floor: s.floorNumber as number,
+                    active: s.dungeonActive as boolean,
+                    pacing: api.turnPacing() as PacingReport | null,
+                };
+            });
+
+        const start = await probeState();
+        const pacingBefore = start.pacing;
         expect(pacingBefore, 'no live turn engine — the run never started').not.toBeNull();
 
         // Install a per-frame sampler: phase transitions + frame times.
@@ -167,16 +178,17 @@ test.describe('turn pacing probe', () => {
         // needs. Reaching it means turns are not coming out of the loop at
         // all, which the assertions below call out.
         const PRESS_BUDGET = 240;
-        const turnNumber = () =>
-            page.evaluate(() => (window as any).__pmdTestApi.dungeonState().turnNumber as number);
-        const startTurn = await turnNumber();
-        // Poll the turn counter every few presses, not every press: the
-        // round trip into the page costs more than the press does on a
-        // loaded host (measured 287ms against the press's own 130ms), and
-        // overshooting the target by three taps costs nothing.
+        // Poll every few presses, not every press: the round trip into the
+        // page costs more than the press does on a loaded host (measured
+        // 287ms against the press's own 130ms), and overshooting the round
+        // target by three taps costs nothing.
         const POLL_EVERY = 4;
         let presses = 0;
         let roundsWalked = 0;
+        let last = start;
+        // Set when the walk had to stop for a reason that isn't the target:
+        // the leader found the stairs, or the run ended under it.
+        let endedEarly: string | null = null;
         while (presses < PRESS_BUDGET && roundsWalked < TARGET_ROUNDS) {
             for (let i = 0; i < POLL_EVERY && presses < PRESS_BUDGET; i++) {
                 const key = presses % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
@@ -186,7 +198,23 @@ test.describe('turn pacing probe', () => {
                 await page.waitForTimeout(40);
                 presses++;
             }
-            roundsWalked = (await turnNumber()) - startTurn;
+            const now = await probeState();
+            // The engine is built per floor, so a descent mid-walk swaps it
+            // for a fresh one with the tally back at zero — and a long walk
+            // on a slow host does sometimes wander onto the stairs (seen:
+            // 72 presses in, awaits back to 0). The measured window ends at
+            // the last sample from the engine we started with; whatever it
+            // holds by then is a complete answer for that floor.
+            if (!now.active || now.pacing === null) {
+                endedEarly = 'the run ended';
+                break;
+            }
+            if (now.floor !== start.floor) {
+                endedEarly = `the leader took the stairs to B${now.floor}F`;
+                break;
+            }
+            last = now;
+            roundsWalked = now.turn - start.turn;
         }
 
         const report = await page.evaluate(() => {
@@ -235,13 +263,15 @@ test.describe('turn pacing probe', () => {
             };
         });
 
-        const pacingAfter = await page.evaluate(
-            () => (window as any).__pmdTestApi.turnPacing() as PacingReport,
-        );
+        // The last sample from the engine the walk started on — see the loop.
+        const pacingAfter = last.pacing;
 
         console.log('PROBE REPORT', JSON.stringify(report, null, 2));
         console.log('PROBE PACING', JSON.stringify({ pacingBefore, pacingAfter }, null, 2));
-        console.log(`PROBE WALK ${roundsWalked} round(s) from ${presses} press(es)`);
+        console.log(
+            `PROBE WALK ${roundsWalked} round(s) from ${presses} press(es)` +
+                (endedEarly ? ` — stopped early: ${endedEarly}` : ''),
+        );
         if (roundsWalked < TARGET_ROUNDS) {
             // Not a failure — a smaller window to have found a stall in.
             console.log(`PROBE thin sample: ${roundsWalked}/${TARGET_ROUNDS} rounds`);
@@ -269,17 +299,14 @@ test.describe('turn pacing probe', () => {
         // connected, or a round loop that is wedged.
         expect(
             roundsWalked,
-            `${presses} presses produced only ${roundsWalked} round(s) — input is not ` +
-                'reaching the game, or the round loop is stuck',
+            `${presses} presses produced only ${roundsWalked} round(s)` +
+                (endedEarly
+                    ? ` before ${endedEarly} — the floor gave too small a window to measure`
+                    : ' — input is not reaching the game, or the round loop is stuck'),
         ).toBeGreaterThanOrEqual(2);
-        expect(pacingAfter, 'the run ended during the walk — no engine left to report').not.toBeNull();
-        // A growing tally also proves it is the SAME engine: a floor advance
-        // or a collapse builds a fresh one with the counters back at zero,
-        // and the diff below would be meaningless across that seam.
         expect(
             pacingAfter!.awaits,
-            'no animation awaits were added — either nothing was exercised, or the ' +
-                'engine was replaced mid-probe (floor advance / run end)',
+            'no animation awaits were added — the walk exercised nothing',
         ).toBeGreaterThan(pacingBefore!.awaits);
 
         // The assertion. Zero awaits were cut short by the bound: every
