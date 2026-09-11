@@ -561,6 +561,33 @@ export const MARKET = {
     requestTimeoutMs: 6_000,
 } as const;
 
+/**
+ * Daily cycle client behaviour (doc 20 §8 / doc 21 §4).
+ *
+ * The CONTENT is deliberately not here: the visitor pool, the prize pot and
+ * the win chance live in `daily-gen.ts` in @singularity/pmd-contracts,
+ * because api-time rolls against those and a second copy on this side would
+ * advertise a prize the server does not pay. What is left is how long this
+ * client waits, which the server has no opinion about.
+ */
+export const DAILY = {
+    /**
+     * Give up on `GET /pmd/daily` this fast. Short: the answer is only ever
+     * a correction to a computation this device has already done, so waiting
+     * longer buys nothing but a later visitor.
+     */
+    dayRequestTimeoutMs: 4_000,
+    /**
+     * Give up on a coin-flip claim this fast. Deliberately longer than the
+     * day read: this one is a WRITE the player pressed a button for, and an
+     * abort that beats a claim already landing turns into a "needs a
+     * connection" message for a flip the server recorded. That case is
+     * recoverable (the claim route is idempotent — the next attempt re-reads
+     * the stored roll), but it is still a wrong thing to have said.
+     */
+    claimTimeoutMs: 8_000,
+} as const;
+
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
 const MELEE_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
     'front-1',

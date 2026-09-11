@@ -133,6 +133,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
+import { DailyCycleService } from '../../services/daily/daily-cycle.service';
+import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
 
 /**
@@ -163,7 +166,9 @@ type StationKey =
     | 'post'
     | 'yard-chess'
     | 'yard-gummi'
-    | 'yard-memory';
+    | 'yard-memory'
+    | 'coin'
+    | 'visitor';
 
 interface HubStation {
     key: StationKey;
@@ -191,6 +196,20 @@ interface HubStation {
 /** Walk-up interaction radius in pixels. */
 const STATION_RADIUS = 56;
 
+/**
+ * Where the day's visitor stands (doc 20 §8) — the north rim of the
+ * crossroads medallion, which is the one spot in the square everybody walks
+ * past on the way to everywhere else.
+ *
+ * Picked off the live map rather than guessed: the hub tilemap's `obstacles`
+ * object layer is the only thing that collides here (`createColliders`), and
+ * this point is >26px clear of every collider in it and >90px from every
+ * other station, so the visitor never overlaps a prop or steals another
+ * station's walk-up prompt. A Tiled "Stations" point named 'visitor'
+ * overrides it, exactly like every hardcoded station coordinate.
+ */
+const VISITOR_POINT = { x: 505, y: 268 } as const;
+
 export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
@@ -200,6 +219,7 @@ export class HubWorldScene extends BaseScene {
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly session = inject(PartySessionService);
     private readonly raidSchedule = inject(RaidScheduleService);
+    private readonly dailyCycle = inject(DailyCycleService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
@@ -231,6 +251,12 @@ export class HubWorldScene extends BaseScene {
         { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
         { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
         { key: 'quiz', label: 'Quiz Tent', x: 652, y: 474, npcId: '0202', npcName: 'Wobbuffet' },
+        // Meowth's coin toss (doc 21 §4): the once-a-day one-shot. He stands
+        // on the east arm of the crossroads, a few steps off the medallion
+        // the day's visitor takes. Coordinates read off the live map's
+        // obstacle layer (clear of every collider, >80px from every other
+        // station); a Tiled "Stations" point named 'coin' overrides them.
+        { key: 'coin', label: "Meowth's Coin Toss", labelKey: 'story.daily.coin.station', x: 575, y: 305, npcId: '0052', npcName: 'Meowth' },
         { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
         { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
         // Lampkeepers' Guild (doc 15 A1-4) — Ampharos, the Light Pokémon.
@@ -286,6 +312,19 @@ export class HubWorldScene extends BaseScene {
     private pondUnlocked = false;
     private pondSprite?: Phaser.GameObjects.Sprite;
     private pondLabel?: Phaser.GameObjects.Text;
+    /** Every Tiled "Stations" point by name — see applyStationAnchors. */
+    private readonly stationAnchors = new Map<string, { x: number; y: number }>();
+    /**
+     * Bumped on every hub entry. The scene INSTANCE is reused across
+     * transitions (remove: false), so a visit's async tail can still be
+     * awaiting when the next visit starts — anything that stages an object
+     * after an await compares this and bails if the square has moved on.
+     */
+    private hubVisitId = 0;
+    /** Meowth's label, re-read after a flip so "done today" shows in-world. */
+    private coinLabel?: Phaser.GameObjects.Text;
+    /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
+    private coinFlipSpent = false;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
@@ -380,6 +419,7 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate(data?: { from?: string }) {
+        this.hubVisitId++;
         // Bulletin board Expeditions tab → reopen the frozen-run review
         // (resume/abandon). EventBus so BOTH open paths (station walk-up
         // and the e2e test-api hook) reach the scene the same way.
@@ -492,6 +532,14 @@ export class HubWorldScene extends BaseScene {
         // Pokémon Square stations: walk up + press E/Space (doc 08)
         this.pondUnlocked = await this.storyState.hasBeat('square.pond');
         await this.createStations();
+
+        // The daily cycle (doc 20 §8 / doc 21 §4). Deliberately NOT awaited:
+        // the visitor is one server round-trip behind the rest of the square
+        // and arriving a moment late is invisible, whereas holding the fade-in
+        // on a network read is exactly the "hub blocked by a fetch" the
+        // offline rule forbids. Both calls self-guard on scene.isActive().
+        void this.createDailyVisitor();
+        void this.refreshCoinStation();
 
         // The west road (doc 22 §2): forgotten sign or open exit to the plot
         await this.createPlotGate();
@@ -1611,6 +1659,12 @@ export class HubWorldScene extends BaseScene {
                 this.westSpawn = { x: Math.round(obj.x), y: Math.round(obj.y) };
                 continue;
             }
+            // Remembered by name as well as applied: the day's visitor is
+            // added to `stations` AFTER create (its species isn't known until
+            // the daily cycle resolves), so by the time it exists the map is
+            // long out of scope. Without this its Tiled point would be the
+            // one anchor in the square that silently did nothing.
+            this.stationAnchors.set(obj.name, { x: Math.round(obj.x), y: Math.round(obj.y) });
             const station = this.stations.find(s => s.key === obj.name);
             if (station) {
                 station.x = Math.round(obj.x);
@@ -1788,11 +1842,27 @@ export class HubWorldScene extends BaseScene {
         }
     }
 
-    /** Station sign — the dojo's changes when nobody is manning it yet. */
+    /**
+     * The words over a station.
+     *
+     * `labelKey` wins over `label` wherever it is set — the literal is the
+     * pre-i18n fallback, not the shipped string. (It was declared and then
+     * never read, so the Play Yard's four keyed labels were rendering their
+     * English literals in every locale; honouring it here is that fix and
+     * the daily stations' only route to a keyed name.)
+     *
+     * Two stations also state a live condition in words rather than by
+     * colour: the dojo while its doors are shut, and Meowth once today's
+     * flip is spent.
+     */
     private stationLabel(station: HubStation): string {
-        return station.key === 'dojo' && !this.dojoUnlocked
-            ? this.storyText('story.square.dojo.label.closed')
-            : station.label;
+        if (station.key === 'dojo' && !this.dojoUnlocked) {
+            return this.storyText('story.square.dojo.label.closed');
+        }
+        if (station.key === 'coin' && this.coinFlipSpent) {
+            return this.storyText('story.daily.coin.station-spent');
+        }
+        return station.labelKey ? this.storyText(station.labelKey) : station.label;
     }
 
     /** Muted label tint for forgotten places (the gray of doc 19's fiction). */
@@ -1828,6 +1898,7 @@ export class HubWorldScene extends BaseScene {
                 .setDepth(50);
             this.keepLabelOnMap(label);
             if (station.key === 'pond') this.pondLabel = label;
+            if (station.key === 'coin') this.coinLabel = label;
 
             // Forgotten-place prop (doc 19): a sign, grayed out — the label
             // text plus the prop carry the state, never colour alone (the
@@ -1884,6 +1955,176 @@ export class HubWorldScene extends BaseScene {
             .setOrigin(0.5, 1)
             .setDepth(60)
             .setVisible(false);
+    }
+
+    // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
+
+    /**
+     * The Pokémon visiting the square today.
+     *
+     * Who it is comes from `DailyCycleService`: api-time's answer when it can
+     * be had, the identical pure function on the device clock when it cannot
+     * (doc 21 §6 fallback 1). Either way every player on a given UTC day gets
+     * the same visitor, which is the whole promise of the feature — and an
+     * offline player is never told anything is wrong, because from where they
+     * stand nothing is.
+     *
+     * Failures degrade one step at a time and never reach the player as an
+     * error: no persona for the species (a contract ahead of this client) or
+     * no sprite on the CDN means the square is simply empty today, which is
+     * doc 21 §6's third fallback — content that is genuinely optional does
+     * not happen, silently.
+     */
+    private async createDailyVisitor(): Promise<void> {
+        const visitId = this.hubVisitId;
+        // The scene instance is reused across transitions, so last visit's
+        // entry is still in the array — drop it before adding today's, or the
+        // square accumulates visitors one dungeon run at a time.
+        const stale = this.stations.findIndex(s => s.key === 'visitor');
+        if (stale >= 0) this.stations.splice(stale, 1);
+        this.stationNpcSprites.delete('visitor');
+
+        const day = await this.dailyCycle.resolve();
+        // A previous visit's resolve can still be in flight when the next one
+        // starts (a quick dungeon in and out beats the 4s day read), and two
+        // tails both pushing would stage two visitors on one square.
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) {
+            console.warn(
+                `[Daily] no persona for ${day.visitor.species} — no visitor in the square today`,
+            );
+            return;
+        }
+
+        const name = this.storyState.speciesName(day.visitor.species);
+        const anchor = this.stationAnchors.get('visitor') ?? VISITOR_POINT;
+        const station: HubStation = {
+            key: 'visitor',
+            label: name,
+            x: anchor.x,
+            y: anchor.y,
+            npcId: String(day.visitor.dexNo).padStart(4, '0'),
+            npcName: name,
+        };
+        this.stations.push(station);
+
+        const label = this.addHubText(station.x, station.y - 30, name, 12, { color: '#ffffff' })
+            .setOrigin(0.5, 1)
+            .setDepth(50);
+        this.keepLabelOnMap(label);
+
+        try {
+            // A visitor stands and idles like any counter NPC, so it takes the
+            // same narrow set — never a FULL load (see sprite-animation-sets).
+            const manager = await this.pokemonLoader.loadPokemon(this, station.npcId!, name, {
+                shiny: day.visitor.shiny,
+                animations: HUB_NPC_ANIMATIONS,
+            });
+            if (!manager || !this.scene.isActive() || visitId !== this.hubVisitId) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(station.x, station.y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setDepth(40);
+            this.stationNpcSprites.set('visitor', sprites);
+        } catch {
+            /* The sprite is flavor — the visitor is still talkable */
+        }
+    }
+
+    /**
+     * Today's visitor, in their own voice: a greeting, one want and one
+     * opinion (doc 20 §8 rule 2). Nothing here is a reward and nothing here
+     * gates anything, so it is identical offline.
+     */
+    private async openVisitorStation(): Promise<void> {
+        const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) return;
+        const speaker = {
+            dexNo: day.visitor.dexNo,
+            name: this.storyState.speciesName(day.visitor.species),
+            emotion: 'Normal',
+        };
+        const lines: StoryLine[] = VISITOR_LINE_SUFFIXES.map(suffix => ({
+            text: this.storyText(`${persona.keyBase}.${suffix}`),
+            speaker,
+        }));
+        // The shiny coat is a roughly-once-a-month flourish: SAY it as well
+        // as render it, or a player who can't make out the palette never
+        // learns that today's visitor was the rare one.
+        if (day.visitor.shiny) {
+            lines.unshift({ text: this.storyText('story.visitor.shiny') });
+        }
+        this.dialogBusy = true;
+        try {
+            await this.sayStory(lines);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * Re-read whether today's flip is spent and say so over Meowth's head.
+     *
+     * Local-only and total: the day key comes from the last resolution (or
+     * this device's clock) and the record is in the save, so this answers
+     * with the server down. A read that throws leaves the label alone rather
+     * than inventing an available flip.
+     */
+    private async refreshCoinStation(): Promise<void> {
+        try {
+            const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+            this.coinFlipSpent = await this.townRecords.coinFlipSpentToday(day.dayKey);
+        } catch {
+            return;
+        }
+        if (!this.scene.isActive() || !this.coinLabel?.scene) return;
+        const station = this.stations.find(s => s.key === 'coin');
+        if (!station) return;
+        this.coinLabel.setText(this.stationLabel(station));
+        this.keepLabelOnMap(this.coinLabel);
+    }
+
+    /**
+     * Meowth's coin toss (doc 21 §4): one line in his voice, then the panel.
+     *
+     * The refusal path lives in the panel, not here — the toss is offered the
+     * same way whether or not the server can be reached, and the honest "it
+     * needs a connection" is said once the player has actually asked for it.
+     * Anything else would be a station that greys itself out for a player who
+     * is simply offline.
+     */
+    private async openCoinFlipStation(): Promise<void> {
+        const meowth = {
+            dexNo: 52,
+            name: this.storyState.speciesName('Meowth'),
+            emotion: 'Normal',
+        };
+        await this.refreshCoinStation();
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([
+                {
+                    text: this.storyText(
+                        this.coinFlipSpent
+                            ? 'story.daily.coin.greet-spent'
+                            : 'story.daily.coin.greet',
+                    ),
+                    speaker: meowth,
+                },
+            ]);
+        } finally {
+            this.dialogBusy = false;
+        }
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(CoinFlipDialogComponent);
+        ref.closed.subscribe(() => {
+            this.dialogBusy = false;
+            void this.refreshCoinStation();
+        });
     }
 
     /**
@@ -2016,6 +2257,12 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'pond':
                 await this.openPondStation();
+                return;
+            case 'coin':
+                await this.openCoinFlipStation();
+                return;
+            case 'visitor':
+                await this.openVisitorStation();
                 return;
             case 'plot':
                 await this.openTownStation(key);

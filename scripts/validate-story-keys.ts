@@ -110,6 +110,26 @@ if (personaBases.length === 0) {
 // from the scanned set or every persona would report as "missing".
 for (const base of personaBases) referenced.delete(base);
 
+/**
+ * Daily hub visitors (doc 20 §8) work the same way: one `keyBase` per pool
+ * species, three lines hanging off it. The pool itself lives in
+ * @singularity/pmd-contracts (api-time draws from the same table), so the
+ * table read here is the CLIENT's persona list — `daily-visitor.spec.ts` is
+ * the other half of the guard and holds it to the pool.
+ */
+const VISITOR_FILE = join(SRC, 'app/shared/config/daily-visitor.ts');
+const VISITOR_SUFFIXES = ['greet', 'want', 'opinion'];
+const visitorBases = [
+    ...readFileSync(VISITOR_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
+].map(match => match[1]);
+if (visitorBases.length < 20) {
+    fail(
+        `daily-visitor.ts yielded only ${visitorBases.length} visitor keyBase values — ` +
+            'the reader is stale (did the persona row format change?)',
+    );
+}
+for (const base of visitorBases) referenced.delete(base);
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
@@ -159,6 +179,7 @@ const VARIANTS = [
         'marowak-last',
     ].map(v => `story.dojo.bout.${v}.name`),
     ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
+    ...visitorBases.flatMap(base => VISITOR_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     // Home building (doc 22). Listing these by hand is the point: a new
     // furniture piece, placement rule or resident mood cannot ship without
     // its line, because the family is enumerated here and checked below.
