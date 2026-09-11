@@ -12,9 +12,12 @@ const config = createAngularConfig({
 config.push({
     ignores: [
         'scripts/**/*.js',
-        // Node CLI scripts (run via --experimental-strip-types) live outside
-        // the app tsconfig projects, so the typed linter can't parse them
+        // Node CLI scripts (run via --experimental-transform-types) live
+        // outside the app tsconfig projects, so the typed linter can't parse
+        // them. Same for the ESM resolver hook those scripts load with
+        // `--import` (scripts/ts-extension-resolver.mjs).
         'scripts/**/*.ts',
+        'scripts/**/*.mjs',
         // Exclude dungeon-mystery library fork from linting
         'src/app/shared/lib/dungeon-mystery/**',
     ],
