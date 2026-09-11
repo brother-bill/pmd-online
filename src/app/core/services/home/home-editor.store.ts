@@ -1,0 +1,643 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SaveService } from '../save/save.service';
+import { SyncService } from '../sync/sync.service';
+import { HomeService } from './home.service';
+import { HomeVisitStore } from './home-visit.store';
+import {
+    FURNITURE_REGISTRY,
+    getFurnitureDef,
+    nextRotation,
+} from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
+import type { SwatchDef } from '../../../shared/config/swatch-registry';
+import {
+    EXTERIOR_ID,
+    EXTERIOR_SIZE,
+    itemAt,
+    refusalKey,
+    roomsForTier,
+    slotCap,
+    validatePlacement,
+} from '../../../shared/lib/home/placement';
+import type {
+    Cell,
+    PlacedItem,
+    PlacementResult,
+    RoomLayout,
+} from '../../../shared/lib/home/placement';
+
+/**
+ * The home placement editor's state (design doc 22 §5.4, T2b).
+ *
+ * The palette (Angular) and the cursor (Phaser) are two VIEWS of this one
+ * store — neither owns state, so keyboard, gamepad and touch all drive the
+ * same six operations and no input world can do something another cannot.
+ * That is what makes "a full place/rotate/undo/done cycle by keyboard alone
+ * and by pad alone" a unit test rather than a manual pass.
+ *
+ * Every commit writes `pmdHome` immediately and marks the sync throttle
+ * dirty: there is no Save button to forget, and a closed tab loses nothing.
+ */
+
+/** One row of the palette: a piece you own, and how many of it. */
+export interface CatalogueRow {
+    furnitureId: string;
+    def: FurnitureDef;
+    /** Copies in storage + bag that are NOT already placed. */
+    owned: number;
+}
+
+/** A wallpaper/floor you own, offered by the swatch picker. */
+export interface SwatchRow {
+    swatchId: string;
+    def: SwatchDef;
+}
+
+/** Announcements are keys, not prose — the overlay translates and speaks. */
+export interface EditorAnnouncement {
+    key: string;
+    params?: Record<string, string>;
+    /** Bumped on every announcement so a repeated message still re-reads. */
+    seq: number;
+}
+
+/** The single reversible step "undo" walks back (doc 22 §5.4). */
+type UndoStep =
+    | { kind: 'place'; roomId: string; item: PlacedItem }
+    | { kind: 'pick-up'; roomId: string; item: PlacedItem }
+    | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: PlacedRoomSwatch };
+
+interface PlacedRoomSwatch {
+    tileset: string;
+    variant: string;
+}
+
+/** Re-exported for the T2b call sites; the constant lives in `placement`. */
+export { EXTERIOR_SIZE } from '../../../shared/lib/home/placement';
+
+@Injectable({ providedIn: 'root' })
+export class HomeEditorStore {
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+    private readonly homes = inject(HomeService);
+    private readonly visits = inject(HomeVisitStore);
+
+    // ─── state ───
+
+    private readonly _open = signal(false);
+    /** The plot scene reads this as the third `isUiCaptured` term. */
+    readonly open = this._open.asReadonly();
+
+    private readonly _tier = signal(0);
+    readonly tier = this._tier.asReadonly();
+
+    private readonly _rooms = signal<RoomLayout[]>([]);
+    readonly rooms = this._rooms.asReadonly();
+
+    private readonly _activeRoom = signal(0);
+    readonly activeRoomIndex = this._activeRoom.asReadonly();
+
+    readonly room = computed<RoomLayout | undefined>(
+        () => this._rooms()[this._activeRoom()],
+    );
+
+    private readonly _cursor = signal<Cell>({ x: 0, y: 0 });
+    readonly cursor = this._cursor.asReadonly();
+
+    private readonly _rot = signal(0);
+    readonly rot = this._rot.asReadonly();
+
+    /** The piece the cursor is carrying, or null when browsing/picking up. */
+    private readonly _held = signal<string | null>(null);
+    readonly heldFurnitureId = this._held.asReadonly();
+    readonly heldDef = computed(() => {
+        const id = this._held();
+        return id ? getFurnitureDef(id) : undefined;
+    });
+
+    private readonly _catalogue = signal<CatalogueRow[]>([]);
+    readonly catalogue = this._catalogue.asReadonly();
+
+    private readonly _swatches = signal<SwatchRow[]>([]);
+    readonly swatches = this._swatches.asReadonly();
+
+    private readonly _announcement = signal<EditorAnnouncement | null>(null);
+    readonly announcement = this._announcement.asReadonly();
+    private announceSeq = 0;
+
+    private readonly _undo = signal<UndoStep | null>(null);
+    readonly canUndo = computed(() => this._undo() !== null);
+
+    /** Monotonic instance counter — never Date.now() (doc 22 §4). */
+    private instanceCounter = 0;
+
+    // ─── derived ───
+
+    /**
+     * Live validity of the carried piece at the cursor. The overlay renders
+     * this as BOTH a tint and the words "fits"/"blocked", never colour alone
+     * (doc 22 §10 / WCAG 1.4.1).
+     */
+    readonly validity = computed<PlacementResult | null>(() => {
+        const held = this._held();
+        const room = this.room();
+        if (!held || !room) return null;
+        const def = getFurnitureDef(held);
+        if (!def) return null;
+        return validatePlacement(this.contextFor(room), this.candidate(def));
+    });
+
+    readonly validityKey = computed(() => {
+        const result = this.validity();
+        if (!result) return null;
+        return result.ok ? 'story.home.editor.fits' : refusalKey(result.reason);
+    });
+
+    /** The placed piece under the cursor — what "pick up" would take. */
+    readonly itemUnderCursor = computed<PlacedItem | undefined>(() => {
+        const room = this.room();
+        return room ? itemAt(room, this._cursor()) : undefined;
+    });
+
+    /** Interior rooms share one cap; the yard has its own (doc 22 §9). */
+    readonly slotsUsed = computed(() => {
+        const rooms = this._rooms();
+        const exterior = this.room()?.id === EXTERIOR_ID;
+        return rooms
+            .filter(r => (r.id === EXTERIOR_ID) === exterior)
+            .reduce((sum, r) => sum + r.placed.length, 0);
+    });
+
+    readonly slotsTotal = computed(() =>
+        slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
+    );
+
+    // ─── lifecycle ───
+
+    /**
+     * Load the saved home and open the editor. Refuses at tier 0: a tent has
+     * no grid to place anything on, and saying so is friendlier than an
+     * editor with nowhere to put a chair.
+     */
+    async openEditor(): Promise<boolean> {
+        // MP-1 (doc 22 §6): a visitor renders, never writes. The visit store
+        // has no write path at all, so this refusal is not the guard — it is
+        // the *explanation*, said out loud instead of a dead button.
+        if (this.visits.readOnly()) {
+            this.announce('story.home.visit.read-only');
+            return false;
+        }
+        if (!(await this.load())) {
+            this.announce('story.home.editor.no-room');
+            return false;
+        }
+        this._open.set(true);
+        this.announce('story.home.editor.opened');
+        return true;
+    }
+
+    /**
+     * Load the home WITHOUT opening the editor. The plot scene needs the
+     * rooms to draw the house whether or not anyone is decorating it, and
+     * having one loader means the picture and the editor can never disagree
+     * about what is placed where.
+     */
+    async loadForView(): Promise<boolean> {
+        return this.load();
+    }
+
+    private async load(): Promise<boolean> {
+        const home = await this.save.getHome();
+        const tier = home.tier ?? 0;
+        const shapes = roomsForTier(tier);
+        this._tier.set(tier);
+        if (shapes.length === 0) {
+            this._rooms.set([]);
+            return false;
+        }
+        this._rooms.set(this.hydrateRooms(home, shapes));
+        this._activeRoom.set(0);
+        this._cursor.set(this.clamp({ x: 1, y: 1 }));
+        this._rot.set(0);
+        this._held.set(null);
+        this._undo.set(null);
+        this.instanceCounter = this.highestCounter() + 1;
+        await this.refreshCatalogue();
+        return true;
+    }
+
+    /**
+     * Whether the player is standing in the house right now. The plot scene
+     * sets it; the overlay reads it to offer "Decorate" — which is how the
+     * editor is opened by tap, since a touch device has no F key and no
+     * face buttons (doc 22 §5.5).
+     */
+    private readonly _insideHouse = signal(false);
+    readonly insideHouse = this._insideHouse.asReadonly();
+
+    setInsideHouse(inside: boolean): void {
+        this._insideHouse.set(inside);
+        if (!inside && this._open()) this.close();
+    }
+
+    /**
+     * Done. Everything is already saved locally; this drops the overlay and
+     * offers the finished house to the two visiting layers (doc 22 §6.2):
+     * the server copy through the publish throttle — Done, never a placement
+     * — and any live visitor standing in the room right now.
+     */
+    close(): void {
+        this._open.set(false);
+        this._held.set(null);
+        this._undo.set(null);
+        this.homes.markDirty();
+        this.visits.notifyHomeChanged();
+        this.announce('story.home.editor.closed');
+    }
+
+    // ─── cursor and selection ───
+
+    moveCursor(dx: number, dy: number): void {
+        const before = this._cursor();
+        const next = this.clamp({ x: before.x + dx, y: before.y + dy });
+        if (next.x === before.x && next.y === before.y) return;
+        this._cursor.set(next);
+    }
+
+    /** Touch: tap a cell to move the cursor there (no drag-only ops, 2.5.7). */
+    setCursor(cell: Cell): void {
+        this._cursor.set(this.clamp(cell));
+    }
+
+    selectRoom(index: number): void {
+        if (index < 0 || index >= this._rooms().length) return;
+        this._activeRoom.set(index);
+        this._cursor.set(this.clamp({ x: 1, y: 1 }));
+    }
+
+    /** Pick a piece out of the palette; the cursor starts carrying it. */
+    select(furnitureId: string | null): void {
+        if (furnitureId === null) {
+            this._held.set(null);
+            return;
+        }
+        const def = getFurnitureDef(furnitureId);
+        if (!def) return;
+        const row = this._catalogue().find(r => r.furnitureId === furnitureId);
+        if (!row || row.owned <= 0) {
+            this.announce('story.home.editor.none-left', { item: def.label });
+            return;
+        }
+        this._held.set(furnitureId);
+        this._rot.set(0);
+        this.announce('story.home.editor.selected', { item: def.label });
+    }
+
+    rotate(): void {
+        const def = this.heldDef();
+        if (!def) {
+            this.announce('story.home.editor.nothing-held');
+            return;
+        }
+        if (def.rotations === 1) {
+            this.announce('story.home.editor.no-rotation', { item: def.label });
+            return;
+        }
+        this._rot.set(nextRotation(def, this._rot()));
+        this.announce('story.home.editor.rotated', { item: def.label });
+    }
+
+    // ─── the four commits ───
+
+    /** Place the carried piece at the cursor. */
+    async place(): Promise<boolean> {
+        const def = this.heldDef();
+        const room = this.room();
+        if (!def || !room) {
+            this.announce('story.home.editor.nothing-held');
+            return false;
+        }
+        const candidate = this.candidate(def);
+        const result = validatePlacement(this.contextFor(room), candidate);
+        if (!result.ok) {
+            // Announced, not merely drawn in red (doc 22 §10 / WCAG 4.1.3)
+            this.announce(refusalKey(result.reason), { item: def.label });
+            return false;
+        }
+        // Inventory truth (doc 22 §4): the piece LEAVES the storeroom. If it
+        // isn't really there, nothing is placed — no duplication, ever.
+        if (!(await this.takeFromInventory(def.id))) {
+            this.announce('story.home.editor.none-left', { item: def.label });
+            await this.refreshCatalogue();
+            return false;
+        }
+        this.mutateRoom(room.id, r => ({ ...r, placed: [...r.placed, candidate] }));
+        // The id is spent — the next piece gets the next number, so two
+        // pieces can never collide even inside one editor session.
+        this.instanceCounter++;
+        this._undo.set({ kind: 'place', roomId: room.id, item: candidate });
+        await this.persist();
+        await this.refreshCatalogue();
+        // Carry on holding the piece while copies remain — decorating is
+        // repetitive by nature and re-picking the palette row every time is
+        // the kind of friction that ends a session.
+        if (!this.ownedCount(def.id)) this._held.set(null);
+        this.announce('story.home.editor.placed', { item: def.label });
+        return true;
+    }
+
+    /** Take the piece under the cursor back into the storeroom. */
+    async pickUp(): Promise<boolean> {
+        const room = this.room();
+        const target = this.itemUnderCursor();
+        if (!room || !target) {
+            this.announce('story.home.editor.nothing-here');
+            return false;
+        }
+        const def = getFurnitureDef(target.furnitureId);
+        this.mutateRoom(room.id, r => ({
+            ...r,
+            placed: r.placed.filter(p => p.instanceId !== target.instanceId),
+        }));
+        await this.returnToInventory(target.furnitureId);
+        this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
+        await this.persist();
+        await this.refreshCatalogue();
+        this.announce('story.home.editor.picked-up', { item: def?.label ?? target.furnitureId });
+        return true;
+    }
+
+    /** Enter places the carried piece; with empty hands it picks one up. */
+    async confirm(): Promise<boolean> {
+        return this._held() ? this.place() : this.pickUp();
+    }
+
+    /** Re-skin the active room from an owned swatch (doc 22 §5.3). */
+    async applySwatch(swatchId: string): Promise<boolean> {
+        const room = this.room();
+        const def = getSwatchDef(swatchId);
+        if (!room || !def) return false;
+        if (room.id === EXTERIOR_ID) {
+            this.announce('story.home.editor.no-swatch-outdoors');
+            return false;
+        }
+        if (!this._swatches().some(s => s.swatchId === swatchId)) {
+            this.announce('story.home.editor.swatch-locked', { item: def.themeName });
+            return false;
+        }
+        const previous = def.section === 'wall' ? room.wallpaper : room.floor;
+        this.mutateRoom(room.id, r =>
+            def.section === 'wall'
+                ? { ...r, wallpaper: swatchRef(def) }
+                : { ...r, floor: swatchRef(def) },
+        );
+        this._undo.set({ kind: 'swatch', roomId: room.id, section: def.section, previous });
+        await this.persist();
+        this.announce(
+            def.section === 'wall'
+                ? 'story.home.editor.wallpaper-set'
+                : 'story.home.editor.floor-set',
+            { item: def.themeName },
+        );
+        return true;
+    }
+
+    /**
+     * One level of undo (doc 22 §5.4): the last commit, kept as a reversible
+     * diff. Deliberately single-level — a decorating session is dozens of
+     * small commits, and a deep stack would need its own inventory ledger to
+     * stay honest about where each piece went.
+     */
+    async undo(): Promise<boolean> {
+        const step = this._undo();
+        if (!step) {
+            this.announce('story.home.editor.nothing-to-undo');
+            return false;
+        }
+        this._undo.set(null);
+        switch (step.kind) {
+            case 'place': {
+                this.mutateRoom(step.roomId, r => ({
+                    ...r,
+                    placed: r.placed.filter(p => p.instanceId !== step.item.instanceId),
+                }));
+                await this.returnToInventory(step.item.furnitureId);
+                break;
+            }
+            case 'pick-up': {
+                // Put it back exactly where it was — and take the copy the
+                // pick-up handed us back out of the storeroom again.
+                if (!(await this.takeFromInventory(step.item.furnitureId))) {
+                    this.announce('story.home.editor.nothing-to-undo');
+                    return false;
+                }
+                this.mutateRoom(step.roomId, r => ({ ...r, placed: [...r.placed, step.item] }));
+                break;
+            }
+            case 'swatch': {
+                this.mutateRoom(step.roomId, r =>
+                    step.section === 'wall'
+                        ? { ...r, wallpaper: step.previous }
+                        : { ...r, floor: step.previous },
+                );
+                break;
+            }
+        }
+        await this.persist();
+        await this.refreshCatalogue();
+        this.announce('story.home.editor.undone');
+        return true;
+    }
+
+    // ─── inventory truth (doc 22 §4) ───
+
+    /**
+     * Take one copy out of the player's things. The storeroom comes first —
+     * furniture is bulky and that is where the wares counter's deliveries
+     * settle — and the bag is the fallback for a piece just bought.
+     */
+    private async takeFromInventory(itemId: string): Promise<boolean> {
+        if (await this.save.consumeFromStorage(itemId, 1)) return true;
+        return this.save.removeFromBag(itemId, 1);
+    }
+
+    /**
+     * Give one copy back. Always to the storeroom, cap-aware: what fits goes
+     * in normally and the rest waits in the locked over-cap bin exactly as
+     * run loot does, so a picked-up piece is never destroyed by a full store.
+     */
+    private async returnToInventory(itemId: string): Promise<void> {
+        await this.save.bankToStorage(itemId, 1);
+    }
+
+    private ownedCount(itemId: string): number {
+        return this._catalogue().find(r => r.furnitureId === itemId)?.owned ?? 0;
+    }
+
+    async refreshCatalogue(): Promise<void> {
+        const [storage, bag] = await Promise.all([this.save.getStorage(), this.save.getBag()]);
+        const counts = new Map<string, number>();
+        for (const entry of storage) {
+            counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty + entry.lockedQty);
+        }
+        for (const entry of bag) {
+            counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty);
+        }
+
+        this._catalogue.set(
+            [...counts.entries()]
+                .filter(([id]) => FURNITURE_REGISTRY[id])
+                .map(([id, owned]) => ({
+                    furnitureId: id,
+                    def: FURNITURE_REGISTRY[id],
+                    owned,
+                }))
+                .sort((a, b) => a.def.label.localeCompare(b.def.label)),
+        );
+
+        this._swatches.set(
+            [...counts.keys()]
+                .map(id => ({ id, def: getSwatchDef(id) }))
+                .filter((row): row is { id: string; def: SwatchDef } => !!row.def)
+                .map(row => ({ swatchId: row.id, def: row.def }))
+                .sort((a, b) => a.def.id.localeCompare(b.def.id)),
+        );
+    }
+
+    // ─── persistence ───
+
+    /**
+     * Autosave on every commit + the sync throttle (doc 22 §5.4). The whole
+     * home is one small doc, so a write per placement is cheap and there is
+     * no half-committed state a crash can leave behind.
+     */
+    private async persist(): Promise<void> {
+        const rooms = this._rooms();
+        await this.save.updateHome({
+            tier: this._tier(),
+            rooms: rooms.map(r => ({
+                id: r.id,
+                w: r.w,
+                h: r.h,
+                ...(r.wallpaper ? { wallpaper: r.wallpaper } : {}),
+                ...(r.floor ? { floor: r.floor } : {}),
+                placed: r.placed.map(p => ({ ...p })),
+            })),
+        });
+        this.sync.markDirty();
+    }
+
+    // ─── internals ───
+
+    private hydrateRooms(
+        home: { rooms?: Record<string, unknown>[] },
+        shapes: { w: number; h: number }[],
+    ): RoomLayout[] {
+        const saved = new Map<string, Record<string, unknown>>();
+        for (const raw of home.rooms ?? []) {
+            if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
+        }
+        const rooms: RoomLayout[] = shapes.map((shape, index) => {
+            const id = index === 0 ? 'main' : 'ext';
+            return this.roomFrom(saved.get(id), id, shape.w, shape.h);
+        });
+        // The yard is a ROOM, not doc 22 §4's separate `exterior[]` array.
+        // One shape means one validator, one renderer and one cursor: the
+        // yard's differences (no wall row, no door rule, `outdoors` only,
+        // its own slot cap) are three lines in `validatePlacement` instead
+        // of a parallel code path. `pmdHome.placed` therefore stays unused.
+        // Everything outdoors lives here, and the four campsite slots do not
+        // wait for tier 4's fence line (doc 22 §3.2).
+        rooms.push(
+            this.roomFrom(
+                saved.get(EXTERIOR_ID),
+                EXTERIOR_ID,
+                EXTERIOR_SIZE.w,
+                EXTERIOR_SIZE.h,
+            ),
+        );
+        return rooms;
+    }
+
+    private roomFrom(
+        raw: Record<string, unknown> | undefined,
+        id: string,
+        w: number,
+        h: number,
+    ): RoomLayout {
+        const placedRaw = Array.isArray(raw?.['placed']) ? (raw!['placed'] as unknown[]) : [];
+        const placed: PlacedItem[] = [];
+        for (const entry of placedRaw) {
+            const item = entry as Partial<PlacedItem>;
+            const def = item.furnitureId ? getFurnitureDef(item.furnitureId) : undefined;
+            // A save from a build that knew a piece this build does not must
+            // not crash the editor; drop the row and keep the room.
+            if (!def || typeof item.x !== 'number' || typeof item.y !== 'number') continue;
+            placed.push({
+                instanceId: String(item.instanceId ?? `${def.id}-0`),
+                furnitureId: def.id,
+                x: item.x,
+                y: item.y,
+                rot: (item.rot ?? 0) as 0 | 1 | 2 | 3,
+                layer: def.layer,
+            });
+        }
+        return {
+            id,
+            w,
+            h,
+            wallpaper: raw?.['wallpaper'] as PlacedRoomSwatch | undefined,
+            floor: raw?.['floor'] as PlacedRoomSwatch | undefined,
+            placed,
+        };
+    }
+
+    private highestCounter(): number {
+        let highest = 0;
+        for (const room of this._rooms()) {
+            for (const item of room.placed) {
+                const tail = Number(item.instanceId.slice(item.instanceId.lastIndexOf('-') + 1));
+                if (Number.isFinite(tail)) highest = Math.max(highest, tail);
+            }
+        }
+        return highest;
+    }
+
+    private candidate(def: FurnitureDef): PlacedItem {
+        const cursor = this._cursor();
+        return {
+            instanceId: `${def.id}-${this.instanceCounter}`,
+            furnitureId: def.id,
+            x: cursor.x,
+            y: cursor.y,
+            rot: this._rot() as 0 | 1 | 2 | 3,
+            layer: def.layer,
+        };
+    }
+
+    private contextFor(room: RoomLayout) {
+        const exterior = room.id === EXTERIOR_ID;
+        const placedInBucket = this._rooms()
+            .filter(r => (r.id === EXTERIOR_ID) === exterior)
+            .reduce((sum, r) => sum + r.placed.length, 0);
+        return { room, tier: this._tier(), placedInBucket };
+    }
+
+    private mutateRoom(roomId: string, fn: (room: RoomLayout) => RoomLayout): void {
+        this._rooms.update(rooms => rooms.map(r => (r.id === roomId ? fn(r) : r)));
+    }
+
+    private clamp(cell: Cell): Cell {
+        const room = this.room();
+        if (!room) return { x: 0, y: 0 };
+        return {
+            x: Math.max(0, Math.min(room.w - 1, cell.x)),
+            y: Math.max(0, Math.min(room.h - 1, cell.y)),
+        };
+    }
+
+    private announce(key: string, params?: Record<string, string>): void {
+        this._announcement.set({ key, params, seq: ++this.announceSeq });
+    }
+}

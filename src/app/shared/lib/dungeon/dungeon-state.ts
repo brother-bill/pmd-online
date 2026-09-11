@@ -36,6 +36,13 @@ interface ItemTypeTest {
 /** Share of floor item spawns that are Poké piles instead of items. */
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
 
+/**
+ * Every trap a normal dungeon floor may hold. Restricted modes pass their
+ * own pool to `setTrapSalt` — the sprite for each of these is preloaded by
+ * the dungeon scene, so a pool may only ever narrow this list.
+ */
+export const DEFAULT_TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'] as const;
+
 export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
     private changes = new Set<string>(); // Track changed tiles
@@ -211,9 +218,17 @@ export class DungeonStateManager {
 
     /** Per-floor salt for trap identities — set on every floor build. */
     private trapSalt = 0;
+    private trapPool: readonly string[] = DEFAULT_TRAP_TYPES;
 
-    setTrapSalt(salt: number): void {
+    /**
+     * Arm this floor's trap identities. `pool` restricts which traps the
+     * floor may hold — the Marowak Dojo lays a subset (dojo-config), where
+     * a Hunger trap would be meaningless in a bellyless bout and a Warp
+     * across a 13-wide arena is a coin flip rather than a hazard.
+     */
+    setTrapSalt(salt: number, pool: readonly string[] = DEFAULT_TRAP_TYPES): void {
         this.trapSalt = salt >>> 0;
+        this.trapPool = pool.length > 0 ? pool : DEFAULT_TRAP_TYPES;
     }
 
     revealTrap(x: number, y: number): string | null {
@@ -221,16 +236,16 @@ export class DungeonStateManager {
         const state = this.tileStates.get(key);
         if (!state?.hasTrap) return null;
 
-        // Trap identity is a pure function of (floor salt, tile) — authority
-        // bucket 1 (doc 10 §2.1): every client reveals the SAME trap with no
-        // events needed, and re-revealing is stable. The old Math.random
-        // roll here meant two screens could name the same tile differently.
-        const TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
+        // Trap identity is a pure function of (floor salt, tile, pool) —
+        // authority bucket 1 (doc 10 §2.1): every client reveals the SAME
+        // trap with no events needed, and re-revealing is stable. The old
+        // Math.random roll here meant two screens could name the same tile
+        // differently.
         let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
         h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
         h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
         h ^= h >>> 13;
-        const trapType = TRAP_TYPES[h % TRAP_TYPES.length];
+        const trapType = this.trapPool[h % this.trapPool.length];
         state.hasTrap.trapType = trapType;
         state.hasTrap.revealed = true;
         this.changes.add(key);

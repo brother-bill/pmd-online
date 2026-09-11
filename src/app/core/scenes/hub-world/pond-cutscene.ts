@@ -1,0 +1,106 @@
+import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type {
+    CutsceneStage,
+    StagePoint,
+} from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type {
+    StoryLine,
+    StoryTextResult,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
+
+/** Everything the pond unlock beat needs from the hub scene. */
+export interface PondCutsceneContext {
+    stage: CutsceneStage;
+    director: CutsceneDirector;
+    /** Keyed line pipeline, cast params pre-injected (doc 14 §3). */
+    script: StoryScript;
+    /** Species display name through i18n (doc 13 §14 rule 5). */
+    speciesName(species: string): string;
+    /** Show dialogue boxes and block until the last line is advanced. */
+    say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
+    /** The pond station's spot on the live map. */
+    pondPoint: StagePoint;
+    /** Live position of the Luminous Spring NPC (Manaphy — the grudge). */
+    springPoint: StagePoint | null;
+    /** The local player's sprite (for facing/emotes). */
+    playerSprite: { x: number; y: number; displayHeight?: number };
+    playSfx(key: string): void;
+    /** Re-follow the player when the camera comes back. */
+    restoreCamera(): void;
+}
+
+const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
+
+/** Portrait dex numbers, for the caller's portrait pre-warm. */
+export const POND_CUTSCENE_DEX_NOS = [WHISCASH.dexNo];
+
+/**
+ * Per-beat theater budget. Same posture as the awakening scene: Phaser
+ * tweens only advance when the render loop steps, so on a wedged loop every
+ * staged beat must degrade to the dialog-only form instead of hanging the
+ * unlock. DOM timers race the tween promises (deadline-hardened).
+ */
+const BEAT_DEADLINE_MS = 8_000;
+
+function bounded<T>(work: Promise<T>, ms = BEAT_DEADLINE_MS): Promise<T | undefined> {
+    return Promise.race([work, new Promise<undefined>(resolve => setTimeout(resolve, ms))]);
+}
+
+/**
+ * `square.pond` unlock (doc 27 §1, doc 20 §4 cast row): the second Tiny
+ * Woods visit turned up an Old Rod, and the elder it belongs to wakes up.
+ * Whiscash "lost his lines" — fishing lines and story lines both — and the
+ * player returning one is the whole scene. One small want, one grudge
+ * (Manaphy's spring, next door, "outranks" the pond), and the rod changes
+ * hands. Fast: surface, three exchanges, settle back into the mud.
+ */
+export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
+    const { stage, director, script } = ctx;
+    const whiscash = script.as({ ...WHISCASH, name: ctx.speciesName(WHISCASH.species) });
+
+    // The pond stirs — Whiscash surfaces where his station will stand.
+    ctx.playSfx('EVT_CH01_Transition');
+    await bounded(director.flashWhite(1));
+    const elder = await bounded(stage.spawn(WHISCASH.species, ctx.pondPoint, { facing: 'right', depth: 40 }));
+
+    if (!elder) {
+        // Sprite load failed or the loop is starved — dialog-only fallback.
+        await ctx.say([
+            script.narrator('story.square.pond.unlock.narrator'),
+            whiscash('story.square.pond.unlock.1'),
+            whiscash('story.square.pond.unlock.2'),
+            whiscash('story.square.pond.unlock.3'),
+            whiscash('story.square.pond.unlock.4'),
+        ]);
+        stage.destroyAll();
+        ctx.restoreCamera();
+        return;
+    }
+
+    await bounded(director.panTo(ctx.pondPoint, 600));
+    await bounded(director.emote(elder.sprite, '…'));
+    await ctx.say([
+        script.narrator('story.square.pond.unlock.narrator'),
+        whiscash('story.square.pond.unlock.1'),
+        whiscash('story.square.pond.unlock.2'),
+    ]);
+
+    // The grudge looks toward the spring next door.
+    if (ctx.springPoint) {
+        elder.faceToward(ctx.springPoint);
+        await bounded(director.emote(elder.sprite, '💢'));
+    }
+    await ctx.say([whiscash('story.square.pond.unlock.3')]);
+
+    // The rod changes hands.
+    elder.faceToward(ctx.playerSprite);
+    await bounded(director.emote(ctx.playerSprite, '!'));
+    await ctx.say([
+        whiscash('story.square.pond.unlock.4'),
+        whiscash('story.square.pond.unlock.5'),
+    ]);
+
+    stage.destroyAll();
+    ctx.restoreCamera();
+}

@@ -1,0 +1,1382 @@
+import { Injector, effect, inject, isDevMode, untracked } from '@angular/core';
+import type { EffectRef } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { BaseScene } from '../base/base.scene';
+import { Scenes } from '../../../shared/enums/scenes';
+import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { AssetService } from '../../services/asset.service';
+import { DialogService } from '../../services/dialog/dialog.service';
+import { SaveService } from '../../services/save/save.service';
+import { MusicService } from '../../services/music/music.service';
+import { PartySessionService } from '../../services/party/party-session.service';
+import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PLOT_BGM } from '../../../shared/config/music-registry';
+import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { HomeEditorStore } from '../../services/home/home-editor.store';
+import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
+import { HomeResidentsService } from '../../services/home/home-residents.service';
+import { HomeVisitStore } from '../../services/home/home-visit.store';
+import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { roomDoor } from '../../../shared/lib/home/placement';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
+import {
+    CELL_PX,
+    INTERIOR_DEPTHS,
+    buildInteriorSet,
+    cellToWorld,
+    propKey,
+    worldToCell,
+} from './interior-set';
+import type { InteriorSet } from './interior-set';
+import type {
+    StoryTextData,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+
+/** Walk-up interaction radius in pixels (hub STATION_RADIUS sibling). */
+const INTERACT_RADIUS = 48;
+
+/** Interior overlay sits above every map/prop depth (guild-induction precedent). */
+const INTERIOR_DEPTH = 7500;
+
+/** Residents drift one cell at a time on a slow, reduced-motion-safe timer. */
+const RESIDENT_WANDER_MS = 4200;
+
+/** A resident standing in the house (doc 22 §7). */
+interface ResidentSprite {
+    id: string;
+    /** Species name — also the label and the `.species_<slug>` variant key. */
+    name: string;
+    cell: { x: number; y: number };
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
+    driver: PMDAnimationDriver;
+    destroy(): void;
+}
+
+/** A party member walking around the plot we are standing on (doc 22 §6.1). */
+interface PlotGhost {
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
+    label: Phaser.GameObjects.Text;
+    driver: PMDAnimationDriver;
+    direction: Direction8;
+    walking: boolean;
+}
+
+/**
+ * A visited house's resident, given a stable synthetic id so the wander
+ * timer and the mood line have something to key off. The species IS the
+ * identity here — that is all the snapshot carries, by design (MP-1).
+ */
+function residentFromSnap(
+    snap: HomeResidentSnap,
+    index: number,
+): { id: string; species: string; shiny: boolean } {
+    return { id: `guest-${index}-${snap.species}`, species: snap.species, shiny: snap.shiny };
+}
+
+/** Named walk-up anchors on the plot map's "Stations" object layer. */
+type PlotAnchorKey = 'door' | 'sign' | 'pond';
+
+/**
+ * T2a — the west-road plot (doc 22 §1–§3): the ground the player will
+ * build a home on. This ticket ships the scene, the map, the tier-0
+ * campsite (tent + interim interior) and the way back to the square.
+ * Furniture/placement (T2b) and visiting (T2c) are separate tickets —
+ * deliberately NO ghosts and no editor here.
+ *
+ * Every coordinate is a first pass picked against the generated map —
+ * re-pick with the dev click logger when the map gets real art.
+ */
+export class PlotScene extends BaseScene {
+    private readonly assetService = inject(AssetService);
+    private readonly dialogService = inject(DialogService);
+    private readonly save = inject(SaveService);
+    private readonly musicService = inject(MusicService);
+    private readonly session = inject(PartySessionService);
+    private readonly hubMenu = inject(HubMenuService);
+    private readonly trans = inject(TranslationService);
+    private readonly editor = inject(HomeEditorStore);
+    private readonly residentsService = inject(HomeResidentsService);
+    private readonly visits = inject(HomeVisitStore);
+    private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly injector = inject(Injector);
+
+    private player!: HubWorldPlayer;
+    private obstacles!: Phaser.Physics.Arcade.StaticGroup;
+    private playerCollider?: Phaser.Physics.Arcade.Collider;
+    private exitOverlap?: Phaser.Physics.Arcade.Collider;
+    private mapWidthPx = 0;
+    private mapHeightPx = 0;
+
+    /** Fixed camera zoom — same PMD framing as the hub. */
+    private static readonly PLOT_ZOOM = 4;
+    /** Position broadcast tick (hub PRESENCE_SEND_MS sibling). */
+    private static readonly PRESENCE_SEND_MS = 50;
+
+    /**
+     * First-pass anchors; points on the map's "Stations" layer override
+     * them (same contract as the hub's applyStationAnchors).
+     */
+    private readonly anchors: Record<PlotAnchorKey, { x: number; y: number }> = {
+        door: { x: 136, y: 344 },
+        sign: { x: 168, y: 264 },
+        pond: { x: 448, y: 356 },
+    };
+    private spawnPoint = { x: 600, y: 248 };
+    private homePoints: { x: number; y: number }[] = [];
+    /** East-edge return rect; an "Exits" rect named 'hub' overrides it. */
+    private hubExitRect = { x: 628, y: 208, w: 12, h: 64 };
+
+    private interactPrompt?: Phaser.GameObjects.Text;
+    private nearestAnchor: PlotAnchorKey | null = null;
+    private dialogBusy = false;
+    private departing = false;
+    private lastPresenceSync = 0;
+
+    /** Interior state (tent at tier 0, a real room from tier 1 — doc 22 §3.3). */
+    private interiorOpen = false;
+    private interiorEnteredAt = 0;
+    private interiorSet?: { destroy(): void };
+    private houseSet?: InteriorSet;
+    private houseOrigin = { x: 0, y: 0 };
+    /** Redraws the room when an editor commit changes it. */
+    private roomWatcher?: EffectRef;
+
+    // ─── the editor cursor + residents (T2b) ───
+    private cursorRect?: Phaser.GameObjects.Rectangle;
+    private cursorLabel?: Phaser.GameObjects.Text;
+    private residentSprites = new Map<string, ResidentSprite>();
+    private residentTimer?: Phaser.Time.TimerEvent;
+    private residentTalkBusy = false;
+
+    // ─── visiting (T2c) ───
+    /** Party ghosts standing on THIS plot; keyed by peer id. */
+    private plotGhosts = new Map<string, PlotGhost>();
+    private plotGhostsLoading = new Set<string>();
+    /** True while the visit dialog / a visit transition owns the scene. */
+    private visitBusy = false;
+    /** The pointing hand in a VISITED house (the editor's cursor is ours). */
+    private visitCursor = { x: 1, y: 1 };
+
+    constructor() {
+        super(Scenes.Plot);
+    }
+
+    /** Placeholder markers show only under ?debug (fleet acceptance rule). */
+    private get debugMarkers(): boolean {
+        return new URLSearchParams(window.location.search).has('debug');
+    }
+
+    override onPreload(): void {
+        // The plot reuses the hub's image-as-tileset; the texture normally
+        // already exists because the plot is only reachable through the hub.
+        if (!this.textures.exists('tiles')) {
+            this.load.image('tiles', this.assetService.getAssetUrl('feature/hub-world/5327.png'));
+        }
+        // Authored in-repo (agents cannot upload to the CDN's hand-managed
+        // feature/ prefix). TODO: move to feature/plot/plot.json on the CDN
+        // once the operator uploads it alongside real art.
+        this.load.tilemapTiledJSON('plot-map', 'maps/plot.json');
+        this.load.image('plot-tent', this.assetService.getAssetUrl('objects/Tent.Flip.png'));
+        this.load.image('plot-fence', this.assetService.getAssetUrl('objects/Fence.Flip.png'));
+        this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
+
+        // Furniture props with real CDN art (doc 22 §8). Every other
+        // catalogue row is a labelled primitive and needs no load at all,
+        // which is exactly why placeholders are cheap to ship.
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (!def.baseTexture) continue;
+            const key = propKey(def);
+            if (this.textures.exists(key)) continue;
+            this.load.image(key, this.assetService.getAssetUrl(`objects/${def.baseTexture}.png`));
+        }
+    }
+
+    override async onCreate(): Promise<void> {
+        // Scene instances are reused across transitions (remove: false) —
+        // reset per-visit state or a second visit arrives pre-departed
+        this.departing = false;
+        this.dialogBusy = false;
+        this.interiorOpen = false;
+        this.interiorSet = undefined;
+        this.exitOverlap = undefined;
+        this.playerCollider = undefined;
+        this.nearestAnchor = null;
+        this.visitBusy = false;
+        this.visitCursor = { x: 1, y: 1 };
+
+        // Hold the scene invisible until staged (hub anti-pop-in pattern)
+        this.cameras.main.setAlpha(0);
+        this.cameras.main.setZoom(PlotScene.PLOT_ZOOM);
+
+        this.musicService.play(PLOT_BGM, { crossfadeMs: 600, fadeInMs: 600 });
+
+        const map = this.make.tilemap({ key: 'plot-map' });
+        this.mapWidthPx = map.widthInPixels;
+        this.mapHeightPx = map.heightInPixels;
+        const tileset = map.addTilesetImage('pokemon-square-base', 'tiles');
+        if (!tileset) {
+            console.error('[Plot] tileset not found');
+            return;
+        }
+        map.createLayer('Below Player', tileset, 0, 0);
+        map.createLayer('Above Player', tileset, 0, 0);
+
+        this.applyAnchors(map);
+        this.applyExitAnchors(map);
+
+        const leader = await this.save.getLeader();
+        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
+            this,
+            this.spawnPoint.x,
+            this.spawnPoint.y,
+            leaderDexId,
+        ]);
+        await this.waitForPlayerInitialization();
+        if (!this.scene.isActive()) return;
+
+        this.createColliders(map);
+        this.physics.world.setBounds(0, 0, this.mapWidthPx, this.mapHeightPx);
+        this.setupCamera();
+        this.createProps();
+        this.createExit();
+
+        if (isDevMode()) this.setupDevControls();
+
+        // Any open dialog owns input (the Tab menu only exists in the hub,
+        // but keep the same gate shape so a future overlay can't walk us).
+        // The THIRD term is the placement editor (doc 22 §5.5): while it is
+        // open the walker is frozen without a CDK dialog needing to exist.
+        this.player.isUiCaptured = () =>
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.editor.open();
+
+        // The house's saved layout, loaded whether or not anyone decorates:
+        // one loader for the picture and the editor (doc 22 §5.4).
+        await this.editor.loadForView();
+
+        this.interactPrompt = this.addPlotText(0, 0, '', 12, { color: '#ffd54f' })
+            .setOrigin(0.5, 1)
+            // Above the interior overlay so "[E] Leave" survives inside
+            .setDepth(INTERIOR_DEPTH + 20)
+            .setVisible(false);
+
+        this.input.keyboard?.on('keydown-E', () => this.interact());
+        this.input.keyboard?.on('keydown-SPACE', () => this.interact());
+        // Inside the house the cursor is the hand: arrows point at a cell,
+        // Enter talks to whoever is standing there, F opens the editor.
+        // The same three verbs the pad and the touch bar get (doc 22 §5.5).
+        this.input.keyboard?.on('keydown-F', () => void this.toggleEditor());
+        this.input.keyboard?.on('keydown-G', () => this.openResidents());
+        this.input.keyboard?.on('keydown-UP', () => this.moveViewCursor(0, -1));
+        this.input.keyboard?.on('keydown-DOWN', () => this.moveViewCursor(0, 1));
+        this.input.keyboard?.on('keydown-LEFT', () => this.moveViewCursor(-1, 0));
+        this.input.keyboard?.on('keydown-RIGHT', () => this.moveViewCursor(1, 0));
+        let prevPadInteract = false;
+        let prevPadEditor = false;
+        this.events.on('update', () => {
+            const pad = activeGamepad();
+            const pressed = padButtonPressed(pad, 2);
+            if (pressed && !prevPadInteract) this.interact();
+            prevPadInteract = pressed;
+            // Y opens the editor, matching the overlay's own pad binding
+            const editorPressed = padButtonPressed(pad, 3);
+            if (editorPressed && !prevPadEditor && this.houseOpen) void this.toggleEditor();
+            prevPadEditor = editorPressed;
+        });
+        // Touch: tapping a cell inside the house moves the cursor there —
+        // every drag has a tap equivalent (WCAG 2.5.7).
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            if (!this.houseOpen) return;
+            const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
+            const room = this.viewRoom();
+            if (!room) return;
+            if (cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) return;
+            if (this.visits.readOnly()) this.visitCursor = cell;
+            else this.editor.setCursor(cell);
+        });
+        this.events.on('update', () => this.updateCursorVisual());
+        this.events.on('update', () => this.updatePrompt());
+        this.events.on('postupdate', () => {
+            const sprite = this.player?.sprite;
+            if (sprite && this.interactPrompt?.visible) {
+                this.interactPrompt.setPosition(sprite.x, sprite.y - 24);
+            }
+        });
+        // Presence: peers see us on the plot, never as a hub ghost (doc 10 §2)
+        this.events.on('update', () => this.syncPresence());
+        // A live visit ends when its host does (doc 22 §6.1)
+        this.events.on('update', () => this.watchVisitHost());
+
+        this.cameras.main.setAlpha(1);
+        this.cameras.main.fadeIn(400, 0, 0, 0);
+    }
+
+    // ─── map plumbing ───
+
+    private applyAnchors(map: Phaser.Tilemaps.Tilemap): void {
+        const layer = map.getObjectLayer('Stations');
+        if (!layer) return;
+        this.homePoints = [];
+        for (const obj of layer.objects) {
+            if (typeof obj.x !== 'number' || typeof obj.y !== 'number') continue;
+            const point = { x: Math.round(obj.x), y: Math.round(obj.y) };
+            if (obj.name === 'spawn') this.spawnPoint = point;
+            else if (obj.name.startsWith('home-')) this.homePoints.push(point);
+            else if (obj.name in this.anchors) this.anchors[obj.name as PlotAnchorKey] = point;
+        }
+    }
+
+    private applyExitAnchors(map: Phaser.Tilemaps.Tilemap): void {
+        const layer = map.getObjectLayer('Exits');
+        if (!layer) return;
+        for (const obj of layer.objects) {
+            if (obj.name === 'hub' && typeof obj.x === 'number' && typeof obj.y === 'number') {
+                this.hubExitRect = {
+                    x: obj.x,
+                    y: obj.y,
+                    w: obj.width ?? 12,
+                    h: obj.height ?? 64,
+                };
+            }
+        }
+    }
+
+    /** Object-layer colliders, same shapes the hub map uses. */
+    private createColliders(map: Phaser.Tilemaps.Tilemap): void {
+        this.obstacles = this.physics.add.staticGroup();
+        const layer = map.getObjectLayer('obstacles');
+        for (const object of layer?.objects ?? []) {
+            let collider: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle;
+            if (object.ellipse) {
+                const radius = object.width ? object.width / 2 : 32;
+                collider = this.add.circle(object.x! + radius, object.y! + radius, radius, 0xff0000, 0);
+                this.physics.add.existing(collider, true);
+                (collider.body as Phaser.Physics.Arcade.StaticBody).setCircle(radius);
+            } else {
+                collider = this.add.rectangle(
+                    object.x! + (object.width ?? 0) / 2,
+                    object.y! + (object.height ?? 0) / 2,
+                    object.width!,
+                    object.height!,
+                    0xff0000,
+                    0,
+                );
+                this.physics.add.existing(collider, true);
+            }
+            this.obstacles.add(collider);
+        }
+        if (this.player?.sprite) {
+            this.playerCollider = this.physics.add.collider(this.player.sprite, this.obstacles);
+        }
+    }
+
+    private setupCamera(): void {
+        const camera = this.cameras.main;
+        camera.setBounds(0, 0, this.mapWidthPx, this.mapHeightPx);
+        // Variable physics step for smooth lerp-follow (hub setupCamera note)
+        this.physics.world.fixedStep = false;
+        if (this.player?.sprite) {
+            camera.startFollow(this.player.sprite, true, 0.1, 0.1);
+            camera.setZoom(PlotScene.PLOT_ZOOM);
+            camera.roundPixels = true;
+        }
+    }
+
+    // ─── set dressing (first pass; real art replaces all of this) ───
+
+    private createProps(): void {
+        // Your plot's fence — real prop art tiled along the map's fence
+        // colliders, with the gate gap left open (doc 22 §3.1)
+        const fenceRuns: { x: number; y: number; horizontal: boolean; len: number }[] = [
+            { x: 96, y: 308, horizontal: true, len: 64 },
+            { x: 192, y: 308, horizontal: true, len: 80 },
+            { x: 100, y: 312, horizontal: false, len: 120 },
+            { x: 268, y: 312, horizontal: false, len: 120 },
+            { x: 104, y: 428, horizontal: true, len: 168 },
+        ];
+        for (const run of fenceRuns) {
+            for (let d = 0; d < run.len; d += 16) {
+                const x = run.horizontal ? run.x + d + 8 : run.x;
+                const y = run.horizontal ? run.y : run.y + d + 8;
+                this.add.image(x, y, 'plot-fence').setDisplaySize(16, 16).setDepth(8);
+            }
+        }
+
+        // Tier 0 — the campsite tent at the 'door' anchor
+        this.add
+            .image(this.anchors.door.x, this.anchors.door.y - 10, 'plot-tent')
+            .setDisplaySize(48, 40)
+            .setDepth(8);
+
+        // The repainted sign at the road/plot junction
+        this.add
+            .image(this.anchors.sign.x, this.anchors.sign.y - 6, 'plot-sign')
+            .setDisplaySize(16, 16)
+            .setDepth(8);
+
+        // Model homes — authored, non-interactive neighbour silhouettes.
+        // No art exists yet: primitive shapes + a ?debug-only marker.
+        const homes = this.add.graphics().setDepth(8);
+        for (const home of this.homePoints) {
+            homes.fillStyle(0x4a4441, 1);
+            homes.fillRect(home.x - 42, home.y - 18, 84, 52);
+            homes.fillStyle(0x6b3f2e, 1);
+            homes.fillTriangle(
+                home.x - 48, home.y - 14,
+                home.x + 48, home.y - 14,
+                home.x, home.y - 46,
+            );
+            homes.fillStyle(0x2c2622, 1);
+            homes.fillRect(home.x - 8, home.y + 10, 16, 24);
+        }
+        if (this.debugMarkers && this.homePoints.length > 0) {
+            const mid = this.homePoints[Math.floor(this.homePoints.length / 2)];
+            this.addPlotText(mid.x, 56, 'PLACEHOLDER — model homes (art TBD)', 8, {
+                color: '#8892a8',
+            })
+                .setOrigin(0.5, 1)
+                .setDepth(50);
+        }
+    }
+
+    // ─── walk-up interactions ───
+
+    private anchorLabel(key: PlotAnchorKey): string {
+        switch (key) {
+            case 'door': {
+                // Somebody else's door while visiting; a tent at tier 0 and a
+                // doorway from the cabin on, at home (doc 22 §1.1)
+                const visit = this.visits.visit();
+                if (visit) {
+                    return this.storyText('story.home.visit.door', { team: visit.teamName });
+                }
+                return this.storyText(
+                    this.editor.tier() > 0 ? 'story.home.plot.door' : 'story.home.plot.tent',
+                );
+            }
+            case 'sign':
+                return this.storyText('story.home.visit.sign.label');
+            case 'pond':
+                return this.storyText('story.home.plot.pond.label');
+        }
+    }
+
+    private updatePrompt(): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.interactPrompt) return;
+        if (this.interiorOpen) {
+            this.nearestAnchor = null;
+            const leave = `[E] ${this.storyText('story.home.plot.leave')}`;
+            // A visited house is door-only (doc 22 §6.1): offering keys that
+            // will refuse is worse than not offering them.
+            const canEdit = this.houseOpen && !this.editor.open() && !this.visits.readOnly();
+            this.interactPrompt
+                .setText(
+                    canEdit
+                        ? `${leave}   [F] ${this.storyText('story.home.editor.action.decorate')}` +
+                          `   [G] ${this.storyText('story.home.residents.title')}`
+                        : leave,
+                )
+                .setVisible(!this.editor.open());
+            return;
+        }
+        let nearest: PlotAnchorKey | null = null;
+        let nearestDist = INTERACT_RADIUS;
+        for (const key of Object.keys(this.anchors) as PlotAnchorKey[]) {
+            const anchor = this.anchors[key];
+            const dist = Phaser.Math.Distance.Between(sprite.x, sprite.y, anchor.x, anchor.y);
+            if (dist < nearestDist) {
+                nearest = key;
+                nearestDist = dist;
+            }
+        }
+        this.nearestAnchor = nearest;
+        if (nearest) {
+            this.interactPrompt.setText(`[E] ${this.anchorLabel(nearest)}`).setVisible(true);
+        } else {
+            this.interactPrompt.setVisible(false);
+        }
+    }
+
+    private interact(): void {
+        if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return;
+        // A visit in flight owns the scene; `sayLines` clears `dialogBusy`
+        // between its own lines, so this is the term that actually holds.
+        if (this.visitBusy) return;
+        // While the editor owns input, Enter is the editor's (doc 22 §5.5)
+        if (this.editor.open()) return;
+        if (this.interiorOpen) {
+            // The keypress that opened the door must not instantly close it
+            if (Date.now() - this.interiorEnteredAt <= 400) return;
+            // Somebody standing where the cursor points gets a word first
+            if (this.houseOpen && this.talkToResidentUnderCursor()) return;
+            void this.leaveInterior();
+            return;
+        }
+        switch (this.nearestAnchor) {
+            case 'door':
+                void this.enterInterior();
+                return;
+            case 'sign':
+                void this.openVisitDialog();
+                return;
+            case 'pond':
+                void this.sayLines(['story.home.plot.pond.1']);
+                return;
+        }
+    }
+
+    /** Keyed, cast-less flavor lines through the story dialog. */
+    private async sayLines(keys: string[]): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                StoryTextDialogComponent,
+                {
+                    data: { lines: keys.map(key => this.storyText(key)) },
+                    disableClose: true,
+                    backdropClass: 'cdk-overlay-transparent-backdrop',
+                },
+            );
+            await firstValueFrom(ref.closed);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    // ─── visiting (doc 22 §6, T2c) ───
+
+    /**
+     * The road sign. Picking a house fades the plot and swaps whose home
+     * stands at the door anchor — the OUTSIDE is the same authored west road
+     * either way (doc 22 §3.1), which is why a visit costs one dialog and a
+     * layout rather than a second scene.
+     */
+    private async openVisitDialog(): Promise<void> {
+        if (this.visitBusy) return;
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open<HomeVisitDialogComponent, void>(
+                HomeVisitDialogComponent,
+                { backdropClass: 'cdk-overlay-transparent-backdrop' },
+            );
+            const result = (await firstValueFrom(ref.closed)) as HomeVisitResult | undefined;
+            if (!result) return;
+            if (result.kind === 'home') {
+                await this.returnToOwnPlot('story.home.visit.went-home');
+                return;
+            }
+            await this.beginVisit(result);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * Walk into somebody's home. Every outcome is narrated: a house that
+     * never arrives is "nobody seems to be home", never a spinner and never
+     * an error dialog (doc 19 §7).
+     */
+    private async beginVisit(target: Parameters<HomeVisitStore['begin']>[0]): Promise<void> {
+        this.visitBusy = true;
+        this.player.inputLocked = true;
+        try {
+            if (this.interiorOpen) await this.leaveInterior();
+
+            // Start asking BEFORE the fade. A live visit crosses a WebRTC
+            // handshake and a 3s presence beat, so fading first would put a
+            // black screen in front of the player for the whole wait — which
+            // is a spinner wearing a hat. Instead: knock, read the line, and
+            // the answer is usually there by the time the line is dismissed.
+            const pending = this.visits.begin(target);
+            if (target.kind === 'live') await this.sayLines(['story.home.visit.knocking']);
+            const state = await pending;
+            if (!this.scene.isActive()) return;
+
+            if (state.status !== 'ready' || !state.snapshot) {
+                // The owner never answered (offline, or still in a tent).
+                // Undo the visit so presence goes back to our own plot.
+                this.visits.end();
+                await this.sayLines(['story.home.visit.nobody-home']);
+                return;
+            }
+
+            await this.fadeOut(300);
+            this.destroyPlotGhosts();
+            this.cameras.main.fadeIn(300, 0, 0, 0);
+            await this.sayLines([this.visitArrivalKey(state.source)]);
+        } finally {
+            this.visitBusy = false;
+            this.player.inputLocked = false;
+        }
+    }
+
+    /** A live visit is somebody's actual house; a copy says so honestly. */
+    private visitArrivalKey(source: string): string {
+        return source === 'peer'
+            ? 'story.home.visit.arrived.live'
+            : 'story.home.visit.arrived.copy';
+    }
+
+    /** Back to our own plot — from the sign, or because the owner left. */
+    private async returnToOwnPlot(lineKey?: string): Promise<void> {
+        if (!this.visits.visit()) return;
+        if (this.interiorOpen) await this.leaveInterior();
+        await this.fadeOut(300);
+        this.destroyPlotGhosts();
+        this.visits.end();
+        await this.editor.loadForView();
+        this.cameras.main.fadeIn(300, 0, 0, 0);
+        if (lineKey) await this.sayLines([lineKey]);
+    }
+
+    /**
+     * The owner quit or the party dropped while we were inside (doc 22
+     * §6.1: "fades the visitor back to their own plot with one authored
+     * line"). Checked on the update tick, because there is no event for
+     * "somebody closed their laptop".
+     */
+    private watchVisitHost(): void {
+        if (this.visitBusy || this.dialogBusy) return;
+        if (this.visits.checkHostStillPresent()) return;
+        void this.returnToOwnPlot('story.home.visit.host-left');
+    }
+
+    /**
+     * The room on screen: a visitor's copy, or our own save. One accessor,
+     * so the interior, the residents and the cursor can never disagree
+     * about whose house they are drawing.
+     */
+    private viewRoom(): RoomLayout | undefined {
+        const snapshot = this.visits.snapshot();
+        if (snapshot) return snapshot.rooms[0];
+        return this.editor.room();
+    }
+
+    /** Read-only refusal, said out loud rather than shown as a dead key. */
+    private refuseWhileVisiting(): boolean {
+        if (!this.visits.readOnly()) return false;
+        void this.sayLines(['story.home.visit.read-only']);
+        return true;
+    }
+
+    // ─── the interior: a tent at tier 0, a room from tier 1 (doc 22 §3.3) ───
+
+    /** True while a real ROOM (not the tent) is on screen. */
+    private get houseOpen(): boolean {
+        return this.interiorOpen && !!this.houseSet;
+    }
+
+    private async enterInterior(): Promise<void> {
+        if (this.interiorOpen) return;
+        this.dialogBusy = true;
+        this.player.inputLocked = true;
+        await this.fadeOut(300);
+        this.player.sprite?.setVisible(false);
+        this.player.shadow?.setVisible(false);
+
+        // Re-read the save on every entry: a deed bought at the bank between
+        // two visits must grow the house without a reload. A VISITED house
+        // needs no reload — its layout arrived with the snapshot.
+        if (!this.visits.readOnly()) await this.editor.loadForView();
+        const room = this.viewRoom();
+        if (room) {
+            this.buildHouse(room);
+            // Never while visiting: `insideHouse` is what offers "Decorate"
+            // on a touch device, and a visitor has nothing to decorate.
+            this.editor.setInsideHouse(!this.visits.readOnly());
+            await this.spawnResidents(room);
+        } else {
+            this.interiorSet = this.buildTentInterior();
+        }
+
+        this.interiorOpen = true;
+        this.interiorEnteredAt = Date.now();
+        this.dialogBusy = false;
+        this.cameras.main.fadeIn(300, 0, 0, 0);
+    }
+
+    private async leaveInterior(): Promise<void> {
+        if (!this.interiorOpen) return;
+        this.dialogBusy = true;
+        await this.fadeOut(300);
+        this.editor.setInsideHouse(false);
+        this.teardownInterior();
+        this.interiorOpen = false;
+        this.player.sprite?.setVisible(true);
+        this.player.shadow?.setVisible(true);
+        this.player.inputLocked = false;
+        this.dialogBusy = false;
+        this.cameras.main.fadeIn(300, 0, 0, 0);
+    }
+
+    private teardownInterior(): void {
+        this.interiorSet?.destroy();
+        this.interiorSet = undefined;
+        this.houseSet?.destroy();
+        this.houseSet = undefined;
+        this.roomWatcher?.destroy();
+        this.roomWatcher = undefined;
+        this.cursorRect?.destroy();
+        this.cursorRect = undefined;
+        this.cursorLabel?.destroy();
+        this.cursorLabel = undefined;
+        this.residentTimer?.destroy();
+        this.residentTimer = undefined;
+        for (const resident of this.residentSprites.values()) resident.destroy();
+        this.residentSprites.clear();
+    }
+
+    /**
+     * Draw the room, centred on the camera, and keep it in step with the
+     * editor: an `effect` on the store's rooms redraws after every commit,
+     * so the picture is never a stale copy of the save.
+     */
+    private buildHouse(room: RoomLayout): void {
+        const camera = this.cameras.main;
+        this.houseOrigin = {
+            x: Math.round(camera.midPoint.x - (room.w * CELL_PX) / 2),
+            y: Math.round(camera.midPoint.y - (room.h * CELL_PX) / 2),
+        };
+        this.houseSet = buildInteriorSet({
+            scene: this,
+            room,
+            originX: this.houseOrigin.x,
+            originY: this.houseOrigin.y,
+            debug: this.debugMarkers,
+            text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
+            nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
+        });
+
+        this.cursorRect = this.add
+            .rectangle(0, 0, CELL_PX, CELL_PX)
+            .setOrigin(0)
+            // A 2px high-contrast OUTLINE, never a tint alone (WCAG 2.4.11)
+            .setStrokeStyle(2, 0xffffff)
+            .setDepth(INTERIOR_DEPTHS.cursor);
+        this.cursorLabel = this.addPlotText(0, 0, '', 6, { color: '#ffffff' })
+            .setOrigin(0.5, 1)
+            .setDepth(INTERIOR_DEPTHS.label);
+
+        // Keep the picture in step with whichever room it is drawing: an
+        // editor commit at home, or an owner redecorating around a live
+        // visitor (doc 22 §6.1 re-sends the snapshot on commit).
+        this.roomWatcher = effect(
+            () => {
+                const visited = this.visits.snapshot();
+                const next = visited ? visited.rooms[0] : this.editor.room();
+                untracked(() => {
+                    if (next && this.houseSet) this.houseSet.refresh(next);
+                });
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * The editor cursor, drawn over the live room. Its footprint is the
+     * carried piece's, tinted by validity — and the words "fits"/"blocked"
+     * ride above it, because validity is never colour alone (doc 22 §10).
+     */
+    private updateCursorVisual(): void {
+        if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
+        const room = this.viewRoom();
+        if (!room) return;
+        const cursor = this.cursorCell();
+        const held = this.editor.heldDef();
+        const size = held ? rotatedFootprint(held, this.editor.rot()) : { w: 1, h: 1 };
+        const world = cellToWorld(this.houseOrigin, cursor.x, cursor.y);
+
+        this.cursorRect
+            .setPosition(world.x, world.y)
+            .setSize(size.w * CELL_PX, size.h * CELL_PX)
+            .setVisible(true);
+
+        if (this.editor.open() && held) {
+            const ok = this.editor.validity()?.ok !== false;
+            this.cursorRect.setStrokeStyle(2, ok ? 0x8fe08f : 0xff9a8f);
+            this.cursorRect.setFillStyle(ok ? 0x8fe08f : 0xff9a8f, 0.25);
+            const key = this.editor.validityKey();
+            this.cursorLabel
+                .setText(key ? this.storyText(key) : '')
+                .setPosition(world.x + (size.w * CELL_PX) / 2, world.y - 2)
+                .setVisible(true);
+        } else {
+            this.cursorRect.setStrokeStyle(2, 0xffffff);
+            this.cursorRect.setFillStyle(0xffffff, 0);
+            const resident = this.residentAt(cursor.x, cursor.y);
+            this.cursorLabel
+                .setText(resident ? resident.name : '')
+                .setPosition(world.x + CELL_PX / 2, world.y - 2)
+                .setVisible(!!resident);
+        }
+    }
+
+    /**
+     * The pointing hand inside the house.
+     *
+     * At home this IS the editor's cursor — one cursor, so pointing at a
+     * resident and placing a chair can never drift apart. In a visited house
+     * the editor holds OUR room (or no room at all, at tier 0), so the scene
+     * keeps its own cell and clamps it to the room actually on screen.
+     */
+    private cursorCell(): { x: number; y: number } {
+        return this.visits.readOnly() ? this.visitCursor : this.editor.cursor();
+    }
+
+    /** Arrow keys inside the house; the overlay owns them once it is open. */
+    private moveViewCursor(dx: number, dy: number): void {
+        if (!this.houseOpen || this.editor.open()) return;
+        if (this.dialogService.hasOpenDialogs()) return;
+        if (!this.visits.readOnly()) {
+            this.editor.moveCursor(dx, dy);
+            return;
+        }
+        const before = this.visitCursor;
+        this.visitCursor = this.clampToViewRoom({ x: before.x + dx, y: before.y + dy });
+    }
+
+    /** Touch tap / visitor arrows land here; the room on screen is the bound. */
+    private clampToViewRoom(cell: { x: number; y: number }): { x: number; y: number } {
+        const room = this.viewRoom();
+        if (!room) return { x: 0, y: 0 };
+        return {
+            x: Math.max(0, Math.min(room.w - 1, cell.x)),
+            y: Math.max(0, Math.min(room.h - 1, cell.y)),
+        };
+    }
+
+    /** Chansey's Form 9-C, reachable from the room it is about (doc 22 §7). */
+    private openResidents(): void {
+        if (!this.houseOpen || this.editor.open()) return;
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        // Somebody else's residents are theirs to move (MP-1)
+        if (this.refuseWhileVisiting()) return;
+        const ref = this.dialogService.open<HomeResidentsDialogComponent, void>(
+            HomeResidentsDialogComponent,
+            { backdropClass: 'cdk-overlay-transparent-backdrop' },
+        );
+        this.dialogBusy = true;
+        void firstValueFrom(ref.closed).then(async () => {
+            this.dialogBusy = false;
+            // Somebody may have moved in or out — redraw the room's people
+            const room = this.viewRoom();
+            if (!this.houseOpen || !room) return;
+            for (const resident of this.residentSprites.values()) resident.destroy();
+            this.residentSprites.clear();
+            await this.spawnResidents(room);
+        });
+    }
+
+    private async toggleEditor(): Promise<void> {
+        if (!this.houseOpen || this.dialogService.hasOpenDialogs()) return;
+        // Doc 22 §6: interactions in a visited house are door-only. The
+        // editor store refuses too — this is the line that says why.
+        if (this.refuseWhileVisiting()) return;
+        if (this.editor.open()) this.editor.close();
+        else await this.editor.openEditor();
+    }
+
+    /**
+     * PLACEHOLDER SET (guild-induction buildInterior precedent): canvas
+     * walls, a bedroll, a lamp — marked on screen under ?debug only.
+     * Replace with a Tiled interior when tent art lands (doc 22 §3.2).
+     */
+    private buildTentInterior(): { destroy(): void } {
+        const camera = this.cameras.main;
+        const cx = camera.midPoint.x;
+        const cy = camera.midPoint.y;
+        const viewW = camera.width / camera.zoom;
+        const viewH = camera.height / camera.zoom;
+        const objects: Phaser.GameObjects.GameObject[] = [];
+
+        // Void surround + canvas walls + groundsheet
+        objects.push(
+            this.add.rectangle(cx, cy, viewW + 8, viewH + 8, 0x0a0c14).setDepth(INTERIOR_DEPTH),
+        );
+        const floorW = Math.round(viewW * 0.5);
+        const floorH = Math.round(viewH * 0.5);
+        objects.push(
+            this.add
+                .rectangle(cx, cy - 4, floorW + 16, floorH + 20, 0xa8743c)
+                .setDepth(INTERIOR_DEPTH + 1),
+        );
+        objects.push(
+            this.add.rectangle(cx, cy, floorW, floorH, 0xd9b06a).setDepth(INTERIOR_DEPTH + 2),
+        );
+        // Bedroll + lamp (a campsite is a bed and a light, doc 22 §3.2)
+        objects.push(
+            this.add
+                .rectangle(cx - floorW / 4, cy + 6, 28, 16, 0x5a7a52)
+                .setDepth(INTERIOR_DEPTH + 3),
+        );
+        const lamp = this.add.graphics().setDepth(INTERIOR_DEPTH + 3);
+        lamp.fillStyle(0xffd76a, 1);
+        lamp.fillCircle(cx + floorW / 3, cy - floorH / 4, 3);
+        objects.push(lamp);
+
+        if (this.debugMarkers) {
+            objects.push(
+                this.addPlotText(
+                    cx,
+                    cy - floorH / 2 - 14,
+                    'PLACEHOLDER SET — tent interior (needs art)',
+                    8,
+                    { color: '#8892a8' },
+                )
+                    .setOrigin(0.5, 1)
+                    .setDepth(INTERIOR_DEPTH + 4),
+            );
+        }
+        return {
+            destroy() {
+                for (const o of objects) o.destroy();
+            },
+        };
+    }
+
+    // ─── residents (doc 22 §7) ───
+
+    /**
+     * Load each resident with the HUB NPC animation set (Idle + Walk only,
+     * the 2026-09-08 scoping) and stand them on free floor cells. A resident
+     * currently in the party is simply absent — it is on expedition, and its
+     * room is still its room.
+     */
+    private async spawnResidents(room: RoomLayout): Promise<void> {
+        let residents: { id: string; species: string; shiny: boolean }[];
+        const visited = this.visits.snapshot();
+        if (visited) {
+            // A visited house's people arrive as SPECIES, never as roster
+            // ids (doc 22 §6.2) — a visitor cannot resolve someone else's
+            // roster, and the picture does not need it to.
+            residents = visited.residents.map(residentFromSnap);
+        } else {
+            try {
+                const entries = await this.residentsService.residents();
+                residents = entries.map(entry => ({
+                    id: entry.id,
+                    species: entry.species,
+                    shiny: !!entry.shiny,
+                }));
+            } catch {
+                return; // a house with nobody in it is still a house
+            }
+        }
+        if (!this.scene.isActive() || !this.houseOpen) return;
+
+        const cap = this.residentsService.capacityFor(visited?.tier ?? this.editor.tier());
+        const cells = this.residentCells(room, residents.length);
+        for (const [index, entry] of residents.slice(0, cap).entries()) {
+            const cell = cells[index];
+            if (!cell) break;
+            try {
+                const spriteInfo = getPMDSpriteInfo(entry.species);
+                const manager = await this.pokemonLoader.loadPokemon(
+                    this,
+                    spriteInfo.spriteId,
+                    entry.species,
+                    { shiny: entry.shiny, animations: HUB_NPC_ANIMATIONS },
+                );
+                if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
+                const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
+                const driver = new PMDAnimationDriver(this, manager);
+                const sprites = driver.initSprites(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+                driver.ensureAnimations();
+                driver.setIdle('down');
+                sprites.sprite.setDepth(INTERIOR_DEPTHS.resident);
+                sprites.shadow.setDepth(INTERIOR_DEPTHS.resident - 0.1).setAlpha(0.35);
+                this.residentSprites.set(entry.id, {
+                    id: entry.id,
+                    name: entry.species,
+                    cell,
+                    sprite: sprites.sprite,
+                    shadow: sprites.shadow,
+                    driver,
+                    destroy() {
+                        sprites.sprite.destroy();
+                        sprites.shadow.destroy();
+                    },
+                });
+            } catch {
+                // A missing sprite must never take the house down with it
+            }
+        }
+
+        this.startResidentWander(room);
+    }
+
+    /** Free floor cells, walked deterministically so a resident keeps its spot. */
+    private residentCells(room: RoomLayout, count: number): { x: number; y: number }[] {
+        const door = roomDoor(room);
+        const blocked = new Set<string>();
+        for (const item of room.placed) {
+            const def = getFurnitureDef(item.furnitureId);
+            if (!def || def.walkable || def.layer === 'wall' || def.layer === 'surface') continue;
+            const size = rotatedFootprint(def, item.rot);
+            for (let dy = 0; dy < size.h; dy++) {
+                for (let dx = 0; dx < size.w; dx++) blocked.add(`${item.x + dx},${item.y + dy}`);
+            }
+        }
+        const cells: { x: number; y: number }[] = [];
+        for (let y = 1; y < room.h && cells.length < count; y++) {
+            for (let x = 0; x < room.w && cells.length < count; x++) {
+                if (blocked.has(`${x},${y}`)) continue;
+                if (x === door.x && y === door.y) continue;
+                cells.push({ x, y });
+            }
+        }
+        return cells;
+    }
+
+    /**
+     * A slow drift between neighbouring free cells. Reduced motion is honoured
+     * by not moving at all — the room reads the same standing still.
+     */
+    private startResidentWander(room: RoomLayout): void {
+        this.residentTimer?.destroy();
+        if (this.prefersReducedMotion) return;
+        this.residentTimer = this.time.addEvent({
+            delay: RESIDENT_WANDER_MS,
+            loop: true,
+            callback: () => {
+                if (!this.houseOpen || this.editor.open()) return;
+                const current = this.viewRoom() ?? room;
+                const taken = new Set(
+                    [...this.residentSprites.values()].map(r => `${r.cell.x},${r.cell.y}`),
+                );
+                for (const resident of this.residentSprites.values()) {
+                    const free = this.residentCells(current, current.w * current.h).filter(
+                        cell =>
+                            Math.abs(cell.x - resident.cell.x) +
+                                Math.abs(cell.y - resident.cell.y) ===
+                                1 && !taken.has(`${cell.x},${cell.y}`),
+                    );
+                    if (free.length === 0) continue;
+                    const next = free[Math.floor(Math.random() * free.length)];
+                    taken.delete(`${resident.cell.x},${resident.cell.y}`);
+                    taken.add(`${next.x},${next.y}`);
+                    const dir = next.x === resident.cell.x
+                        ? next.y > resident.cell.y ? 'down' : 'up'
+                        : next.x > resident.cell.x ? 'right' : 'left';
+                    resident.cell = next;
+                    const world = cellToWorld(this.houseOrigin, next.x, next.y);
+                    resident.driver.setIdle(dir);
+                    this.tweens.add({
+                        targets: [resident.sprite, resident.shadow],
+                        x: world.x + CELL_PX / 2,
+                        y: world.y + CELL_PX / 2,
+                        duration: 600,
+                        ease: 'Sine.easeInOut',
+                    });
+                }
+            },
+        });
+    }
+
+    private residentAt(x: number, y: number): ResidentSprite | undefined {
+        for (const resident of this.residentSprites.values()) {
+            if (resident.cell.x === x && resident.cell.y === y) return resident;
+        }
+        return undefined;
+    }
+
+    /** One keyed line, with the doc 13 §13 species variant tried first. */
+    private talkToResidentUnderCursor(): boolean {
+        if (this.residentTalkBusy) return false;
+        const cursor = this.cursorCell();
+        const resident = this.residentAt(cursor.x, cursor.y);
+        if (!resident) return false;
+        this.residentTalkBusy = true;
+        void (async () => {
+            try {
+                const dayKey = new Date().toISOString().slice(0, 10);
+                const base = this.residentsService.lineKey(
+                    { id: resident.id, species: resident.name } as never,
+                    dayKey,
+                );
+                const variant = this.residentsService.speciesVariantKey(base, resident.name);
+                // The variant wins when it exists; a missing key renders AS
+                // the key (doc 14 §3), which is how we detect "no variant".
+                const text = this.trans.instant(variant);
+                await this.sayLines([typeof text === 'string' && text !== variant ? variant : base]);
+            } finally {
+                this.residentTalkBusy = false;
+            }
+        })();
+        return true;
+    }
+
+    /** The app-level reduced-motion opt-out (doc 22 §10). */
+    private get prefersReducedMotion(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+    }
+
+    // ─── the way home ───
+
+    private createExit(): void {
+        this.attachExitOverlap();
+    }
+
+    /** (Re)attach the east-exit overlap — the leader sprite can be rebuilt. */
+    private attachExitOverlap(): void {
+        this.exitOverlap?.destroy();
+        const rect = this.hubExitRect;
+        const zone = this.add.zone(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w, rect.h);
+        this.physics.add.existing(zone, true);
+        if (this.player?.sprite) {
+            this.exitOverlap = this.physics.add.overlap(this.player.sprite, zone, () =>
+                this.maybeDepartToHub(),
+            );
+        }
+    }
+
+    private maybeDepartToHub(): void {
+        if (this.departing || this.interiorOpen || this.dialogBusy || this.visitBusy) return;
+        if (this.dialogService.hasOpenDialogs()) return;
+        // Walking INTO the exit (rightward) departs; standing in it doesn't.
+        // Input intent, not body velocity — at the map's east wall Arcade
+        // zeroes velocity.x every step (hub west-exit twin).
+        if (!this.player?.isMoving || !this.player.direction.includes('right')) return;
+        this.departing = true;
+        this.player.inputLocked = true;
+        this.cameras.main.fadeOut(300, 0, 0, 0);
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            // The hub is always registered — the plot is only reachable
+            // through it (dungeon.scene uses the same key-only return)
+            this.transitionToKey(Scenes.HubWorld, { from: 'plot' });
+        });
+    }
+
+    // ─── presence and ghosts (doc 10 §2, doc 22 §6.1) ───
+
+    private syncPresence(): void {
+        if (!this.session.isActive()) {
+            if (this.plotGhosts.size > 0) this.destroyPlotGhosts();
+            return;
+        }
+        this.renderPlotGhosts();
+
+        const now = Date.now();
+        if (now - this.lastPresenceSync < PlotScene.PRESENCE_SEND_MS) return;
+        this.lastPresenceSync = now;
+        const sprite = this.player?.sprite;
+        if (sprite) {
+            this.session.updateLocalStatus({
+                location: 'plot',
+                // WHOSE plot (doc 22 §6.1). At home this is our own peer id,
+                // which is what the owner's send rule and the ghost filter
+                // below both compare against — one value, two readers.
+                homeOwner: this.visits.plotKey(),
+                x: Math.round(sprite.x),
+                y: Math.round(sprite.y),
+                dir: this.player.direction,
+                mv: this.player.isMoving ? 1 : 0,
+            });
+        }
+    }
+
+    /**
+     * Ghosts for the party members standing on THIS plot (doc 22 §6.1's
+     * ghost rule): two teammates visiting two different homes do not see
+     * each other, because `peersOnPlot` filters on the plot key rather than
+     * assuming everyone on a plot is on the same one.
+     *
+     * Deliberately simpler than the hub's interpolation buffer: the plot is
+     * a small yard where people stand and talk, not a floor where a
+     * mispredicted step costs a turn, so a direct lerp reads fine and is a
+     * third of the code.
+     */
+    private renderPlotGhosts(): void {
+        const here = this.session
+            .peersOnPlot(this.visits.plotKey())
+            .filter(peer => peer.peerId !== this.session.selfId);
+        const present = new Set(here.map(peer => peer.peerId));
+
+        for (const [peerId, ghost] of this.plotGhosts) {
+            if (present.has(peerId)) continue;
+            this.destroyGhost(ghost);
+            this.plotGhosts.delete(peerId);
+        }
+
+        for (const peer of here) {
+            const ghost = this.plotGhosts.get(peer.peerId);
+            if (!ghost) {
+                if (this.plotGhostsLoading.has(peer.peerId)) continue;
+                this.plotGhostsLoading.add(peer.peerId);
+                void this.spawnPlotGhost(peer.peerId, peer.species, peer.name, peer.x, peer.y);
+                continue;
+            }
+            // Ease toward the last reported position; a warp (a scene
+            // change, a visit swap) snaps instead of sliding across the map.
+            const dist = Phaser.Math.Distance.Between(ghost.sprite.x, ghost.sprite.y, peer.x, peer.y);
+            const x = dist > 160 ? peer.x : Phaser.Math.Linear(ghost.sprite.x, peer.x, 0.25);
+            const y = dist > 160 ? peer.y : Phaser.Math.Linear(ghost.sprite.y, peer.y, 0.25);
+            ghost.sprite.setPosition(x, y);
+            ghost.shadow.x = x;
+            ghost.shadow.y = y;
+            ghost.label.setPosition(x, y - 26);
+
+            const dir = (peer.dir as Direction8) || ghost.direction;
+            const moving = peer.mv === 1;
+            if (moving && (!ghost.walking || dir !== ghost.direction)) {
+                ghost.driver.playWalk(dir);
+                ghost.walking = true;
+            } else if (!moving && (ghost.walking || dir !== ghost.direction)) {
+                ghost.driver.setIdle(dir);
+                ghost.walking = false;
+            }
+            ghost.direction = dir;
+        }
+    }
+
+    private async spawnPlotGhost(
+        peerId: string,
+        species: string,
+        name: string,
+        x: number,
+        y: number,
+    ): Promise<void> {
+        try {
+            const spriteInfo = getPMDSpriteInfo(species);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                spriteInfo.spriteId,
+                species,
+                { animations: HUB_NPC_ANIMATIONS },
+            );
+            // The player may have walked home while the sprite loaded
+            if (!manager || this.plotGhosts.has(peerId) || !this.scene.isActive()) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(x, y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setAlpha(0.85).setDepth(40);
+            sprites.shadow.setAlpha(0.4);
+            const label = this.addPlotText(x, y - 26, name, 8, { color: '#80d8ff' })
+                .setOrigin(0.5, 1)
+                .setDepth(60);
+            this.plotGhosts.set(peerId, {
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                label,
+                driver,
+                direction: 'down',
+                walking: false,
+            });
+        } catch {
+            /* a ghost sprite is flavor — the party sidebar still shows them */
+        } finally {
+            this.plotGhostsLoading.delete(peerId);
+        }
+    }
+
+    private destroyGhost(ghost: PlotGhost): void {
+        ghost.sprite.destroy();
+        ghost.shadow.destroy();
+        ghost.label.destroy();
+    }
+
+    private destroyPlotGhosts(): void {
+        for (const ghost of this.plotGhosts.values()) this.destroyGhost(ghost);
+        this.plotGhosts.clear();
+    }
+
+    // ─── helpers ───
+
+    private fadeOut(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            this.cameras.main.fadeOut(ms, 0, 0, 0);
+            this.cameras.main.once(
+                Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+                () => resolve(),
+            );
+        });
+    }
+
+    /** One story key to prose (missing keys render AS the key, doc 14 §3). */
+    private storyText(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** Crisp world-space text at the plot's fixed zoom (hub addHubText twin). */
+    private addPlotText(
+        x: number,
+        y: number,
+        text: string,
+        sizeWorldPx: number,
+        overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
+    ): Phaser.GameObjects.Text {
+        const scale = sizeWorldPx / 16;
+        return addCrispText(this, x, y, text, {
+            fontSize: '16px',
+            resolution: Math.max(
+                1,
+                Math.round(PlotScene.PLOT_ZOOM * scale * (window.devicePixelRatio || 1)),
+            ),
+            stroke: '#1d1f3e',
+            strokeThickness: 3,
+            ...overrides,
+        }).setScale(scale);
+    }
+
+    private async waitForPlayerInitialization(): Promise<void> {
+        const maxWait = 5000;
+        const pollInterval = 50;
+        let waited = 0;
+        while (!this.player?.sprite && waited < maxWait) {
+            if (!this.scene.isActive()) return;
+            await new Promise(resolve => setTimeout(resolve, pollInterval));
+            waited += pollInterval;
+        }
+        if (!this.player?.sprite && this.scene.isActive()) {
+            throw new Error('Plot player sprite failed to initialize');
+        }
+    }
+
+    private setupDevControls(): void {
+        // Coordinate picker (hub setupDevControls twin) — every anchor on
+        // this map is a first pass, so keep the click logger handy
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            const p = this.player?.sprite;
+            console.info(
+                `[Plot dev] click { x: ${Math.round(pointer.worldX)}, y: ${Math.round(pointer.worldY)} }` +
+                    (p ? ` | player { x: ${Math.round(p.x)}, y: ${Math.round(p.y)} }` : ''),
+            );
+        });
+    }
+
+    protected override onShutdown(): void {
+        this.editor.setInsideHouse(false);
+        this.teardownInterior();
+        this.destroyPlotGhosts();
+        this.plotGhostsLoading.clear();
+        // Leaving the plot ends any visit: presence must stop claiming a
+        // plot we are not standing on, or a teammate's ghost pass keeps us.
+        this.visits.leftPlot();
+        this.interiorOpen = false;
+        this.player?.destroy();
+        this.obstacles?.destroy(true, true);
+    }
+}

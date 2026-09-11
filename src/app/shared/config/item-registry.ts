@@ -1,5 +1,7 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
 import type { TypeName } from '@pkmn/data';
+import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
+import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
 /**
  * Data-driven item registry (design doc 06). Effects execute through the
@@ -48,7 +50,14 @@ export type ItemCategoryId =
     | 'drink'
     | 'held'
     | 'tm'
-    | 'throwable';
+    | 'throwable'
+    /**
+     * Home furniture, wallpapers and floors (doc 22 §5.1). Ordinary items in
+     * every respect — bag, storage, Kecleon buy-back, the market — so no
+     * system needs a special case; the *placement* data lives beside them in
+     * `furniture-registry.ts` / `swatch-registry.ts`.
+     */
+    | 'furniture';
 
 export interface HeldBonuses {
     atk?: number;
@@ -87,6 +96,12 @@ export interface ItemDef {
     shopWeight: number;
     /** Appears in dungeon floor loot pools. */
     floorLoot?: boolean;
+    /**
+     * Weight inside FLOOR_LOOT_POOL when it differs from `shopWeight`
+     * (furniture, doc 22 §5.2: a common shop row but a rare drop). Absent =
+     * `shopWeight`, which is what every consumable has always used.
+     */
+    lootWeight?: number;
     /** Passive stat/immunity/recruit hooks while held (category 'held'). */
     held?: HeldBonuses;
     stackable?: boolean;
@@ -191,10 +206,53 @@ const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }
     }),
 );
 
+// ─── home furniture + swatches (doc 22 §5, T2b) ───
+// Generated, not hand-listed: the placement registries are the source of
+// truth for what a piece IS, and an ItemDef is only its shape in the bag.
+// Duplicating 250 rows by hand would guarantee the two tables drift.
+const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
+    const { buy, sell } = furniturePrice(f);
+    return def({
+        id: f.id,
+        name: f.label,
+        category: 'furniture',
+        texture: f.itemTexture,
+        buyPrice: buy,
+        sellPrice: sell,
+        effect: { kind: 'none' },
+        shopWeight: f.shopWeight,
+        floorLoot: f.floorLoot,
+        lootWeight: f.lootWeight,
+        // One piece, one place (doc 22 §4 inventory truth): a stacked
+        // "×3 table" has no meaning once placement moves items out of the
+        // bag one at a time.
+        stackable: false,
+    });
+});
+
+const SWATCH_DEFS: ItemDef[] = SWATCH_LIST.map(s => {
+    const { buy, sell } = swatchPrice();
+    return def({
+        id: s.id,
+        name: `${s.themeName} ${s.section === 'wall' ? 'Wallpaper' : 'Floor'}`,
+        category: 'furniture',
+        texture: swatchTexture(s.section),
+        buyPrice: buy,
+        sellPrice: sell,
+        effect: { kind: 'none' },
+        // Swatches are never in the DAILY rotation — the Wares counter
+        // carries the whole owned catalogue at once (swatch-registry).
+        shopWeight: 0,
+        stackable: false,
+    });
+});
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
         ...EVO_DEFS,
+        ...FURNITURE_DEFS,
+        ...SWATCH_DEFS,
         // ─── food ───
         def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),
@@ -344,7 +402,9 @@ export const POKE_MONEY_ITEM_ID = 'poke_money';
 
 export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.floorLoot)
-    .flatMap(item => Array<string>(Math.max(1, item.shopWeight)).fill(item.id));
+    .flatMap(item =>
+        Array<string>(Math.max(1, item.lootWeight ?? item.shopWeight)).fill(item.id),
+    );
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
@@ -360,6 +420,35 @@ const STAT_LABELS: Record<PermanentStat, string> = {
     speed: 'Speed',
     maxHp: 'max HP',
 };
+
+/** Where a furniture piece goes, in words (doc 22 §5.1 layer stack). */
+const LAYER_TEXT: Record<string, string> = {
+    floor: 'Covers the ground; you can walk on it.',
+    rug: 'Lies on the floor; you can walk on it.',
+    object: 'Stands on the floor.',
+    wall: 'Hangs on a wall.',
+    surface: 'Sits on top of a table or shelf.',
+};
+
+function describeFurnitureItem(itemId: string): string {
+    const swatch = getSwatchDef(itemId);
+    if (swatch) {
+        return swatch.section === 'wall'
+            ? `A wallpaper from ${swatch.themeName}. Choose it in the home editor.`
+            : `A floor from ${swatch.themeName}. Choose it in the home editor.`;
+    }
+    const furniture = getFurnitureDef(itemId);
+    if (!furniture) return 'Something for the house.';
+    const parts = [LAYER_TEXT[furniture.layer] ?? 'Goes in the house.'];
+    parts.push(`Takes ${furniture.footprint.w}×${furniture.footprint.h} cells.`);
+    if (furniture.rotations > 1) parts.push('Can be rotated.');
+    if (furniture.surfaceSlots) {
+        parts.push(`Holds ${furniture.surfaceSlots} item(s) on top.`);
+    }
+    if (furniture.outdoors) parts.push('May go in the yard.');
+    if (furniture.placeholder) parts.push('(Art still on the way.)');
+    return parts.join(' ');
+}
 
 const ROOM_EFFECT_TEXT: Record<RoomEffect, string> = {
     'reveal-map': 'Reveals the whole floor layout.',
@@ -425,6 +514,10 @@ function describeItemEffect(effect: ItemEffect): string {
 export function describeItem(itemId: string): string {
     const def = getItemDef(itemId);
     if (!def) return 'An unidentified item.';
+    // Furniture is placed, not used — "no effect when eaten" is true but
+    // unhelpful, and the info pane is the only place a player learns that a
+    // bookshelf goes on the floor and a painting goes on the wall.
+    if (def.category === 'furniture') return describeFurnitureItem(itemId);
     const parts: string[] = [describeItemEffect(def.effect)];
 
     const t = def.throwable;

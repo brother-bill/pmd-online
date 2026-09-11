@@ -633,11 +633,13 @@ export function floorStateHash(state: FloorSimState): number {
  * (the resume-desync soft-lock).
  */
 export function presenceSweepVerdict(
-    presence: { location?: 'hub' | 'dungeon'; floor: number } | undefined,
+    presence: { location?: 'hub' | 'dungeon' | 'plot'; floor: number } | undefined,
     stateFloor: number,
 ): 'present' | 'gone' | 'in-hub' | 'other-floor' {
     if (!presence) return 'gone';
-    if (presence.location === 'hub') return 'in-hub';
+    // Any non-dungeon location (square, west-road plot) carries a stale
+    // floor number — those peers are never part of this floor's fight.
+    if (presence.location !== undefined && presence.location !== 'dungeon') return 'in-hub';
     if (presence.floor !== stateFloor) return 'other-floor';
     return 'present';
 }

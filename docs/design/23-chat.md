@@ -1,0 +1,472 @@
+# 23 — Chat: bubbles over sprites, a corner log, and the moderation decision
+
+_Status: first pass, 2026-09-09. One of the six feature documents under
+[doc 19](19-town-features.md), whose §6 (text, children, moderation) is
+binding here and is not re-argued. Everything in this document lives on the
+**party layer** (doc 19 §4): the Trystero room a player joins by typing a
+6-character code. There is no server side to chat at all, and that is a
+design property, not a gap. Every string is an i18n key; every tuning number
+is a `BALANCE` key in `shared/config/balance.config.ts`._
+
+**The owner's ask:** "chat bubbles over sprites, and also chat log/history in
+dungeon chat or hub world chat section in corner (consider mobile)."
+
+---
+
+## §1 The two chats, and the moderation decision
+
+Doc 20 §6 rejected free text on the lantern wall: *"Free text is a moderation
+surface, and this project has no moderation system, no reporting flow, and no
+staff."* Doc 19 §6 keeps that rejection for everything world-visible and
+admits free text in exactly one place. This document builds both halves:
+
+| | **Quick Chat** | **Team Talk** |
+|---|---|---|
+| What | A closed, keyed vocabulary (~60 phrases, §6) + the existing move-flourish emotes | Free text, ≤ `chatMaxChars` |
+| Who sees it | Everyone in the party room | Everyone in the party room who has **not** muted you |
+| Default | On, from the moment the Charter badge is earned (§8) | **On whenever you are in a party** — the party code is the consent boundary (§7); a per-profile switch turns it off |
+| Persisted | Never | Never — session-only log, no server copy |
+| i18n | By construction — a phrase is a key, rendered in the reader's locale | Rendered verbatim |
+| Offline face | Works with any reachable party peer; with no party the widget shows the message log alone and the input is absent | Same |
+
+**Why this is admissible where the lantern wall was not.** A party is people
+who exchanged a code out of band — friends, a family, a classroom. Nothing a
+party member types is ever shown outside the room, stored anywhere, or read
+by anyone who did not choose to be there. That is a materially different
+surface from a world-visible wall. It is still free text in a children's game,
+so it is scoped to the room, mutable in one tap, and switchable off per profile. **Owner decision (2026-09-09): party scoping is the safeguard; no word filter for now.** The filter design is kept below as the step to take if it is ever needed.
+
+**Confirmed by the owner 2026-09-09** (party-scoped Team Talk, no filtering yet). Should it ever be withdrawn, §7 is cut and the document still stands: Quick Chat alone satisfies
+"bubbles over sprites" and "a chat log in the corner", and every other
+section is unchanged.
+
+**Explicitly not built, and why:**
+
+- **No global or lobby chat.** There is no global room (doc 19 §4); a Trystero
+  mesh falls over past ~8 peers and a server relay is the moderation surface
+  the project cannot staff.
+- **No server relay, no history.** `api-time` never sees a message. A player
+  who reloads has an empty log, and that is the promise made to the person who
+  typed it.
+- **No reporting flow.** There is nobody to report to. Mute is the entire
+  remedy, and because the room is code-gated, leaving the room is the other.
+
+---
+
+## §2 Transport
+
+One new Trystero action, declared beside `emote` in
+`core/services/party/party-session.service.ts` (the `emote` action is at
+`:258-262`, its send wrapper at `:373-375`, the callback field at `:199`,
+and `leaveParty()` clears the wrappers at `:290-308`):
+
+```ts
+// party-session.service.ts, inside joinParty() after `emote`
+const chat = this.room.makeAction<ChatPayload>('chat');   // ≤ 12-char name
+this.sendChatAction = payload => void chat.send(payload);
+chat.receive((payload, peerId) => this.onChat?.(payload, peerId));
+```
+
+Trystero payloads must be flat scalars (the `PresencePayload` index signature
+at `:71` is the precedent), so:
+
+```ts
+export interface ChatPayload {
+  [key: string]: string | number;
+  /** 'q' = quick chat (p is a phrase key), 't' = team talk (t is text) */
+  k: 'q' | 't';
+  p?: string;      // `story.quickchat.<group>.<id>` — only the id suffix travels
+  t?: string;      // Team Talk text, ≤ chatMaxChars (§7)
+  ts: number;      // sender Date.now(); display ordering only
+  seq: number;     // per-sender monotonic; de-duplicates a Trystero re-delivery
+}
+```
+
+Rules, all client-side (bucket 2, doc 10 §2.1 — the sender is the only
+writer of its own messages; nothing is contested, nothing is persisted):
+
+- **Caps.** `BALANCE.chatMaxChars = 140`; a payload whose `t` is longer, or
+  whose `p` is not in the vocabulary, or whose `k` is neither value, is
+  **dropped silently on receive**. `BALANCE.chatRateLimitMs = 1000` throttles
+  the local send button; a receiver additionally drops a sender's messages
+  arriving faster than `BALANCE.chatReceiveFloodMs = 250` apart, so a
+  modified client cannot flood a room.
+- **Ordering** for the log is `(ts, peerId)`. Clocks differ between peers by
+  seconds at most; a message that arrives with a `ts` older than the log's
+  newest by more than `BALANCE.chatReorderWindowMs = 5000` is appended at the
+  end rather than inserted, so nothing ever appears "above" what the reader
+  already saw.
+- **No ack, no retry.** A lost message is lost; the sender's own bubble and
+  log line render optimistically. This matches the `emote` channel and is
+  the right choice for chat — a retry queue would be a persistence layer.
+- **Scope.** Party room only. Quick Chat and Team Talk both require
+  `session.isActive()`; with no party the send path does not exist (§4).
+- **Guests** work: identity is `profile.teamName` + the rank badge, exactly
+  as presence carries them (`:432-434`).
+- `onChat` is cleared in `leaveParty()` beside `onEmote`, and every scene
+  that registers it (hub, dungeon, and later plot/yard/dojo) re-registers on
+  create and nulls it on shutdown, as `hub-world.scene.ts:316` and
+  `onShutdown` (`:1599`) do for emotes today.
+
+---
+
+## §3 Bubbles
+
+A `SpeechBubble` factory in `shared/lib/canvas-text/speech-bubble.ts`, next
+to `addCrispText` (`canvas-text.ts:26`). It is a small Phaser `Container`:
+
+- a `Graphics` rounded rectangle (`--hud-panel-bg` equivalent, light fill,
+  2px dark stroke `#1d1f3e` matching the hub text stroke) with a 6px tail
+  centred on the anchor;
+- a text object from the *scene's* crisp-text rule — in the hub via
+  `addHubText` (`hub-world.scene.ts:1187`; the `HUB_ZOOM × size/16` must be an
+  integer rule is documented at `:1182-1184`, so bubble text is **size 8**),
+  in the dungeon via `addCrispText` with the dungeon camera resolution;
+- word-wrap at `BALANCE.chatBubbleMaxWidthPx = 96` world px, max 4 lines,
+  overflow ellipsised (the log has the full text, §9).
+
+**Anchoring.** Bubbles are glued to sprites on `postupdate`, never `update`
+— the hub's interact prompt (`:345-355`) exists because setting a position
+before physics resolves lags one step, and the pmd-hub-visuals memory names
+this as a known trap. Anchor = sprite top: `y - displayHeight × 0.45 - 4`,
+the same padding-aware offset `CutsceneDirector.emote` uses for glyphs.
+Ghost name labels sit at `y - 26` (`:705`, `:819`), so the bubble's tail
+lands at `y - 30` and the bubble depth is **61** in the hub (labels are 60)
+and above `ghostSprites` / `waitMarkers` in the dungeon (`dungeon.scene.ts:229`,
+`:246`), where wait markers must stay visible beside a bubble, not under it.
+
+**Following.** In the hub, ghosts render 120 ms in the past from a snapshot
+buffer (`syncHubPresence`, `:673`); the bubble reads the ghost's rendered
+position each postupdate, so it glides with it. In the dungeon, `updateGhost`
+(`:988`) tweens ghosts over 160 ms; same rule, same result.
+
+**Lifetime.** `BALANCE.chatBubbleMinMs = 1800 + chars × chatBubblePerCharMs
+(45)`, capped at `chatBubbleMaxMs = 7000`. A second message from the same
+sender replaces the bubble immediately; a third arriving inside
+`chatBubbleQueueMs = 400` is queued once, then the oldest queued is dropped
+— the log keeps everything, the bubble is a hint.
+
+**Motion.** Pop-in is a 140 ms `Back.easeOut` scale tween and a 120 ms alpha
+fade-out, the `emote()` numbers. Under the app-level reduced-motion opt-out
+(`--ui-motion-shift`, `styles.scss:132-142`, read through the same signal the
+dialogs use) both become instant.
+
+**Quick-chat bubbles** render the phrase text in the reader's locale plus an
+optional 1-glyph prefix from the vocabulary row (`↑` for "Stairs here", `!`
+for "Help"), so a phrase is readable across a language boundary and at 8px.
+
+**Clean-up.** Bubbles live in a per-scene `Map<peerId, SpeechBubble>` owned
+by the scene; `onShutdown` destroys the map (the dungeon already does this
+for `ghostSprites` at `:1095-1099` and `waitMarkers` at `:1105-1106`). Scene
+event listeners go through `BaseScene.onBus()` / tracked registration; a raw
+`EventBus.on` in a scene is a leak (repo rule).
+
+---
+
+## §4 The corner log
+
+**Mount.** `core/components/phaser-game/phaser-game.component.html` — a
+sibling of `<app-ui-overlay>`, after `<app-dungeon-move-wheel>`, gated by the
+same `uiOverlayReady$`. The move wheel's comment there is the argument: the
+HUD overlay is design-space and clipped to the canvas box, which on a
+portrait phone is a 390×180 strip. A chat widget must be **screen-space**,
+present in every scene, and never clipped. `base-ui-overlay.component.html`
+(the other candidate, beside `<app-debug-menu>`) would give free scaling but
+loses the portrait phone entirely.
+
+**Component:** `shared/components/overlays/chat/chat-widget.component.ts`
+(+ `chat-log.component.ts`, `quick-chat-menu.component.ts`). It reads a
+`ChatService` (`core/services/chat/chat.service.ts`) that owns the session
+log, the throttle and the mute set, and talks to
+`PartySessionService` for transport.
+
+**Desktop.** Collapsed: a pill in the **bottom-right** corner showing the
+newest sender's badge glyph and an unread count. Expanded: a panel 320×220 CSS
+px (× `--ui-scale`, floor 0.42 — `base-ui-overlay.component.ts:24`) with the
+log above a one-line input row. Bottom-right is chosen because the dungeon
+message log owns bottom-left (`dungeon-message-log.component.ts:61-63`) and
+the party sidebar / mission tracker own the top-right rail; bottom-right is
+free in every scene. The dungeon minimap is top-left.
+
+**Mobile** (`TouchDeviceService`, `(hover: none) and (pointer: coarse)`,
+`touch-device.service.ts:15`):
+
+- *Portrait* — the touch deck sits below the canvas in flow. The chat widget
+  becomes a **tab of that deck** ("💬"), swapping the d-pad/buttons area for
+  the log + input while open, so the canvas is never covered. Sending or
+  tapping the tab again restores the pad.
+- *Landscape* — the pad is fixed translucent corners; the chat pill sits
+  bottom-right above the face buttons, and expanded it is a translucent
+  panel over the right third, dismissed by its own close button or by
+  tapping the canvas.
+
+**The log itself** copies `dungeon-message-log`: `role="log"
+aria-live="polite" aria-label`, one line per message, `{badge} {teamName}:
+{text}` with a phrase glyph for quick chat. Session history only, capped at
+`BALANCE.chatLogMaxLines = 200`. Timestamps are shown on hover/focus, never
+inline. Mute is a per-line secondary action (§7).
+
+---
+
+## §5 Input capture
+
+Phaser reads key **state**, so nothing but a shared gate stops the walker
+(comment at `hub-world.scene.ts:295-297`). The two closures gain one term:
+
+```ts
+// hub-world.scene.ts:299
+this.player.isUiCaptured = () =>
+    this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.chat.inputFocused();
+// dungeon.scene.ts:1239
+this.player.isUiCaptured = () =>
+    this.dungeonTurnStore.groundMenuOpen() || this.dungeonTurnStore.moveWheelOpen() ||
+    this.dialogService.hasOpenDialogs() || this.chat.inputFocused();
+```
+
+`chat.inputFocused` is a signal set by the native `<input>`'s focus/blur
+(the party code input at `party-dialog.component.ts:43-48` is the template:
+a plain `<input>` so mobile keyboards appear; `maxlength` bound to
+`chatMaxChars`).
+
+**Keys, and the conflicts resolved:**
+
+- Hub **Enter** opens the dungeon gate (`:230`). Decision: **Enter sends
+  when the input is focused and does nothing else for chat.** Chat opens on
+  **`Y`** anywhere (hub, dungeon, later scenes), and **`/`** is a second
+  binding for desktop habit. Neither is bound today in either scene.
+- **Esc** closes the input first. The hub's Esc handler (`:328-343`) already
+  bails when a dialog is open; it gains `|| this.chat.inputFocused()` at the
+  top of its guard so the same keypress cannot close chat *and* open audio
+  settings. The widget's own `keydown.escape` blurs the input and stops
+  propagation.
+- **`T`** is taken by the dungeon message-log history preview
+  (`dungeon-message-log.component.ts:159-161`); chat does not use it.
+- **Gamepad.** A `LibGamepadService` action set with overlay-prefixed ids
+  (`hub-menu.component.ts:28`, registered at `:216-222`): `chat.open` =
+  **SELECT/BACK** (unused by gameplay), `chat.quick` = **d-pad up while the
+  widget is open**, `chat.close` = **B**. Focused, the quick-chat menu is a
+  `LibGameMenu` (§6) driven by d-pad + A. Free-text entry on a pad opens the
+  platform keyboard where one exists and otherwise offers only Quick Chat —
+  stated in the widget, not silently missing.
+- **Touch.** The pill/tab is the button; the input is native.
+- **Dialogs win.** While `hasOpenDialogs()` is true the widget ignores its
+  own hotkeys and never steals focus (CDK dialogs already trap focus).
+
+---
+
+## §6 Quick Chat
+
+**Vocabulary.** `story.quickchat.<group>.<id>` in `public/i18n/{en,es,ja}.json`
+(English values in all three at launch, doc 13 §14). The `id` suffix is what
+travels on the wire. Starter set of 60:
+
+| Group | ids (en value) |
+|---|---|
+| `nav` | `follow` Follow me · `wait` Wait here · `stairs` Stairs here! · `this-way` This way · `go-back` Let's go back · `split` Let's split up · `regroup` Regroup · `almost` Almost there |
+| `combat` | `help` Help! · `attack` Attack! · `run` Run! · `heal` I need healing · `low-pp` Low on PP · `boss` Boss ahead · `trap` Trap! · `careful` Careful · `got-it` I've got this · `revive` Revive me? |
+| `items` | `take` You take it · `mine` Mine? · `drop` Dropping this · `throw` Throwing! · `need-orb` Need an orb · `share` Share? · `full` Bag's full |
+| `social` | `hi` Hi! · `bye` Bye! · `thanks` Thanks! · `sorry` Sorry! · `gg` Good game · `nice` Nice! · `lol` Ha! · `ok` OK · `no` No · `yes` Yes · `brb` One moment · `ready` Ready! · `not-ready` Not yet · `wow` Wow! · `oops` Oops · `cheer` You can do it! |
+| `pond` | `bite` I've got a bite! · `catch` Nice catch! · `big-one` It's a big one · `got-away` It got away… |
+| `dojo` | `spar` Spar? · `rematch` Rematch! · `well-fought` Well fought · `yield` I yield |
+| `yard` | `game` Play a game? · `your-move` Your move · `check` Check! · `draw` Draw? |
+| `plot` | `visit` Come see my place · `nice-place` Nice place! · `where` Where'd you get that? · `trade` Want to trade? |
+
+**Context-sensitive top row.** The menu's first three entries depend on the
+scene: dungeon → `stairs`, `wait`, `follow`; hub → `hi`, `ready`, `visit`;
+pond/dojo/yard/plot scenes → their group's first three. Everything else is
+grouped below.
+
+**UI.** `quick-chat-menu.component.ts` wraps `LibGameMenuComponent` the way
+`menu-overlay.component.ts` does (retro cursor, `--lib-game-menu-*` tokens):
+d-pad/arrows + A/Enter, **number keys 1–9** select the top rows on desktop,
+touch taps. It opens *inside* the expanded widget (no CDK dialog, so it never
+trips `hasOpenDialogs` and never stops a teammate's turn from being watched).
+
+**Collection.** The Charter (§8) unlocks `nav`, `combat`, `items` and the
+first ten `social` phrases. The rest are collected:
+
+- `rank.config.ts` gains a data-only column `unlocksPhrases?: string[]` on
+  `RankTier` (doc 04: "tuning must be data-only") — Bronze adds the rest of
+  `social`, Silver adds `cheer`/`wow`/`oops`.
+- Feature unlocks add their group: the pond adds `pond`, and so on (doc 19
+  §3, `TownFeatureDef.keyBase` families).
+- NPC gifts and prize walls (doc 25–27) add single phrases as rewards — a
+  phrase is the cheapest reward in the game and costs one i18n key.
+
+Unlocked ids live in `pmdTownRecords.quickChatUnlocked: string[]` (doc 19
+§8). A phrase received from a peer that the reader has not unlocked still
+renders — collection gates *sending*, never reading.
+
+---
+
+## §7 Team Talk
+
+**On in a party.** Team Talk is available the moment a player is in a party
+room and holds the Charter badge; the first time the free-text input is
+focused a one-line keyed notice says, in plain words, that text goes to the
+current party only and is not saved (`story.chat.notice.*`). A per-profile
+switch `profile.settings.teamTalk` (default `true`; the `settings` map
+already exists, `database.service.ts:47`, no schema bump) lives in the
+audio-settings dialog under a new "Chat" heading — reachable by Esc in every
+scene, so it is never more than one key away. Off: the input row is replaced
+by the Quick Chat button; incoming Team Talk from others still renders.
+
+**No filter, for now (owner decision 2026-09-09).** The party code is the
+consent boundary: nothing typed leaves the room, nothing is stored, and mute
+plus leaving the room are the remedies. If a wordlist is ever wanted, the
+shape is a `shared/lib/chat/chat-filter.ts` module (per-locale lists as data,
+normalised matching, replacement with `▯` glyphs, applied on send and on
+receive so a modified client cannot bypass it for others). It is a content
+file and a two-call insertion; nothing else in this document changes.
+
+**Mute.** One tap on a log line's secondary action, or on a peer in the party
+sidebar (`party-sidebar.component.ts:50-53` lists peers by `peerId`). Stored
+as `pmdTownRecords.mutedPeers: string[]` of `hash(teamName)` — Trystero
+`selfId` is per page load, so the team name is the only stable handle, and a
+hash keeps the local record from being a list of names. Muted senders'
+Team Talk is dropped on receive; their Quick Chat still renders as glyphs
+only (the phrase text is suppressed), so a muted teammate can still say
+"Stairs here". The muted peer sees nothing different — telling them is an
+escalation with no upside.
+
+**No report flow**, stated in the opt-in dialog: there is nobody to report to,
+the room is people you invited, and leaving it is always one dialog away.
+
+**Team names** are the only free text that reaches the server today, and
+they are left as they are (owner decision, no filtering yet).
+
+---
+
+## §8 Story integration
+
+Chat is the first thing the Charter beat gives (doc 19 §3.1 row 0/1): the
+Lampkeeper badge. Before `square.charter` the widget exists but holds only
+the message log — no input, no Quick Chat, and a one-line explanation from
+the closed-state pattern. After it, both open, and the scene that grants it
+says why:
+
+| key | speaker | en |
+|---|---|---|
+| `story.square.charter.badge.1` | Ampharos | "…The badge. Right. It does one thing. Lampkeepers talk to each other. That's the whole trick." |
+| `story.square.charter.badge.2` | Ampharos | "Persian says it's a 'communication asset'. It's a badge, Persian. You pin it on." |
+| `story.square.charter.badge.3` | Partner | "Can I have one?" *(species variants via `.species_<slug>`)* |
+| `story.chat.locked.1` | — | "The badge would let you talk to your team. You don't have one yet." |
+| `story.chat.nopartner.1` | — | "Nobody's on the badge right now." |
+| `story.chatter.pelipper-badge.1` | Pelipper | "A badge is not a *stamp*. People keep assuming." |
+| `story.chatter.pelipper-badge.2` | Chansey | "Is there a form for a badge?" |
+| `story.chatter.pelipper-badge.3` | Pelipper | "…There is now." |
+| `story.chatter.munchlax-badge.1` | Munchlax | "If you say 'rematch' on the badge, I can hear it. I can *always* hear it." |
+
+Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
+['square.charter']`) and are content in `hub-chatter.ts`, not code.
+
+---
+
+## §9 Accessibility (WCAG 2.2 AA)
+
+- **The log is the accessible channel.** Bubbles are canvas decoration and
+  carry `aria-hidden` by nature; every bubble has a log line, so nothing is
+  conveyed by the bubble alone (1.1.1, 1.3.1).
+- Live region politeness: `polite`, one line per message; quick-chat lines
+  read as their phrase text, not the glyph (4.1.3).
+- **No time limit on reading**: bubbles expire, the log does not (2.2.1).
+- Focus order: pill → log → input → quick-chat button; Esc returns focus to
+  the pill; focus never leaves an open CDK dialog (2.4.3, 2.1.2).
+- Touch targets ≥ 44×44 CSS px for the pill, tab, send and mute (2.5.8).
+- Contrast from `--hud-panel-bg` / `--hud-panel-border` (`styles.scss:43-44`)
+  and `--pmd-gold` for focus rings; bubble fill/stroke pairs checked at 4.5:1
+  (1.4.3).
+- Reduced motion honoured for pop/fade (§3) and for the widget's expand
+  animation, via `--ui-motion-shift` (2.3.3).
+- Keyboard, gamepad and touch each complete the whole loop: open, pick a
+  phrase, send, mute, close (2.1.1 + repo rule).
+- Text scales through `--ui-scale` and the platform zoom; the panel reflows
+  rather than clipping at 200% (1.4.4, 1.4.10).
+- Unread count is text, not a red dot alone (1.4.1).
+
+---
+
+## §10 Tests
+
+**Unit (vitest, `pnpm run test`):**
+
+- `chat-payload.spec.ts` — accepts valid `q`/`t`, drops oversize `t`, unknown
+  `p`, bad `k`; flood floor drops the second of two 100 ms-apart messages.
+- `chat.service.spec.ts` — send throttle (1000 ms), `(ts, peerId)` ordering,
+  reorder window appends rather than inserts, log cap 200, mute drops `t`
+  and glyph-only renders `q`.
+- `chat-sim.spec.ts` — two in-memory peers exchanging via a fake action,
+  modelled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
+  converge to the same order under clock skew of ±3 s.
+- `speech-bubble.spec.ts` — stub scene with synchronous tweens/timers, as
+  `graypatch-room.spec.ts:4-5` does: lifetime formula, replace-then-queue,
+  reduced-motion path creates no tween, destroy on shutdown leaves no
+  children.
+
+**e2e (deploy-time only, never in fleet jobs):** a two-context Playwright
+probe on the mp-probe recipe (memory: create party in A, join in B, wait
+~6 s for WebRTC). New `__pmdTestApi` hooks: `sendChat(kind, value)`,
+`chatLog()` (returns `[{peerName, kind, text}]`), `chatBubbles()` (peerId →
+text) — registered beside `hubGhosts()` at `test-api.service.ts:344`.
+Assert: B's log holds A's line, B shows a bubble over A's ghost, muting A in
+B clears both, A's own log is unchanged.
+
+## Definition of done
+
+- [ ] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()`
+- [ ] `ChatService` (log, throttle, flood floor, ordering, mute)
+- [ ] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown
+- [ ] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel
+- [ ] Both `isUiCaptured` closures gain `chat.inputFocused()`; `Y` / `/` open; Esc ordering fixed
+- [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
+- [ ] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked`
+- [ ] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash
+- [ ] Charter gating + the §8 keys; `validate:story-keys` green
+- [ ] §9 checklist verified on keyboard, pad and touch
+- [ ] Specs in §10; lint/tsc/test green
+
+---
+
+## Ticket decomposition
+
+### T1 — Chat (one software-engineer ticket, size M)
+
+**Lands:** everything in the Definition of done. Ships behind `FeatureGateService.isRemembered('chat')` when T0 has
+landed, else behind a `BALANCE.chatEnabled` flag defaulting to `true` in dev
+and gated on the Charter once T0 merges (say so in the PR).
+
+**Touches (narrow, so it serialises only where it must):**
+`apps/pmd-online/src/app/core/services/party/party-session.service.ts`,
+`apps/pmd-online/src/app/core/services/chat/**`,
+`apps/pmd-online/src/app/shared/components/overlays/chat/**`,
+`apps/pmd-online/src/app/shared/lib/chat/**`,
+`apps/pmd-online/src/app/shared/lib/canvas-text/speech-bubble.ts`,
+`apps/pmd-online/src/app/core/components/phaser-game/phaser-game.component.html`,
+`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`apps/pmd-online/src/app/core/scenes/dungeon/dungeon.scene.ts`,
+`apps/pmd-online/src/app/shared/config/balance.config.ts`,
+`apps/pmd-online/src/app/shared/config/rank.config.ts`,
+`apps/pmd-online/public/i18n/**`.
+
+**Acceptance criteria:**
+
+- Two peers in one party see each other's Quick Chat as bubbles and log
+  lines; Team Talk only after opt-in; mute hides a peer's text on the muting
+  client only.
+- Typing in the input never moves the player in hub or dungeon; Esc closes
+  the input without opening audio settings.
+- Portrait phone: the widget is a deck tab and the canvas is never covered.
+- All §10 unit specs present and green; `combat-replay.golden.spec.ts`
+  untouched and green.
+- Every new string is a `story.*` key in en/es/ja; `pnpm run
+  validate:story-keys` green.
+- `pnpm exec eslint .`, `pnpm exec tsc --noEmit -p tsconfig.app.json`,
+  `pnpm run test` green. Skip Playwright (fleet job).
+- Report `git status --porcelain` in the handoff.
+
+### T1-api — deferred
+
+A server-side team-name check on `PUT /pmd/save` was drafted here and is
+**not filed**: the owner decided on 2026-09-09 that party scoping is the
+safeguard and no filtering is needed yet. If it is ever wanted it is an
+S-sized api-time ticket with the wordlist published from `libs/pmd-contracts`.

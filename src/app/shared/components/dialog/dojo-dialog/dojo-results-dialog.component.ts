@@ -1,0 +1,178 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { getItemDef } from '../../../config/item-registry';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import type { ExpeditionResultsData } from '../expedition-results-dialog/expedition-results-dialog.component';
+
+export interface DojoResultsData {
+    boutId: string;
+    /** Belt the bout awards (held or not). */
+    belt: string;
+    ruleset: string;
+    won: boolean;
+    ticketsEarned: number;
+    /** Tickets the daily cap withheld — shown, never silently dropped. */
+    ticketsCapped: number;
+    /** Belt actually awarded by THIS win, or null. */
+    beltEarned: string | null;
+    firstClear: boolean;
+    firstClearItem?: { itemId: string; qty: number };
+    party?: ExpeditionResultsData['party'];
+}
+
+/**
+ * Bout results — the expedition-results pattern, minus everything a dojo
+ * does not pay. Opened in the DUNGEON scene before the hub transition, for
+ * the same reason expedition results are: so it never races the hub's own
+ * dialog queue.
+ *
+ * WCAG 2.2 AA: the outcome is announced in a live region rather than only
+ * drawn, the belt is named in text (never carried by its swatch colour
+ * alone), and the single action is a real focusable button.
+ */
+@Component({
+    selector: 'app-dojo-results-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame
+            role="dialog"
+            [attr.aria-label]="t('story.dojo.results.title')"
+            [title]="heading()"
+            [subtitle]="t('story.dojo.results.subtitle')">
+            <p class="announce" role="status" aria-live="polite">{{ announcement() }}</p>
+            <ul class="lines">
+                @if (data.beltEarned) {
+                <li>🥋 {{ t('story.dojo.results.belt', { belt: beltName(data.beltEarned) }) }}</li>
+                }
+                @if (data.firstClearItem; as item) {
+                <li>
+                    🎁
+                    {{
+                        t('story.dojo.results.prize', {
+                            item: itemName(item.itemId),
+                            qty: item.qty,
+                        })
+                    }}
+                </li>
+                }
+                @if (data.ticketsEarned > 0) {
+                <li>🎟️ {{ t('story.dojo.results.tickets', { count: data.ticketsEarned }) }}</li>
+                }
+                @if (data.ticketsCapped > 0) {
+                <li class="muted">
+                    🎟️ {{ t('story.dojo.results.tickets-capped', { count: data.ticketsCapped }) }}
+                </li>
+                }
+                <li class="muted">{{ t('story.dojo.results.no-writes') }}</li>
+            </ul>
+            @if (data.party && data.party.length > 0) {
+            <div class="party">
+                <h3 class="party-title">{{ t('story.dojo.results.team') }}</h3>
+                @for (member of data.party; track member.species) {
+                <div class="member">
+                    <span class="member-name">
+                        {{ member.species }} <small>Lv {{ member.level }}</small>
+                        <small class="member-hp">{{ member.hp }}/{{ member.maxHp }} HP</small>
+                    </span>
+                </div>
+                }
+            </div>
+            }
+            <button type="button" class="pmd-button" pmdDialogFooter (click)="dialogRef.close()">
+                {{ t('story.dojo.results.leave') }}
+            </button>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 380px;
+            }
+
+            .announce {
+                margin: 0 0 10px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .lines {
+                list-style: none;
+                margin: 0 0 10px;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .muted {
+                opacity: 0.7;
+            }
+
+            .party {
+                margin-top: 8px;
+                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                padding-top: 8px;
+            }
+
+            .party-title {
+                margin: 0 0 6px;
+                font-size: 13px;
+                opacity: 0.85;
+            }
+
+            .member {
+                padding: 3px 0;
+                font-size: 12px;
+            }
+
+            .member-hp {
+                opacity: 0.7;
+                margin-left: 6px;
+            }
+
+            [pmdDialogFooter] {
+                align-self: flex-end;
+                margin-left: auto;
+            }
+        `,
+    ],
+})
+export class DojoResultsDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly data = inject<DojoResultsData>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    protected heading(): string {
+        return this.t(this.data.won ? 'story.dojo.results.won' : 'story.dojo.results.lost');
+    }
+
+    /**
+     * The one line a screen reader must get: won or lost, plus the belt if
+     * one changed hands. Everything below it is detail.
+     */
+    protected announcement(): string {
+        if (!this.data.won) return this.t('story.dojo.results.lost-body');
+        return this.data.beltEarned
+            ? this.t('story.dojo.results.won-belt-body', {
+                  belt: this.beltName(this.data.beltEarned),
+              })
+            : this.t('story.dojo.results.won-body');
+    }
+
+    protected beltName(belt: string): string {
+        return this.t(`story.dojo.belt.${belt}`);
+    }
+
+    protected itemName(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
+}

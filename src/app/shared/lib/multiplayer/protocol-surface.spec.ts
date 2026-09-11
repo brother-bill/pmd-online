@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * T3 acceptance guard (doc 27 / doc 10 bucket 2): fishing is
+ * owner-authoritative and rides presence ONLY. This spec pins two facts:
+ *
+ * 1. protocol.ts declares exactly the kinds listed below — the floor
+ *    protocol is multiplayer-load-bearing, so growth has to be a
+ *    deliberate edit here rather than a side effect somewhere else.
+ *    Fishing added none; sparring (T5b) added six, listed and explained.
+ * 2. The presence payload carries the optional `fs` pose (0/1/2) with a
+ *    0 default, and the public PeerPresence mirrors it as optional so
+ *    older peers read as "not fishing".
+ *
+ * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
+ * kinds are type-level unions with no runtime value to import.
+ */
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const SRC = join(nodeProcess?.cwd() ?? '', 'src/app');
+
+const PROTOCOL_KINDS = [
+    // FloorIntent (12)
+    'move', 'attack', 'claimItem', 'reviveTeammate', 'itemHitPeer', 'attackHitPeer',
+    'defeatEnemy', 'damageEnemy', 'enemyEffect', 'throwItem', 'dropItem', 'wait',
+    // FloorEventBody (19)
+    'peerMoved', 'peerActed', 'peerWaited', 'roundAdvanced', 'itemClaimed', 'peerRevived',
+    'peerItemApplied', 'peerAttackApplied', 'enemyDefeated', 'enemyReinforced', 'enemyActed',
+    'enemyHpSet', 'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
+    'peerLeftFloor', 'hostChanged', 'stateHash',
+    // Sparring (T5b, doc 25 §6): a match is a floor with a verdict, so the
+    // arena's surrender/knockout/rematch beats are intents and events like
+    // any other. Pinned here deliberately — the guard is against ACCIDENTAL
+    // growth, and each of these was added by the sparring ticket on purpose.
+    'faint', 'forfeit', 'matchEnded', 'matchRestarted', 'peerFainted', 'peerForfeited',
+].sort();
+
+describe('multiplayer surface (T3: presence only, no protocol growth)', () => {
+    it('protocol.ts still declares exactly the pinned intent/event kinds', () => {
+        const source = readFileSync(
+            join(SRC, 'shared/lib/multiplayer/protocol.ts'),
+            'utf8',
+        );
+        const kinds = [...source.matchAll(/kind: '([a-zA-Z]+)'/g)].map(m => m[1]).sort();
+        expect(kinds).toEqual(PROTOCOL_KINDS);
+    });
+
+    it('the presence payload carries the fs pose with a not-fishing default', () => {
+        const source = readFileSync(
+            join(SRC, 'core/services/party/party-session.service.ts'),
+            'utf8',
+        );
+        // Wire shape: required numeric field on PresencePayload…
+        const payload = source.slice(source.indexOf('interface PresencePayload'));
+        expect(payload).toMatch(/fs: number;/);
+        // …defaulted to 0 in the local status template…
+        const defaults = source.slice(
+            source.indexOf('private localStatus: PresencePayload'),
+            source.indexOf('private readonly _shareCode'),
+        );
+        expect(defaults).toMatch(/fs: 0,/);
+        // …and optional on the public PeerPresence (older peers = absent).
+        const peer = source.slice(
+            source.indexOf('export interface PeerPresence'),
+            source.indexOf('interface PresencePayload'),
+        );
+        expect(peer).toMatch(/fs\?: number;/);
+        // The scene can actually send it.
+        expect(source).toMatch(/\| 'fs'/);
+    });
+});

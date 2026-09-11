@@ -13,6 +13,9 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 
+/** The west-road plot / home scene (doc 22): the Rescue Team Base theme. */
+export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
+
 /**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (MusicService.trackUrl). Playing these through
@@ -53,6 +56,8 @@ export const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
     'tiny-woods': 'blue_rescue_team/1-7-tiny-woods',
     'frosty-forest': 'blue_rescue_team/1-39-frosty-forest',
     'mt-blaze': 'blue_rescue_team/1-34-mt-blaze',
+    /** Marowak Dojo bouts (dojo-config) — the canon dojo theme. */
+    'marowak-dojo': 'blue_rescue_team/1-24-makuhita-dojo',
 };
 
 /** Looping BGM for a dungeon's regular floors (1–5). */
