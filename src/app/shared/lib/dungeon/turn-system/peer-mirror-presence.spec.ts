@@ -1,21 +1,12 @@
 import { vi } from 'vitest';
 
-// TrapType comes from tile-interaction-handler, which pulls in Phaser.
-vi.mock('phaser', () => ({
-    Events: {
-        EventEmitter: class {
-            emit(): boolean {
-                return true;
-            }
-            on(): this {
-                return this;
-            }
-            off(): this {
-                return this;
-            }
-        },
-    },
-}));
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
 import { describe, expect, it } from 'vitest';
 import { RemotePeerEntity, applyPeerPresenceToMirror } from './remote-peer-entity';

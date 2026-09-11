@@ -1,0 +1,112 @@
+/**
+ * The one `vi.mock('phaser', …)` factory for the whole suite.
+ *
+ * Booting the real Phaser bundle under jsdom is slow and needs a canvas, so
+ * specs that only want `EventBus` (which extends `Phaser.Events.EventEmitter`)
+ * stub the package instead. Eighteen of them used to hand-roll that stub as an
+ * INERT emitter — `on` recorded nothing, `emit` called nobody, and most had no
+ * `removeAllListeners` at all. Nothing asserted through such a bus can fail,
+ * so any future "this listener ran" / "this forged event was ignored" check
+ * added to one of those files would have passed while proving nothing.
+ *
+ * `vi.mock` IS file-scoped here — each spec file gets its own module graph, so
+ * each gets its own `EventBus` built from its own factory (measured: in one
+ * bundled run, `app.component.spec.ts` saw a bus WITH `removeAllListeners`
+ * while the turn-system specs simultaneously saw ones without). That makes the
+ * inert bus a deterministic property of each file rather than a race — and it
+ * means one shared factory, used by every file, fixes all of them at once.
+ *
+ * Semantics here are real: listeners are stored, `emit` calls them, `off` and
+ * `removeAllListeners` actually remove. Use `phaserModuleMock()` — do not
+ * re-inline a stub emitter in a spec (`phaser-mock-is-shared.spec.ts` fails
+ * the build if one reappears).
+ */
+
+type Listener = (...args: unknown[]) => void;
+
+/**
+ * The slice of eventemitter3 (Phaser's emitter) that this app's `EventBus`
+ * actually uses: on/once/off/emit/removeAllListeners/listenerCount.
+ */
+export class TestEventEmitter {
+    private readonly listeners = new Map<string | symbol, { fn: Listener; once: boolean }[]>();
+
+    on(event: string | symbol, fn: Listener): this {
+        return this.add(event, fn, false);
+    }
+
+    addListener(event: string | symbol, fn: Listener): this {
+        return this.add(event, fn, false);
+    }
+
+    once(event: string | symbol, fn: Listener): this {
+        return this.add(event, fn, true);
+    }
+
+    off(event: string | symbol, fn?: Listener): this {
+        if (!fn) {
+            this.listeners.delete(event);
+            return this;
+        }
+        const rest = (this.listeners.get(event) ?? []).filter(entry => entry.fn !== fn);
+        if (rest.length > 0) this.listeners.set(event, rest);
+        else this.listeners.delete(event);
+        return this;
+    }
+
+    removeListener(event: string | symbol, fn?: Listener): this {
+        return this.off(event, fn);
+    }
+
+    removeAllListeners(event?: string | symbol): this {
+        if (event === undefined) this.listeners.clear();
+        else this.listeners.delete(event);
+        return this;
+    }
+
+    emit(event: string | symbol, ...args: unknown[]): boolean {
+        const entries = this.listeners.get(event);
+        if (!entries || entries.length === 0) return false;
+        // Snapshot: a listener may subscribe or unsubscribe while running.
+        for (const entry of [...entries]) {
+            if (entry.once) this.off(event, entry.fn);
+            entry.fn(...args);
+        }
+        return true;
+    }
+
+    listenerCount(event: string | symbol): number {
+        return (this.listeners.get(event) ?? []).length;
+    }
+
+    eventNames(): (string | symbol)[] {
+        return [...this.listeners.keys()];
+    }
+
+    private add(event: string | symbol, fn: Listener, once: boolean): this {
+        this.listeners.set(event, [...(this.listeners.get(event) ?? []), { fn, once }]);
+        return this;
+    }
+}
+
+/** The `Phaser.Scene` base class, reduced to what subclassing it needs. */
+export class TestScene {
+    constructor(_config?: unknown) {}
+}
+
+/**
+ * The stub module returned from `vi.mock('phaser', …)`.
+ *
+ * Carries both the named and `default` shapes because production code uses
+ * both (`import { Events } from 'phaser'`, `import Phaser from 'phaser'`).
+ * Pass `extra` to add whatever else one spec's subject reaches for — it is
+ * merged into both shapes.
+ */
+export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<string, unknown> {
+    const phaser = {
+        Scene: TestScene,
+        Events: { EventEmitter: TestEventEmitter },
+        ...extra,
+    };
+    return { ...phaser, default: phaser };
+}

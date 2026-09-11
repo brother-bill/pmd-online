@@ -1,48 +1,14 @@
 import { vi } from 'vitest';
 
-// BaseScene needs Phaser.Scene as a base class and the EventBus needs a
-// working emitter — mock the phaser entry with just those, so the spec
-// exercises real EventBus on/off semantics without booting the engine.
-vi.mock('phaser', () => {
-    class EventEmitter {
-        private readonly listeners = new Map<string, ((args: unknown) => void)[]>();
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 
-        on(event: string, fn: (args: unknown) => void): this {
-            this.listeners.set(event, [...(this.listeners.get(event) ?? []), fn]);
-            return this;
-        }
-
-        off(event: string, fn?: (args: unknown) => void): this {
-            if (!fn) {
-                this.listeners.delete(event);
-                return this;
-            }
-            this.listeners.set(
-                event,
-                (this.listeners.get(event) ?? []).filter(listener => listener !== fn),
-            );
-            return this;
-        }
-
-        emit(event: string, args?: unknown): boolean {
-            const list = this.listeners.get(event) ?? [];
-            for (const fn of [...list]) fn(args);
-            return list.length > 0;
-        }
-
-        removeAllListeners(event?: string): this {
-            if (event) this.listeners.delete(event);
-            else this.listeners.clear();
-            return this;
-        }
-    }
-    class Scene {
-        constructor(_config?: unknown) {}
-    }
-    return { Scene, Events: { EventEmitter }, default: { Scene, Events: { EventEmitter } } };
-});
-
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { BaseScene } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
@@ -93,130 +59,26 @@ function createScene(): TestScene {
     return scene;
 }
 
-/**
- * Real on/off/emit for the EventBus singleton, for the length of this file.
- *
- * `vi.mock('phaser')` above is NOT enough on its own. `EventBus` is a module
- * singleton that extends `Phaser.Events.EventEmitter`, the Angular unit-test
- * builder bundles every spec, and eighteen OTHER spec files mock `phaser`
- * with a no-op emitter (`on() { return this }`, `emit() { return true }`).
- * Whichever mock the chunking hoists is the one `EventBus` inherits from —
- * so when a no-op wins, `emit` never calls a listener and these assertions
- * fail for a reason that has nothing to do with BaseScene. That is a
- * coin-flip on file COUNT, which every new spec file anywhere in the repo
- * re-tosses (it landed tails on 2026-09-09).
- *
- * Installing the emitter the assertions need directly on the singleton makes
- * this file's result depend on BaseScene and nothing else.
- */
-const busListeners = new Map<string, ((args: unknown) => void)[]>();
-const realBus = {
-    on(event: string, fn: (args: unknown) => void) {
-        busListeners.set(event, [...(busListeners.get(event) ?? []), fn]);
-        return this;
-    },
-    off(event: string, fn?: (args: unknown) => void) {
-        if (!fn) busListeners.delete(event);
-        else busListeners.set(event, (busListeners.get(event) ?? []).filter(l => l !== fn));
-        return this;
-    },
-    emit(event: string, args?: unknown) {
-        const list = busListeners.get(event) ?? [];
-        for (const fn of [...list]) fn(args);
-        return list.length > 0;
-    },
-};
-
 describe('BaseScene onBus cleanup', () => {
-    const original: Record<string, unknown> = {};
-
     beforeAll(() => {
         // handleShutdown reads the Phaser UMD global for scene-event keys.
         (globalThis as { Phaser?: unknown }).Phaser = {
             Scenes: { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
         };
-        const bus = EventBus as unknown as Record<string, unknown>;
-        for (const key of ['on', 'off', 'emit'] as const) {
-            original[key] = bus[key];
-            bus[key] = realBus[key];
-        }
-    });
-
-    afterAll(() => {
-        const bus = EventBus as unknown as Record<string, unknown>;
-        for (const key of ['on', 'off', 'emit'] as const) bus[key] = original[key];
-        busListeners.clear();
     });
 
     /**
-     * Give this file a working EventBus, whatever mock won the bundle.
-     *
-     * `vi.mock` is documented as file-scoped, but the Angular unit-test builder
-     * BUNDLES specs — the build emits `spec-*.js` entries over shared
-     * `chunk-*.js`. `EventBus` is a module singleton
-     * (`export const EventBus = new AppTypedEventEmitter()`), so it lands in a
-     * shared chunk and is constructed from whichever file's `phaser` mock was
-     * active when `event-bus.ts` was first evaluated. Seventeen other specs
-     * mock it with an INERT emitter — `on` records nothing, `emit` calls
-     * nobody, and there is no `removeAllListeners`.
-     *
-     * When one of those won, this file failed two different ways and neither
-     * named the cause. Teardown threw `EventBus.removeAllListeners is not a
-     * function` as an unhandled error (every test green, process exit 1), or —
-     * once that was fixed — the one positive assertion here failed while the
-     * two negative ones passed VACUOUSLY, because nothing can be called on a
-     * bus that calls nobody. Both reproduced on CI and intermittently under
-     * `turbo run test`.
-     *
-     * So the file stops depending on the ambient mock and installs the emitter
-     * semantics it needs, per test. This is not making the test forgiving: what
-     * is under test is `BaseScene.onBus`'s BOOKKEEPING — which listeners it
-     * registers and which it removes on shutdown — and that is asserted exactly
-     * as before, now against a bus this file controls instead of one it merely
-     * hoped for. A fresh listener map per test also makes leakage between tests
-     * impossible, which is what the old teardown was for.
-     *
-     * Own properties shadow the prototype methods, so restoring means DELETING
-     * them rather than assigning the originals back — an assignment would leave
-     * this file's copies on the shared singleton for every spec after it.
-     *
-     * The seventeen inert mocks are still wrong and still make other specs
-     * assert less than they appear to. That is ticket #158, and it changes what
-     * those specs exercise, so it is not this fix.
+     * Two of the three assertions below are NEGATIVE — "this listener did not
+     * run after shutdown" — and nothing can fail on an emitter that calls
+     * nobody. They therefore say something only because the shared
+     * `phaser.mock.ts` factory gives `EventBus` real delivery; this file used
+     * to patch `on`/`off`/`emit` onto the singleton itself to get that.
      */
-    beforeEach(() => {
-        const listeners = new Map<string, ((args: unknown) => void)[]>();
-        Object.assign(EventBus, {
-            on(event: string, fn: (args: unknown) => void) {
-                listeners.set(event, [...(listeners.get(event) ?? []), fn]);
-                return EventBus;
-            },
-            off(event: string, fn?: (args: unknown) => void) {
-                if (!fn) listeners.delete(event);
-                else
-                    listeners.set(
-                        event,
-                        (listeners.get(event) ?? []).filter(listener => listener !== fn),
-                    );
-                return EventBus;
-            },
-            emit(event: string, args?: unknown) {
-                const list = listeners.get(event) ?? [];
-                for (const fn of [...list]) fn(args);
-                return list.length > 0;
-            },
-        });
-    });
-
     afterEach(() => {
-        // Shut the scenes down first — while the bus this file installed is
-        // still in place, so `handleShutdown`'s `EventBus.off` calls land
-        // somewhere real rather than on whatever the ambient mock is.
+        // Shut down whatever a test left alive, then clear the bus so a
+        // listener can never leak into the next test.
         while (liveScenes.length > 0) liveScenes.pop()?.shutdownNow();
-        // Then hand the singleton back exactly as it was found.
-        for (const method of ['on', 'off', 'emit'] as const) {
-            delete (EventBus as unknown as Record<string, unknown>)[method];
-        }
+        EventBus.removeAllListeners();
     });
 
     it('keeps the incoming scene’s listeners when the outgoing scene shuts down', () => {
