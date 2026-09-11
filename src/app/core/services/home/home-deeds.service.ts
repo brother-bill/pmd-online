@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { HOME_TIERS, homeGateSatisfied, homeTier } from '../../../shared/config/home.config';
+import {
+    HOME_TIERS,
+    PLOT_GRANT_BEAT,
+    homeGateSatisfied,
+    homeTier,
+} from '../../../shared/config/home.config';
 import type { HomeTierDef } from '../../../shared/config/home.config';
 import { StoryStateService } from '../story/story-state.service';
 
@@ -49,6 +54,36 @@ export class HomeDeedsService {
         return home.tier ?? -1;
     }
 
+    /**
+     * Repair for saves the town registry damaged (audit 2026-09-11 §F1):
+     * `FeatureGateService.evaluate()` used to stamp `square.plot` as a side
+     * effect of reading it, which ate Persian's grant cutscene — and that
+     * scene is the only writer of `home.tier`. The beat says the plot is
+     * the player's; the missing tier says they have no home; `nextTier()`
+     * then offers the campsite forever and the cabin never unlocks.
+     *
+     * So: beat set + tier unset => stamp tier 0, exactly what the grant
+     * scene stamps. A lazy runtime backfill on hub entry, doc 21 §3.5's
+     * pattern (`StoryStateService.cast()` is the model) — deliberately not
+     * a migration, because a save is only damaged if it met a build that
+     * had the bug, and only RxDB knows that.
+     *
+     * Idempotent (the second call finds a tier and does nothing) and it
+     * cannot fire for a player who legitimately has no plot yet: without
+     * the grant beat there is nothing to heal, and a stamped tier — 0
+     * included — is never rewritten. Returns whether it healed.
+     */
+    async healGrantedPlot(): Promise<boolean> {
+        const home = await this.save.getHome();
+        if (home.tier !== undefined) return false;
+        if (!(await this.story.hasBeat(PLOT_GRANT_BEAT))) return false;
+        // The grant scene stamps visibility too; match it, so a healed save
+        // and a granted one are the same save.
+        await this.save.updateHome({ tier: 0, visibility: 'private' });
+        this.sync.markDirty();
+        return true;
+    }
+
     /** The single deed Persian is willing to sell next, if any. */
     async nextTier(): Promise<HomeTierDef | undefined> {
         const owned = await this.ownedTier();
@@ -57,7 +92,11 @@ export class HomeDeedsService {
 
     /** The whole ladder, for the Charter page and the bank counter. */
     async offers(): Promise<DeedOffer[]> {
-        const [owned, profile] = await Promise.all([this.ownedTier(), this.save.getProfile()]);
+        const [owned, profile, ctxBeats] = await Promise.all([
+            this.ownedTier(),
+            this.save.getProfile(),
+            this.heldGateBeats(),
+        ]);
         const banked = profile.bankMoney ?? 0;
         const offers: DeedOffer[] = [];
         for (const def of HOME_TIERS) {
@@ -67,7 +106,7 @@ export class HomeDeedsService {
             // at the counter, locked or otherwise.
             if (def.loanPoke === 0) continue;
             const unlocked = homeGateSatisfied(def.unlock, {
-                hasBeat: () => false,
+                hasBeat: beat => ctxBeats.has(beat),
                 ownedTier: owned,
             });
             offers.push({
@@ -90,8 +129,9 @@ export class HomeDeedsService {
         const owned = await this.ownedTier();
         if (!def || def.tier !== owned + 1) return { ok: false, reason: 'no-next-tier' };
 
+        const held = await this.heldGateBeats();
         const satisfied = homeGateSatisfied(def.unlock, {
-            hasBeat: () => false,
+            hasBeat: beat => held.has(beat),
             ownedTier: owned,
         });
         if (!satisfied) return { ok: false, reason: 'gate-locked' };
@@ -108,6 +148,25 @@ export class HomeDeedsService {
         }
         this.sync.markDirty();
         return { ok: true, tier: def };
+    }
+
+    /**
+     * Which of the ladder's beat anchors this save holds. `homeGateSatisfied`
+     * is synchronous and `hasBeat` is not, so every beat the config names is
+     * resolved up front — the whole set, not just `square.plot`, so the day a
+     * tier gains a second anchor it works instead of silently locking (which
+     * is what the hardwired `hasBeat: () => false` stub did; audit §F11).
+     */
+    private async heldGateBeats(): Promise<ReadonlySet<string>> {
+        const anchors = [
+            ...new Set(
+                HOME_TIERS.map(t => t.unlock).flatMap(gate =>
+                    gate.kind === 'beat' ? [gate.beat] : [],
+                ),
+            ),
+        ];
+        const held = await Promise.all(anchors.map(beat => this.story.hasBeat(beat)));
+        return new Set(anchors.filter((_, index) => held[index]));
     }
 
     /** Persian's line for a tier: one on purchase, one standing at the bank. */

@@ -8,12 +8,14 @@ import { BALANCE } from '../../../shared/config/balance.config';
 class FakeSave {
     home: Record<string, unknown> = { id: 'main', tier: 0 };
     profile = { id: 'main', money: 500, bankMoney: 0 };
+    homeWrites = 0;
 
     async getHome() {
         return this.home as never;
     }
 
     async updateHome(patch: Record<string, unknown>) {
+        this.homeWrites++;
         this.home = { ...this.home, ...patch, id: 'main' };
         return this.home as never;
     }
@@ -29,19 +31,25 @@ class FakeSave {
     }
 }
 
-function setup(configure: (save: FakeSave) => void = () => undefined) {
+function setup(
+    configure: (save: FakeSave) => void = () => undefined,
+    beats: string[] = [],
+) {
     const save = new FakeSave();
     configure(save);
     const markBeat = vi.fn().mockResolvedValue(undefined);
+    const held = new Set(beats);
+    const hasBeat = vi.fn(async (beat: string) => held.has(beat));
+    const markDirty = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             HomeDeedsService,
             { provide: SaveService, useValue: save },
-            { provide: SyncService, useValue: { markDirty: vi.fn() } },
-            { provide: StoryStateService, useValue: { markBeat } },
+            { provide: SyncService, useValue: { markDirty } },
+            { provide: StoryStateService, useValue: { markBeat, hasBeat } },
         ],
     });
-    return { save, markBeat, deeds: TestBed.inject(HomeDeedsService) };
+    return { save, markBeat, hasBeat, markDirty, deeds: TestBed.inject(HomeDeedsService) };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -135,13 +143,83 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 {
                     provide: StoryStateService,
-                    useValue: { markBeat: vi.fn().mockRejectedValue(new Error('nope')) },
+                    useValue: {
+                        markBeat: vi.fn().mockRejectedValue(new Error('nope')),
+                        hasBeat: vi.fn().mockResolvedValue(false),
+                    },
                 },
             ],
         });
         const result = await TestBed.inject(HomeDeedsService).buy(1);
         expect(result.ok).toBe(true);
         expect(save.home['tier']).toBe(1);
+    });
+
+    // The campsite's gate is `beat square.plot`; it used to be evaluated
+    // against a hardwired `hasBeat: () => false`, so it could never open
+    // however far the player got (audit §F11).
+    it('keeps a beat-anchored tier shut while the beat is unset', async () => {
+        const { deeds } = setup(s => (s.home = { id: 'main' }));
+        expect(await deeds.buy(0)).toEqual({ ok: false, reason: 'gate-locked' });
+    });
+
+    it('opens a beat-anchored tier off the REAL beat (audit §F11)', async () => {
+        const { deeds, hasBeat } = setup(s => (s.home = { id: 'main' }), ['square.plot']);
+        expect((await deeds.buy(0)).ok).toBe(true);
+        expect(hasBeat).toHaveBeenCalledWith('square.plot');
+    });
+
+    describe('healGrantedPlot (audit §F1 lazy backfill, doc 21 §3.5)', () => {
+        it('heals a save the registry damaged: plot beat, no tier', async () => {
+            // What the old auto-mark left behind: `square.plot` set without
+            // Persian's grant ever running, so no home tier was ever stamped.
+            const { save, deeds, markDirty } = setup(
+                s => (s.home = { id: 'main' }),
+                ['square.plot'],
+            );
+            expect(await deeds.ownedTier()).toBe(-1);
+
+            expect(await deeds.healGrantedPlot()).toBe(true);
+
+            expect(save.home['tier']).toBe(0);
+            expect(save.home['visibility']).toBe('private');
+            expect(markDirty).toHaveBeenCalled();
+            // And the ladder is live again — the cabin is buyable
+            expect((await deeds.nextTier())?.id).toBe('cabin');
+            expect((await deeds.offers())[0].unlocked).toBe(true);
+        });
+
+        it('is idempotent — a second hub entry writes nothing', async () => {
+            const { save, deeds } = setup(s => (s.home = { id: 'main' }), ['square.plot']);
+            expect(await deeds.healGrantedPlot()).toBe(true);
+            const writesAfterHeal = save.homeWrites;
+
+            expect(await deeds.healGrantedPlot()).toBe(false);
+            expect(await deeds.healGrantedPlot()).toBe(false);
+            expect(save.homeWrites).toBe(writesAfterHeal);
+            expect(save.home['tier']).toBe(0);
+        });
+
+        it('leaves an untouched save alone — no plot beat, no home', async () => {
+            // The ordinary pre-grant player: nothing to heal, and healing
+            // would hand them a campsite Persian has not offered yet.
+            const { save, deeds } = setup(s => (s.home = { id: 'main' }));
+            expect(await deeds.healGrantedPlot()).toBe(false);
+            expect(save.homeWrites).toBe(0);
+            expect(save.home).toEqual({ id: 'main' });
+            expect(await deeds.ownedTier()).toBe(-1);
+        });
+
+        it('never rewrites a tier the player already owns', async () => {
+            const { save, deeds } = setup(
+                s => (s.home = { id: 'main', tier: 2, visibility: 'public' }),
+                ['square.plot'],
+            );
+            expect(await deeds.healGrantedPlot()).toBe(false);
+            expect(save.homeWrites).toBe(0);
+            expect(save.home['tier']).toBe(2);
+            expect(save.home['visibility']).toBe('public');
+        });
     });
 
     it('names a keyed line for every tier', async () => {
