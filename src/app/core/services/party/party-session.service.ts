@@ -7,6 +7,7 @@ import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
 import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -77,6 +78,13 @@ export interface PeerPresence {
      * which is the generous direction — worst case an extra candidate.
      */
     rc?: number;
+    /**
+     * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
+     * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
+     * — party ghosts show the pose; nothing a peer asserts here writes any
+     * local state (MP-1). Absent on older peers reads as not fishing.
+     */
+    fs?: number;
     lastSeen: number;
 }
 
@@ -115,6 +123,8 @@ interface PresencePayload {
     mega: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
+    /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
+    fs: number;
 }
 
 // Plain JSON on the wire; cast at the transport boundary like intents/events
@@ -183,6 +193,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         rc: 0,
+        fs: 0,
     };
 
     private readonly _shareCode = signal<string | null>(null);
@@ -218,6 +229,8 @@ export class PartySessionService {
      * anything draws it, and it never reaches a save (MP-1).
      */
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
+    /** A party member sent chat (doc 23) — ChatService validates + logs it. */
+    onChat?: (payload: ChatPayload, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -227,6 +240,7 @@ export class PartySessionService {
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
     private sendHomeSnapAction?: (payload: unknown, to: string) => void;
+    private sendChatAction?: (payload: ChatPayload) => void;
 
     createParty(): string | null {
         const code = generateShareCode();
@@ -290,6 +304,14 @@ export class PartySessionService {
         this.sendHomeSnapAction = (payload, to) =>
             void homeSnap.send(payload as never, { target: to } as never);
         homeSnap.onMessage = (payload, context) => this.onHomeSnap?.(payload, context.peerId);
+        // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
+        // one action. Payloads are UNTRUSTED — ChatService's receive path
+        // validates, filters and rate-shapes; this layer only transports.
+        const chat = this.room.makeAction<ChatPayload>('chat');
+        this.sendChatAction = payload => void chat.send(payload);
+        chat.onMessage = (payload, context) => {
+            this.onChat?.(payload, context.peerId);
+        };
 
         const snapshotRequests = this.room.makeAction('snapReq');
         const snapshots = this.room.makeAction('snap');
@@ -334,6 +356,7 @@ export class PartySessionService {
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
         this.sendHomeSnapAction = undefined;
+        this.sendChatAction = undefined;
         this._shareCode.set(null);
         this._peers.set(new Map());
     }
@@ -380,6 +403,7 @@ export class PartySessionService {
                 | 'st'
                 | 'stg'
                 | 'rc'
+                | 'fs'
             >
         >,
     ): void {
@@ -413,6 +437,11 @@ export class PartySessionService {
      */
     sendHomeSnap(snapshot: unknown, toPeerId: string): void {
         this.sendHomeSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Party chat broadcast (doc 23) — ChatService owns validation/throttle. */
+    sendChat(payload: ChatPayload): void {
+        this.sendChatAction?.(payload);
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */

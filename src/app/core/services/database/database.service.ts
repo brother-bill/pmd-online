@@ -3,9 +3,10 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
     id: string;
@@ -72,6 +73,8 @@ export interface PmdRosterEntry {
      * §4) — applied on top of computed stats at dungeon entry; absent = none.
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    /** Where the Pokémon came from ('pond' = fished, doc 27 §5); absent = dungeon. */
+    origin?: string;
     recruitedAt: string;
 }
 
@@ -156,6 +159,29 @@ export interface PmdRunState {
 }
 
 /**
+ * Town-feature persistence (doc 19) — one doc, id 'main'. Every field is
+ * optional: sibling feature tickets extend it with identity migrations.
+ * Local-only until pmd-contracts M-A adds it to the save blob (the blob
+ * schema strips unknown keys today — doc 21 §3.6).
+ */
+export interface PmdTownRecords {
+    id: string;
+    /** ticketId → held count. */
+    tickets?: Record<string, number>;
+    /** ticketId → per-day earn ledger (doc 21 §4 day-caps). */
+    ticketDay?: Record<string, { day: string; earned: number }>;
+    quickChatUnlocked?: string[];
+    mutedPeers?: string[];
+    chatOptIn?: boolean;
+    /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
+    fishing?: PmdFishingRecord;
+    /** Opaque records owned by the later feature tickets. */
+    dojo?: Record<string, unknown>;
+    yard?: Record<string, unknown>;
+    updatedAt?: string;
+}
+
+/**
  * The player's home on the west-road plot (doc 22 §4): singleton (id
  * 'main'), all fields optional beyond the id. T2a writes tier/visibility;
  * T2b writes rooms (with their placed furniture) and residents.
@@ -189,6 +215,7 @@ interface DatabaseCollections {
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -258,14 +285,15 @@ export class DatabaseService {
                 },
                 pmdRoster: {
                     schema: pmdRosterSchema,
-                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts —
-                    // all optional, no transform.
+                    // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
+                    // v6 origin — all optional, no transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
                 },
                 pmdBag: {
@@ -278,6 +306,9 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,
