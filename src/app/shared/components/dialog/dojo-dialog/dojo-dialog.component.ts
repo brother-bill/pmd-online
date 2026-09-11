@@ -13,7 +13,7 @@ import {
 } from '../../../config/dojo.config';
 import type { DojoBout } from '../../../config/dojo.config';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
-import type { PmdDojoRecord } from '../../../../core/services/database/database.service';
+import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 
 type DojoTab = 'mazes' | 'spar' | 'belts';
 

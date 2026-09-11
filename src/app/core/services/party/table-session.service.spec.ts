@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
-import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { localDayKey } from '@singularity/pmd-contracts';
+import { emptyYardRecords, recordYardResult } from '../../../shared/lib/minigames/yard-tickets';
+import type { YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -38,12 +39,18 @@ class SoloPartySession {
     onTableSnapshot?: unknown;
 }
 
+/**
+ * The yard's ledger is read and paid inside ONE serialised town-records
+ * mutation now, so the double is that one call rather than a read/write pair
+ * a rival writer could slip between.
+ */
 class FakeSave {
     records: YardRecords = emptyYardRecords();
     getYardRecords = () => Promise.resolve(this.records);
-    setYardRecords = (yard: YardRecords) => {
-        this.records = yard;
-        return Promise.resolve(yard);
+    recordYardTable = (gameId: string, result: YardResult, now = new Date()) => {
+        const award = recordYardResult(this.records, gameId, result, localDayKey(now));
+        this.records = award.records;
+        return Promise.resolve(award);
     };
 }
 
@@ -230,7 +237,7 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
     });
 
     it('a save failure does not swallow the result the player just watched', async () => {
-        save.setYardRecords = () => Promise.reject(new Error('disk on fire'));
+        save.recordYardTable = () => Promise.reject(new Error('disk on fire'));
         table.open('gummi-drop');
         table.setReady(true);
         table.addNpc('munchlax');

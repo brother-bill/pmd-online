@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
+import { localDayKey } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { DatabaseService } from '../database/database.service';
 import type {
@@ -22,8 +23,12 @@ import {
 } from '../../../shared/lib/roster/roster-query';
 import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
 import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
-import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import type { YardAward, YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
+import {
+    emptyYardRecords,
+    recordYardResult,
+    yardRecordsForDay,
+} from '../../../shared/lib/minigames/yard-tickets';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -36,8 +41,6 @@ import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
-import type { TicketActivity, TicketLedger } from '../../../shared/lib/multiplayer/dojo-tickets';
-import { canSpendTicket, ledgerForDay, spendTicket } from '../../../shared/lib/multiplayer/dojo-tickets';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -68,6 +71,12 @@ export interface ReleaseOutcome {
     freed: PmdRosterEntry[];
     /** Entries left alone, with the reason the player is owed. */
     refused: { id: string; reason: ReleaseRefusal }[];
+}
+
+/** One serialised town-records edit: what to merge, and what to hand back. */
+export interface TownRecordsMutation<T> {
+    patch: Partial<Omit<PmdTownRecords, 'id'>>;
+    result: T;
 }
 
 /**
@@ -133,35 +142,6 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
-    }
-
-    // ─── daily activity tickets (doc 25 §5) ───
-
-    /**
-     * Today's ticket ledger, rolled over if the stored one is from an older
-     * day. Read-only — the rollover is not written back until something is
-     * actually spent, so merely opening the Spar tab never touches the save.
-     */
-    async getTicketLedger(now = new Date()): Promise<TicketLedger> {
-        const profile = await this.getProfile();
-        return ledgerForDay(profile.activityTickets, now);
-    }
-
-    /**
-     * Spend one shared ticket. Returns the ledger AFTER the attempt, plus
-     * whether it went through — refused at the cap, and the refusal is the
-     * ledger coming back unchanged, so a caller that ignores `spent` still
-     * cannot push the count past the cap.
-     */
-    async spendActivityTicket(
-        activity: TicketActivity,
-        now = new Date(),
-    ): Promise<{ ledger: TicketLedger; spent: boolean }> {
-        const current = await this.getTicketLedger(now);
-        if (!canSpendTicket(current)) return { ledger: current, spent: false };
-        const next = spendTicket(current, activity);
-        await this.updateProfile({ activityTickets: next });
-        return { ledger: next, spent: true };
     }
 
     // ─── home (doc 22 §4: the west-road plot) ───
@@ -471,8 +451,31 @@ export class SaveService {
         return applyRosterQuery(entries, query);
     }
 
-    // ─── town records (doc 28 §5): registry queues + cached attestation ───
+    // ─── town records (doc 19 / doc 28 §5) — THE owner of pmdTownRecords ───
+    //
+    // One document, six facilities, one writer. DatabaseService used to carry
+    // a second copy of this pair; two whole-document read-modify-writes over
+    // one singleton row meant a dojo win that read the doc, awaited, and
+    // upserted could restore a `pendingRegistrations` the registry had just
+    // emptied — replaying a stale mint queue, which importBlob below calls out
+    // as the thing that "would seal Pokémon this save never had". The mirror
+    // case loses the player's belt.
+    //
+    // Single-sourcing alone would not have fixed that: a lost update is still
+    // a lost update from one copy. So every write goes through
+    // `mutateTownRecords`, which serialises on a promise chain and hands the
+    // mutator the CURRENT document — the read and the write it is derived
+    // from cannot be split by another writer.
 
+    /** Pending town-records writes, tail-to-head. The serialisation point. */
+    private townRecordsWrites: Promise<unknown> = Promise.resolve();
+
+    /**
+     * Read the town-records doc, creating it on first use. Reads are NOT
+     * queued: a read that observed a write in flight would still be stale by
+     * the time the caller acted on it, so anything that intends to write must
+     * use `mutateTownRecords` and read inside the critical section instead.
+     */
     async getTownRecords(): Promise<PmdTownRecords> {
         const collections = await this.db.collections();
         const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
@@ -502,19 +505,66 @@ export class SaveService {
         return fresh;
     }
 
-    async updateTownRecords(
-        patch: Partial<Omit<PmdTownRecords, 'id'>>,
-    ): Promise<PmdTownRecords> {
-        const collections = await this.db.collections();
-        const current = await this.getTownRecords();
-        const updated: PmdTownRecords = {
-            ...current,
-            ...patch,
-            id: TOWN_RECORDS_ID,
-            updatedAt: new Date().toISOString(),
+    /**
+     * Serialised read-modify-write over the town-records doc.
+     *
+     * `mutate` is called with the document as it is at the front of the
+     * queue and returns the fields to merge plus whatever the caller needs
+     * back (tickets paid, a refusal, the queue it just drained). It runs to
+     * completion before the next mutation reads, so two town features can
+     * never derive patches from the same snapshot.
+     *
+     * `mutate` must stay synchronous and pure — awaiting inside it would
+     * reopen the window this exists to close.
+     */
+    async mutateTownRecords<T>(
+        mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+    ): Promise<T> {
+        return (await this.commitTownRecords(mutate)).result;
+    }
+
+    /**
+     * Merge a patch into the town-records doc (facility keys are optional).
+     *
+     * Safe against a sibling facility even though the patch was computed
+     * outside the lock: the merge happens against a fresh read inside it, so
+     * only the keys this caller named can move. A caller deriving a patch
+     * from its OWN earlier read still wants `mutateTownRecords`.
+     */
+    async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
+        return (await this.commitTownRecords(() => ({ patch, result: null }))).records;
+    }
+
+    private commitTownRecords<T>(
+        mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+    ): Promise<{ records: PmdTownRecords; result: T }> {
+        const run = async () => {
+            const collections = await this.db.collections();
+            const current = await this.getTownRecords();
+            const { patch, result } = mutate(current);
+            // A mutator that declines (an already-claimed ack, an updater
+            // handed back what it was given) writes nothing at all — not even
+            // a fresh `updatedAt`.
+            if (Object.keys(patch).length === 0) return { records: current, result };
+            const records: PmdTownRecords = {
+                ...current,
+                ...patch,
+                id: TOWN_RECORDS_ID,
+                updatedAt: new Date().toISOString(),
+            };
+            await collections.pmdTownRecords.upsert(records);
+            return { records, result };
         };
-        await collections.pmdTownRecords.upsert(updated);
-        return updated;
+        // `then(run, run)` and a swallowed tail: one failed write (a full
+        // disk, a mutator that threw) must not wedge every later town write
+        // behind a permanently rejected promise. The caller still sees its
+        // own rejection — only the chain is healed.
+        const queued = this.townRecordsWrites.then(run, run);
+        this.townRecordsWrites = queued.then(
+            () => undefined,
+            () => undefined,
+        );
+        return queued;
     }
 
     async updateRosterEntry(
@@ -1165,16 +1215,13 @@ export class SaveService {
      * integrity can't absorb.
      */
     private async claimCollected(ackId: string): Promise<boolean> {
-        const collections = await this.db.collections();
-        const records = await this.getTownRecords();
-        const collected = records.collectedIds ?? [];
-        if (collected.includes(ackId)) return false;
-        await collections.pmdTownRecords.upsert({
-            ...records,
-            collectedIds: [...collected, ackId],
-            updatedAt: new Date().toISOString(),
+        return this.mutateTownRecords(records => {
+            const collected = records.collectedIds ?? [];
+            // The check and the claim are one mutation: two hand-offs racing
+            // the same ack id must not both read "unclaimed".
+            if (collected.includes(ackId)) return { patch: {}, result: false };
+            return { patch: { collectedIds: [...collected, ackId] }, result: true };
         });
-        return true;
     }
 
     /**
@@ -1304,18 +1351,32 @@ export class SaveService {
         return true;
     }
 
+    // ─── Play Yard (doc 26 §5) ───
+
     /** Play Yard records, defaulted for saves that have never visited it. */
-    async getYardRecords(): Promise<YardRecords> {
-        return (await this.getTownRecords()).yard ?? emptyYardRecords();
+    async getYardRecords(now = new Date()): Promise<YardRecords> {
+        return yardRecordsForDay((await this.getTownRecords()).yard ?? emptyYardRecords(), now);
     }
 
     /**
-     * Write the yard's records. MP-1: only ever called with values this
-     * client computed from its own finished table — nothing a peer asserted
-     * about a result reaches this method.
+     * Pay for one finished table, atomically: the read the award is computed
+     * from and the write that stores it happen inside one town-records
+     * mutation, so a yard win and a dojo win in the same session cannot
+     * clobber each other.
+     *
+     * MP-1: only ever called with a result this client computed from its own
+     * finished table — nothing a peer asserted reaches the ledger. The day
+     * key is the player's LOCAL day; `day-key.ts` states why.
      */
-    async setYardRecords(yard: YardRecords): Promise<YardRecords> {
-        await this.updateTownRecords({ yard });
-        return yard;
+    async recordYardTable(
+        gameId: string,
+        result: YardResult,
+        now = new Date(),
+    ): Promise<YardAward> {
+        return this.mutateTownRecords(current => {
+            const records = yardRecordsForDay(current.yard ?? emptyYardRecords(), now);
+            const award = recordYardResult(records, gameId, result, localDayKey(now));
+            return { patch: { yard: award.records }, result: award };
+        });
     }
 }

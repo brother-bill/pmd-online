@@ -72,8 +72,27 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                     provide: TownRecordsService,
                     useValue: {
                         getFishing: async () => savedRecord ?? fishingRecord,
-                        saveFishing: async (rec: PmdFishingRecord) => {
-                            savedRecord = rec;
+                        // The pond reads and writes inside ONE serialised
+                        // town-records mutation now, so the double is the
+                        // mutator rather than a read/write pair.
+                        mutateFishing: async <T,>(
+                            update: (rec: PmdFishingRecord) => {
+                                rec: PmdFishingRecord;
+                                result: T;
+                            },
+                        ) => {
+                            const before = savedRecord ?? fishingRecord;
+                            const { rec, result } = update(before);
+                            if (rec !== before) savedRecord = rec;
+                            return result;
+                        },
+                        updateFishing: async (
+                            update: (rec: PmdFishingRecord) => PmdFishingRecord,
+                        ) => {
+                            const before = savedRecord ?? fishingRecord;
+                            const rec = update(before);
+                            if (rec !== before) savedRecord = rec;
+                            return rec;
                         },
                     },
                 },

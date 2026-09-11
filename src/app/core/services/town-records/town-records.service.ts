@@ -1,29 +1,21 @@
 import { Injectable, inject } from '@angular/core';
-import { DatabaseService } from '../database/database.service';
-import type { PmdTownRecords } from '../database/database.service';
+import { SaveService } from '../save/save.service';
 import {
     emptyFishingRecord,
+    fishingRecordForDay,
     type PmdFishingRecord,
 } from '../../../shared/lib/fishing/fishing-records';
-import type { PmdDojoRecord } from '../database/database.service';
+import {
+    dojoRecordForDay,
+    earnDojoTickets,
+    emptyDojoRecord,
+    spendDojoTickets,
+    ticketsEarnableToday,
+    type PmdDojoRecord,
+} from '../../../shared/lib/economy/dojo-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
-
-const RECORDS_ID = 'main';
-
-/** A fresh (never-visited) dojo record. */
-export function emptyDojoRecord(): PmdDojoRecord {
-    return {
-        belts: [],
-        clears: {},
-        firstClearedAt: {},
-        tickets: 0,
-        ticketDay: '',
-        ticketsToday: 0,
-        marowakResident: false,
-    };
-}
 
 /** What one won bout actually paid, for the results screen. */
 export interface DojoWinCredit {
@@ -37,7 +29,15 @@ export interface DojoWinCredit {
 }
 
 /**
- * Town-facility records (doc 19) — the read/write face of `pmdTownRecords`.
+ * Town-facility records (doc 19) — the dojo's and the pond's face onto
+ * `pmdTownRecords`.
+ *
+ * This is a FACADE, not an owner: `SaveService` owns the document (doc 09 §1
+ * single choke point) and every write here goes through its serialised
+ * `mutateTownRecords`, so a dojo win cannot land on a snapshot the registry
+ * or the yard has already moved on from. This service used to read and write
+ * through a second copy of that pair on `DatabaseService`, which is exactly
+ * how two town features came to clobber each other.
  *
  * Local-only and offline by construction: the day key comes from the device
  * clock and nothing here reads the network, so a player with the server down
@@ -45,28 +45,17 @@ export interface DojoWinCredit {
  * this service (MP-1) — the dojo writes only what the LOCAL simulation
  * resolved.
  *
- * The fishing RULES likewise live as pure functions in fishing-records.ts;
- * this service only reads and upserts the single doc. The record is not
- * part of the pmd-contracts sync blob (see database.schema).
+ * The RULES are pure functions elsewhere — tickets in
+ * shared/lib/economy/dojo-tickets.ts, the pond Log in fishing-records.ts;
+ * this service only reads and upserts the single doc.
  */
 @Injectable({ providedIn: 'root' })
 export class TownRecordsService {
-    private readonly db = inject(DatabaseService);
+    private readonly save = inject(SaveService);
 
-    /** Local calendar day — the ticket cap's period. */
-    static dayKey(now = new Date()): string {
-        const pad = (n: number) => String(n).padStart(2, '0');
-        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    }
-
-    async dojo(): Promise<PmdDojoRecord> {
-        const records = await this.db.getTownRecords();
-        return { ...emptyDojoRecord(), ...(records.dojo ?? {}) };
-    }
-
-    private async writeDojo(dojo: PmdDojoRecord): Promise<PmdDojoRecord> {
-        await this.db.updateTownRecords({ dojo });
-        return dojo;
+    async dojo(now = new Date()): Promise<PmdDojoRecord> {
+        const records = await this.save.getTownRecords();
+        return dojoRecordForDay({ ...emptyDojoRecord(), ...(records.dojo ?? {}) }, now);
     }
 
     /**
@@ -75,77 +64,117 @@ export class TownRecordsService {
      * doc just by opening the dialog.
      */
     async dojoTicketsRemainingToday(now = new Date()): Promise<number> {
-        const dojo = await this.dojo();
-        const today = TownRecordsService.dayKey(now);
-        const earned = dojo.ticketDay === today ? dojo.ticketsToday : 0;
-        return Math.max(0, BALANCE.dojoTicketCapPerDay - earned);
+        return ticketsEarnableToday(await this.dojo(now), now);
     }
 
     /**
-     * Record a won bout: tickets (under the shared daily cap), the belt on
+     * Record a won bout: tickets (under the daily EARN cap), the belt on
      * first clear, and the clear count. Returns exactly what was paid, so
      * the results screen reports the truth rather than the intent — a
      * capped-out player must SEE that the cap ate the tickets.
      */
     async recordDojoWin(bout: DojoBout, now = new Date()): Promise<DojoWinCredit> {
-        const dojo = await this.dojo();
-        const today = TownRecordsService.dayKey(now);
-        const earnedToday = dojo.ticketDay === today ? dojo.ticketsToday : 0;
-        const room = Math.max(0, BALANCE.dojoTicketCapPerDay - earnedToday);
-        const ticketsEarned = Math.min(BALANCE.dojoTicketsPerWin, room);
-        const ticketsCapped = BALANCE.dojoTicketsPerWin - ticketsEarned;
+        return this.save.mutateTownRecords(current => {
+            const dojo = dojoRecordForDay(
+                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
+                now,
+            );
+            const award = earnDojoTickets(dojo, BALANCE.dojoTicketsPerWin, now);
 
-        const firstClear = !dojo.firstClearedAt[bout.id];
-        const beltEarned = dojo.belts.includes(bout.belt) ? null : bout.belt;
-        // Belts stay in ladder order, so "highest belt" is the last entry no
-        // matter which order the bouts were actually cleared in.
-        const belts = beltEarned
-            ? DOJO_BELTS.filter(belt => belt === beltEarned || dojo.belts.includes(belt))
-            : dojo.belts;
+            const firstClear = !dojo.firstClearedAt[bout.id];
+            const beltEarned = dojo.belts.includes(bout.belt) ? null : bout.belt;
+            // Belts stay in ladder order, so "highest belt" is the last entry
+            // no matter which order the bouts were actually cleared in.
+            const belts = beltEarned
+                ? DOJO_BELTS.filter(belt => belt === beltEarned || dojo.belts.includes(belt))
+                : dojo.belts;
 
-        await this.writeDojo({
-            ...dojo,
-            belts: [...belts],
-            clears: { ...dojo.clears, [bout.id]: (dojo.clears[bout.id] ?? 0) + 1 },
-            firstClearedAt: firstClear
-                ? { ...dojo.firstClearedAt, [bout.id]: now.toISOString() }
-                : dojo.firstClearedAt,
-            tickets: dojo.tickets + ticketsEarned,
-            ticketDay: today,
-            ticketsToday: earnedToday + ticketsEarned,
-            // Beating him is what makes him stay (doc 20 §8): the visitor
-            // becomes a resident the moment somebody takes him seriously.
-            marowakResident: dojo.marowakResident || bout.id === 'marowak-first',
+            return {
+                patch: {
+                    dojo: {
+                        ...award.record,
+                        belts: [...belts],
+                        clears: {
+                            ...dojo.clears,
+                            [bout.id]: (dojo.clears[bout.id] ?? 0) + 1,
+                        },
+                        firstClearedAt: firstClear
+                            ? { ...dojo.firstClearedAt, [bout.id]: now.toISOString() }
+                            : dojo.firstClearedAt,
+                        // Beating him is what makes him stay (doc 20 §8): the
+                        // visitor becomes a resident the moment somebody takes
+                        // him seriously.
+                        marowakResident: dojo.marowakResident || bout.id === 'marowak-first',
+                    },
+                },
+                result: {
+                    ticketsEarned: award.granted,
+                    ticketsCapped: award.capped,
+                    beltEarned,
+                    firstClear,
+                    ...(firstClear && bout.firstClearItem
+                        ? { firstClearItem: bout.firstClearItem }
+                        : {}),
+                } satisfies DojoWinCredit,
+            };
         });
-
-        return {
-            ticketsEarned,
-            ticketsCapped,
-            beltEarned,
-            firstClear,
-            ...(firstClear && bout.firstClearItem ? { firstClearItem: bout.firstClearItem } : {}),
-        };
     }
 
-    async getFishing(): Promise<PmdFishingRecord> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdTownRecords.findOne(RECORDS_ID).exec();
-        return (doc ? (doc.toJSON() as PmdTownRecords).fishing : undefined) ?? emptyFishingRecord();
+    /**
+     * Spend from the one dojo ticket balance — sparring's cost, and whatever
+     * else comes to cost a ticket. Returns the record AFTER the attempt plus
+     * whether it went through; the refusal is the record coming back
+     * unchanged, so a caller that ignores `spent` still cannot overdraw.
+     */
+    async spendDojoTickets(
+        count = 1,
+        now = new Date(),
+    ): Promise<{ record: PmdDojoRecord; spent: boolean }> {
+        return this.save.mutateTownRecords<{ record: PmdDojoRecord; spent: boolean }>(current => {
+            const dojo = dojoRecordForDay(
+                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
+                now,
+            );
+            const { record, spent } = spendDojoTickets(dojo, count);
+            // Declining writes nothing at all: the refusal IS the record
+            // coming back unchanged.
+            return { patch: spent ? { dojo: record } : {}, result: { record, spent } };
+        });
     }
 
-    async saveFishing(fishing: PmdFishingRecord): Promise<void> {
-        // The doc is shared with the dojo, the yard and chat prefs, so the
-        // current record has to be carried across — an upsert of {id,
-        // fishing} alone would delete every sibling facility's state.
-        await this.db.updateTownRecords({ fishing });
+    async getFishing(now = new Date()): Promise<PmdFishingRecord> {
+        const records = await this.save.getTownRecords();
+        return fishingRecordForDay(records.fishing ?? emptyFishingRecord(), now);
     }
 
-    /** Read-modify-write with a pure updater from fishing-records.ts. */
+    /**
+     * Read-modify-write with a pure updater from fishing-records.ts, inside
+     * one serialised mutation — the pond's read and its write cannot be
+     * split by the dojo, the yard or a registry flush.
+     *
+     * An updater that hands back the record it was given declines the write,
+     * which is exactly what the pond's pure helpers already do when there is
+     * nothing to record (a rod that did not move up, a line already found).
+     */
     async updateFishing(
         update: (rec: PmdFishingRecord) => PmdFishingRecord,
+        now = new Date(),
     ): Promise<PmdFishingRecord> {
-        const next = update(await this.getFishing());
-        await this.saveFishing(next);
-        return next;
+        return this.mutateFishing(rec => {
+            const next = update(rec);
+            return { rec: next, result: next };
+        }, now);
+    }
+
+    /** `updateFishing` for helpers that also report what they did. */
+    async mutateFishing<T>(
+        update: (rec: PmdFishingRecord) => { rec: PmdFishingRecord; result: T },
+        now = new Date(),
+    ): Promise<T> {
+        return this.save.mutateTownRecords(current => {
+            const before = fishingRecordForDay(current.fishing ?? emptyFishingRecord(), now);
+            const { rec, result } = update(before);
+            return { patch: rec === before ? {} : { fishing: rec }, result };
+        });
     }
 }

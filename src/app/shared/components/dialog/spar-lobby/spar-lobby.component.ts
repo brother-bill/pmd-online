@@ -134,8 +134,17 @@ import { BALANCE } from '../../../config/balance.config';
             <p class="hint">{{ t('story.dojo.rules.level-cap-note') }}</p>
 
             <!-- ─── start ─── -->
+            <!-- The SAME two numbers the Mazes tab shows, off the same
+                 ledger: what you hold, and what today's earn cap still
+                 allows. Before this they were two unrelated counters that
+                 both happened to print "12". -->
             <p class="tickets">
-                {{ t('story.dojo.lobby.tickets', { left: dojo.ticketsLeft(), cap: ticketCap }) }}
+                {{
+                    t('story.dojo.lobby.tickets', {
+                        tickets: dojo.ticketsLeft(),
+                        remaining: dojo.ticketsEarnableToday()
+                    })
+                }}
                 <span class="hint">{{ t('story.dojo.lobby.tickets-shared') }}</span>
             </p>
             <button
@@ -268,7 +277,6 @@ export class SparLobbyComponent {
     protected readonly dojo = inject(DojoSessionService);
     private readonly trans = inject(TranslationService);
 
-    protected readonly ticketCap = BALANCE.dojoTicketCapPerDay;
     /** Bumped by every lobby action so the derived views recompute. */
     private readonly revision = signal(0);
 

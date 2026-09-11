@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
-import { SaveService } from '../save/save.service';
+import { TownRecordsService } from '../town-records/town-records.service';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import {
     DOJO_DEFAULT_RULESET,
@@ -10,9 +10,12 @@ import {
     teamsForSeats,
 } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
-import { canSpendTicket, ticketsRemaining } from '../../../shared/lib/multiplayer/dojo-tickets';
-import type { TicketLedger } from '../../../shared/lib/multiplayer/dojo-tickets';
-import { emptyLedger, ticketDayKey } from '../../../shared/lib/multiplayer/dojo-tickets';
+import {
+    canSpendDojoTickets,
+    emptyDojoRecord,
+    ticketsEarnableToday,
+} from '../../../shared/lib/economy/dojo-tickets';
+import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 
 /** Why the lobby will not start a match yet — each maps to a keyed line. */
 export type SparBlockReason =
@@ -46,13 +49,13 @@ export type SparBlockReason =
 @Injectable({ providedIn: 'root' })
 export class DojoSessionService {
     private readonly session = inject(PartySessionService);
-    private readonly save = inject(SaveService);
+    private readonly records = inject(TownRecordsService);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order. Seat 0 is the opener (always us). */
     private readonly _seats = signal<string[]>([]);
     private readonly _ready = signal<ReadonlySet<string>>(new Set());
-    private readonly _tickets = signal<TicketLedger>(emptyLedger(ticketDayKey(new Date())));
+    private readonly _tickets = signal<PmdDojoRecord>(emptyDojoRecord());
     /** The match the arena should build, set by dojoStart (ours or a peer's). */
     private readonly _pending = signal<DojoStartPayload | null>(null);
 
@@ -62,8 +65,20 @@ export class DojoSessionService {
     /** The agreed match waiting to be built into an arena floor. */
     readonly pendingStart = this._pending.asReadonly();
 
-    /** Tickets left in today's SHARED pool (sparring + solo mazes). */
-    readonly ticketsLeft = computed(() => ticketsRemaining(this._tickets()));
+    /**
+     * Spendable tickets — the dojo's ONE balance, the same number the Mazes
+     * tab shows. Sparring spends what the mazes earn: one ledger, one cap,
+     * and `dojoTicketCapPerDay` is the earn ceiling on it and nothing else.
+     */
+    readonly ticketsLeft = computed(() => this._tickets().tickets);
+
+    /**
+     * Tickets still earnable today, so the Spar tab shows the SAME pair of
+     * numbers as the Mazes tab instead of a second "12" that means something
+     * else. As fresh as the record it is derived from — `refreshTickets` is
+     * what moves it, exactly like the dojo dialog's own snapshot.
+     */
+    readonly ticketsEarnableToday = computed(() => ticketsEarnableToday(this._tickets()));
 
     /** Party peers with no seat — they watch, they never fight (doc 25 §6). */
     readonly spectators = computed(() => {
@@ -118,9 +133,9 @@ export class DojoSessionService {
         };
     }
 
-    /** Refresh today's ledger from the save (Spar tab open, match end). */
+    /** Refresh the ledger from the save (Spar tab open, match end). */
     async refreshTickets(now = new Date()): Promise<void> {
-        this._tickets.set(await this.save.getTicketLedger(now));
+        this._tickets.set(await this.records.dojo(now));
     }
 
     setRuleset(patch: Partial<DojoRuleset>): void {
@@ -165,22 +180,25 @@ export class DojoSessionService {
         if (!seatCountValid(seats, this._ruleset().mode)) return 'seats';
         if (seats.some(id => !this.seatAttested(id))) return 'unattested';
         if (seats.some(id => !this.isReady(id))) return 'not-ready';
-        if (!canSpendTicket(this._tickets())) return 'tickets';
+        if (!canSpendDojoTickets(this._tickets())) return 'tickets';
         return null;
     }
 
     /**
-     * Open the match: spend one shared ticket, then broadcast `dojoStart`.
+     * Open the match: spend one dojo ticket, then broadcast `dojoStart`.
      *
      * The ticket is spent FIRST and the broadcast only follows a successful
-     * spend, so a match can never exist that the day cap did not pay for.
+     * spend, so a match can never exist that a ticket did not pay for. The
+     * ticket comes off the dojo's one balance — the same tickets the training
+     * mazes mint — so sparring and the mazes finally share a pool instead of
+     * sharing a constant.
      * `seed` comes from the caller (the hub passes the run seed it already
      * rolled) so this stays free of ambient randomness.
      */
     async start(seed: number): Promise<DojoStartPayload | null> {
         if (this.blockReason() !== null) return null;
-        const { ledger, spent } = await this.save.spendActivityTicket('spar');
-        this._tickets.set(ledger);
+        const { record, spent } = await this.records.spendDojoTickets();
+        this._tickets.set(record);
         if (!spent) return null;
         const payload: DojoStartPayload = {
             seed,
