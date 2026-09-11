@@ -1,17 +1,26 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
-    ImportStallSchema,
+    CreateListingSchema,
+    CreateParcelSchema,
+    ImportStockSchema,
+    ImportTradeSchema,
+    ListingSchema,
     MarketPageSchema,
-    ParcelListSchema,
-    VaultPageSchema,
-    WithdrawalResponseSchema,
+    ParcelSchema,
+    ParcelsSchema,
+    VaultSchema,
+    WithdrawSchema,
+    WithdrawalSchema,
 } from '@singularity/pmd-contracts';
 import type {
-    ImportStall,
+    CreateListingRequest,
+    CreateParcelRequest,
+    ImportStockResponse,
+    Listing,
     MarketPage,
-    MarketSort,
+    MarketQuery,
     Parcel,
-    VaultPage,
+    VaultResponse,
     Withdrawal,
 } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
@@ -27,20 +36,31 @@ export interface MarketResult<T> {
     source: MarketSource;
 }
 
-export interface MarketQuery {
-    page?: number;
-    sort?: MarketSort;
-    /** Free-text filter, matched server-side against the good's name. */
-    search?: string;
-    /** Restrict to one kind of good. */
-    kind?: 'item' | 'pokemon' | 'poke';
-}
+/**
+ * The sort orders and kinds the Post understands, taken from the contract's
+ * own query schema rather than re-declared. A local copy is how the UI ends up
+ * offering a sort the server answers with a `400`.
+ */
+export type MarketSort = MarketQuery['sort'];
+export type MarketKind = NonNullable<MarketQuery['kind']>;
 
-const CACHE_KEY = 'pmd-market-cache-v1';
+/**
+ * What `browse()` accepts: the contract's query minus `limit`, which is this
+ * client's business (`MARKET.pageSize`) and not the caller's.
+ */
+export type MarketBrowseQuery = Omit<Partial<MarketQuery>, 'limit'>;
+
+/** Bumped with the page shape: a v1 blob is keyset-less and cannot be shown. */
+const CACHE_KEY = 'pmd-market-cache-v2';
 
 /** The empty page every offline read falls back to when nothing is cached. */
-function emptyPage(pageSize: number): MarketPage {
-    return { listings: [], page: 0, pageSize, total: 0 };
+function emptyPage(): MarketPage {
+    return { items: [], nextCursor: null, hasMore: false };
+}
+
+/** An empty vault, so a signed-out Post still renders its counters. */
+function emptyVault(): VaultResponse {
+    return { items: [], pokemon: [], wallet: 0, frozen: false, serverTime: '' };
 }
 
 /**
@@ -49,10 +69,12 @@ function emptyPage(pageSize: number): MarketPage {
  * Three rules shape every method here:
  *
  * 1. **Server-authoritative.** Only server-side Vault goods trade. Nothing in
- *    this service reads the bag, storage, roster or carried Poké — the List
- *    and Compose calls take a VAULT ROW ID, never a save payload — and there
- *    is no deposit route to send one to. Withdrawal is the one-way door back
- *    into the save, and SaveService.applyVaultWithdrawal owns that side.
+ *    this service reads the bag, storage, roster or carried Poké, and every
+ *    write body is handed to the CONTRACT'S OWN request schema before it is
+ *    sent — so the field vocabulary a request can carry is the contract's
+ *    (vault item ids, register uuids, quantities, prices) and there is no
+ *    deposit route to send a save payload to. Withdrawal is the one-way door
+ *    back into the save, and SaveService.applyVaultWithdrawal owns that side.
  * 2. **Sign-in gated**, the same shape as `RescueService.request`: no token,
  *    no request. Guests get the read-only face.
  * 3. **Never throws, never blocks the hub.** Server-preferred with a hard
@@ -121,6 +143,36 @@ export class MarketService {
         }
     }
 
+    /** A read: GET, parsed by the contract schema, null on any failure. */
+    private read<T>(path: string, parse: (body: unknown) => T | null): Promise<T | null> {
+        return this.request(path, 'GET', parse);
+    }
+
+    /** A write with no payload at all — the id is in the path (cancel, accept). */
+    private command<T>(path: string, parse: (body: unknown) => T | null): Promise<T | null> {
+        return this.request(path, 'POST', parse);
+    }
+
+    /**
+     * A write WITH a payload. The payload goes through the contract's request
+     * schema first, so a body this client has no business sending is refused
+     * here rather than at the server — and, more to the point, the only fields
+     * that can reach the wire are the ones the contract names.
+     */
+    private post<T>(
+        path: string,
+        schema: { safeParse(input: unknown): { success: boolean; data?: unknown } },
+        payload: unknown,
+        parse: (body: unknown) => T | null,
+    ): Promise<T | null> {
+        const checked = schema.safeParse(payload);
+        if (!checked.success) {
+            console.warn(`[Market] refusing to send a ${path} body the contract rejects`);
+            return Promise.resolve(null);
+        }
+        return this.request(path, 'POST', parse, checked.data);
+    }
+
     /** Signed in? The dialog shows the bulletin-board "sign in" affordance when not. */
     get signedIn(): boolean {
         return this.auth.isSignedIn();
@@ -129,19 +181,24 @@ export class MarketService {
     // ─── Market (browse / buy) ───
 
     /**
-     * A page of open listings. Offline (or signed out) this answers with the
-     * last page the server served — real goods that were really listed, just
-     * possibly stale — and `source: 'local'` so the UI can say so.
+     * A page of open listings (`GET /pmd/market`). Offline (or signed out) this
+     * answers with the last page the server served — real goods that were
+     * really listed, just possibly stale — and `source: 'local'` so the UI can
+     * say so.
+     *
+     * Paging is keyset, not offset: `cursor` is whatever the previous page's
+     * `nextCursor` was, opaque by contract (`paging.ts`).
      */
-    async browse(query: MarketQuery = {}): Promise<MarketResult<MarketPage>> {
+    async browse(query: MarketBrowseQuery = {}): Promise<MarketResult<MarketPage>> {
         const params = new URLSearchParams({
-            page: String(query.page ?? 0),
-            pageSize: String(MARKET.pageSize),
-            sort: query.sort ?? 'recent',
+            limit: String(MARKET.pageSize),
+            sort: query.sort ?? 'newest',
         });
-        if (query.search) params.set('search', query.search);
+        if (query.cursor) params.set('cursor', query.cursor);
         if (query.kind) params.set('kind', query.kind);
-        const page = await this.request(`/pmd/market/listings?${params}`, 'GET', body => {
+        if (query.itemId) params.set('itemId', query.itemId);
+        if (query.species) params.set('species', query.species);
+        const page = await this.read(`/pmd/market?${params}`, body => {
             const parsed = MarketPageSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
@@ -151,143 +208,132 @@ export class MarketService {
             this.writeCache(page);
             return { data: page, source: 'server' };
         }
-        return {
-            data: this.cachedPage() ?? emptyPage(MARKET.pageSize),
-            source: 'local',
-        };
+        return { data: this.cachedPage() ?? emptyPage(), source: 'local' };
     }
 
     /** Buy a listing. Null = refused/offline; the caller narrates, never throws. */
-    async buy(listingId: string): Promise<Withdrawal | null> {
-        return this.request(`/pmd/market/listings/${listingId}/buy`, 'POST', body => {
-            const parsed = WithdrawalResponseSchema.safeParse(body);
-            return parsed.success ? parsed.data.withdrawal : null;
-        });
+    async buy(listingId: number): Promise<Listing | null> {
+        return this.command(`/pmd/market/listings/${listingId}/buy`, parseListing);
     }
 
     // ─── My Stall (list / cancel) ───
 
-    /** My open listings. Empty when signed out or offline. */
+    /** My listings, all statuses (`GET /pmd/market/mine`). */
     async myListings(): Promise<MarketResult<MarketPage>> {
-        const page = await this.request('/pmd/market/stall', 'GET', body => {
+        const page = await this.read('/pmd/market/mine', body => {
             const parsed = MarketPageSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
-        return page
-            ? { data: page, source: 'server' }
-            : { data: emptyPage(MARKET.pageSize), source: 'local' };
+        return page ? { data: page, source: 'server' } : { data: emptyPage(), source: 'local' };
     }
 
     /**
-     * List a VAULT ROW at a price. The payload is a vault row id and a
-     * number — by construction it cannot carry save contents.
+     * List a VAULT ROW at a price. `CreateListingSchema` is the whole of what
+     * may travel: a kind, the vault item id or register uuid it names, a
+     * quantity and a price. By construction it cannot carry save contents.
      */
-    async list(vaultRowId: string, price: number): Promise<boolean> {
-        const ok = await this.request('/pmd/market/listings', 'POST', () => true, {
-            vaultRowId,
-            price: Math.floor(price),
-        });
-        return ok === true;
+    async list(request: CreateListingRequest): Promise<Listing | null> {
+        return this.post('/pmd/market/listings', CreateListingSchema, request, parseListing);
     }
 
-    async cancelListing(listingId: string): Promise<boolean> {
-        const ok = await this.request(
-            `/pmd/market/listings/${listingId}/cancel`,
-            'POST',
-            () => true,
-        );
-        return ok === true;
+    async cancelListing(listingId: number): Promise<Listing | null> {
+        return this.command(`/pmd/market/listings/${listingId}/cancel`, parseListing);
     }
 
     // ─── Vault (server goods / withdrawal) ───
 
-    async vault(page = 0): Promise<MarketResult<VaultPage>> {
-        const params = new URLSearchParams({
-            page: String(page),
-            pageSize: String(MARKET.vaultPageSize),
-        });
-        const result = await this.request(`/pmd/market/vault?${params}`, 'GET', body => {
-            const parsed = VaultPageSchema.safeParse(body);
+    /** The whole vault (`GET /pmd/vault`): items, Pokémon, wallet, standing. */
+    async vault(): Promise<MarketResult<VaultResponse>> {
+        const result = await this.read('/pmd/vault', body => {
+            const parsed = VaultSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         return result
             ? { data: result, source: 'server' }
-            : {
-                  data: { rows: [], page: 0, pageSize: MARKET.vaultPageSize, total: 0 },
-                  source: 'local',
-              };
+            : { data: emptyVault(), source: 'local' };
     }
 
     /**
-     * Take a Vault row out of the Post. The server answers with an ack id the
-     * caller hands to `SaveService.applyVaultWithdrawal`, which refuses to
-     * apply the same id twice.
+     * Take goods out of the Post (`POST /pmd/vault/withdraw`). One method per
+     * kind, because `WithdrawSchema` is one-kind-one-field-set and spelling
+     * that out at the call site is what stops a half-filled body being sent.
+     *
+     * The answer is the ack the caller hands to
+     * `SaveService.applyVaultWithdrawal`, which refuses to apply the same id
+     * twice.
      */
-    async withdraw(vaultRowId: string): Promise<Withdrawal | null> {
-        return this.request(`/pmd/market/vault/${vaultRowId}/withdraw`, 'POST', body => {
-            const parsed = WithdrawalResponseSchema.safeParse(body);
-            return parsed.success ? parsed.data.withdrawal : null;
+    async withdrawItem(itemId: string, qty: number): Promise<Withdrawal | null> {
+        return this.withdraw({ kind: 'item', itemId, qty });
+    }
+
+    async withdrawPokemon(pokemonId: string): Promise<Withdrawal | null> {
+        return this.withdraw({ kind: 'pokemon', pokemonId });
+    }
+
+    async withdrawPoke(poke: number): Promise<Withdrawal | null> {
+        return this.withdraw({ kind: 'poke', poke });
+    }
+
+    private withdraw(payload: unknown): Promise<Withdrawal | null> {
+        return this.post('/pmd/vault/withdraw', WithdrawSchema, payload, body => {
+            const parsed = WithdrawalSchema.safeParse(body);
+            return parsed.success ? parsed.data : null;
         });
     }
 
     // ─── Kecleon Imports (the reference stall) ───
 
-    async imports(): Promise<MarketResult<ImportStall>> {
-        const stall = await this.request('/pmd/market/imports', 'GET', body => {
-            const parsed = ImportStallSchema.safeParse(body);
+    /** Today's stall (`GET /pmd/import`) — a public read, rolled from the day key. */
+    async imports(): Promise<MarketResult<ImportStockResponse>> {
+        const stall = await this.read('/pmd/import', body => {
+            const parsed = ImportStockSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
         return stall
             ? { data: stall, source: 'server' }
-            : { data: { offers: [], refreshedAt: '' }, source: 'local' };
+            : { data: { dayKey: '', serverTime: '', rows: [] }, source: 'local' };
     }
 
-    /** Buy one of the brothers' imports; the good lands in the Vault. */
-    async buyImport(itemId: string): Promise<boolean> {
-        const ok = await this.request('/pmd/market/imports/buy', 'POST', () => true, { itemId });
-        return ok === true;
+    /** Buy from the brothers; the goods land in the Vault, never in the bag. */
+    async buyImport(itemId: string, qty: number): Promise<VaultResponse | null> {
+        return this.post('/pmd/import/buy', ImportTradeSchema, { itemId, qty }, parseVault);
     }
 
-    /** Sell a VAULT ROW to the brothers (never a bag stack). */
-    async sellImport(vaultRowId: string): Promise<boolean> {
-        const ok = await this.request('/pmd/market/imports/sell', 'POST', () => true, {
-            vaultRowId,
-        });
-        return ok === true;
+    /** Sell VAULT items to the brothers (never a bag stack). */
+    async sellImport(itemId: string, qty: number): Promise<VaultResponse | null> {
+        return this.post('/pmd/import/sell', ImportTradeSchema, { itemId, qty }, parseVault);
     }
 
     // ─── Parcels ───
 
-    async parcels(): Promise<MarketResult<Parcel[]>> {
-        const list = await this.request('/pmd/market/parcels', 'GET', body => {
-            const parsed = ParcelListSchema.safeParse(body);
-            return parsed.success ? parsed.data.parcels : null;
+    /** Both sides of the parcel office (`GET /pmd/parcels`). */
+    async parcels(): Promise<MarketResult<{ inbox: Parcel[]; outbox: Parcel[] }>> {
+        const list = await this.read('/pmd/parcels', body => {
+            const parsed = ParcelsSchema.safeParse(body);
+            return parsed.success ? parsed.data : null;
         });
-        return list ? { data: list, source: 'server' } : { data: [], source: 'local' };
+        return list
+            ? { data: list, source: 'server' }
+            : { data: { inbox: [], outbox: [] }, source: 'local' };
     }
 
-    /** Send a Vault row to a friend code. */
-    async compose(vaultRowId: string, friendCode: string): Promise<boolean> {
-        const ok = await this.request('/pmd/market/parcels', 'POST', () => true, {
-            vaultRowId,
-            friendCode: friendCode.trim(),
-        });
-        return ok === true;
+    /** Lodge a parcel: vault rows out of MY vault, addressed by player id. */
+    async compose(request: CreateParcelRequest): Promise<Parcel | null> {
+        return this.post('/pmd/parcels', CreateParcelSchema, request, parseParcel);
     }
 
-    /** Accept an incoming parcel — the good moves into MY Vault, not the save. */
-    async acceptParcel(parcelId: string): Promise<boolean> {
-        const ok = await this.request(`/pmd/market/parcels/${parcelId}/accept`, 'POST', () => true);
-        return ok === true;
+    /** Accept an incoming parcel — the goods move into MY Vault, not the save. */
+    async acceptParcel(parcelId: number): Promise<Parcel | null> {
+        return this.command(`/pmd/parcels/${parcelId}/accept`, parseParcel);
     }
 
-    async declineParcel(parcelId: string): Promise<boolean> {
-        const ok = await this.request(
-            `/pmd/market/parcels/${parcelId}/decline`,
-            'POST',
-            () => true,
-        );
-        return ok === true;
+    async declineParcel(parcelId: number): Promise<Parcel | null> {
+        return this.command(`/pmd/parcels/${parcelId}/decline`, parseParcel);
+    }
+
+    /** The sender's side of declining: pull a lodged parcel back. */
+    async cancelParcel(parcelId: number): Promise<Parcel | null> {
+        return this.command(`/pmd/parcels/${parcelId}/cancel`, parseParcel);
     }
 
     // ─── offline face cache ───
@@ -310,4 +356,19 @@ export class MarketService {
             /* storage unavailable — the in-memory cache still serves this session */
         }
     }
+}
+
+function parseListing(body: unknown): Listing | null {
+    const parsed = ListingSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
+}
+
+function parseParcel(body: unknown): Parcel | null {
+    const parsed = ParcelSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
+}
+
+function parseVault(body: unknown): VaultResponse | null {
+    const parsed = VaultSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
 }

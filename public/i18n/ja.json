@@ -349,7 +349,8 @@
                 "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
             },
             "search": {
-                "label": "Search"
+                "label": "Search",
+                "hint": "Matches a whole item or species name, not a part of one."
             },
             "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
@@ -382,8 +383,9 @@
                 "action": "Action"
             },
             "status": {
-                "open": "For sale",
+                "active": "For sale",
                 "sold": "Sold",
+                "cancelled": "Taken down",
                 "expired": "Expired"
             },
             "sort": {
@@ -396,13 +398,13 @@
                 "label": "Show",
                 "all": "Everything",
                 "item": "Items",
-                "pokemon": "Pokémon",
-                "poke": "Poké"
+                "pokemon": "Pokémon"
             },
             "good": {
                 "item": "{{name}} ×{{qty}}",
                 "pokemon": "{{name}} Lv{{level}}",
-                "poke": "{{amount}} Poké"
+                "poke": "{{amount}} Poké",
+                "species": "{{name}}"
             },
             "empty": {
                 "market": "No listings at the Post right now.",
@@ -413,13 +415,13 @@
             "page": {
                 "prev": "Previous",
                 "next": "Next",
-                "of": "Page {{page}} of {{pages}}"
+                "current": "Page {{page}}"
             },
             "buy": {
                 "action": "Buy {{good}} for {{price}} Poké",
                 "confirm": {
                     "title": "Buy from the Post?",
-                    "body": "{{good}} — {{price}}P plus a {{fee}}P handling fee, {{total}}P in total. It goes straight into your vault."
+                    "body": "{{good}} — {{total}}P, paid out of your vault wallet. It goes straight into your vault."
                 },
                 "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
                 "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
@@ -434,10 +436,13 @@
                 },
                 "confirm": {
                     "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P?"
+                    "body": "Put {{good}} on the market for {{price}}P? Pelipper takes a {{fee}}P listing fee up front, sale or no sale."
                 },
                 "ok": "{{good}} is on the market for {{price}}P.",
-                "fail": "Pelipper stamps the form REJECTED. Nothing was listed."
+                "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
+                "qty": {
+                    "label": "How many"
+                }
             },
             "cancel": {
                 "action": "Take down the listing for {{good}}",
@@ -467,7 +472,8 @@
             },
             "vault": {
                 "locked": "Committed — listed or parcelled",
-                "ready": "Ready to withdraw"
+                "ready": "Ready to withdraw",
+                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours — no trading until it is settled.\""
             },
             "imports": {
                 "price": "They ask {{price}}P",
@@ -489,22 +495,20 @@
                         "body": "Hand {{good}} over the counter?"
                     },
                     "ok": "Sold. {{good}} is off your hands."
-                }
+                },
+                "stock": "{{qty}} left",
+                "soldout": "Sold out today"
             },
             "parcels": {
                 "compose": "Send a parcel",
                 "accept": "Accept",
                 "decline": "Decline",
                 "send": "Send",
-                "code": {
-                    "label": "Friend code",
-                    "hint": "The code of the team you're sending to. They accept it at their own Post."
-                },
-                "from": "from {{code}}",
-                "to": "to {{code}}",
+                "from": "from player {{player}}",
+                "to": "to player {{player}}",
                 "confirm": {
                     "title": "Send this parcel?",
-                    "body": "Send {{good}} to {{code}}?"
+                    "body": "Send {{good}} to player {{player}}?"
                 },
                 "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
                 "accepted": "Parcel accepted — the goods are in your vault.",
@@ -514,8 +518,22 @@
                     "pending": "Waiting",
                     "accepted": "Accepted",
                     "declined": "Declined",
-                    "collected": "Collected"
-                }
+                    "cancelled": "Taken back",
+                    "expired": "Expired"
+                },
+                "player": {
+                    "label": "Player ID",
+                    "hint": "The Post's number for the team you're sending to. They accept the parcel at their own counter."
+                },
+                "side": {
+                    "empty": "nothing",
+                    "pokemon": "{{count}} Pokémon"
+                },
+                "cancel": "Take it back",
+                "cancelled": "Parcel taken back — your goods are in your vault."
+            },
+            "seller": {
+                "anonymous": "A quiet trader"
             }
         },
         "dojo": {

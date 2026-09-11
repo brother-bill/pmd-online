@@ -8,20 +8,32 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { marketItem } from '@singularity/pmd-contracts';
+import {
+    MARKET_CONFIG,
+    POKEMON_PRICE_BOUNDS,
+    importAskFor,
+    listingFeeFor,
+    priceBoundsFor,
+    tradeRuleFor,
+} from '@singularity/pmd-contracts';
 import type {
-    ImportOffer,
-    MarketListing,
-    MarketSort,
+    ImportStockRow,
+    Listing,
     Parcel,
-    VaultGood,
-    VaultRow,
+    ParcelSide,
+    VaultItem,
+    VaultPokemon,
+    Withdrawal,
 } from '@singularity/pmd-contracts';
 import { MARKET } from '../../../config/balance.config';
-import { getItemDef } from '../../../config/item-registry';
+import { getItemDef, ITEM_REGISTRY } from '../../../config/item-registry';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { MarketService } from '../../../../core/services/market/market.service';
-import type { MarketSource } from '../../../../core/services/market/market.service';
+import type {
+    MarketKind,
+    MarketSort,
+    MarketSource,
+} from '../../../../core/services/market/market.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -30,26 +42,60 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 
 type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
 
+/**
+ * One picker row, whether it came from `vault.items` or `vault.pokemon`. The
+ * pickers on three tabs offer the same rows, so the two arrays are flattened
+ * into one shape once rather than branched at every call site.
+ */
+type VaultPick =
+    | { key: string; kind: 'item'; itemId: string; qty: number }
+    | { key: string; kind: 'pokemon'; pokemonId: string; species: string; level: number | null };
+
+/** An inbox/outbox row, with the side it came from carried alongside. */
+interface ParcelView {
+    parcel: Parcel;
+    direction: 'incoming' | 'outgoing';
+    /** The other team's player id — parcels are addressed by id, never free text. */
+    counterparty: number;
+}
+
 /** Filters, as literals so validate:story-keys can see every label key. */
-const KIND_FILTERS: readonly { value: '' | 'item' | 'pokemon' | 'poke'; key: string }[] = [
+const KIND_FILTERS: readonly { value: '' | MarketKind; key: string }[] = [
     { value: '', key: 'story.market.filter.all' },
     { value: 'item', key: 'story.market.filter.item' },
     { value: 'pokemon', key: 'story.market.filter.pokemon' },
-    { value: 'poke', key: 'story.market.filter.poke' },
 ];
 
+/** `LISTING_STATUSES`, each with the line the Post says out loud. */
 const STATUS_KEYS: Record<string, string> = {
-    open: 'story.market.status.open',
+    active: 'story.market.status.active',
     sold: 'story.market.status.sold',
+    cancelled: 'story.market.status.cancelled',
     expired: 'story.market.status.expired',
 };
 
+/** `PARCEL_STATUSES`, likewise. */
 const PARCEL_STATUS_KEYS: Record<string, string> = {
     pending: 'story.market.parcels.status.pending',
     accepted: 'story.market.parcels.status.accepted',
     declined: 'story.market.parcels.status.declined',
-    collected: 'story.market.parcels.status.collected',
+    cancelled: 'story.market.parcels.status.cancelled',
+    expired: 'story.market.parcels.status.expired',
 };
+
+/**
+ * The typed filter is an EXACT id on the wire (`MarketQuerySchema` has no
+ * free-text field — doc 24 §5 item 18), so a player's "Reviver Seed" is
+ * resolved to `reviver_seed` here. An unresolvable name is sent as typed:
+ * an empty result is the honest answer, and quietly dropping the filter
+ * would show everything and look like the filter had been ignored.
+ */
+function resolveItemId(text: string): string {
+    const needle = text.trim().toLowerCase();
+    if (ITEM_REGISTRY[needle]) return needle;
+    const match = Object.values(ITEM_REGISTRY).find(item => item.name.toLowerCase() === needle);
+    return match?.id ?? needle;
+}
 
 /**
  * Pelipper's Trade Post (design doc 24 §5–§8).
@@ -99,6 +145,9 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 <p class="empty">{{ t('story.market.guest.signin') }}</p>
                 <p class="empty hint">{{ t('story.market.guest.hint') }}</p>
                 }
+                @if (frozen()) {
+                <p class="note" role="note">{{ t('story.market.vault.frozen') }}</p>
+                }
 
                 @if (tab() === 'market') {
                 <div class="controls">
@@ -110,14 +159,18 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                             }
                         </select>
                     </label>
+                    @if (kind()) {
                     <label class="control">
                         <span>{{ t('story.market.search.label') }}</span>
                         <input
                             type="search"
                             [value]="search()"
+                            aria-describedby="post-search-hint"
                             (input)="setSearch($event)"
                             (keydown.enter)="reloadNow()" />
                     </label>
+                    <p id="post-search-hint" class="hint">{{ t('story.market.search.hint') }}</p>
+                    }
                 </div>
                 <table class="grid">
                     <caption class="sr-only">{{ t('story.market.table.caption') }}</caption>
@@ -149,22 +202,22 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                     <tbody>
                         @for (listing of listings(); track listing.id) {
                         <tr>
-                            <th scope="row" class="good">{{ goodLabel(listing.good) }}</th>
-                            <td>{{ listing.sellerName }}</td>
-                            <td class="num">{{ listing.price }}P</td>
+                            <th scope="row" class="good">{{ listingLabel(listing) }}</th>
+                            <td>{{ sellerLabel(listing) }}</td>
+                            <td class="num">{{ listing.total }}P</td>
                             <td>
                                 <span class="status">{{ statusLabel(listing.status) }}</span>
                             </td>
                             <td class="detail">{{ listedOn(listing) }}</td>
                             <td>
-                                @if (listing.status === 'open' && signedIn()) {
+                                @if (listing.status === 'active' && signedIn() && !frozen()) {
                                 <button
                                     type="button"
                                     class="pmd-button action"
                                     [attr.aria-label]="
                                         t('story.market.buy.action', {
-                                            good: goodLabel(listing.good),
-                                            price: listing.price
+                                            good: listingLabel(listing),
+                                            price: listing.total
                                         })
                                     "
                                     (click)="buy(listing)">
@@ -182,45 +235,51 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                         }
                     </tbody>
                 </table>
+                <!-- Keyset paging (paging.ts): a cursor names the row you last
+                     saw, so there is no row count to divide into a page total.
+                     The pager states which page you are on and whether there is
+                     another — never "of N", which the Post cannot know. -->
                 <div class="pager">
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="page() === 0"
-                        (click)="turnPage(-1)">
+                        [disabled]="trail().length === 0"
+                        (click)="previousPage()">
                         {{ t('story.market.page.prev') }}
                     </button>
                     <span class="page-label">{{
-                        t('story.market.page.of', { page: page() + 1, pages: pageCount() })
+                        t('story.market.page.current', { page: trail().length + 1 })
                     }}</span>
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="page() + 1 >= pageCount()"
-                        (click)="turnPage(1)">
+                        [disabled]="!nextCursor()"
+                        (click)="nextPage()">
                         {{ t('story.market.page.next') }}
                     </button>
                 </div>
                 } @else if (tab() === 'stall') {
                 <p class="note" role="note">
-                    {{ t('story.market.list.slots', { open: myListings().length, slots: stallSlots() }) }}
+                    {{ t('story.market.list.slots', { open: openListings().length, slots: stallSlots() }) }}
                 </p>
                 <ul class="rows">
                     @for (listing of myListings(); track listing.id) {
                     <li class="row">
-                        <span class="good">{{ goodLabel(listing.good) }}</span>
+                        <span class="good">{{ listingLabel(listing) }}</span>
                         <span class="detail">
-                            {{ listing.price }}P · {{ statusLabel(listing.status) }}
+                            {{ listing.total }}P · {{ statusLabel(listing.status) }}
                         </span>
+                        @if (listing.status === 'active') {
                         <button
                             type="button"
                             class="pmd-button action"
                             [attr.aria-label]="
-                                t('story.market.cancel.action', { good: goodLabel(listing.good) })
+                                t('story.market.cancel.action', { good: listingLabel(listing) })
                             "
                             (click)="cancelListing(listing)">
                             {{ t('story.market.action.cancel') }}
                         </button>
+                        }
                     </li>
                     } @empty {
                     <li class="row">{{ t('story.market.empty.stall') }}</li>
@@ -228,13 +287,14 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 </ul>
                 <h3 class="section">{{ t('story.market.list.heading') }}</h3>
                 <ul class="rows">
-                    @for (row of listableRows(); track row.id) {
-                    <li class="row" [class.selected]="listRowId() === row.id">
-                        <span class="good">{{ goodLabel(row.good) }}</span>
+                    @for (row of vaultPicks(); track row.key) {
+                    <li class="row" [class.selected]="listRowKey() === row.key">
+                        <span class="good">{{ pickLabel(row) }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-pressed]="listRowId() === row.id"
+                            [disabled]="frozen()"
+                            [attr.aria-pressed]="listRowKey() === row.key"
                             (click)="selectListRow(row)">
                             {{ t('story.market.list.pick') }}
                         </button>
@@ -245,6 +305,19 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 </ul>
                 @if (listRow(); as row) {
                 <div class="price-form">
+                    @if (row.kind === 'item' && row.qty > 1) {
+                    <label class="control" for="post-qty">
+                        <span>{{ t('story.market.list.qty.label') }}</span>
+                    </label>
+                    <input
+                        id="post-qty"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        [max]="maxListQty()"
+                        [value]="qty()"
+                        (input)="setQty($event)" />
+                    }
                     <label class="control" for="post-price">
                         <span>{{ t('story.market.list.price.label') }}</span>
                     </label>
@@ -264,35 +337,53 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                                 max: priceBounds().max
                             })
                         }}
-                        @if (referencePrice(row.good); as reference) {
+                        @if (referencePrice(row); as reference) {
                         <span class="reference">{{
                             t('story.market.reference', { price: reference })
                         }}</span>
                         }
                     </p>
-                    <button type="button" class="pmd-button action" (click)="list(row)">
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [disabled]="frozen()"
+                        (click)="list(row)">
                         {{ t('story.market.action.list') }}
                     </button>
                 </div>
                 }
                 } @else if (tab() === 'vault') {
+                @if (wallet() > 0) {
                 <ul class="rows">
-                    @for (row of vaultRows(); track row.id) {
                     <li class="row">
-                        <span class="good">{{ goodLabel(row.good) }}</span>
-                        <span class="detail">
-                            @if (row.locked) {
-                            {{ t('story.market.vault.locked') }}
-                            } @else {
-                            {{ t('story.market.vault.ready') }}
-                            }
-                        </span>
+                        <span class="good">{{ t('story.market.good.poke', { amount: wallet() }) }}</span>
+                        <span class="detail">{{ t('story.market.vault.ready') }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [disabled]="!!row.locked || !signedIn()"
+                            [disabled]="!signedIn()"
                             [attr.aria-label]="
-                                t('story.market.withdraw.action', { good: goodLabel(row.good) })
+                                t('story.market.withdraw.action', {
+                                    good: t('story.market.good.poke', { amount: wallet() })
+                                })
+                            "
+                            (click)="withdrawPoke()">
+                            {{ t('story.market.action.withdraw') }}
+                        </button>
+                    </li>
+                </ul>
+                }
+                <ul class="rows">
+                    @for (row of vaultPicks(); track row.key) {
+                    <li class="row">
+                        <span class="good">{{ pickLabel(row) }}</span>
+                        <span class="detail">{{ t('story.market.vault.ready') }}</span>
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [disabled]="!signedIn()"
+                            [attr.aria-label]="
+                                t('story.market.withdraw.action', { good: pickLabel(row) })
                             "
                             (click)="withdraw(row)">
                             {{ t('story.market.action.withdraw') }}
@@ -310,12 +401,17 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                         <span class="good">{{ itemName(offer.itemId) }}</span>
                         <span class="detail">
                             {{ t('story.market.imports.price', { price: offer.price }) }} ·
-                            {{ t('story.market.imports.sellback', { price: offer.sellBackPrice }) }}
+                            {{ t('story.market.imports.sellback', { price: offer.buyback }) }} ·
+                            {{
+                                offer.qtyLeft > 0
+                                    ? t('story.market.imports.stock', { qty: offer.qtyLeft })
+                                    : t('story.market.imports.soldout')
+                            }}
                         </span>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [disabled]="!signedIn()"
+                            [disabled]="!signedIn() || frozen() || offer.qtyLeft === 0"
                             [attr.aria-label]="
                                 t('story.market.imports.buy.action', {
                                     good: itemName(offer.itemId),
@@ -332,14 +428,15 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 </ul>
                 <h3 class="section">{{ t('story.market.imports.sell.heading') }}</h3>
                 <ul class="rows">
-                    @for (row of listableRows(); track row.id) {
+                    @for (row of sellablePicks(); track row.key) {
                     <li class="row">
-                        <span class="good">{{ goodLabel(row.good) }}</span>
+                        <span class="good">{{ pickLabel(row) }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
+                            [disabled]="frozen()"
                             [attr.aria-label]="
-                                t('story.market.imports.sell.action', { good: goodLabel(row.good) })
+                                t('story.market.imports.sell.action', { good: pickLabel(row) })
                             "
                             (click)="sellImport(row)">
                             {{ t('story.market.action.sell') }}
@@ -351,31 +448,41 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 </ul>
                 } @else {
                 <ul class="rows">
-                    @for (parcel of parcels(); track parcel.id) {
+                    @for (view of parcels(); track view.parcel.id) {
                     <li class="row">
-                        <span class="good">{{ goodLabel(parcel.good) }}</span>
+                        <span class="good">{{ parcelLabel(view) }}</span>
                         <span class="detail">
                             {{
-                                parcel.direction === 'incoming'
-                                    ? t('story.market.parcels.from', { code: parcel.friendCode })
-                                    : t('story.market.parcels.to', { code: parcel.friendCode })
+                                view.direction === 'incoming'
+                                    ? t('story.market.parcels.from', { player: view.counterparty })
+                                    : t('story.market.parcels.to', { player: view.counterparty })
                             }}
-                            · {{ parcelStatusLabel(parcel.status) }}
+                            · {{ parcelStatusLabel(view.parcel.status) }}
                         </span>
-                        @if (parcel.direction === 'incoming' && parcel.status === 'pending') {
+                        @if (view.parcel.status === 'pending') {
                         <span class="row-actions">
+                            @if (view.direction === 'incoming') {
                             <button
                                 type="button"
                                 class="pmd-button action"
-                                (click)="acceptParcel(parcel)">
+                                [disabled]="frozen()"
+                                (click)="acceptParcel(view.parcel)">
                                 {{ t('story.market.parcels.accept') }}
                             </button>
                             <button
                                 type="button"
                                 class="pmd-button action"
-                                (click)="declineParcel(parcel)">
+                                (click)="declineParcel(view.parcel)">
                                 {{ t('story.market.parcels.decline') }}
                             </button>
+                            } @else {
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                (click)="cancelParcel(view.parcel)">
+                                {{ t('story.market.parcels.cancel') }}
+                            </button>
+                            }
                         </span>
                         }
                     </li>
@@ -385,14 +492,15 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                 </ul>
                 <h3 class="section">{{ t('story.market.parcels.compose') }}</h3>
                 <ul class="rows">
-                    @for (row of listableRows(); track row.id) {
-                    <li class="row" [class.selected]="parcelRowId() === row.id">
-                        <span class="good">{{ goodLabel(row.good) }}</span>
+                    @for (row of vaultPicks(); track row.key) {
+                    <li class="row" [class.selected]="parcelRowKey() === row.key">
+                        <span class="good">{{ pickLabel(row) }}</span>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-pressed]="parcelRowId() === row.id"
-                            (click)="parcelRowId.set(row.id)">
+                            [disabled]="frozen()"
+                            [attr.aria-pressed]="parcelRowKey() === row.key"
+                            (click)="parcelRowKey.set(row.key)">
                             {{ t('story.market.list.pick') }}
                         </button>
                     </li>
@@ -400,24 +508,26 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
                     <li class="row">{{ t('story.market.empty.vault') }}</li>
                     }
                 </ul>
-                @if (parcelRowId()) {
+                @if (parcelRowKey()) {
                 <div class="price-form">
-                    <label class="control" for="post-code">
-                        <span>{{ t('story.market.parcels.code.label') }}</span>
+                    <label class="control" for="post-player">
+                        <span>{{ t('story.market.parcels.player.label') }}</span>
                     </label>
                     <input
-                        id="post-code"
-                        type="text"
-                        [value]="friendCode()"
-                        aria-describedby="post-code-hint"
-                        (input)="setFriendCode($event)" />
-                    <p id="post-code-hint" class="hint">
-                        {{ t('story.market.parcels.code.hint') }}
+                        id="post-player"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        [value]="recipientId() || ''"
+                        aria-describedby="post-player-hint"
+                        (input)="setRecipientId($event)" />
+                    <p id="post-player-hint" class="hint">
+                        {{ t('story.market.parcels.player.hint') }}
                     </p>
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="friendCode().trim().length === 0"
+                        [disabled]="recipientId() <= 0 || frozen()"
                         (click)="compose()">
                         {{ t('story.market.parcels.send') }}
                     </button>
@@ -677,13 +787,17 @@ export class TradePostDialogComponent {
         { key: 'imports' as const, labelKey: 'story.market.tabs.imports' },
         { key: 'parcels' as const, labelKey: 'story.market.tabs.parcels' },
     ];
-    /** `sort: null` = a plain header; the rest carry the sortable-button UI. */
+    /**
+     * `sort: null` = a plain header. Only the orders `MarketQuerySchema`
+     * actually accepts get the sortable-button UI — a header that asked for a
+     * sort the Post has no name for would be a 400 dressed as a feature.
+     */
     protected readonly marketColumns: readonly { sort: MarketSort | null; labelKey: string }[] = [
-        { sort: 'name', labelKey: 'story.market.column.good' },
+        { sort: null, labelKey: 'story.market.column.good' },
         { sort: null, labelKey: 'story.market.column.seller' },
         { sort: 'price-asc', labelKey: 'story.market.column.price' },
         { sort: null, labelKey: 'story.market.column.status' },
-        { sort: 'recent', labelKey: 'story.market.column.listed' },
+        { sort: 'newest', labelKey: 'story.market.column.listed' },
     ];
     protected readonly kindFilters = KIND_FILTERS;
 
@@ -692,34 +806,76 @@ export class TradePostDialogComponent {
     protected readonly source = signal<MarketSource>('server');
     protected readonly signedIn = signal(this.market.signedIn);
 
-    protected readonly listings = signal<MarketListing[]>([]);
-    protected readonly total = signal(0);
-    protected readonly page = signal(0);
-    protected readonly sort = signal<MarketSort>('recent');
-    protected readonly kind = signal<'' | 'item' | 'pokemon' | 'poke'>('');
+    protected readonly listings = signal<Listing[]>([]);
+    /** Cursors used to reach pages 2…N — its length IS the page index. */
+    protected readonly trail = signal<string[]>([]);
+    /** The cursor that opens the NEXT page, or null at the end of the list. */
+    protected readonly nextCursor = signal<string | null>(null);
+    protected readonly sort = signal<MarketSort>('newest');
+    protected readonly kind = signal<'' | MarketKind>('');
     protected readonly search = signal('');
 
-    protected readonly myListings = signal<MarketListing[]>([]);
-    protected readonly vaultRows = signal<VaultRow[]>([]);
-    protected readonly offers = signal<ImportOffer[]>([]);
-    protected readonly parcels = signal<Parcel[]>([]);
+    protected readonly myListings = signal<Listing[]>([]);
+    protected readonly vaultItems = signal<VaultItem[]>([]);
+    protected readonly vaultPokemon = signal<VaultPokemon[]>([]);
+    protected readonly wallet = signal(0);
+    /** A sanctioned account browses, holds and withdraws; it does not trade. */
+    protected readonly frozen = signal(false);
+    protected readonly offers = signal<ImportStockRow[]>([]);
+    protected readonly parcels = signal<ParcelView[]>([]);
 
-    protected readonly listRowId = signal<string | null>(null);
-    protected readonly parcelRowId = signal<string | null>(null);
+    protected readonly listRowKey = signal<string | null>(null);
+    protected readonly parcelRowKey = signal<string | null>(null);
     protected readonly price = signal(0);
-    protected readonly friendCode = signal('');
+    protected readonly qty = signal(1);
+    protected readonly recipientId = signal(0);
     protected readonly stallSlots = signal(1);
 
-    protected readonly pageCount = computed(() =>
-        Math.max(1, Math.ceil(this.total() / MARKET.pageSize)),
+    /** Only `active` rows occupy a stall slot; sold and expired ones are history. */
+    protected readonly openListings = computed(() =>
+        this.myListings().filter(listing => listing.status === 'active'),
     );
-    /** Vault rows that may leave the Post — locked rows are already committed. */
-    protected readonly listableRows = computed(() =>
-        this.vaultRows().filter(row => !row.locked),
+
+    /**
+     * Every vault row the pickers may offer. A row that is already on a
+     * listing or escrowed in a parcel is held under a different `holder` and
+     * is not in this answer at all, so there is nothing to filter out.
+     */
+    protected readonly vaultPicks = computed<VaultPick[]>(() => [
+        ...this.vaultItems().map(
+            (item): VaultPick => ({
+                key: `item:${item.id}`,
+                kind: 'item',
+                itemId: item.itemId,
+                qty: item.qty,
+            }),
+        ),
+        ...this.vaultPokemon().map(
+            (mon): VaultPick => ({
+                key: `mon:${mon.id}`,
+                kind: 'pokemon',
+                pokemonId: mon.id,
+                species: mon.species,
+                level: mon.mirror?.level ?? null,
+            }),
+        ),
+    ]);
+
+    /** Kecleon Imports deals in items only (`ImportTradeSchema`). */
+    protected readonly sellablePicks = computed(() =>
+        this.vaultPicks().filter(row => row.kind === 'item'),
     );
+
     protected readonly listRow = computed(
-        () => this.vaultRows().find(row => row.id === this.listRowId()) ?? null,
+        () => this.vaultPicks().find(row => row.key === this.listRowKey()) ?? null,
     );
+
+    /** One stack per listing (doc 24 §2.5), so the qty input stops at the cap. */
+    protected readonly maxListQty = computed(() => {
+        const row = this.listRow();
+        if (!row || row.kind !== 'item') return 1;
+        return Math.min(row.qty, MARKET_CONFIG.maxListingQty);
+    });
 
     constructor() {
         void this.loadRank();
@@ -753,14 +909,15 @@ export class TradePostDialogComponent {
         this.signedIn.set(this.market.signedIn);
         switch (this.tab()) {
             case 'market': {
+                const trail = this.trail();
                 const { data, source } = await this.market.browse({
-                    page: this.page(),
+                    cursor: trail.length > 0 ? trail[trail.length - 1] : undefined,
                     sort: this.sort(),
-                    search: this.search() || undefined,
                     kind: this.kind() || undefined,
+                    ...this.textFilter(),
                 });
-                this.listings.set(data.listings);
-                this.total.set(data.total);
+                this.listings.set(data.items);
+                this.nextCursor.set(data.hasMore ? data.nextCursor : null);
                 this.source.set(source);
                 break;
             }
@@ -769,14 +926,14 @@ export class TradePostDialogComponent {
                     this.market.myListings(),
                     this.market.vault(),
                 ]);
-                this.myListings.set(mine.data.listings);
-                this.vaultRows.set(vault.data.rows);
+                this.myListings.set(mine.data.items);
+                this.applyVault(vault.data);
                 this.source.set(mine.source === 'server' ? vault.source : mine.source);
                 break;
             }
             case 'vault': {
                 const { data, source } = await this.market.vault();
-                this.vaultRows.set(data.rows);
+                this.applyVault(data);
                 this.source.set(source);
                 break;
             }
@@ -785,8 +942,8 @@ export class TradePostDialogComponent {
                     this.market.imports(),
                     this.market.vault(),
                 ]);
-                this.offers.set(stall.data.offers);
-                this.vaultRows.set(vault.data.rows);
+                this.offers.set(stall.data.rows);
+                this.applyVault(vault.data);
                 this.source.set(stall.source === 'server' ? vault.source : stall.source);
                 break;
             }
@@ -795,8 +952,23 @@ export class TradePostDialogComponent {
                     this.market.parcels(),
                     this.market.vault(),
                 ]);
-                this.parcels.set(list.data);
-                this.vaultRows.set(vault.data.rows);
+                this.parcels.set([
+                    ...list.data.inbox.map(
+                        (parcel): ParcelView => ({
+                            parcel,
+                            direction: 'incoming',
+                            counterparty: parcel.fromId,
+                        }),
+                    ),
+                    ...list.data.outbox.map(
+                        (parcel): ParcelView => ({
+                            parcel,
+                            direction: 'outgoing',
+                            counterparty: parcel.toId,
+                        }),
+                    ),
+                ]);
+                this.applyVault(vault.data);
                 this.source.set(list.source === 'server' ? vault.source : list.source);
                 break;
             }
@@ -804,31 +976,90 @@ export class TradePostDialogComponent {
         if (!quiet) this.notice.set('');
     }
 
+    private applyVault(vault: {
+        items: VaultItem[];
+        pokemon: VaultPokemon[];
+        wallet: number;
+        frozen: boolean;
+    }): void {
+        this.vaultItems.set(vault.items);
+        this.vaultPokemon.set(vault.pokemon);
+        this.wallet.set(vault.wallet);
+        this.frozen.set(vault.frozen);
+    }
+
+    /** The typed filter, routed to whichever exact field the kind implies. */
+    private textFilter(): { itemId?: string; species?: string } {
+        const text = this.search().trim();
+        if (!text) return {};
+        if (this.kind() === 'item') return { itemId: resolveItemId(text) };
+        if (this.kind() === 'pokemon') return { species: text };
+        return {};
+    }
+
     // ─── labels ───
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? marketItem(itemId)?.name ?? itemId;
+        return getItemDef(itemId)?.name ?? itemId;
     }
 
-    protected goodLabel(good: VaultGood): string {
-        switch (good.kind) {
-            case 'item':
-                return this.t('story.market.good.item', {
-                    name: this.itemName(good.itemId),
-                    qty: good.qty,
-                });
-            case 'pokemon':
-                return this.t('story.market.good.pokemon', {
-                    name: this.storyState.speciesName(good.species),
-                    level: good.level,
-                });
-            case 'poke':
-                return this.t('story.market.good.poke', { amount: good.amount });
+    protected listingLabel(listing: Listing): string {
+        if (listing.kind === 'pokemon' && listing.pokemon) {
+            return this.pokemonLabel(listing.pokemon.species, listing.pokemon.mirror?.level ?? null);
         }
+        return this.t('story.market.good.item', {
+            name: this.itemName(listing.itemId ?? ''),
+            qty: listing.qty,
+        });
+    }
+
+    protected sellerLabel(listing: Listing): string {
+        return listing.sellerTeamName ?? this.t('story.market.seller.anonymous');
+    }
+
+    protected pickLabel(row: VaultPick): string {
+        return row.kind === 'item'
+            ? this.t('story.market.good.item', { name: this.itemName(row.itemId), qty: row.qty })
+            : this.pokemonLabel(row.species, row.level);
+    }
+
+    /**
+     * A registered Pokémon's level lives in the mirror the client pushes at
+     * sync (doc 28 §4), so a row the server minted and nobody has played yet
+     * genuinely has no level to quote — it gets the species-only line rather
+     * than an invented "Lv1".
+     */
+    private pokemonLabel(species: string, level: number | null): string {
+        const name = this.storyState.speciesName(species);
+        return level === null
+            ? this.t('story.market.good.species', { name })
+            : this.t('story.market.good.pokemon', { name, level });
+    }
+
+    protected parcelLabel(view: ParcelView): string {
+        const side = view.direction === 'incoming' ? view.parcel.offer : view.parcel.ask;
+        return this.sideLabel(side);
+    }
+
+    /**
+     * Both sides of a parcel are vault ids and quantities — a Pokémon side
+     * carries uuids and nothing else, so it is counted rather than named.
+     */
+    private sideLabel(side: ParcelSide): string {
+        const parts = side.items.map(entry =>
+            this.t('story.market.good.item', { name: this.itemName(entry.itemId), qty: entry.qty }),
+        );
+        if (side.pokemonIds.length > 0) {
+            parts.push(
+                this.t('story.market.parcels.side.pokemon', { count: side.pokemonIds.length }),
+            );
+        }
+        if (side.poke > 0) parts.push(this.t('story.market.good.poke', { amount: side.poke }));
+        return parts.length > 0 ? parts.join(' · ') : this.t('story.market.parcels.side.empty');
     }
 
     protected statusLabel(status: string): string {
-        return this.t(STATUS_KEYS[status] ?? 'story.market.status.open');
+        return this.t(STATUS_KEYS[status] ?? 'story.market.status.active');
     }
 
     protected parcelStatusLabel(status: string): string {
@@ -836,8 +1067,10 @@ export class TradePostDialogComponent {
     }
 
     /** Kecleon Imports' asking price for the same good, when there is one. */
-    protected referencePrice(good: VaultGood): number | null {
-        return good.kind === 'item' ? (marketItem(good.itemId)?.importPrice ?? null) : null;
+    protected referencePrice(row: VaultPick): number | null {
+        if (row.kind !== 'item') return null;
+        const rule = tradeRuleFor(row.itemId);
+        return rule ? importAskFor(rule) : null;
     }
 
     // ─── sorting / paging / filters ───
@@ -869,19 +1102,37 @@ export class TradePostDialogComponent {
         this.sort.set(
             column === 'price-asc' && this.sort() === 'price-asc' ? 'price-desc' : column,
         );
-        this.page.set(0);
+        this.rewind();
+    }
+
+    /** Forward a page: the cursor the last answer handed back opens the next. */
+    protected nextPage(): void {
+        const cursor = this.nextCursor();
+        if (!cursor) return;
+        this.trail.update(trail => [...trail, cursor]);
         void this.reload();
     }
 
-    protected turnPage(delta: number): void {
-        this.page.set(Math.max(0, Math.min(this.pageCount() - 1, this.page() + delta)));
+    /**
+     * Back a page. Keyset paging has no "cursor for the previous page", so the
+     * trail of cursors already walked is what makes Previous possible at all.
+     */
+    protected previousPage(): void {
+        if (this.trail().length === 0) return;
+        this.trail.update(trail => trail.slice(0, -1));
+        void this.reload();
+    }
+
+    /** Any change to the query invalidates every cursor drawn against the old one. */
+    private rewind(): void {
+        this.trail.set([]);
+        this.nextCursor.set(null);
         void this.reload();
     }
 
     protected setKind(event: Event): void {
-        this.kind.set((event.target as HTMLSelectElement).value as '' | 'item' | 'pokemon' | 'poke');
-        this.page.set(0);
-        void this.reload();
+        this.kind.set((event.target as HTMLSelectElement).value as '' | MarketKind);
+        this.rewind();
     }
 
     protected setSearch(event: Event): void {
@@ -892,103 +1143,109 @@ export class TradePostDialogComponent {
         this.price.set(Math.floor(Number((event.target as HTMLInputElement).value) || 0));
     }
 
-    protected setFriendCode(event: Event): void {
-        this.friendCode.set((event.target as HTMLInputElement).value);
+    protected setQty(event: Event): void {
+        const typed = Math.floor(Number((event.target as HTMLInputElement).value) || 1);
+        this.qty.set(Math.max(1, Math.min(this.maxListQty(), typed)));
     }
 
-    /** The sensible-price window the hint quotes, from the reference price. */
+    protected setRecipientId(event: Event): void {
+        this.recipientId.set(Math.floor(Number((event.target as HTMLInputElement).value) || 0));
+    }
+
+    /**
+     * The price band the hint quotes. It is the CONTRACT'S band
+     * (`priceBoundsFor`), not a local multiple: the server refuses anything
+     * outside it, so a hint computed any other way would be advice that gets
+     * the player rejected.
+     */
     protected readonly priceBounds = computed(() => {
         const row = this.listRow();
-        const reference = row ? this.referencePrice(row.good) : null;
-        if (!reference) return { min: MARKET.minPrice, max: MARKET.maxPrice };
-        return {
-            min: Math.max(MARKET.minPrice, Math.floor(reference * MARKET.minPriceMultiplier)),
-            max: Math.min(MARKET.maxPrice, Math.ceil(reference * MARKET.maxPriceMultiplier)),
-        };
+        if (!row || row.kind !== 'item') return POKEMON_PRICE_BOUNDS;
+        return priceBoundsFor(row.itemId) ?? POKEMON_PRICE_BOUNDS;
     });
 
     /** Listing date, localised — the sortable "Listed" column's cell. */
-    protected listedOn(listing: MarketListing): string {
-        const date = new Date(listing.listedAt);
+    protected listedOn(listing: Listing): string {
+        const date = new Date(listing.createdAt);
         return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString();
     }
 
-    protected selectListRow(row: VaultRow): void {
-        this.listRowId.set(row.id);
-        this.price.set(this.referencePrice(row.good) ?? MARKET.minPrice);
+    protected selectListRow(row: VaultPick): void {
+        this.listRowKey.set(row.key);
+        this.qty.set(row.kind === 'item' ? Math.min(row.qty, MARKET_CONFIG.maxListingQty) : 1);
+        this.price.set(this.referencePrice(row) ?? this.priceBounds().min);
     }
 
     // ─── actions ───
 
-    protected async buy(listing: MarketListing): Promise<void> {
-        const fee = listing.fee || Math.ceil(listing.price * MARKET.feeRate);
-        const reference = listing.referencePrice ?? this.referencePrice(listing.good);
+    protected async buy(listing: Listing): Promise<void> {
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.buy.confirm.title'),
-            body:
-                this.t('story.market.buy.confirm.body', {
-                    good: this.goodLabel(listing.good),
-                    price: listing.price,
-                    fee,
-                    total: listing.price + fee,
-                }) +
-                (reference
-                    ? ` ${this.t('story.market.reference', { price: reference })}`
-                    : ''),
+            body: this.t('story.market.buy.confirm.body', {
+                good: this.listingLabel(listing),
+                total: listing.total,
+            }),
             confirmLabel: this.t('story.market.action.buy'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const withdrawal = await this.market.buy(listing.id);
-        if (!withdrawal) {
+        const bought = await this.market.buy(listing.id);
+        if (!bought) {
             this.notice.set(this.t('story.market.buy.fail'));
             await this.reload(true);
             return;
         }
         // A bought good lands in MY Vault; withdrawing it is a separate,
         // deliberate act on the Vault tab (doc 24 §5 one-way door).
-        this.notice.set(this.t('story.market.buy.ok', { good: this.goodLabel(listing.good) }));
+        this.notice.set(this.t('story.market.buy.ok', { good: this.listingLabel(listing) }));
         await this.reload(true);
     }
 
-    protected async list(row: VaultRow): Promise<void> {
+    protected async list(row: VaultPick): Promise<void> {
         const bounds = this.priceBounds();
         // Clamp rather than reject: the hint already quotes the window, and a
         // silent server rejection is a worse answer than a nudged price.
-        const price = Math.max(bounds.min, Math.min(bounds.max, this.price()));
+        const priceEach = Math.max(bounds.min, Math.min(bounds.max, this.price()));
+        const qty = row.kind === 'item' ? this.qty() : 1;
+        const fee = listingFeeFor(priceEach, qty);
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.list.confirm.title'),
             body: this.t('story.market.list.confirm.body', {
-                good: this.goodLabel(row.good),
-                price,
+                good: this.pickLabel(row),
+                price: priceEach,
+                fee,
             }),
             confirmLabel: this.t('story.market.action.list'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const ok = await this.market.list(row.id, price);
+        const listed = await this.market.list(
+            row.kind === 'item'
+                ? { kind: 'item', itemId: row.itemId, qty, priceEach }
+                : { kind: 'pokemon', pokemonId: row.pokemonId, qty: 1, priceEach },
+        );
         this.notice.set(
-            ok
-                ? this.t('story.market.list.ok', { good: this.goodLabel(row.good), price })
+            listed
+                ? this.t('story.market.list.ok', { good: this.pickLabel(row), price: priceEach })
                 : this.t('story.market.list.fail'),
         );
-        this.listRowId.set(null);
+        this.listRowKey.set(null);
         await this.reload(true);
     }
 
-    protected async cancelListing(listing: MarketListing): Promise<void> {
+    protected async cancelListing(listing: Listing): Promise<void> {
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.cancel.confirm.title'),
             body: this.t('story.market.cancel.confirm.body', {
-                good: this.goodLabel(listing.good),
+                good: this.listingLabel(listing),
             }),
             confirmLabel: this.t('story.market.action.cancel'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const ok = await this.market.cancelListing(listing.id);
+        const cancelled = await this.market.cancelListing(listing.id);
         this.notice.set(
-            ok ? this.t('story.market.cancel.ok') : this.t('story.market.cancel.fail'),
+            cancelled ? this.t('story.market.cancel.ok') : this.t('story.market.cancel.fail'),
         );
         await this.reload(true);
     }
@@ -997,17 +1254,36 @@ export class TradePostDialogComponent {
      * The one-way door (doc 24 §5): the server hands over an ack id, and the
      * save applies it at most once. A refused apply is narrated, never thrown.
      */
-    protected async withdraw(row: VaultRow): Promise<void> {
-        const confirmed = await this.dialogService.confirm({
+    protected async withdraw(row: VaultPick): Promise<void> {
+        const label = this.pickLabel(row);
+        if (!(await this.confirmWithdrawal(label))) return;
+        // One stack per withdrawal, the same cap the wire carries.
+        const qty = row.kind === 'item' ? Math.min(row.qty, MARKET_CONFIG.maxListingQty) : 1;
+        const withdrawal =
+            row.kind === 'item'
+                ? await this.market.withdrawItem(row.itemId, qty)
+                : await this.market.withdrawPokemon(row.pokemonId);
+        await this.applyWithdrawal(withdrawal, label);
+    }
+
+    protected async withdrawPoke(): Promise<void> {
+        const amount = Math.min(this.wallet(), MARKET_CONFIG.maxPrice);
+        if (amount <= 0) return;
+        const label = this.t('story.market.good.poke', { amount });
+        if (!(await this.confirmWithdrawal(label))) return;
+        await this.applyWithdrawal(await this.market.withdrawPoke(amount), label);
+    }
+
+    private confirmWithdrawal(good: string): Promise<boolean> {
+        return this.dialogService.confirm({
             title: this.t('story.market.withdraw.confirm.title'),
-            body: this.t('story.market.withdraw.confirm.body', {
-                good: this.goodLabel(row.good),
-            }),
+            body: this.t('story.market.withdraw.confirm.body', { good }),
             confirmLabel: this.t('story.market.action.withdraw'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
-        if (!confirmed) return;
-        const withdrawal = await this.market.withdraw(row.id);
+    }
+
+    private async applyWithdrawal(withdrawal: Withdrawal | null, good: string): Promise<void> {
         if (!withdrawal) {
             this.notice.set(this.t('story.market.withdraw.fail'));
             await this.reload(true);
@@ -1031,22 +1307,16 @@ export class TradePostDialogComponent {
         this.notice.set(
             outcome.kind === 'item'
                 ? outcome.toStorage > 0
-                    ? this.t('story.market.withdraw.ok.item-storage', {
-                          good: this.goodLabel(row.good),
-                      })
-                    : this.t('story.market.withdraw.ok.item', {
-                          good: this.goodLabel(row.good),
-                      })
+                    ? this.t('story.market.withdraw.ok.item-storage', { good })
+                    : this.t('story.market.withdraw.ok.item', { good })
                 : outcome.kind === 'pokemon'
-                  ? this.t('story.market.withdraw.ok.pokemon', {
-                        good: this.goodLabel(row.good),
-                    })
+                  ? this.t('story.market.withdraw.ok.pokemon', { good })
                   : this.t('story.market.withdraw.ok.poke', { amount: outcome.amount }),
         );
         await this.reload(true);
     }
 
-    protected async buyImport(offer: ImportOffer): Promise<void> {
+    protected async buyImport(offer: ImportStockRow): Promise<void> {
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.imports.buy.confirm.title'),
             body: this.t('story.market.imports.buy.confirm.body', {
@@ -1057,74 +1327,111 @@ export class TradePostDialogComponent {
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const ok = await this.market.buyImport(offer.itemId);
+        const vault = await this.market.buyImport(offer.itemId, 1);
+        if (vault) this.applyVault(vault);
         this.notice.set(
-            ok
+            vault
                 ? this.t('story.market.imports.buy.ok', { good: this.itemName(offer.itemId) })
                 : this.t('story.market.imports.fail'),
         );
         await this.reload(true);
     }
 
-    protected async sellImport(row: VaultRow): Promise<void> {
+    protected async sellImport(row: VaultPick): Promise<void> {
+        if (row.kind !== 'item') return;
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.imports.sell.confirm.title'),
-            body: this.t('story.market.imports.sell.confirm.body', {
-                good: this.goodLabel(row.good),
-            }),
+            body: this.t('story.market.imports.sell.confirm.body', { good: this.pickLabel(row) }),
             confirmLabel: this.t('story.market.action.sell'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const ok = await this.market.sellImport(row.id);
+        const vault = await this.market.sellImport(
+            row.itemId,
+            Math.min(row.qty, MARKET_CONFIG.maxListingQty),
+        );
+        if (vault) this.applyVault(vault);
         this.notice.set(
-            ok
-                ? this.t('story.market.imports.sell.ok', { good: this.goodLabel(row.good) })
+            vault
+                ? this.t('story.market.imports.sell.ok', { good: this.pickLabel(row) })
                 : this.t('story.market.imports.fail'),
         );
         await this.reload(true);
     }
 
     protected async compose(): Promise<void> {
-        const rowId = this.parcelRowId();
-        const row = this.vaultRows().find(r => r.id === rowId);
-        if (!row) return;
+        const row = this.vaultPicks().find(pick => pick.key === this.parcelRowKey());
+        const toUserId = this.recipientId();
+        if (!row || toUserId <= 0) return;
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.parcels.confirm.title'),
             body: this.t('story.market.parcels.confirm.body', {
-                good: this.goodLabel(row.good),
-                code: this.friendCode().trim(),
+                good: this.pickLabel(row),
+                player: toUserId,
             }),
             confirmLabel: this.t('story.market.parcels.send'),
             cancelLabel: this.t('story.market.action.dismiss'),
         });
         if (!confirmed) return;
-        const ok = await this.market.compose(row.id, this.friendCode());
+        // A one-sided parcel: the ask is empty, so this is a gift rather than
+        // a swap. The contract carries both sides; the counter offers the one
+        // the old Post offered, and nothing here can name a save row either way.
+        const sent = await this.market.compose({
+            toUserId,
+            offer:
+                row.kind === 'item'
+                    ? {
+                          items: [
+                              {
+                                  itemId: row.itemId,
+                                  qty: Math.min(row.qty, MARKET_CONFIG.maxListingQty),
+                              },
+                          ],
+                          pokemonIds: [],
+                          poke: 0,
+                      }
+                    : { items: [], pokemonIds: [row.pokemonId], poke: 0 },
+            ask: { items: [], pokemonIds: [], poke: 0 },
+        });
         this.notice.set(
-            ok ? this.t('story.market.parcels.ok') : this.t('story.market.parcels.fail'),
+            sent ? this.t('story.market.parcels.ok') : this.t('story.market.parcels.fail'),
         );
-        this.parcelRowId.set(null);
+        this.parcelRowKey.set(null);
         await this.reload(true);
     }
 
     protected async acceptParcel(parcel: Parcel): Promise<void> {
-        const ok = await this.market.acceptParcel(parcel.id);
+        const accepted = await this.market.acceptParcel(parcel.id);
         this.notice.set(
-            ok ? this.t('story.market.parcels.accepted') : this.t('story.market.parcels.fail'),
+            accepted
+                ? this.t('story.market.parcels.accepted')
+                : this.t('story.market.parcels.fail'),
         );
         await this.reload(true);
     }
 
     protected async declineParcel(parcel: Parcel): Promise<void> {
-        const ok = await this.market.declineParcel(parcel.id);
+        const declined = await this.market.declineParcel(parcel.id);
         this.notice.set(
-            ok ? this.t('story.market.parcels.declined') : this.t('story.market.parcels.fail'),
+            declined
+                ? this.t('story.market.parcels.declined')
+                : this.t('story.market.parcels.fail'),
+        );
+        await this.reload(true);
+    }
+
+    protected async cancelParcel(parcel: Parcel): Promise<void> {
+        const cancelled = await this.market.cancelParcel(parcel.id);
+        this.notice.set(
+            cancelled
+                ? this.t('story.market.parcels.cancelled')
+                : this.t('story.market.parcels.fail'),
         );
         await this.reload(true);
     }
 
     /** Re-run the current counter (Enter in the search box). */
     protected reloadNow(): void {
-        void this.reload();
+        this.rewind();
     }
 }

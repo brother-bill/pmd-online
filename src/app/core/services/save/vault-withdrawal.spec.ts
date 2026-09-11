@@ -96,30 +96,52 @@ function makeDb() {
     };
 }
 
+/** The envelope every withdrawal shares; only `payload` differs by kind. */
+const ack = (id: number, payload: Withdrawal['payload']): Withdrawal => ({
+    id,
+    kind: payload.kind,
+    payload,
+    status: 'claimed',
+    claimedAt: '2026-09-11T00:00:00.000Z',
+    ackedAt: null,
+});
+
 const itemWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal => ({
-    id: 'ack-item-1',
-    good: { kind: 'item', itemId: 'reviver_seed', qty: 2 },
+    ...ack(1, { kind: 'item', itemId: 'reviver_seed', qty: 2 }),
     ...overrides,
 });
 
-const pokemonWithdrawal = (): Withdrawal => ({
-    id: 'ack-mon-1',
-    good: {
+/**
+ * A registered Pokémon, `holder: 'vault'` (doc 28 §4) — the gameplay half
+ * lives in `mirror`, which is where the level and moves come from.
+ */
+const pokemonWithdrawal = (): Withdrawal =>
+    ack(2, {
         kind: 'pokemon',
-        uuid: 'srv-7f3a-pikachu',
-        species: 'Pikachu',
-        dexNo: 25,
-        level: 22,
-        moves: ['Thunder Shock'],
-        gender: 'F',
-        sealed: true,
-    },
-});
+        pokemon: {
+            id: 'srv-7f3a-pikachu',
+            holder: 'vault',
+            species: 'Pikachu',
+            dexNo: 25,
+            shiny: false,
+            gender: 'F',
+            origin: 'raid',
+            status: 'active',
+            mirror: {
+                level: 22,
+                xp: 0,
+                moves: ['Thunder Shock'],
+                iq: 0,
+                heldItem: null,
+                statBoosts: { atk: 0, def: 0, spAtk: 0, spDef: 0, speed: 0, maxHp: 0 },
+            },
+            mirrorHash: null,
+            releasedAt: null,
+            createdAt: '2026-09-10T00:00:00.000Z',
+        },
+    });
 
-const pokeWithdrawal = (): Withdrawal => ({
-    id: 'ack-poke-1',
-    good: { kind: 'poke', amount: 1500 },
-});
+const pokeWithdrawal = (): Withdrawal => ack(3, { kind: 'poke', poke: 1500 });
 
 describe('vault withdrawal (doc 24 §5)', () => {
     let save: SaveService;
@@ -161,11 +183,11 @@ describe('vault withdrawal (doc 24 §5)', () => {
 
         it('refuses an item this build has never heard of, leaving the ack unclaimed', async () => {
             const outcome = await save.applyVaultWithdrawal(
-                itemWithdrawal({ good: { kind: 'item', itemId: 'not_a_real_item', qty: 1 } }),
+                itemWithdrawal({ payload: { kind: 'item', itemId: 'not_a_real_item', qty: 1 } }),
             );
             expect(outcome).toEqual({ applied: false, reason: 'unsupported-item' });
             // Unclaimed: a later build that knows the item can still collect it
-            expect(await save.hasCollected('ack-item-1')).toBe(false);
+            expect(await save.hasCollected(1)).toBe(false);
         });
     });
 
@@ -212,7 +234,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
                 // Refused, and the ack stays unclaimed so the Poké is still
                 // withdrawable the day M-A lands.
                 expect(outcome).toEqual({ applied: false, reason: 'poke-gated' });
-                expect(await save.hasCollected('ack-poke-1')).toBe(false);
+                expect(await save.hasCollected(3)).toBe(false);
                 expect((await save.getProfile()).bankMoney ?? 0).toBe(0);
             }
         });
@@ -250,15 +272,17 @@ describe('vault withdrawal (doc 24 §5)', () => {
 
         it('distinguishes acks: a different id for the same goods is a real second delivery', async () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
-            const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 'ack-item-2' }));
+            const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 4 }));
             expect(second).toMatchObject({ applied: true, toBag: 2 });
             expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 4 }]);
         });
 
         it('records the ack id in the town-records ledger', async () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
-            expect(await save.hasCollected('ack-item-1')).toBe(true);
-            expect((await save.getTownRecords()).collectedIds).toEqual(['ack-item-1']);
+            expect(await save.hasCollected(1)).toBe(true);
+            // Stringified on the way into the persisted ledger — the wire id
+            // is a row number, the save has always held strings.
+            expect((await save.getTownRecords()).collectedIds).toEqual(['1']);
         });
     });
 

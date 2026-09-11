@@ -59,15 +59,32 @@ const SAVE_READERS = [
     /\bpmdRoster\b/,
 ];
 
-/** A request aimed at the market API. */
-const MARKET_ROUTE = /['"`]\/pmd\/market/;
+/**
+ * A request aimed at any Trade Post route (doc 24 §5): the market itself, the
+ * vault, the Import stall and the parcel office are four prefixes on one API,
+ * and the rule is about all of them.
+ */
+const MARKET_ROUTE = /['"`]\/pmd\/(market|vault|import|parcels)/;
+
+/**
+ * The contract request schemas a write may be built from. Every one of them
+ * is `@singularity/pmd-contracts` naming exactly which server-side ids,
+ * quantities and prices a caller may supply — which is what makes the list
+ * below a rule and not a wish.
+ */
+const CONTRACT_WRITE_SCHEMAS = [
+    'CreateListingSchema',
+    'CreateParcelSchema',
+    'ImportTradeSchema',
+    'WithdrawSchema',
+];
 
 describe('market ↔ save isolation (doc 24 §5)', () => {
     it('audits a real source tree (the scan is not looking at an empty dir)', () => {
         expect(FILES.length).toBeGreaterThan(50);
     });
 
-    it('only MarketService talks to /pmd/market', () => {
+    it('only MarketService talks to the Trade Post routes', () => {
         const callers = FILES.filter(f => MARKET_ROUTE.test(f.source)).map(f => f.name);
         expect(callers).toEqual(['core/services/market/market.service.ts']);
     });
@@ -86,18 +103,28 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
 
     it('every market request body is a server-side id, never a save payload', () => {
         const source = stripComments(readFileSync(MARKET_SERVICE, 'utf8'));
-        // Each fetch body literal in the service, captured whole.
-        const bodies = [...source.matchAll(/'POST',\s*\(\)\s*=>\s*true,\s*\{([^}]*)\}/g)].map(
+        // Every write with a payload goes through `post(path, Schema, …)`, and
+        // the schema is the contract's own — so the field vocabulary a request
+        // can carry is the contract's, not something hand-rolled here. That is
+        // a stronger guarantee than an allow-list of field names, because the
+        // schema also rejects a well-named field with an impossible value.
+        const writes = [...source.matchAll(/this\.post\([^,]+,\s*([A-Za-z][A-Za-z0-9]*)\s*,/g)].map(
             m => m[1],
         );
-        expect(bodies.length).toBeGreaterThan(0);
-        const allowedFields = ['vaultRowId', 'price', 'friendCode', 'itemId'];
-        for (const body of bodies) {
-            const fields = [...body.matchAll(/([A-Za-z][A-Za-z0-9]*)\s*[,:]/g)].map(m => m[1]);
-            for (const field of fields) {
-                expect(allowedFields).toContain(field);
-            }
+        expect(writes.length).toBeGreaterThan(0);
+        for (const schema of writes) {
+            expect(CONTRACT_WRITE_SCHEMAS).toContain(schema);
         }
+        // …and every one of those schemas really is imported from the contracts
+        // package rather than being a local object that merely looks like one.
+        for (const schema of new Set(writes)) {
+            expect(source).toMatch(
+                new RegExp(`import\\s*\\{[^}]*\\b${schema}\\b[^}]*\\}\\s*from\\s*'@singularity/pmd-contracts'`, 's'),
+            );
+        }
+        // Nothing hand-rolls a body around them: `request()` is the only place
+        // that serialises, and it serialises what a schema already accepted.
+        expect([...source.matchAll(/JSON\.stringify\(/g)]).toHaveLength(2);
     });
 
     it('the Trade Post dialog lists and parcels from the VAULT, never from the bag or roster', () => {

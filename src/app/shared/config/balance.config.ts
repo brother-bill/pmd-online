@@ -534,35 +534,22 @@ export const BALANCE = {
 } as const;
 
 /**
- * Trade Post economy (design doc 24 §5–§7). Client-side tuning only: the
- * server quotes the real fee on every listing (`MarketListing.fee`) and its
- * quote always wins — these numbers drive the PREVIEW the player sees before
- * a request goes out, and the price-input bounds the Compose/List forms hint
- * at, so an obviously-rejected price never leaves the dialog.
+ * Trade Post client behaviour (design doc 24 §5–§7).
+ *
+ * The ECONOMY is deliberately not here. Fees, price bands, stack caps and the
+ * Import markup live in `MARKET_CONFIG` / `listingFeeFor` / `priceBoundsFor`
+ * in @singularity/pmd-contracts, because the server charges what those say and
+ * a second copy of the arithmetic on this side is a preview that gets the
+ * player rejected. What is left below is how this client talks to the Post,
+ * which the server has no opinion about.
  */
 export const MARKET = {
-    /** Listings per Market page. */
+    /** Listings asked for per Market page (`limit` on the keyset query). */
     pageSize: 12,
-    /** Vault / Parcel rows per page. */
-    vaultPageSize: 10,
     /** Dialog-scoped refresh cadence while the Post is open (doc 24 §6). */
     pollIntervalMs: 15_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
-    /**
-     * House cut the BUYER pays on top of the asking price, previewed in the
-     * buy-confirm breakdown. Superseded by the server's `fee` when present.
-     */
-    feeRate: 0.05,
-    /**
-     * Asking-price bounds as multiples of Kecleon Imports' reference price —
-     * the "sensible price" hint under the price input. A good with no
-     * reference price falls back to the absolute bounds below.
-     */
-    minPriceMultiplier: 0.25,
-    maxPriceMultiplier: 4,
-    minPrice: 1,
-    maxPrice: 999_999,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

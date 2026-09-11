@@ -4,7 +4,7 @@ import { MarketService } from './market.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 
 /**
- * Trade Post client (doc 24 §5–§7). Three properties this covers:
+ * Trade Post client (doc 24 §5–§7). Four properties this covers:
  *
  * 1. Sign-in gating, the same shape as `RescueService.request` — no token, no
  *    request. A guest never touches the network.
@@ -12,24 +12,49 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
  *    PAGE THE SERVER REALLY SERVED with `source: 'local'`. Nothing is ever
  *    invented — a simulated listing would be a lie about another player's
  *    goods — and nothing throws into the hub.
- * 3. Requests carry vault row ids, never save contents.
+ * 3. Paging is keyset: the cursor a page hands back is what opens the next
+ *    one, and nothing here counts rows or asks for an offset.
+ * 4. Requests carry contract-shaped server-side ids, never save contents, and
+ *    a body the contract rejects is never sent at all.
  */
 
 const listing = {
-    id: 'listing-1',
-    sellerName: 'Team Poképals',
-    good: { kind: 'item', itemId: 'reviver_seed', qty: 1 },
-    price: 900,
-    fee: 45,
-    status: 'open',
-    listedAt: '2026-09-10T00:00:00.000Z',
+    id: 41,
+    sellerId: 7,
+    sellerTeamName: 'Team Poképals',
+    kind: 'item',
+    itemId: 'reviver_seed',
+    qty: 1,
+    pokemon: null,
+    priceEach: 900,
+    total: 900,
+    status: 'active',
+    expiresAt: '2026-09-17T00:00:00.000Z',
+    createdAt: '2026-09-10T00:00:00.000Z',
+    soldAt: null,
 };
 
 const serverPage = {
-    listings: [listing],
-    page: 0,
-    pageSize: 12,
-    total: 1,
+    items: [listing],
+    nextCursor: 'cursor-page-2',
+    hasMore: true,
+};
+
+const serverVault = {
+    items: [],
+    pokemon: [],
+    wallet: 250,
+    frozen: false,
+    serverTime: '2026-09-11T00:00:00.000Z',
+};
+
+const withdrawal = {
+    id: 88,
+    kind: 'item',
+    payload: { kind: 'item', itemId: 'reviver_seed', qty: 1 },
+    status: 'claimed',
+    claimedAt: '2026-09-11T00:00:00.000Z',
+    ackedAt: null,
 };
 
 function jsonResponse(body: unknown, ok = true): Response {
@@ -92,17 +117,25 @@ describe('MarketService (doc 24 §5)', () => {
         it('answers guests with the read-only face instead of an error', async () => {
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
             expect(market.signedIn).toBe(false);
         });
 
         it('refuses every write without pretending it worked', async () => {
-            expect(await market.buy('listing-1')).toBeNull();
-            expect(await market.withdraw('row-1')).toBeNull();
-            expect(await market.list('row-1', 100)).toBe(false);
-            expect(await market.cancelListing('listing-1')).toBe(false);
-            expect(await market.compose('row-1', 'ABCD')).toBe(false);
-            expect(await market.acceptParcel('parcel-1')).toBe(false);
+            expect(await market.buy(41)).toBeNull();
+            expect(await market.withdrawItem('reviver_seed', 1)).toBeNull();
+            expect(
+                await market.list({ kind: 'item', itemId: 'reviver_seed', qty: 1, priceEach: 100 }),
+            ).toBeNull();
+            expect(await market.cancelListing(41)).toBeNull();
+            expect(
+                await market.compose({
+                    toUserId: 9,
+                    offer: { items: [], pokemonIds: [], poke: 10 },
+                    ask: { items: [], pokemonIds: [], poke: 0 },
+                }),
+            ).toBeNull();
+            expect(await market.acceptParcel(3)).toBeNull();
             expect(fetchMock).not.toHaveBeenCalled();
         });
     });
@@ -112,18 +145,27 @@ describe('MarketService (doc 24 §5)', () => {
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
             const result = await market.browse();
             expect(result.source).toBe('server');
-            expect(result.data.listings).toHaveLength(1);
-            expect(result.data.listings[0].id).toBe('listing-1');
+            expect(result.data.items).toHaveLength(1);
+            expect(result.data.items[0].id).toBe(41);
         });
 
         it('carries the query to the server rather than filtering a stale page', async () => {
             fetchMock.mockResolvedValue(jsonResponse(serverPage));
-            await market.browse({ page: 2, sort: 'price-asc', search: 'stone', kind: 'item' });
+            await market.browse({ cursor: 'abc', sort: 'price-asc', itemId: 'stone', kind: 'item' });
             const url = String(fetchMock.mock.calls[0][0]);
-            expect(url).toContain('page=2');
+            expect(url).toContain('cursor=abc');
             expect(url).toContain('sort=price-asc');
-            expect(url).toContain('search=stone');
+            expect(url).toContain('itemId=stone');
             expect(url).toContain('kind=item');
+        });
+
+        it('asks for the first page with no cursor at all, never an offset', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            await market.browse();
+            const url = String(fetchMock.mock.calls[0][0]);
+            expect(url).not.toContain('cursor=');
+            expect(url).not.toContain('page=');
+            expect(url).toContain('limit=');
         });
 
         it('degrades to the last real page when the server goes away', async () => {
@@ -143,21 +185,23 @@ describe('MarketService (doc 24 §5)', () => {
             fetchMock.mockRejectedValue(new Error('offline'));
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
+            expect(result.data.nextCursor).toBeNull();
         });
 
         it('degrades on a body that does not match the contract', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ listings: 'not-a-list' }));
+            fetchMock.mockResolvedValue(jsonResponse({ items: 'not-a-list' }));
             const result = await market.browse();
             expect(result.source).toBe('local');
-            expect(result.data.listings).toEqual([]);
+            expect(result.data.items).toEqual([]);
         });
 
         it('degrades on a non-2xx answer', async () => {
             fetchMock.mockResolvedValue(jsonResponse({}, false));
             const result = await market.vault();
             expect(result.source).toBe('local');
-            expect(result.data.rows).toEqual([]);
+            expect(result.data.items).toEqual([]);
+            expect(result.data.wallet).toBe(0);
         });
 
         it('a later success clears the delayed-courier state', async () => {
@@ -172,36 +216,82 @@ describe('MarketService (doc 24 §5)', () => {
     });
 
     describe('writes', () => {
-        it('lists a VAULT ROW — the payload is an id and a price, nothing else', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({}));
-            await market.list('vault-row-9', 1234.7);
+        it('lists a VAULT ROW — the payload is the contract create body, nothing else', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(listing));
+            await market.list({
+                kind: 'item',
+                itemId: 'reviver_seed',
+                qty: 2,
+                priceEach: 1234,
+            });
             const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-            expect(body).toEqual({ vaultRowId: 'vault-row-9', price: 1234 });
+            expect(body).toEqual({
+                kind: 'item',
+                itemId: 'reviver_seed',
+                qty: 2,
+                priceEach: 1234,
+            });
         });
 
-        it('composes a parcel from a vault row and a friend code only', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({}));
-            await market.compose('vault-row-9', '  ABCD-1234 ');
+        it('composes a parcel from vault ids and a player id — no free text', async () => {
+            fetchMock.mockResolvedValue(
+                jsonResponse({
+                    id: 3,
+                    fromId: 7,
+                    toId: 9,
+                    offer: { items: [], pokemonIds: [], poke: 10 },
+                    ask: { items: [], pokemonIds: [], poke: 0 },
+                    status: 'pending',
+                    expiresAt: '2026-09-14T00:00:00.000Z',
+                    createdAt: '2026-09-11T00:00:00.000Z',
+                    settledAt: null,
+                }),
+            );
+            await market.compose({
+                toUserId: 9,
+                offer: { items: [], pokemonIds: [], poke: 10 },
+                ask: { items: [], pokemonIds: [], poke: 0 },
+            });
             const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
-            expect(body).toEqual({ vaultRowId: 'vault-row-9', friendCode: 'ABCD-1234' });
+            expect(body).toEqual({
+                toUserId: 9,
+                offer: { items: [], pokemonIds: [], poke: 10 },
+                ask: { items: [], pokemonIds: [], poke: 0 },
+            });
+        });
+
+        it('never sends a body the contract itself would reject', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(listing));
+            // A Pokémon listing is exactly one Pokémon (CreateListingSchema),
+            // so this one is refused HERE rather than at the server.
+            const refused = await market.list({
+                kind: 'pokemon',
+                pokemonId: '11111111-2222-3333-4444-555555555555',
+                qty: 4,
+                priceEach: 100,
+            });
+            expect(refused).toBeNull();
+            expect(fetchMock).not.toHaveBeenCalled();
         });
 
         it('returns the withdrawal ack the save layer de-duplicates on', async () => {
-            fetchMock.mockResolvedValue(
-                jsonResponse({
-                    withdrawal: {
-                        id: 'ack-1',
-                        good: { kind: 'item', itemId: 'reviver_seed', qty: 1 },
-                    },
-                }),
-            );
-            const withdrawal = await market.withdraw('vault-row-9');
-            expect(withdrawal?.id).toBe('ack-1');
+            fetchMock.mockResolvedValue(jsonResponse(withdrawal));
+            const ack = await market.withdrawItem('reviver_seed', 1);
+            expect(ack?.id).toBe(88);
+            expect(ack?.payload).toEqual({ kind: 'item', itemId: 'reviver_seed', qty: 1 });
         });
 
         it('reports a refused withdrawal as null instead of throwing', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ nope: true }));
-            expect(await market.withdraw('vault-row-9')).toBeNull();
+            expect(await market.withdrawPokemon('11111111-2222-3333-4444-555555555555')).toBeNull();
+        });
+
+        it('answers an import trade with the vault the server now holds', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(serverVault));
+            const vault = await market.buyImport('reviver_seed', 1);
+            expect(vault?.wallet).toBe(250);
+            const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+            expect(body).toEqual({ itemId: 'reviver_seed', qty: 1 });
         });
     });
 });

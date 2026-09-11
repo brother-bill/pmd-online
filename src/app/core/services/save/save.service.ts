@@ -1145,9 +1145,15 @@ export class SaveService {
 
     // ─── Trade Post withdrawal (doc 24 §5) ───
 
-    /** Whether this server hand-off id was already applied here. */
-    async hasCollected(ackId: string): Promise<boolean> {
-        return (await this.getTownRecords()).collectedIds!.includes(ackId);
+    /**
+     * Whether this server hand-off id was already applied here.
+     *
+     * A withdrawal id is a row id (a number) on the wire; the ledger below has
+     * always been a list of strings and is part of the persisted save, so the
+     * id is stringified on the way in rather than migrating the collection.
+     */
+    async hasCollected(ackId: string | number): Promise<boolean> {
+        return (await this.getTownRecords()).collectedIds!.includes(String(ackId));
     }
 
     /**
@@ -1189,60 +1195,65 @@ export class SaveService {
      * deliberately doesn't inject SyncService — SyncService injects IT).
      */
     async applyVaultWithdrawal(withdrawal: Withdrawal): Promise<VaultWithdrawalOutcome> {
-        const { id, good } = withdrawal;
+        const { id, payload } = withdrawal;
 
         // Validate BEFORE claiming the ack, so a good this build can't place
         // stays in the Vault and can be withdrawn again after an update.
-        if (good.kind === 'item' && !getItemDef(good.itemId)) {
+        if (payload.kind === 'item' && !getItemDef(payload.itemId)) {
             return { applied: false, reason: 'unsupported-item' };
         }
-        if (good.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
+        if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
         }
-        if (!(await this.claimCollected(id))) {
+        if (!(await this.claimCollected(String(id)))) {
             return { applied: false, reason: 'duplicate' };
         }
 
-        switch (good.kind) {
+        switch (payload.kind) {
             case 'item': {
-                const toBag = (await this.addToBag(good.itemId, good.qty, { enforceCap: true }))
-                    ? good.qty
-                    : 0;
+                const { itemId, qty } = payload;
+                const toBag = (await this.addToBag(itemId, qty, { enforceCap: true })) ? qty : 0;
                 if (toBag === 0) {
                     // Bag is out of stack slots — the delivery waits in the
                     // locked storage bin instead of being dropped.
-                    await this.bankToStorage(good.itemId, good.qty);
+                    await this.bankToStorage(itemId, qty);
                 }
                 return {
                     applied: true,
                     kind: 'item',
-                    itemId: good.itemId,
+                    itemId,
                     toBag,
-                    toStorage: good.qty - toBag,
+                    toStorage: qty - toBag,
                 };
             }
             case 'pokemon': {
-                const entry = await this.addToRoster(good.species, good.level, {
-                    id: good.uuid,
-                    moves: good.moves ?? [],
-                    shiny: good.shiny,
-                    gender: good.gender,
-                    iq: good.iq,
+                // The gameplay half of a registered Pokémon lives in `mirror`
+                // and is mirrored off a save at sync (doc 28 §4) — a row the
+                // server minted but nobody has played yet simply has none, so
+                // it arrives at level 1 with no moves rather than being
+                // refused for a fact the register never claimed to own.
+                const { pokemon } = payload;
+                const entry = await this.addToRoster(pokemon.species, pokemon.mirror?.level ?? 1, {
+                    id: pokemon.id,
+                    moves: pokemon.mirror?.moves ?? [],
+                    shiny: pokemon.shiny,
+                    gender: pokemon.gender ?? undefined,
+                    iq: pokemon.mirror?.iq,
                     toStorage: true,
                     origin: 'vault',
-                    vaultId: good.uuid,
+                    vaultId: pokemon.id,
                 });
                 return { applied: true, kind: 'pokemon', rosterId: entry.id };
             }
             case 'poke': {
                 const profile = await this.getProfile();
                 const updated = await this.updateProfile({
-                    bankMoney: (profile.bankMoney ?? 0) + good.amount,
+                    bankMoney: (profile.bankMoney ?? 0) + payload.poke,
                 });
                 return {
                     applied: true,
                     kind: 'poke',
-                    amount: good.amount,
+                    amount: payload.poke,
                     bankMoney: updated.bankMoney ?? 0,
                 };
             }
