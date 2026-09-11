@@ -32,12 +32,38 @@
  * re-syncs their HP). Re-rolling combat per client was the root cause of
  * split-brain HP/targets ("Ember hurt the enemy on one screen only").
  *
+ * SPARRING (2026-09-10, doc 25 §4–§6) rides this same spine rather than
+ * forking it: a match is a floor with `teams` on it. With teams present the
+ * floor is an ARENA — everyone seated is engaged every round, so turn order
+ * is the plain round lockstep above with no proximity test — and peer hits
+ * become the point rather than an accident of confusion. Player-vs-player
+ * damage keeps the co-op authority rule exactly (doc 19 §5.1): the attacker
+ * computes it, the TARGET'S OWNER applies it. That is cheatable inside a
+ * code-shared party and is accepted as such — a spar produces a record that
+ * says *claimed*, never a standing, and there is no ranked mode.
+ *
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
+
+import type { DojoRuleset } from './dojo-ruleset';
 
 export interface GridPos {
     x: number;
     y: number;
+}
+
+/**
+ * Sparring opener (design doc 25 §6), broadcast runStart-style rather than
+ * as a seq-numbered floor event: every seat needs the seed, ruleset and
+ * seat order BEFORE the arena floor exists, exactly like a shared-seed run
+ * start. Once the floor is built, teams and match state live in the reducer
+ * and ride snapshots, so a late spectator resyncs into the same match.
+ */
+export interface DojoStartPayload {
+    seed: number;
+    ruleset: DojoRuleset;
+    /** Seated fighters, in seat order — teams derive from this (teamsForSeats). */
+    seats: string[];
 }
 
 // ─── intents (non-host → host) ───
@@ -75,7 +101,25 @@ export type FloorIntent =
           status?: string[];
           crit?: boolean;
           eff?: number;
+          /** Move VFX geometry, so observers replay the real particles. */
+          vfx?: PeerVfxHit[];
+          /**
+           * Attacker's SPEED stat (not the round allowance `spd` other
+           * intents carry). Sparring buffers a round's peer hits and flushes
+           * them fastest-first (doc 25 §6) so two swings in the same round
+           * resolve identically everywhere; co-op friendly fire ignores it.
+           */
+          speed?: number;
       }
+    /**
+     * Sparring: I went down. Owner-authoritative like every other HP fact —
+     * but the host cross-checks it against its presence view (hp <= 0)
+     * before ordering `peerFainted`, so a seat cannot concede someone else's
+     * fighter or fake its own KO to end a losing match early.
+     */
+    | { kind: 'faint'; by?: string }
+    /** Sparring: I give. Always accepted — leaving is never blocked. */
+    | { kind: 'forfeit' }
     | { kind: 'defeatEnemy'; enemyId: string }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
@@ -129,7 +173,30 @@ export type FloorEventBody =
           status?: string[];
           crit?: boolean;
           eff?: number;
+          /** Same VFX payload `peerActed` carries — in a spar the peer hit
+           *  IS the attack everyone watches, so it needs the real particles
+           *  rather than the bare damage number. */
+          vfx?: PeerVfxHit[];
       }
+    /**
+     * Sparring (doc 25 §5): a seat went down. Host-ordered, and only after
+     * the host confirmed hp <= 0 in its own presence view of that peer.
+     */
+    | { kind: 'peerFainted'; peerId: string; by?: string }
+    /** Sparring: a seat gave up — by choice, or by the disconnect sweep. */
+    | { kind: 'peerForfeited'; peerId: string; reason: 'quit' | 'disconnect' }
+    /**
+     * Sparring: the game is decided. `winnerTeam: null` is a real draw
+     * (mutual KO, or tied team HP% at the limit) — never a coin flip.
+     */
+    | {
+          kind: 'matchEnded';
+          winnerTeam: string | null;
+          reason: 'ko' | 'turnLimit' | 'forfeit';
+          game: number;
+      }
+    /** Sparring: the next game of a best-of series begins on this round. */
+    | { kind: 'matchRestarted'; game: number; round: number }
     | { kind: 'enemyDefeated'; enemyId: string; byPeerId: string }
     | {
           kind: 'enemyReinforced';
@@ -245,3 +312,12 @@ export const SWEEP_STRIKES_OTHER_FLOOR = 2;
  * self-heals within a turn or two instead of never.
  */
 export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;
+
+/**
+ * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same
+ * evidence the co-op sweep uses to drop a peer from the round roster — a
+ * spar just has somewhere for that peer to go: walking out mid-fight is a
+ * forfeit, so the remaining side gets a decided result instead of a floor
+ * that quietly stops being a match.
+ */
+export const SPAR_SWEEP_STRIKES_FORFEIT = SWEEP_STRIKES_GONE;

@@ -1,5 +1,9 @@
 import type { FloorEvent, GridPos } from './protocol';
 import { chebyshev } from '../dungeon/grid-util';
+import type { DojoMatchState } from './dojo-match';
+import { initialMatchState } from './dojo-match';
+import type { DojoRuleset } from './dojo-ruleset';
+import { teamsForSeats } from './dojo-ruleset';
 
 /**
  * Shared floor state — the part of the simulation every peer must agree on.
@@ -58,6 +62,16 @@ export interface FloorSimState {
      *  and migrated hosts resume from replicated positions/HP. Missing on
      *  older peers' snapshots reads as empty. */
     enemies?: Record<string, EnemyLiveState>;
+    /**
+     * Sparring seats, peerId → teamId (doc 25 §4). PRESENT means this floor
+     * is an arena; ABSENT means co-op, and every rule below then behaves
+     * byte-for-byte as it did before sparring existed (there is a regression
+     * spec pinning exactly that). Party peers with no entry are spectators:
+     * they render, they never gate a round, they never fight.
+     */
+    teams?: Record<string, string>;
+    /** The live sparring match. Only ever set alongside `teams`. */
+    match?: DojoMatchState;
 }
 
 export function initialFloorState(floor: number, hostId: string): FloorSimState {
@@ -72,6 +86,26 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         defeatedEnemies: [],
         reinforcements: [],
         enemies: {},
+    };
+}
+
+/**
+ * Turn a fresh floor into a sparring arena (doc 25 §6). Applied locally on
+ * floor build, NOT through an event — every seat already holds the same
+ * `dojoStart` payload (seed, ruleset, seat order), exactly like the shared
+ * run seed, so all clients derive identical teams with no round trip. Late
+ * spectators pick the match up from a host snapshot instead.
+ */
+export function startSparringMatch(
+    state: FloorSimState,
+    ruleset: DojoRuleset,
+    seats: readonly string[],
+): FloorSimState {
+    const seated = seats.filter(Boolean);
+    return {
+        ...state,
+        teams: teamsForSeats(seated, ruleset.mode),
+        match: initialMatchState(ruleset, seated, state.round),
     };
 }
 
@@ -175,18 +209,82 @@ function spendAction(state: FloorSimState, peerId: string, spd?: number): FloorS
     };
 }
 
+/** Is this floor a sparring arena (doc 25 §4) rather than a co-op run? */
+export function isSparring(state: FloorSimState): boolean {
+    return state.teams !== undefined;
+}
+
 /**
- * Peers the current round is gated on (doc 10 §3, danger-scoped rounds
- * 2026-07-15): everyone in combat range of an enemy, plus anyone who has
- * spent an action this round (attacking from outside the danger radius
- * engages you). Players who are neither fight nor wait — they move freely.
+ * Team a peer fights for. Co-op — and any peer with no seat, i.e. a
+ * spectator — reads as the shared ally team, so every "same side?" question
+ * in a run with no `teams` answers exactly what it answered before.
+ */
+export const CO_OP_TEAM = 'allies';
+export function teamOf(state: FloorSimState, peerId: string): string {
+    return state.teams?.[peerId] ?? CO_OP_TEAM;
+}
+
+/** Do these two fight on the same side? (friendly-fire confirm, targeting) */
+export function areSameTeam(state: FloorSimState, a: string, b: string): boolean {
+    return teamOf(state, a) === teamOf(state, b);
+}
+
+/** Seats that are out of the current game — KO'd or forfeited. */
+function eliminated(state: FloorSimState): Set<string> {
+    const match = state.match;
+    if (!match) return new Set();
+    return new Set([...match.fainted, ...match.forfeited]);
+}
+
+/**
+ * Peers the current round is gated on.
+ *
+ * CO-OP (doc 10 §3, danger-scoped rounds 2026-07-15): everyone in combat
+ * range of an enemy, plus anyone who has spent an action this round
+ * (attacking from outside the danger radius engages you). Players who are
+ * neither fight nor wait — they move freely.
+ *
+ * ARENA (doc 25 §4): every standing SEAT is engaged, every round, full
+ * stop. No proximity test. The proximity variants were considered and
+ * rejected in the doc for one reason: engagement derived from distance is
+ * derived from POSITIONS, and two fighters closing on each other can sit on
+ * opposite sides of the threshold for a tick — which is a round that gates
+ * on one screen and not the other. A seat list cannot drift. Spectators
+ * (party peers with no seat) and eliminated fighters never gate; once the
+ * game has a result nobody does, so the arena goes back to free movement.
  */
 export function engagedPeers(state: FloorSimState): Set<string> {
+    if (isSparring(state)) {
+        const engaged = new Set<string>();
+        if (state.match?.result !== undefined) return engaged;
+        const out = eliminated(state);
+        for (const peerId of Object.keys(state.peers)) {
+            if (state.teams?.[peerId] === undefined) continue; // spectator
+            if (out.has(peerId)) continue;
+            engaged.add(peerId);
+        }
+        return engaged;
+    }
     const engaged = peersInDanger(state);
     for (const peer of Object.values(state.peers)) {
         if (peer.spent > 0) engaged.add(peer.peerId);
     }
     return engaged;
+}
+
+/**
+ * Does a STEP by this peer cost a round action?
+ *
+ * Co-op: only while they start in combat range (fleeing costs turns,
+ * exploring is free) — unchanged.
+ * Arena: every step a seated fighter takes is their turn. Without this a
+ * spar would have no enemies on the floor, so nobody would ever be "in
+ * danger", so nobody's movement would ever spend — the match would run in
+ * free-roam and the round would never lock.
+ */
+export function stepSpendsAction(state: FloorSimState, peerId: string): boolean {
+    if (isSparring(state)) return engagedPeers(state).has(peerId);
+    return peersInDanger(state).has(peerId);
 }
 
 /**
@@ -255,9 +353,10 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 (prev.pos.x !== body.to.x || prev.pos.y !== body.to.y);
             // Danger-scoped spending (2026-07-15): a step only costs a
             // round action while its mover starts IN combat range (so
-            // fleeing costs turns but exploring is free). Free steps are
-            // counted so the no-combat world can still tick.
-            const inCombat = peersInDanger(state).has(body.peerId);
+            // fleeing costs turns but exploring is free) — or always, for a
+            // seated fighter in an arena. Free steps are counted so the
+            // no-combat world can still tick.
+            const inCombat = stepSpendsAction(state, body.peerId);
             const moved = upsertPeer(next, body.peerId, body.to, body.roomIndex);
             if (!changed) return moved;
             // A host-ordered reposition (teammate swap) is not the peer's
@@ -377,6 +476,58 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 },
             };
 
+        case 'peerFainted': {
+            const match = next.match;
+            if (!match || match.fainted.includes(body.peerId)) return next;
+            return { ...next, match: { ...match, fainted: [...match.fainted, body.peerId] } };
+        }
+
+        case 'peerForfeited': {
+            const match = next.match;
+            if (!match || match.forfeited.includes(body.peerId)) return next;
+            return {
+                ...next,
+                match: { ...match, forfeited: [...match.forfeited, body.peerId] },
+            };
+        }
+
+        case 'matchEnded': {
+            const match = next.match;
+            // A second matchEnded for the same game is a duplicate, not a
+            // second win — the series tally must not double-count it
+            if (!match || match.result !== undefined || match.game !== body.game) return next;
+            const wins = { ...match.wins };
+            if (body.winnerTeam !== null) {
+                wins[body.winnerTeam] = (wins[body.winnerTeam] ?? 0) + 1;
+            }
+            return {
+                ...next,
+                match: {
+                    ...match,
+                    wins,
+                    result: { winnerTeam: body.winnerTeam, reason: body.reason },
+                },
+            };
+        }
+
+        case 'matchRestarted': {
+            const match = next.match;
+            // Games only ever move forward — a replayed/duplicate restart
+            // must not reopen a finished game or reset the round anchor
+            if (!match || body.game <= match.game) return next;
+            return {
+                ...next,
+                match: {
+                    ...match,
+                    game: body.game,
+                    startRound: body.round,
+                    fainted: [],
+                    forfeited: [],
+                    result: undefined,
+                },
+            };
+        }
+
         case 'hostChanged':
             return { ...next, hostId: body.hostId };
 
@@ -441,6 +592,36 @@ export function floorStateHash(state: FloorSimState): number {
         mix(enemy.pos.y);
         mix(enemy.hp);
         for (let i = 0; i < enemy.dir.length; i++) mix(enemy.dir.charCodeAt(i));
+    }
+    // Sparring state is mixed in ONLY when a match exists. A co-op floor
+    // hashes exactly the bytes it always did, so a mixed party (one peer
+    // on an older build) still agrees on every co-op run — and the desync
+    // detector below covers the match too, since seats, KOs, forfeits and
+    // the verdict all have to agree for a result to mean anything.
+    if (state.teams !== undefined) {
+        const mixText = (text: string) => {
+            for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+        };
+        for (const peerId of Object.keys(state.teams).sort()) {
+            mixText(peerId);
+            mixText(state.teams[peerId]);
+        }
+        const match = state.match;
+        if (match) {
+            mix(match.game);
+            mix(match.startRound);
+            for (const peerId of match.seats) mixText(peerId);
+            for (const peerId of [...match.fainted].sort()) mixText(peerId);
+            for (const peerId of [...match.forfeited].sort()) mixText(peerId);
+            for (const team of Object.keys(match.wins).sort()) {
+                mixText(team);
+                mix(match.wins[team]);
+            }
+            if (match.result) {
+                mixText(match.result.winnerTeam ?? 'draw');
+                mixText(match.result.reason);
+            }
+        }
     }
     return h >>> 0;
 }

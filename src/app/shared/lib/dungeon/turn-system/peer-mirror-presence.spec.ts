@@ -23,6 +23,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { TrapType } from './tile-interaction-handler';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { areHostile, isEnemy } from './entity-queries';
 
 /**
  * The host's enemy AI swings at a teammate's MIRROR, so the mirror has to be
@@ -146,5 +147,78 @@ describe('Trip trap keeps the item (doc 06)', () => {
         const result = handler.applyTrapEffect(TrapType.Trip, entity, context);
         expect(result.droppedItemKey).toBeUndefined();
         expect(messages.join(' ')).toMatch(/tripped/i);
+    });
+});
+
+/**
+ * Sparring turns a teammate's mirror into an OPPONENT (doc 25 §4). The
+ * engine has no PvP mode to switch into — every faction rule it already has
+ * (targeting, blast counts, the friendly-fire confirm, XP, `areHostile`)
+ * asks `isAlly`, so the whole feature is that one flag telling the truth.
+ *
+ * The co-op cases here are the regression guard: with no seat labels the
+ * mirror must read exactly as the old constant `readonly isAlly = true` did,
+ * down to the branch.
+ *
+ * These live in this file rather than their own because the Angular unit-test
+ * builder bundles specs and `EventBus` is a module singleton — see the long
+ * note in base.scene.spec.ts. A new spec file re-chunks that singleton onto a
+ * different `phaser` mock and breaks an unrelated suite; the mirror's own file
+ * already carries the right mock, and these test the same object.
+ */
+describe('peer mirror teams (doc 25 §4)', () => {
+    const teamMirror = () => new RemotePeerEntity('bbb-peer', 'Pikachu', 12, { x: 3, y: 3 });
+
+    it('CO-OP: a mirror with no seat labels is an ally, as it always was', () => {
+        const peer = teamMirror();
+        expect(peer.isAlly).toBe(true);
+        expect(isEnemy(peer)).toBe(false);
+        // Same side as the local player, so nothing targets it as a foe
+        expect(areHostile(peer, { isPlayer: true, isAlly: false })).toBe(false);
+    });
+
+    it('a same-team seat is an ally; an opposing seat is hostile', () => {
+        const teammate = teamMirror();
+        teammate.setSparringTeams('a', 'a');
+        expect(teammate.isAlly).toBe(true);
+        expect(isEnemy(teammate)).toBe(false);
+
+        const opponent = teamMirror();
+        opponent.setSparringTeams('b', 'a');
+        expect(opponent.isAlly).toBe(false);
+        expect(isEnemy(opponent)).toBe(true);
+        // …which is exactly what points the local player's moves at them
+        expect(areHostile(opponent, { isPlayer: true, isAlly: false })).toBe(true);
+    });
+
+    it('half a label is not a match — a spectator stays an ally', () => {
+        // A party peer with no seat (spectator) has no team of their own;
+        // guessing "opponent" there would let the arena shoot the audience
+        const unseated = teamMirror();
+        unseated.setSparringTeams(undefined, 'a');
+        expect(unseated.isAlly).toBe(true);
+
+        // And a seated fighter viewed by an unseated spectator is not a foe
+        const seenBySpectator = teamMirror();
+        seenBySpectator.setSparringTeams('b', undefined);
+        expect(seenBySpectator.isAlly).toBe(true);
+    });
+
+    it('clearing the labels returns the mirror to co-op behaviour', () => {
+        const peer = teamMirror();
+        peer.setSparringTeams('b', 'a');
+        expect(peer.isAlly).toBe(false);
+        peer.setSparringTeams(undefined, undefined);
+        expect(peer.isAlly).toBe(true);
+    });
+
+    it('the flag is DERIVED, so a presence rewrite cannot flip it back', () => {
+        // Presence rewrites the mirror every tick. A stored boolean would
+        // have to be re-set at each of those writes; the one that got missed
+        // would be a mirror that quietly went friendly mid-match.
+        const opponent = teamMirror();
+        opponent.setSparringTeams('b', 'a');
+        applyPeerPresenceToMirror(opponent, { hp: 4, maxHp: 40, st: 'burn', mega: 'Mega' });
+        expect(opponent.isAlly).toBe(false);
     });
 });

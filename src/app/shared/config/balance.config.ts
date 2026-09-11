@@ -94,7 +94,13 @@ export const BALANCE = {
      * a player cannot double-dip by alternating mazes and matches.
      */
     dojoTicketsPerWin: 2,
-    /** Shared daily ticket ceiling across mazes AND sparring. */
+    /**
+     * Shared daily ticket ceiling across mazes AND sparring (doc 25 §5):
+     * one ledger, one cap, so neither activity can be farmed past it and
+     * no player double-dips by alternating them. 12 is six fights at
+     * dojoTicketsPerWin — change them together or the arithmetic above
+     * stops being true.
+     */
     dojoTicketCapPerDay: 12,
     /**
      * Hazard densities on ONE HALF of the dojo arena (the other half is a
@@ -262,6 +268,33 @@ export const BALANCE = {
     /** Practice Swinger boost duration (turns). */
     practiceSwingerTurns: 2,
 
+    // ─── Sparring (doc 25 §4–§6) ───
+    /**
+     * Sparring seats. 8 is the party ceiling (Trystero is a full WebRTC
+     * mesh — see PartySessionService.MAX_PEERS), so a free-for-all can seat
+     * everyone; 1v1 and 2v2 fix their own counts.
+     */
+    dojoMaxSeats: 8,
+    /**
+     * Rounds a match runs before the turn limit decides it on team HP%.
+     * Long enough that a cagey 2v2 is a real match, short enough that two
+     * players who refuse to engage are not stuck forever.
+     */
+    dojoTurnLimitRounds: 60,
+    /** Bounds on an author-chosen turn limit (0 in the ruleset = no limit). */
+    dojoTurnLimitMin: 10,
+    dojoTurnLimitMax: 300,
+    /**
+     * Level sync ceiling. The cap applies to temporary COPIES of the roster
+     * (pmd-damage takes level as a pure input) — a spar never touches the
+     * saved Pokémon, so nothing here can write back to a level.
+     */
+    dojoLevelCapDefault: 50,
+    dojoLevelCapMin: 5,
+    dojoLevelCapMax: 100,
+    /** Series length options are odd so a best-of always has a winner. */
+    dojoBestOfDefault: 1,
+    dojoBestOfMax: 7,
     // ─── Guild Register (doc 28) ───
     /**
      * Hard ceiling on roster entries per player. MIRRORS the contracts'

@@ -23,6 +23,9 @@ import { hitsAllySide } from './move-support';
 import { createEntityStats } from './entity-stats-factory';
 import { setGameplayRng, resetGameplayRng } from '../rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { RemotePeerEntity } from './remote-peer-entity';
+import { isEnemy } from './entity-queries';
+import { BALANCE } from '../../../config/balance.config';
 
 describe('hitsAllySide (move data)', () => {
     it('flags the room-wide `all` family and nothing else', () => {
@@ -210,5 +213,90 @@ describe('the regular attack obeys the side rule', () => {
         await basicAttack({ direction: 'right' });
 
         expect(enemy.stats.hp).toBeLessThan(before);
+    });
+});
+
+/**
+ * Sparring (doc 25 §4): an opposing seat's mirror reports `isAlly: false`,
+ * which makes `isEnemy()` true for it. That is exactly what points the
+ * engine's faction rules at them — and exactly the trap for the enemy
+ * DIFFICULTY layer, which keys off the same flag.
+ *
+ * `applyEnemyDamageTuning` is a knob for the AI's outgoing damage (doc 01).
+ * Running player-vs-player damage through it would silently rescale every
+ * spar by `enemyDamageScalar`, and nobody would see it in a number — the
+ * two spars would just quietly hit for different amounts than the same two
+ * Pokémon do anywhere else in the game.
+ */
+describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () => {
+    /** Same species, level and stats — the ONLY difference is what it is. */
+    function combatantStats() {
+        return createEntityStats('Rattata', 20);
+    }
+
+    function hitThePlayer(attacker: DungeonEntity) {
+        const { grid, playerAdapter } = makeEngine();
+        const target = playerAdapter as unknown as DungeonEntity;
+        target.position = { x: 2, y: 1 };
+        target.stats.hp = target.stats.maxHp;
+        grid.add(target);
+        attacker.position = { x: 1, y: 1 };
+        attacker.direction = 'right';
+        grid.add(attacker);
+        const ctx = {
+            getEntityAt: (pos: { x: number; y: number }) => grid.getAt(pos),
+            canMoveTo: () => true,
+            isWalkable: () => true,
+            getTurnNumber: () => 1,
+            getPhase: () => 'enemy',
+            addMessage: () => {},
+        } as unknown as TurnEngineContext;
+        setGameplayRng(() => 0.5);
+        const results = CombatResolver.resolve(
+            attacker as never,
+            { type: 'attack', direction: 'right', moveName: 'Tackle' } as never,
+            ctx,
+        );
+        resetGameplayRng();
+        return results.reduce((total, r) => total + (r.damage ?? 0), 0);
+    }
+
+    it('an opposing peer hits HARDER than an identical enemy — it is not scaled', () => {
+        const opponent = new RemotePeerEntity('bbb-peer', 'Rattata', 20, { x: 1, y: 1 });
+        opponent.setSparringTeams('b', 'a');
+        opponent.moves = ['Tackle'];
+        opponent.stats = combatantStats();
+        expect(opponent.isAlly).toBe(false); // …so isEnemy() says "enemy"
+
+        const realEnemy = {
+            id: 'enemy-tuned',
+            speciesName: 'Rattata',
+            pokemonId: '0019',
+            position: { x: 1, y: 1 },
+            direction: 'right',
+            isPlayer: false,
+            isAlly: false,
+            moves: ['Tackle'],
+            stats: combatantStats(),
+            statuses: [],
+        } as unknown as DungeonEntity;
+
+        const peerDamage = hitThePlayer(opponent as unknown as DungeonEntity);
+        const enemyDamage = hitThePlayer(realEnemy);
+
+        expect(peerDamage).toBeGreaterThan(0);
+        // The enemy's swing took enemyDamageScalar; the sparring partner's
+        // identical swing did not — so the untuned number is the tuned one
+        // back-divided by the scalar, give or take the tuning layer's round()
+        expect(enemyDamage).toBeLessThan(peerDamage);
+        expect(Math.abs(peerDamage - enemyDamage / BALANCE.enemyDamageScalar)).toBeLessThanOrEqual(
+            1,
+        );
+    });
+
+    it('a CO-OP teammate mirror is unchanged — still an ally, still untuned', () => {
+        const teammate = new RemotePeerEntity('bbb-peer', 'Rattata', 20, { x: 1, y: 1 });
+        expect(teammate.isAlly).toBe(true);
+        expect(isEnemy(teammate)).toBe(false);
     });
 });

@@ -5,8 +5,10 @@ import { join } from 'node:path';
  * T3 acceptance guard (doc 27 / doc 10 bucket 2): fishing is
  * owner-authoritative and rides presence ONLY. This spec pins two facts:
  *
- * 1. protocol.ts gained no intent/event kinds — the floor protocol is
- *    multiplayer-load-bearing and fishing must not touch it.
+ * 1. protocol.ts declares exactly the kinds listed below — the floor
+ *    protocol is multiplayer-load-bearing, so growth has to be a
+ *    deliberate edit here rather than a side effect somewhere else.
+ *    Fishing added none; sparring (T5b) added six, listed and explained.
  * 2. The presence payload carries the optional `fs` pose (0/1/2) with a
  *    0 default, and the public PeerPresence mirrors it as optional so
  *    older peers read as "not fishing".
@@ -26,6 +28,11 @@ const PROTOCOL_KINDS = [
     'peerItemApplied', 'peerAttackApplied', 'enemyDefeated', 'enemyReinforced', 'enemyActed',
     'enemyHpSet', 'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
     'peerLeftFloor', 'hostChanged', 'stateHash',
+    // Sparring (T5b, doc 25 §6): a match is a floor with a verdict, so the
+    // arena's surrender/knockout/rematch beats are intents and events like
+    // any other. Pinned here deliberately — the guard is against ACCIDENTAL
+    // growth, and each of these was added by the sparring ticket on purpose.
+    'faint', 'forfeit', 'matchEnded', 'matchRestarted', 'peerFainted', 'peerForfeited',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {
