@@ -336,12 +336,14 @@ export const pmdRunStateSchema = {
 };
 
 /**
- * Town-facility records (doc 19) — one doc, one sub-object per facility.
+ * Town-feature persistence (doc 19): tickets, chat prefs and the later
+ * feature tickets' opaque records — one doc, id 'main', every field
+ * optional so each sibling ticket lands as an identity migration.
  *
- * Deliberately a single document rather than a collection per facility:
- * these are small, they are read together (the hub opens several stations a
- * visit), and every future facility is then a new OPTIONAL key rather than
- * a new collection and a new migration.
+ * NOT in the pmd-contracts save blob yet: PmdSaveBlobSchema strips unknown
+ * keys (doc 21 §3.6), so syncing this collection waits on milestone M-A.
+ * Until then town records are local-only — offline-correct (doc 21 §6),
+ * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
     version: 0,
@@ -352,15 +354,109 @@ export const pmdTownRecordsSchema = {
             type: 'string',
             maxLength: 32,
         },
-        /** Marowak Dojo (dojo-config): belts, clears, tickets. */
+        /** ticketId → held count (minigame/dojo currencies). */
+        tickets: {
+            type: 'object',
+        },
+        /** ticketId → { day, earned } — per-day earn caps (doc 21 §4). */
+        ticketDay: {
+            type: 'object',
+        },
+        /** Closed-vocabulary chat phrases unlocked (doc 20 §6 moderation rule). */
+        quickChatUnlocked: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        mutedPeers: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        chatOptIn: {
+            type: 'boolean',
+        },
+        /** Opaque records for the sibling feature tickets. */
+        fishing: {
+            type: 'object',
+        },
         dojo: {
+            type: 'object',
+        },
+        yard: {
             type: 'object',
         },
         updatedAt: {
             type: 'string',
         },
     },
-    required: ['id', 'updatedAt'],
+    required: ['id'],
+};
+
+/**
+ * The player's home on the west-road plot (doc 22 §4): singleton doc
+ * (id 'main'), everything optional beyond the id so later tickets (T2b
+ * placement, T2c visiting, residents) can add writes without a migration.
+ * T2a writes only `tier` and `visibility`.
+ */
+export const pmdHomeSchema = {
+    version: 1,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** Owned home tier (home.config HOME_TIERS index); absent = no home yet. */
+        tier: {
+            type: 'number',
+        },
+        /**
+         * Who may visit (doc 22 §4, T2c): 'private' | 'friends' | 'public'.
+         * Stored as a free string, so the T2a→T2c vocabulary change needed
+         * no version bump; `normalizeVisibility` reads both spellings.
+         */
+        visibility: {
+            type: 'string',
+        },
+        /**
+         * Room layout records (T2b): `{ id, w, h, wallpaper?, floor?,
+         * placed[] }`. Kept as free-form objects rather than a nested
+         * schema — RxDB would need a version bump for every new furniture
+         * field, and the editor already validates what it reads.
+         */
+        rooms: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        /** Exterior placements (T2b); interior pieces live inside `rooms`. */
+        placed: {
+            type: 'array',
+            items: {
+                type: 'object',
+            },
+        },
+        /**
+         * v1 (T2b): resident ROSTER IDS (doc 22 §7), not records. The roster
+         * entry stays the truth about the Pokémon; `resident` is derived
+         * from this list, which is why doc 22 §7 needed no pmdRoster bump.
+         */
+        residents: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id'],
 };
 
 export const quizAnswerSchema = {

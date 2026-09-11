@@ -14,6 +14,12 @@ export class ProgressService {
     private readonly _clearedIds = signal<ReadonlySet<string>>(new Set());
 
     readonly highestUnlockedIndex = this._highestUnlockedIndex.asReadonly();
+    /**
+     * Every dungeon this save has cleared. Read by the Wares counter's
+     * swatch shelf (doc 22 §5.3) — "you can only decorate with a place you
+     * remember" — so the set itself, not just the boolean, has to be public.
+     */
+    readonly clearedIds = this._clearedIds.asReadonly();
 
     private readonly loaded = this.load();
 

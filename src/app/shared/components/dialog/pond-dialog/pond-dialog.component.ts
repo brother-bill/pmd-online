@@ -1,0 +1,388 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { BALANCE } from '../../../config/balance.config';
+import {
+    FISHING_PRIZES,
+    FISHING_RODS,
+    type FishingRodId,
+    type FishPoolEntry,
+    type RodGateContext,
+    rodUnlocked,
+} from '../../../config/fishing.config';
+import { FISHING_POOLS } from '../../../config/fishing-pools.generated';
+import { FishingService } from '../../../../core/services/fishing/fishing.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import {
+    emptyFishingRecord,
+    type PmdFishingRecord,
+} from '../../../lib/fishing/fishing-records';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+
+interface LogRow {
+    species: string;
+    dexNo: number;
+    seen: boolean;
+    count: number;
+    best: number;
+    shiny: boolean;
+}
+
+/**
+ * Whiscash Pond station dialog (doc 27): Fish / Log / Rods & Prizes tabs.
+ * The Fish tab hands off to the fishing overlay; the Log is the dex-style
+ * catch record with silhouettes for unseen species; Rods & Prizes shows the
+ * would-be Charter gates for each rod and spends pond tickets.
+ */
+@Component({
+    selector: 'app-pond-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="t('story.fishing.ui.title')" scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ t('story.fishing.ui.title') }}</h2>
+            <p class="tickets" role="status" pmdDialogHeader>
+                🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}
+            </p>
+            <div class="tabs" role="tablist" pmdDialogHeader>
+                @for (tabDef of tabs; track tabDef.key) {
+                    <button
+                        type="button"
+                        role="tab"
+                        class="tab"
+                        [attr.aria-selected]="tab() === tabDef.key"
+                        [class.active]="tab() === tabDef.key"
+                        (click)="tab.set(tabDef.key)"
+                    >
+                        {{ t(tabDef.labelKey) }}
+                    </button>
+                }
+            </div>
+
+            <div class="tab-panel">
+                @if (tab() === 'fish') {
+                    <p class="blurb">{{ t('story.fishing.ui.blurb') }}</p>
+                    <p class="rod-line">
+                        {{ t('story.fishing.ui.currentRod') }}:
+                        <span class="gold">{{ rodName() }}</span>
+                    </p>
+                    @if (contestSpecies(); as contest) {
+                        <p class="contest-line">
+                            {{ t('story.fishing.ui.contestToday', { species: contest }) }}
+                        </p>
+                    }
+                    <label class="setting">
+                        <input
+                            type="checkbox"
+                            [checked]="fishing.patientFishing()"
+                            (change)="onPatientChange($event)"
+                        />
+                        {{ t('story.fishing.ui.patient') }}
+                    </label>
+                    <p class="setting-hint">{{ t('story.fishing.ui.patientHint') }}</p>
+                    <label class="setting">
+                        <input
+                            type="checkbox"
+                            [checked]="fishing.simpleReel()"
+                            (change)="onSimpleReelChange($event)"
+                        />
+                        {{ t('story.fishing.ui.simpleReel') }}
+                    </label>
+                    <p class="setting-hint">{{ t('story.fishing.ui.simpleReelHint') }}</p>
+                } @else if (tab() === 'log') {
+                    <p class="log-summary">
+                        {{ t('story.fishing.ui.totalCatches', { n: record().totalCatches }) }}
+                        ·
+                        {{
+                            t('story.fishing.ui.linesFound', {
+                                n: record().linesFound,
+                                total: linesTotal,
+                            })
+                        }}
+                    </p>
+                    <ul class="rows">
+                        @for (row of logRows(); track row.species) {
+                            <li class="row" [class.unseen]="!row.seen">
+                                @if (row.seen) {
+                                    <span class="name">
+                                        {{ row.species }}
+                                        @if (row.shiny) {
+                                            <span class="shiny" [attr.aria-label]="t('story.fishing.ui.shinyCaught')">✨</span>
+                                        }
+                                    </span>
+                                    <span class="stat">×{{ row.count }}</span>
+                                    <span class="stat">{{ row.best }} cm</span>
+                                } @else {
+                                    <span class="name silhouette">???</span>
+                                    <span class="stat">#{{ row.dexNo }}</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                } @else {
+                    <ul class="rows">
+                        @for (rod of rods; track rod.id) {
+                            <li class="row rod-row" [class.locked]="!isRodUnlocked(rod.id)">
+                                <span class="name">{{ t(rod.nameKey) }}</span>
+                                <span class="stat">
+                                    {{ isRodUnlocked(rod.id) ? t('story.fishing.ui.unlocked') : t(rod.gateKey) }}
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                    <h3 class="section">{{ t('story.fishing.ui.prizes') }}</h3>
+                    <ul class="rows">
+                        @for (prize of prizes; track prize.id) {
+                            <li class="row">
+                                <span class="name">{{ t(prize.nameKey) }}</span>
+                                @if (owned(prize.id)) {
+                                    <span class="stat">{{ t('story.fishing.ui.owned') }}</span>
+                                } @else {
+                                    <button
+                                        type="button"
+                                        class="pmd-button action"
+                                        [disabled]="record().tickets < prize.costTickets"
+                                        (click)="buy(prize.id)"
+                                    >
+                                        🎟 {{ prize.costTickets }}
+                                    </button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <div class="footer" pmdDialogFooter>
+                @if (notice()) {
+                    <p class="notice" role="status">{{ notice() }}</p>
+                }
+                @if (tab() === 'fish') {
+                    <button type="button" class="pmd-button pmd-button--primary action" (click)="cast()">
+                        {{ t('story.fishing.ui.cast') }}
+                    </button>
+                }
+                <button type="button" class="pmd-button action" (click)="dialogRef.close()">
+                    {{ t('story.fishing.ui.leave') }}
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 440px;
+                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+            .title {
+                margin: 0 0 2px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+            .tickets {
+                margin: 0 0 6px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold-bright);
+            }
+            .tabs {
+                display: flex;
+                gap: 4px;
+                margin-bottom: 8px;
+            }
+            .tab {
+                flex: 1;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px 4px 0 0;
+                color: inherit;
+                font: inherit;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 4px;
+                cursor: pointer;
+            }
+            .tab.active {
+                background: rgba(255, 255, 255, 0.25);
+            }
+            .tab-panel {
+                height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: 0;
+                overflow-y: auto;
+            }
+            .blurb,
+            .rod-line,
+            .contest-line,
+            .log-summary {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                margin: 0 0 8px;
+            }
+            .gold {
+                color: var(--pmd-gold-bright);
+            }
+            .setting {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                margin: 10px 0 2px;
+                cursor: pointer;
+            }
+            .setting input {
+                width: 14px;
+                height: 14px;
+            }
+            .setting-hint {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                opacity: 0.75;
+                margin: 0 0 4px 22px;
+            }
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+            .row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 4px 2px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .row .name {
+                flex: 1;
+            }
+            .silhouette {
+                opacity: 0.55;
+            }
+            .unseen {
+                opacity: 0.7;
+            }
+            .rod-row.locked {
+                opacity: 0.6;
+            }
+            .stat {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.9;
+            }
+            .section {
+                margin: 10px 0 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold);
+            }
+            .footer {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                justify-content: flex-end;
+                margin-top: 8px;
+            }
+            .notice {
+                flex: 1;
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold-bright);
+            }
+            .action {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 3px 12px;
+            }
+        `,
+    ],
+})
+export class PondDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly fishing = inject(FishingService);
+    private readonly townRecords = inject(TownRecordsService);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly tabs = [
+        { key: 'fish' as const, labelKey: 'story.fishing.ui.tab.fish' },
+        { key: 'log' as const, labelKey: 'story.fishing.ui.tab.log' },
+        { key: 'rods' as const, labelKey: 'story.fishing.ui.tab.rods' },
+    ];
+    protected readonly tab = signal<'fish' | 'log' | 'rods'>('fish');
+    protected readonly record = signal<PmdFishingRecord>(emptyFishingRecord());
+    protected readonly notice = signal<string>('');
+    protected readonly contestSpecies = signal<string | null>(null);
+    protected readonly rods = FISHING_RODS;
+    protected readonly prizes = FISHING_PRIZES;
+    protected readonly linesTotal = BALANCE.fishLinesTotal;
+
+    private readonly gate = signal<RodGateContext | null>(null);
+
+    /** Every fishable species, dex order, silhouetted until first caught. */
+    protected readonly logRows = computed<LogRow[]>(() => {
+        const rec = this.record();
+        const all: FishPoolEntry[] = [
+            ...FISHING_POOLS.common,
+            ...FISHING_POOLS.uncommon,
+            ...FISHING_POOLS.rare,
+            ...FISHING_POOLS.veryRare,
+            ...FISHING_POOLS.legendary,
+        ].sort((a, b) => a.dexNo - b.dexNo);
+        return all.map(entry => {
+            const line = rec.bySpecies[entry.species];
+            return {
+                species: entry.species,
+                dexNo: entry.dexNo,
+                seen: line !== undefined,
+                count: line?.count ?? 0,
+                best: line?.best ?? 0,
+                shiny: line?.shiny ?? false,
+            };
+        });
+    });
+
+    constructor() {
+        void this.refresh();
+        void this.fishing.loadSettings();
+        this.contestSpecies.set(this.fishing.contestSpeciesToday());
+    }
+
+    protected rodName(): string {
+        const rec = this.record();
+        const def = FISHING_RODS.find(r => r.id === rec.rod);
+        return def ? this.t(def.nameKey) : rec.rod;
+    }
+
+    protected isRodUnlocked(rod: FishingRodId): boolean {
+        const ctx = this.gate();
+        return ctx !== null && rodUnlocked(rod, ctx);
+    }
+
+    protected owned(prizeId: string): boolean {
+        return (this.record().prizesOwned ?? []).includes(prizeId);
+    }
+
+    protected cast(): void {
+        this.dialogRef.close();
+        void this.fishing.start();
+    }
+
+    protected async buy(prizeId: string): Promise<void> {
+        const bought = await this.fishing.buyPrize(prizeId);
+        this.notice.set(
+            this.t(bought ? 'story.fishing.ui.bought' : 'story.fishing.ui.cannotAfford'),
+        );
+        await this.refresh();
+    }
+
+    protected onPatientChange(event: Event): void {
+        void this.fishing.setPatientFishing((event.target as HTMLInputElement).checked);
+    }
+
+    protected onSimpleReelChange(event: Event): void {
+        void this.fishing.setSimpleReel((event.target as HTMLInputElement).checked);
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    private async refresh(): Promise<void> {
+        this.record.set(await this.townRecords.getFishing());
+        this.gate.set(await this.fishing.gateContext());
+    }
+}

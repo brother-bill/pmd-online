@@ -121,6 +121,9 @@ import {
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { ChatService } from '../../services/chat/chat.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -208,6 +211,7 @@ export class DungeonScene extends BaseScene {
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
+    private readonly chat = inject(ChatService);
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -250,6 +254,8 @@ export class DungeonScene extends BaseScene {
         }
     >();
     private ghostsLoading = new Set<string>();
+    /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
+    private chatBubbles?: ChatBubbleManager;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
     /** Status glyphs floated over teammate ghosts (presence-fed). */
@@ -532,6 +538,42 @@ export class DungeonScene extends BaseScene {
 
         // Party presence sync + ghost reconciliation (throttled)
         this.events.on('update', () => this.syncPartyPresence());
+
+        // Chat bubbles (doc 23 §2): over our own sprite and same-floor
+        // ghosts. postupdate glue keeps them on the 160ms glide tweens;
+        // cleanupTurnSystem destroys them (floor advance AND shutdown).
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.chatBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                textSizeWorldPx: 8,
+                resolution: Math.ceil(5 * Math.max(1, window.devicePixelRatio || 1)),
+                depth: 61,
+                reducedMotion,
+            }),
+        );
+        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+            if (key === 'self') {
+                const s = this.player?.sprite;
+                return s ? { x: s.x, y: s.y - s.displayHeight * 0.55 } : null;
+            }
+            const ghost = this.ghostSprites.get(key);
+            return ghost
+                ? {
+                      x: ghost.sprite.x,
+                      y: ghost.sprite.y - ghost.sprite.displayHeight * 0.55,
+                  }
+                : null;
+        };
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
+            // Speaker not on this floor (hub, other floor) — log line only
+            if (!bubbleAnchor(speakerId)) return;
+            this.chatBubbles.show(speakerId, text);
+            this.chatBubbles.updatePositions(bubbleAnchor);
+        });
+        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
@@ -1258,11 +1300,13 @@ export class DungeonScene extends BaseScene {
 
         // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
         // the player must not walk or attack underneath it.
-        // Ground menu OR any open DOM dialog owns input (doc 10 input worlds)
+        // Ground menu OR any open DOM dialog OR a focused chat input owns
+        // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () =>
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
-            this.dialogService.hasOpenDialogs();
+            this.dialogService.hasOpenDialogs() ||
+            this.chat.inputCaptured();
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -2307,6 +2351,9 @@ export class DungeonScene extends BaseScene {
     private cleanupTurnSystem(): void {
         this.clearStairsVote();
         this.floorSync.stopFloor();
+        // Bubble anchors (ghosts + player) die with the floor — the bubbles
+        // must die with them, and never leak across scene visits (doc 23 §2)
+        this.chatBubbles?.destroyAll();
         this.destroyGhosts();
         // The engine's enemy list is authoritative: it gains reinforcements
         // and gets reassigned on kills, so this.enemies is a stale spawn-time

@@ -9,7 +9,9 @@ import { MainMenuOverlayComponent } from '../../../../shared/components/overlays
 import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
+import { FishingOverlayComponent } from '../../../../shared/components/overlays/fishing/fishing-overlay.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
+import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { TouchDeviceService } from '../../../services/touch-device/touch-device.service';
 
 /**
@@ -34,7 +36,9 @@ const MIN_HUD_SCALE = 0.42;
         PersonalityQuizOverlayComponent,
         DungeonHudOverlayComponent,
         HubMenuComponent,
+        FishingOverlayComponent,
         DebugMenuComponent,
+        HomeEditorComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

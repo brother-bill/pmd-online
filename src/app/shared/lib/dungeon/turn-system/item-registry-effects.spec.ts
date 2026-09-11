@@ -247,12 +247,15 @@ describe('item registry — data invariants', () => {
 
     it("effect-kind 'none' is an explicit allowlist, never a default", () => {
         // Evolution items act at the Luminous Spring via the evolutionItem
-        // flag; the ribbon is a keepsake. Everything else must do something.
+        // flag; the ribbon is a keepsake; furniture and swatches (doc 22 §5)
+        // act through the home placement editor, not through eating.
+        // Everything else must do something.
         const allowed = new Set(['luminous_ribbon']);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind === 'none') {
                 const ok =
                     allowed.has(item.id) ||
+                    item.category === 'furniture' ||
                     (item as { evolutionItem?: boolean }).evolutionItem === true;
                 expect(ok, `${item.id} declares kind 'none' — flag it (evolutionItem) or allowlist it only if REALLY inert by design`).toBe(true);
             }

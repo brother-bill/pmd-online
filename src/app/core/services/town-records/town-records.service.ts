@@ -1,9 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { DatabaseService } from '../database/database.service';
+import type { PmdTownRecords } from '../database/database.service';
+import {
+    emptyFishingRecord,
+    type PmdFishingRecord,
+} from '../../../shared/lib/fishing/fishing-records';
 import type { PmdDojoRecord } from '../database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
+
+const RECORDS_ID = 'main';
 
 /** A fresh (never-visited) dojo record. */
 export function emptyDojoRecord(): PmdDojoRecord {
@@ -37,6 +44,19 @@ export interface DojoWinCredit {
  * still earns belts and tickets on schedule. Nothing a peer asserts reaches
  * this service (MP-1) — the dojo writes only what the LOCAL simulation
  * resolved.
+import { DatabaseService, type PmdTownRecords } from '../database/database.service';
+import {
+    emptyFishingRecord,
+    type PmdFishingRecord,
+} from '../../../shared/lib/fishing/fishing-records';
+
+const RECORDS_ID = 'main';
+
+/**
+ * Thin persistence wrapper around the pmdTownRecords collection (doc 19 §8).
+ * All the fishing-record RULES are pure functions in fishing-records.ts;
+ * this service only reads and upserts the single doc. Local-only — the
+ * record is not part of the pmd-contracts sync blob (see database.schema).
  */
 @Injectable({ providedIn: 'root' })
 export class TownRecordsService {
@@ -114,5 +134,27 @@ export class TownRecordsService {
             firstClear,
             ...(firstClear && bout.firstClearItem ? { firstClearItem: bout.firstClearItem } : {}),
         };
+    }
+
+    async getFishing(): Promise<PmdFishingRecord> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdTownRecords.findOne(RECORDS_ID).exec();
+        return (doc ? (doc.toJSON() as PmdTownRecords).fishing : undefined) ?? emptyFishingRecord();
+    }
+
+    async saveFishing(fishing: PmdFishingRecord): Promise<void> {
+        // The doc is shared with the dojo, the yard and chat prefs, so the
+        // current record has to be carried across — an upsert of {id,
+        // fishing} alone would delete every sibling facility's state.
+        await this.db.updateTownRecords({ fishing });
+    }
+
+    /** Read-modify-write with a pure updater from fishing-records.ts. */
+    async updateFishing(
+        update: (rec: PmdFishingRecord) => PmdFishingRecord,
+    ): Promise<PmdFishingRecord> {
+        const next = update(await this.getFishing());
+        await this.saveFishing(next);
+        return next;
     }
 }

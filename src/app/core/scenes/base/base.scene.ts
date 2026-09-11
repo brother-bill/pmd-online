@@ -108,24 +108,27 @@ export class BaseScene extends Scene {
     /**
      * The one scene-handoff idiom: ensure the target scene exists, then
      * transition with the app's standard config (instant, keep this scene
-     * registered so it can be returned to).
+     * registered so it can be returned to). `data` reaches the target's
+     * onInit/onCreate (Phaser transition data) — e.g. `{ from: 'plot' }`
+     * so the hub can pick the matching spawn point.
      */
     protected async transitionTo<T extends Phaser.Scene>(
         key: Scenes,
         SceneClass: new (...args: any[]) => T,
-        ...args: any[]
+        data?: object,
     ): Promise<void> {
-        this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass, ...args));
+        this.transitionToKey(await this.addInjectableSceneIfNotExists(key, SceneClass), data);
     }
 
     /** Transition to an already-registered scene key. */
-    protected transitionToKey(target: string): void {
+    protected transitionToKey(target: string, data?: object): void {
         this.scene.transition({
             target,
             duration: 0,
             moveAbove: true,
             // "false" triggers this scene's shutdown event (not destroy)
             remove: false,
+            data,
         });
     }
 
