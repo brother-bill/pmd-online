@@ -17,7 +17,7 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Audio settings">
+        <app-pmd-dialog-frame label="Audio settings">
             <h2 class="title">Audio</h2>
 
             <div class="row">

@@ -37,7 +37,7 @@ export type SparResultChoice = 'rematch' | 'done';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="outcome()">
+        <app-pmd-dialog-frame [label]="outcome()">
             <div class="content">
                 <!-- Announced, not just displayed -->
                 <p class="outcome" role="status" aria-live="polite">{{ outcome() }}</p>

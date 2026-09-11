@@ -30,7 +30,7 @@ interface EvolutionRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Luminous Spring">
+        <app-pmd-dialog-frame label="Luminous Spring">
             <h2 class="title" pmdDialogHeader>✨ Luminous Spring</h2>
             <p class="hint">
                 The spring stirs for Pokémon ready to evolve.

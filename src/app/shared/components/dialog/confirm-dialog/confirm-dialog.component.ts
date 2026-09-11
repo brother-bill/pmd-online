@@ -16,7 +16,7 @@ export interface ConfirmData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="alertdialog" [attr.aria-label]="data.title">
+        <app-pmd-dialog-frame [label]="data.title">
             <h2 class="title">{{ data.title }}</h2>
             <p class="body">{{ data.body }}</p>
             <div class="actions" pmdDialogFooter>

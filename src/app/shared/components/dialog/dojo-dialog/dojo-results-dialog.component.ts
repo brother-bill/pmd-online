@@ -38,8 +38,7 @@ export interface DojoResultsData {
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
-            role="dialog"
-            [attr.aria-label]="t('story.dojo.results.title')"
+            [label]="t('story.dojo.results.title')"
             [title]="heading()"
             [subtitle]="t('story.dojo.results.subtitle')">
             <p class="announce" role="status" aria-live="polite">{{ announcement() }}</p>

@@ -49,6 +49,11 @@ const PAD_ACTIONS = {
  *   between the top dialog's controls with wrap-around, A clicks, B
  *   closes (unless disableClose). Elements that use arrows natively
  *   (sliders, selects, text inputs) keep them.
+ *
+ * Accessible name and role belong to the CDK container, which is the
+ * `role="dialog"` AT announces — pass `ariaLabel` (and `role: 'alertdialog'`
+ * where the dialog demands an answer) on the config, or let the dialog's
+ * `PmdDialogFrameComponent` forward its `label`. See `dialog-name.ts`.
  */
 @Injectable({
     providedIn: 'root',
@@ -185,6 +190,9 @@ export class DialogService {
         >,
     ): Promise<boolean> {
         const ref = this.open<ConfirmDialogComponent, ConfirmData>(ConfirmDialogComponent, {
+            // A question the player must answer: alertdialog, on the
+            // container that owns the role (the frame is a panel)
+            role: 'alertdialog',
             disableClose: true,
             ...config,
             data,

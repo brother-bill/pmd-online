@@ -24,7 +24,7 @@ import { describeItem } from '../../../config/item-registry';
         <!-- The vault region owns the dialog's scroll (scroll="child"); the
              bag stays a pinned compact strip with its own bounded scroll —
              disjoint regions, never one scrollbar nested in another. -->
-        <app-pmd-dialog-frame role="dialog" aria-label="Kangaskhan Storage" scroll="child">
+        <app-pmd-dialog-frame label="Kangaskhan Storage" scroll="child">
             <h2 class="title" pmdDialogHeader>Kangaskhan Storage</h2>
 
             <h3 class="section">Your bag</h3>

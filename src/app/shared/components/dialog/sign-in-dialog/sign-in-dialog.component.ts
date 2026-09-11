@@ -23,7 +23,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Account and cloud saves">
+        <app-pmd-dialog-frame label="Account and cloud saves">
             <div class="panel">
             <h2 class="title">Account</h2>
 
