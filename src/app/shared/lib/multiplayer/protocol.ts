@@ -45,11 +45,34 @@
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
 
+import type { Mission } from '@singularity/pmd-contracts';
 import type { DojoRuleset } from './dojo-ruleset';
 
 export interface GridPos {
     x: number;
     y: number;
+}
+
+/**
+ * Shared-seed run start (doc 10 §2): the starter broadcasts it, every
+ * follower generates the identical dungeon from it. Lives here with the
+ * other wire payloads rather than inside `PartySessionService` because the
+ * parse gate (`parse.ts`) has to name the shape it is validating, and a
+ * second declaration of one wire shape is how two copies drift apart.
+ */
+export interface RunStartPayload {
+    dungeonId: string;
+    runSeed: number;
+    /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
+    floor?: number;
+    /** The run starter's accepted missions here — the party's shared missions. */
+    missions?: Mission[];
+    /**
+     * Raid runs only: the ISO week the STARTER resolved. A follower whose own
+     * resolution disagrees (offline fallback, skewed clock) must sit out —
+     * same seed + different boss is a split-brain fight.
+     */
+    raidWeekKey?: string;
 }
 
 /**

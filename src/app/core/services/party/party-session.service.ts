@@ -9,7 +9,17 @@ import type {
     DojoStartPayload,
     FloorEvent,
     IntentEnvelope,
+    RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
+import {
+    parseFloorEvent,
+    parseFloorSnapshot,
+    parseIntentEnvelope,
+    parseRunStart,
+    parseTableEvent,
+    parseTableIntentEnvelope,
+    parseTableSnapshot,
+} from '../../../shared/lib/multiplayer/parse';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type {
     TableEvent,
@@ -151,22 +161,6 @@ interface PresencePayload {
     fs: number;
 }
 
-// Plain JSON on the wire; cast at the transport boundary like intents/events
-interface RunStartPayload {
-    dungeonId: string;
-    runSeed: number;
-    /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
-    floor?: number;
-    /** The run starter's accepted missions here — the party's shared missions. */
-    missions?: Mission[];
-    /**
-     * Raid runs only: the ISO week the STARTER resolved. A follower whose own
-     * resolution disagrees (offline fallback, skewed clock) must sit out —
-     * same seed + different boss is a split-brain fight.
-     */
-    raidWeekKey?: string;
-}
-
 /**
  * Sparring lobby chatter (doc 25 §6/doc 26 §3). Two messages: a seat's
  * ready/unready toggle, and the opener's `dojoStart`. Both are plain JSON
@@ -269,14 +263,22 @@ export class PartySessionService {
 
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
-    /** Floor host handler: validate incoming intents (doc 10 §2). */
-    onFloorIntent?: (envelope: IntentEnvelope) => void;
-    /** Everyone applies ordered floor events through the pure reducer. */
-    onFloorEvent?: (event: FloorEvent) => void;
+    /**
+     * Floor host handler: validate incoming intents (doc 10 §2).
+     *
+     * `fromPeerId` is Trystero's transport identity and is the ONLY honest
+     * answer to "who sent this" — `envelope.from` is the sender's own claim
+     * and stays on the wire purely so older peers keep parsing (F2).
+     */
+    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string) => void;
+    /** Everyone applies ordered floor events through the pure reducer.
+     *  `fromPeerId` lets the consumer check the sender is the host (F3). */
+    onFloorEvent?: (event: FloorEvent, fromPeerId: string) => void;
     /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
     onSnapshotRequest?: (fromPeerId: string) => void;
-    /** Requester applies the host's authoritative snapshot. */
-    onSnapshot?: (state: FloorSimState) => void;
+    /** Requester applies the host's authoritative snapshot — after checking
+     *  `fromPeerId` really is the host (a snapshot replaces everything). */
+    onSnapshot?: (state: FloorSimState, fromPeerId: string) => void;
     /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
@@ -311,8 +313,9 @@ export class PartySessionService {
     onTableBye?: (payload: TableByePayload, fromPeerId: string) => void;
     /** Host answers a snapshot request (seq gap / late join). */
     onTableSnapshotRequest?: (tableId: string, fromPeerId: string) => void;
-    /** Requester applies the host's authoritative table snapshot. */
-    onTableSnapshot?: (snapshot: TableSnapshot) => void;
+    /** Requester applies the host's authoritative table snapshot — `fromPeerId`
+     *  so it can refuse one that did not come from the host (F3). */
+    onTableSnapshot?: (snapshot: TableSnapshot, fromPeerId: string) => void;
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
@@ -358,17 +361,26 @@ export class PartySessionService {
         };
 
         runStart.onMessage = payload => {
-            this.onRunStart?.(payload as unknown as RunStartPayload);
+            const parsed = parseRunStart(payload);
+            if (parsed) this.onRunStart?.(parsed);
         };
 
         // Floor-host arbitration channels (doc 10 §2): intents up, events down.
-        // Envelopes are plain JSON; cast at this one transport boundary.
+        // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
+        // typed value through `parse.ts` or it becomes nothing (MP-1), and
+        // every one of them is delivered with the TRANSPORT's sender id.
         const intents = this.room.makeAction('intent');
         const events = this.room.makeAction('event');
         this.sendIntentAction = payload => void intents.send(payload as never);
         this.sendEventAction = payload => void events.send(payload as never);
-        intents.onMessage = payload => this.onFloorIntent?.(payload as unknown as IntentEnvelope);
-        events.onMessage = payload => this.onFloorEvent?.(payload as unknown as FloorEvent);
+        intents.onMessage = (payload, context) => {
+            const envelope = parseIntentEnvelope(payload);
+            if (envelope) this.onFloorIntent?.(envelope, context.peerId);
+        };
+        events.onMessage = (payload, context) => {
+            const event = parseFloorEvent(payload);
+            if (event) this.onFloorEvent?.(event, context.peerId);
+        };
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
         const stairsVote = this.room.makeAction<StairsVotePayload>('stairsVote');
@@ -413,16 +425,22 @@ export class PartySessionService {
         this.sendTableSnapReqAction = payload => void tableSnapReq.send(payload);
         this.sendTableSnapAction = (payload, to) =>
             void tableSnap.send(payload as never, { target: to } as never);
-        tableIntents.onMessage = (payload, context) =>
-            this.onTableIntent?.(payload as unknown as TableIntentEnvelope, context.peerId);
-        tableEvents.onMessage = (payload, context) =>
-            this.onTableEvent?.(payload as unknown as TableEvent, context.peerId);
+        tableIntents.onMessage = (payload, context) => {
+            const envelope = parseTableIntentEnvelope(payload);
+            if (envelope) this.onTableIntent?.(envelope, context.peerId);
+        };
+        tableEvents.onMessage = (payload, context) => {
+            const event = parseTableEvent(payload);
+            if (event) this.onTableEvent?.(event, context.peerId);
+        };
         tableHello.onMessage = (payload, context) => this.onTableHello?.(payload, context.peerId);
         tableBye.onMessage = (payload, context) => this.onTableBye?.(payload, context.peerId);
         tableSnapReq.onMessage = (payload, context) =>
             this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
-        tableSnap.onMessage = payload =>
-            this.onTableSnapshot?.(payload as unknown as TableSnapshot);
+        tableSnap.onMessage = (payload, context) => {
+            const snapshot = parseTableSnapshot(payload);
+            if (snapshot) this.onTableSnapshot?.(snapshot, context.peerId);
+        };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -446,7 +464,10 @@ export class PartySessionService {
             void snapshots.send(payload as never, { target: to } as never);
         snapshotRequests.onMessage = (_payload, context) =>
             this.onSnapshotRequest?.(context.peerId);
-        snapshots.onMessage = payload => this.onSnapshot?.(payload as unknown as FloorSimState);
+        snapshots.onMessage = (payload, context) => {
+            const snapshot = parseFloorSnapshot(payload);
+            if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
+        };
 
         this.room.onPeerJoin = () => {
             // A newcomer needs our state immediately, not on the next beat

@@ -1,3 +1,5 @@
+import { BALANCE } from '../../config/balance.config';
+import { chebyshev } from '../dungeon/grid-util';
 import type { FloorEvent, FloorEventBody, FloorIntent, PeerVfxHit, ReplicatedHit } from './protocol';
 import type { FloorSimState } from './floor-state';
 import {
@@ -271,10 +273,38 @@ export class FloorHost {
                     this.emit({ kind: 'enemyDefeated', enemyId: intent.enemyId, byPeerId: from }),
                 ]);
 
-            case 'dropItem':
-                // Ordered pass-through: the dropper already put it on their
-                // own floor. Costs no action — the trap/step that caused it
-                // already spent one.
+            case 'dropItem': {
+                // The dropper already put it on their own floor, so this is
+                // still an ordered pass-through, and it still costs no action
+                // — the trap/step that caused it already spent one.
+                //
+                // MP-1 (doc 19 §1), though: a dropped item is a REAL item.
+                // Every other client materialises it, picking it up puts it in
+                // a run inventory, and run end writes that inventory to the
+                // save (`returnLootToBag`) and then to the server. So the host
+                // validates what it CAN:
+                //
+                // - the dropper holds a place in this floor's roster. A peer
+                //   who is not in the fight cannot litter in it, and without a
+                //   roster entry there is no authoritative position to check
+                //   the drop against — refusing is the safe direction.
+                // - the tile is within reach of where the host believes they
+                //   stand. Every real drop is a consequence of something that
+                //   happened at the dropper's own tile: a full-bag swap lands
+                //   on it, a Trip-trap scatter one step off it, and a thrown
+                //   item that nobody caught backtracks along its flight, so
+                //   `BALANCE.throwRange` is the furthest honest drop there is.
+                //   This is what stops a peer planting loot under your feet,
+                //   or on the stairs, from across the floor.
+                //
+                // What the host CANNOT check is whether the sender ever held
+                // the item: bags are client-authoritative by design (doc 10
+                // §5 — the same reason a revive is just ordered), and there is
+                // no server to ask. The item KEY is at least known to exist
+                // (`parse.ts`'s `itemKey`), so a peer can no longer invent one.
+                const dropper = state.peers[from];
+                if (!dropper) return [];
+                if (chebyshev(dropper.pos, intent.at) > BALANCE.throwRange) return [];
                 return [
                     this.emit({
                         kind: 'itemDropped',
@@ -283,6 +313,7 @@ export class FloorHost {
                         itemKey: intent.itemKey,
                     }),
                 ];
+            }
 
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed

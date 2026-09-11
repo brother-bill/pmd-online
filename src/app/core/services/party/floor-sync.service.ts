@@ -311,14 +311,31 @@ export class FloorSyncService {
             this.host = new FloorHost(floor);
         }
 
-        this.session.onFloorIntent = envelope => this.handleIntent(envelope.from, envelope.intent);
-        this.session.onFloorEvent = event => this.applyIncoming(event);
+        // The TRANSPORT's sender id, never `envelope.from` — that field is the
+        // sender's own claim, and trusting it let any peer forfeit another
+        // peer's seat or walk their sprite (F2; the table channel has carried
+        // this exact rule since doc 26 §2).
+        this.session.onFloorIntent = (envelope, fromPeerId) =>
+            this.handleIntent(fromPeerId, envelope.intent);
+        this.session.onFloorEvent = (event, fromPeerId) => {
+            if (!this.isHostSender(fromPeerId)) {
+                mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
+                return;
+            }
+            this.applyIncoming(event);
+        };
         this.session.onSnapshotRequest = peerId => {
             if (this.host && this.state) {
                 this.session.sendSnapshot(this.state, peerId);
             }
         };
-        this.session.onSnapshot = snapshot => {
+        this.session.onSnapshot = (snapshot, fromPeerId) => {
+            // A snapshot replaces the ENTIRE floor, so it is the one payload
+            // that must come from the host and nobody else (F3).
+            if (!this.isHostSender(fromPeerId)) {
+                mplog('resync', `ignored snapshot from non-host ${sid(fromPeerId)}`);
+                return;
+            }
             if (snapshot.floor === this.state?.floor) {
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
@@ -618,6 +635,26 @@ export class FloorSyncService {
             .map(p => p.peerId)
             .concat(this.session.selfId);
         return electHost(onFloor);
+    }
+
+    /**
+     * May this sender speak for the floor? (doc 10 §2 — the table's rule,
+     * `table-session.ts:231`: "a stale ex-host cannot keep writing into a
+     * migrated table".)
+     *
+     * Two answers count, and neither is the sender's own claim:
+     * - the host recorded in our reduced state, and
+     * - the host our OWN presence-driven election would pick — because a
+     *   migrated host's first event is its `hostChanged`, which by definition
+     *   arrives from a peer we do not call host yet. Without this second
+     *   clause a host handover would deadlock every remaining peer, since a
+     *   plain (non-electable) peer only ever learns the new host FROM that
+     *   event.
+     */
+    private isHostSender(fromPeerId: string): boolean {
+        if (!this.state) return false;
+        if (fromPeerId === this.state.hostId) return true;
+        return fromPeerId === this.electFloorHost(this.state.floor);
     }
 
     private handleIntent(from: string, intent: FloorIntent): void {

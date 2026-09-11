@@ -1,0 +1,1016 @@
+import { MissionSchema } from '@singularity/pmd-contracts';
+import type { Mission } from '@singularity/pmd-contracts';
+import { getItemDef } from '../../config/item-registry';
+import type { MinigameOutcome } from '../minigames/minigame-def';
+import type { DojoMatchState } from './dojo-match';
+import type { DojoRuleset } from './dojo-ruleset';
+import { normalizeRuleset } from './dojo-ruleset';
+import type { EnemyLiveState, FloorPeerState, FloorSimState } from './floor-state';
+import type {
+    FloorEvent,
+    FloorEventBody,
+    FloorIntent,
+    GridPos,
+    IntentEnvelope,
+    PeerVfxHit,
+    ReplicatedHit,
+    RunStartPayload,
+} from './protocol';
+import type {
+    TableEvent,
+    TableEventBody,
+    TableIntent,
+    TableIntentEnvelope,
+    TableSeat,
+    TableSnapshot,
+    TableState,
+} from './seq-table';
+
+/**
+ * The parse gate for every UNTRUSTED multiplayer payload (doc 19 §1, MP-1).
+ *
+ * `chat-protocol.ts`'s `parseChatPayload` and `home-snapshot.ts`'s
+ * `sanitizeHomeSnapshot` established the house rule: a peer's bytes become a
+ * typed value here or they become `null`. Six channels cross the wire and
+ * only those two obeyed it; the floor (`intent`/`event`/`snap`), the tables
+ * (`tblIntent`/`tblEvent`/`tblSnap`) and `runStart` used a cast, which is how
+ * a peer could name any `itemKey` in a `dropItem` and watch it travel
+ * floor → bag → `returnLootToBag` → RxDB → the server.
+ *
+ * Two rules, applied everywhere in this file:
+ *
+ * 1. **Present-but-wrong is a refusal, absent is absent.** An optional field
+ *    that arrives malformed rejects the whole payload rather than being
+ *    quietly dropped — a well-behaved client never sends it, so anything
+ *    else is a modified client and gets no partial delivery (the same
+ *    decision `parseChatPayload` made about oversize Team Talk).
+ * 2. **Never throws.** These run on a WebRTC message handler, where an
+ *    exception has nowhere useful to go (`home-snapshot.ts:180`).
+ *
+ * What this file deliberately does NOT do:
+ *
+ * - It does not decide whether a sender is ALLOWED to say a thing. Identity
+ *   is the transport's (`context.peerId`, see `PartySessionService`) and
+ *   authority is the host's (`FloorHost.validate`, `TableHost.validate`).
+ *   Shape and identity are separate gates and neither substitutes for the
+ *   other.
+ * - It does not validate a minigame's `move` or `game` state. Contract rule
+ *   5 (`minigame-def.ts`) makes `def.legal()` the sole judge of a move, and
+ *   the def owns its state's shape; second-guessing either here would put
+ *   two validators on one question.
+ */
+
+// ─── primitives ───
+
+/** Peer ids, item keys, species names, i18n keys: labels, not payloads. */
+const MAX_ID_CHARS = 64;
+/**
+ * Tile-coordinate ceiling. The largest floor this build generates is 136×78
+ * (`DungeonConfig.TILE.PATCHED`) and the dojo mat is far smaller, so this is
+ * generous; the point of the bound is to refuse NaN, Infinity, 1e99 and
+ * fractional tiles before they reach `setItemAt` or the state hash.
+ */
+const MAX_TILE = 256;
+/** Status-condition name lists (`StatusType[]`) — there are ~10 in total. */
+const MAX_STATUS = 16;
+/** Stat-stage maps, move-VFX lists, and the hits of one enemy attack. */
+const MAX_BOOSTS = 16;
+const MAX_VFX = 32;
+const MAX_HITS = 32;
+/** Party ceiling is 8 (`MAX_PEERS` + self); snapshots get room to spare. */
+const MAX_PEERS_IN_SNAPSHOT = 16;
+/** Claimed tiles / dead enemies / reinforcements accumulated over a floor. */
+const MAX_TILE_KEYS = 2048;
+const MAX_ENEMY_IDS = 512;
+/**
+ * Missions in one `runStart`. The daily board offers at most 12 (board-gen's
+ * `MAX_MISSIONS`) and story/rescue jobs ride the same list, so 32 covers a
+ * hoarder; a forged list of 10 000 costs us one truncation.
+ */
+const MAX_SHARED_MISSIONS = 32;
+/** Seats/spectators at one table, and team entries in one arena. */
+const MAX_SEATS = 16;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A finite number (rejects NaN/Infinity, which poison every comparison). */
+const num = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+/** A finite integer in [min, max]. */
+function int(value: unknown, min: number, max: number): number | null {
+    const n = num(value);
+    if (n === null || !Number.isInteger(n) || n < min || n > max) return null;
+    return n;
+}
+
+/** A non-empty label of at most `max` characters. */
+function id(value: unknown, max = MAX_ID_CHARS): string | null {
+    return typeof value === 'string' && value.length > 0 && value.length <= max
+        ? value
+        : null;
+}
+
+/** A label that may legitimately be empty (`hostId` before an election). */
+function text(value: unknown, max = MAX_ID_CHARS): string | null {
+    return typeof value === 'string' && value.length <= max ? value : null;
+}
+
+/** One of a closed set of wire strings. */
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | null {
+    return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+        ? (value as T)
+        : null;
+}
+
+/**
+ * An item key THIS build knows. Same rule `sanitizePlaced` uses for
+ * furniture: a peer cannot make us look up art we do not have, and — the
+ * point here — cannot mint a key that is not an item into a bag.
+ */
+function itemKey(value: unknown): string | null {
+    const key = id(value);
+    return key !== null && getItemDef(key) !== undefined ? key : null;
+}
+
+/** A grid tile on the floor. */
+function tile(value: unknown): GridPos | null {
+    if (!isRecord(value)) return null;
+    const x = int(value['x'], 0, MAX_TILE);
+    const y = int(value['y'], 0, MAX_TILE);
+    return x === null || y === null ? null : { x, y };
+}
+
+/**
+ * An enemy's replicated tile, which uses `{ x: -1, y: -1 }` for "no
+ * authoritative position yet" (see `seedEnemies`).
+ */
+function enemyTile(value: unknown): GridPos | null {
+    if (!isRecord(value)) return null;
+    const x = int(value['x'], -1, MAX_TILE);
+    const y = int(value['y'], -1, MAX_TILE);
+    return x === null || y === null ? null : { x, y };
+}
+
+/**
+ * Apply `parse` to every entry of an array, refusing the lot if any entry
+ * fails. Absent reads as absent; a present non-array is a refusal.
+ */
+function list<T>(
+    value: unknown,
+    max: number,
+    parse: (entry: unknown) => T | null,
+): T[] | null {
+    if (!Array.isArray(value) || value.length > max) return null;
+    const out: T[] = [];
+    for (const entry of value) {
+        const parsed = parse(entry);
+        if (parsed === null) return null;
+        out.push(parsed);
+    }
+    return out;
+}
+
+/** `Record<string, T>` with bounded keys and a parsed value per entry. */
+function map<T>(
+    value: unknown,
+    max: number,
+    parse: (entry: unknown, key: string) => T | null,
+): Record<string, T> | null {
+    if (!isRecord(value)) return null;
+    const keys = Object.keys(value);
+    if (keys.length > max) return null;
+    const out: Record<string, T> = {};
+    for (const key of keys) {
+        if (id(key) === null) return null;
+        const parsed = parse(value[key], key);
+        if (parsed === null) return null;
+        out[key] = parsed;
+    }
+    return out;
+}
+
+/**
+ * Rule 1 in one helper: run `parse` when the field is present, report
+ * `undefined` when it is absent, and report failure (`null`) when it is
+ * present but malformed.
+ */
+function optional<T>(value: unknown, parse: (raw: unknown) => T | null): T | null | undefined {
+    return value === undefined ? undefined : parse(value);
+}
+
+/** True when an `optional()` result says "present but malformed". */
+function bad<T>(value: T | null | undefined): value is null {
+    return value === null;
+}
+
+/** A flag that must be a real boolean when present. */
+const flag = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+
+/**
+ * A field whose VALID value may be `null` (`winnerTeam: null` is a real draw,
+ * `drawOfferSeat: null` is "no offer"), where `null` therefore cannot double
+ * as the failure signal. `undefined` means malformed.
+ */
+function nullable<T>(value: unknown, parse: (raw: unknown) => T | null): T | null | undefined {
+    if (value === null) return null;
+    const parsed = parse(value);
+    return parsed === null ? undefined : parsed;
+}
+
+/** True when a `nullable()` result says "present but malformed". */
+function broken<T>(value: T | null | undefined): value is undefined {
+    return value === undefined;
+}
+
+/** Sanity ceiling for a replicated level — not a game rule, just a bound. */
+const MAX_LEVEL = 200;
+
+// ─── floor: intents (peer → host) ───
+
+function vfx(value: unknown): PeerVfxHit[] | null {
+    return list(value, MAX_VFX, entry => {
+        if (!isRecord(entry)) return null;
+        const particleKey = optional(entry['particleKey'], v => id(v));
+        const animationType = optional(entry['animationType'], v => id(v));
+        const attacker = optional(entry['attacker'], tile);
+        const target = optional(entry['target'], tile);
+        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        return {
+            particleKey: particleKey ?? undefined,
+            animationType: animationType ?? undefined,
+            attacker: attacker ?? undefined,
+            target: target ?? undefined,
+        };
+    });
+}
+
+const statuses = (value: unknown): string[] | null =>
+    list(value, MAX_STATUS, entry => id(entry));
+
+const boosts = (value: unknown): Record<string, number> | null =>
+    map(value, MAX_BOOSTS, entry => int(entry, -12, 12));
+
+/** Damage and healing are never negative — a negative "hit" is a heal. */
+const amount = (value: unknown): number | null => {
+    const n = num(value);
+    return n === null || n < 0 ? null : n;
+};
+
+export function parseFloorIntent(raw: unknown): FloorIntent | null {
+    if (!isRecord(raw)) return null;
+    switch (raw['kind']) {
+        case 'move': {
+            const to = tile(raw['to']);
+            const roomIndex = optional(raw['roomIndex'], v => int(v, 0, 0xff));
+            const spd = optional(raw['spd'], num);
+            const swap = optional(raw['swap'], flag);
+            if (!to || bad(roomIndex) || bad(spd) || bad(swap)) return null;
+            return {
+                kind: 'move',
+                to,
+                roomIndex: roomIndex ?? undefined,
+                spd: spd ?? undefined,
+                swap: swap ?? undefined,
+            };
+        }
+        case 'attack': {
+            const direction = id(raw['direction']);
+            const moveName = id(raw['moveName']);
+            const spd = optional(raw['spd'], num);
+            const hitVfx = optional(raw['vfx'], vfx);
+            if (!direction || !moveName || bad(spd) || bad(hitVfx)) return null;
+            return {
+                kind: 'attack',
+                direction,
+                moveName,
+                spd: spd ?? undefined,
+                vfx: hitVfx ?? undefined,
+            };
+        }
+        case 'claimItem': {
+            const at = tile(raw['at']);
+            const key = itemKey(raw['itemKey']);
+            if (!at || !key) return null;
+            return { kind: 'claimItem', at, itemKey: key };
+        }
+        case 'dropItem': {
+            const at = tile(raw['at']);
+            const key = itemKey(raw['itemKey']);
+            if (!at || !key) return null;
+            return { kind: 'dropItem', at, itemKey: key };
+        }
+        case 'throwItem': {
+            const direction = id(raw['direction']);
+            const key = itemKey(raw['itemKey']);
+            const spd = optional(raw['spd'], num);
+            if (!direction || !key || bad(spd)) return null;
+            return { kind: 'throwItem', direction, itemKey: key, spd: spd ?? undefined };
+        }
+        case 'reviveTeammate': {
+            const targetPeerId = id(raw['targetPeerId']);
+            if (!targetPeerId) return null;
+            return { kind: 'reviveTeammate', targetPeerId };
+        }
+        case 'itemHitPeer': {
+            const targetPeerId = id(raw['targetPeerId']);
+            const key = itemKey(raw['itemKey']);
+            if (!targetPeerId || !key) return null;
+            return { kind: 'itemHitPeer', targetPeerId, itemKey: key };
+        }
+        case 'attackHitPeer': {
+            const targetPeerId = id(raw['targetPeerId']);
+            const damage = amount(raw['damage']);
+            const moveName = optional(raw['moveName'], v => id(v));
+            const status = optional(raw['status'], statuses);
+            const crit = optional(raw['crit'], flag);
+            const eff = optional(raw['eff'], num);
+            const hitVfx = optional(raw['vfx'], vfx);
+            const speed = optional(raw['speed'], num);
+            if (!targetPeerId || damage === null) return null;
+            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
+            if (bad(speed)) return null;
+            return {
+                kind: 'attackHitPeer',
+                targetPeerId,
+                damage,
+                moveName: moveName ?? undefined,
+                status: status ?? undefined,
+                crit: crit ?? undefined,
+                eff: eff ?? undefined,
+                vfx: hitVfx ?? undefined,
+                speed: speed ?? undefined,
+            };
+        }
+        case 'faint': {
+            const by = optional(raw['by'], v => id(v));
+            if (bad(by)) return null;
+            return { kind: 'faint', by: by ?? undefined };
+        }
+        case 'forfeit':
+            return { kind: 'forfeit' };
+        case 'defeatEnemy': {
+            const enemyId = id(raw['enemyId']);
+            if (!enemyId) return null;
+            return { kind: 'defeatEnemy', enemyId };
+        }
+        case 'damageEnemy': {
+            const enemyId = id(raw['enemyId']);
+            const damage = amount(raw['damage']);
+            if (!enemyId || damage === null) return null;
+            return { kind: 'damageEnemy', enemyId, damage };
+        }
+        case 'enemyEffect': {
+            const enemyId = id(raw['enemyId']);
+            const status = optional(raw['status'], statuses);
+            const stages = optional(raw['boosts'], boosts);
+            if (!enemyId || bad(status) || bad(stages)) return null;
+            return {
+                kind: 'enemyEffect',
+                enemyId,
+                status: status ?? undefined,
+                boosts: stages ?? undefined,
+            };
+        }
+        case 'wait': {
+            const spd = optional(raw['spd'], num);
+            if (bad(spd)) return null;
+            return { kind: 'wait', spd: spd ?? undefined };
+        }
+        default:
+            return null;
+    }
+}
+
+/**
+ * An intent envelope. `from` survives the parse so older peers still read the
+ * wire they were built for, but NOTHING downstream may trust it — the
+ * transport's `context.peerId` is the sender (F2 / `table-session.ts`'s rule:
+ * "otherwise any peer could act as any seat").
+ */
+export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
+    if (!isRecord(raw)) return null;
+    const from = text(raw['from']);
+    const sentAt = num(raw['sentAt']);
+    const intent = parseFloorIntent(raw['intent']);
+    if (from === null || sentAt === null || !intent) return null;
+    return { from, intent, sentAt };
+}
+
+// ─── floor: events (host → everyone) ───
+
+function replicatedHits(value: unknown): ReplicatedHit[] | null {
+    return list(value, MAX_HITS, entry => {
+        if (!isRecord(entry)) return null;
+        const targetPeerId = optional(entry['targetPeerId'], v => id(v));
+        const targetEnemyId = optional(entry['targetEnemyId'], v => id(v));
+        const miss = optional(entry['miss'], flag);
+        const damage = amount(entry['damage']);
+        const crit = optional(entry['crit'], flag);
+        const eff = optional(entry['eff'], num);
+        const status = optional(entry['status'], statuses);
+        const stages = optional(entry['boosts'], boosts);
+        const heal = optional(entry['heal'], amount);
+        if (damage === null) return null;
+        if (bad(targetPeerId) || bad(targetEnemyId) || bad(miss) || bad(crit)) return null;
+        if (bad(eff) || bad(status) || bad(stages) || bad(heal)) return null;
+        return {
+            targetPeerId: targetPeerId ?? undefined,
+            targetEnemyId: targetEnemyId ?? undefined,
+            miss: miss ?? undefined,
+            damage,
+            crit: crit ?? undefined,
+            eff: eff ?? undefined,
+            status: status ?? undefined,
+            boosts: stages ?? undefined,
+            heal: heal ?? undefined,
+        };
+    });
+}
+
+function parseFloorEventBody(raw: unknown): FloorEventBody | null {
+    if (!isRecord(raw)) return null;
+    switch (raw['kind']) {
+        case 'peerMoved': {
+            const peerId = id(raw['peerId']);
+            const to = tile(raw['to']);
+            const roomIndex = optional(raw['roomIndex'], v => int(v, 0, 0xff));
+            const spd = optional(raw['spd'], num);
+            const free = optional(raw['free'], flag);
+            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free)) return null;
+            return {
+                kind: 'peerMoved',
+                peerId,
+                to,
+                roomIndex: roomIndex ?? undefined,
+                spd: spd ?? undefined,
+                free: free ?? undefined,
+            };
+        }
+        case 'peerActed': {
+            const peerId = id(raw['peerId']);
+            const direction = id(raw['direction']);
+            const moveName = id(raw['moveName']);
+            const spd = optional(raw['spd'], num);
+            const hitVfx = optional(raw['vfx'], vfx);
+            if (!peerId || !direction || !moveName || bad(spd) || bad(hitVfx)) return null;
+            return {
+                kind: 'peerActed',
+                peerId,
+                direction,
+                moveName,
+                spd: spd ?? undefined,
+                vfx: hitVfx ?? undefined,
+            };
+        }
+        case 'peerWaited': {
+            const peerId = id(raw['peerId']);
+            const spd = optional(raw['spd'], num);
+            if (!peerId || bad(spd)) return null;
+            return { kind: 'peerWaited', peerId, spd: spd ?? undefined };
+        }
+        case 'roundAdvanced': {
+            const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
+            if (round === null) return null;
+            return { kind: 'roundAdvanced', round };
+        }
+        case 'itemClaimed': {
+            const peerId = id(raw['peerId']);
+            const at = tile(raw['at']);
+            const key = itemKey(raw['itemKey']);
+            if (!peerId || !at || !key) return null;
+            return { kind: 'itemClaimed', peerId, at, itemKey: key };
+        }
+        case 'itemDropped': {
+            const byPeerId = id(raw['byPeerId']);
+            const at = tile(raw['at']);
+            const key = itemKey(raw['itemKey']);
+            if (!byPeerId || !at || !key) return null;
+            return { kind: 'itemDropped', byPeerId, at, itemKey: key };
+        }
+        case 'peerThrew': {
+            const peerId = id(raw['peerId']);
+            const direction = id(raw['direction']);
+            const key = itemKey(raw['itemKey']);
+            if (!peerId || !direction || !key) return null;
+            return { kind: 'peerThrew', peerId, direction, itemKey: key };
+        }
+        case 'peerRevived': {
+            const peerId = id(raw['peerId']);
+            const byPeerId = id(raw['byPeerId']);
+            if (!peerId || !byPeerId) return null;
+            return { kind: 'peerRevived', peerId, byPeerId };
+        }
+        case 'peerItemApplied': {
+            const targetPeerId = id(raw['targetPeerId']);
+            const byPeerId = id(raw['byPeerId']);
+            const key = itemKey(raw['itemKey']);
+            if (!targetPeerId || !byPeerId || !key) return null;
+            return { kind: 'peerItemApplied', targetPeerId, byPeerId, itemKey: key };
+        }
+        case 'peerAttackApplied': {
+            const targetPeerId = id(raw['targetPeerId']);
+            const byPeerId = id(raw['byPeerId']);
+            const damage = amount(raw['damage']);
+            const moveName = optional(raw['moveName'], v => id(v));
+            const status = optional(raw['status'], statuses);
+            const crit = optional(raw['crit'], flag);
+            const eff = optional(raw['eff'], num);
+            const hitVfx = optional(raw['vfx'], vfx);
+            if (!targetPeerId || !byPeerId || damage === null) return null;
+            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
+            return {
+                kind: 'peerAttackApplied',
+                targetPeerId,
+                byPeerId,
+                damage,
+                moveName: moveName ?? undefined,
+                status: status ?? undefined,
+                crit: crit ?? undefined,
+                eff: eff ?? undefined,
+                vfx: hitVfx ?? undefined,
+            };
+        }
+        case 'peerFainted': {
+            const peerId = id(raw['peerId']);
+            const by = optional(raw['by'], v => id(v));
+            if (!peerId || bad(by)) return null;
+            return { kind: 'peerFainted', peerId, by: by ?? undefined };
+        }
+        case 'peerForfeited': {
+            const peerId = id(raw['peerId']);
+            const reason = oneOf(raw['reason'], ['quit', 'disconnect'] as const);
+            if (!peerId || !reason) return null;
+            return { kind: 'peerForfeited', peerId, reason };
+        }
+        case 'matchEnded': {
+            const winnerTeam = nullable(raw['winnerTeam'], v => id(v));
+            const reason = oneOf(raw['reason'], ['ko', 'turnLimit', 'forfeit'] as const);
+            const game = int(raw['game'], 1, Number.MAX_SAFE_INTEGER);
+            if (broken(winnerTeam) || !reason || game === null) return null;
+            return { kind: 'matchEnded', winnerTeam: winnerTeam ?? null, reason, game };
+        }
+        case 'matchRestarted': {
+            const game = int(raw['game'], 1, Number.MAX_SAFE_INTEGER);
+            const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
+            if (game === null || round === null) return null;
+            return { kind: 'matchRestarted', game, round };
+        }
+        case 'enemyDefeated': {
+            const enemyId = id(raw['enemyId']);
+            const byPeerId = id(raw['byPeerId']);
+            if (!enemyId || !byPeerId) return null;
+            return { kind: 'enemyDefeated', enemyId, byPeerId };
+        }
+        case 'enemyReinforced': {
+            const enemyId = id(raw['enemyId']);
+            const species = id(raw['species']);
+            const level = int(raw['level'], 1, MAX_LEVEL);
+            const at = tile(raw['at']);
+            const shiny = optional(raw['shiny'], flag);
+            if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
+            return {
+                kind: 'enemyReinforced',
+                enemyId,
+                species,
+                level,
+                at,
+                shiny: shiny ?? undefined,
+            };
+        }
+        case 'enemyActed': {
+            const enemyId = id(raw['enemyId']);
+            const action = oneOf(raw['action'], ['move', 'attack'] as const);
+            const direction = id(raw['direction']);
+            const to = optional(raw['to'], tile);
+            const moveName = optional(raw['moveName'], v => id(v));
+            const at = optional(raw['at'], tile);
+            const hits = optional(raw['hits'], replicatedHits);
+            if (!enemyId || !action || !direction) return null;
+            if (bad(to) || bad(moveName) || bad(at) || bad(hits)) return null;
+            return {
+                kind: 'enemyActed',
+                enemyId,
+                action,
+                direction,
+                to: to ?? undefined,
+                moveName: moveName ?? undefined,
+                at: at ?? undefined,
+                hits: hits ?? undefined,
+            };
+        }
+        case 'enemyHpSet': {
+            const enemyId = id(raw['enemyId']);
+            // -1 is the "no authoritative HP yet" sentinel (EnemyLiveState).
+            const hp = int(raw['hp'], -1, Number.MAX_SAFE_INTEGER);
+            if (!enemyId || hp === null) return null;
+            return { kind: 'enemyHpSet', enemyId, hp };
+        }
+        case 'enemyEffectSet': {
+            const enemyId = id(raw['enemyId']);
+            const byPeerId = id(raw['byPeerId']);
+            const status = optional(raw['status'], statuses);
+            const stages = optional(raw['boosts'], boosts);
+            if (!enemyId || !byPeerId || bad(status) || bad(stages)) return null;
+            return {
+                kind: 'enemyEffectSet',
+                enemyId,
+                byPeerId,
+                status: status ?? undefined,
+                boosts: stages ?? undefined,
+            };
+        }
+        case 'moveRejected': {
+            const peerId = id(raw['peerId']);
+            const at = tile(raw['at']);
+            const reason = oneOf(raw['reason'], ['occupied', 'allowance'] as const);
+            if (!peerId || !at || !reason) return null;
+            return { kind: 'moveRejected', peerId, at, reason };
+        }
+        case 'peerLeftFloor': {
+            const peerId = id(raw['peerId']);
+            if (!peerId) return null;
+            return { kind: 'peerLeftFloor', peerId };
+        }
+        case 'hostChanged': {
+            const hostId = id(raw['hostId']);
+            if (!hostId) return null;
+            return { kind: 'hostChanged', hostId };
+        }
+        case 'stateHash': {
+            const hash = int(raw['hash'], 0, 0xffffffff);
+            if (hash === null) return null;
+            return { kind: 'stateHash', hash };
+        }
+        default:
+            return null;
+    }
+}
+
+export function parseFloorEvent(raw: unknown): FloorEvent | null {
+    if (!isRecord(raw)) return null;
+    const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
+    const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
+    const body = parseFloorEventBody(raw['body']);
+    if (seq === null || floor === null || !body) return null;
+    return { seq, floor, body };
+}
+
+// ─── floor: snapshots (host → one requester) ───
+
+function peerState(value: unknown, peerId: string): FloorPeerState | null {
+    if (!isRecord(value)) return null;
+    const pos = tile(value['pos']);
+    const roomIndex = int(value['roomIndex'], 0, 0xff);
+    const spent = int(value['spent'], 0, 8);
+    const allowance = int(value['allowance'], 1, 8);
+    if (!pos || roomIndex === null || spent === null || allowance === null) return null;
+    // The KEY is the peer id, never the body's claim about itself — a
+    // snapshot whose entry disagreed with its key would index one peer and
+    // hash as another.
+    return { peerId, pos, roomIndex, spent, allowance };
+}
+
+function enemyState(value: unknown): EnemyLiveState | null {
+    if (!isRecord(value)) return null;
+    const pos = enemyTile(value['pos']);
+    const dir = id(value['dir']);
+    const hp = int(value['hp'], -1, Number.MAX_SAFE_INTEGER);
+    if (!pos || !dir || hp === null) return null;
+    return { pos, dir, hp };
+}
+
+/** `claimedItems` entries are `itemKeyAt()` output — "x,y", nothing else. */
+const tileKey = (value: unknown): string | null => {
+    const key = text(value, 16);
+    return key !== null && /^\d+,\d+$/.test(key) ? key : null;
+};
+
+function matchState(value: unknown): DojoMatchState | null {
+    if (!isRecord(value)) return null;
+    const seats = list(value['seats'], MAX_SEATS, entry => id(entry));
+    const startRound = int(value['startRound'], 0, Number.MAX_SAFE_INTEGER);
+    const game = int(value['game'], 1, Number.MAX_SAFE_INTEGER);
+    const fainted = list(value['fainted'], MAX_SEATS, entry => id(entry));
+    const forfeited = list(value['forfeited'], MAX_SEATS, entry => id(entry));
+    const wins = map(value['wins'], MAX_SEATS, entry =>
+        int(entry, 0, Number.MAX_SAFE_INTEGER),
+    );
+    if (!seats || startRound === null || game === null || !fainted || !forfeited) return null;
+    if (!wins) return null;
+    const rawResult = value['result'];
+    let result: DojoMatchState['result'];
+    if (rawResult !== undefined) {
+        if (!isRecord(rawResult)) return null;
+        const winnerTeam = nullable(rawResult['winnerTeam'], v => id(v));
+        const reason = oneOf(rawResult['reason'], ['ko', 'turnLimit', 'forfeit'] as const);
+        if (broken(winnerTeam) || !reason) return null;
+        result = { winnerTeam: winnerTeam ?? null, reason };
+    }
+    return {
+        // A ruleset from outside this device already has a canonical gate —
+        // `normalizeRuleset` is idempotent, so a host's already-normalised
+        // ruleset survives this untouched.
+        ruleset: normalizeRuleset(
+            isRecord(value['ruleset'])
+                ? (value['ruleset'] as Partial<DojoRuleset>)
+                : null,
+        ),
+        seats,
+        startRound,
+        game,
+        fainted,
+        forfeited,
+        wins,
+        result,
+    };
+}
+
+/**
+ * A host snapshot of the whole floor. The optional fields stay optional on
+ * purpose: `floorStateHash` branches on `teams !== undefined` and reads
+ * `freeMoves ?? 0`, so inventing a `{}` here would make a co-op floor hash
+ * differently from one that never met this parser.
+ */
+export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
+    if (!isRecord(raw)) return null;
+    const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
+    const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
+    const hostId = text(raw['hostId']);
+    const peers = map(raw['peers'], MAX_PEERS_IN_SNAPSHOT, peerState);
+    const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
+    const claimedItems = list(raw['claimedItems'], MAX_TILE_KEYS, tileKey);
+    const defeatedEnemies = list(raw['defeatedEnemies'], MAX_ENEMY_IDS, entry => id(entry));
+    const reinforcements = list(raw['reinforcements'], MAX_ENEMY_IDS, entry => {
+        if (!isRecord(entry)) return null;
+        const enemyId = id(entry['enemyId']);
+        const species = id(entry['species']);
+        const level = int(entry['level'], 1, MAX_LEVEL);
+        const at = tile(entry['at']);
+        const shiny = optional(entry['shiny'], flag);
+        if (!enemyId || !species || level === null || !at || bad(shiny)) return null;
+        return { enemyId, species, level, at, shiny: shiny ?? undefined };
+    });
+    const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
+    const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
+    const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
+    const match = optional(raw['match'], matchState);
+
+    if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
+    if (!claimedItems || !defeatedEnemies || !reinforcements) return null;
+    if (bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
+    // claiming a match on a co-op floor is not a floor this build can reduce.
+    if (match !== undefined && teams === undefined) return null;
+
+    const state: FloorSimState = {
+        floor,
+        seq,
+        hostId,
+        peers,
+        round,
+        claimedItems,
+        defeatedEnemies,
+        reinforcements,
+    };
+    if (freeMoves !== undefined) state.freeMoves = freeMoves;
+    if (enemies !== undefined) state.enemies = enemies;
+    if (teams !== undefined) state.teams = teams;
+    if (match !== undefined) state.match = match;
+    return state;
+}
+
+// ─── runStart (starter → party) ───
+
+/**
+ * A shared-seed run start. `missions` is the starter's word about their OWN
+ * job board, and `spawnMissionObjectives` honours `find-item` by placing the
+ * named item key on the floor — so the schema is only half the gate: the
+ * other half is `mayStageMissionItem` (run-missions.ts), which refuses to
+ * stage an item for a mission this client never accepted.
+ */
+export function parseRunStart(raw: unknown): RunStartPayload | null {
+    if (!isRecord(raw)) return null;
+    const dungeonId = id(raw['dungeonId']);
+    const runSeed = num(raw['runSeed']);
+    const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
+    const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
+    const missions = optional(raw['missions'], v => {
+        if (!Array.isArray(v) || v.length > MAX_SHARED_MISSIONS) return null;
+        const out: Mission[] = [];
+        for (const entry of v) {
+            // The contract's own schema, not a second opinion: it strips
+            // unknown keys and pins every range (targetFloor 1..5, the five
+            // mission types, non-negative rewards).
+            const parsed = MissionSchema.safeParse(entry);
+            if (!parsed.success) return null;
+            out.push(parsed.data);
+        }
+        return out;
+    });
+    if (dungeonId === null || runSeed === null) return null;
+    if (bad(floor) || bad(raidWeekKey) || bad(missions)) return null;
+    const payload: RunStartPayload = { dungeonId, runSeed };
+    if (floor !== undefined) payload.floor = floor;
+    if (missions !== undefined) payload.missions = missions;
+    if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
+    return payload;
+}
+
+// ─── tables (doc 26 §2) ───
+
+/**
+ * `move` rides through untouched: contract rule 5 makes `def.legal()` the
+ * sole judge of a move, and a shape check here would be a second validator
+ * on one question. Everything the PROTOCOL reads is parsed.
+ */
+function parseTableIntent(raw: unknown): TableIntent | null {
+    if (!isRecord(raw)) return null;
+    switch (raw['kind']) {
+        case 'sit':
+            return { kind: 'sit' };
+        case 'stand':
+            return { kind: 'stand' };
+        case 'spectate':
+            return { kind: 'spectate' };
+        case 'resign':
+            return { kind: 'resign' };
+        case 'offerDraw':
+            return { kind: 'offerDraw' };
+        case 'acceptDraw':
+            return { kind: 'acceptDraw' };
+        case 'leave':
+            return { kind: 'leave' };
+        case 'ready': {
+            const ready = flag(raw['ready']);
+            if (ready === null) return null;
+            return { kind: 'ready', ready };
+        }
+        case 'addNpc': {
+            const personaId = id(raw['personaId']);
+            if (!personaId) return null;
+            return { kind: 'addNpc', personaId };
+        }
+        case 'removeNpc': {
+            const personaId = id(raw['personaId']);
+            if (!personaId) return null;
+            return { kind: 'removeNpc', personaId };
+        }
+        case 'start': {
+            const seed = int(raw['seed'], -0x80000000, 0x7fffffff);
+            if (seed === null) return null;
+            return { kind: 'start', seed };
+        }
+        case 'move':
+            if (!('move' in raw)) return null;
+            return { kind: 'move', move: raw['move'] };
+        default:
+            return null;
+    }
+}
+
+export function parseTableIntentEnvelope(raw: unknown): TableIntentEnvelope | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    const from = text(raw['from']);
+    const intent = parseTableIntent(raw['intent']);
+    if (!tableId || from === null || !intent) return null;
+    return { tableId, from, intent };
+}
+
+function outcome(value: unknown): MinigameOutcome | null {
+    if (!isRecord(value)) return null;
+    const winner = nullable(value['winner'], v => int(v, 0, MAX_SEATS));
+    const reasonKey = id(value['reasonKey']);
+    const scores = optional(value['scores'], v => list(v, MAX_SEATS, entry => num(entry)));
+    if (broken(winner) || !reasonKey || bad(scores)) return null;
+    return { winner: winner ?? null, reasonKey, scores: scores ?? undefined };
+}
+
+function parseTableEventBody(raw: unknown): TableEventBody | null {
+    if (!isRecord(raw)) return null;
+    switch (raw['kind']) {
+        case 'seated': {
+            const seatId = id(raw['id']);
+            const seatKind = oneOf(raw['seatKind'], ['peer', 'npc'] as const);
+            if (!seatId || !seatKind) return null;
+            return { kind: 'seated', id: seatId, seatKind };
+        }
+        case 'stood': {
+            const seatId = id(raw['id']);
+            if (!seatId) return null;
+            return { kind: 'stood', id: seatId };
+        }
+        case 'spectating': {
+            const seatId = id(raw['id']);
+            if (!seatId) return null;
+            return { kind: 'spectating', id: seatId };
+        }
+        case 'readySet': {
+            const seatId = id(raw['id']);
+            const ready = flag(raw['ready']);
+            if (!seatId || ready === null) return null;
+            return { kind: 'readySet', id: seatId, ready };
+        }
+        case 'started': {
+            const seed = int(raw['seed'], -0x80000000, 0x7fffffff);
+            if (seed === null) return null;
+            return { kind: 'started', seed };
+        }
+        case 'moved': {
+            const seat = int(raw['seat'], 0, MAX_SEATS);
+            if (seat === null || !('move' in raw)) return null;
+            return { kind: 'moved', seat, move: raw['move'] };
+        }
+        case 'drawOffered': {
+            const seat = int(raw['seat'], 0, MAX_SEATS);
+            if (seat === null) return null;
+            return { kind: 'drawOffered', seat };
+        }
+        case 'drawCleared':
+            return { kind: 'drawCleared' };
+        case 'ended': {
+            const result = outcome(raw['outcome']);
+            if (!result) return null;
+            return { kind: 'ended', outcome: result };
+        }
+        case 'hostChanged': {
+            const hostId = id(raw['hostId']);
+            if (!hostId) return null;
+            return { kind: 'hostChanged', hostId };
+        }
+        case 'stateHash': {
+            const hash = int(raw['hash'], 0, 0xffffffff);
+            if (hash === null) return null;
+            return { kind: 'stateHash', hash };
+        }
+        default:
+            return null;
+    }
+}
+
+export function parseTableEvent(raw: unknown): TableEvent | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
+    const body = parseTableEventBody(raw['body']);
+    if (!tableId || seq === null || !body) return null;
+    return { tableId, seq, body };
+}
+
+function seat(value: unknown): TableSeat | null {
+    if (!isRecord(value)) return null;
+    const seatId = id(value['id']);
+    const kind = oneOf(value['kind'], ['peer', 'npc'] as const);
+    const ready = flag(value['ready']);
+    if (!seatId || !kind || ready === null) return null;
+    return { id: seatId, kind, ready };
+}
+
+/**
+ * A table snapshot. `state.game` is the `MinigameDef`'s own state and is
+ * opaque to the protocol (contract rule 3 says it is plain JSON; the def is
+ * the only thing that reads it), so it rides through as-is — what makes
+ * adopting a snapshot safe is the sender check in `TableSessionService`, not
+ * a shape check the protocol cannot write.
+ */
+export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    const rawState = raw['state'];
+    if (!tableId || !isRecord(rawState)) return null;
+    const stateTableId = id(rawState['tableId']);
+    const gameId = id(rawState['gameId']);
+    const seq = int(rawState['seq'], 0, Number.MAX_SAFE_INTEGER);
+    const hostId = text(rawState['hostId']);
+    const seed = int(rawState['seed'], -0x80000000, 0x7fffffff);
+    const seats = list(rawState['seats'], MAX_SEATS, seat);
+    const spectators = list(rawState['spectators'], MAX_SEATS, entry => id(entry));
+    const phase = oneOf(rawState['phase'], ['lobby', 'playing', 'over'] as const);
+    const moveCount = int(rawState['moveCount'], 0, Number.MAX_SAFE_INTEGER);
+    const drawOfferSeat = nullable(rawState['drawOfferSeat'], v => int(v, 0, MAX_SEATS));
+    const result = nullable(rawState['outcome'], outcome);
+    if (!stateTableId || !gameId || seq === null || hostId === null || seed === null) return null;
+    if (!seats || !spectators || !phase || moveCount === null) return null;
+    if (broken(drawOfferSeat) || broken(result)) return null;
+    // A snapshot that names a different table than its envelope is not a
+    // payload this build can place.
+    if (stateTableId !== tableId) return null;
+
+    const state: TableState = {
+        tableId: stateTableId,
+        gameId,
+        seq,
+        hostId,
+        seed,
+        seats,
+        spectators,
+        phase,
+        game: rawState['game'] === undefined ? null : rawState['game'],
+        moveCount,
+        drawOfferSeat: drawOfferSeat ?? null,
+        outcome: result ?? null,
+    };
+    return { tableId, state };
+}

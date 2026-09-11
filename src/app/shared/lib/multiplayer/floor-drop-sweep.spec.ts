@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { FloorHost } from './floor-host';
 import {
     applyEvent,
@@ -87,6 +88,80 @@ describe('dropItem replication (doc 10 §2)', () => {
         // Otherwise the drop lands on a permanently-claimed tile and no one
         // can ever take it
         expect(isItemClaimed(state, at)).toBe(false);
+    });
+});
+
+/**
+ * F1 (doc 19 §1, MP-1): a dropped item is a REAL item — every client
+ * materialises it, picking it up puts it in the run inventory, and run end
+ * writes that inventory to the save (`returnLootToBag`) and then to the
+ * server. The host cannot know what a peer's bag holds (inventories are
+ * client-authoritative by design, doc 10 §5), so it validates what it CAN:
+ * that the dropper is in this floor's fight, and that the tile is somewhere a
+ * real drop could have landed.
+ */
+describe('dropItem trust (doc 19 §1 MP-1)', () => {
+    it('refuses a drop from a peer who is not on this floor', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        // A modified client that never entered the floor — there is no
+        // authoritative position to check the tile against, so the only safe
+        // answer is no.
+        const events = host.validate(state, 'zzz-intruder', {
+            kind: 'dropItem',
+            at: { x: 5, y: 6 },
+            itemKey: 'reviver_seed',
+        });
+        expect(events).toEqual([]);
+    });
+
+    it('refuses a drop planted out of reach of where the dropper stands', () => {
+        const host = new FloorHost(2);
+        const state = seedState(); // PEER is at (6,5)
+        // Under a victim's feet, from across the floor.
+        expect(
+            host.validate(state, PEER, {
+                kind: 'dropItem',
+                at: { x: 40, y: 40 },
+                itemKey: 'reviver_seed',
+            }),
+        ).toEqual([]);
+        // The furthest honest drop is a thrown item nobody caught, which
+        // backtracks along its flight — so throw range still works.
+        expect(
+            host
+                .validate(state, PEER, {
+                    kind: 'dropItem',
+                    at: { x: 6 + BALANCE.throwRange, y: 5 },
+                    itemKey: 'oran_berry',
+                })
+                .map(e => e.body.kind),
+        ).toEqual(['itemDropped']);
+    });
+
+    it('still accepts the drops the game really makes', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        // Full-bag swap: the dropper's own tile.
+        expect(
+            host
+                .validate(state, PEER, {
+                    kind: 'dropItem',
+                    at: { x: 6, y: 5 },
+                    itemKey: 'oran_berry',
+                })
+                .map(e => e.body.kind),
+        ).toEqual(['itemDropped']);
+        // Trip-trap scatter: one step off it.
+        expect(
+            host
+                .validate(state, PEER, {
+                    kind: 'dropItem',
+                    at: { x: 7, y: 6 },
+                    itemKey: 'oran_berry',
+                })
+                .map(e => e.body.kind),
+        ).toEqual(['itemDropped']);
     });
 });
 
