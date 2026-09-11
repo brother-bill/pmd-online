@@ -113,6 +113,22 @@ for (const base of personaBases) referenced.delete(base);
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Marowak Dojo (dojo-config): belts, rulesets, tabs and bout names are
+    // all built from ids, so the scanner can't see any of them.
+    ...['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'].map(
+        v => `story.dojo.belt.${v}`,
+    ),
+    ...['bare', 'pillars', 'hazard', 'tide', 'master'].map(v => `story.dojo.ruleset.${v}`),
+    ...['mazes', 'spar', 'belts'].map(v => `story.dojo.tab.${v}`),
+    ...[
+        'marowak-first',
+        'bidoof-gang',
+        'magnemite-patrol',
+        'kecleon-dispute',
+        'team-rascal',
+        'team-alakazam',
+        'marowak-last',
+    ].map(v => `story.dojo.bout.${v}.name`),
     ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     // Home building (doc 22). Listing these by hand is the point: a new
     // furniture piece, placement rule or resident mood cannot ship without

@@ -1001,7 +1001,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async processPersonalWorldPhase(): Promise<boolean> {
         // Belly depletion — once every 3 turns (4 with the leader's Energy Saver).
-        this.bellyTurnCounter++;
+        // Dojo bouts have no belly clock: a hunger timer in a bagless room
+        // is a loss condition with no counterplay, not a resource.
+        this.bellyTurnCounter += this.bellyDisabled ? 0 : 1;
         if (this.bellyTurnCounter >= iqBellyDepleteInterval(this.playerAdapter)) {
             this.bellyTurnCounter = 0;
             this.store.depleteBelly(1);
@@ -1925,6 +1927,24 @@ export class TurnEngine implements TurnEngineContext {
 
     setAnnihilationVictory(enabled: boolean): void {
         this.annihilationVictory = enabled;
+    }
+
+    /** No-XP mode (the Marowak Dojo). Off by default — a run always levels. */
+    private xpDisabled = false;
+    /** No-belly mode (the Marowak Dojo). Off by default. */
+    private bellyDisabled = false;
+
+    setXpDisabled(disabled: boolean): void {
+        this.xpDisabled = disabled;
+    }
+
+    setBellyDisabled(disabled: boolean): void {
+        this.bellyDisabled = disabled;
+    }
+
+    /** TurnEngineContext: also read by the combat resolver's Joy Ribbon path. */
+    isXpDisabled(): boolean {
+        return this.xpDisabled;
     }
 
     getDungeonLevel(): number {
@@ -3002,6 +3022,10 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async awardExperience(killer: DungeonEntity, defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
+        // Dojo bouts award nothing (dojo-config): the party on the mat is a
+        // set of level-capped copies that are thrown away at the door, so
+        // levelling them would be a lie told with a real level-up jingle.
+        if (this.isXpDisabled()) return;
 
         const species = getPMDSpecies(defeated.speciesName);
         const bst = species
