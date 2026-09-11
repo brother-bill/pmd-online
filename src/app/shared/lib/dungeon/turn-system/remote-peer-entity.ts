@@ -21,8 +21,40 @@ import { createEntityStats } from './entity-stats-factory';
 export class RemotePeerEntity implements DungeonEntity {
     readonly isRemotePeer = true;
     readonly isPlayer = false;
-    readonly isAlly = true;
     readonly pokemonId = '0000';
+    /** Sparring team ids (doc 25 §4); both absent = co-op. See isAlly. */
+    private sparTeam?: string;
+    private localTeam?: string;
+
+    /**
+     * Which side of the local simulation this mirror stands on.
+     *
+     * Co-op keeps the old constant: no `teams` in the shared state means no
+     * team labels reach here, so this reads `true` exactly as the literal
+     * `readonly isAlly = true` did — nothing downstream (targeting, blast
+     * counts, the friendly-fire confirm, XP, faction queries) changes by so
+     * much as a branch. In a spar it becomes the real question: an opponent
+     * is not an ally, so `isEnemy()` reports them hostile and every faction
+     * rule in the engine points the right way without a second code path.
+     *
+     * Deriving it beats storing it because presence rewrites this mirror on
+     * every tick — a stored flag would have to be re-set from the seat map
+     * at each of those writes, and the one that got missed would be a
+     * mirror that quietly went friendly mid-match.
+     */
+    get isAlly(): boolean {
+        if (this.sparTeam === undefined || this.localTeam === undefined) return true;
+        return this.sparTeam === this.localTeam;
+    }
+
+    /**
+     * Point the mirror at its seat. Passing `undefined` for either side
+     * (co-op, a spectator, a peer with no seat) returns it to ally.
+     */
+    setSparringTeams(peerTeam: string | undefined, localTeam: string | undefined): void {
+        this.sparTeam = peerTeam;
+        this.localTeam = localTeam;
+    }
     readonly id: string;
     direction: Direction8 = 'down';
     stats: EntityStats;

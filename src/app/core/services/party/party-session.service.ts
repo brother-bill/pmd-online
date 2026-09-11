@@ -5,7 +5,11 @@ import type { Room } from 'trystero';
 import { SaveService } from '../save/save.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { generateShareCode } from './share-code';
-import type { FloorEvent, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
+import type {
+    DojoStartPayload,
+    FloorEvent,
+    IntentEnvelope,
+} from '../../../shared/lib/multiplayer/protocol';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import type {
     TableEvent,
@@ -164,6 +168,17 @@ interface RunStartPayload {
 }
 
 /**
+ * Sparring lobby chatter (doc 25 §6/doc 26 §3). Two messages: a seat's
+ * ready/unready toggle, and the opener's `dojoStart`. Both are plain JSON
+ * like every other channel here and are cast at this one boundary.
+ */
+interface SparSeatPayload {
+    [key: string]: string | number;
+    /** 1 = ready, 0 = not. */
+    ready: number;
+}
+
+/**
  * Play Yard table channel payloads (doc 26 §2). Trystero action names are
  * capped at 12 bytes, which is why every one of them is `tbl*`.
  */
@@ -268,6 +283,14 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
+    /** A party member toggled ready in the Spar lobby (doc 25 §6). */
+    onSparReady?: (ready: boolean, fromPeerId: string) => void;
+    /**
+     * A party member opened a spar. Carries the seed, the ruleset and the
+     * seat order — everything needed to build an identical arena, exactly
+     * like runStart carries the shared run seed.
+     */
+    onDojoStart?: (payload: DojoStartPayload, fromPeerId: string) => void;
     /**
      * An owner sent us their house to walk through (doc 22 §6.1). The
      * payload is UNTRUSTED: it goes through `sanitizeHomeSnapshot` before
@@ -298,6 +321,8 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendSparReadyAction?: (payload: SparSeatPayload) => void;
+    private sendDojoStartAction?: (payload: DojoStartPayload) => void;
     private sendTableIntentAction?: (payload: TableIntentEnvelope) => void;
     private sendTableEventAction?: (payload: TableEvent) => void;
     private sendTableHelloAction?: (payload: TableHelloPayload) => void;
@@ -362,6 +387,15 @@ export class PartySessionService {
             this.onEmote?.(payload.move, context.peerId);
         };
 
+        // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
+        const sparReady = this.room.makeAction<SparSeatPayload>('sparRdy');
+        const dojoStart = this.room.makeAction('dojoStart');
+        this.sendSparReadyAction = payload => void sparReady.send(payload);
+        this.sendDojoStartAction = payload => void dojoStart.send(payload as never);
+        sparReady.onMessage = (payload, context) =>
+            this.onSparReady?.(payload.ready === 1, context.peerId);
+        dojoStart.onMessage = (payload, context) =>
+            this.onDojoStart?.(payload as unknown as DojoStartPayload, context.peerId);
         // Play Yard tables (doc 26 §2): the SAME intent-up / ordered-events-down
         // shape as the floor, on its own six channels so a table can never
         // stall behind a combat round — and named `tbl*` because Trystero
@@ -447,6 +481,8 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
+        this.sendSparReadyAction = undefined;
+        this.sendDojoStartAction = undefined;
         this.sendTableIntentAction = undefined;
         this.sendTableEventAction = undefined;
         this.sendTableHelloAction = undefined;
@@ -527,6 +563,16 @@ export class PartySessionService {
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
+    }
+
+    /** Spar lobby: broadcast my ready state (doc 25 §6). */
+    sendSparReady(ready: boolean): void {
+        this.sendSparReadyAction?.({ ready: ready ? 1 : 0 });
+    }
+
+    /** Spar opener → everyone: seed, ruleset and seat order for the arena. */
+    broadcastDojoStart(payload: DojoStartPayload): void {
+        this.sendDojoStartAction?.(payload);
     }
 
     /**

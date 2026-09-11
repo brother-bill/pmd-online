@@ -35,6 +35,8 @@ import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
+import type { TicketActivity, TicketLedger } from '../../../shared/lib/multiplayer/dojo-tickets';
+import { canSpendTicket, ledgerForDay, spendTicket } from '../../../shared/lib/multiplayer/dojo-tickets';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -99,6 +101,35 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
+    // ─── daily activity tickets (doc 25 §5) ───
+
+    /**
+     * Today's ticket ledger, rolled over if the stored one is from an older
+     * day. Read-only — the rollover is not written back until something is
+     * actually spent, so merely opening the Spar tab never touches the save.
+     */
+    async getTicketLedger(now = new Date()): Promise<TicketLedger> {
+        const profile = await this.getProfile();
+        return ledgerForDay(profile.activityTickets, now);
+    }
+
+    /**
+     * Spend one shared ticket. Returns the ledger AFTER the attempt, plus
+     * whether it went through — refused at the cap, and the refusal is the
+     * ledger coming back unchanged, so a caller that ignores `spent` still
+     * cannot push the count past the cap.
+     */
+    async spendActivityTicket(
+        activity: TicketActivity,
+        now = new Date(),
+    ): Promise<{ ledger: TicketLedger; spent: boolean }> {
+        const current = await this.getTicketLedger(now);
+        if (!canSpendTicket(current)) return { ledger: current, spent: false };
+        const next = spendTicket(current, activity);
+        await this.updateProfile({ activityTickets: next });
+        return { ledger: next, spent: true };
     }
 
     // ─── home (doc 22 §4: the west-road plot) ───

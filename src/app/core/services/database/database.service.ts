@@ -14,6 +14,7 @@ import type {
 import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { TicketLedger } from '../../../shared/lib/multiplayer/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
@@ -54,6 +55,12 @@ export interface PmdProfile {
     /** The one-time post-quiz partner pick (doc 13 §13). */
     partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
+    /**
+     * Shared daily activity tickets (doc 25 §5) — sparring and the solo
+     * mazes draw from one pool. Absent = none spent today. See
+     * shared/lib/multiplayer/dojo-tickets.ts for the rollover rules.
+     */
+    activityTickets?: TicketLedger;
     updatedAt: string;
 }
 
@@ -334,11 +341,14 @@ export class DatabaseService {
                     schema: pmdProfileSchema,
                     // v1 added optional settings; v2 added optional bankMoney (absent = 0);
                     // v3 added optional story/heroRosterId/partnerRosterId (backfilled
-                    // lazily by StoryStateService.cast())
+                    // lazily by StoryStateService.cast()); v4 added optional
+                    // activityTickets (absent = nothing spent today) — all optional,
+                    // so every step is the identity transform.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
+                        4: (d: unknown) => d,
                     },
                 },
                 pmdRoster: {
