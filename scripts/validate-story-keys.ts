@@ -259,6 +259,36 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
     }
 }
 
+// hub-chatter.ts (doc 20 §5): the ambient layer is entirely keyBase-built —
+// every cast member has `${keyBase}.name` and every chatter entry has
+// `${keyBase}.1 … .${lines}`. Without this block the whole town is invisible
+// to CI, which is exactly the failure doc 20 §9 warns about.
+{
+    const file = 'app/shared/config/hub-chatter.ts';
+    const text = readFileSync(join(SRC, file), 'utf-8');
+
+    const castBases = [...text.matchAll(/keyBase:\s*'(story\.cast\.[a-z0-9-]+)'/g)].map(
+        m => m[1],
+    );
+    if (castBases.length === 0) fail(`${file}: no cast keyBase values found — scraper broken?`);
+    for (const base of castBases) CONFIG_KEYS.push({ key: `${base}.name`, from: file });
+
+    // `keyBase` and `lines` are adjacent rows of the same literal, and the
+    // count is what says how many lines must exist — reading them as a pair
+    // is what makes "entry added, lines forgotten" fail here.
+    const entries = [
+        ...text.matchAll(/keyBase:\s*'(story\.chatter\.[a-z0-9-]+)',\s*\n\s*lines:\s*(\d+)/g),
+    ];
+    if (entries.length === 0) {
+        fail(`${file}: no chatter keyBase/lines pairs found — scraper broken?`);
+    }
+    for (const [, base, count] of entries) {
+        for (let i = 1; i <= Number(count); i++) {
+            CONFIG_KEYS.push({ key: `${base}.${i}`, from: file });
+        }
+    }
+}
+
 // board-notices.ts: every notice renders `${keyBase}.notice`.
 {
     const file = 'app/shared/config/board-notices.ts';

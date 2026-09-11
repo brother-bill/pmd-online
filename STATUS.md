@@ -98,6 +98,41 @@ Known follow-ups: `pmdTownRecords` is local-only until `libs/pmd-contracts`
 (superproject repo) gains a `townRecords` blob field; the day key is the local
 clock until `GET pmd/day` (doc 21 §4.2) exists.
 
+## Completed (ambient NPC dialog, 2026-09-11)
+
+Doc 20 §5's ambient layer: the hub's station NPCs now talk without being
+asked. The system half is done; the content is a seed pool, not the finished
+cast (the story-production pass writes the rest).
+
+- **Content model** — `shared/config/hub-chatter.ts`: `ChatterDef`
+  (1 speaker = overhead line, 2 = an alternating exchange), `HUB_CAST` (14
+  station NPCs, keyed names), and conditions over state that already exists —
+  rank tier, story beats, recorded choices, party composition, UTC weekday,
+  the day's visitor, and NPC standing. Speaker ids ARE hub station keys, so a
+  forgotten place or a gated station silences its cast with no special case.
+- **Selection** — pure and deterministic: weighted single-draw seeded on
+  `${dayKey}:${round}` (two party members in the same square on the same day
+  open with the same argument), with a no-repeat rule that suppresses both a
+  6-minute window and the last 6 things the town said. Out of fresh lines,
+  it returns null — silence beats a repeat.
+- **Presentation** — chat's speech bubbles on a second `ChatBubbleManager`,
+  anchored over each speaker above its station sign, glued on `postupdate`;
+  one bubble at a time; never opens a dialog, never takes focus or input, and
+  yields to cutscenes, dialogs, the menu, the chat panel and fishing.
+- **Seed content** — 32 entries / 79 lines across all 14 station NPCs, keyed
+  `story.chatter.*` + `story.cast.*` in en/es/ja (es/ja carry English, the
+  documented launch policy), in doc 20 §3's register: the Kecleon eighty-Poké
+  feud, Persian vs Chansey's filing, Ampharos's lamp list, five rank bands
+  talking about your team, and both `bidoof-savings` outcomes.
+- **A11y** — the Team Log's Town page is now "Overheard in the square", a
+  `role="log"` reprint of the session's lines: the timed canvas bubbles are
+  never the only way to read anything. Bubble pop respects reduced motion.
+  `__pmdTestApi.hubChatter()` exposes the same log.
+- **Offline** — no network call anywhere in the layer (a spec fails if
+  `fetch` is touched); an unreadable local save leaves the square quiet, and
+  the next refresh recovers. `validate-story-keys` now scrapes the config's
+  `keyBase`/`lines` pairs, so a line added without its i18n fails CI.
+
 ## Completed (item-system fix campaign, 2026-07-17)
 
 A code-level item audit surfaced four defects; all closed (329 unit tests green,
