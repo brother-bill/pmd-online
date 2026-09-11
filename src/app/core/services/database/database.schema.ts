@@ -431,7 +431,7 @@ export const pmdTownRecordsSchema = {
  * T2a writes only `tier` and `visibility`.
  */
 export const pmdHomeSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -447,25 +447,34 @@ export const pmdHomeSchema = {
         visibility: {
             type: 'string',
         },
-        /** Room layout records (T2b+). */
+        /**
+         * Room layout records (T2b): `{ id, w, h, wallpaper?, floor?,
+         * placed[] }`. Kept as free-form objects rather than a nested
+         * schema — RxDB would need a version bump for every new furniture
+         * field, and the editor already validates what it reads.
+         */
         rooms: {
             type: 'array',
             items: {
                 type: 'object',
             },
         },
-        /** Placed furniture records (T2b). */
+        /** Exterior placements (T2b); interior pieces live inside `rooms`. */
         placed: {
             type: 'array',
             items: {
                 type: 'object',
             },
         },
-        /** Resident records (post-T2c). */
+        /**
+         * v1 (T2b): resident ROSTER IDS (doc 22 §7), not records. The roster
+         * entry stays the truth about the Pokémon; `resident` is derived
+         * from this list, which is why doc 22 §7 needed no pmdRoster bump.
+         */
         residents: {
             type: 'array',
             items: {
-                type: 'object',
+                type: 'string',
             },
         },
         updatedAt: {

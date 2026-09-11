@@ -1,10 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import type {
-    Mission,
-    PmdSaveBlob,
-    RegisterOrigin,
-    Withdrawal,
-} from '@singularity/pmd-contracts';
+import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
     PmdHome,
@@ -13,6 +8,7 @@ import type {
     PmdProfile,
     PmdRosterEntry,
     PmdTownRecords,
+    RosterOrigin,
 } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { MARKET_UI } from '../../../shared/config/balance.config';
@@ -211,8 +207,15 @@ export class SaveService {
              * Re-adding an existing id is a no-op that returns the entry.
              */
             id?: string;
-            /** Register provenance (doc 28) — marks a server-minted member. */
-            origin?: RegisterOrigin;
+            /**
+             * Provenance. A `RegisterOrigin` ('starter', 'raid', …) means the
+             * entry mirrors a register row (doc 28); 'pond' means it was
+             * fished (doc 27 §5); absent means an ordinary dungeon recruit.
+             * What marks an entry VERIFIED is `vaultId`, not this — a local
+             * provenance and a register one are different facts that happen
+             * to answer the same question.
+             */
+            origin?: RosterOrigin;
             /** The register uuid this member mirrors. */
             vaultId?: string;
             gender?: 'M' | 'F';
@@ -1006,6 +1009,23 @@ export class SaveService {
             money: profile.money - clean,
             bankMoney: (profile.bankMoney ?? 0) + clean,
         });
+        return true;
+    }
+
+    /**
+     * Spend BANKED Poké directly, without it passing through the bag
+     * (doc 22 §1.1): a home deed is bought from the vault, so a team
+     * collapse on the way to the bank can never cost you a house. Deliberately
+     * not `withdrawMoney` + `spendMoney` — that pair leaves a window where
+     * the money is carried, which is exactly the risk the rule removes.
+     */
+    async spendBankMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        const banked = profile.bankMoney ?? 0;
+        if (clean < 0) return false;
+        if (banked < clean) return false;
+        await this.updateProfile({ bankMoney: banked - clean });
         return true;
     }
 

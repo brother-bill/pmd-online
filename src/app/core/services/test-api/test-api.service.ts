@@ -23,6 +23,8 @@ import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
+import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
+import { FishingService } from '../fishing/fishing.service';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
@@ -40,6 +42,7 @@ const HUB_STATION_DIALOGS: Record<
     | 'bank'
     | 'party'
     | 'post'
+    | 'pond'
     | 'log',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -53,6 +56,7 @@ const HUB_STATION_DIALOGS: Record<
     party: { component: PartyDialogComponent },
     /** Pelipper's Trade Post (doc 24): market/vault/parcel e2e, DOM-only. */
     post: { component: TradePostDialogComponent },
+    pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
 };
@@ -79,6 +83,7 @@ export class TestApiService {
     private readonly dialogs = inject(DialogService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
+    private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
@@ -221,6 +226,17 @@ export class TestApiService {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             earnMoney: (amount: number) => this.save.earnMoney(amount),
+            /** Whiscash Pond probes (doc 27): drive + read the minigame. */
+            fishingState: () => ({
+                active: this.fishing.active(),
+                phase: this.fishing.phase(),
+                rod: this.fishing.rod(),
+                messages: [...this.fishing.messages()],
+            }),
+            startFishing: () => this.fishing.start(),
+            fishingPress: () => this.fishing.press(),
+            fishingRelease: () => this.fishing.release(),
+            endFishing: () => this.fishing.end(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),

@@ -4,9 +4,18 @@ import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import type { RegisterOrigin } from '@singularity/pmd-contracts';
+
+/**
+ * Roster provenance. Register origins (doc 28) mark server-minted members;
+ * 'pond' is the local one doc 27 §5 adds. Kept as one closed union so a new
+ * feature's provenance is a deliberate addition here rather than a loose
+ * string that nothing checks.
+ */
+export type RosterOrigin = RegisterOrigin | 'pond';
 import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
     id: string;
@@ -75,13 +84,17 @@ export interface PmdRosterEntry {
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
     /**
      * Where this member came from (schema v6). Absent = recruited in a
-     * dungeon, the ordinary case. Present = it mirrors a REGISTER row
-     * (doc 28), so it is server-minted and verified — and it keeps the
-     * register's own vocabulary ('starter', 'raid', …), because a raid prize
-     * that travelled through the Trade Post is still a raid prize.
+     * dungeon, the ordinary case. A `RegisterOrigin` means it mirrors a
+     * REGISTER row (doc 28) and keeps the register's own vocabulary —
+     * a raid prize that travelled through the Trade Post is still a raid
+     * prize. 'pond' means it was fished (doc 27 §5).
      */
-    origin?: RegisterOrigin;
-    /** The register uuid this member mirrors (schema v6); absent = local-born. */
+    origin?: RosterOrigin;
+    /**
+     * The register uuid this member mirrors (schema v6); absent = local-born.
+     * THIS, not `origin`, is what marks an entry as verified: a local
+     * provenance and a register one answer the same question differently.
+     */
     vaultId?: string;
     recruitedAt: string;
 }
@@ -187,8 +200,9 @@ export interface PmdTownRecords {
      * list that makes re-applying a re-claimed payload a no-op.
      */
     collectedIds?: string[];
+    /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
+    fishing?: PmdFishingRecord;
     /** Opaque records owned by the later feature tickets. */
-    fishing?: Record<string, unknown>;
     dojo?: Record<string, unknown>;
     yard?: Record<string, unknown>;
     updatedAt?: string;
@@ -197,8 +211,7 @@ export interface PmdTownRecords {
 /**
  * The player's home on the west-road plot (doc 22 §4): singleton (id
  * 'main'), all fields optional beyond the id. T2a writes tier/visibility;
- * rooms/placed/residents belong to later tickets and stay untyped records
- * until theirs land.
+ * T2b writes rooms (with their placed furniture) and residents.
  */
 export interface PmdHome {
     id: string;
@@ -208,7 +221,8 @@ export interface PmdHome {
     visibility?: 'private' | 'party' | 'open';
     rooms?: Record<string, unknown>[];
     placed?: Record<string, unknown>[];
-    residents?: Record<string, unknown>[];
+    /** Roster ids of the Pokémon living here (doc 22 §7). */
+    residents?: string[];
     updatedAt?: string;
 }
 
@@ -321,6 +335,11 @@ export class DatabaseService {
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,
+                    // v1 (T2b) retyped `residents` from records to roster
+                    // ids. Nothing had written the field yet, so the
+                    // identity passthrough every other collection uses is
+                    // the whole migration.
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,
