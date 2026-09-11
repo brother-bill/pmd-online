@@ -647,10 +647,14 @@ export class BulletinBoardDialogComponent {
         if (mission.kind === 'story') {
             const quest = getStoryQuest(mission.id.replace(/^story-/, ''));
             if (quest) {
-                const profile = await this.save.getProfile();
-                const storyFlags = { ...profile.storyFlags };
-                for (const flag of quest.setsFlags) storyFlags[flag] = true;
-                await this.save.updateProfile({ storyFlags });
+                // Read inside the lock: the RP award above and the notice
+                // flags written on board open are profile writes too, and a
+                // spread of a stale flag map would undo them.
+                await this.save.mutateProfile(current => {
+                    const storyFlags = { ...current.storyFlags };
+                    for (const flag of quest.setsFlags) storyFlags[flag] = true;
+                    return { patch: { storyFlags }, result: null };
+                });
                 this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
                     StoryTextDialogComponent,
                     { data: { lines: quest.outro } },

@@ -1386,11 +1386,15 @@ export class HubWorldScene extends BaseScene {
 
     /** The collapse lands (doc 05 §4 rule 5): money cut, partial loot, run cleared. */
     private async settleCollapse(state: PmdRunState): Promise<void> {
-        const profile = await this.save.getProfile();
-        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
-        if (moneyLost > 0) {
-            await this.save.updateProfile({ money: profile.money - moneyLost });
-        }
+        // The cut is taken from the balance inside the lock: a quicksave or a
+        // mission payout landing between the read and the write would either
+        // be erased or have the penalty applied to the wrong balance.
+        await this.save.mutateProfile(current => {
+            const lost = Math.floor(current.money * BALANCE.collapseMoneyLossPct);
+            return lost > 0
+                ? { patch: { money: current.money - lost }, result: lost }
+                : { patch: {}, result: 0 };
+        });
         await this.bankLootToStorage(state.inventory, 1 - BALANCE.collapseItemLossPct);
         // The SOS thank-you was set aside at post time — no rescue came, so
         // it returns in full (not subject to the collapse loss cut). The

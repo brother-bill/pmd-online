@@ -4204,12 +4204,15 @@ export class DungeonScene extends BaseScene {
     /** Team collapse penalty (doc 03 §4); item loss lands with the doc 06 bag.
      *  Returns the money lost so the results dialog can credit it. */
     private async applyCollapsePenalty(): Promise<number> {
-        const profile = await this.saveService.getProfile();
-        const moneyLost = Math.floor(profile.money * BALANCE.collapseMoneyLossPct);
-        if (moneyLost > 0) {
-            await this.saveService.updateProfile({ money: profile.money - moneyLost });
-        }
-        return moneyLost;
+        // The balance the cut is computed from and the debit are one
+        // mutation — the quicksave that runs alongside a collapse is the
+        // interleaving that made pmdProfile conflict on CI.
+        return this.saveService.mutateProfile(current => {
+            const moneyLost = Math.floor(current.money * BALANCE.collapseMoneyLossPct);
+            return moneyLost > 0
+                ? { patch: { money: current.money - moneyLost }, result: moneyLost }
+                : { patch: {}, result: 0 };
+        });
     }
 
     /**
