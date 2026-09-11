@@ -2411,6 +2411,18 @@
             "teammate": "teammate",
             "teammates": "teammates",
             "done": "done"
+        },
+        "settings": {
+            "interface": {
+                "title": "Interface",
+                "scaleLabel": "UI size",
+                "scaleHint": "Makes the whole interface — HUD, menus and dialogs — larger or smaller. Applies straight away and is remembered.",
+                "scaleValue": "{{pct}}%",
+                "scaleValueDefault": "{{pct}}% (default)",
+                "scaleAnnounce": "UI size {{pct}} percent",
+                "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
+                "scaleReset": "Reset to default"
+            }
         }
     },
     "species": {

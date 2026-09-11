@@ -6,7 +6,13 @@ import {
     UI_DESIGN_HEIGHT,
     UI_DESIGN_WIDTH,
     UI_FONT_LINE_HEIGHT,
+    UI_SCALE_PREF_DEFAULT,
+    UI_SCALE_PREF_MAX,
+    UI_SCALE_PREF_MIN,
+    UI_SCALE_PREF_STEP,
+    UI_SCALE_PREF_STEPS,
     UI_SCALE_VARS,
+    clampUiScalePref,
     computeUiScaleVars,
 } from './ui-scale.config';
 
@@ -142,6 +148,134 @@ describe('UI magnification — one model, two mount points', () => {
         const above = computeUiScaleVars(aboveW, UI_DESIGN_HEIGHT);
         expect(dialogMagnification(above)).toBeGreaterThan(MIN_UI_MAGNIFICATION);
         expect(hudMagnification(above)).toBeCloseTo(dialogMagnification(above), 10);
+    });
+});
+
+/**
+ * The player's magnification preference (WCAG 2.2 SC 1.4.4).
+ *
+ * It multiplies into the SAME `--ui-magnification` the two chains already
+ * share, upstream of where they split, so the interesting question is not
+ * "does it scale" but "does every invariant the model already had survive
+ * at every step of the range" — parity, the floor, the pane's viewport cap
+ * and the design box covering the container. Those four are the whole of
+ * what keeps the UI on-screen, so they are re-asserted per step rather than
+ * only at 1x.
+ */
+describe('UI magnification — the player preference', () => {
+    it('enumerates the range as an ordered step grid', () => {
+        expect(UI_SCALE_PREF_STEPS[0]).toBe(UI_SCALE_PREF_MIN);
+        expect(UI_SCALE_PREF_STEPS[UI_SCALE_PREF_STEPS.length - 1]).toBe(UI_SCALE_PREF_MAX);
+        expect(UI_SCALE_PREF_STEPS).toContain(UI_SCALE_PREF_DEFAULT);
+        for (let i = 1; i < UI_SCALE_PREF_STEPS.length; i++) {
+            expect(UI_SCALE_PREF_STEPS[i] - UI_SCALE_PREF_STEPS[i - 1]).toBeCloseTo(
+                UI_SCALE_PREF_STEP,
+                10,
+            );
+        }
+        // SC 1.4.4 asks for 200%; the top of the range has to actually reach it.
+        expect(UI_SCALE_PREF_MAX).toBeGreaterThanOrEqual(2);
+    });
+
+    it('snaps anything off-grid, out of range or not a number onto a step', () => {
+        for (const step of UI_SCALE_PREF_STEPS) {
+            expect(clampUiScalePref(step)).toBe(step);
+        }
+        expect(clampUiScalePref(UI_SCALE_PREF_MIN - 5)).toBe(UI_SCALE_PREF_MIN);
+        expect(clampUiScalePref(UI_SCALE_PREF_MAX + 5)).toBe(UI_SCALE_PREF_MAX);
+        expect(clampUiScalePref(1.3)).toBe(1.25);
+        expect(clampUiScalePref(1.2)).toBe(1.25);
+        for (const rubbish of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+            expect(clampUiScalePref(rubbish)).toBe(UI_SCALE_PREF_DEFAULT);
+        }
+    });
+
+    it('changes nothing at the default', () => {
+        // The no-regression lock: a player who never opens the setting must
+        // get byte-identical properties to before it shipped.
+        for (const { w, h } of VIEWPORTS) {
+            expect(computeUiScaleVars(w, h, UI_SCALE_PREF_DEFAULT)).toEqual(
+                computeUiScaleVars(w, h),
+            );
+        }
+        expect(computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT, UI_SCALE_PREF_DEFAULT)[
+            '--ui-magnification'
+        ]).toBe(String(UI_DESIGN_FONT_SCALE));
+    });
+
+    it('clamps a corrupted preference before it reaches the properties', () => {
+        // A hand-edited localStorage blob must not be able to publish a 40x
+        // interface — the service clamps on read, and so does this.
+        const wild = computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT, 40);
+        expect(wild).toEqual(computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT, UI_SCALE_PREF_MAX));
+        const broken = computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT, Number.NaN);
+        expect(broken).toEqual(computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT));
+    });
+
+    for (const preference of UI_SCALE_PREF_STEPS) {
+        describe(`at ${preference}x`, () => {
+            for (const { name, w, h } of VIEWPORTS) {
+                it(`keeps every invariant on ${name}`, () => {
+                    const vars = computeUiScaleVars(w, h, preference);
+
+                    // 1. The two chains still agree — the preference lands
+                    //    upstream of the split, so it cannot separate them.
+                    expect(hudMagnification(vars)).toBeCloseTo(dialogMagnification(vars), 10);
+
+                    // 2. The smallest setting never breaches legibility.
+                    expect(dialogMagnification(vars)).toBeGreaterThanOrEqual(
+                        MIN_UI_MAGNIFICATION - 1e-9,
+                    );
+
+                    // 3. The largest setting cannot push a dialog off-screen:
+                    //    the pane's 96dvw/92dvh caps multiply by this, so the
+                    //    product staying 1 IS "capped to the real viewport".
+                    expect(
+                        num(vars, '--ui-dialog-zoom-inv') * dialogMagnification(vars),
+                    ).toBeCloseTo(1, 10);
+
+                    // 4. ...and cannot push the HUD off either: the design box
+                    //    still covers the container exactly, so edge anchors
+                    //    land on real edges. Magnifying costs design-space
+                    //    area, never position.
+                    expect(num(vars, '--ui-box-w') * num(vars, '--ui-scale')).toBeCloseTo(w, 6);
+                    expect(num(vars, '--ui-box-h') * num(vars, '--ui-scale')).toBeCloseTo(h, 6);
+                });
+            }
+        });
+    }
+
+    it('never shrinks the UI as the player asks for more of it', () => {
+        for (const { name, w, h } of VIEWPORTS) {
+            let previous = 0;
+            for (const preference of UI_SCALE_PREF_STEPS) {
+                const magnification = dialogMagnification(computeUiScaleVars(w, h, preference));
+                expect(magnification, `${name} @ ${preference}x`).toBeGreaterThanOrEqual(previous);
+                previous = magnification;
+            }
+        }
+    });
+
+    it('scales the whole range on a desktop, where nothing is floored', () => {
+        const base = dialogMagnification(computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT));
+        for (const preference of UI_SCALE_PREF_STEPS) {
+            const vars = computeUiScaleVars(UI_DESIGN_WIDTH, UI_DESIGN_HEIGHT, preference);
+            expect(dialogMagnification(vars)).toBeCloseTo(base * preference, 10);
+        }
+    });
+
+    it('still does something on a phone, where the automatic scale is floored', () => {
+        // The reason the preference multiplies the FLOORED magnification and
+        // not the raw fit: a portrait phone's raw magnification is ~0.5, so
+        // multiplying that would leave the setting inert from 1x to 2.6x —
+        // no effect at exactly the size where a player most wants one.
+        const at1x = dialogMagnification(computeUiScaleVars(390, 844));
+        expect(at1x).toBe(MIN_UI_MAGNIFICATION);
+        const at2x = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MAX));
+        expect(at2x).toBeCloseTo(MIN_UI_MAGNIFICATION * UI_SCALE_PREF_MAX, 10);
+        // ...and the floor still catches the reduction that would breach it.
+        const atMin = dialogMagnification(computeUiScaleVars(390, 844, UI_SCALE_PREF_MIN));
+        expect(atMin).toBe(MIN_UI_MAGNIFICATION);
     });
 });
 

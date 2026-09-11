@@ -1,6 +1,6 @@
 import type { AfterViewInit, OnDestroy } from '@angular/core';
 import { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { SceneService } from '../../../services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -13,6 +13,7 @@ import { FishingOverlayComponent } from '../../../../shared/components/overlays/
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
+import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
 
 @Component({
     selector: 'app-ui-overlay',
@@ -33,6 +34,7 @@ import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-
 })
 export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
     private elementRef = inject(ElementRef);
+    private readonly uiSettings = inject(UiSettingsService);
 
     // Expose Scenes to the template
     protected readonly Scenes = Scenes;
@@ -42,28 +44,55 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
     private destroy$ = new Subject<void>();
     private resizeObserver!: ResizeObserver;
 
+    /** Last measured container, so a preference change can republish. */
+    private containerWidth = 0;
+    private containerHeight = 0;
+
+    constructor() {
+        // The player's magnification preference applies LIVE: the setting is
+        // changed from a dialog that is itself zoomed by what this publishes,
+        // so it has to be republished on the signal rather than on the next
+        // resize (which may never come).
+        effect(() => {
+            this.uiSettings.scale();
+            if (this.containerWidth > 0) this.publish();
+        });
+    }
+
     ngAfterViewInit() {
         this.resizeObserver = new ResizeObserver(entries => {
             for (const entry of entries) {
-                // One model, one floor, one place it is computed — see
-                // shared/config/ui-scale.config.ts. Both magnification chains
-                // (this overlay's transform + --ui-font-scale, and the CDK
-                // panes' zoom) read the properties it returns, so they cannot
-                // disagree about how big "3x" is.
-                const vars = computeUiScaleVars(
-                    entry.contentRect.width,
-                    entry.contentRect.height,
-                );
-                // Set on :root, not on the wrapper: dialogs portal out to the
-                // body-level CDK overlay container and would never see them
-                // on a descendant of this component.
-                const root = document.documentElement;
-                for (const name of UI_SCALE_VARS) {
-                    root.style.setProperty(name, vars[name]);
-                }
+                this.containerWidth = entry.contentRect.width;
+                this.containerHeight = entry.contentRect.height;
+                this.publish();
             }
         });
         this.resizeObserver.observe(this.elementRef.nativeElement);
+    }
+
+    /**
+     * Push the model onto `:root`.
+     *
+     * One model, one floor, one place it is computed — see
+     * shared/config/ui-scale.config.ts. Both magnification chains (this
+     * overlay's transform + --ui-font-scale, and the CDK panes' zoom) read
+     * the properties it returns, so they cannot disagree about how big "3x"
+     * is, and the player's preference is folded in there rather than here so
+     * that it reaches both of them by construction.
+     */
+    private publish(): void {
+        const vars = computeUiScaleVars(
+            this.containerWidth,
+            this.containerHeight,
+            this.uiSettings.scale(),
+        );
+        // Set on :root, not on the wrapper: dialogs portal out to the
+        // body-level CDK overlay container and would never see them on a
+        // descendant of this component.
+        const root = document.documentElement;
+        for (const name of UI_SCALE_VARS) {
+            root.style.setProperty(name, vars[name]);
+        }
     }
 
     ngOnDestroy() {
