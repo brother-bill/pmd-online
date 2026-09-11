@@ -1,0 +1,228 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { MarketPage, VaultResponse } from '@singularity/pmd-contracts';
+import { TradePostDialogComponent } from './trade-post-dialog.component';
+import { MarketService } from '../../../../core/services/market/market.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { StoryStateService } from '../../../../core/services/story/story-state.service';
+
+/**
+ * The Post's face (doc 24 §8). Rendered against the REAL en.json, so a
+ * renamed or dropped `story.market.*` key fails here as well as in
+ * validate:story-keys, and the accessibility contract is asserted on the DOM
+ * that actually ships: tablist semantics, announced sort order, a labelled
+ * price input, and the offline face reading as an authored line rather than
+ * an error.
+ */
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(p => join(process.cwd(), p))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+/** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        ),
+};
+
+const emptyMarketPage: MarketPage = { items: [], nextCursor: null, hasMore: false };
+const emptyVault: VaultResponse = {
+    items: [],
+    pokemon: [],
+    wallet: 0,
+    frozen: false,
+    serverTime: '2026-09-11T00:00:00.000Z',
+};
+
+function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
+    return {
+        signedIn: false,
+        browse: async () => ({ data: emptyMarketPage, source: 'local' as const }),
+        myListings: async () => ({ data: emptyMarketPage, source: 'local' as const }),
+        vault: async () => ({ data: emptyVault, source: 'local' as const }),
+        imports: async () => ({
+            data: { dayKey: '', serverTime: '', rows: [] },
+            source: 'local' as const,
+        }),
+        parcels: async () => ({ data: { inbox: [], outbox: [] }, source: 'local' as const }),
+        ...overrides,
+    };
+}
+
+/** Let the component's async loads settle, then re-render. */
+async function flush(fixture: { detectChanges(): void }): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+    }
+}
+
+async function render(market: ReturnType<typeof marketStub>) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        imports: [TradePostDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: () => undefined } },
+            { provide: MarketService, useValue: market },
+            { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: 0 }) } },
+            { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: DialogService, useValue: { confirm: async () => false } },
+            { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
+            { provide: TranslationService, useValue: transStub },
+        ],
+    });
+    const fixture = TestBed.createComponent(TradePostDialogComponent);
+    fixture.detectChanges();
+    await flush(fixture);
+    return fixture;
+}
+
+describe('Trade Post dialog (doc 24 §8)', () => {
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+        const fixture = await render(marketStub());
+        host = fixture.nativeElement as HTMLElement;
+    });
+
+    it('is a tablist with one counter per tab, exactly one selected', () => {
+        const tabs = [...host.querySelectorAll('[role="tab"]')];
+        expect(tabs).toHaveLength(5);
+        expect(host.querySelector('[role="tablist"]')).not.toBeNull();
+        expect(tabs.filter(t => t.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+        // Each tab names the panel it drives, and the panel names it back
+        const selected = tabs.find(t => t.getAttribute('aria-selected') === 'true')!;
+        const panel = host.querySelector('[role="tabpanel"]')!;
+        expect(selected.getAttribute('aria-controls')).toBe(panel.id);
+        expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+    });
+
+    it('announces sort state on the sortable headers, not by colour', () => {
+        const sortable = [...host.querySelectorAll('th[aria-sort]')];
+        expect(sortable.length).toBeGreaterThan(0);
+        // Default sort is 'newest': the Listed column is sorted, the rest not
+        const states = sortable.map(th => th.getAttribute('aria-sort'));
+        expect(states).toContain('ascending');
+        expect(states).toContain('none');
+        // The sorted header's own label carries the direction glyph, so the
+        // state survives without colour or an icon font.
+        const sortedHeader = sortable.find(th => th.getAttribute('aria-sort') === 'ascending')!;
+        expect(sortedHeader.textContent).toContain('▲');
+        // …and its accessible name says it in words.
+        const button = sortedHeader.querySelector('button')!;
+        expect(button.getAttribute('aria-label')).toContain(
+            lookup('story.market.sort.ascending'),
+        );
+    });
+
+    it('gives the market table a caption so the grid is not an unlabelled slab', () => {
+        expect(host.querySelector('caption')?.textContent?.trim()).toBe(
+            lookup('story.market.table.caption'),
+        );
+    });
+
+    it('shows guests the read-only face and the sign-in affordance', () => {
+        expect(host.textContent).toContain(lookup('story.market.guest.signin'));
+        // No buy affordance without an account
+        expect(host.querySelector('tbody button')).toBeNull();
+    });
+
+    it('wears the offline face — an authored line, never an error or a spinner', () => {
+        const delayed = host.querySelector('[role="note"]');
+        expect(delayed?.textContent).toContain('Courier');
+        expect(host.textContent).toContain(lookup('story.square.post.delayed'));
+        // Nothing simulated: an empty cached page reads as empty, not as
+        // invented listings.
+        expect(host.textContent).toContain(lookup('story.market.empty.market'));
+    });
+
+    it('has one live region so results are announced, not only shown', () => {
+        const live = host.querySelectorAll('[aria-live]');
+        expect(live).toHaveLength(1);
+        expect(live[0].getAttribute('role')).toBe('status');
+    });
+
+    it('the Imports counter carries the Kecleon brothers’ standing line', async () => {
+        const fixture = await render(marketStub({ signedIn: true }));
+        const element = fixture.nativeElement as HTMLElement;
+        const importsTab = [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+            t => t.textContent?.includes(lookup('story.market.tabs.imports')),
+        )!;
+        importsTab.click();
+        fixture.detectChanges();
+        await flush(fixture);
+        expect(element.textContent).toContain(lookup('story.square.post.kecleon.1'));
+    });
+
+    it('the stall price input is labelled and describes its own bounds', async () => {
+        const fixture = await render(
+            marketStub({
+                signedIn: true,
+                vault: async () => ({
+                    data: {
+                        ...emptyVault,
+                        items: [
+                            {
+                                id: 1,
+                                itemId: 'reviver_seed',
+                                qty: 1,
+                                provenance: {
+                                    mint: {
+                                        source: 'board' as const,
+                                        sourceId: 'mission-1',
+                                        dayKey: '2026-09-10',
+                                        mintedFor: 7,
+                                        at: '2026-09-10T00:00:00.000Z',
+                                    },
+                                    chain: [],
+                                },
+                                updatedAt: '2026-09-10T00:00:00.000Z',
+                            },
+                        ],
+                    },
+                    source: 'server' as const,
+                }),
+            }),
+        );
+        const element = fixture.nativeElement as HTMLElement;
+        const stallTab = [...element.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+            t => t.textContent?.includes(lookup('story.market.tabs.stall')),
+        )!;
+        stallTab.click();
+        fixture.detectChanges();
+        await flush(fixture);
+
+        const pick = [...element.querySelectorAll<HTMLButtonElement>('.row button')].find(
+            b => b.textContent?.includes(lookup('story.market.list.pick')),
+        );
+        if (!pick) throw new Error(`no pick button in: ${element.textContent}`);
+        pick.click();
+        fixture.detectChanges();
+
+        const input = element.querySelector<HTMLInputElement>('#post-price')!;
+        expect(input).not.toBeNull();
+        expect(element.querySelector(`label[for="post-price"]`)).not.toBeNull();
+        const hint = element.querySelector(`#${input.getAttribute('aria-describedby')}`)!;
+        expect(hint.textContent).toContain('P');
+        // The reference price is quoted where the ask is typed
+        expect(hint.textContent).toContain('Kecleon Imports asks');
+    });
+});

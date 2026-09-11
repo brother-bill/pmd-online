@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
+import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
-import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
     PmdHome,
@@ -11,6 +11,7 @@ import type {
     PmdTownRecords,
     RosterOrigin,
 } from '../database/database.service';
+import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     applyRosterQuery,
@@ -41,6 +42,24 @@ import { canSpendTicket, ledgerForDay, spendTicket } from '../../../shared/lib/m
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
 
+/**
+ * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
+ * exception: an unplaceable good leaves the Vault untouched and is reported
+ * so Pelipper can say why.
+ */
+export type VaultWithdrawalOutcome =
+    | {
+          applied: false;
+          /**
+           * 'duplicate' — this ack id already landed here (retry / replay);
+           * 'poke-gated' — the sync blob can't carry bankMoney yet (doc 21 M-A);
+           * 'unsupported-item' — this build's registry has no such item.
+           */
+          reason: 'duplicate' | 'poke-gated' | 'unsupported-item';
+      }
+    | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
+    | { applied: true; kind: 'pokemon'; rosterId: string }
+    | { applied: true; kind: 'poke'; amount: number; bankMoney: number };
 /** Why a Set-free was refused — the UI turns this into the keyed line. */
 export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
 
@@ -270,16 +289,33 @@ export class SaveService {
             isBossRecruit?: boolean;
             shiny?: boolean;
             toStorage?: boolean;
+            /**
+             * Use this id instead of a generated one — the Trade Post
+             * withdrawal path passes the SERVER uuid (doc 24 §5), so the same
+             * registered mon can never exist twice under two local ids.
+             * Re-adding an existing id is a no-op that returns the entry.
+             */
+            id?: string;
             /** How it joined (doc 28 §3); omitted reads as 'unfiled'. */
             origin?: RosterOrigin;
+            /** The Vault uuid this member was withdrawn under. */
+            vaultId?: string;
+            gender?: 'M' | 'F';
+            iq?: number;
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
         const roster = await this.getRoster();
+        if (opts.id) {
+            const existing = roster.find(r => r.id === opts.id);
+            if (existing) return existing;
+        }
         const slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
-        const gender = rollGender(species);
+        const gender = opts.gender ?? rollGender(species);
         const entry: PmdRosterEntry = {
-            id: `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+            id:
+                opts.id ??
+                `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
             dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
             level,
@@ -290,7 +326,9 @@ export class SaveService {
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
+            ...(opts.iq ? { iq: opts.iq } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
+            ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -447,6 +485,7 @@ export class SaveService {
                 pendingReleases: doc.pendingReleases ?? [],
                 pendingRunReports: doc.pendingRunReports ?? [],
                 pendingPrizes: doc.pendingPrizes ?? [],
+                collectedIds: doc.collectedIds ?? [],
             };
         }
         const fresh: PmdTownRecords = {
@@ -455,6 +494,7 @@ export class SaveService {
             pendingReleases: [],
             pendingRunReports: [],
             pendingPrizes: [],
+            collectedIds: [],
             attestation: null,
             updatedAt: new Date().toISOString(),
         };
@@ -1101,6 +1141,123 @@ export class SaveService {
         if (profile.money < amount) return false;
         await this.updateProfile({ money: profile.money - amount });
         return true;
+    }
+
+    // ─── Trade Post withdrawal (doc 24 §5) ───
+
+    /**
+     * Whether this server hand-off id was already applied here.
+     *
+     * A withdrawal id is a row id (a number) on the wire; the ledger below has
+     * always been a list of strings and is part of the persisted save, so the
+     * id is stringified on the way in rather than migrating the collection.
+     */
+    async hasCollected(ackId: string | number): Promise<boolean> {
+        return (await this.getTownRecords()).collectedIds!.includes(String(ackId));
+    }
+
+    /**
+     * Claim an ack id. Returns false when it was ALREADY claimed — the caller
+     * must then not apply anything. Claiming happens BEFORE the goods land:
+     * the application below is local RxDB writes with no network in the way,
+     * so "claimed but not applied" is a far narrower window than "applied
+     * twice", and duplicating tradeable goods is the one failure the market's
+     * integrity can't absorb.
+     */
+    private async claimCollected(ackId: string): Promise<boolean> {
+        const collections = await this.db.collections();
+        const records = await this.getTownRecords();
+        const collected = records.collectedIds ?? [];
+        if (collected.includes(ackId)) return false;
+        await collections.pmdTownRecords.upsert({
+            ...records,
+            collectedIds: [...collected, ackId],
+            updatedAt: new Date().toISOString(),
+        });
+        return true;
+    }
+
+    /**
+     * Apply a Trade Post withdrawal (doc 24 §5) — the ONE way a server-side
+     * Vault good enters the client-authoritative save, and a one-way door:
+     * nothing here reads the bag, storage or roster to send anywhere.
+     *
+     * - items land in the bag under the rank slot cap, with the remainder in
+     *   the locked over-cap bin exactly like returning run loot;
+     * - a Pokémon joins the roster in STORAGE under the server uuid, stamped
+     *   `origin: 'vault'` so it stays verified (doc 28);
+     * - Poké goes to the Persian Bank balance — gated until the sync blob
+     *   carries `bankMoney` (doc 21 M-A), because a withdrawal the next cloud
+     *   restore would strip is worse than a withdrawal that waits.
+     *
+     * Idempotent by ack id; never throws for a good the client can't place.
+     * Callers checkpoint with `SyncService.markDirty()` afterwards (SaveService
+     * deliberately doesn't inject SyncService — SyncService injects IT).
+     */
+    async applyVaultWithdrawal(withdrawal: Withdrawal): Promise<VaultWithdrawalOutcome> {
+        const { id, payload } = withdrawal;
+
+        // Validate BEFORE claiming the ack, so a good this build can't place
+        // stays in the Vault and can be withdrawn again after an update.
+        if (payload.kind === 'item' && !getItemDef(payload.itemId)) {
+            return { applied: false, reason: 'unsupported-item' };
+        }
+        if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
+            return { applied: false, reason: 'poke-gated' };
+        }
+        if (!(await this.claimCollected(String(id)))) {
+            return { applied: false, reason: 'duplicate' };
+        }
+
+        switch (payload.kind) {
+            case 'item': {
+                const { itemId, qty } = payload;
+                const toBag = (await this.addToBag(itemId, qty, { enforceCap: true })) ? qty : 0;
+                if (toBag === 0) {
+                    // Bag is out of stack slots — the delivery waits in the
+                    // locked storage bin instead of being dropped.
+                    await this.bankToStorage(itemId, qty);
+                }
+                return {
+                    applied: true,
+                    kind: 'item',
+                    itemId,
+                    toBag,
+                    toStorage: qty - toBag,
+                };
+            }
+            case 'pokemon': {
+                // The gameplay half of a registered Pokémon lives in `mirror`
+                // and is mirrored off a save at sync (doc 28 §4) — a row the
+                // server minted but nobody has played yet simply has none, so
+                // it arrives at level 1 with no moves rather than being
+                // refused for a fact the register never claimed to own.
+                const { pokemon } = payload;
+                const entry = await this.addToRoster(pokemon.species, pokemon.mirror?.level ?? 1, {
+                    id: pokemon.id,
+                    moves: pokemon.mirror?.moves ?? [],
+                    shiny: pokemon.shiny,
+                    gender: pokemon.gender ?? undefined,
+                    iq: pokemon.mirror?.iq,
+                    toStorage: true,
+                    origin: 'vault',
+                    vaultId: pokemon.id,
+                });
+                return { applied: true, kind: 'pokemon', rosterId: entry.id };
+            }
+            case 'poke': {
+                const profile = await this.getProfile();
+                const updated = await this.updateProfile({
+                    bankMoney: (profile.bankMoney ?? 0) + payload.poke,
+                });
+                return {
+                    applied: true,
+                    kind: 'poke',
+                    amount: payload.poke,
+                    bankMoney: updated.bankMoney ?? 0,
+                };
+            }
+        }
     }
 
     // ─── Persian Bank (doc 08) — banked Poké survives a team collapse ───

@@ -62,6 +62,13 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             <!-- Fixed-height panel: switching tabs must not resize the frame -->
             <div class="tab-panel">
             @if (tab() === 'daily') {
+            <!-- Trade Post opening notice (doc 24 §5): the town learns about
+                 the counter from the board, and regulation 7-C is stated where
+                 everyone reads it. -->
+            <div class="post-notice" role="note">
+                <span class="pin" aria-hidden="true">📮</span>
+                <span class="note-body">{{ postNotice }}</span>
+            </div>
             @if (wrongnessNote(); as note) {
             <div class="wrongness-note" role="note">
                 <span class="pin" aria-hidden="true">📌</span>
@@ -275,6 +282,21 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 overflow-y: auto;
             }
 
+            /* Trade Post notice: a pinned card, same paper family as the
+               wrongness note but cooler — it is ordinary town business. */
+            .post-notice {
+                display: flex;
+                gap: 8px;
+                align-items: flex-start;
+                background: rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.45;
+            }
+
             /* A1-8 wrongness posting: a pinned paper note, visibly NOT a
                mission row (no accept button, warmer paper tone) */
             .wrongness-note {
@@ -412,6 +434,10 @@ export class BulletinBoardDialogComponent {
     /** A1-8 wrongness posting text (null = no note this open). */
     protected readonly wrongnessNote = signal<string | null>(null);
 
+    /** Standing Trade Post notice (doc 24 §5) — keyed, unlike the legacy rows. */
+    protected readonly postNotice = String(
+        this.trans.instant('story.square.post.board-notice'),
+    );
     /** Generic board notices this visit (board-notices.ts), resolved. */
     protected readonly boardNotices = signal<{ id: string; text: string }[]>([]);
 

@@ -1,0 +1,307 @@
+import { TestBed } from '@angular/core/testing';
+import { PmdProfileSchema } from '@singularity/pmd-contracts';
+import type { Withdrawal } from '@singularity/pmd-contracts';
+import { SaveService } from './save.service';
+import { DatabaseService } from '../database/database.service';
+import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+
+/**
+ * Trade Post withdrawal (doc 24 §5) — the ONE door from the server-side Vault
+ * into the client-authoritative save, and the only place a market good may
+ * ever touch the bag, storage, roster or bank.
+ *
+ * What has to hold:
+ *  - items land in the bag, spilling into the locked over-cap bin rather than
+ *    being dropped;
+ *  - a Pokémon joins the roster under the SERVER uuid, stamped `origin:
+ *    'vault'` so it stays verified (doc 28) and can never exist twice;
+ *  - Poké only moves once the sync blob can actually carry `bankMoney`
+ *    (doc 21 M-A) — otherwise the withdrawal would be stripped on the next
+ *    restore and the player would simply lose it;
+ *  - every one of them is idempotent by ack id: a retried request, a replayed
+ *    response or a second tab must never mint the goods twice.
+ */
+
+// ─── an in-memory stand-in for the RxDB collections SaveService writes ───
+
+interface FakeDoc {
+    toJSON(): Record<string, unknown>;
+    incrementalPatch(patch: Record<string, unknown>): Promise<void>;
+    remove(): Promise<void>;
+    [key: string]: unknown;
+}
+
+class FakeCollection {
+    readonly rows = new Map<string, Record<string, unknown>>();
+
+    constructor(private readonly primaryKey: string) {}
+
+    private doc(id: string): FakeDoc | null {
+        const data = this.rows.get(id);
+        if (!data) return null;
+        return {
+            ...data,
+            toJSON: () => ({ ...this.rows.get(id) }),
+            incrementalPatch: async (patch: Record<string, unknown>) => {
+                this.rows.set(id, { ...this.rows.get(id), ...patch });
+            },
+            remove: async () => {
+                this.rows.delete(id);
+            },
+        };
+    }
+
+    findOne(id: string) {
+        return { exec: async () => this.doc(id) };
+    }
+
+    find() {
+        return {
+            exec: async () => [...this.rows.keys()].map(id => this.doc(id)!),
+        };
+    }
+
+    async insert(row: Record<string, unknown>) {
+        this.rows.set(String(row[this.primaryKey]), { ...row });
+        return row;
+    }
+
+    async upsert(row: Record<string, unknown>) {
+        return this.insert(row);
+    }
+}
+
+function makeDb() {
+    const collections = {
+        pmdProfile: new FakeCollection('id'),
+        pmdRoster: new FakeCollection('id'),
+        pmdBag: new FakeCollection('itemId'),
+        pmdStorage: new FakeCollection('itemId'),
+        pmdMissions: new FakeCollection('id'),
+        pmdProgress: new FakeCollection('id'),
+        pmdTownRecords: new FakeCollection('id'),
+    };
+    return {
+        collections,
+        service: {
+            collections: async () => collections,
+            listRunStates: async () => [],
+            getProgress: async () => ({
+                id: 'main',
+                highestUnlockedIndex: 1,
+                clearedIds: [],
+                updatedAt: '2026-09-10T00:00:00.000Z',
+            }),
+        },
+    };
+}
+
+/** The envelope every withdrawal shares; only `payload` differs by kind. */
+const ack = (id: number, payload: Withdrawal['payload']): Withdrawal => ({
+    id,
+    kind: payload.kind,
+    payload,
+    status: 'claimed',
+    claimedAt: '2026-09-11T00:00:00.000Z',
+    ackedAt: null,
+});
+
+const itemWithdrawal = (overrides: Partial<Withdrawal> = {}): Withdrawal => ({
+    ...ack(1, { kind: 'item', itemId: 'reviver_seed', qty: 2 }),
+    ...overrides,
+});
+
+/**
+ * A registered Pokémon, `holder: 'vault'` (doc 28 §4) — the gameplay half
+ * lives in `mirror`, which is where the level and moves come from.
+ */
+const pokemonWithdrawal = (): Withdrawal =>
+    ack(2, {
+        kind: 'pokemon',
+        pokemon: {
+            id: 'srv-7f3a-pikachu',
+            holder: 'vault',
+            species: 'Pikachu',
+            dexNo: 25,
+            shiny: false,
+            gender: 'F',
+            origin: 'raid',
+            status: 'active',
+            mirror: {
+                level: 22,
+                xp: 0,
+                moves: ['Thunder Shock'],
+                iq: 0,
+                heldItem: null,
+                statBoosts: { atk: 0, def: 0, spAtk: 0, spDef: 0, speed: 0, maxHp: 0 },
+            },
+            mirrorHash: null,
+            releasedAt: null,
+            createdAt: '2026-09-10T00:00:00.000Z',
+        },
+    });
+
+const pokeWithdrawal = (): Withdrawal => ack(3, { kind: 'poke', poke: 1500 });
+
+describe('vault withdrawal (doc 24 §5)', () => {
+    let save: SaveService;
+    let db: ReturnType<typeof makeDb>;
+
+    beforeEach(() => {
+        db = makeDb();
+        TestBed.configureTestingModule({
+            providers: [SaveService, { provide: DatabaseService, useValue: db.service }],
+        });
+        save = TestBed.inject(SaveService);
+    });
+
+    describe('items', () => {
+        it('puts the stack in the bag', async () => {
+            const outcome = await save.applyVaultWithdrawal(itemWithdrawal());
+            expect(outcome).toEqual({
+                applied: true,
+                kind: 'item',
+                itemId: 'reviver_seed',
+                toBag: 2,
+                toStorage: 0,
+            });
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+        });
+
+        it('spills to the locked storage bin when the bag has no stack slots left', async () => {
+            // Fill every distinct-stack slot the starting rank tier allows
+            const cap = await save.getBagCap();
+            for (let i = 0; i < cap; i++) {
+                await save.addToBag(`filler_${i}`, 1);
+            }
+            const outcome = await save.applyVaultWithdrawal(itemWithdrawal());
+            expect(outcome).toMatchObject({ applied: true, toBag: 0, toStorage: 2 });
+            // Cap-exempt delivery: visible, withdraw-only — never dropped
+            const storage = await save.getStorage();
+            expect(storage).toEqual([{ itemId: 'reviver_seed', qty: 2, lockedQty: 0 }]);
+        });
+
+        it('refuses an item this build has never heard of, leaving the ack unclaimed', async () => {
+            const outcome = await save.applyVaultWithdrawal(
+                itemWithdrawal({ payload: { kind: 'item', itemId: 'not_a_real_item', qty: 1 } }),
+            );
+            expect(outcome).toEqual({ applied: false, reason: 'unsupported-item' });
+            // Unclaimed: a later build that knows the item can still collect it
+            expect(await save.hasCollected(1)).toBe(false);
+        });
+    });
+
+    describe('Pokémon', () => {
+        it('joins the roster under the server uuid, stamped as vault-minted', async () => {
+            const outcome = await save.applyVaultWithdrawal(pokemonWithdrawal());
+            expect(outcome).toEqual({
+                applied: true,
+                kind: 'pokemon',
+                rosterId: 'srv-7f3a-pikachu',
+            });
+            const roster = await save.getRoster();
+            expect(roster).toHaveLength(1);
+            expect(roster[0]).toMatchObject({
+                id: 'srv-7f3a-pikachu',
+                vaultId: 'srv-7f3a-pikachu',
+                origin: 'vault',
+                species: 'Pikachu',
+                level: 22,
+                gender: 'F',
+                // storage, not the party: a withdrawal must not shuffle the
+                // team the player walked in with
+                partySlot: -1,
+            });
+        });
+
+        it('never lands in the party slots', async () => {
+            await save.applyVaultWithdrawal(pokemonWithdrawal());
+            expect(await save.getParty()).toEqual([]);
+        });
+    });
+
+    describe('Poké (doc 21 M-A gate)', () => {
+        it('moves only when the sync blob can carry bankMoney', async () => {
+            const outcome = await save.applyVaultWithdrawal(pokeWithdrawal());
+            if (BLOB_CARRIES_BANK_MONEY) {
+                expect(outcome).toEqual({
+                    applied: true,
+                    kind: 'poke',
+                    amount: 1500,
+                    bankMoney: 1500,
+                });
+            } else {
+                // Refused, and the ack stays unclaimed so the Poké is still
+                // withdrawable the day M-A lands.
+                expect(outcome).toEqual({ applied: false, reason: 'poke-gated' });
+                expect(await save.hasCollected(3)).toBe(false);
+                expect((await save.getProfile()).bankMoney ?? 0).toBe(0);
+            }
+        });
+
+        it('the gate is a feature detect, not a hand-flipped flag', () => {
+            // Whatever the schema does today, the constant agrees with it —
+            // so the gate opens on its own when M-A adds the field.
+            const parsed = PmdProfileSchema.parse({
+                id: 'main',
+                teamName: 'probe',
+                money: 0,
+                rankPoints: 0,
+                storyFlags: {},
+                updatedAt: '1970-01-01T00:00:00.000Z',
+                bankMoney: 7,
+            }) as Record<string, unknown>;
+            expect(parsed['bankMoney'] === 7).toBe(BLOB_CARRIES_BANK_MONEY);
+        });
+    });
+
+    describe('idempotency', () => {
+        it('applies an item ack exactly once', async () => {
+            await save.applyVaultWithdrawal(itemWithdrawal());
+            const replay = await save.applyVaultWithdrawal(itemWithdrawal());
+            expect(replay).toEqual({ applied: false, reason: 'duplicate' });
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+        });
+
+        it('applies a Pokémon ack exactly once, with no second roster row', async () => {
+            await save.applyVaultWithdrawal(pokemonWithdrawal());
+            const replay = await save.applyVaultWithdrawal(pokemonWithdrawal());
+            expect(replay).toEqual({ applied: false, reason: 'duplicate' });
+            expect(await save.getRoster()).toHaveLength(1);
+        });
+
+        it('distinguishes acks: a different id for the same goods is a real second delivery', async () => {
+            await save.applyVaultWithdrawal(itemWithdrawal());
+            const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 4 }));
+            expect(second).toMatchObject({ applied: true, toBag: 2 });
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 4 }]);
+        });
+
+        it('records the ack id in the town-records ledger', async () => {
+            await save.applyVaultWithdrawal(itemWithdrawal());
+            expect(await save.hasCollected(1)).toBe(true);
+            // Stringified on the way into the persisted ledger — the wire id
+            // is a row number, the save has always held strings.
+            expect((await save.getTownRecords()).collectedIds).toEqual(['1']);
+        });
+    });
+
+    it('takes nothing OUT of the save: the bag, storage and roster only ever grow', async () => {
+        await save.addToBag('oran_berry', 3);
+        await save.addToRoster('Bulbasaur', 5);
+        const bagBefore = await save.getBag();
+        const rosterBefore = await save.getRoster();
+
+        await save.applyVaultWithdrawal(itemWithdrawal());
+        await save.applyVaultWithdrawal(pokemonWithdrawal());
+
+        const bagAfter = await save.getBag();
+        const rosterAfter = await save.getRoster();
+        for (const entry of bagBefore) {
+            expect(bagAfter).toContainEqual(entry);
+        }
+        for (const entry of rosterBefore) {
+            expect(rosterAfter.map(r => r.id)).toContain(entry.id);
+        }
+    });
+});

@@ -130,6 +130,18 @@ export const pmdRosterSchema = {
                 maxHp: { type: 'number' },
             },
         },
+        /**
+         * v6 (doc 24 §5): where this member came from. Absent = recruited in a
+         * dungeon, the ordinary case. 'vault' = withdrawn from the Trade Post,
+         * which is what makes it a VERIFIED, server-minted mon (doc 28).
+         */
+        origin: {
+            type: 'string',
+        },
+        /** v6: the server uuid this member was withdrawn under; absent = local. */
+        vaultId: {
+            type: 'string',
+        },
         recruitedAt: {
             type: 'string',
         },
@@ -145,14 +157,6 @@ export const pmdRosterSchema = {
         },
         /** ISO stamp the register sealed it (absent while unregistered). */
         registeredAt: {
-            type: 'string',
-        },
-        /**
-         * How this Pokémon joined (doc 28 §3): 'quiz' | 'partner' | 'wild' |
-         * 'boss' | 'raid'. Absent reads as 'unfiled' — the honest answer for
-         * pre-v6 saves and for recruits the server never registered.
-         */
-        origin: {
             type: 'string',
         },
     },
@@ -445,6 +449,11 @@ export const pmdTownRecordsSchema = {
         pendingPrizes: {
             type: 'array',
             items: { type: 'object' },
+        },
+        /** Vault hand-offs already applied (doc 19 §4) — the withdrawal ack ledger. */
+        collectedIds: {
+            type: 'array',
+            items: { type: 'string' },
         },
         /** Cached signed guild attestation, valid until its expiresAt. */
         attestation: {

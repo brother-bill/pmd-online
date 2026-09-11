@@ -22,6 +22,7 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
@@ -37,7 +38,7 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'pond' | 'log' | 'yard' | 'dojo',
+    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'pond' | 'log' | 'yard' | 'dojo' | 'post',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -48,6 +49,7 @@ const HUB_STATION_DIALOGS: Record<
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
     party: { component: PartyDialogComponent },
+    post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the
     // same surface the yard's notice board opens.

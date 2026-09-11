@@ -396,7 +396,7 @@ back to IP for guests):
 
 | Method + path | DTO in → out | Notes |
 |---|---|---|
-| `GET /pmd/market?cursor&kind&itemId&sort&species` | `MarketQuerySchema` → `MarketPageSchema { listings[], nextCursor }` | **public**; cursor = `(expiresAt, id)` keyset; lazy expiry (§3.5); 50/page |
+| `GET /pmd/market?cursor&kind&itemId&sort&species` | `MarketQuerySchema` → `MarketPageSchema { items[], nextCursor, hasMore }` | **public**; cursor = `(expiresAt, id)` keyset; lazy expiry (§3.5); 50/page |
 | `GET /pmd/market/mine` | → `MarketPageSchema` | own listings, all statuses |
 | `POST /pmd/market/listings` | `CreateListingSchema { kind, itemId?, qty?, pokemonId?, priceEach, idempotencyKey }` → `ListingSchema` | goods must be **in the caller's vault**; moves them onto the listing; price bounds (§5 item 7), stall size, `TRADE_RULES`; fee from the vault wallet |
 | `POST /pmd/market/listings/:id/buy` | `{ idempotencyKey }` → `ListingSchema` | §3.3 |
@@ -408,7 +408,7 @@ back to IP for guests):
 | `GET /pmd/import` | → `ImportStockSchema { dayKey, rows[] }` | **public** read; today's stall |
 | `POST /pmd/import/buy` · `POST /pmd/import/sell` | `{ itemId, qty, idempotencyKey }` → `VaultSchema` | §3.4; vault wallet ⇄ vault items |
 | `GET /pmd/parcels` | → `ParcelsSchema { inbox[], outbox[] }` | |
-| `POST /pmd/parcels` | `CreateParcelSchema { toFriendCode, offer, ask, idempotencyKey }` → `ParcelSchema` | offer escrowed from the sender's vault |
+| `POST /pmd/parcels` | `CreateParcelSchema { toUserId, offer, ask, idempotencyKey }` → `ParcelSchema` | offer escrowed from the sender's vault |
 | `POST /pmd/parcels/:id/accept` | `{ idempotencyKey }` → `ParcelSchema` | ask escrowed from the receiver's vault; both swap atomically |
 | `POST /pmd/parcels/:id/decline` · `/cancel` | → `ParcelSchema` | receiver / sender respectively |
 | `GET /pmd/market/ledger/mine?cursor` | → `LedgerPageSchema` | the player's own provenance history |
