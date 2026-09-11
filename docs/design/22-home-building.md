@@ -1,0 +1,698 @@
+# 22 — Home Building: the west road, the plot, and the house
+
+_Status: first pass, 2026-09-09. The document doc 21 §5 reserved. Binds to
+[doc 19](19-town-features.md) — the `square` thread, the `plot` feature row,
+`pmdHome`, MP-1, the offline faces and tickets T2a/T2b/T2c are decided there
+and cited here, never re-decided. Doc 21 §5's cost statement stands: **the
+code is the cheap half; the furniture art dominates the schedule** (§8). The
+owner's shape: "when walking to the left of the hub world map, it should have a
+new room with a new map … a player builds their home … visit any other
+player's homes … the outside area, the home itself, and then the inside with
+decorations … you don't start out with a house immediately."_
+
+**The offline rule binds this document.** The house is your save. Everything
+in §1–§5 and §7 is a local RxDB write with no network on the path; only §6
+(visiting) is networked, and it opens onto an authored offline face.
+
+---
+
+## §1 Fiction and progression: the plots on the west road
+
+Pokémon Square's west road is where teams used to *live*. It went gray with
+everything else nobody was keeping lit; the plots are still there under the
+grass. The player does not get a house because they asked for one. They get
+one because **the guild bunk is full** — Ampharos says so, slowly and
+apologetically — and Persian, who wants the guild solvent (doc 20 §4.1),
+has been holding the west-road deeds as collateral against a lamp budget he
+considers an operating expense. He offers a plot. On terms.
+
+That is the `square.plot` beat (doc 19 §3.1 row 3): its recommended anchor is
+`beat square.charter` — the Charter names the west road as a place the town
+keeps — with `rank ≥ 2` as the slow path. The unlock scene is a Persian scene
+at the bank, in register: silken contempt, a loan, and one line that is
+actually kind ("Nobody keeps a lamp lit in a bunk, dear. Go and have a
+*doorway*.").
+
+### 1.1 Tiers
+
+You start in a tent. Everything after that is a Persian loan.
+
+| Tier | Name | What you get | Gate (declared in `home.config.ts`) |
+|---|---|---|---|
+| 0 | **Campsite** | a plot, the `objects/Tent.Flip.png` prop, a campfire, 4 exterior slots, no interior | `beat square.plot` |
+| 1 | **Cabin** | one 8×6 room, wallpaper + floor, 20 placement slots, a door | `all[beat square.plot, key home-deed-1]` — the deed is bought from Persian for `BALANCE.homeLoanTier1`, paid from `bankMoney` |
+| 2 | **House** | room grows to 12×8, 40 slots, a second exterior row, residents (§7) | `key home-deed-2` (`homeLoanTier2`) — slow path `rank ≥ 3` waives half |
+| 3 | **Extension** | a second room 8×6, 60 slots total, a yard pond slot (doc 27) | `key home-deed-3` (`homeLoanTier3`) — slow path `token acorn ×6` |
+| 4 | **Yard** | two table slots (doc 26), fence line, a sign (`objects/Sign.None.png`) with the team name | `key home-deed-4` (`homeLoanTier4`) — slow path `rank ≥ 5` |
+
+Keys are doc 21 §2.1 `{ kind: 'key' }` gates; buying a deed writes the key
+locally (`profile.story.keys`, the field doc 21 §3.5 adds). Every tier has a
+money path and a non-money path, per doc 21 §4.1, so a player who never uses
+the bank still gets a house by playing. The loan is a purchase, not debt:
+there is no repayment schedule, no interest, no nagging — Animal Crossing's
+mortgage is the *joke*, not the mechanic, and Persian tells it himself.
+
+**Persian scenes per tier** (`story.home.persian.tier<N>.*`): one on purchase,
+one standing line at the bank afterwards. Register from doc 20 §4.1 — "Interest
+is only the world remembering it lent you something." The `story.standing`
+axis (doc 20 §7 class 2) moves +1 toward Persian on each deed; the ambient
+chatter (doc 20 §5) gains a `home` axis: Kecleon complains that you bought a
+rug before an Oran Berry, Chansey wants a Form 9-C for the change of address,
+Ampharos asks — slowly — whether the lamp by your door is lit.
+
+**The Charter page** (doc 19 §2.1) lists the plot as one row with its five
+tiers beneath it, each tier showing its gate as a sentence ("Persian will sell
+the second deed for 2,400 Poké, or once you reach Silver").
+
+---
+
+## §2 The west road (T2a): leaving the hub to the left
+
+### 2.1 Where the hub ends today
+
+The hub map is 944×704 px (`hub-world.scene.ts:244` caches
+`map.widthInPixels`). The player body has `setCollideWorldBounds(true)`
+(`shared/class/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
+swap) and nothing calls `physics.world.setBounds`, so the world bound is the
+game size, not the map: the player stops at **x = 0** on the left and walks
+past the map on the right and bottom. The camera is bounded to the background
+image (`hub-world.scene.ts:1545`). Collision is object-layer only
+(`createColliders`, `:1442`, reads `obstacles`); the west edge is open ground
+except for two rectangles beside the Luminous Spring station at (60, 340).
+
+So the left edge is *already* the one place the map stops you cleanly. The
+road west begins there.
+
+### 2.2 The exit trigger
+
+A new Tiled object layer **`Exits`** on `pokemon-square-final.json`, with one
+rectangle object named `plot` spanning the walkable strip at x ∈ [0, 12] for
+the road's height (authored around y ∈ [380, 440] — below the spring, above
+the storage path). Reading it follows `applyStationAnchors`
+(`hub-world.scene.ts:1158`): `map.getObjectLayer('Exits')`, rects by name.
+**Hardcoded fallback** when the layer is absent, exactly as stations fall back
+today: `{ x: 0, y: 380, w: 12, h: 60 }`.
+
+Behaviour, in `HubWorldScene`:
+
+1. A static, invisible Arcade zone per exit; `physics.add.overlap(player.sprite, zone)`.
+2. While the feature is forgotten (`FeatureGateService.isRemembered('plot')`
+   false), the zone is a **forgotten place** (doc 19 §2.1): a gray road-sign
+   prop and the closed line `story.home.closed.1` on walk-up. The overlap does
+   nothing.
+3. Once remembered: overlap + `body.velocity.x < 0` → `inputLocked = true`,
+   `camera.fadeOut(300)`, `this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' })`.
+   `Scenes.Plot = 'PlotScene'` joins `shared/enums/scenes.ts`; the transition
+   uses `BaseScene.transitionTo` (`core/scenes/base/base.scene.ts:113`), which
+   handles DI construction and the `SHUTDOWN`-not-`DESTROY` semantics every
+   other scene relies on.
+4. `onShutdown` (`hub-world.scene.ts:1599`) already clears session hooks and
+   destroys ghosts; the exit adds nothing to tear down beyond the zone.
+
+The return trigger is the mirror: an `Exits` rect named `hub` on the plot
+map's east edge; overlap + `velocity.x > 0` → fade → `transitionTo(Scenes.HubWorld, HubWorldScene, { from: 'plot' })`,
+and the hub spawns the player at the west road's mouth (a new `spawn-west`
+point in the `Stations` layer, fallback (18, 410)) instead of the default
+(300, 300) (`hub-world.scene.ts:412`). Gamepad and touch need nothing extra:
+walking is walking.
+
+### 2.3 What the plot scene owns
+
+`core/scenes/plot/plot.scene.ts` extends `BaseScene`, structured like the hub
+(`onPreload` → `onCreate` → `update`/`postupdate` → `onShutdown`) and
+deliberately *smaller*:
+
+- Music: `blue_rescue_team/1-10-rescue-team-base` (present on the CDN,
+  unused today; the hub plays `HUB_BGM`, `music-registry.ts:14`).
+- Presence: `updateLocalStatus({ location: 'plot' })`. `PresenceLocation`
+  (`party-session.service.ts:16`) gains `'plot'` per doc 19 §8; the hub's
+  `peersInHub()` (`:417`) filters on `'hub'` so hub ghosts already vanish for
+  a peer on the plot, and the plot scene's own ghost pass filters on
+  `location === 'plot' && homeOwner === <this owner>` (§6.1). The party
+  sidebar names the location ("at the plots").
+- The same `isUiCaptured` closure as the hub (`hub-world.scene.ts:299` shape)
+  plus a third term for the editor (§5.5).
+- The `?debug` click logger from `setupDevControls`, because every coordinate
+  in this document is a first pass to be re-picked on the live map.
+
+---
+
+## §3 The plot map: outside, exterior, interior
+
+### 3.1 The outside area
+
+A hand-made Tiled map `feature/plot/west-road.json` + `west-road.png` on the
+CDN, under the hand-managed `feature/` prefix the hub map already uses
+(`hub-world.scene.ts:186-188` loads `feature/hub-world/5327.png` and
+`pokemon-square-final.json`). Authored 40×28 tiles (640×448 px) — a road
+entering from the east, **your plot** centre-left, and **three neighbour
+plots** which are the *model homes*: authored layouts that double as the
+tutorial and as the offline face of the directory (doc 19 §7). The neighbours
+are doc 20 cast: the Bidoof gang's "investment property" (a tent and a sign),
+Chansey's (everything filed), and one that is boarded and gray, for later.
+
+Ground and edges come from the hub tileset where the picture matches (the
+5327.png sheet is the whole square, so grass/path/fence fragments exist), and
+from a dungeon atlas where it does not: `DungeonLoaderService.load(scene,
+name)` (`dungeon-loader.service.ts:54`) loads any of the 104 atlases into any
+scene, and `DungeonTileset` exposes `tileset_<variant>_<section>_<index>`
+frames in the `wall` / `secondary` / `floor` sections (`dungeon-tileset.ts:10,
+:86`). `TinyMeadow` is the authored default ground for the plot exterior.
+
+Layers, as in the hub: `Below Player`, `World (Collide)`, `Above Player`, an
+`obstacles` object group, `Exits`, `Stations` (points: `door`, `mailbox`,
+`pond`, `table-1`, `table-2`, `spawn-east`).
+
+### 3.2 The house exterior
+
+Per tier, an authored prop set placed at the plot's `door` anchor: the tent
+(tier 0: `objects/Tent.Flip.png` + `Campfire.Flip.png`), then a cabin and a
+house drawn as **tile fragments on the exterior layer**, not sprites — the
+house is part of the map's `Above Player`/`Below Player` split so the player
+walks behind its roofline. Four exterior slots at tier 0 rising to twelve at
+tier 4 accept `layer: 'object'` furniture (§5) on a fixed exterior grid; the
+fence at tier 4 uses `objects/Fence.Flip.png`.
+
+### 3.3 The interior
+
+Entering the door (walk into the `door` anchor, or `E`/`A`/tap when adjacent)
+fades to the interior. Two implementations, in order:
+
+**Interim (ships with T2a):** the guild-interior placeholder pattern.
+`guild-induction-cutscene.ts:141` `buildInterior()` draws a primitive room at
+`INTERIOR_DEPTH = 7500` (`:36`) with an on-screen label; its own doc comment
+(`:44-46`) says the scene "plays identically either way; only `buildInterior`
+changes". The plot interior lifts that function into
+`core/scenes/plot/interior-set.ts`, parameterised by room size, drawing floor
+and wall rectangles from the chosen tileset's `floor`/`wall` frames when a
+tileset is selected and flat primitives when it is not. The
+`PLACEHOLDER SET` label is shown **only under `?debug`** — a player sees a
+plain room, a developer sees the reminder.
+
+**Final (T2b or later):** a Tiled interior template per room size
+(`feature/plot/room-8x6.json`, `room-12x8.json`), whose floor and wall tiles
+are *re-skinned at runtime* from the `pmdHome` wallpaper/floor choice using
+`DungeonTileSelector`'s 47-rule autotiler (`dungeon-tile-selector.ts:26`
+`REMAP_RULES`) — the template carries the room *shape*, the atlas carries the
+*look*. This is what makes 104 free wallpapers possible (§5.3).
+
+The interior is the same `PlotScene` with a camera cut and a depth band, not a
+separate scene: leaving is the door tile again, and the exterior stays loaded.
+Peers on a live visit (§6.1) see the owner's ghost disappear indoors, exactly
+as a cutscene hides a ghost today.
+
+---
+
+## §4 Persistence: `pmdHome`
+
+A new RxDB collection, its own document, because it is large and written on
+every placement commit (a profile-sized doc rewritten per rug would churn
+`updatedAt` and the sync throttle for nothing).
+
+```ts
+// core/services/database/database.schema.ts — pmdHomeSchema, version: 0
+interface PmdHome {
+  id: 'main';                              // singleton, like PROFILE_ID
+  tier?: 0 | 1 | 2 | 3 | 4;                // default 0
+  exterior?: PlacedItem[];                 // exterior grid, slot-capped by tier
+  rooms?: Room[];                          // 0 (tent) .. 2
+  residents?: string[];                    // PmdRosterEntry ids (§7)
+  visibility?: 'private' | 'friends' | 'public';   // default 'private'
+  updatedAt?: string;
+}
+interface Room {
+  id: string;                              // 'main' | 'ext'
+  w: number; h: number;                    // 8×6, 12×8
+  wallpaper?: { tileset: string; variant: string };
+  floor?:     { tileset: string; variant: string };
+  placed?: PlacedItem[];
+}
+interface PlacedItem {
+  instanceId: string;                      // `${furnitureId}-${counter}` — never Date.now()
+  furnitureId: string;                     // ItemDef id, category 'furniture'
+  x: number; y: number;                    // cell coords, top-left of footprint
+  rot: 0 | 1 | 2 | 3;
+  layer: FurnitureLayer;
+}
+```
+
+Everything beyond `id` is optional, so the migration strategy is the identity
+passthrough every other collection uses (`database.service.ts:208-252`); no
+existing player has a home doc, so there is nothing to migrate. Bounds,
+enforced by the Zod schema on both sides: ≤ 2 rooms, ≤ 60 placed items per
+room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
+within the room. A full home serialises under 12 KB, which is what makes §6's
+snapshot channel a plain JSON send.
+
+**Save blob.** `PmdSaveBlobSchema` (`libs/pmd-contracts/src/save-schema.ts:89`)
+gains `home?: PmdHomeSchema` as an optional field **after doc 21's M-A**
+lands — M-A is the contract repair that stops `z.object` stripping unknown
+keys from the profile, and this field rides the same
+`SAVE_SCHEMA_VERSION` bump discipline. Until it lands, the home is local-only
+and a cloud restore would drop it; T2b must not ship to production ahead of
+M-A plus the contracts ticket doc 19 §8 names.
+
+**Inventory truth.** Placed furniture is *not* in the bag: placing moves the
+item from `pmdBag`/`pmdStorage` into `placed[]`, picking it up moves it back
+(cap-checked with `canAddToBag`, `save.service.ts:364`; overflow uses the
+storage locked bin as run loot does). One item, one place — the same
+single-consumption rule that keeps parked runs from duplicating stacks.
+
+---
+
+## §5 Furniture and placement (T2b)
+
+### 5.1 The item side
+
+`ItemCategoryId` (`item-registry.ts:43`) gains `'furniture'`. Furniture items
+are ordinary `ItemDef`s — id, name, `buyPrice`/`sellPrice`, `shopWeight`,
+texture — so the bag, storage, Kecleon buy-back and the market (doc 24) all
+handle them with no special case; `effect` is `{ kind: 'none' }`.
+
+The *placement* data lives beside the object schema the game already has.
+`ObjectConfig` (`shared/types/dungeon-object-types.ts:9-20`: `frameType`,
+`frameCount`, `frameWidth/Height`, `baseTexture`, `offsetX/Y`) is extended,
+not replaced:
+
+```ts
+// shared/config/furniture-registry.ts
+export type FurnitureLayer = 'floor' | 'rug' | 'object' | 'wall' | 'surface';
+export interface FurnitureDef extends ObjectConfig {
+  itemId: string;                 // the ItemDef this places
+  footprint: { w: number; h: number };   // cells, at rot 0
+  layer: FurnitureLayer;
+  rotations: 1 | 2 | 4;           // how many distinct orientations exist
+  walkable?: boolean;             // rugs and floor mats
+  surfaceSlots?: number;          // a table that holds small items
+  table?: string;                 // doc 26 minigame id — this object is a game table
+  interact?: 'sit' | 'sleep' | 'read' | 'chest';
+  outdoors?: boolean;             // may go in exterior slots
+}
+export const FURNITURE_REGISTRY: Record<string, FurnitureDef>;
+```
+
+Layers stack in that order and one item per layer per cell; `wall` items
+occupy the room's top edge cells only; `surface` items sit on an object with
+`surfaceSlots`. `DungeonObjectManager.createObject(x, y, config)` renders them
+(it already renders `OBJECT_CONFIGS` sprites in dungeons), with the depth
+rule mons 10 / effects 10.5 extended so a player walks behind tall objects.
+
+### 5.2 Where furniture comes from
+
+| Source | Mechanism | Share of catalogue |
+|---|---|---|
+| **Kecleon Wares** | a fourth `ShopKind` `'wares'` (`shop.config.ts:43`), same `KecleonShopDialogComponent` via `DIALOG_DATA` (`kecleon-shop-dialog.component.ts:250-252`), daily stock from `dailyShopStock(date, tier, 'wares')` seeded `hashString(date + 'shop-wares')` (`:94`), rank-scaled size `BALANCE.wareStockSize` | most of it; the fourth brother is a *cousin*, and the green Kecleon has opinions about that |
+| Dungeon floor loot | `floorLoot: true` on a handful of small pieces with low `shopWeight`, DL-banded like items | rare, fun |
+| Prize walls | dojo tickets (doc 25), yard tickets (doc 26): the feature cosmetics — a punching bag, a trophy shelf, a chess table | ~10 pieces, exclusive |
+| Fishing | doc 27's junk table (a boot, a bottle, driftwood → a driftwood table) and trophy mounts for record catches | ~6 pieces |
+| Market | doc 24: any tradeable furniture; prize-wall pieces are `untradeable` | — |
+
+### 5.3 Wallpapers and floors are free
+
+Every one of the 104 dungeon atlases carries a complete `wall` and `floor`
+autotile set with variants (`DungeonTileset.variantMap`, `dungeon-tileset.ts:17`).
+A wallpaper is `{ tileset, variant }` for the `wall` section, a floor the same
+for `floor`, and the room re-skins through the autotiler at load. **104
+themes at zero art cost**, sold by the wares counter as *swatches* (one
+`ItemDef` per theme, `BALANCE.wallpaperPrice`, unlocked for purchase only for
+dungeons the player has cleared — "you can only decorate with a place you
+remember", which is the fiction doing the gating for free). Choosing a swatch
+you own is a picker in the editor, not an item to place.
+
+### 5.4 The editor
+
+**Decision: a canvas cursor over the live scene, not a DOM grid.** The
+`dialog-dungeon-generator` grid (`dialog-dungeon-generator.component.ts:71-73`)
+is the right shape for a *preview* but a placement editor wants the actual
+sprites, the actual depth sorting and the actual room, and it wants to feel
+like walking. So: the player opens the editor at the door (or via the hub
+menu while at home), the leader sprite hides, and a **cursor** (a 16-px cell
+highlight, `addCrispText` label with the item name) moves on the room grid.
+The Angular side is a `PmdDialogFrame`-chromed **palette** docked to one edge
+(`scaled: false` pane so it sits in screen space, as the move wheel does),
+listing owned furniture by layer with the live CDN image per row — the
+`debug-asset-map` catalogue pattern, including its `(error)` broken-asset
+flagging. Palette and cursor are two views of one `HomeEditorStore` signal
+state.
+
+Operations: **select** (palette → cursor carries a ghost of the footprint,
+tinted green/red by validity *and* labelled "fits" / "blocked" so validity is
+never colour-only), **move**, **rotate**, **place**, **pick up** (cursor over a
+placed item → it returns to the palette), **swatch** (wallpaper/floor picker),
+**undo** (single level: the last commit is kept as a reversible diff),
+**done**. Every commit writes `pmdHome` immediately and calls
+`SyncService.markDirty()` (`sync.service.ts:62`) — the same throttle every
+other hub write uses.
+
+**Rules the validator enforces** (pure function, spec-tested):
+
+1. Footprint within the room; cells free on that layer; `wall` items on the
+   top edge; `surface` items only over a surface with a free slot.
+2. **The door path stays open**: a BFS from the door cell over non-walkable
+   objects must still reach every walkable cell that was reachable before the
+   placement — no sealing yourself out, no sealing a resident in. Blocked
+   placements say why ("This would block the door") in a live region.
+3. Slot caps by tier; exterior items need `outdoors`.
+
+### 5.5 Input, all three worlds
+
+- **Keyboard**: arrows move the cursor, `R` rotates, Enter places / picks up,
+  Backspace undoes, Tab focuses the palette, Esc opens "Done / Keep editing".
+- **Gamepad**: `LibGamepadService` action registration with overlay-prefixed
+  ids (`hub-menu.component.ts:28` `PAD_ACTIONS` pattern): d-pad/stick moves,
+  A places, B picks up or backs out, X rotates, Y opens the palette, START
+  is done. The Phaser side does *not* poll the pad while the editor owns
+  input — the editor is UI, so it lives in the Angular input world.
+- **Touch** (`TouchDeviceService`, `touch-device.service.ts:15`): tap a cell
+  to move the cursor there, drag a placed item, and an on-screen action bar
+  (Rotate · Place · Pick up · Undo · Done) replaces the pad face buttons;
+  the virtual pad is hidden while the editor is open so the deck does not
+  fight the drag.
+- The editor sets a third term on the plot scene's `isUiCaptured` closure
+  (`editorOpen()`), exactly as `hubMenu.open()` was added, so the walker is
+  frozen without a CDK dialog needing to exist.
+
+---
+
+## §6 Visiting (T2c)
+
+Two flavours, two transports, one rule: **visitors render, they never write**
+(MP-1).
+
+### 6.1 Live visits — the party layer
+
+A party peer standing on the west road can pick a teammate's plot from the
+road sign ("Visit — <team name>"). Protocol, following the `emote` action
+pattern (`party-session.service.ts:258-261`):
+
+- New Trystero action `homeSnap`: `{ owner: peerId, home: PmdHome }` (≤ 12 KB,
+  §4 — no compression needed; Trystero chunks large payloads itself).
+- A visitor's presence gains `homeOwner: <peerId>`; on seeing a peer arrive
+  at `location: 'plot'` with `homeOwner === selfId`, the owner sends
+  `homeSnap` to that peer (targeted send, as `snap` is today at `:265`), and
+  again after any editor commit while a visitor is present.
+- The visitor's `PlotScene` renders the received layout **read-only**:
+  furniture as sprites, residents as idle NPCs (§7), the interior enterable.
+  Interactions are door-only: no editor, no pick-up, no chest. Chatter uses
+  doc 23 (bubbles work anywhere presence does).
+- Ghost rule: on the plot, ghosts render only for peers whose `homeOwner`
+  matches the plot being shown — two teammates visiting two different homes
+  do not see each other.
+- The owner leaving (or the party dropping) fades the visitor back to their
+  own plot with one authored line.
+
+Nothing here touches a save. A visitor who has never signed in can visit; a
+guest owner can host.
+
+### 6.2 Async visits — the account layer
+
+Walking through a friend's house while they are offline needs the server to
+hold the layout (doc 21 §5). One entity, following `PmdSave`
+(`entities/pmd/pmd-save.entity.ts:12` — `@Unique(['user'])`, a jsonb blob the
+server validates and never mutates):
+
+| `pmd_home_snapshot` | |
+|---|---|
+| `user` (unique) | owner |
+| `layout` jsonb | `PmdHomeSchema` from `libs/pmd-contracts` (the same Zod object the client validates with) |
+| `visibility` | `'friends' \| 'public'` — `'private'` homes are simply not uploaded |
+| `teamName`, `leaderSpecies` | denormalised from the player card at write time, so the directory needs no join |
+| `updatedAt` | |
+
+Routes, in the `PmdController` under its class-level `JwtAuthGuard`
+(`pmd.controller.ts:43`):
+
+- `PUT /api/pmd/homes/mine` — body `{ layout, visibility }`; called from the
+  editor's "Done" through the sync throttle (never per-placement); a named
+  `UserThrottlerGuard` limit (doc 19 §8).
+- `GET /api/pmd/homes?cursor&limit` — **`@Public()`** (doc 21 §4.2's rule for
+  content reads), public homes only, newest first, paged, each row a player
+  card projection (doc 19 §4).
+- `GET /api/pmd/homes/:userId` — public, or friends-only when the caller is an
+  accepted friend (`pmd_friend`, doc 19 §4); otherwise 404, never 403 (do not
+  confirm a home exists).
+- `DELETE /api/pmd/homes/mine` — go private.
+
+Client: the road sign's **Directory** tab (sign-in gated for the *friends*
+filter, public browse open to guests) lists homes; picking one loads the
+layout into `PlotScene` in visitor mode, identical to §6.1 with the owner
+absent. Residents render from the snapshot's resident species. The visitor's
+own presence says `location: 'plot', homeOwner: 'async:<userId>'` so live
+peers are not confused.
+
+**Guestbook: deferred.** A `pmd_home_visit` row (visitor, owner, one closed-
+vocabulary phrase from `story.quickchat.*`, doc 19 §6) is cheap and on-theme
+— "someone remembered your house" — but it is a write from a stranger onto
+your thing, which is a notification surface and a small abuse surface. Ship
+visiting first; add the guestbook when the friends list exists and can gate
+it to friends by default.
+
+### 6.3 Offline face
+
+Doc 19 §7's row, made concrete: with no network the Directory tab shows
+"The road is quiet today." and the three model homes (§3.1), which are always
+walkable because they are authored into the map. Live visits need no server
+at all. The editor, the tiers, the deeds and the residents never notice the
+network.
+
+---
+
+## §7 Residents
+
+A house with nobody in it is a diorama. Up to `BALANCE.homeResidentsByTier`
+roster Pokémon can be assigned to live at home from the team desk (Chansey:
+"Form 9-C. Change of address. …Yes, *again*.").
+
+- **Who**: any roster entry with `partySlot === -1` (storage,
+  `database.service.ts:62`) — party members are on expedition by definition.
+  Assigning writes the id into `pmdHome.residents`; the roster entry gains
+  nothing (no schema bump): `resident` is derived from the home doc.
+- **Rendering**: each resident is loaded through `PokemonLoaderService` +
+  `PMDAnimationDriver` the way hub station NPCs are
+  (`hub-world.scene.ts:810-815`), with the hub-NPC animation set (Idle + Walk
+  only), and wanders between authored `idle` points inside the house on a
+  slow timer; shiny residents load `{ shiny: true }`.
+- **Interaction**: walk-up + `E`/`A`/tap → one line in register from
+  `story.home.resident.<mood>.<n>` with the doc 13 §13 `.species_<slug>`
+  variant fallback; moods rotate on the day key (content, no code).
+- **Rules**: moving a resident into the party (team desk) removes it from
+  the house view until it returns; a resident that is the story Partner is
+  refused with a line (the Partner clings, doc 13 §2). Residents are purely
+  cosmetic — no stat, XP or belly effects — so the house is never a chore.
+- **Visitors** see residents as NPCs with the same lines; residents never
+  speak *about* the visitor, which keeps the content owner-agnostic.
+
+---
+
+## §8 The art pipeline — the expensive half
+
+**What exists.** No furniture atlas. On the CDN's `objects/` prefix, live-
+checked: `Tent.Flip.png`, `Campfire.Flip.png`, `Chest.None.png`,
+`Sign.None.png`, `Pot.Flip.png`, `Fence.Flip.png` are usable as placeable
+props today; the rest are stairs, portals and traps. There is no
+`objects/manifest.json`, so the catalogue is enumerated in code, not
+discovered. The 104 tileset `wall`/`floor` sets are free (§5.3) and cover
+every wallpaper and floor the launch needs.
+
+**What launch needs.** A catalogue of **~40 placeable pieces**: 6 existing
+props, ~24 commissioned or generated core pieces (bed, table, two chairs,
+bookshelf, rug ×2, lamp, plant ×2, chest variants, cushion, clock, painting
+×2, stove, barrel, crate, window, banner, well, bench, mailbox), ~10 feature
+prizes (punching bag, trophy shelf, chess table, fishing trophy mount,
+aquarium, driftwood table, bell, lantern ×2, Bidoof plaque).
+
+**Spec for new sprites**, so any source (commission, generation, hand-drawn)
+yields interchangeable files:
+
+- PMD top-down three-quarter perspective at the game's native 16 px cell;
+  footprints in whole cells; sprite height may exceed the footprint (a
+  bookshelf is 1×1 cells, 16×32 px) with `offsetY` doing the anchoring.
+- PNG, transparent, `objects/<Name>.None.png` for static, `.Flip.png` for
+  mirrored pairs, `<Name>.<frames>.png` strips for a 2-frame idle
+  (campfire, aquarium, clock).
+- Palette held to the PMD range (no gradients, ≤ 32 colours per sprite, a
+  1-px dark outline) so commissioned and generated pieces sit beside SpriteCollab
+  work without reading as a different game.
+- Delivered with a `FurnitureDef` row; `scripts/validate-content.ts`'s
+  HEAD-check gate extends to every `baseTexture` in `FURNITURE_REGISTRY`, so a
+  missing file fails CI rather than rendering a broken image.
+
+**Process.** Doc 14 §5's Tier-2 pipeline is the precedent: generated output
+needs a hand-truing pass, and that pass is where the time goes. Budget it as
+the T2b critical path, not a follow-up. **Until art lands, every catalogue
+row renders a labelled primitive** (a coloured footprint rectangle with the
+item name under `?debug`, a neutral crate sprite in production) so the
+editor, the rules, the persistence and the visiting can all ship and be
+tested against the real catalogue shape. The placeholder is a first-class
+state, not a bug.
+
+---
+
+## §9 Balance and economy
+
+Every number lives in `shared/config/balance.config.ts` (`BALANCE`,
+`balance.config.ts:10`), per the repo rule; the names here are the contract:
+
+| Key | First-pass value | Note |
+|---|---|---|
+| `homeLoanTier1..4` | 800 · 2,400 · 6,000 · 12,000 Poké | paid from `bankMoney` (`save.service.ts:757` `withdrawMoney` path), never from carried money — you cannot lose a deed to a collapse |
+| `homeSlotsByTier` | 4 · 20 · 40 · 60 · 60 (+12 exterior) | |
+| `homeResidentsByTier` | 0 · 1 · 3 · 6 · 8 | |
+| `wallpaperPrice` | 300 | per swatch, per theme; a floor swatch is the same price |
+| `wareStockSize` | 4 → 10 by rank tier | mirrors `MIN_STOCK`/`MAX_STOCK` (`shop.config.ts:32`) |
+| `furniturePriceBand` | small 150–400 · medium 500–1,200 · large 1,500–4,000 | sell-back at the registry's usual ratio |
+
+**Why a sink.** The Persian bank makes carried money safe (collapse-proof by
+construction) and the daily board pays RP *and* Poké, so a mid-game player
+accumulates. The house is the game's first large, optional, purely cosmetic
+sink, which is what keeps the market (doc 24) from being the only thing
+money is for. **No pay-to-win**: furniture has no stats; the only functional
+pieces are game tables (doc 26) and the pond (doc 27), and both have the
+same per-day-key caps at home as in town, so a house is a convenience, not an
+advantage.
+
+---
+
+## §10 Accessibility (WCAG 2.2 AA)
+
+- The editor is fully operable by keyboard, gamepad and touch (§5.5); no
+  operation is drag-only (2.5.7) — every drag has a tap-move equivalent.
+- The cursor has a visible focus indicator (2.4.7, 2.4.11): a 2-px
+  high-contrast outline plus the label, never a tint alone.
+- Validity, placement, pick-up, undo and tier changes are announced in a
+  live region (4.1.3); "fits / blocked" is text as well as colour (1.4.1).
+- The palette is a listbox with roving focus; rows carry the item name and
+  layer as accessible names, not the image alone (1.1.1).
+- No time limits anywhere in this feature (2.2.1).
+- Resident wander and the door fade honour the app-level reduced-motion
+  opt-out (`--ui-motion-shift`); the editor never relies on animation.
+- Directory rows expose visibility state as text; locked tiers on the
+  Charter page are sentences, not dimmed rows.
+
+---
+
+## §11 Tests
+
+- **Schema**: `pmdHome` round-trips through `PmdHomeSchema` with every
+  optional field absent and with every bound at its maximum; a 61st item is
+  rejected on both sides.
+- **Placement rules** (pure): footprint fit, per-layer occupancy, wall-edge
+  rule, surface slots, rotation footprints, slot caps by tier, and the
+  door-path BFS — including "placing this seals the only corridor" and
+  "a rug is walkable".
+- **Inventory truth**: place → item leaves the bag; pick up → returns; bag at
+  cap → lands in the locked storage bin, never lost.
+- **Gate**: each tier's `Gate` against a save with the deed key, without it,
+  and via the slow path; a home unlocked under an old anchor stays unlocked
+  when the anchor moves (doc 19 §10 grandfathering).
+- **Snapshot**: `PUT /pmd/homes/mine` validation, visibility rules and the
+  404-not-403 rule; a friends-only home to a non-friend.
+- **Visiting sim**: two in-memory peers over the `floor-sim.spec.ts` pattern
+  — `homeSnap` is targeted, re-sent on commit, and a visitor's "placement"
+  is rejected by construction (no intent exists).
+- **e2e** (deploy-time only; fleet jobs skip Playwright): walk west → plot →
+  tent → return; open editor with keyboard and with `hasTouch` (the
+  `mobile-dialogs.spec.ts` pattern); airplane-mode directory shows the model
+  homes.
+
+## Definition of done
+
+- [ ] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth
+- [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it
+- [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
+- [ ] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A
+- [ ] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons
+- [ ] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty`
+- [ ] All three input worlds, no drag-only operation
+- [ ] Residents from storage-slot roster entries; lines keyed with species variants
+- [ ] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT)
+- [ ] Offline face: "the road is quiet" + model homes; nothing in §1–§5, §7 touches the network
+- [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green
+- [ ] Every number in `BALANCE`; placeholder primitives for every catalogue row until art lands
+- [ ] WCAG 2.2 AA list in §10 verified with keyboard, pad and touch
+
+---
+
+## Ticket decomposition
+
+Consistent with doc 19 §9. Each brief is what the ticket body says; the
+"needs" column there is binding.
+
+### T2a — The west road
+
+**Lands:** `Exits` object layer read (with fallback) and the west overlap
+zone in `HubWorldScene`; forgotten-place sign + `story.home.closed.1`;
+`Scenes.Plot`; `core/scenes/plot/plot.scene.ts` (preload the `feature/plot/`
+map + `TinyMeadow` atlas, walkable exterior with `obstacles`, east return
+exit, `spawn-west` hub spawn, `location: 'plot'` presence, hub ghosts
+suppressed off-hub); tier-0 campsite props at the `door` anchor; interim
+interior set with the `?debug` label; `home.config.ts` with the five tier
+gates registered on the Charter page; Persian's `square.plot` scene at the
+bank (`story.home.persian.tier0.*`, three locales); `pmdHome` collection
+(schema only, tier + visibility written).
+**Touches:** `apps/pmd-online/src/app/core/scenes/plot/**`,
+`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`apps/pmd-online/src/app/shared/enums/scenes.ts`,
+`apps/pmd-online/src/app/shared/config/home.config.ts`,
+`apps/pmd-online/src/app/core/services/database/**`,
+`apps/pmd-online/src/app/core/services/party/party-session.service.ts`,
+`apps/pmd-online/public/i18n/**`.
+**Acceptance:** walking left off the hub reaches the plot and back with no
+dialog on the path; a save without `square.plot` sees the sign and the
+closed line; hub ghosts never render on the plot; `pmdHome` spec; the map
+asset is HEAD-checked by `validate:content`; lint, `tsc -p tsconfig.app.json`,
+`pnpm run test`, `validate:story-keys` green; Playwright skipped (fleet job);
+`git status --porcelain` reported.
+
+### T2b — Placement and furniture
+
+**Lands:** `'furniture'` category + `FURNITURE_REGISTRY` (6 real props, the
+rest as labelled placeholders); `'wares'` `ShopKind` with `dailyShopStock`
+seeding and rank-scaled `wareStockSize`; swatches (wallpaper/floor
+`ItemDef`s gated on cleared dungeons); the Tiled interior templates re-skinned
+via the autotiler (or the interim set re-skinned, if the templates are not
+ready — say which); `HomeEditorStore` + validator (footprint, layers,
+wall-edge, surface slots, tier caps, door-path BFS) + cursor + palette + undo
++ autosave; inventory truth (place/pick-up moves items); keyboard, pad, touch
+per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines.
+**Depends on:** T2a.
+**Touches:** `apps/pmd-online/src/app/core/scenes/plot/**`,
+`apps/pmd-online/src/app/shared/config/furniture-registry.ts`,
+`apps/pmd-online/src/app/shared/config/item-registry.ts`,
+`apps/pmd-online/src/app/shared/config/shop.config.ts`,
+`apps/pmd-online/src/app/shared/config/balance.config.ts`,
+`apps/pmd-online/src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`apps/pmd-online/src/app/shared/components/dialog/home-editor/**`,
+`apps/pmd-online/src/app/core/services/save/**`, `apps/pmd-online/public/i18n/**`.
+**Acceptance:** every validator rule has a spec; placing then picking up
+leaves the bag byte-identical; a door-sealing placement is refused with an
+announced reason; the editor completes a full place/rotate/undo/done cycle by
+keyboard alone and by pad alone; wares stock is identical for two clients on
+the same date and tier; all numbers in `BALANCE`; standard gates green;
+Playwright skipped; `git status --porcelain` reported.
+
+### T2c — Visiting
+
+**Lands (client):** `homeSnap` action + `homeOwner` presence field; road-sign
+Visit/Directory dialog; visitor mode in `PlotScene` (read-only, residents as
+NPCs, door-only interactions, ghost filtering by `homeOwner`); async visit
+loading from `GET /pmd/homes/:userId`; `PUT /pmd/homes/mine` on editor
+Done through the sync throttle; offline face (model homes + "the road is
+quiet"); sign-in gate on the friends filter.
+**Lands (api-time, separate ticket, migration operator-run):** `pmd_home_snapshot`
+entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
+`libs/pmd-contracts` (built `dist/` committed); the four routes with
+`@Public()` on the reads and a named throttler on the PUT; 404-not-403.
+**Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
+**Touches (client):** `apps/pmd-online/src/app/core/scenes/plot/**`,
+`apps/pmd-online/src/app/core/services/party/**`,
+`apps/pmd-online/src/app/core/services/home/**`,
+`apps/pmd-online/src/app/shared/components/dialog/home-directory/**`.
+**Touches (server):** `apps/api-time/src/app-modules/pmd/**`,
+`apps/api-time/src/entities/pmd/**`, `libs/pmd-contracts/**`.
+**Acceptance:** two-peer sim proves the snapshot is targeted and a visitor
+cannot mutate; route specs for visibility and 404; a visitor who never signed
+in can live-visit; airplane-mode directory shows the model homes; the server
+half reports "migration required" in its handoff rather than writing one;
+standard gates green in both repos; Playwright skipped; `git status
+--porcelain` reported.
