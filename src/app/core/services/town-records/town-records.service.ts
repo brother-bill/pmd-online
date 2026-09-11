@@ -44,19 +44,10 @@ export interface DojoWinCredit {
  * still earns belts and tickets on schedule. Nothing a peer asserts reaches
  * this service (MP-1) — the dojo writes only what the LOCAL simulation
  * resolved.
-import { DatabaseService, type PmdTownRecords } from '../database/database.service';
-import {
-    emptyFishingRecord,
-    type PmdFishingRecord,
-} from '../../../shared/lib/fishing/fishing-records';
-
-const RECORDS_ID = 'main';
-
-/**
- * Thin persistence wrapper around the pmdTownRecords collection (doc 19 §8).
- * All the fishing-record RULES are pure functions in fishing-records.ts;
- * this service only reads and upserts the single doc. Local-only — the
- * record is not part of the pmd-contracts sync blob (see database.schema).
+ *
+ * The fishing RULES likewise live as pure functions in fishing-records.ts;
+ * this service only reads and upserts the single doc. The record is not
+ * part of the pmd-contracts sync blob (see database.schema).
  */
 @Injectable({ providedIn: 'root' })
 export class TownRecordsService {
