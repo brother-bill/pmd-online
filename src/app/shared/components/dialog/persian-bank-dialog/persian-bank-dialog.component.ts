@@ -3,6 +3,9 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { HomeDeedsService, deedRefusalKey } from '../../../../core/services/home/home-deeds.service';
+import type { DeedOffer } from '../../../../core/services/home/home-deeds.service';
+import { TranslationService } from '@singularity/ngx-utils';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -65,6 +68,38 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                     Withdraw All
                 </button>
             </div>
+
+            <!-- The west-road deeds (doc 22 §1.1). A purchase, not debt:
+                 no schedule, no interest, no nagging — and paid from the
+                 vault, so a collapse can never cost you a house. -->
+            @if (deeds().length > 0) {
+            <section class="deeds">
+                <h3 class="deeds-title">{{ t('story.home.deed.title') }}</h3>
+                @for (offer of deeds(); track offer.def.tier) {
+                <div class="deed" [class.locked]="!offer.unlocked">
+                    <span class="deed-name">{{ t(offer.def.nameKey) }}</span>
+                    <span class="price">{{ offer.price }}P</span>
+                    @if (offer.unlocked) {
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [disabled]="!offer.affordable"
+                        [attr.aria-label]="buyLabel(offer)"
+                        (click)="buyDeed(offer)">
+                        {{ t('story.home.deed.buy') }}
+                    </button>
+                    } @else {
+                    <!-- Locked rungs are SENTENCES, never dimmed rows
+                         (doc 22 §10) -->
+                    <span class="deed-locked">{{ t('story.home.deed.locked') }}</span>
+                    }
+                </div>
+                @if (offer.def.hintKey) {
+                <p class="deed-hint">{{ t(offer.def.hintKey) }}</p>
+                }
+                }
+            </section>
+            }
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -149,6 +184,39 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #80d8ff;
             }
+
+            .deeds {
+                margin-top: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                padding-top: 6px;
+            }
+
+            .deeds-title {
+                margin: 0 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .deed {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .deed-name {
+                flex: 1;
+            }
+
+            .deed-locked,
+            .deed-hint {
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .deed-hint {
+                margin: 0 0 6px;
+                line-height: 1.3;
+            }
         `,
     ],
 })
@@ -156,7 +224,10 @@ export class PersianBankDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly deedsService = inject(HomeDeedsService);
+    private readonly trans = inject(TranslationService);
 
+    protected readonly deeds = signal<DeedOffer[]>([]);
     protected readonly money = signal(0);
     protected readonly banked = signal(0);
     private readonly amountRaw = signal('100');
@@ -194,10 +265,35 @@ export class PersianBankDialogComponent {
         await this.refresh();
     }
 
+    /** Buy the next deed; Persian says the line either way (doc 22 §1.1). */
+    protected async buyDeed(offer: DeedOffer): Promise<void> {
+        const result = await this.deedsService.buy(offer.def.tier);
+        this.notice.set(
+            result.ok
+                ? this.t(this.deedsService.purchaseLineKey(offer.def.tier))
+                : this.t(deedRefusalKey(result.reason)),
+        );
+        await this.refresh();
+    }
+
+    protected buyLabel(offer: DeedOffer): string {
+        return this.t('story.home.deed.buy-label', {
+            item: this.t(offer.def.nameKey),
+            price: String(offer.price),
+        });
+    }
+
+    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
+    protected t(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
     private async refresh(): Promise<void> {
         this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         this.banked.set(profile.bankMoney ?? 0);
+        this.deeds.set(await this.deedsService.offers());
     }
 }

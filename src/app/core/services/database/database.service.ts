@@ -184,8 +184,7 @@ export interface PmdTownRecords {
 /**
  * The player's home on the west-road plot (doc 22 §4): singleton (id
  * 'main'), all fields optional beyond the id. T2a writes tier/visibility;
- * rooms/placed/residents belong to later tickets and stay untyped records
- * until theirs land.
+ * T2b writes rooms (with their placed furniture) and residents.
  */
 export interface PmdHome {
     id: string;
@@ -195,7 +194,8 @@ export interface PmdHome {
     visibility?: 'private' | 'party' | 'open';
     rooms?: Record<string, unknown>[];
     placed?: Record<string, unknown>[];
-    residents?: Record<string, unknown>[];
+    /** Roster ids of the Pokémon living here (doc 22 §7). */
+    residents?: string[];
     updatedAt?: string;
 }
 
@@ -306,6 +306,11 @@ export class DatabaseService {
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,
+                    // v1 (T2b) retyped `residents` from records to roster
+                    // ids. Nothing had written the field yet, so the
+                    // identity passthrough every other collection uses is
+                    // the whole migration.
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,

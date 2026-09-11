@@ -823,6 +823,23 @@ export class SaveService {
         return true;
     }
 
+    /**
+     * Spend BANKED Poké directly, without it passing through the bag
+     * (doc 22 §1.1): a home deed is bought from the vault, so a team
+     * collapse on the way to the bank can never cost you a house. Deliberately
+     * not `withdrawMoney` + `spendMoney` — that pair leaves a window where
+     * the money is carried, which is exactly the risk the rule removes.
+     */
+    async spendBankMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        const banked = profile.bankMoney ?? 0;
+        if (clean < 0) return false;
+        if (banked < clean) return false;
+        await this.updateProfile({ bankMoney: banked - clean });
+        return true;
+    }
+
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);

@@ -11,6 +11,47 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+/**
+ * Kept in step with the unions they mirror by hand: importing the app's
+ * services here would drag Angular's DI into a node script. The specs that
+ * assert `refusalKey()` for each member are the other half of the guard.
+ */
+const PLACEMENT_REASONS = [
+    'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
+    'not-a-wall-cell', 'needs-surface', 'surface-full', 'outdoors-only',
+    'indoors-only', 'bad-rotation', 'slots-full', 'blocks-door',
+];
+const RESIDENT_REFUSALS = [
+    'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',
+];
+const DEED_REFUSALS = ['no-next-tier', 'gate-locked', 'not-enough-banked'];
+const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
+const RESIDENT_LINE_COUNT = 2;
+
+/**
+ * Furniture ids, read out of the registry's own rows.
+ *
+ * Deliberately a regex and not an import: `furniture-registry.ts` reaches
+ * `dungeon-object-types`/`balance.config` through extensionless specifiers,
+ * which `node --experimental-strip-types` cannot resolve (this is why
+ * `dungeon-registry.ts` is documented as dependency-free). The row format is
+ * the contract, and the floor check below turns a rename of `prop`/
+ * `placeholder` into a loud failure rather than a silently empty family.
+ */
+function furnitureIds(): string[] {
+    const source = readFileSync(
+        join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts'),
+        'utf-8',
+    );
+    const ids = [...source.matchAll(/\b(?:prop|placeholder)\(\s*'([a-z0-9_]+)'/g)].map(m => m[1]);
+    if (ids.length < 40) {
+        fail(
+            `furniture-registry.ts yielded only ${ids.length} ids — the row scanner is stale ` +
+                '(did prop()/placeholder() get renamed?)',
+        );
+    }
+    return ids;
+}
 
 // argv[1] = this script's path — avoids import.meta, which the app tsconfig
 // (module preserve/esnext mismatch in the IDE) flags with TS1343
@@ -52,6 +93,21 @@ if (referenced.size === 0) {
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Home building (doc 22). Listing these by hand is the point: a new
+    // furniture piece, placement rule or resident mood cannot ship without
+    // its line, because the family is enumerated here and checked below.
+    ...furnitureIds().map(id => `story.home.furniture.${id}`),
+    ...['floor', 'rug', 'object', 'wall', 'surface'].map(l => `story.home.layer.${l}`),
+    ...['cursor', 'palette', 'swatches'].map(t => `story.home.editor.tab.${t}`),
+    ...['wall', 'floor'].map(s => `story.home.editor.section.${s}`),
+    ...['main', 'ext', 'yard'].map(r => `story.home.room.${r}`),
+    ...PLACEMENT_REASONS.map(r => `story.home.editor.blocked.${r}`),
+    ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
+    ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),
+    ...[1, 2, 3, 4].map(t => `story.home.persian.tier${t}.buy`),
+    ...RESIDENT_MOODS.flatMap(mood =>
+        Array.from({ length: RESIDENT_LINE_COUNT }, (_, i) => `story.home.resident.${mood}.${i + 1}`),
+    ),
 ];
 
 // Quick Chat (doc 23): keys are built as `story.quickchat.${group}.${id}`
