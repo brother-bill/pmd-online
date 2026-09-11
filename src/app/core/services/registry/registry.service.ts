@@ -161,10 +161,10 @@ export class RegistryService {
     }
 
     private async queueRegistration(queued: QueuedRegistration): Promise<void> {
-        const records = await this.save.getTownRecords();
-        await this.save.updateTownRecords({
-            pendingRegistrations: enqueue(records.pendingRegistrations, queued),
-        });
+        await this.save.mutateTownRecords(records => ({
+            patch: { pendingRegistrations: enqueue(records.pendingRegistrations, queued) },
+            result: null,
+        }));
     }
 
     // ─── release (doc 28 §4 "Set free") ───
@@ -183,10 +183,10 @@ export class RegistryService {
             body: { ids },
         };
         if (await this.postRelease(queued)) return;
-        const records = await this.save.getTownRecords();
-        await this.save.updateTownRecords({
-            pendingReleases: enqueue(records.pendingReleases, queued),
-        });
+        await this.save.mutateTownRecords(records => ({
+            patch: { pendingReleases: enqueue(records.pendingReleases, queued) },
+            result: null,
+        }));
     }
 
     private async postRelease(queued: QueuedRelease): Promise<boolean> {
@@ -255,10 +255,12 @@ export class RegistryService {
         };
         const res = await this.postRunReport(queued);
         if (res) return res.registered ?? [];
-        const records = await this.save.getTownRecords();
-        await this.save.updateTownRecords({
-            pendingRunReports: pruneRunReports(enqueue(records.pendingRunReports, queued)),
-        });
+        await this.save.mutateTownRecords(records => ({
+            patch: {
+                pendingRunReports: pruneRunReports(enqueue(records.pendingRunReports, queued)),
+            },
+            result: null,
+        }));
         return [];
     }
 
@@ -319,18 +321,31 @@ export class RegistryService {
             reportedKeys.push(queued.idempotencyKey);
         }
 
-        const nextReports = dequeueAll(freshReports, reportedKeys);
-        if (
-            mintedKeys.length > 0 ||
-            releasedKeys.length > 0 ||
-            queuesDiffer(records.pendingRunReports, nextReports)
-        ) {
-            await this.save.updateTownRecords({
-                pendingRegistrations: dequeueAll(records.pendingRegistrations, mintedKeys),
-                pendingReleases: dequeueAll(records.pendingReleases, releasedKeys),
-                pendingRunReports: nextReports,
-            });
-        }
+        // Dequeue by KEY from the doc as it is now, not from the snapshot this
+        // drain started with: the posting above was network work, and anything
+        // a town feature queued while it was in flight has to survive. Dropping
+        // a confirmed key is idempotent; overwriting the queue with a stale
+        // copy is how a mint gets replayed.
+        await this.save.mutateTownRecords(current => {
+            const nextReports = dequeueAll(pruneRunReports(current.pendingRunReports), reportedKeys);
+            const changed =
+                mintedKeys.length > 0 ||
+                releasedKeys.length > 0 ||
+                queuesDiffer(current.pendingRunReports, nextReports);
+            return {
+                patch: changed
+                    ? {
+                          pendingRegistrations: dequeueAll(
+                              current.pendingRegistrations,
+                              mintedKeys,
+                          ),
+                          pendingReleases: dequeueAll(current.pendingReleases, releasedKeys),
+                          pendingRunReports: nextReports,
+                      }
+                    : {},
+                result: null,
+            };
+        });
     }
 
     // ─── unclaimed raid prizes (doc 28 §4) ───
@@ -346,10 +361,10 @@ export class RegistryService {
             id: newIdempotencyKey(),
             wonAt: new Date().toISOString(),
         };
-        const records = await this.save.getTownRecords();
-        await this.save.updateTownRecords({
-            pendingPrizes: [...records.pendingPrizes, held],
-        });
+        await this.save.mutateTownRecords(records => ({
+            patch: { pendingPrizes: [...records.pendingPrizes, held] },
+            result: null,
+        }));
         return held;
     }
 
@@ -373,9 +388,10 @@ export class RegistryService {
             toStorage: true,
             origin: prize.origin,
         });
-        await this.save.updateTownRecords({
-            pendingPrizes: records.pendingPrizes.filter(p => p.id !== prizeId),
-        });
+        await this.save.mutateTownRecords(current => ({
+            patch: { pendingPrizes: current.pendingPrizes.filter(p => p.id !== prizeId) },
+            result: null,
+        }));
         return this.register(entry, prize.origin);
     }
 

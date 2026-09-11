@@ -15,7 +15,7 @@ import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdStoryRecord } from '@singularity/pmd-contracts';
-import type { TicketLedger } from '../../../shared/lib/multiplayer/dojo-tickets';
+import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
@@ -57,11 +57,18 @@ export interface PmdProfile {
     partnerRosterId?: string | null;
     settings?: Record<string, string | number | boolean>;
     /**
-     * Shared daily activity tickets (doc 25 §5) — sparring and the solo
-     * mazes draw from one pool. Absent = none spent today. See
-     * shared/lib/multiplayer/dojo-tickets.ts for the rollover rules.
+     * DEAD (profile schema v4). A second, spend-only ticket ledger that used
+     * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
+     * the same constant as an EARN cap — two counters, one number, neither
+     * aware of the other, and its `'maze'` arm never had a caller. There is
+     * one ledger now (`pmdTownRecords.dojo`, shared/lib/economy/dojo-tickets).
+     *
+     * Nothing reads or writes this. It stays declared because dropping the
+     * field from `pmdProfileSchema` costs a schema version and a migration to
+     * delete data that is already ignored — an existing save simply carries a
+     * few stale bytes, and a fresh one never writes them.
      */
-    activityTickets?: TicketLedger;
+    activityTickets?: Record<string, unknown>;
     updatedAt: string;
 }
 
@@ -201,24 +208,6 @@ export interface PmdRunState {
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
     raidWeekKey?: string;
     updatedAt: string;
-}
-
-/** The Marowak Dojo's records (dojo-config): belts, clears, tickets. */
-export interface PmdDojoRecord {
-    /** Belts earned, by belt id. Order is DOJO_BELTS, not insertion order. */
-    belts: string[];
-    /** Bout id → times won. */
-    clears: Record<string, number>;
-    /** Bout id → ISO timestamp of the first win. */
-    firstClearedAt: Record<string, string>;
-    /** Unspent tickets. */
-    tickets: number;
-    /** Local day key (YYYY-MM-DD) the daily earn counter belongs to. */
-    ticketDay: string;
-    /** Tickets earned on `ticketDay` — capped by BALANCE.dojoTicketCapPerDay. */
-    ticketsToday: number;
-    /** Marowak has fought his bout and stayed in town (doc 20 §8). */
-    marowakResident: boolean;
 }
 
 /**
@@ -528,46 +517,14 @@ export class DatabaseService {
     }
 
     // ─── Town-facility records (doc 19) ───
-
-    /** Load (or create) the single town-records doc. */
-    async getTownRecords(): Promise<PmdTownRecords> {
-        await this.ready;
-        const existing = await this.database!.pmdTownRecords.findOne('main').exec();
-        if (existing) {
-            const doc = existing.toJSON() as PmdTownRecords;
-            return {
-                ...doc,
-                pendingRegistrations: doc.pendingRegistrations ?? [],
-                pendingReleases: doc.pendingReleases ?? [],
-                pendingRunReports: doc.pendingRunReports ?? [],
-                pendingPrizes: doc.pendingPrizes ?? [],
-            };
-        }
-        const fresh: PmdTownRecords = {
-            id: 'main',
-            pendingRegistrations: [],
-            pendingReleases: [],
-            pendingRunReports: [],
-            pendingPrizes: [],
-            attestation: null,
-            updatedAt: new Date().toISOString(),
-        };
-        await this.database!.pmdTownRecords.insert(fresh);
-        return fresh;
-    }
-
-    /** Merge a patch into the town-records doc (facility keys are optional). */
-    async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
-        const current = await this.getTownRecords();
-        const updated: PmdTownRecords = {
-            ...current,
-            ...patch,
-            id: 'main',
-            updatedAt: new Date().toISOString(),
-        };
-        await this.database!.pmdTownRecords.upsert(updated);
-        return updated;
-    }
+    //
+    // There is no get/updateTownRecords here. This service registers the
+    // collection; SaveService OWNS the document — it is the documented single
+    // choke point for save writes (doc 09 §1), it already owns pmdProfile and
+    // pmdHome by the same pattern, and it is what the sync layer restores
+    // through. A second read-modify-write facade over the same singleton row
+    // meant a dojo win and a registry flush could interleave and clobber each
+    // other's fields; see SaveService.mutateTownRecords.
 
     // ─── Run-state quicksaves (doc 05 §4): one parked run per activity ───
 

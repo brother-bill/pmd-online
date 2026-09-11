@@ -45,9 +45,13 @@ export const pmdProfileSchema = {
             type: 'object',
         },
         /**
-         * v4 (2026-09-10): shared daily activity tickets (doc 25 §5) —
-         * sparring and the solo mazes spend from one pool, so the cap holds
-         * across both. Local-day keyed and offline-only by design.
+         * v4 (2026-09-10): a second ticket ledger, now DEAD. It spent against
+         * `dojoTicketCapPerDay` while the dojo record earned against the same
+         * constant, so "one ledger, one cap" was false twice over. Sparring
+         * spends the dojo's balance now (shared/lib/economy/dojo-tickets) and
+         * nothing reads this field. Left in place rather than migrated out:
+         * removing it would cost a schema version to delete bytes that are
+         * already ignored.
          */
         activityTickets: {
             type: 'object',

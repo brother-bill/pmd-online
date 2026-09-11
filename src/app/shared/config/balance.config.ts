@@ -87,19 +87,24 @@ export const BALANCE = {
     raidBossEnrageDamage: 1.4,
     // ─── Marowak Dojo (dojo-config) ───
     /**
-     * Tickets paid for a won bout — the dojo's currency, spent on prizes.
-     * Deliberately small next to the daily cap: the cap is what a session
-     * can earn, this is what one fight is worth, and the gap is how many
-     * fights a session is (six). Sparring (T5b) pays from the SAME cap, so
-     * a player cannot double-dip by alternating mazes and matches.
+     * Tickets paid for a won bout — the dojo's currency, EARNED in the
+     * training mazes and spent on sparring (and on prizes as they land).
+     * Deliberately small next to the daily cap: the cap is what a day can
+     * earn, this is what one fight is worth, and the gap is how many fights
+     * a day is (six).
      */
     dojoTicketsPerWin: 2,
     /**
-     * Shared daily ticket ceiling across mazes AND sparring (doc 25 §5):
-     * one ledger, one cap, so neither activity can be farmed past it and
-     * no player double-dips by alternating them. 12 is six fights at
-     * dojoTicketsPerWin — change them together or the arithmetic above
-     * stops being true.
+     * Daily ceiling on tickets EARNED (doc 25 §5), and nothing else. One
+     * ledger, one cap: everything that costs a ticket spends the balance
+     * these wins produce (shared/lib/economy/dojo-tickets.ts), so neither
+     * the mazes nor sparring can be farmed past it by alternating with the
+     * other. 12 is six fights at dojoTicketsPerWin — change them together or
+     * the arithmetic above stops being true.
+     *
+     * It used to be an earn cap on one counter AND a spend cap on a second,
+     * unrelated counter, which is why two screens both said "12" while
+     * reading different numbers. It has one meaning now.
      */
     dojoTicketCapPerDay: 12,
     /**
@@ -323,7 +328,7 @@ export const BALANCE = {
     /** Tickets for a draw — enough that a hard-fought draw isn't a waste. */
     yardTicketsPerDraw: 1,
     /**
-     * Hard ceiling per day key. The prize wall is cosmetic (furniture,
+     * Hard ceiling per LOCAL day key. The prize wall is cosmetic (furniture,
      * quick-chat phrases, titles), so the cap exists to keep the yard a
      * pastime rather than a shift — and because there is no server to
      * referee an uncapped client-authoritative currency (doc 09).
@@ -442,7 +447,11 @@ export const BALANCE = {
     fishSizeVarianceMax: 1.3,
     /** Pond tickets earned per landed Pokémon. */
     fishTicketsPerCatch: 1,
-    /** Daily cap on pond tickets (UTC day key, same clock as the daily board). */
+    /**
+     * Daily cap on pond tickets. LOCAL day key, like every other pacing cap
+     * — the contest species is still UTC, because that is shared content
+     * (pmd-contracts day-key.ts has the rule).
+     */
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
     fishContestBonus: 5,
