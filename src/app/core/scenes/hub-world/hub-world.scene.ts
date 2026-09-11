@@ -211,6 +211,8 @@ function chatterLineDelay(text: string): number {
         BALANCE.hubChatterLineGapMs + text.length * BALANCE.chatBubblePerCharMs,
     );
 }
+
+/**
  * Where the day's visitor stands (doc 20 §8) — the north rim of the
  * crossroads medallion, which is the one spot in the square everybody walks
  * past on the way to everywhere else.
