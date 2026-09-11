@@ -34,7 +34,12 @@
  * an overlay pinned over a canvas; scaling it must not reflow anything) and
  * a CDK pane needs the latter (it sizes itself to its own content). The cost
  * of `zoom` is that it multiplies `vh`/`vw` too, which is what
- * `--ui-dialog-zoom-inv` exists to undo — see the note on it below.
+ * `--ui-dialog-zoom-inv` exists to undo — see the note on it below. It also
+ * multiplies the *used* font size, which is what `UI_FONT_LINE_HEIGHT`
+ * exists to undo: `line-height: normal` is re-rounded to whole device pixels
+ * at every distinct used size, so in screen space (and only there) a text
+ * box's height stops tracking the viewport unless the line box is stated as
+ * a ratio.
  *
  * Note the third context, deliberately outside this model: screen-space
  * siblings of the overlay that are NOT in a pane (`app-chat-widget`,
@@ -83,6 +88,86 @@ export const UI_DESIGN_FONT_SCALE = 3;
  * `--ui-dialog-zoom-inv`) keep it inside the visible viewport regardless.
  */
 export const MIN_UI_MAGNIFICATION = 1.3;
+
+/**
+ * The UI font's own line box, as a unitless `line-height`, stated once so
+ * the browser never re-derives it.
+ *
+ * ## Why a line box has to be stated at all in screen space
+ *
+ * `line-height: normal` is not a ratio the browser keeps in floating point.
+ * Blink resolves it from the font's metrics **rounded to whole device
+ * pixels at the used font size**:
+ *
+ * ```
+ * normal = round(ascent x usedPx) + round(descent x usedPx)
+ * ```
+ *
+ * In DESIGN space that is harmless: a child of `.overlay-wrapper` authors a
+ * constant font size (`13px x --ui-font-scale` = 39px at every viewport) and
+ * `transform: scale()` multiplies the finished layout geometrically, so the
+ * rounding happens once and lands identically at 720p and at 4K.
+ *
+ * In SCREEN space it is the bug. `zoom` multiplies the *used* font size, so
+ * an 18px heading is laid out at 36px at 720p, 54px at 1080p, 72px at 1440p
+ * and 108px at 4K — four different roundings:
+ *
+ * | used px | round(.5625 x s) | round(.0625 x s) | normal | 0.625 x s |
+ * |---------|------------------|------------------|--------|-----------|
+ * | 36      | 20               | 2                | 22     | 22.5      |
+ * | 54      | 30               | 3                | 33     | 33.75     |
+ * | 72      | 41 (40.5 up)     | 5 (4.5 up)       | **46** | 45        |
+ * | 108     | 61               | 7                | **68** | 67.5      |
+ *
+ * 22 : 33 : 46 : 68 against viewport widths 1280 : 1920 : 2560 : 3840 is a
+ * 4.5% spread — a dialog heading that does not track the viewport the way
+ * every length around it does, which is what
+ * `e2e/tests/proportional-rendering.spec.ts` caught. A unitless line-height
+ * is computed as `font-size x number` in layout units instead (1/64 px), so
+ * it stays proportional to whatever the zoom is.
+ *
+ * ## Why 0.625 specifically
+ *
+ * It is not a taste value and not a magic number — it is
+ * `PKMN-Mystery-Dungeon.ttf`'s declared line box: `hhea.ascender` 576 +
+ * `-hhea.descender` 64 + `lineGap` 0, over `head.unitsPerEm` 1024. (OS/2
+ * `usWinAscent`/`usWinDescent` agree; `fsSelection` bit 7 USE_TYPO_METRICS
+ * is clear, so the win metrics are the ones Blink takes.) So where the text
+ * is the game font, this renders what `normal` was already rendering minus
+ * the rounding — +0.75 device px on the 1080p dialog title.
+ *
+ * `ui-scale.config.spec.ts` pins this to the shipped `.ttf`'s metrics and to
+ * the `h2.title` declaration in styles.scss, so swapping the font without
+ * revisiting the number goes red.
+ *
+ * ## Why this is on the heading idiom and NOT on `.pmd-dialog-pane`
+ *
+ * The mechanism above is the *scheme's*: every text box in a zoomed pane has
+ * it, not just the heading. One declaration on `.pmd-dialog-pane` would
+ * inherit down and make all of them proportional — but it would also be an
+ * app-wide restyle, which was measured rather than guessed (open all 13
+ * station dialogs, diff every element's height with the ratio against
+ * `normal`):
+ *
+ * - Lines that are purely game-font text barely move: the shop title 33 ->
+ *   33.75, a shop row 69 -> 68.63, a `.pmd-button` 45 -> 44.63.
+ * - Lines containing a glyph **Pokemon-MD does not have** collapse, because
+ *   today their box is sized by the taller fallback face that renders that
+ *   glyph and 0.625 is not its ratio: the shop's money row (`💰 0 Poké`)
+ *   46 -> 24.4, an item name (`Heal Seed ×3`) 35 -> 22.75, the pond's ticket
+ *   line (`🎟 0 tickets`) 33 -> 20.6, a Team Log feature state (`··· Forgotten`)
+ *   35 -> 18.8, the pond's tab strip 69 -> 50.6.
+ *
+ * That second group is ~20 dialogs moving by 12-18 device px per line. It is
+ * also a latent problem of its own — those layouts are currently sized by
+ * *which characters happen to be missing from the game font* — but resizing
+ * them is a design decision, not a scaling bug fix, so it is deliberately
+ * left alone. `h2.title` is the bounded, checkable slice: one idiom, 23
+ * dialogs, all-game-font text in 22 of them (the exception,
+ * `luminous-spring-dialog`, states its own emoji-sized box next to the
+ * emoji).
+ */
+export const UI_FONT_LINE_HEIGHT = 0.625;
 
 /**
  * Every custom property the magnification model owns, in one list so that

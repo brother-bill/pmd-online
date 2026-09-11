@@ -89,6 +89,20 @@ interface EvolutionRow {
                 max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* The one dialog heading whose text is not all Pokemon-MD: the
+               leading emoji comes from a fallback face with much taller
+               metrics, and it is the emoji that sizes this line box. So this
+               overrides the global h2.title line box (styles.scss, 0.625 =
+               the game font's own) with one the emoji fits — 1.2 lands within
+               ~2 device px of what line-height:normal was already
+               producing here, and unlike normal it stays proportional
+               through the pane zoom. Selector is deliberately specific enough
+               (0,2,2) to beat the global rule outright rather than betting on
+               stylesheet order. */
+            app-pmd-dialog-frame h2.title {
+                line-height: 1.2;
+            }
+
             .title {
                 margin: 0 0 2px;
                 font-size: calc(18px * var(--ui-font-scale, 1));

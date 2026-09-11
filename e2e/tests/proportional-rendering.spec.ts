@@ -15,18 +15,27 @@ import {
  * and that the canvas and HUD design boxes agree with each other at every
  * size.
  *
- * *** THIS SPEC HAS NEVER BEEN RUN. ***
- * Fleet agent jobs are exempt from the e2e step (guidelines/PROJECT.md,
- * Definition of Done step 5) — e2e runs in CI at deploy time instead. Run it
- * by hand with:
+ * This spec HAS now been run (2026-09-11). Its first real execution found a
+ * genuine defect — `line-height: normal` re-rounding to whole device pixels
+ * at each distinct used font size inside a `zoom`ed CDK pane, so the dialog
+ * label's height went 22/33/46/68 against viewport widths
+ * 1280/1920/2560/3840 instead of 22/33/44/66. The fix is an explicit line
+ * box on the dialog-heading idiom (`UI_FONT_LINE_HEIGHT`, applied to
+ * `h2.title` in styles.scss); the derivation, and why it is deliberately not
+ * pane-wide, are in that constant's doc comment
+ * (shared/config/ui-scale.config.ts). Every quantity below now measures at a
+ * 0.0000% spread.
+ *
+ * Fleet agent jobs are otherwise exempt from the e2e step
+ * (guidelines/PROJECT.md, Definition of Done step 5) — e2e runs in CI at
+ * deploy time instead. Run it by hand with:
  *
  *   cd apps/pmd-online/e2e && npx playwright test proportional-rendering.spec.ts
  *
  * The ratio/tolerance math and the box-agreement check are pulled out into
  * ../../src/app/shared/lib/rendering/proportional-rendering.ts, which DOES
  * have vitest coverage (`pnpm run test`) — including a test that replays the
- * exact numbers phaser-game.component.scss's canvas cap would produce, so
- * that logic is verified even though this spec itself is not.
+ * exact numbers phaser-game.component.scss's canvas cap would produce.
  *
  * Rather than driving the UI by clicking through it, this reaches a
  * dialog-open state through window.__pmdTestApi (openHubStation), matching
@@ -46,16 +55,22 @@ const VIEWPORTS = [
 
 /**
  * Ratio tolerance for anything measured through real CSS layout (box sizes,
- * rendered label heights): a reasoned upper bound, not a measured one — this
- * spec has never executed in a browser (see header comment), so there is no
- * real noise sample to pick a number from. Text metrics and the CDK dialog
- * pane's `zoom` property can snap to the device pixel grid, which on a
- * few-dozen-px label is a low single-digit percent effect; 2% covers that
- * with room to spare while staying far below the >40% ratio collapse the
- * 1920x1080 canvas cap produces between the 1280 and 3840 samples (see the
- * isProportional canvas-width assertion below). If a real run shows this is
- * too loose (or too tight), correct it there — don't trust this figure
- * blindly.
+ * rendered label heights). It was originally a reasoned upper bound; there
+ * is now a real noise sample, and it says every quantity here lands at a
+ * **0.0000%** spread — canvas box, HUD design box, both label heights. The
+ * device-pixel snapping the 2% was reserved for turned out not to be noise
+ * at all but the bug this spec found (see the header), and once a length is
+ * expressed as a ratio rather than re-derived from rounded font metrics,
+ * nothing in this measurement rounds.
+ *
+ * So 2% is now known-generous rather than merely plausible. It is left where
+ * it is: one machine's run is not enough evidence to tighten a guard that
+ * also has to hold on CI hardware with different text rasterization, and 2%
+ * is still far below the >40% ratio collapse the 1920x1080 canvas cap
+ * produces between the 1280 and 3840 samples (see the isProportional
+ * canvas-width assertion below) and below the 4.5% the line-box bug
+ * produced. Anything that moves these off 0% is worth reading, not
+ * absorbing.
  */
 const RATIO_TOLERANCE = 0.02;
 
@@ -161,6 +176,25 @@ async function measureAtSize(
         await expect(dialogTitle, `${label}: shop dialog title never rendered`).toBeVisible({
             timeout: 15_000,
         });
+
+        // Measure the SETTLED dialog. `pmd-dialog-in` (styles.scss) animates
+        // the container `transform: scale(0.96 -> 1)` over 140ms, and
+        // toBeVisible() resolves the moment the frame has a box — i.e. part
+        // way through it, at a different point at each viewport (the four
+        // samples landed on 0.960-0.9998 of final size). That is a transient
+        // of the measurement, not of the layout, and it moves a measured
+        // height by up to 4% on its own. Awaiting the container's own
+        // animations (not document.getAnimations(), which includes the
+        // page's indefinite ones and never settles) removes it without
+        // touching what is being asserted.
+        await page.evaluate(async () => {
+            const container = document.querySelector('cdk-dialog-container');
+            if (!container) return;
+            await Promise.all(
+                container.getAnimations().map(animation => animation.finished.catch(() => undefined)),
+            );
+        });
+
         const dialogLabelHeight = await dialogTitle.evaluate(el => el.getBoundingClientRect().height);
 
         return {

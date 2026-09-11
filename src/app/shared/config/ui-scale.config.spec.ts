@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     MIN_UI_MAGNIFICATION,
     UI_DESIGN_FONT_SCALE,
     UI_DESIGN_HEIGHT,
     UI_DESIGN_WIDTH,
+    UI_FONT_LINE_HEIGHT,
     UI_SCALE_VARS,
     computeUiScaleVars,
 } from './ui-scale.config';
@@ -150,6 +151,47 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const APP_ROOT = nodeProcess?.cwd() ?? '';
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 
+const UI_FONT_PATH = 'public/fonts/PKMN-Mystery-Dungeon.ttf';
+const DIALOG_DIR = 'src/app/shared/components/dialog';
+
+/** The shipped UI font as a DataView plus its table offsets, by tag. */
+function readUiFont() {
+    const bytes = readFileSync(join(APP_ROOT, UI_FONT_PATH));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tables = new Map<string, number>();
+    for (let i = 0; i < view.getUint16(4); i++) {
+        const record = 12 + 16 * i;
+        const tag = String.fromCharCode(...[0, 1, 2, 3].map(b => view.getUint8(record + b)));
+        tables.set(tag, view.getUint32(record + 8));
+    }
+    return { view, tables };
+}
+
+/**
+ * Every codepoint the font can actually render, from its format-4 `cmap`
+ * subtables. This face carries 80 of them — ASCII and a handful more — so
+ * "is this string in the game font" is a real question, not a formality.
+ */
+function uiFontCodepoints(): Set<number> {
+    const { view, tables } = readUiFont();
+    const cmap = tables.get('cmap');
+    if (cmap === undefined) throw new Error('cmap table missing');
+    const covered = new Set<number>();
+    for (let i = 0; i < view.getUint16(cmap + 2); i++) {
+        const subtable = cmap + view.getUint32(cmap + 4 + 8 * i + 4);
+        if (view.getUint16(subtable) !== 4) continue;
+        const segments = view.getUint16(subtable + 6) / 2;
+        const startsAt = subtable + 16 + segments * 2;
+        for (let seg = 0; seg < segments; seg++) {
+            const end = view.getUint16(subtable + 14 + seg * 2);
+            const start = view.getUint16(startsAt + seg * 2);
+            if (start === 0xffff && end === 0xffff) continue;
+            for (let cp = start; cp <= end; cp++) covered.add(cp);
+        }
+    }
+    return covered;
+}
+
 describe('UI magnification — the CSS reads the model rather than restating it', () => {
     const globalStyles = read('src/styles.scss');
     const overlayStyles = read(
@@ -187,6 +229,114 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             expect(fallback).toBeDefined();
             expect(Number(fallback)).toBe(UI_DESIGN_FONT_SCALE);
         }
+    });
+
+    it('states the dialog heading’s line box as a ratio, not as `normal`', () => {
+        // The proportionality half of the pane's contract. `zoom` multiplies
+        // the USED font size, and `line-height: normal` is re-resolved (and
+        // re-rounded to whole device pixels) at every used size — so without
+        // an explicit ratio the heading's height does not track the viewport,
+        // which is what proportional-rendering.spec.ts asserts. Why the
+        // heading and not the whole pane: UI_FONT_LINE_HEIGHT's doc comment.
+        const declared = /\.pmd-dialog-pane\s+h2\.title\s*\{[^}]*line-height:\s*([\d.]+)\s*;/.exec(
+            globalStyles,
+        )?.[1];
+        expect(declared, 'h2.title must declare a unitless line-height').toBeDefined();
+        expect(Number(declared)).toBe(UI_FONT_LINE_HEIGHT);
+    });
+
+    it('keeps UI_FONT_LINE_HEIGHT equal to the shipped font’s own line box', () => {
+        // The number is only "not a restyle" for as long as it IS the font's
+        // metrics. Swap PKMN-Mystery-Dungeon.ttf for a face with a different
+        // ascent/descent and the explicit ratio silently becomes a design
+        // decision nobody made — so read it out of the .ttf that ships.
+        const { view, tables } = readUiFont();
+        const head = tables.get('head');
+        const hhea = tables.get('hhea');
+        expect(head, 'head table').toBeDefined();
+        expect(hhea, 'hhea table').toBeDefined();
+
+        const unitsPerEm = view.getUint16(head! + 18);
+        const ascender = view.getInt16(hhea! + 4);
+        const descender = view.getInt16(hhea! + 6);
+        const lineGap = view.getInt16(hhea! + 8);
+
+        // Blink takes the win metrics unless OS/2 fsSelection bit 7
+        // (USE_TYPO_METRICS) is set; in this face they agree with hhea, so
+        // assert the pair that is actually used stays in agreement too.
+        const os2 = tables.get('OS/2');
+        expect(os2, 'OS/2 table').toBeDefined();
+        expect(view.getUint16(os2! + 62) & 0x80, 'USE_TYPO_METRICS').toBe(0);
+        expect(view.getUint16(os2! + 74)).toBe(ascender);
+        expect(view.getUint16(os2! + 76)).toBe(-descender);
+
+        expect((ascender - descender + lineGap) / unitsPerEm).toBe(UI_FONT_LINE_HEIGHT);
+    });
+
+    it('gives every h2.title with a non-game-font glyph its own line box', () => {
+        // The precondition of the global `h2.title { line-height: 0.625 }`
+        // rule, enforced rather than trusted.
+        //
+        // 0.625 is the GAME font's line box. A title string containing a
+        // glyph this 80-codepoint face does not carry ('&', an emoji, any
+        // CJK) is rendered by a fallback face whose box is roughly twice as
+        // tall, and today that fallback is what sizes the line — so applying
+        // 0.625 to it would halve the heading (measured: 63 -> 33.75 device
+        // px at 1080p). Two titles are in that position and both state their
+        // own taller box next to the text that needs it. A third would be a
+        // silent regression the day someone adds an emoji to a heading, or
+        // translates one of the i18n-bound ones into Japanese — ja.json
+        // already carries CJK elsewhere, these keys just happen to still be
+        // English.
+        //
+        // Interpolations that are not `t('key')` (a dialog title passed in as
+        // data, a species name) cannot be resolved here and are skipped; this
+        // covers the literal and i18n-keyed text, which is all 23 of them.
+        const covered = uiFontCodepoints();
+        const locales = ['en', 'es', 'ja'].map(
+            locale => JSON.parse(read(`public/i18n/${locale}.json`)) as Record<string, unknown>,
+        );
+        const lookup = (bundle: Record<string, unknown>, key: string) => {
+            let node: unknown = bundle;
+            for (const part of key.split('.')) {
+                if (typeof node !== 'object' || node === null) return undefined;
+                node = (node as Record<string, unknown>)[part];
+            }
+            return typeof node === 'string' ? node : undefined;
+        };
+
+        const files = readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true })
+            .map(String)
+            .filter(name => name.endsWith('.component.ts'));
+        expect(files.length, 'dialog components found').toBeGreaterThan(20);
+
+        const offenders: string[] = [];
+        for (const file of files) {
+            const source = read(join(DIALOG_DIR, file));
+            const declaresOwnBox = /h2\.title\s*\{[^}]*line-height:/.test(source);
+            for (const [, body] of source.matchAll(/<h2 class="title"[^>]*>([\s\S]*?)<\/h2>/g)) {
+                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '')];
+                for (const [, key] of body.matchAll(/t\('([^']+)'\)/g)) {
+                    for (const bundle of locales) {
+                        const value = lookup(bundle, key);
+                        if (value !== undefined) strings.push(value);
+                    }
+                }
+                for (const text of strings) {
+                    const missing = [...text.trim()].filter(
+                        character =>
+                            !/\s/.test(character) && !covered.has(character.codePointAt(0)!),
+                    );
+                    if (missing.length > 0 && !declaresOwnBox) {
+                        offenders.push(`${file}: ${JSON.stringify(text.trim())} -> ${missing}`);
+                    }
+                }
+            }
+        }
+        expect(
+            offenders,
+            'these headings are sized by a fallback face and must state their own line-height',
+        ).toEqual([]);
     });
 
     it('leaves no second magnification chain behind', () => {
