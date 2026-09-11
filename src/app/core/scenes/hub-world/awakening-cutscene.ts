@@ -1,9 +1,11 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StageActor,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -30,6 +32,24 @@ export interface AwakeningContext {
 
 /** The Anthony question the scene records (doc 15 A1-1 beat 4). */
 export const AWAKENING_CHOICE_ID = 'awakening-anthony';
+
+/**
+ * What this scene asks of its cast, declared up front so
+ * `CutsceneStage.ensureLoaded` has it in place before the first beat (and
+ * so the two staged mon load two animations instead of thirty-five).
+ *
+ * The hero fades in and lies there; the Partner walks over, turns, and
+ * walks off. Idle and Walk — the spit and the "!" are dialog and a
+ * director emote, not sprite animations. If that ever stops being true,
+ * the driver's fallback keeps the sprite on screen and dev-warns; add the
+ * name here rather than leaving it to the on-demand path.
+ */
+export function awakeningAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [
+        { species: script.cast.hero.species, animations: CUTSCENE_WALK_ANIMATIONS },
+        { species: script.cast.partner.species, animations: CUTSCENE_WALK_ANIMATIONS },
+    ];
+}
 
 /**
  * Whole pre-dialog theater budget. Generous for slow machines, but bounded:

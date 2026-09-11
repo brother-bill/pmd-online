@@ -56,9 +56,13 @@ export class PokemonLoaderService {
      * `opts.animations` (see shared/config/sprite-animation-sets.ts) narrows
      * the load to that set and is part of the cache key: a manager that
      * loaded only `Idle`/`Walk` must never be handed to a caller that needs
-     * the full set (widening an existing manager is a follow-up ticket).
-     * Shared atlases across the resulting managers are deduped by Phaser's
-     * loader on texture key, so the overlap isn't re-downloaded.
+     * the full set. Shared atlases across the resulting managers are deduped
+     * by Phaser's loader on texture key, so the overlap isn't re-downloaded.
+     *
+     * To WIDEN a manager you already hold — a scene that turns out to need
+     * one more animation — call `PokemonSpriteManager.loadAnimations()` on
+     * it rather than asking here for a bigger set, which would hand back a
+     * second manager and leave the sprites bound to the first.
      */
     async loadPokemon(
         scene: Phaser.Scene,

@@ -2,6 +2,7 @@ import type { Scene } from 'phaser';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import type { PokemonSpriteManager } from '../dungeon-player/pokemon-sprite-manager';
 import { getPMDSpriteInfo } from '../../pokemon-data';
 
 /**
@@ -102,27 +103,95 @@ export class StageActor {
 }
 
 /**
+ * What one cast member needs on screen: the species as the script spawns
+ * it, and the manifest animation names the script plays on it.
+ */
+export interface CutsceneAnimationNeed {
+    /** Species name, exactly as the script hands it to `spawn()`. */
+    species: string;
+    /** Manifest animation names the script plays (e.g. ['Idle','Walk','Hurt']). */
+    animations: readonly string[];
+}
+
+/**
+ * A scene's up-front animation declaration — what `ensureLoaded()` puts in
+ * place before the first beat. Undefined/empty means "declares nothing",
+ * which is every scene written before this existed: they spawn full casts
+ * exactly as they always have.
+ */
+export type CutsceneAnimationDecl = readonly CutsceneAnimationNeed[];
+
+/**
  * Scene-agnostic actor staging for scripted sequences (doc 13). Works in
  * the hub, dungeons, or any Phaser scene with a PokemonLoaderService —
  * pair it with CutsceneDirector (screen effects) and the story dialog
  * (`say`) to compose full scenes. Track spawned actors so `destroyAll()`
  * can strike the set even when a script bails early.
+ *
+ * The stage — not CutsceneDirector, which owns screen effects and has no
+ * loader — is where a scene declares the animations it needs, because the
+ * stage is what holds the cast and the PokemonLoaderService.
  */
 export class CutsceneStage {
     private readonly actors = new Set<StageActor>();
+    /** Declared animation sets by species (see `ensureLoaded`). */
+    private readonly declared = new Map<string, readonly string[]>();
+    /** One manager per species for the life of the scene (see `loadManager`). */
+    private readonly managers = new Map<string, PokemonSpriteManager>();
 
     constructor(
         private readonly scene: Scene,
         private readonly loader: PokemonLoaderService,
     ) {}
 
+    /**
+     * Load a scene's declared animations before it plays its first beat.
+     *
+     * Two things happen per species: the sprite load is SCOPED to the
+     * declared set (a declaring scene stops paying for the ~35-animation
+     * full load), and every declared name is guaranteed present on the
+     * manager the scene's `spawn()` calls will reuse — including names a
+     * cached, narrower manager loaded without.
+     *
+     * Declaring nothing keeps today's behaviour exactly: no declaration,
+     * no scoping, full load at spawn.
+     *
+     * Failure posture matches the rest of the cutscene stack: a species
+     * whose sprites will not load does not abort the scene (the loader
+     * already resolves undefined and the script degrades to dialog).
+     */
+    async ensureLoaded(decl: CutsceneAnimationDecl = []): Promise<void> {
+        for (const need of decl) {
+            const merged = new Set([
+                ...(this.declared.get(need.species) ?? []),
+                ...need.animations,
+            ]);
+            this.declared.set(need.species, [...merged]);
+        }
+
+        await Promise.all(
+            [...new Set(decl.map(need => need.species))].map(async species => {
+                const manager = await this.loadManager(species);
+                await manager?.loadAnimations(this.declared.get(species) ?? []);
+            }),
+        );
+    }
+
+    /**
+     * Run a scripted scene with its declared animations already in place.
+     * `present(undefined, script)` is just `script()`.
+     */
+    async present<T>(decl: CutsceneAnimationDecl | undefined, script: () => Promise<T>): Promise<T> {
+        await this.ensureLoaded(decl);
+        return script();
+    }
+
     async spawn(
         species: string,
         at: StagePoint,
         opts: { facing?: Direction8; depth?: number; walkSpeed?: number } = {},
     ): Promise<StageActor | null> {
-        const info = getPMDSpriteInfo(species);
-        const manager = await this.loader.loadPokemon(this.scene, info.spriteId, species);
+        const manager = await this.loadManager(species);
         if (!manager) return null;
 
         const driver = new PMDAnimationDriver(this.scene, manager);
@@ -145,5 +214,35 @@ export class CutsceneStage {
     destroyAll(): void {
         for (const actor of this.actors) actor.destroy();
         this.actors.clear();
+        // Declarations belong to the scene that made them; a stage reused
+        // for the next scene (dungeon.scene keeps one) starts clean.
+        this.declared.clear();
+        this.managers.clear();
+    }
+
+    /**
+     * The manager every actor of this species shares for the whole scene,
+     * scoped on first load to whatever was declared for it (undefined →
+     * the full load, as before).
+     *
+     * The scope is part of the loader's cache key, so a later, wider
+     * declaration would otherwise land on a DIFFERENT manager while the
+     * already-spawned actors keep the first — hence the per-scene cache
+     * here, with `loadAnimations()` widening the one manager in place.
+     */
+    private async loadManager(species: string): Promise<PokemonSpriteManager | undefined> {
+        const cached = this.managers.get(species);
+        if (cached) return cached;
+
+        const info = getPMDSpriteInfo(species);
+        const animations = this.declared.get(species);
+        const manager = await this.loader.loadPokemon(
+            this.scene,
+            info.spriteId,
+            species,
+            animations ? { animations } : undefined,
+        );
+        if (manager) this.managers.set(species, manager);
+        return manager;
     }
 }
