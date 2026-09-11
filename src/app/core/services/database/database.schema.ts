@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 6,
+    version: 5,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -117,14 +117,6 @@ export const pmdRosterSchema = {
                 speed: { type: 'number' },
                 maxHp: { type: 'number' },
             },
-        },
-        /**
-         * v6 (2026-09-09): where the Pokémon came from ('pond' for Whiscash
-         * Pond catches, doc 27 §5); absent = dungeon recruit.
-         */
-        origin: {
-            type: 'string',
-            maxLength: 32,
         },
         recruitedAt: {
             type: 'string',
@@ -410,7 +402,7 @@ export const pmdTownRecordsSchema = {
  * T2a writes only `tier` and `visibility`.
  */
 export const pmdHomeSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -426,25 +418,34 @@ export const pmdHomeSchema = {
         visibility: {
             type: 'string',
         },
-        /** Room layout records (T2b+). */
+        /**
+         * Room layout records (T2b): `{ id, w, h, wallpaper?, floor?,
+         * placed[] }`. Kept as free-form objects rather than a nested
+         * schema — RxDB would need a version bump for every new furniture
+         * field, and the editor already validates what it reads.
+         */
         rooms: {
             type: 'array',
             items: {
                 type: 'object',
             },
         },
-        /** Placed furniture records (T2b). */
+        /** Exterior placements (T2b); interior pieces live inside `rooms`. */
         placed: {
             type: 'array',
             items: {
                 type: 'object',
             },
         },
-        /** Resident records (post-T2c). */
+        /**
+         * v1 (T2b): resident ROSTER IDS (doc 22 §7), not records. The roster
+         * entry stays the truth about the Pokémon; `resident` is derived
+         * from this list, which is why doc 22 §7 needed no pmdRoster bump.
+         */
         residents: {
             type: 'array',
             items: {
-                type: 'object',
+                type: 'string',
             },
         },
         updatedAt: {

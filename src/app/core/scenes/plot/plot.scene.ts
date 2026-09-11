@@ -1,4 +1,5 @@
-import { inject, isDevMode } from '@angular/core';
+import { Injector, effect, inject, isDevMode, untracked } from '@angular/core';
+import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BaseScene } from '../base/base.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -14,6 +15,26 @@ import { PLOT_BGM } from '../../../shared/config/music-registry';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { HomeEditorStore } from '../../services/home/home-editor.store';
+import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
+import { HomeResidentsService } from '../../services/home/home-residents.service';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { roomDoor } from '../../../shared/lib/home/placement';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
+import {
+    CELL_PX,
+    INTERIOR_DEPTHS,
+    buildInteriorSet,
+    cellToWorld,
+    propKey,
+    worldToCell,
+} from './interior-set';
+import type { InteriorSet } from './interior-set';
 import type {
     StoryTextData,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -23,6 +44,21 @@ const INTERACT_RADIUS = 48;
 
 /** Interior overlay sits above every map/prop depth (guild-induction precedent). */
 const INTERIOR_DEPTH = 7500;
+
+/** Residents drift one cell at a time on a slow, reduced-motion-safe timer. */
+const RESIDENT_WANDER_MS = 4200;
+
+/** A resident standing in the house (doc 22 §7). */
+interface ResidentSprite {
+    id: string;
+    /** Species name — also the label and the `.species_<slug>` variant key. */
+    name: string;
+    cell: { x: number; y: number };
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.GameObject & { x: number; y: number };
+    driver: PMDAnimationDriver;
+    destroy(): void;
+}
 
 /** Named walk-up anchors on the plot map's "Stations" object layer. */
 type PlotAnchorKey = 'door' | 'sign' | 'pond';
@@ -45,6 +81,10 @@ export class PlotScene extends BaseScene {
     private readonly session = inject(PartySessionService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly trans = inject(TranslationService);
+    private readonly editor = inject(HomeEditorStore);
+    private readonly residentsService = inject(HomeResidentsService);
+    private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly injector = inject(Injector);
 
     private player!: HubWorldPlayer;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -78,10 +118,21 @@ export class PlotScene extends BaseScene {
     private departing = false;
     private lastPresenceSync = 0;
 
-    /** Tent interior state (interim primitive set, doc 22 §3.2). */
+    /** Interior state (tent at tier 0, a real room from tier 1 — doc 22 §3.3). */
     private interiorOpen = false;
     private interiorEnteredAt = 0;
     private interiorSet?: { destroy(): void };
+    private houseSet?: InteriorSet;
+    private houseOrigin = { x: 0, y: 0 };
+    /** Redraws the room when an editor commit changes it. */
+    private roomWatcher?: EffectRef;
+
+    // ─── the editor cursor + residents (T2b) ───
+    private cursorRect?: Phaser.GameObjects.Rectangle;
+    private cursorLabel?: Phaser.GameObjects.Text;
+    private residentSprites = new Map<string, ResidentSprite>();
+    private residentTimer?: Phaser.Time.TimerEvent;
+    private residentTalkBusy = false;
 
     constructor() {
         super(Scenes.Plot);
@@ -105,6 +156,16 @@ export class PlotScene extends BaseScene {
         this.load.image('plot-tent', this.assetService.getAssetUrl('objects/Tent.Flip.png'));
         this.load.image('plot-fence', this.assetService.getAssetUrl('objects/Fence.Flip.png'));
         this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
+
+        // Furniture props with real CDN art (doc 22 §8). Every other
+        // catalogue row is a labelled primitive and needs no load at all,
+        // which is exactly why placeholders are cheap to ship.
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (!def.baseTexture) continue;
+            const key = propKey(def);
+            if (this.textures.exists(key)) continue;
+            this.load.image(key, this.assetService.getAssetUrl(`objects/${def.baseTexture}.png`));
+        }
     }
 
     override async onCreate(): Promise<void> {
@@ -158,9 +219,17 @@ export class PlotScene extends BaseScene {
         if (isDevMode()) this.setupDevControls();
 
         // Any open dialog owns input (the Tab menu only exists in the hub,
-        // but keep the same gate shape so a future overlay can't walk us)
+        // but keep the same gate shape so a future overlay can't walk us).
+        // The THIRD term is the placement editor (doc 22 §5.5): while it is
+        // open the walker is frozen without a CDK dialog needing to exist.
         this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.editor.open();
+
+        // The house's saved layout, loaded whether or not anyone decorates:
+        // one loader for the picture and the editor (doc 22 §5.4).
+        await this.editor.loadForView();
 
         this.interactPrompt = this.addPlotText(0, 0, '', 12, { color: '#ffd54f' })
             .setOrigin(0.5, 1)
@@ -170,12 +239,38 @@ export class PlotScene extends BaseScene {
 
         this.input.keyboard?.on('keydown-E', () => this.interact());
         this.input.keyboard?.on('keydown-SPACE', () => this.interact());
+        // Inside the house the cursor is the hand: arrows point at a cell,
+        // Enter talks to whoever is standing there, F opens the editor.
+        // The same three verbs the pad and the touch bar get (doc 22 §5.5).
+        this.input.keyboard?.on('keydown-F', () => void this.toggleEditor());
+        this.input.keyboard?.on('keydown-G', () => this.openResidents());
+        this.input.keyboard?.on('keydown-UP', () => this.moveViewCursor(0, -1));
+        this.input.keyboard?.on('keydown-DOWN', () => this.moveViewCursor(0, 1));
+        this.input.keyboard?.on('keydown-LEFT', () => this.moveViewCursor(-1, 0));
+        this.input.keyboard?.on('keydown-RIGHT', () => this.moveViewCursor(1, 0));
         let prevPadInteract = false;
+        let prevPadEditor = false;
         this.events.on('update', () => {
-            const pressed = padButtonPressed(activeGamepad(), 2);
+            const pad = activeGamepad();
+            const pressed = padButtonPressed(pad, 2);
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
+            // Y opens the editor, matching the overlay's own pad binding
+            const editorPressed = padButtonPressed(pad, 3);
+            if (editorPressed && !prevPadEditor && this.houseOpen) void this.toggleEditor();
+            prevPadEditor = editorPressed;
         });
+        // Touch: tapping a cell inside the house moves the cursor there —
+        // every drag has a tap equivalent (WCAG 2.5.7).
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            if (!this.houseOpen) return;
+            const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
+            const room = this.editor.room();
+            if (!room) return;
+            if (cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) return;
+            this.editor.setCursor(cell);
+        });
+        this.events.on('update', () => this.updateCursorVisual());
         this.events.on('update', () => this.updatePrompt());
         this.events.on('postupdate', () => {
             const sprite = this.player?.sprite;
@@ -323,7 +418,10 @@ export class PlotScene extends BaseScene {
     private anchorLabel(key: PlotAnchorKey): string {
         switch (key) {
             case 'door':
-                return this.storyText('story.home.plot.tent');
+                // A tent at tier 0; a doorway from the cabin on (doc 22 §1.1)
+                return this.storyText(
+                    this.editor.tier() > 0 ? 'story.home.plot.door' : 'story.home.plot.tent',
+                );
             case 'sign':
                 return this.storyText('story.home.plot.sign.label');
             case 'pond':
@@ -336,9 +434,15 @@ export class PlotScene extends BaseScene {
         if (!sprite || !this.interactPrompt) return;
         if (this.interiorOpen) {
             this.nearestAnchor = null;
+            const leave = `[E] ${this.storyText('story.home.plot.leave')}`;
             this.interactPrompt
-                .setText(`[E] ${this.storyText('story.home.plot.leave')}`)
-                .setVisible(true);
+                .setText(
+                    this.houseOpen && !this.editor.open()
+                        ? `${leave}   [F] ${this.storyText('story.home.editor.action.decorate')}` +
+                          `   [G] ${this.storyText('story.home.residents.title')}`
+                        : leave,
+                )
+                .setVisible(!this.editor.open());
             return;
         }
         let nearest: PlotAnchorKey | null = null;
@@ -361,14 +465,19 @@ export class PlotScene extends BaseScene {
 
     private interact(): void {
         if (this.dialogBusy || this.departing || this.dialogService.hasOpenDialogs()) return;
+        // While the editor owns input, Enter is the editor's (doc 22 §5.5)
+        if (this.editor.open()) return;
         if (this.interiorOpen) {
-            // The keypress that opened the tent must not instantly close it
-            if (Date.now() - this.interiorEnteredAt > 400) void this.leaveTent();
+            // The keypress that opened the door must not instantly close it
+            if (Date.now() - this.interiorEnteredAt <= 400) return;
+            // Somebody standing where the cursor points gets a word first
+            if (this.houseOpen && this.talkToResidentUnderCursor()) return;
+            void this.leaveInterior();
             return;
         }
         switch (this.nearestAnchor) {
             case 'door':
-                void this.enterTent();
+                void this.enterInterior();
                 return;
             case 'sign':
                 void this.sayLines(['story.home.plot.sign.1']);
@@ -397,34 +506,182 @@ export class PlotScene extends BaseScene {
         }
     }
 
-    // ─── tier 0: the tent interior (interim primitive set) ───
+    // ─── the interior: a tent at tier 0, a room from tier 1 (doc 22 §3.3) ───
 
-    private async enterTent(): Promise<void> {
+    /** True while a real ROOM (not the tent) is on screen. */
+    private get houseOpen(): boolean {
+        return this.interiorOpen && !!this.houseSet;
+    }
+
+    private async enterInterior(): Promise<void> {
         if (this.interiorOpen) return;
         this.dialogBusy = true;
         this.player.inputLocked = true;
         await this.fadeOut(300);
         this.player.sprite?.setVisible(false);
         this.player.shadow?.setVisible(false);
-        this.interiorSet = this.buildTentInterior();
+
+        // Re-read the save on every entry: a deed bought at the bank between
+        // two visits must grow the house without a reload.
+        await this.editor.loadForView();
+        const room = this.editor.room();
+        if (room) {
+            this.buildHouse(room);
+            this.editor.setInsideHouse(true);
+            await this.spawnResidents(room);
+        } else {
+            this.interiorSet = this.buildTentInterior();
+        }
+
         this.interiorOpen = true;
         this.interiorEnteredAt = Date.now();
         this.dialogBusy = false;
         this.cameras.main.fadeIn(300, 0, 0, 0);
     }
 
-    private async leaveTent(): Promise<void> {
+    private async leaveInterior(): Promise<void> {
         if (!this.interiorOpen) return;
         this.dialogBusy = true;
         await this.fadeOut(300);
-        this.interiorSet?.destroy();
-        this.interiorSet = undefined;
+        this.editor.setInsideHouse(false);
+        this.teardownInterior();
         this.interiorOpen = false;
         this.player.sprite?.setVisible(true);
         this.player.shadow?.setVisible(true);
         this.player.inputLocked = false;
         this.dialogBusy = false;
         this.cameras.main.fadeIn(300, 0, 0, 0);
+    }
+
+    private teardownInterior(): void {
+        this.interiorSet?.destroy();
+        this.interiorSet = undefined;
+        this.houseSet?.destroy();
+        this.houseSet = undefined;
+        this.roomWatcher?.destroy();
+        this.roomWatcher = undefined;
+        this.cursorRect?.destroy();
+        this.cursorRect = undefined;
+        this.cursorLabel?.destroy();
+        this.cursorLabel = undefined;
+        this.residentTimer?.destroy();
+        this.residentTimer = undefined;
+        for (const resident of this.residentSprites.values()) resident.destroy();
+        this.residentSprites.clear();
+    }
+
+    /**
+     * Draw the room, centred on the camera, and keep it in step with the
+     * editor: an `effect` on the store's rooms redraws after every commit,
+     * so the picture is never a stale copy of the save.
+     */
+    private buildHouse(room: RoomLayout): void {
+        const camera = this.cameras.main;
+        this.houseOrigin = {
+            x: Math.round(camera.midPoint.x - (room.w * CELL_PX) / 2),
+            y: Math.round(camera.midPoint.y - (room.h * CELL_PX) / 2),
+        };
+        this.houseSet = buildInteriorSet({
+            scene: this,
+            room,
+            originX: this.houseOrigin.x,
+            originY: this.houseOrigin.y,
+            debug: this.debugMarkers,
+            text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
+            nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
+        });
+
+        this.cursorRect = this.add
+            .rectangle(0, 0, CELL_PX, CELL_PX)
+            .setOrigin(0)
+            // A 2px high-contrast OUTLINE, never a tint alone (WCAG 2.4.11)
+            .setStrokeStyle(2, 0xffffff)
+            .setDepth(INTERIOR_DEPTHS.cursor);
+        this.cursorLabel = this.addPlotText(0, 0, '', 6, { color: '#ffffff' })
+            .setOrigin(0.5, 1)
+            .setDepth(INTERIOR_DEPTHS.label);
+
+        this.roomWatcher = effect(
+            () => {
+                const next = this.editor.room();
+                untracked(() => {
+                    if (next && this.houseSet) this.houseSet.refresh(next);
+                });
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * The editor cursor, drawn over the live room. Its footprint is the
+     * carried piece's, tinted by validity — and the words "fits"/"blocked"
+     * ride above it, because validity is never colour alone (doc 22 §10).
+     */
+    private updateCursorVisual(): void {
+        if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
+        const room = this.editor.room();
+        if (!room) return;
+        const cursor = this.editor.cursor();
+        const held = this.editor.heldDef();
+        const size = held ? rotatedFootprint(held, this.editor.rot()) : { w: 1, h: 1 };
+        const world = cellToWorld(this.houseOrigin, cursor.x, cursor.y);
+
+        this.cursorRect
+            .setPosition(world.x, world.y)
+            .setSize(size.w * CELL_PX, size.h * CELL_PX)
+            .setVisible(true);
+
+        if (this.editor.open() && held) {
+            const ok = this.editor.validity()?.ok !== false;
+            this.cursorRect.setStrokeStyle(2, ok ? 0x8fe08f : 0xff9a8f);
+            this.cursorRect.setFillStyle(ok ? 0x8fe08f : 0xff9a8f, 0.25);
+            const key = this.editor.validityKey();
+            this.cursorLabel
+                .setText(key ? this.storyText(key) : '')
+                .setPosition(world.x + (size.w * CELL_PX) / 2, world.y - 2)
+                .setVisible(true);
+        } else {
+            this.cursorRect.setStrokeStyle(2, 0xffffff);
+            this.cursorRect.setFillStyle(0xffffff, 0);
+            const resident = this.residentAt(cursor.x, cursor.y);
+            this.cursorLabel
+                .setText(resident ? resident.name : '')
+                .setPosition(world.x + CELL_PX / 2, world.y - 2)
+                .setVisible(!!resident);
+        }
+    }
+
+    /** Arrow keys inside the house; the overlay owns them once it is open. */
+    private moveViewCursor(dx: number, dy: number): void {
+        if (!this.houseOpen || this.editor.open()) return;
+        if (this.dialogService.hasOpenDialogs()) return;
+        this.editor.moveCursor(dx, dy);
+    }
+
+    /** Chansey's Form 9-C, reachable from the room it is about (doc 22 §7). */
+    private openResidents(): void {
+        if (!this.houseOpen || this.editor.open()) return;
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        const ref = this.dialogService.open<HomeResidentsDialogComponent, void>(
+            HomeResidentsDialogComponent,
+            { backdropClass: 'cdk-overlay-transparent-backdrop' },
+        );
+        this.dialogBusy = true;
+        void firstValueFrom(ref.closed).then(async () => {
+            this.dialogBusy = false;
+            // Somebody may have moved in or out — redraw the room's people
+            const room = this.editor.room();
+            if (!this.houseOpen || !room) return;
+            for (const resident of this.residentSprites.values()) resident.destroy();
+            this.residentSprites.clear();
+            await this.spawnResidents(room);
+        });
+    }
+
+    private async toggleEditor(): Promise<void> {
+        if (!this.houseOpen || this.dialogService.hasOpenDialogs()) return;
+        if (this.editor.open()) this.editor.close();
+        else await this.editor.openEditor();
     }
 
     /**
@@ -483,6 +740,174 @@ export class PlotScene extends BaseScene {
                 for (const o of objects) o.destroy();
             },
         };
+    }
+
+    // ─── residents (doc 22 §7) ───
+
+    /**
+     * Load each resident with the HUB NPC animation set (Idle + Walk only,
+     * the 2026-09-08 scoping) and stand them on free floor cells. A resident
+     * currently in the party is simply absent — it is on expedition, and its
+     * room is still its room.
+     */
+    private async spawnResidents(room: RoomLayout): Promise<void> {
+        let residents;
+        try {
+            residents = await this.residentsService.residents();
+        } catch {
+            return; // a house with nobody in it is still a house
+        }
+        if (!this.scene.isActive() || !this.houseOpen) return;
+
+        const cap = this.residentsService.capacityFor(this.editor.tier());
+        const cells = this.residentCells(room, residents.length);
+        for (const [index, entry] of residents.slice(0, cap).entries()) {
+            const cell = cells[index];
+            if (!cell) break;
+            try {
+                const spriteInfo = getPMDSpriteInfo(entry.species);
+                const manager = await this.pokemonLoader.loadPokemon(
+                    this,
+                    spriteInfo.spriteId,
+                    entry.species,
+                    { shiny: entry.shiny, animations: HUB_NPC_ANIMATIONS },
+                );
+                if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
+                const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
+                const driver = new PMDAnimationDriver(this, manager);
+                const sprites = driver.initSprites(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+                driver.ensureAnimations();
+                driver.setIdle('down');
+                sprites.sprite.setDepth(INTERIOR_DEPTHS.resident);
+                sprites.shadow.setDepth(INTERIOR_DEPTHS.resident - 0.1).setAlpha(0.35);
+                this.residentSprites.set(entry.id, {
+                    id: entry.id,
+                    name: entry.species,
+                    cell,
+                    sprite: sprites.sprite,
+                    shadow: sprites.shadow,
+                    driver,
+                    destroy() {
+                        sprites.sprite.destroy();
+                        sprites.shadow.destroy();
+                    },
+                });
+            } catch {
+                // A missing sprite must never take the house down with it
+            }
+        }
+
+        this.startResidentWander(room);
+    }
+
+    /** Free floor cells, walked deterministically so a resident keeps its spot. */
+    private residentCells(room: RoomLayout, count: number): { x: number; y: number }[] {
+        const door = roomDoor(room);
+        const blocked = new Set<string>();
+        for (const item of room.placed) {
+            const def = getFurnitureDef(item.furnitureId);
+            if (!def || def.walkable || def.layer === 'wall' || def.layer === 'surface') continue;
+            const size = rotatedFootprint(def, item.rot);
+            for (let dy = 0; dy < size.h; dy++) {
+                for (let dx = 0; dx < size.w; dx++) blocked.add(`${item.x + dx},${item.y + dy}`);
+            }
+        }
+        const cells: { x: number; y: number }[] = [];
+        for (let y = 1; y < room.h && cells.length < count; y++) {
+            for (let x = 0; x < room.w && cells.length < count; x++) {
+                if (blocked.has(`${x},${y}`)) continue;
+                if (x === door.x && y === door.y) continue;
+                cells.push({ x, y });
+            }
+        }
+        return cells;
+    }
+
+    /**
+     * A slow drift between neighbouring free cells. Reduced motion is honoured
+     * by not moving at all — the room reads the same standing still.
+     */
+    private startResidentWander(room: RoomLayout): void {
+        this.residentTimer?.destroy();
+        if (this.prefersReducedMotion) return;
+        this.residentTimer = this.time.addEvent({
+            delay: RESIDENT_WANDER_MS,
+            loop: true,
+            callback: () => {
+                if (!this.houseOpen || this.editor.open()) return;
+                const current = this.editor.room() ?? room;
+                const taken = new Set(
+                    [...this.residentSprites.values()].map(r => `${r.cell.x},${r.cell.y}`),
+                );
+                for (const resident of this.residentSprites.values()) {
+                    const free = this.residentCells(current, current.w * current.h).filter(
+                        cell =>
+                            Math.abs(cell.x - resident.cell.x) +
+                                Math.abs(cell.y - resident.cell.y) ===
+                                1 && !taken.has(`${cell.x},${cell.y}`),
+                    );
+                    if (free.length === 0) continue;
+                    const next = free[Math.floor(Math.random() * free.length)];
+                    taken.delete(`${resident.cell.x},${resident.cell.y}`);
+                    taken.add(`${next.x},${next.y}`);
+                    const dir = next.x === resident.cell.x
+                        ? next.y > resident.cell.y ? 'down' : 'up'
+                        : next.x > resident.cell.x ? 'right' : 'left';
+                    resident.cell = next;
+                    const world = cellToWorld(this.houseOrigin, next.x, next.y);
+                    resident.driver.setIdle(dir);
+                    this.tweens.add({
+                        targets: [resident.sprite, resident.shadow],
+                        x: world.x + CELL_PX / 2,
+                        y: world.y + CELL_PX / 2,
+                        duration: 600,
+                        ease: 'Sine.easeInOut',
+                    });
+                }
+            },
+        });
+    }
+
+    private residentAt(x: number, y: number): ResidentSprite | undefined {
+        for (const resident of this.residentSprites.values()) {
+            if (resident.cell.x === x && resident.cell.y === y) return resident;
+        }
+        return undefined;
+    }
+
+    /** One keyed line, with the doc 13 §13 species variant tried first. */
+    private talkToResidentUnderCursor(): boolean {
+        if (this.residentTalkBusy) return false;
+        const cursor = this.editor.cursor();
+        const resident = this.residentAt(cursor.x, cursor.y);
+        if (!resident) return false;
+        this.residentTalkBusy = true;
+        void (async () => {
+            try {
+                const dayKey = new Date().toISOString().slice(0, 10);
+                const base = this.residentsService.lineKey(
+                    { id: resident.id, species: resident.name } as never,
+                    dayKey,
+                );
+                const variant = this.residentsService.speciesVariantKey(base, resident.name);
+                // The variant wins when it exists; a missing key renders AS
+                // the key (doc 14 §3), which is how we detect "no variant".
+                const text = this.trans.instant(variant);
+                await this.sayLines([typeof text === 'string' && text !== variant ? variant : base]);
+            } finally {
+                this.residentTalkBusy = false;
+            }
+        })();
+        return true;
+    }
+
+    /** The app-level reduced-motion opt-out (doc 22 §10). */
+    private get prefersReducedMotion(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
     }
 
     // ─── the way home ───
@@ -606,8 +1031,8 @@ export class PlotScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
-        this.interiorSet?.destroy();
-        this.interiorSet = undefined;
+        this.editor.setInsideHouse(false);
+        this.teardownInterior();
         this.interiorOpen = false;
         this.player?.destroy();
         this.obstacles?.destroy(true, true);

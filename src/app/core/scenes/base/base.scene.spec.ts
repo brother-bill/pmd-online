@@ -42,7 +42,7 @@ vi.mock('phaser', () => {
     return { Scene, Events: { EventEmitter }, default: { Scene, Events: { EventEmitter } } };
 });
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { BaseScene } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
@@ -93,12 +93,59 @@ function createScene(): TestScene {
     return scene;
 }
 
+/**
+ * Real on/off/emit for the EventBus singleton, for the length of this file.
+ *
+ * `vi.mock('phaser')` above is NOT enough on its own. `EventBus` is a module
+ * singleton that extends `Phaser.Events.EventEmitter`, the Angular unit-test
+ * builder bundles every spec, and eighteen OTHER spec files mock `phaser`
+ * with a no-op emitter (`on() { return this }`, `emit() { return true }`).
+ * Whichever mock the chunking hoists is the one `EventBus` inherits from —
+ * so when a no-op wins, `emit` never calls a listener and these assertions
+ * fail for a reason that has nothing to do with BaseScene. That is a
+ * coin-flip on file COUNT, which every new spec file anywhere in the repo
+ * re-tosses (it landed tails on 2026-09-09).
+ *
+ * Installing the emitter the assertions need directly on the singleton makes
+ * this file's result depend on BaseScene and nothing else.
+ */
+const busListeners = new Map<string, ((args: unknown) => void)[]>();
+const realBus = {
+    on(event: string, fn: (args: unknown) => void) {
+        busListeners.set(event, [...(busListeners.get(event) ?? []), fn]);
+        return this;
+    },
+    off(event: string, fn?: (args: unknown) => void) {
+        if (!fn) busListeners.delete(event);
+        else busListeners.set(event, (busListeners.get(event) ?? []).filter(l => l !== fn));
+        return this;
+    },
+    emit(event: string, args?: unknown) {
+        const list = busListeners.get(event) ?? [];
+        for (const fn of [...list]) fn(args);
+        return list.length > 0;
+    },
+};
+
 describe('BaseScene onBus cleanup', () => {
+    const original: Record<string, unknown> = {};
+
     beforeAll(() => {
         // handleShutdown reads the Phaser UMD global for scene-event keys.
         (globalThis as { Phaser?: unknown }).Phaser = {
             Scenes: { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
         };
+        const bus = EventBus as unknown as Record<string, unknown>;
+        for (const key of ['on', 'off', 'emit'] as const) {
+            original[key] = bus[key];
+            bus[key] = realBus[key];
+        }
+    });
+
+    afterAll(() => {
+        const bus = EventBus as unknown as Record<string, unknown>;
+        for (const key of ['on', 'off', 'emit'] as const) bus[key] = original[key];
+        busListeners.clear();
     });
 
     /**
