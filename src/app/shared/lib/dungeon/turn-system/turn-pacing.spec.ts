@@ -1,0 +1,119 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { TurnEngine } from './turn-engine';
+import type { TurnPacingReport } from './turn-engine';
+import { EntityGrid } from './entity-grid';
+import { createEntityStats } from './entity-stats-factory';
+
+/**
+ * Animation-stall accounting (`awaitAnimation` → `getPacingReport()`).
+ *
+ * This is the half of the turn-pacing guard that can be pinned down: the
+ * e2e probe walks a real floor and asserts the engine absorbed ZERO stalls,
+ * and that assertion is only worth anything if a stall actually registers.
+ * So the failure it exists to catch — an animation promise that never
+ * settles, which used to cost a 5.4s ally walk capped at the 2s bound and
+ * read as swallowed input — is reproduced here against fake timers, where
+ * it costs no wall-clock at all.
+ */
+
+function makeEngine(): TurnEngine {
+    const store = {
+        inventory: () => [],
+        addMessage: () => undefined,
+        setEndReason: vi.fn(),
+        endDungeon: vi.fn(),
+        syncEntities: vi.fn(),
+        turnNumber: () => 0,
+        phase: () => 'enemy',
+    };
+    const playerAdapter = {
+        id: 'player',
+        speciesName: 'Pikachu',
+        pokemonId: '0025',
+        position: { x: 1, y: 1 },
+        direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 10),
+        moves: ['Tackle'],
+        isPlayer: true,
+        isAlly: false,
+        statuses: [],
+    };
+    return new TurnEngine(
+        store as never,
+        new EntityGrid(),
+        { getTileAt: () => null } as never,
+        playerAdapter as never,
+        {} as never,
+    );
+}
+
+/** The private await, reached the way the sibling engine specs reach theirs. */
+function awaitAnimation(engine: TurnEngine, p: Promise<unknown> | undefined): Promise<void> {
+    return (
+        engine as never as {
+            awaitAnimation(p: Promise<unknown> | undefined, label: string): Promise<void>;
+        }
+    ).awaitAnimation(p, 'movement-batch');
+}
+
+describe('turn pacing: animation-stall accounting', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('reports no stall for an animation that completes', async () => {
+        const engine = makeEngine();
+        await awaitAnimation(engine, Promise.resolve());
+
+        const report: TurnPacingReport = engine.getPacingReport();
+        expect(report.awaits).toBe(1);
+        expect(report.stalls).toBe(0);
+        expect(report.stallsByLabel).toEqual({});
+    });
+
+    it('counts an animation that never settles, and releases the loop at the bound', async () => {
+        const engine = makeEngine();
+        const wedged = new Promise<void>(() => undefined); // onComplete never fires
+
+        const pending = awaitAnimation(engine, wedged);
+        // Not yet: the loop is still giving the tween its chance.
+        await vi.advanceTimersByTimeAsync(engine.getPacingReport().boundMs - 1);
+        expect(engine.getPacingReport().stalls).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(1);
+        await pending; // the bound let the round continue
+
+        const report = engine.getPacingReport();
+        expect(report.stalls).toBe(1);
+        expect(report.stallsByLabel).toEqual({ 'movement-batch': 1 });
+    });
+
+    it('a slow-but-finishing animation is not a stall (the probe must not fail on a busy host)', async () => {
+        const engine = makeEngine();
+        const bound = engine.getPacingReport().boundMs;
+        // Ten times a walk tween, still inside the bound: this is what a
+        // contended machine does to a real animation, and it is NOT the
+        // defect. Wall-clock round timings could not tell the two apart.
+        const slow = new Promise<void>(resolve => setTimeout(resolve, bound - 1));
+
+        const pending = awaitAnimation(engine, slow);
+        await vi.advanceTimersByTimeAsync(bound);
+        await pending;
+
+        expect(engine.getPacingReport().stalls).toBe(0);
+    });
+
+    it('an absent animation is not an await at all', async () => {
+        const engine = makeEngine();
+        await awaitAnimation(engine, undefined);
+        expect(engine.getPacingReport().awaits).toBe(0);
+    });
+});

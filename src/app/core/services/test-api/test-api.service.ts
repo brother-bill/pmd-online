@@ -151,6 +151,14 @@ export class TestApiService {
                     })),
                 weather: this.store.currentWeather(),
             }),
+            /**
+             * Animation stalls the turn loop absorbed (TurnPacingReport).
+             * The pacing probe diffs two snapshots of this instead of timing
+             * rounds with a stopwatch — a stall is a property of the code, a
+             * wall-clock round is a property of the host's spare CPU.
+             * Null when no run is live.
+             */
+            turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
