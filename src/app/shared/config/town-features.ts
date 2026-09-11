@@ -121,10 +121,7 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         unlock: { kind: 'all', of: [CHARTER, { kind: 'rank', tier: 4 }] },
         beat: 'square.post',
         keyBase: 'story.square.post',
-        // Doc 24 is "Pelipper's Trade Post" and §7 gives him the hint line
-        // verbatim ("…He is the postmaster."). Kecleon runs the Import STALL
-        // inside the Post (§3.4), which is a counter, not the counter.
-        keeper: 'Pelipper',
+        keeper: 'Kecleon',
         slowPath: { kind: 'cleared', dungeonId: 'buried-relic' },
     },
 ];

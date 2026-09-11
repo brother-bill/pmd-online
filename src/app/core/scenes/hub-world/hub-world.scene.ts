@@ -206,6 +206,10 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Trade Post (doc 24 §5) — Pelipper, postmaster. Coords are a first
+        // pass beside the board; move via the Tiled "Stations" object layer
+        // (point named 'post') when the map gets one.
+        { key: 'post', label: 'Trade Post', x: 543, y: 400, npcId: '0279', npcName: 'Pelipper' },
         // Marowak Dojo (doc 19 §1, dojo-config). First-pass coords on the
         // square's east side; a Tiled "Stations" point named 'dojo'
         // overrides them, like every other station.
@@ -232,7 +236,6 @@ export class HubWorldScene extends BaseScene {
         // Labels are re-resolved from each feature's `.name` i18n key at
         // create time; the literals here are only the pre-create fallback.
         { key: 'plot', label: 'The Overgrown Plot', x: 170, y: 520, feature: 'plot' },
-        { key: 'post', label: 'The Trade Post', x: 795, y: 520, feature: 'post' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
@@ -1914,6 +1917,10 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'post':
+                await this.openTradePost();
+
+                return;
             case 'dojo':
                 await this.openDojoStation();
 
@@ -1935,7 +1942,6 @@ export class HubWorldScene extends BaseScene {
                 await this.openPondStation();
                 return;
             case 'plot':
-            case 'post':
                 await this.openTownStation(key);
                 return;
         }
@@ -2081,12 +2087,6 @@ export class HubWorldScene extends BaseScene {
             await this.sayStory([this.storyText(`${def.keyBase}.closed`)]);
             return;
         }
-        // T6b: the Post is the first feature to swap its placeholder for the
-        // real counter, at exactly the seam this method was built around.
-        if (id === 'post') {
-            await this.openTradePost();
-            return;
-        }
         const data: ConfirmData = {
             title: this.storyText(`${def.keyBase}.name`),
             body: this.storyText(`${def.keyBase}.soon`),
@@ -2157,19 +2157,11 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
-     * Pelipper's Trade Post (doc 24 §7). The reopening plays once: Pelipper
-     * finds the regulations binder propping up a table, reads regulation 7-C
-     * aloud, and admits why he kept the Post shut. After that he has a
-     * standing line and the counter opens straight away.
-     *
-     * Gated on its own beat, not on `square.post` — FeatureGateService marks
-     * that one the moment the place is REMEMBERED, which happens before the
-     * player has walked up to it.
-     *
-     * The scene lives under `.scene.*` rather than doc 24 §7's `.open.1-9`:
-     * T0's feature registry already renders `${keyBase}.open` as a one-line
-     * blurb (and its validator requires it as a string), and a JSON key
-     * cannot be both a string and a subtree.
+     * Pelipper's Trade Post (doc 24 §5). The first visit reads postal
+     * regulation 7-C — the in-world statement of the whole design: the Post
+     * only ever handles goods it registered itself, so nothing can be
+     * conjured out of a player's pack. After that the counter opens straight
+     * away with a standing line.
      */
     private async openTradePost(): Promise<void> {
         const pelipper = {
@@ -2183,21 +2175,17 @@ export class HubWorldScene extends BaseScene {
         });
         this.dialogBusy = true;
         try {
-            if (await this.storyState.hasBeat('square.post-open')) {
-                await this.sayStory([say('story.square.post.standing.1')]);
+            if (await this.storyState.hasBeat('square.post-intro')) {
+                await this.sayStory([say('story.square.post.return.1')]);
             } else {
                 await this.sayStory([
-                    this.storyText('story.square.post.scene.1'),
-                    say('story.square.post.scene.2'),
-                    say('story.square.post.scene.3'),
-                    say('story.square.post.scene.4'),
-                    say('story.square.post.scene.5'),
-                    say('story.square.post.scene.6'),
-                    say('story.square.post.scene.7'),
-                    say('story.square.post.scene.8'),
-                    say('story.square.post.scene.9'),
+                    this.storyText('story.square.post.intro.1'),
+                    say('story.square.post.intro.2'),
+                    say('story.square.post.intro.3'),
+                    say('story.square.post.intro.4'),
+                    say('story.square.post.intro.5'),
                 ]);
-                await this.storyState.markBeat('square.post-open');
+                await this.storyState.markBeat('square.post-intro');
             }
         } finally {
             this.dialogBusy = false;

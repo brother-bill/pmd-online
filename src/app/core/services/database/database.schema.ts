@@ -130,6 +130,18 @@ export const pmdRosterSchema = {
                 maxHp: { type: 'number' },
             },
         },
+        /**
+         * v6 (doc 24 §5): where this member came from. Absent = recruited in a
+         * dungeon, the ordinary case. 'vault' = withdrawn from the Trade Post,
+         * which is what makes it a VERIFIED, server-minted mon (doc 28).
+         */
+        origin: {
+            type: 'string',
+        },
+        /** v6: the server uuid this member was withdrawn under; absent = local. */
+        vaultId: {
+            type: 'string',
+        },
         recruitedAt: {
             type: 'string',
         },
@@ -147,14 +159,6 @@ export const pmdRosterSchema = {
         registeredAt: {
             type: 'string',
         },
-        /**
-         * How this Pokémon joined (doc 28 §3): 'quiz' | 'partner' | 'wild' |
-         * 'boss' | 'raid'. Absent reads as 'unfiled' — the honest answer for
-         * pre-v6 saves and for recruits the server never registered.
-         */
-        origin: {
-            type: 'string',
-        },
     },
     required: [
         'id',
@@ -168,7 +172,6 @@ export const pmdRosterSchema = {
         'recruitedAt',
     ],
 };
-
 
 /** Bag inventory entries (doc 09 §1). */
 export const pmdBagSchema = {
@@ -381,7 +384,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 1,
+    version: 0,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -412,22 +415,6 @@ export const pmdTownRecordsSchema = {
         },
         chatOptIn: {
             type: 'boolean',
-        },
-        /**
-         * v1 (doc 24 §3.5): withdrawal ack ids already applied to this save.
-         *
-         * Withdrawal is two-phase — the server moves goods out of the vault
-         * and the client applies the payload, then acks. A crash between the
-         * two leaves the row re-claimable, so the SAME payload can legitimately
-         * arrive twice; this is the list that makes applying it a second time a
-         * no-op. Without it, "nothing is duplicated or lost" only holds for the
-         * server's half.
-         */
-        collectedIds: {
-            type: 'array',
-            items: {
-                type: 'string',
-            },
         },
         /** Opaque records for the sibling feature tickets. */
         fishing: {
@@ -462,6 +449,11 @@ export const pmdTownRecordsSchema = {
         pendingPrizes: {
             type: 'array',
             items: { type: 'object' },
+        },
+        /** Vault hand-offs already applied (doc 19 §4) — the withdrawal ack ledger. */
+        collectedIds: {
+            type: 'array',
+            items: { type: 'string' },
         },
         /** Cached signed guild attestation, valid until its expiresAt. */
         attestation: {

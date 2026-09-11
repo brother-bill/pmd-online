@@ -228,6 +228,296 @@
                 "4": "Well alrighty then..."
             }
         },
+        "square": {
+            "post": {
+                "intro": {
+                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
+                    "2": "Trade Post. I'm Pelipper — postmaster, appraiser, and the reason none of this ends in tears.",
+                    "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
+                    "4": "Anything you buy, anything sent to you — it lands in your vault here. Take it out when you want it.",
+                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                },
+                "return": {
+                    "1": "Back again? Vault's where you left it. Seven-C still applies."
+                },
+                "board-notice": "NOTICE: The Trade Post is open. Registered goods only — Pelipper will not take anything out of your pack. (Postal regulation 7-C.)",
+                "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
+                "kecleon": {
+                    "1": "The Kecleon brothers run the Import stall in the corner — the green one prices everything, and the purple one disagrees with him.",
+                    "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
+                },
+                "name": "The Trade Post",
+                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty! When it comes back, I'll run it — properly. —Kecleon",
+                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
+                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
+                "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
+                "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. —Kecleon"
+            },
+            "dojo": {
+                "closed": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now.",
+                "first": {
+                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
+                },
+                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
+                "sos": {
+                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
+                },
+                "label": {
+                    "closed": "The old dojo"
+                },
+                "name": "The Dojo",
+                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
+                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
+                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
+            },
+            "pond": {
+                "closed": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it.",
+                "unlock": {
+                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
+                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
+                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
+                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
+                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open.",
+                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows."
+                },
+                "name": "The Old Pond",
+                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
+                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
+                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
+                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
+            },
+            "chat": {
+                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "ambient": {
+                    "1": "A good word at the right moment carries further than any move I know.",
+                    "2": "The guild's first rule of talk: light, never heat."
+                },
+                "name": "Guild Chat",
+                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
+                "open": "The guild relay is back in service — other teams' voices on the evening air.",
+                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+            },
+            "log": {
+                "title": "Team Log",
+                "close": "Close",
+                "tab": {
+                    "charter": "Charter",
+                    "town": "Town"
+                },
+                "state": {
+                    "remembered": "Remembered",
+                    "forgotten": "Forgotten"
+                },
+                "town": {
+                    "placeholder": "The town keeps its opinions to itself. For now."
+                }
+            },
+            "soon": {
+                "ok": "OK",
+                "close": "Close"
+            },
+            "charter": {
+                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
+                "2": "Kangaskhan. The guild's ledger. You have it.",
+                "3": "Mm.",
+                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
+                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
+                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "7": "(The Town Charter has been copied into your Team Log.)",
+                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
+            },
+            "yard": {
+                "name": "The Play Yard",
+                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
+                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
+                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
+                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
+                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
+            },
+            "plot": {
+                "name": "The Overgrown Plot",
+                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. —Chansey",
+                "open": "The plot is cleared and staked. Chansey has the second page ready, dear.",
+                "closed": "An overgrown plot behind a rope. A weathered sign: registered, awaiting… the rest has faded.",
+                "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
+                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+            }
+        },
+        "market": {
+            "title": "Trade Post",
+            "table": {
+                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
+            },
+            "search": {
+                "label": "Search"
+            },
+            "reference": "Kecleon Imports asks {{price}}P.",
+            "guest": {
+                "signin": "Sign in from the main menu to trade at the Post.",
+                "hint": "Only registered goods trade here — signing in is what lets Pelipper register anything to you."
+            },
+            "action": {
+                "buy": "Buy",
+                "list": "List",
+                "cancel": "Take down",
+                "dismiss": "Not now",
+                "withdraw": "Withdraw",
+                "import": "Import",
+                "sell": "Sell",
+                "close": "Close"
+            },
+            "tabs": {
+                "market": "Market",
+                "stall": "My Stall",
+                "vault": "Vault",
+                "imports": "Imports",
+                "parcels": "Parcels"
+            },
+            "column": {
+                "good": "Goods",
+                "seller": "Seller",
+                "price": "Price",
+                "status": "Status",
+                "listed": "Listed",
+                "action": "Action"
+            },
+            "status": {
+                "open": "For sale",
+                "sold": "Sold",
+                "expired": "Expired"
+            },
+            "sort": {
+                "action": "Sort by {{column}} — currently {{order}}",
+                "ascending": "sorted low to high",
+                "descending": "sorted high to low",
+                "unsorted": "not sorted"
+            },
+            "filter": {
+                "label": "Show",
+                "all": "Everything",
+                "item": "Items",
+                "pokemon": "Pokémon",
+                "poke": "Poké"
+            },
+            "good": {
+                "item": "{{name}} ×{{qty}}",
+                "pokemon": "{{name}} Lv{{level}}",
+                "poke": "{{amount}} Poké"
+            },
+            "empty": {
+                "market": "No listings at the Post right now.",
+                "stall": "Your stall is empty.",
+                "vault": "Your vault is empty — nothing here to trade.",
+                "parcels": "No parcels waiting."
+            },
+            "page": {
+                "prev": "Previous",
+                "next": "Next",
+                "of": "Page {{page}} of {{pages}}"
+            },
+            "buy": {
+                "action": "Buy {{good}} for {{price}} Poké",
+                "confirm": {
+                    "title": "Buy from the Post?",
+                    "body": "{{good}} — {{price}}P plus a {{fee}}P handling fee, {{total}}P in total. It goes straight into your vault."
+                },
+                "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
+                "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
+            },
+            "list": {
+                "heading": "List from your vault",
+                "pick": "Choose",
+                "slots": "{{open}} of {{slots}} stall slots in use.",
+                "price": {
+                    "label": "Asking price",
+                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                },
+                "confirm": {
+                    "title": "List at the Post?",
+                    "body": "Put {{good}} on the market for {{price}}P?"
+                },
+                "ok": "{{good}} is on the market for {{price}}P.",
+                "fail": "Pelipper stamps the form REJECTED. Nothing was listed."
+            },
+            "cancel": {
+                "action": "Take down the listing for {{good}}",
+                "confirm": {
+                    "title": "Take it down?",
+                    "body": "Pull {{good}} back off the market and into your vault?"
+                },
+                "ok": "Listing taken down.",
+                "fail": "That listing could not be taken down."
+            },
+            "withdraw": {
+                "action": "Withdraw {{good}} from the vault",
+                "confirm": {
+                    "title": "Withdraw from the vault?",
+                    "body": "{{good}} comes out of the Post for good — once it is yours, it cannot go back in."
+                },
+                "ok": {
+                    "item": "{{good}} is in your bag.",
+                    "item-storage": "{{good}} wouldn't fit in your bag — Kangaskhan is holding it for you.",
+                    "pokemon": "{{good}} joined your team and is waiting in storage.",
+                    "poke": "{{amount}} Poké went into your bank account."
+                },
+                "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
+                "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
+                "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
+                "fail": "The withdrawal did not go through. Nothing left the vault."
+            },
+            "vault": {
+                "locked": "Committed — listed or parcelled",
+                "ready": "Ready to withdraw"
+            },
+            "imports": {
+                "price": "They ask {{price}}P",
+                "sellback": "they pay {{price}}P",
+                "fail": "The brothers wave you off. Nothing changed hands.",
+                "buy": {
+                    "action": "Import {{good}} for {{price}} Poké",
+                    "confirm": {
+                        "title": "Buy from Kecleon Imports?",
+                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                    },
+                    "ok": "{{good}} is in your vault."
+                },
+                "sell": {
+                    "action": "Sell {{good}} to Kecleon Imports",
+                    "heading": "Sell to the brothers",
+                    "confirm": {
+                        "title": "Sell to Kecleon Imports?",
+                        "body": "Hand {{good}} over the counter?"
+                    },
+                    "ok": "Sold. {{good}} is off your hands."
+                }
+            },
+            "parcels": {
+                "compose": "Send a parcel",
+                "accept": "Accept",
+                "decline": "Decline",
+                "send": "Send",
+                "code": {
+                    "label": "Friend code",
+                    "hint": "The code of the team you're sending to. They accept it at their own Post."
+                },
+                "from": "from {{code}}",
+                "to": "to {{code}}",
+                "confirm": {
+                    "title": "Send this parcel?",
+                    "body": "Send {{good}} to {{code}}?"
+                },
+                "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
+                "accepted": "Parcel accepted — the goods are in your vault.",
+                "declined": "Parcel declined. It goes back the way it came.",
+                "fail": "That parcel could not be handled right now.",
+                "status": {
+                    "pending": "Waiting",
+                    "accepted": "Accepted",
+                    "declined": "Declined",
+                    "collected": "Collected"
+                }
+            }
+        },
         "dojo": {
             "tab": {
                 "mazes": "Mazes",
@@ -481,145 +771,6 @@
                 "claim_aria": "Claim the shiny {{species}} waiting at the register",
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
                 "no_room": "Your roster is still full — {{species}} will keep waiting."
-            }
-        },
-        "square": {
-            "dojo": {
-                "closed": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now.",
-                "first": {
-                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
-                },
-                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
-                "sos": {
-                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
-                },
-                "label": {
-                    "closed": "The old dojo"
-                },
-                "name": "The Dojo",
-                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
-                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
-                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
-            },
-            "pond": {
-                "closed": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it.",
-                "unlock": {
-                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
-                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
-                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
-                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
-                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open.",
-                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows."
-                },
-                "name": "The Old Pond",
-                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
-                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
-                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
-                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
-            },
-            "chat": {
-                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
-                "ambient": {
-                    "1": "A good word at the right moment carries further than any move I know.",
-                    "2": "The guild's first rule of talk: light, never heat."
-                },
-                "name": "Guild Chat",
-                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
-                "open": "The guild relay is back in service — other teams' voices on the evening air.",
-                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
-            },
-            "log": {
-                "title": "Team Log",
-                "close": "Close",
-                "tab": {
-                    "charter": "Charter",
-                    "town": "Town"
-                },
-                "state": {
-                    "remembered": "Remembered",
-                    "forgotten": "Forgotten"
-                },
-                "town": {
-                    "placeholder": "The town keeps its opinions to itself. For now."
-                }
-            },
-            "soon": {
-                "ok": "OK",
-                "close": "Close"
-            },
-            "charter": {
-                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
-                "2": "Kangaskhan. The guild's ledger. You have it.",
-                "3": "Mm.",
-                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
-                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
-                "7": "(The Town Charter has been copied into your Team Log.)",
-                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
-            },
-            "yard": {
-                "name": "The Play Yard",
-                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
-                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
-                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
-                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
-                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
-            },
-            "plot": {
-                "name": "The Overgrown Plot",
-                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. —Chansey",
-                "open": "The plot is cleared and staked. Chansey has the second page ready, dear.",
-                "closed": "An overgrown plot behind a rope. A weathered sign: registered, awaiting… the rest has faded.",
-                "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
-                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
-            },
-            "post": {
-                "name": "The Trade Post",
-                "hint": "Pelipper says the Post is 'between postmasters'. He is the postmaster.",
-                "open": "The Post’s shutters are up. A Pelipper is stamping something, with feeling.",
-                "closed": "A shuttered counter behind a wall of empty pigeonholes. A notice board still lists postage rates from eleven years ago.",
-                "soon": "The Post is open. Letters — the kind with words in them — wait on a later expedition.",
-                "notice": "The Post is open. Regulation 7-C applies. It has always applied. — P.",
-                "scene": {
-                    "1": "The shutters go up from the inside. Behind them, a Pelipper is holding a very large binder and looking at a table leg.",
-                    "2": "Someone has been using the regulations to prop up a table.",
-                    "3": "…Eleven years of postal code. Under a TABLE LEG. I'm going to read one out. You'll want to hear it.",
-                    "4": "Regulation seven-C. \"The Post handles only such goods as the Post itself has registered. No article shall enter the Post from a carrier's own pack.\"",
-                    "5": "Which means: what's in your bag stays in your bag. I can't take it, you can't post it, nobody can invent it. That's not caution. That's the whole trick.",
-                    "6": "Anything you buy here, anything sent to you — it lands in your vault, under my roof, and you take it out when you want it. It never goes back in.",
-                    "7": "…You're wondering why I kept it shut.",
-                    "8": "A letter I could not deliver is worse than a letter I never received. I have one. I have had it for some time.",
-                    "9": "(Pelipper files a page from the Post ledger into your Team Log, squares it, and squares it again.)"
-                },
-                "standing": {
-                    "1": "Back again? Vault's where you left it. Seven-C still applies."
-                },
-                "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
-                "kecleon": {
-                    "1": "\"Eighty. Someone *listed* Orans at sixty. Sixty! That isn't a *price*, that's an *opinion*.\" — the green Kecleon, at the Import stall.",
-                    "2": "\"Berry populism, now with a ledger,\" says the purple Kecleon, to nobody."
-                },
-                "error": {
-                    "listing-gone": "That listing is gone. Someone was quicker, or it expired. Subsection nine.",
-                    "own-listing": "You cannot buy your own goods. I would notice.",
-                    "insufficient-wallet": "Your vault wallet will not cover that. I do not extend credit.",
-                    "not-in-vault": "That is not in your vault. I only handle what I am holding.",
-                    "cap-reached": "You have reached the limit for today. Tomorrow is a different day, postally.",
-                    "price-out-of-bounds": "That price is outside the permitted band. Regulation, not opinion.",
-                    "not-eligible": "The Post does not handle that article. Seven-C, second paragraph.",
-                    "stall-full": "Your stall is full. Take something down before you put something up.",
-                    "frozen": "Your trading privileges are suspended. You may still browse and withdraw.",
-                    "offline": "The courier is not answering. Nothing was posted.",
-                    "bad-cursor": "That page has moved on. Start again from the front of the ledger.",
-                    "idempotency-mismatch": "That receipt does not match the request. I am not stamping it twice.",
-                    "idempotency-required": "No receipt number, no transaction. That is the whole point of them.",
-                    "market-paused": "The Post is closed for inspection. Everything is where you left it.",
-                    "parcel-gone": "That parcel has already been settled or withdrawn.",
-                    "out-of-stock": "The stall has sold out of that today. Kecleon is not sorry.",
-                    "vault-full": "Your vault is full. Withdraw something — I do not throw things away.",
-                    "withdrawal-gone": "That withdrawal has already been collected.",
-                    "rate-limited": "You are posting faster than I can stamp. Slow down."
-                }
             }
         },
         "yard": {
@@ -1325,196 +1476,6 @@
                 "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
                 "explainConfirm": "Turn it on",
                 "explainCancel": "Not now"
-            }
-        },
-        "market": {
-            "title": "Trade Post",
-            "table": {
-                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
-            },
-            "search": {
-                "label": "Search"
-            },
-            "reference": "Kecleon Imports asks {{price}}P.",
-            "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here — signing in is what lets Pelipper register anything to you."
-            },
-            "action": {
-                "buy": "Buy",
-                "list": "List",
-                "cancel": "Take down",
-                "dismiss": "Not now",
-                "withdraw": "Withdraw",
-                "import": "Import",
-                "sell": "Sell",
-                "close": "Close"
-            },
-            "tabs": {
-                "market": "Market",
-                "stall": "My Stall",
-                "vault": "Vault",
-                "imports": "Imports",
-                "parcels": "Parcels"
-            },
-            "column": {
-                "good": "Goods",
-                "seller": "Seller",
-                "price": "Price",
-                "status": "Status",
-                "listed": "Listed",
-                "action": "Action"
-            },
-            "status": {
-                "open": "For sale",
-                "sold": "Sold",
-                "expired": "Expired",
-                "active": "For sale",
-                "cancelled": "Taken down"
-            },
-            "sort": {
-                "action": "Sort by {{column}} — currently {{order}}",
-                "ascending": "sorted low to high",
-                "descending": "sorted high to low",
-                "unsorted": "not sorted"
-            },
-            "filter": {
-                "label": "Show",
-                "all": "Everything",
-                "item": "Items",
-                "pokemon": "Pokémon",
-                "poke": "Poké"
-            },
-            "good": {
-                "item": "{{name}} ×{{qty}}",
-                "pokemon": "{{name}} Lv{{level}}",
-                "poke": "{{amount}} Poké"
-            },
-            "empty": {
-                "market": "No listings at the Post right now.",
-                "stall": "Your stall is empty.",
-                "vault": "Your vault is empty — nothing here to trade.",
-                "parcels": "No parcels waiting."
-            },
-            "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "number": "Page {{page}}"
-            },
-            "buy": {
-                "action": "Buy {{good}} for {{price}} Poké",
-                "confirm": {
-                    "title": "Buy from the Post?",
-                    "body": "{{good}} — {{price}}P plus a {{fee}}P handling fee, {{total}}P in total. It goes straight into your vault."
-                },
-                "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
-                "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
-            },
-            "list": {
-                "heading": "List from your vault",
-                "pick": "Choose",
-                "slots": "{{open}} of {{slots}} stall slots in use.",
-                "price": {
-                    "label": "Asking price",
-                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
-                },
-                "confirm": {
-                    "title": "List at the Post?",
-                    "body": "Put {{good}} on the market at {{price}}P? The {{fee}}P listing fee is payable now, whether or not it sells."
-                },
-                "ok": "{{good}} is on the market for {{price}}P.",
-                "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
-                "fee": "Listing fee: {{fee}}P, payable now."
-            },
-            "cancel": {
-                "action": "Take down the listing for {{good}}",
-                "confirm": {
-                    "title": "Take it down?",
-                    "body": "Pull {{good}} back off the market and into your vault?"
-                },
-                "ok": "Listing taken down.",
-                "fail": "That listing could not be taken down."
-            },
-            "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
-                "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good — once it is yours, it cannot go back in."
-                },
-                "ok": {
-                    "item": "{{good}} is in your bag.",
-                    "item-storage": "{{good}} wouldn't fit in your bag — Kangaskhan is holding it for you.",
-                    "pokemon": "{{good}} joined your team and is waiting in storage.",
-                    "poke": "{{amount}} Poké went into your bank account."
-                },
-                "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
-                "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
-                "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
-                "fail": "The withdrawal did not go through. Nothing left the vault."
-            },
-            "vault": {
-                "locked": "Committed — listed or parcelled",
-                "ready": "Ready to withdraw"
-            },
-            "imports": {
-                "price": "They ask {{price}}P",
-                "sellback": "they pay {{price}}P",
-                "fail": "The brothers wave you off. Nothing changed hands.",
-                "buy": {
-                    "action": "Import {{good}} for {{price}} Poké",
-                    "confirm": {
-                        "title": "Buy from Kecleon Imports?",
-                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
-                    },
-                    "ok": "{{good}} is in your vault."
-                },
-                "sell": {
-                    "action": "Sell {{good}} to Kecleon Imports",
-                    "heading": "Sell to the brothers",
-                    "confirm": {
-                        "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter for {{price}}P?"
-                    },
-                    "ok": "Sold. {{good}} is off your hands."
-                },
-                "stock": "{{qty}} left today"
-            },
-            "parcels": {
-                "compose": "Send a parcel",
-                "accept": "Accept",
-                "decline": "Decline",
-                "send": "Send",
-                "from": "from player {{who}}",
-                "to": "to player {{who}}",
-                "confirm": {
-                    "title": "Send this parcel?",
-                    "body": "Send {{good}} to player {{who}}?"
-                },
-                "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
-                "accepted": "Parcel accepted — the goods are in your vault.",
-                "declined": "Parcel declined. It goes back the way it came.",
-                "fail": "That parcel could not be handled right now.",
-                "status": {
-                    "pending": "Waiting",
-                    "accepted": "Accepted",
-                    "declined": "Declined",
-                    "collected": "Collected",
-                    "cancelled": "Cancelled",
-                    "expired": "Expired"
-                },
-                "inbox": "Waiting for you",
-                "outbox": "Sent",
-                "a-pokemon": "a registered Pokémon",
-                "empty-side": "nothing",
-                "recipient": {
-                    "label": "Recipient",
-                    "hint": "The player number of the team you're sending to. They accept it at their own Post."
-                }
-            },
-            "wallet": "Vault wallet: {{poke}}P",
-            "frozen": "(trading suspended — you may still browse and withdraw)",
-            "seller": {
-                "unknown": "A quiet team"
             }
         }
     },

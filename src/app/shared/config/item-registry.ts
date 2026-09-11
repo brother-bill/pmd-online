@@ -116,25 +116,43 @@ export interface ItemDef {
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
-     * Trade Post eligible (doc 24 §4.1). Governs what the SERVER will mint,
-     * stock at the Import stall, or accept on a listing — a whitelist of what
-     * the server itself creates, not a filter on anything a client sends,
-     * because nothing enters the vault from a client payload.
+     * Trade Post eligible (doc 24 §5): the server may MINT this item into a
+     * player's Vault, so it can be listed, imported and parcelled. It does
+     * NOT mean a bag copy can be traded — nothing ever leaves the local save.
      *
-     * Default true; the derivation below turns it off for the doc's "no" rows.
-     * Mirrored into @singularity/pmd-contracts by
+     * The eligible set is deliberately narrow: mega stones, evolution items
+     * and the key / rescue-reward items. Everyday consumables stay off the
+     * market so the economy trades in things worth couriering, and
+     * `poke_money` is never eligible (Poké moves as a `poke` Vault good, not
+     * as an item stack). Mirrored into @singularity/pmd-contracts by
      * scripts/generate-market-items.ts — run `validate:market-items` after
-     * changing this or `untradeable`.
+     * changing this flag.
      */
     vaultEligible?: boolean;
-    /**
-     * Carries an obligation, so the Post will not handle it (doc 24 §4.1's
-     * "mission/quest items, rescue thank-you items" row). Opt-in, and it feeds
-     * the `vaultEligible` derivation rather than being checked separately.
-     */
-    untradeable?: boolean;
 }
 
+/**
+ * Key / rescue-reward items (doc 24 §5): the non-stone, non-evolution items
+ * the Post is allowed to carry. Rescue thank-you rewards and rank-tier
+ * grants — the items a player earns rather than buys by the dozen.
+ */
+export const VAULT_KEY_ITEM_IDS: readonly string[] = [
+    'reviver_seed',
+    'max_reviver_seed',
+    'max_elixir',
+    'protein',
+    'iron',
+    'calcium',
+    'zinc',
+    'joy_seed',
+    'friend_bow',
+    'joy_ribbon',
+    'luminous_ribbon',
+    'power_band',
+    'wonder_orb',
+    'luminous_orb',
+    'all_mach_orb',
+];
 
 function def(item: ItemDef): ItemDef {
     return item;
@@ -229,36 +247,19 @@ const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }
 );
 
 /**
- * Poké money pile (doc 06): a floor pickup that credits RUN MONEY directly —
- * it never enters the bag (tile-interaction special-cases the id), never
- * shops (shopWeight 0), and never rolls from FLOOR_LOOT_POOL (floorLoot
- * false — DungeonStateManager seeds piles separately with a DL-scaled
- * amount stored in the tile's count).
- */
-export const POKE_MONEY_ITEM_ID = 'poke_money';
-
-/**
- * Stamp `vaultEligible` from doc 24 §4.1's rule rather than repeating the flag
- * on a hundred and fifty defs — the mega-stone block is machine-generated, so
- * a hand-written flag there would be wiped on the next regeneration. The rule,
- * verbatim:
- *
- *   vaultEligible = !untradeable && !megaStone && !evolutionItem
- *                   && id !== POKE_MONEY_ITEM_ID
- *
- * An explicit value on a def still wins, so a one-off exception stays possible
- * without editing this function.
+ * Stamp `vaultEligible` from the doc 24 §5 rule instead of repeating the flag
+ * on eighty defs — the mega-stone block is machine-generated, so a
+ * hand-written flag there would be wiped on the next regeneration. An
+ * explicit value on a def always wins (that is how `poke_money` stays false).
  */
 function withVaultEligibility(item: ItemDef): ItemDef {
     if (item.vaultEligible !== undefined) return item;
     const eligible =
-        !(item.untradeable ?? false) &&
-        item.megaStone !== true &&
-        item.evolutionItem !== true &&
-        item.id !== POKE_MONEY_ITEM_ID;
-    return { ...item, vaultEligible: eligible };
+        item.megaStone === true ||
+        item.evolutionItem === true ||
+        VAULT_KEY_ITEM_IDS.includes(item.id);
+    return eligible ? { ...item, vaultEligible: true } : item;
 }
-
 // ─── home furniture + swatches (doc 22 §5, T2b) ───
 // Generated, not hand-listed: the placement registries are the source of
 // truth for what a piece IS, and an ItemDef is only its shape in the bag.
@@ -440,12 +441,27 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         .map(item => [item.id, item]),
 );
 
+/** Items the Trade Post may carry (doc 24 §5), sorted by id. */
+export function vaultEligibleItems(): ItemDef[] {
+    return Object.values(ITEM_REGISTRY)
+        .filter(item => item.vaultEligible === true)
+        .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 /**
  * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
  * item appears `max(1, shopWeight)` times, so staples (Apple, Oran Berry)
  * roll far more often than rare orbs. A uniform pick over 30+ items made
  * apples a ~3% event — whole runs went by without a food drop.
  */
+/**
+ * Poké money pile (doc 06): a floor pickup that credits RUN MONEY directly —
+ * it never enters the bag (tile-interaction special-cases the id), never
+ * shops (shopWeight 0), and never rolls from FLOOR_LOOT_POOL (floorLoot
+ * false — DungeonStateManager seeds piles separately with a DL-scaled
+ * amount stored in the tile's count).
+ */
+export const POKE_MONEY_ITEM_ID = 'poke_money';
 
 export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.floorLoot)

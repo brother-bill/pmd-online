@@ -38,19 +38,7 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    | 'shop'
-    | 'tmshop'
-    | 'megashop'
-    | 'storage'
-    | 'team'
-    | 'board'
-    | 'bank'
-    | 'party'
-    | 'post'
-    | 'pond'
-    | 'log'
-    | 'yard'
-    | 'dojo',
+    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'pond' | 'log' | 'yard' | 'dojo' | 'post',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -61,7 +49,6 @@ const HUB_STATION_DIALOGS: Record<
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
     party: { component: PartyDialogComponent },
-    /** Pelipper's Trade Post (doc 24): market/vault/parcel e2e, DOM-only. */
     post: { component: TradePostDialogComponent },
     dojo: { component: DojoDialogComponent },
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the

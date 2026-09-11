@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
+import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
-import type { Mission, PmdSaveBlob, RegisterOrigin, Withdrawal } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
     PmdHome,
@@ -12,7 +12,7 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
-import { BALANCE, MARKET_UI } from '../../../shared/config/balance.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 import {
     applyRosterQuery,
     buildRosterSelector,
@@ -42,40 +42,6 @@ import { canSpendTicket, ledgerForDay, spendTicket } from '../../../shared/lib/m
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
 
-/** Why a Set-free was refused — the UI turns this into the keyed line. */
-export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
-
-export interface ReleaseOutcome {
-    /** Entries actually removed from the roster. */
-    freed: PmdRosterEntry[];
-    /** Entries left alone, with the reason the player is owed. */
-    refused: { id: string; reason: ReleaseRefusal }[];
-}
-
-/**
- * The register's wire vocabulary (doc 28 `RegisterOrigin`) mapped onto the
- * roster's (doc 28 §3 `RosterOrigin`). They describe the same fact from two
- * sides — how the server minted it, and how it joined your team — and the
- * Trade Post is the one place both are in scope at once.
- *
- * 'vault', 'event' and 'filed' have no roster equivalent: they say the server
- * granted it, not how it was earned, which is exactly what 'unfiled' means.
- */
-export function rosterOriginFor(origin: RegisterOrigin): RosterOrigin {
-    switch (origin) {
-        case 'starter':
-            return 'quiz';
-        case 'partner':
-            return 'partner';
-        case 'raid':
-            return 'raid';
-        case 'recruit':
-            return 'wild';
-        default:
-            return 'unfiled';
-    }
-}
-
 /**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
  * exception: an unplaceable good leaves the Vault untouched and is reported
@@ -94,6 +60,15 @@ export type VaultWithdrawalOutcome =
     | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
     | { applied: true; kind: 'pokemon'; rosterId: string }
     | { applied: true; kind: 'poke'; amount: number; bankMoney: number };
+/** Why a Set-free was refused — the UI turns this into the keyed line. */
+export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
+
+export interface ReleaseOutcome {
+    /** Entries actually removed from the roster. */
+    freed: PmdRosterEntry[];
+    /** Entries left alone, with the reason the player is owed. */
+    refused: { id: string; reason: ReleaseRefusal }[];
+}
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -301,32 +276,19 @@ export class SaveService {
             isBossRecruit?: boolean;
             shiny?: boolean;
             toStorage?: boolean;
-            /** How it joined (doc 28 §3); omitted reads as 'unfiled'. */
-            origin?: RosterOrigin;
             /**
              * Use this id instead of a generated one — the Trade Post
-             * withdrawal path passes the REGISTER uuid (doc 24 §3.5), which is
-             * the same thing a mint receipt makes the primary key, so the same
+             * withdrawal path passes the SERVER uuid (doc 24 §5), so the same
              * registered mon can never exist twice under two local ids.
              * Re-adding an existing id is a no-op that returns the entry.
              */
             id?: string;
-            /** Already sealed on arrival — a withdrawal is a registered row. */
-            registered?: boolean;
-            registeredAt?: string;
+            /** How it joined (doc 28 §3); omitted reads as 'unfiled'. */
+            origin?: RosterOrigin;
+            /** The Vault uuid this member was withdrawn under. */
+            vaultId?: string;
             gender?: 'M' | 'F';
             iq?: number;
-            /**
-             * The register's authoritative dex number. Withdrawals pass it
-             * rather than letting the sprite table guess: the register owns
-             * the immutable half of a registered mon, and a blob that
-             * disagrees with it is refused at sync.
-             */
-            dexNo?: number;
-            /** Carried over from a register mirror so a transfer keeps them. */
-            xp?: number;
-            heldItem?: string | null;
-            statBoosts?: PmdRosterEntry['statBoosts'];
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -342,20 +304,18 @@ export class SaveService {
                 opts.id ??
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
-            dexNo: opts.dexNo ?? (parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0),
+            dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
             level,
-            xp: opts.xp ?? 0,
+            xp: 0,
             moves: opts.moves ?? [],
-            heldItem: opts.heldItem ?? null,
+            heldItem: null,
             partySlot: slot,
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
             ...(opts.iq ? { iq: opts.iq } : {}),
-            ...(opts.statBoosts ? { statBoosts: opts.statBoosts } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
-            ...(opts.registered ? { registered: true } : {}),
-            ...(opts.registeredAt ? { registeredAt: opts.registeredAt } : {}),
+            ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -512,6 +472,7 @@ export class SaveService {
                 pendingReleases: doc.pendingReleases ?? [],
                 pendingRunReports: doc.pendingRunReports ?? [],
                 pendingPrizes: doc.pendingPrizes ?? [],
+                collectedIds: doc.collectedIds ?? [],
             };
         }
         const fresh: PmdTownRecords = {
@@ -520,6 +481,7 @@ export class SaveService {
             pendingReleases: [],
             pendingRunReports: [],
             pendingPrizes: [],
+            collectedIds: [],
             attestation: null,
             updatedAt: new Date().toISOString(),
         };
@@ -1159,31 +1121,29 @@ export class SaveService {
 
     // ─── Trade Post withdrawal (doc 24 §5) ───
 
-    /**
-     * Whether this withdrawal ack was already applied here (doc 24 §3.5).
-     * Rides T0's town-records doc rather than a ledger of its own — it is
-     * exactly the `townRecords.collectedIds` doc 19 §8 reserves for it.
-     */
+    /** Whether this server hand-off id was already applied here. */
     async hasCollected(ackId: string): Promise<boolean> {
-        return ((await this.getTownRecords()).collectedIds ?? []).includes(ackId);
+        return (await this.getTownRecords()).collectedIds!.includes(ackId);
     }
 
     /**
      * Claim an ack id. Returns false when it was ALREADY claimed — the caller
-     * must then not apply anything.
-     *
-     * Claiming happens BEFORE the goods land. Withdrawal is two-phase (doc 24
-     * §3.5): the server has already moved the goods out of the vault and a
-     * crash before the ack leaves the row re-claimable, so the same payload
-     * legitimately arrives twice. Applying it twice mints goods the ledger
-     * cannot account for; claiming first cannot, because everything after this
-     * point is local RxDB writes with no network in the way.
+     * must then not apply anything. Claiming happens BEFORE the goods land:
+     * the application below is local RxDB writes with no network in the way,
+     * so "claimed but not applied" is a far narrower window than "applied
+     * twice", and duplicating tradeable goods is the one failure the market's
+     * integrity can't absorb.
      */
     private async claimCollected(ackId: string): Promise<boolean> {
+        const collections = await this.db.collections();
         const records = await this.getTownRecords();
         const collected = records.collectedIds ?? [];
         if (collected.includes(ackId)) return false;
-        await this.updateTownRecords({ collectedIds: [...collected, ackId] });
+        await collections.pmdTownRecords.upsert({
+            ...records,
+            collectedIds: [...collected, ackId],
+            updatedAt: new Date().toISOString(),
+        });
         return true;
     }
 
@@ -1205,85 +1165,60 @@ export class SaveService {
      * deliberately doesn't inject SyncService — SyncService injects IT).
      */
     async applyVaultWithdrawal(withdrawal: Withdrawal): Promise<VaultWithdrawalOutcome> {
-        const { payload } = withdrawal;
-        // The ack id is the server's withdrawal row id (doc 24 §3.5).
-        const ackId = String(withdrawal.id);
+        const { id, good } = withdrawal;
 
-        // Validate BEFORE claiming the ack, so a payload this build can't place
-        // stays claimable and can be collected after an update.
-        if (payload.kind === 'item' && !getItemDef(payload.itemId)) {
+        // Validate BEFORE claiming the ack, so a good this build can't place
+        // stays in the Vault and can be withdrawn again after an update.
+        if (good.kind === 'item' && !getItemDef(good.itemId)) {
             return { applied: false, reason: 'unsupported-item' };
         }
-        if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
+        if (good.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
         }
-        if (!(await this.claimCollected(ackId))) {
+        if (!(await this.claimCollected(id))) {
             return { applied: false, reason: 'duplicate' };
         }
 
-        switch (payload.kind) {
+        switch (good.kind) {
             case 'item': {
-                const toBag = (await this.addToBag(payload.itemId, payload.qty, {
-                    enforceCap: true,
-                }))
-                    ? payload.qty
+                const toBag = (await this.addToBag(good.itemId, good.qty, { enforceCap: true }))
+                    ? good.qty
                     : 0;
                 if (toBag === 0) {
                     // Bag is out of stack slots — the delivery waits in the
                     // locked storage bin instead of being dropped.
-                    await this.bankToStorage(payload.itemId, payload.qty);
+                    await this.bankToStorage(good.itemId, good.qty);
                 }
                 return {
                     applied: true,
                     kind: 'item',
-                    itemId: payload.itemId,
+                    itemId: good.itemId,
                     toBag,
-                    toStorage: payload.qty - toBag,
+                    toStorage: good.qty - toBag,
                 };
             }
             case 'pokemon': {
-                // The payload IS a register row (doc 28): its immutable half
-                // (id/species/dexNo/shiny) is the server's, and `mirror` holds
-                // the values the player earned by playing. A row that has never
-                // been played has no mirror at all, hence the fallback level —
-                // everything else simply starts empty.
-                const { pokemon } = payload;
-                const mirror = pokemon.mirror;
-                const entry = await this.addToRoster(
-                    pokemon.species,
-                    mirror?.level ?? MARKET_UI.withdrawnLevelFallback,
-                    {
-                        id: pokemon.id,
-                        dexNo: pokemon.dexNo,
-                        moves: mirror?.moves ?? [],
-                        xp: mirror?.xp,
-                        iq: mirror?.iq,
-                        heldItem: mirror?.heldItem ?? null,
-                        statBoosts: mirror?.statBoosts,
-                        shiny: pokemon.shiny,
-                        gender: pokemon.gender ?? undefined,
-                        toStorage: true,
-                        // A withdrawal arrives already sealed: it IS a
-                        // register row, so it does not queue for a mint.
-                        registered: true,
-                        registeredAt: pokemon.createdAt,
-                        // Its real provenance, not a flattened "came from the
-                        // Post" — a raid prize that travelled through the
-                        // Post is still a raid prize.
-                        origin: rosterOriginFor(pokemon.origin),
-                    },
-                );
+                const entry = await this.addToRoster(good.species, good.level, {
+                    id: good.uuid,
+                    moves: good.moves ?? [],
+                    shiny: good.shiny,
+                    gender: good.gender,
+                    iq: good.iq,
+                    toStorage: true,
+                    origin: 'vault',
+                    vaultId: good.uuid,
+                });
                 return { applied: true, kind: 'pokemon', rosterId: entry.id };
             }
             case 'poke': {
                 const profile = await this.getProfile();
                 const updated = await this.updateProfile({
-                    bankMoney: (profile.bankMoney ?? 0) + payload.poke,
+                    bankMoney: (profile.bankMoney ?? 0) + good.amount,
                 });
                 return {
                     applied: true,
                     kind: 'poke',
-                    amount: payload.poke,
+                    amount: good.amount,
                     bankMoney: updated.bankMoney ?? 0,
                 };
             }

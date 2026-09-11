@@ -88,7 +88,10 @@ export interface PmdRosterEntry {
      * §4) — applied on top of computed stats at dungeon entry; absent = none.
      */
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
-
+    /**
+     * Server uuid it was withdrawn under (schema v6); absent = local-born.
+     */
+    vaultId?: string;
     recruitedAt: string;
     /**
      * Guild Register seal (doc 28, schema v6). Absent/false = unregistered:
@@ -98,12 +101,26 @@ export interface PmdRosterEntry {
     registered?: boolean;
     /** When the register sealed it (absent while unregistered). */
     registeredAt?: string;
-    /** How it joined; absent reads as 'unfiled' (pre-v6 saves). */
+    /**
+     * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
+     * 'vault' means withdrawn from the Trade Post — server-minted and
+     * verified (doc 24 §5), and the only kind that may go back out
+     * through the Post.
+     */
     origin?: RosterOrigin;
 }
 
 /** Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown. */
-export type RosterOrigin = 'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'unfiled';
+export type RosterOrigin =
+    | 'quiz'
+    | 'partner'
+    | 'wild'
+    | 'boss'
+    | 'raid'
+    | 'pond'
+    /** Withdrawn from the Trade Post vault (doc 24 §5) — server-minted. */
+    | 'vault'
+    | 'unfiled';
 
 export interface PmdBagEntry {
     itemId: string;
@@ -218,11 +235,6 @@ export interface PmdTownRecords {
     quickChatUnlocked?: string[];
     mutedPeers?: string[];
     chatOptIn?: boolean;
-    /**
-     * Trade Post withdrawal acks already applied here (doc 24 §3.5) — the
-     * list that makes re-applying a re-claimed payload a no-op.
-     */
-    collectedIds?: string[];
     /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
     fishing?: PmdFishingRecord;
     /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
@@ -234,6 +246,8 @@ export interface PmdTownRecords {
     pendingRunReports: QueuedRunReport[];
     /** Raid legendaries won while the roster was at cap — still claimable. */
     pendingPrizes: PendingPrize[];
+    /** Vault hand-offs already applied (doc 19 §4) — the withdrawal ack ledger. */
+    collectedIds?: string[];
     /** Cached signed attestation; honoured until its payload.expiresAt. */
     attestation?: SignedAttestation | null;
     updatedAt?: string;
@@ -360,6 +374,7 @@ export class DatabaseService {
                 pmdRoster: {
                     schema: pmdRosterSchema,
                     // v1 pp, v2 shiny, v3 iq, v4 gender, v5 statBoosts,
+                    // v6 origin + vaultId — all optional, no transform.
                     // v6 registered/registeredAt/origin (doc 28) — all
                     // optional, no transform. An existing save keeps every
                     // Pokémon it had; they simply arrive unregistered, which
@@ -373,6 +388,9 @@ export class DatabaseService {
                         6: (d: unknown) => d,
                     },
                 },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
+                },
                 pmdBag: {
                     schema: pmdBagSchema,
                 },
@@ -383,11 +401,6 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
-                },
-                pmdTownRecords: {
-                    schema: pmdTownRecordsSchema,
-                    // v1 added optional collectedIds (withdrawal acks)
-                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,

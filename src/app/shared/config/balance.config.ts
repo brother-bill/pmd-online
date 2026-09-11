@@ -534,33 +534,35 @@ export const BALANCE = {
 } as const;
 
 /**
- * Trade Post — the CLIENT-SIDE half of the tuning only (doc 24 §4.1).
- *
- * Everything economic — fees, markup, buyback, price factors, stall slots,
- * daily caps, expiry — lives in `MARKET_CONFIG` in @singularity/pmd-contracts,
- * shared with api-time, because the client shows every fee before the server
- * charges it and the two must agree. A second copy here is a number that can
- * disagree with the one being enforced, so there isn't one.
- *
- * What remains is genuinely local: how often an open dialog refreshes, how long
- * it waits before showing the delayed-courier line, and how many rows a page
- * asks for.
+ * Trade Post economy (design doc 24 §5–§7). Client-side tuning only: the
+ * server quotes the real fee on every listing (`MarketListing.fee`) and its
+ * quote always wins — these numbers drive the PREVIEW the player sees before
+ * a request goes out, and the price-input bounds the Compose/List forms hint
+ * at, so an obviously-rejected price never leaves the dialog.
  */
-export const MARKET_UI = {
-    /** Listings per page — the shared `PAGE_LIMIT_MAX` is the ceiling. */
+export const MARKET = {
+    /** Listings per Market page. */
     pageSize: 12,
+    /** Vault / Parcel rows per page. */
+    vaultPageSize: 10,
     /** Dialog-scoped refresh cadence while the Post is open (doc 24 §6). */
     pollIntervalMs: 15_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
     /**
-     * Level given to a withdrawn register row that has never been played, so
-     * has no mirror to read one from (doc 28: the mirror is the half the player
-     * earns). A freshly minted starter/partner is level 5, which is what
-     * `completeQuiz` creates, so a mint collected straight out of the Vault
-     * arrives exactly as it would have from the quiz tent.
+     * House cut the BUYER pays on top of the asking price, previewed in the
+     * buy-confirm breakdown. Superseded by the server's `fee` when present.
      */
-    withdrawnLevelFallback: 5,
+    feeRate: 0.05,
+    /**
+     * Asking-price bounds as multiples of Kecleon Imports' reference price —
+     * the "sensible price" hint under the price input. A good with no
+     * reference price falls back to the absolute bounds below.
+     */
+    minPriceMultiplier: 0.25,
+    maxPriceMultiplier: 4,
+    minPrice: 1,
+    maxPrice: 999_999,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

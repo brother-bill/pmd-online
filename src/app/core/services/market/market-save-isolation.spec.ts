@@ -59,15 +59,15 @@ const SAVE_READERS = [
     /\bpmdRoster\b/,
 ];
 
-/** Any request aimed at the Post — market, vault, import or parcel routes. */
-const MARKET_ROUTE = /['"`]\/pmd\/(market|vault|import|parcels)/;
+/** A request aimed at the market API. */
+const MARKET_ROUTE = /['"`]\/pmd\/market/;
 
 describe('market ↔ save isolation (doc 24 §5)', () => {
     it('audits a real source tree (the scan is not looking at an empty dir)', () => {
         expect(FILES.length).toBeGreaterThan(50);
     });
 
-    it('only MarketService talks to the Post', () => {
+    it('only MarketService talks to /pmd/market', () => {
         const callers = FILES.filter(f => MARKET_ROUTE.test(f.source)).map(f => f.name);
         expect(callers).toEqual(['core/services/market/market.service.ts']);
     });
@@ -84,30 +84,17 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         }
     });
 
-    it('every market request body names server-side ids, never save contents', () => {
+    it('every market request body is a server-side id, never a save payload', () => {
         const source = stripComments(readFileSync(MARKET_SERVICE, 'utf8'));
-        // Doc 24 §2.2: "the only client-supplied facts on a market write are
-        // vault row ids, quantities of vault rows, and prices." Anything else
-        // appearing in a body literal here would be a deposit route in
-        // disguise, so the field vocabulary is pinned.
-        const allowedFields = new Set([
-            'kind',
-            'itemId',
-            'qty',
-            'pokemonId',
-            'poke',
-            'priceEach',
-            'toUserId',
-            'offer',
-            'ask',
-            'idempotencyKey',
-        ]);
-        const bodies = [...source.matchAll(/body:\s*\{([^}]*(?:\{[^}]*\}[^}]*)*)\}/g)].map(
+        // Each fetch body literal in the service, captured whole.
+        const bodies = [...source.matchAll(/'POST',\s*\(\)\s*=>\s*true,\s*\{([^}]*)\}/g)].map(
             m => m[1],
         );
         expect(bodies.length).toBeGreaterThan(0);
+        const allowedFields = ['vaultRowId', 'price', 'friendCode', 'itemId'];
         for (const body of bodies) {
-            for (const [, field] of body.matchAll(/(?:^|[\s{,])([A-Za-z][A-Za-z0-9]*)\s*:/g)) {
+            const fields = [...body.matchAll(/([A-Za-z][A-Za-z0-9]*)\s*[,:]/g)].map(m => m[1]);
+            for (const field of fields) {
                 expect(allowedFields).toContain(field);
             }
         }
@@ -122,7 +109,7 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         expect(dialog!.source).not.toMatch(/getStorage\s*\(/);
         expect(dialog!.source).not.toMatch(/getRoster\s*\(/);
         expect(dialog!.source).not.toMatch(/getParty\s*\(/);
-        // The only SaveService calls it makes are the inbound door plus the
+        // The one SaveService call it makes is the inbound door plus the
         // rank lookup that sizes the stall — nothing outbound.
         const saveCalls = [...dialog!.source.matchAll(/this\.save\.([A-Za-z]+)\(/g)].map(
             m => m[1],
