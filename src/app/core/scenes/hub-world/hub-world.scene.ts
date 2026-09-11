@@ -62,12 +62,19 @@ import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-playe
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type {
+    CutsceneAnimationDecl,
+    StagePoint,
+} from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import {
     playTeamAlakazamIntro,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
-import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
+import {
+    playAwakeningScene,
+    awakeningAnimations,
+    AWAKENING_CHOICE_ID,
+} from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
 import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
@@ -738,6 +745,7 @@ export class HubWorldScene extends BaseScene {
                             crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1500),
                             restoreCamera: () => this.restoreCameraFollow(),
                         }),
+                    awakeningAnimations(script),
                 );
                 const tone = picks?.[AWAKENING_CHOICE_ID];
                 if (tone) await this.storyState.setChoice(AWAKENING_CHOICE_ID, tone);
@@ -951,11 +959,18 @@ export class HubWorldScene extends BaseScene {
      * portrait pre-warm, and the once-per-act cast-swap garnish — when the
      * live leader isn't the story hero, the Partner gets one aside before
      * the scene ("Still you, though. I'd know you anywhere.").
+     *
+     * `animations` is the scene's up-front declaration (CutsceneStage):
+     * those animations are in place before the first beat, and the cast
+     * loads scoped to them. Omit it and the scene runs exactly as before —
+     * full sprite loads, missing animations caught by the driver's
+     * on-demand fallback.
      */
     private async runStoryScene<T>(
         script: StoryScript,
         portraitDexNos: number[],
         scene: () => Promise<T>,
+        animations?: CutsceneAnimationDecl,
     ): Promise<T | undefined> {
         this.sceneDirector = new CutsceneDirector(this);
         this.sceneStage = new CutsceneStage(this, this.pokemonLoader);
@@ -976,7 +991,7 @@ export class HubWorldScene extends BaseScene {
                 await this.save.setStoryFlag('act1-castswap-said');
             }
 
-            return await scene();
+            return await this.sceneStage.present(animations, scene);
         } finally {
             this.sceneStage.destroyAll();
             this.sceneDirector = undefined;

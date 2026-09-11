@@ -25,9 +25,13 @@
  *   resolveAttackAnim.
  * - hub-world.scene.ts station NPCs (createStations): setIdle('down')
  *   only → 'Idle' plus its 'Walk' fallback.
- * - hub-world.scene.ts ghosts + cutscene-director/cutscene-stage.ts:
- *   script data / peer emotes can play arbitrary animations — those casts
- *   must load FULL until the on-demand-upgrade safety net lands.
+ * - hub-world.scene.ts ghosts + cutscene-stage.ts: script data / peer
+ *   emotes can play arbitrary animations, so these load FULL unless the
+ *   scene DECLARES what it needs (`CutsceneStage.ensureLoaded`). The
+ *   safety net under both: `PMDAnimationDriver` falls back to a loaded
+ *   animation and calls `PokemonSpriteManager.loadAnimations()` for the
+ *   real one, so a wrong set degrades and repairs itself rather than
+ *   rendering nothing.
  * - combat-vfx.ts / particle pipeline: particles only, no sprite
  *   animation names.
  *
@@ -44,8 +48,9 @@ export const HUB_NPC_ANIMATIONS: SpriteAnimationSet = ['Idle', 'Walk'];
 /**
  * Hub-local player: walk/idle plus move-flourish emotes
  * (resolveAttackAnim → Attack/Shoot/Charge fallbacks).
- * NOT wired yet — the hub player still loads FULL; narrowing it is the
- * on-demand-upgrade follow-up ticket.
+ * NOT wired yet — the hub player still loads FULL. The on-demand safety
+ * net now exists, so wiring this is a decision about load cost, not a
+ * risk of a sprite rendering nothing.
  */
 export const HUB_PLAYER_ANIMATIONS: SpriteAnimationSet = [
     'Idle',
@@ -69,5 +74,14 @@ export const DUNGEON_ACTOR_ANIMATIONS: SpriteAnimationSet = [
     'Double',
 ];
 
-/** Everything in the manifest — cutscene casts, peer ghosts, and every caller that doesn't opt in. */
+/**
+ * Cutscene actors that only stand and walk between waypoints — the common
+ * case for staged casts (`CutsceneStage` declarations). A scene that also
+ * plays flourishes declares them on top of this. Typed narrower than
+ * `SpriteAnimationSet` (no `undefined`) because a cutscene declaration is
+ * always a concrete list.
+ */
+export const CUTSCENE_WALK_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
+
+/** Everything in the manifest — undeclared cutscene casts, peer ghosts, and every caller that doesn't opt in. */
 export const FULL_ANIMATIONS: SpriteAnimationSet = undefined;

@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import type { Scene } from 'phaser';
 import type { PokemonSpriteManager } from './pokemon-sprite-manager';
 
@@ -58,10 +59,20 @@ const DIRS: Direction8[] = [
 
 const dirIndex = (d: Direction8) => DIRS.indexOf(d);
 
+/** Tried in order when the requested animation was never loaded. */
+const FALLBACK_ANIMS = ['Idle', 'Walk'];
+
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
+    /**
+     * Animations this driver has already asked the manager to load on
+     * demand. Play calls repeat (setIdle runs on every arrival), and the
+     * answer does not change until the load lands — so the upgrade is
+     * requested once per name, and the dev warning printed once per name.
+     */
+    private readonly upgradesRequested = new Set<string>();
 
     constructor(private readonly scene: Scene, private readonly manager: PokemonSpriteManager) {}
 
@@ -84,10 +95,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playWalk(direction: Direction8, fast = false): void {
-        const d = this.resolvePlayableDirection('Walk', direction);
+        const animName = this.resolveLoadedAnim('Walk', direction);
+        const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
-        const ak = this.manager.getAnimationKey('Walk', d);
-        const sk = this.manager.getShadowAnimationKey('Walk', d);
+        const ak = this.manager.getAnimationKey(animName, d);
+        const sk = this.manager.getShadowAnimationKey(animName, d);
         const timeScale = fast ? 2.5 : 1;
         if (this.scene.anims.exists(ak)) {
             // Don't restart if already playing the same walk direction
@@ -106,8 +118,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     setIdle(direction: Direction8): void {
         // Prefer dedicated Idle animation, fall back to Walk played slowly
-        const hasIdle = this.hasPlayableAnimation('Idle', direction);
-        const animName = hasIdle ? 'Idle' : 'Walk';
+        // (or, on a set that loaded neither, whatever this sprite does have)
+        const animName = this.resolveLoadedAnim('Idle', direction);
+        const hasIdle = animName === 'Idle';
 
         const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
@@ -198,10 +211,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playAttack(direction: Direction8): void {
-        const d = this.resolvePlayableDirection('Attack', direction);
+        const animName = this.resolveLoadedAnim('Attack', direction);
+        const d = this.resolvePlayableDirection(animName, direction);
         this.currentDirection = d;
-        const ak = this.manager.getAnimationKey('Attack', d);
-        const sk = this.manager.getShadowAnimationKey('Attack', d);
+        const ak = this.manager.getAnimationKey(animName, d);
+        const sk = this.manager.getShadowAnimationKey(animName, d);
         if (this.scene.anims.exists(ak)) {
             this.sprite.anims.timeScale = 1;
             this.sprite.play(ak);
@@ -227,17 +241,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playNamed(animName: string, direction: Direction8): void {
-        // Use current direction as fallback, then resolve to playable direction
+        // Use current direction as fallback, then resolve to an animation
+        // that is actually loaded, then to a playable direction of it
         const targetDirection = direction || this.currentDirection;
-        const d = this.resolvePlayableDirection(animName, targetDirection);
-        const ak = this.manager.getAnimationKey(animName, d);
-        const sk = this.manager.getShadowAnimationKey(animName, d);
+        const resolved = this.resolveLoadedAnim(animName, targetDirection);
+        const d = this.resolvePlayableDirection(resolved, targetDirection);
+        const ak = this.manager.getAnimationKey(resolved, d);
+        const sk = this.manager.getShadowAnimationKey(resolved, d);
 
         if (this.scene.anims.exists(ak)) {
             this.sprite.anims.timeScale = 1;
             this.sprite.play(ak);
-        } else {
-            console.warn(`Animation ${animName} not found for direction ${d}`);
         }
 
         if (this.scene.anims.exists(sk)) {
@@ -291,6 +305,64 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     private pad3(n: number): string {
         return n.toString().padStart(3, '0');
+    }
+
+    /**
+     * Resolve an animation NAME the same way `resolvePlayableDirection`
+     * resolves a direction: if the requested one was never loaded (a role's
+     * animation set narrowed it away, or a script asked for something this
+     * species does not have), keep the sprite rendering by playing the
+     * nearest thing that IS loaded — Idle, then Walk, then whatever the
+     * variant holds — and ask the manager to load the real one so the next
+     * play is correct.
+     *
+     * Returning the requested name when nothing at all is playable is
+     * deliberate: the caller's `anims.exists()` guards then skip the play
+     * and the sprite holds its last frame, exactly as before.
+     */
+    private resolveLoadedAnim(animName: string, direction: Direction8): string {
+        if (this.hasPlayableAnimation(animName, direction)) return animName;
+
+        const fallback = this.firstPlayableAnim(animName, direction);
+        this.requestUpgrade(animName, fallback);
+        return fallback ?? animName;
+    }
+
+    /** Idle → Walk → the first loaded animation with a playable direction. */
+    private firstPlayableAnim(requested: string, direction: Direction8): string | undefined {
+        const playable = (name: string) =>
+            name !== requested && this.hasPlayableAnimation(name, direction);
+        return (
+            FALLBACK_ANIMS.find(playable) ?? this.manager.getAnimationNames().find(playable)
+        );
+    }
+
+    /**
+     * Kick off the on-demand load for a missing animation (once per name)
+     * and, in dev only, say out loud what was asked for and what is held —
+     * a narrowed set that turns out to be wrong should show up while
+     * someone is playing, not in a bug report. Never throws: a failed
+     * upgrade leaves the fallback on screen.
+     */
+    private requestUpgrade(animName: string, playing: string | undefined): void {
+        if (this.upgradesRequested.has(animName)) return;
+        this.upgradesRequested.add(animName);
+
+        const inManifest = this.manager.hasAnimationInManifest(animName);
+        // Read the loaded set BEFORE the upgrade widens it — the warning is
+        // about what was held at the moment of the miss.
+        const species = this.manager.getSpeciesLabel();
+        const loaded = this.manager.getRequestedAnimationNames().join(', ') || 'none';
+        const shown = playing ? `"${playing}"` : 'its last frame';
+
+        if (inManifest) void this.manager.loadAnimations([animName]).catch(() => undefined);
+
+        if (!isDevMode()) return;
+        console.warn(
+            inManifest
+                ? `[PMD] ${species}: "${animName}" is not loaded (loaded: ${loaded}) — showing ${shown}, loading it on demand`
+                : `[PMD] ${species}: no "${animName}" animation in this variant's manifest (loaded: ${loaded}) — showing ${shown}`,
+        );
     }
 
     private resolvePlayableDirection(animName: string, direction: Direction8): Direction8 {
