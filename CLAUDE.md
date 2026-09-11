@@ -28,6 +28,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   its walk by turns taken rather than presses or seconds. Timings there are
   printed as diagnostics — if you are tempted to assert on one, read that
   spec's header first.
+- **Specs share module singletons.** `@angular/build:unit-test` runs vitest
+  with `isolate: false` by default, and the builder bundles specs over shared
+  `chunk-*.js`, so a `static`/module-level singleton in a chunk is ONE object
+  for every spec file that lands in the same worker. Which files share a
+  worker (and in what order) depends on the host's core count, so a spec that
+  depends on such a singleton's initial state passes on a 24-core box and
+  fails on a runner. That is how CI run 34655562938 went red (fixed: the
+  sprite refcount is now per-registry, see `PokemonSpriteManager.refCounts`).
+  To reproduce order-dependent bleed locally, drop a `vitest-base.config.ts`
+  with `fileParallelism: false` and an alphabetical `sequence.sequencer` next
+  to `angular.json` and run `ng test --watch=false --runner-config`
+  (vitest's own `VITEST_MAX_THREADS`/`_FORKS` env vars do NOT reach this
+  builder — they look like they work and change nothing).
 - Deeper visual/behavioral verification: Playwright probe scripts against
   `ng serve --port 4201` using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
@@ -56,6 +69,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   Eviction runs on scene ENTRY (`unloadAllExcept`), never on shutdown — a
   Phaser transition starts the next scene first, so an exit-side sweep
   destroys managers the incoming scene is already loading.
+  `destroy()` frees a key only when its LAST holder goes, and those holder
+  counts are scoped to the game's registry (a WeakMap on `scene.textures`),
+  never to the process: the same keys name different registries in a second
+  game or another spec's fake scene, and a process-wide count let a foreign
+  live manager veto eviction here and pin the atlas forever.
   Re-measure with `pnpm run measure:sprite-load` (offline, live CDN) or
   `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
