@@ -95,7 +95,7 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent, RegisteredSealComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Team management" scroll="child">
+        <app-pmd-dialog-frame label="Team management" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.register.title') }}</h2>
             <div class="board-head" pmdDialogHeader>
                 <div class="tabs" role="tablist" [attr.aria-label]="t('story.register.tabs_label')">

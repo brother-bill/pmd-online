@@ -1,10 +1,19 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 
 /**
  * The one retro dialog panel. Every game dialog projects into this frame
  * instead of hand-rolling the chrome (border-image, dark panel background,
  * MD font) — restyling the game's dialogs means editing THIS component,
  * not seventeen copies.
+ *
+ * It is a PANEL, not a dialog: the `role="dialog"` belongs to the CDK
+ * container this frame sits inside, and so does the accessible name. Pass
+ * the name as `label` (it falls back to `title`) and the frame forwards it
+ * to the container — see `applyDialogName`. A frame used outside a CDK
+ * dialog (the home editor's palette) carries its own role and is untouched
+ * by this.
  *
  * Slots:
  * - `[pmdDialogHeader]` — projected above the body (tab strips, custom
@@ -144,6 +153,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class PmdDialogFrameComponent {
     /** Convenience plain-text title; use the header slot for anything richer. */
     readonly title = input<string>('');
+    /**
+     * The dialog's accessible name, forwarded to the CDK container (the
+     * element that carries `role="dialog"`). Defaults to `title`, so a
+     * dialog that passes a plain title is named for free. Dialogs that
+     * render their own heading — most of them — pass it explicitly.
+     */
+    readonly label = input<string>('');
     /** Muted line under the title. */
     readonly subtitle = input<string>('');
     /**
@@ -153,4 +169,15 @@ export class PmdDialogFrameComponent {
      * the body scrolls and the body is forced to overflow-y: hidden.
      */
     readonly scroll = input<'body' | 'child'>('body');
+
+    /** Null when the frame is used outside a CDK dialog (home editor). */
+    private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {
+        optional: true,
+    });
+
+    constructor() {
+        // An effect, not a one-shot: the name is usually an i18n lookup or a
+        // signal (a match outcome), and it has to follow them.
+        effect(() => applyDialogName(this.dialogRef, this.label() || this.title()));
+    }
 }

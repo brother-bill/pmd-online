@@ -27,8 +27,7 @@ import type { TownFeatureState } from '../../../../core/services/town/feature-ga
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
-            role="dialog"
-            [attr.aria-label]="t('story.square.log.title')"
+            [label]="t('story.square.log.title')"
             scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>

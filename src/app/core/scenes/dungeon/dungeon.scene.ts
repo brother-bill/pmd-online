@@ -1832,6 +1832,8 @@ export class DungeonScene extends BaseScene {
                         newMove,
                         currentMoves: [...entity.moves],
                     },
+                    // The role lives on the CDK container, not the frame
+                    role: 'alertdialog',
                     disableClose: true,
                 },
             );
@@ -1857,6 +1859,8 @@ export class DungeonScene extends BaseScene {
                         newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
                         bag,
                     },
+                    // The role lives on the CDK container, not the frame
+                    role: 'alertdialog',
                     disableClose: true,
                 },
             );

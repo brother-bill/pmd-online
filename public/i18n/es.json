@@ -1495,6 +1495,32 @@
                 "explainConfirm": "Turn it on",
                 "explainCancel": "Not now"
             }
+        },
+        "party": {
+            "sidebar": {
+                "solo": "Estado de combate",
+                "match": "Combate de entrenamiento",
+                "members": "Miembros del equipo"
+            },
+            "in-combat": "⚔ en combate",
+            "exploring": "🚶 explorando: muévete con libertad",
+            "down": "💀 Caíste: una Semilla Revivir o el siguiente piso te reanimará",
+            "round": "Ronda {{round}}",
+            "your-move": "¡te toca!",
+            "waiting": "esperando a {{names}}…",
+            "enemy-near": "⚔ enemigo cerca",
+            "enemy-near-label": "Enemigo al alcance de combate",
+            "mute": "Silenciar a {{name}} en el chat",
+            "hp": "{{hp}} de {{max}} PS",
+            "location": {
+                "hub": "Plaza",
+                "plot": "Camino del Oeste",
+                "floor": "B{{floor}}F"
+            },
+            "in-scene": "🎬 en una escena",
+            "teammate": "un compañero",
+            "teammates": "tus compañeros",
+            "done": "listo"
         }
     },
     "species": {

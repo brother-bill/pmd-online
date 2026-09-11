@@ -31,7 +31,7 @@ export type RescueRewardResult = RescueRewardOption | null;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Attach a thank-you reward" scroll="child">
+        <app-pmd-dialog-frame label="Attach a thank-you reward" scroll="child">
             <h2 class="title" pmdDialogHeader>Attach a thank-you?</h2>
             <p class="hint" pmdDialogHeader>
                 Offer one item to whoever rescues you. It's set aside now — and returned to

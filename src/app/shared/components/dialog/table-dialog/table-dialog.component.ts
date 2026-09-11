@@ -53,9 +53,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     imports: [PmdDialogFrameComponent, BoardGridComponent],
     template: `
         <app-pmd-dialog-frame
-            role="dialog"
             scroll="body"
-            [attr.aria-label]="t('story.yard.dialog.title')"
             [title]="t('story.yard.dialog.title')"
             [subtitle]="subtitle()">
             @if (!gameId()) {

@@ -20,7 +20,7 @@ export interface ItemSwapData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="alertdialog" aria-label="Bag is full">
+        <app-pmd-dialog-frame label="Bag is full">
             <h2 class="title" pmdDialogHeader>Bag full!</h2>
             <p class="body">
                 You stepped on a <strong>{{ data.newItemName }}</strong> but your bag has no

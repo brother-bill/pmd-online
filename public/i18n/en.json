@@ -2380,6 +2380,32 @@
                 "explainConfirm": "Turn it on",
                 "explainCancel": "Not now"
             }
+        },
+        "party": {
+            "sidebar": {
+                "solo": "Combat status",
+                "match": "Sparring match",
+                "members": "Party members"
+            },
+            "in-combat": "⚔ in combat",
+            "exploring": "🚶 exploring — move freely",
+            "down": "💀 Down — a Reviver Seed or the next floor revives you",
+            "round": "Round {{round}}",
+            "your-move": "your move!",
+            "waiting": "waiting for {{names}}…",
+            "enemy-near": "⚔ enemy near",
+            "enemy-near-label": "Enemy in combat range",
+            "mute": "Mute {{name}} in chat",
+            "hp": "{{hp}} of {{max}} HP",
+            "location": {
+                "hub": "Square",
+                "plot": "West Road",
+                "floor": "B{{floor}}F"
+            },
+            "in-scene": "🎬 in a scene",
+            "teammate": "teammate",
+            "teammates": "teammates",
+            "done": "done"
         }
     },
     "species": {

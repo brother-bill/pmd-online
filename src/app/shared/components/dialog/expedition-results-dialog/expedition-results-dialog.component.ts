@@ -67,7 +67,7 @@ export interface ExpeditionResultsData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Expedition results">
+        <app-pmd-dialog-frame label="Expedition results">
             <h2 class="title">{{ heading }}</h2>
             <p class="subtitle">{{ subheading }}</p>
             <ul class="lines">

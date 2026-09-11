@@ -36,7 +36,7 @@ export interface KecleonShopDialogData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" [attr.aria-label]="title" scroll="child">
+        <app-pmd-dialog-frame [label]="title" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
             <div class="tabs" role="tablist" pmdDialogHeader>

@@ -1495,6 +1495,32 @@
                 "explainConfirm": "Turn it on",
                 "explainCancel": "Not now"
             }
+        },
+        "party": {
+            "sidebar": {
+                "solo": "せんとうじょうきょう",
+                "match": "れんしゅうしあい",
+                "members": "パーティメンバー"
+            },
+            "in-combat": "⚔ せんとうちゅう",
+            "exploring": "🚶 たんさくちゅう — じゆうに うごけます",
+            "down": "💀 ひんし — げんきのタネか つぎのかいで ふっかつします",
+            "round": "ラウンド{{round}}",
+            "your-move": "きみのばんだ！",
+            "waiting": "{{names}}を まっています…",
+            "enemy-near": "⚔ てきが ちかい",
+            "enemy-near-label": "てきが せんとうはんいに います",
+            "mute": "{{name}}のチャットを ミュート",
+            "hp": "HP {{hp}}／{{max}}",
+            "location": {
+                "hub": "ひろば",
+                "plot": "にしのみち",
+                "floor": "ちか{{floor}}かい"
+            },
+            "in-scene": "🎬 イベントちゅう",
+            "teammate": "なかま",
+            "teammates": "なかまたち",
+            "done": "かんりょう"
         }
     },
     "species": {

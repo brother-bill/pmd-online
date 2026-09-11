@@ -87,7 +87,6 @@ const EMOTION_ALIASES: Record<string, string[]> = {
         -->
         <app-pmd-dialog-frame
             class="story-box"
-            role="dialog"
             aria-live="polite"
             tabindex="0"
             (click)="advance()">

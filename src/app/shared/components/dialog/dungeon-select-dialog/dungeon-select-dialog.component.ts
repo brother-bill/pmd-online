@@ -63,8 +63,7 @@ type Readiness = 'ready' | 'under';
         <!-- List mode: .dungeon-list owns the scroll (title/pit/raid rows stay
              pinned). Confirm mode has no child scroller, so the body owns it. -->
         <app-pmd-dialog-frame
-            role="dialog"
-            aria-label="Choose a dungeon"
+            label="Choose a dungeon"
             [scroll]="confirming() ? 'body' : 'child'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>

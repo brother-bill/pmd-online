@@ -32,7 +32,7 @@ export type ExpeditionBoardResult =
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame role="dialog" aria-label="Expedition board">
+        <app-pmd-dialog-frame label="Expedition board">
             <h2 class="title" pmdDialogHeader>Expeditions in progress</h2>
             <ul class="rows">
                 @for (row of data.rows; track row.state.id) {
