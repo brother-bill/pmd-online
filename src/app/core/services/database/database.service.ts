@@ -5,6 +5,7 @@ import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
@@ -175,9 +176,10 @@ export interface PmdTownRecords {
     chatOptIn?: boolean;
     /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
     fishing?: PmdFishingRecord;
+    /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
+    yard?: YardRecords;
     /** Opaque records owned by the later feature tickets. */
     dojo?: Record<string, unknown>;
-    yard?: Record<string, unknown>;
     updatedAt?: string;
 }
 
