@@ -50,7 +50,17 @@ export class PokemonSpriteManager {
     private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
     private readonly resolveUrl: (rel: string) => string;
     private readonly baseRel: string;
-    private readonly defaultAnimations?: readonly string[];
+    /**
+     * The animation names this manager is scoped to, or undefined for "all
+     * of them". `loadAnimations()` widens it, so a variant switch after an
+     * on-demand upgrade re-loads the upgraded set rather than the original
+     * one.
+     */
+    private scopedAnimations?: Set<string>;
+    /** Animation names queued per variant, so an upgrade only adds the gaps. */
+    private readonly queuedAnimations = new Map<string, Set<string>>();
+    /** In-flight upgrades keyed `<variantId>:<animName>` (see loadAnimations). */
+    private readonly pendingAnimations = new Map<string, Promise<void>>();
 
     constructor(
         scene: Scene,
@@ -63,7 +73,36 @@ export class PokemonSpriteManager {
         this.baseUrl = this.baseRel;
         this.currentVariant = '0000';
         this.resolveUrl = opts?.resolveUrl ?? (rel => rel);
-        this.defaultAnimations = opts?.animations;
+        this.scopedAnimations = opts?.animations ? new Set(opts.animations) : undefined;
+    }
+
+    /** Manifest species name — for dev diagnostics, not for display. */
+    getSpeciesLabel(): string {
+        return this.manifest?.name ?? this.pokemonId;
+    }
+
+    /**
+     * The animation names this manager has queued for a variant — what a
+     * narrowed load actually asked for, including on-demand upgrades.
+     * Unlike `getAnimationNames()` this does not depend on textures having
+     * finished loading, so it is what a "you asked for X, I hold Y" dev
+     * warning should print.
+     */
+    getRequestedAnimationNames(variantId?: string): string[] {
+        return [...(this.queuedAnimations.get(variantId ?? this.currentVariant) ?? [])];
+    }
+
+    /** True when the variant's manifest lists the animation at all. */
+    hasAnimationInManifest(animName: string, variantId?: string): boolean {
+        const v = variantId ?? this.currentVariant;
+        return !!this.manifest?.variants[v]?.animations[animName];
+    }
+
+    /** True once the atlases for `animName` have been queued for the variant. */
+    hasAnimationLoaded(animName: string, variantId?: string): boolean {
+        return (this.queuedAnimations.get(variantId ?? this.currentVariant) ?? new Set()).has(
+            animName,
+        );
     }
 
     preloadManifest(): void {
@@ -133,6 +172,10 @@ export class PokemonSpriteManager {
      * `getAnimationNames()` and the drivers already treat as "absent".
      * AnimData.xml always loads in full — `parseAnimationData` needs every
      * entry to resolve `CopyOf` timing references.
+     *
+     * A narrowed load is not a one-way door: `loadAnimations()` adds names
+     * later, and `PMDAnimationDriver` asks for them the moment a script
+     * plays something the set left out.
      */
     async loadVariant(
         variantId: string,
@@ -149,46 +192,20 @@ export class PokemonSpriteManager {
             return;
         }
 
-        const vPath = variant.metadata.path;
-        const rel = `${this.baseRel}${vPath}/`;
-
         // AnimData.xml
         const animDataKey = this.getAnimDataKey(variantId);
-        this.scene.load.xml(animDataKey, this.resolveUrl(`${rel}AnimData.xml`));
-
-        const animationSet = opts?.animations ?? this.defaultAnimations;
-        const entries = Object.entries(variant.animations).filter(
-            ([animName]) => !animationSet || animationSet.includes(animName),
+        this.scene.load.xml(
+            animDataKey,
+            this.resolveUrl(`${this.variantRel(variantId)}AnimData.xml`),
         );
 
-        // Per animation
-        entries.forEach(
-            ([animName, animData]: [string, AnimationMetadata]) => {
-                if (animData.files.Anim) {
-                    const k = this.getAnimKey(animName, variantId);
-                    this.scene.load.atlas(
-                        k,
-                        this.resolveUrl(`${rel}${animData.files.Anim.image}`),
-                        this.resolveUrl(`${rel}${animData.files.Anim.json}`),
-                    );
-                }
-                if (animData.files.Shadow) {
-                    const k = this.getShadowKey(animName, variantId);
-                    this.scene.load.atlas(
-                        k,
-                        this.resolveUrl(`${rel}${animData.files.Shadow.image}`),
-                        this.resolveUrl(`${rel}${animData.files.Shadow.json}`),
-                    );
-                }
-                if (animData.files.offset_data) {
-                    const offsetKey = this.getOffsetKey(animName, variantId);
-                    this.scene.load.json(
-                        offsetKey,
-                        this.resolveUrl(`${rel}${animData.files.offset_data}`),
-                    );
-                }
-            },
+        const animationSet =
+            opts?.animations ??
+            (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
+        const names = Object.keys(variant.animations).filter(
+            animName => !animationSet || animationSet.includes(animName),
         );
+        this.queueAnimationFiles(variantId, names);
 
         return new Promise(resolve => {
             this.scene.load.once('complete', () => {
@@ -201,6 +218,108 @@ export class PokemonSpriteManager {
             });
             this.scene.load.start();
         });
+    }
+
+    /**
+     * Widen an already-initialised variant with animations its original
+     * load skipped — the safety net under `loadVariant`'s narrowing.
+     *
+     * Only the names still missing are queued, and each one is tracked in
+     * an in-flight map while its load runs, so a second caller asking for
+     * the same animation (a driver's fallback path firing every frame, a
+     * cutscene declaring what a peer ghost just requested) awaits the first
+     * load instead of queueing the files again. Phaser's loader accepts
+     * additions mid-run, so this is safe to call while the scene plays.
+     *
+     * Names absent from the manifest, or already loaded, resolve
+     * immediately: asking for an animation a species simply does not have
+     * is a no-op, not an error.
+     */
+    async loadAnimations(
+        animNames: readonly string[],
+        variantId = this.currentVariant,
+    ): Promise<void> {
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return;
+
+        const waits: Promise<void>[] = [];
+        const missing: string[] = [];
+        for (const animName of new Set(animNames)) {
+            if (!variant.animations[animName]) continue; // species has no such animation
+            const pending = this.pendingAnimations.get(`${variantId}:${animName}`);
+            if (pending) {
+                waits.push(pending);
+                continue;
+            }
+            if (this.hasAnimationLoaded(animName, variantId)) continue;
+            missing.push(animName);
+        }
+
+        if (missing.length > 0) {
+            // Widen the manager's scope so a later variant switch carries
+            // the upgrade with it.
+            if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
+            this.queueAnimationFiles(variantId, missing);
+            const load = new Promise<void>(resolve => {
+                this.scene.load.once('complete', () => {
+                    for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
+                    this.createAnimations(variantId, missing);
+                    resolve();
+                });
+                this.scene.load.start();
+            });
+            for (const n of missing) this.pendingAnimations.set(`${variantId}:${n}`, load);
+            waits.push(load);
+        }
+
+        await Promise.all(waits);
+    }
+
+    /** Asset root for a variant (`sprites/<id>/<variant path>/`). */
+    private variantRel(variantId: string): string {
+        const vPath = this.manifest?.variants[variantId]?.metadata.path ?? variantId;
+        return `${this.baseRel}${vPath}/`;
+    }
+
+    /**
+     * Queue the Anim/Shadow atlases and offset JSON for each animation and
+     * record it as loaded for the variant. Shared by the initial variant
+     * load and `loadAnimations`; the caller owns starting the loader.
+     */
+    private queueAnimationFiles(variantId: string, animNames: readonly string[]): void {
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return;
+        const rel = this.variantRel(variantId);
+        const loaded = this.queuedAnimations.get(variantId) ?? new Set<string>();
+
+        for (const animName of animNames) {
+            const animData: AnimationMetadata | undefined = variant.animations[animName];
+            if (!animData) continue;
+            loaded.add(animName);
+
+            if (animData.files.Anim) {
+                this.scene.load.atlas(
+                    this.getAnimKey(animName, variantId),
+                    this.resolveUrl(`${rel}${animData.files.Anim.image}`),
+                    this.resolveUrl(`${rel}${animData.files.Anim.json}`),
+                );
+            }
+            if (animData.files.Shadow) {
+                this.scene.load.atlas(
+                    this.getShadowKey(animName, variantId),
+                    this.resolveUrl(`${rel}${animData.files.Shadow.image}`),
+                    this.resolveUrl(`${rel}${animData.files.Shadow.json}`),
+                );
+            }
+            if (animData.files.offset_data) {
+                this.scene.load.json(
+                    this.getOffsetKey(animName, variantId),
+                    this.resolveUrl(`${rel}${animData.files.offset_data}`),
+                );
+            }
+        }
+
+        this.queuedAnimations.set(variantId, loaded);
     }
 
     private parseAnimationData(variantId: string): void {
@@ -255,7 +374,8 @@ export class PokemonSpriteManager {
         this.animationData[variantId] = animData;
     }
 
-    private createAnimations(variantId: string): void {
+    /** `only` restricts creation to freshly loaded names (on-demand upgrade). */
+    private createAnimations(variantId: string, only?: readonly string[]): void {
         const animData = this.animationData[variantId];
         if (!animData) return;
 
@@ -275,6 +395,7 @@ export class PokemonSpriteManager {
 
         Object.entries(animData).forEach(([animName, data]: [string, any]) => {
             if (data.copyOf) return;
+            if (only && !only.includes(animName)) return;
 
             const shouldLoop = animName === '' || /idle|sleep|breathe/i.test(animName);
 
@@ -423,6 +544,8 @@ export class PokemonSpriteManager {
     destroy(): void {
         this.onVariantChangeCallbacks = [];
         this.loadedVariants.clear();
+        this.queuedAnimations.clear();
+        this.pendingAnimations.clear();
         this.animationData = {};
     }
 }
