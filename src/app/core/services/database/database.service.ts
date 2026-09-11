@@ -86,15 +86,6 @@ export interface PmdRosterEntry {
     recruitedAt: string;
 }
 
-/**
- * Applied server hand-offs (doc 19 §4). Singleton doc id 'main'; see
- * pmdTownRecordsSchema for why withdrawals need an ack ledger.
- */
-export interface PmdTownRecords {
-    id: string;
-    collectedIds: string[];
-    updatedAt: string;
-}
 
 export interface PmdBagEntry {
     itemId: string;
@@ -174,6 +165,33 @@ export interface PmdRunState {
     /** ISO week of a parked weekly raid (v5); stale weeks are not resumable. */
     raidWeekKey?: string;
     updatedAt: string;
+}
+
+/**
+ * Town-feature persistence (doc 19) — one doc, id 'main'. Every field is
+ * optional: sibling feature tickets extend it with identity migrations.
+ * Local-only until pmd-contracts M-A adds it to the save blob (the blob
+ * schema strips unknown keys today — doc 21 §3.6).
+ */
+export interface PmdTownRecords {
+    id: string;
+    /** ticketId → held count. */
+    tickets?: Record<string, number>;
+    /** ticketId → per-day earn ledger (doc 21 §4 day-caps). */
+    ticketDay?: Record<string, { day: string; earned: number }>;
+    quickChatUnlocked?: string[];
+    mutedPeers?: string[];
+    chatOptIn?: boolean;
+    /**
+     * Trade Post withdrawal acks already applied here (doc 24 §3.5) — the
+     * list that makes re-applying a re-claimed payload a no-op.
+     */
+    collectedIds?: string[];
+    /** Opaque records owned by the later feature tickets. */
+    fishing?: Record<string, unknown>;
+    dojo?: Record<string, unknown>;
+    yard?: Record<string, unknown>;
+    updatedAt?: string;
 }
 
 interface DatabaseCollections {
@@ -266,9 +284,6 @@ export class DatabaseService {
                         6: (d: unknown) => d,
                     },
                 },
-                pmdTownRecords: {
-                    schema: pmdTownRecordsSchema,
-                },
                 pmdBag: {
                     schema: pmdBagSchema,
                 },
@@ -279,6 +294,11 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
+                    // v1 added optional collectedIds (withdrawal acks)
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdRunState: {
                     schema: pmdRunStateSchema,

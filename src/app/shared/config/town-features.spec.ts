@@ -1,0 +1,103 @@
+import { emptyGateSnapshot } from '../lib/progression/gate';
+import type { Gate, GateSnapshot } from '../lib/progression/gate';
+import { TOWN_FEATURES, isFeatureRemembered } from './town-features';
+import { getDungeonById } from './dungeon-registry';
+import { RANK_TIERS } from './rank.config';
+
+function snapshot(patch: Partial<GateSnapshot> = {}): GateSnapshot {
+    return { ...emptyGateSnapshot(), ...patch };
+}
+
+/** Every dungeonId/rank a gate references, recursively. */
+function walkGates(gate: Gate, visit: (g: Gate) => void): void {
+    visit(gate);
+    if (gate.kind === 'all' || gate.kind === 'any') {
+        for (const g of gate.of) walkGates(g, visit);
+    }
+}
+
+/** A snapshot that satisfies one gate directly (leaf-wise, for anchors). */
+function satisfying(gate: Gate): GateSnapshot {
+    const beats = new Set<string>();
+    const clearedCounts: Record<string, number> = {};
+    const tokens: Record<string, number> = {};
+    const keys = new Set<string>();
+    const regions = new Set<string>();
+    const choices: Record<string, string> = {};
+    let rankTier = 1;
+    walkGates(gate, g => {
+        if (g.kind === 'beat') beats.add(g.beat);
+        if (g.kind === 'cleared') clearedCounts[g.dungeonId] = g.times ?? 1;
+        if (g.kind === 'token') tokens[g.tokenId] = g.count;
+        if (g.kind === 'key') keys.add(g.keyId);
+        if (g.kind === 'region') regions.add(g.regionId);
+        if (g.kind === 'choice') choices[g.choiceId] = g.is;
+        if (g.kind === 'rank') rankTier = Math.max(rankTier, g.tier);
+    });
+    return snapshot({ beats, clearedCounts, tokens, keys, regions, choices, rankTier });
+}
+
+describe('TOWN_FEATURES', () => {
+    it('covers the six features with unique ids, beats, keyBases and stations', () => {
+        expect(TOWN_FEATURES.map(f => f.id).sort()).toEqual(
+            ['chat', 'dojo', 'plot', 'pond', 'post', 'yard'],
+        );
+        const uniq = (values: (string | undefined)[]) =>
+            new Set(values.filter(Boolean)).size === values.filter(Boolean).length;
+        expect(uniq(TOWN_FEATURES.map(f => f.beat))).toBe(true);
+        expect(uniq(TOWN_FEATURES.map(f => f.keyBase))).toBe(true);
+        expect(uniq(TOWN_FEATURES.map(f => f.station))).toBe(true);
+        for (const f of TOWN_FEATURES) {
+            expect(f.beat).toBe(`square.${f.id}`);
+            expect(f.keyBase).toBe(`story.square.${f.id}`);
+            if (f.id === 'chat') expect(f.station).toBeUndefined();
+            else expect(f.station).toBe(f.id);
+        }
+    });
+
+    it('references only real dungeon ids and reachable rank tiers', () => {
+        const maxTier = Math.max(...RANK_TIERS.map(t => t.tier));
+        for (const f of TOWN_FEATURES) {
+            for (const gate of [f.unlock, f.slowPath]) {
+                walkGates(gate, g => {
+                    if (g.kind === 'cleared') {
+                        expect(getDungeonById(g.dungeonId), g.dungeonId).toBeDefined();
+                        // No repeat-clear anchors until clear COUNTS persist
+                        expect(g.times ?? 1).toBe(1);
+                    }
+                    if (g.kind === 'rank') {
+                        expect(g.tier).toBeGreaterThan(1);
+                        expect(g.tier).toBeLessThanOrEqual(maxTier);
+                    }
+                });
+            }
+        }
+    });
+
+    it('every feature is forgotten on a fresh save', () => {
+        for (const f of TOWN_FEATURES) {
+            expect(isFeatureRemembered(f, snapshot()), f.id).toBe(false);
+        }
+    });
+
+    it('each anchor gate remembers exactly its feature', () => {
+        for (const f of TOWN_FEATURES) {
+            const anchored = satisfying(f.unlock);
+            expect(isFeatureRemembered(f, anchored), f.id).toBe(true);
+        }
+    });
+
+    it('the slow path also remembers (chore-lock rule: never only one road)', () => {
+        for (const f of TOWN_FEATURES) {
+            expect(isFeatureRemembered(f, satisfying(f.slowPath)), f.id).toBe(true);
+        }
+    });
+
+    it('a remembered feature stays remembered when its gate would now fail', () => {
+        for (const f of TOWN_FEATURES) {
+            // Only the grandfather beat — no anchor, no rank, nothing cleared
+            const grandfathered = snapshot({ beats: new Set([f.beat]) });
+            expect(isFeatureRemembered(f, grandfathered), f.id).toBe(true);
+        }
+    });
+});

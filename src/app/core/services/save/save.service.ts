@@ -29,7 +29,6 @@ import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
-const TOWN_RECORDS_ID = 'main';
 
 /**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
@@ -668,6 +667,39 @@ export class SaveService {
         return true;
     }
 
+    // ─── town records (doc 19) ───
+
+    /**
+     * The town-feature doc (tickets, chat prefs, later feature records).
+     * NOT part of the synced save blob yet: PmdSaveBlobSchema strips
+     * unknown keys (doc 21 §3.6), so this survives offline play perfectly
+     * but not a cloud restore — milestone M-A adds it to the contracts
+     * blob and importBlob together.
+     */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(PROFILE_ID).exec();
+        if (existing) return existing.toJSON() as PmdTownRecords;
+        const fresh: PmdTownRecords = { id: PROFILE_ID, updatedAt: new Date().toISOString() };
+        await collections.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    async updateTownRecords(
+        patch: Partial<Omit<PmdTownRecords, 'id'>>,
+    ): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: PROFILE_ID,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.upsert(updated);
+        return updated;
+    }
+
     // ─── missions (doc 05) ───
 
     async getMissions(): Promise<PmdMissionDoc[]> {
@@ -809,44 +841,30 @@ export class SaveService {
     // ─── Trade Post withdrawal (doc 24 §5) ───
 
     /**
-     * Server hand-offs this device has already applied. One doc, one list —
-     * see pmdTownRecordsSchema for why withdrawals need an ack ledger.
+     * Whether this withdrawal ack was already applied here (doc 24 §3.5).
+     * Rides T0's town-records doc rather than a ledger of its own — it is
+     * exactly the `townRecords.collectedIds` doc 19 §8 reserves for it.
      */
-    async getTownRecords(): Promise<PmdTownRecords> {
-        const collections = await this.db.collections();
-        const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
-        if (existing) return existing.toJSON() as PmdTownRecords;
-        const fresh: PmdTownRecords = {
-            id: TOWN_RECORDS_ID,
-            collectedIds: [],
-            updatedAt: new Date().toISOString(),
-        };
-        await collections.pmdTownRecords.insert(fresh);
-        return fresh;
-    }
-
-    /** Whether this server hand-off id was already applied here. */
     async hasCollected(ackId: string): Promise<boolean> {
-        return (await this.getTownRecords()).collectedIds.includes(ackId);
+        return ((await this.getTownRecords()).collectedIds ?? []).includes(ackId);
     }
 
     /**
      * Claim an ack id. Returns false when it was ALREADY claimed — the caller
-     * must then not apply anything. Claiming happens BEFORE the goods land:
-     * the application below is local RxDB writes with no network in the way,
-     * so "claimed but not applied" is a far narrower window than "applied
-     * twice", and duplicating tradeable goods is the one failure the market's
-     * integrity can't absorb.
+     * must then not apply anything.
+     *
+     * Claiming happens BEFORE the goods land. Withdrawal is two-phase (doc 24
+     * §3.5): the server has already moved the goods out of the vault and a
+     * crash before the ack leaves the row re-claimable, so the same payload
+     * legitimately arrives twice. Applying it twice mints goods the ledger
+     * cannot account for; claiming first cannot, because everything after this
+     * point is local RxDB writes with no network in the way.
      */
     private async claimCollected(ackId: string): Promise<boolean> {
-        const collections = await this.db.collections();
         const records = await this.getTownRecords();
-        if (records.collectedIds.includes(ackId)) return false;
-        await collections.pmdTownRecords.upsert({
-            ...records,
-            collectedIds: [...records.collectedIds, ackId],
-            updatedAt: new Date().toISOString(),
-        });
+        const collected = records.collectedIds ?? [];
+        if (collected.includes(ackId)) return false;
+        await this.updateTownRecords({ collectedIds: [...collected, ackId] });
         return true;
     }
 

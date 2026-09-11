@@ -147,39 +147,6 @@ export const pmdRosterSchema = {
     ],
 };
 
-/**
- * Town-side server acknowledgements (doc 19 §4 / doc 24 §5). One doc, one
- * growing id list: every server hand-off the client has already APPLIED —
- * today, Trade Post withdrawal ack ids.
- *
- * Withdrawals are the only way a server good enters the client-authoritative
- * save, so they have to be exactly-once: a retried request, a replayed
- * response, or a second tab racing the same row must not mint the goods
- * twice. Recording the ack id before applying makes the operation idempotent
- * without the server having to remember what this device did.
- */
-export const pmdTownRecordsSchema = {
-    version: 0,
-    primaryKey: 'id',
-    type: 'object',
-    properties: {
-        id: {
-            type: 'string',
-            maxLength: 32,
-        },
-        /** Applied server hand-off ids (withdrawal acks). */
-        collectedIds: {
-            type: 'array',
-            items: {
-                type: 'string',
-            },
-        },
-        updatedAt: {
-            type: 'string',
-        },
-    },
-    required: ['id', 'collectedIds', 'updatedAt'],
-};
 
 /** Bag inventory entries (doc 09 §1). */
 export const pmdBagSchema = {
@@ -379,6 +346,82 @@ export const pmdRunStateSchema = {
         'status',
         'updatedAt',
     ],
+};
+
+/**
+ * Town-feature persistence (doc 19): tickets, chat prefs and the later
+ * feature tickets' opaque records — one doc, id 'main', every field
+ * optional so each sibling ticket lands as an identity migration.
+ *
+ * NOT in the pmd-contracts save blob yet: PmdSaveBlobSchema strips unknown
+ * keys (doc 21 §3.6), so syncing this collection waits on milestone M-A.
+ * Until then town records are local-only — offline-correct (doc 21 §6),
+ * but not carried across a cloud restore.
+ */
+export const pmdTownRecordsSchema = {
+    version: 1,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 32,
+        },
+        /** ticketId → held count (minigame/dojo currencies). */
+        tickets: {
+            type: 'object',
+        },
+        /** ticketId → { day, earned } — per-day earn caps (doc 21 §4). */
+        ticketDay: {
+            type: 'object',
+        },
+        /** Closed-vocabulary chat phrases unlocked (doc 20 §6 moderation rule). */
+        quickChatUnlocked: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        mutedPeers: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        chatOptIn: {
+            type: 'boolean',
+        },
+        /**
+         * v1 (doc 24 §3.5): withdrawal ack ids already applied to this save.
+         *
+         * Withdrawal is two-phase — the server moves goods out of the vault
+         * and the client applies the payload, then acks. A crash between the
+         * two leaves the row re-claimable, so the SAME payload can legitimately
+         * arrive twice; this is the list that makes applying it a second time a
+         * no-op. Without it, "nothing is duplicated or lost" only holds for the
+         * server's half.
+         */
+        collectedIds: {
+            type: 'array',
+            items: {
+                type: 'string',
+            },
+        },
+        /** Opaque records for the sibling feature tickets. */
+        fishing: {
+            type: 'object',
+        },
+        dojo: {
+            type: 'object',
+        },
+        yard: {
+            type: 'object',
+        },
+        updatedAt: {
+            type: 'string',
+        },
+    },
+    required: ['id'],
 };
 
 export const quizAnswerSchema = {

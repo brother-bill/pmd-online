@@ -229,22 +229,119 @@
             }
         },
         "square": {
-            "post": {
-                "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
-                    "2": "Trade Post. I'm Pelipper — postmaster, appraiser, and the reason none of this ends in tears.",
-                    "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
-                    "4": "Anything you buy, anything sent to you — it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+            "log": {
+                "title": "Team Log",
+                "close": "Close",
+                "tab": {
+                    "charter": "Charter",
+                    "town": "Town"
                 },
-                "return": {
+                "state": {
+                    "remembered": "Remembered",
+                    "forgotten": "Forgotten"
+                },
+                "town": {
+                    "placeholder": "The town keeps its opinions to itself. For now."
+                }
+            },
+            "soon": {
+                "ok": "OK",
+                "close": "Close"
+            },
+            "charter": {
+                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
+                "2": "Kangaskhan. The guild's ledger. You have it.",
+                "3": "Mm.",
+                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
+                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
+                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "7": "(The Town Charter has been copied into your Team Log.)",
+                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
+            },
+            "chat": {
+                "name": "Guild Chat",
+                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
+                "open": "The guild relay is back in service — other teams' voices on the evening air.",
+                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+            },
+            "pond": {
+                "name": "The Old Pond",
+                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
+                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
+                "closed": "The reeds have grown over an old jetty. Something tiny and imperious watches you from the spring. Not yet.",
+                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
+                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
+            },
+            "yard": {
+                "name": "The Play Yard",
+                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
+                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
+                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
+                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
+                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
+            },
+            "dojo": {
+                "name": "The Dojo",
+                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
+                "open": "The dojo's lamp is lit again. Slow footwork sounds from inside.",
+                "closed": "A sturdy old hall, boarded shut. A training dummy inside is still standing. It waited.",
+                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
+                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
+            },
+            "plot": {
+                "name": "The Overgrown Plot",
+                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. —Chansey",
+                "open": "The plot is cleared and staked. Chansey has the second page ready, dear.",
+                "closed": "An overgrown plot behind a rope. A weathered sign: registered, awaiting… the rest has faded.",
+                "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
+                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+            },
+            "post": {
+                "name": "The Trade Post",
+                "hint": "Pelipper says the Post is 'between postmasters'. He is the postmaster.",
+                "open": "The Post’s shutters are up. A Pelipper is stamping something, with feeling.",
+                "closed": "A shuttered counter behind a wall of empty pigeonholes. A notice board still lists postage rates from eleven years ago.",
+                "soon": "The Post is open. Letters — the kind with words in them — wait on a later expedition.",
+                "notice": "The Post is open. Regulation 7-C applies. It has always applied. — P.",
+                "scene": {
+                    "1": "The shutters go up from the inside. Behind them, a Pelipper is holding a very large binder and looking at a table leg.",
+                    "2": "Someone has been using the regulations to prop up a table.",
+                    "3": "…Eleven years of postal code. Under a TABLE LEG. I'm going to read one out. You'll want to hear it.",
+                    "4": "Regulation seven-C. \"The Post handles only such goods as the Post itself has registered. No article shall enter the Post from a carrier's own pack.\"",
+                    "5": "Which means: what's in your bag stays in your bag. I can't take it, you can't post it, nobody can invent it. That's not caution. That's the whole trick.",
+                    "6": "Anything you buy here, anything sent to you — it lands in your vault, under my roof, and you take it out when you want it. It never goes back in.",
+                    "7": "…You're wondering why I kept it shut.",
+                    "8": "A letter I could not deliver is worse than a letter I never received. I have one. I have had it for some time.",
+                    "9": "(Pelipper files a page from the Post ledger into your Team Log, squares it, and squares it again.)"
+                },
+                "standing": {
                     "1": "Back again? Vault's where you left it. Seven-C still applies."
                 },
-                "board-notice": "NOTICE: The Trade Post is open. Registered goods only — Pelipper will not take anything out of your pack. (Postal regulation 7-C.)",
                 "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
                 "kecleon": {
-                    "1": "The Kecleon brothers run the Import stall in the corner — the green one prices everything, and the purple one disagrees with him.",
-                    "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
+                    "1": "\"Eighty. Someone *listed* Orans at sixty. Sixty! That isn't a *price*, that's an *opinion*.\" — the green Kecleon, at the Import stall.",
+                    "2": "\"Berry populism, now with a ledger,\" says the purple Kecleon, to nobody."
+                },
+                "error": {
+                    "listing-gone": "That listing is gone. Someone was quicker, or it expired. Subsection nine.",
+                    "own-listing": "You cannot buy your own goods. I would notice.",
+                    "insufficient-wallet": "Your vault wallet will not cover that. I do not extend credit.",
+                    "not-in-vault": "That is not in your vault. I only handle what I am holding.",
+                    "cap-reached": "You have reached the limit for today. Tomorrow is a different day, postally.",
+                    "price-out-of-bounds": "That price is outside the permitted band. Regulation, not opinion.",
+                    "not-eligible": "The Post does not handle that article. Seven-C, second paragraph.",
+                    "stall-full": "Your stall is full. Take something down before you put something up.",
+                    "frozen": "Your trading privileges are suspended. You may still browse and withdraw.",
+                    "offline": "The courier is not answering. Nothing was posted.",
+                    "bad-cursor": "That page has moved on. Start again from the front of the ledger.",
+                    "idempotency-mismatch": "That receipt does not match the request. I am not stamping it twice.",
+                    "idempotency-required": "No receipt number, no transaction. That is the whole point of them.",
+                    "market-paused": "The Post is closed for inspection. Everything is where you left it.",
+                    "parcel-gone": "That parcel has already been settled or withdrawn.",
+                    "out-of-stock": "The stall has sold out of that today. Kecleon is not sorry.",
+                    "vault-full": "Your vault is full. Withdraw something — I do not throw things away.",
+                    "withdrawal-gone": "That withdrawal has already been collected.",
+                    "rate-limited": "You are posting faster than I can stamp. Slow down."
                 }
             }
         },

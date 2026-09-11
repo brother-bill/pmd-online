@@ -16,6 +16,7 @@ import {
     getStoryQuest,
     storyQuestToMission,
 } from '../../../config/story-quests';
+import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -61,17 +62,19 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             <!-- Fixed-height panel: switching tabs must not resize the frame -->
             <div class="tab-panel">
             @if (tab() === 'daily') {
-            <!-- Trade Post opening notice (doc 24 §5): the town learns about
-                 the counter from the board, and regulation 7-C is stated where
-                 everyone reads it. -->
-            <div class="post-notice" role="note">
-                <span class="pin" aria-hidden="true">📮</span>
-                <span class="note-body">{{ postNotice }}</span>
-            </div>
             @if (wrongnessNote(); as note) {
             <div class="wrongness-note" role="note">
                 <span class="pin" aria-hidden="true">📌</span>
                 <span class="note-body">{{ note }}</span>
+            </div>
+            }
+            <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
+                 never an acceptable mission — town-feature announcements
+                 ride here (board-notices.ts). -->
+            @for (note of boardNotices(); track note.id) {
+            <div class="wrongness-note" role="note">
+                <span class="pin" aria-hidden="true">📌</span>
+                <span class="note-body">{{ note.text }}</span>
             </div>
             }
             <ul class="missions">
@@ -272,20 +275,6 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 overflow-y: auto;
             }
 
-            /* Trade Post notice: a pinned card, same paper family as the
-               wrongness note but cooler — it is ordinary town business. */
-            .post-notice {
-                display: flex;
-                gap: 8px;
-                align-items: flex-start;
-                background: rgba(255, 255, 255, 0.1);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px;
-                padding: 6px 8px;
-                margin-bottom: 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.45;
-            }
 
             /* A1-8 wrongness posting: a pinned paper note, visibly NOT a
                mission row (no accept button, warmer paper tone) */
@@ -424,16 +413,50 @@ export class BulletinBoardDialogComponent {
     /** A1-8 wrongness posting text (null = no note this open). */
     protected readonly wrongnessNote = signal<string | null>(null);
 
-    /** Standing Trade Post notice (doc 24 §5) — keyed, unlike the legacy rows. */
-    protected readonly postNotice = String(
-        this.trans.instant('story.square.post.board-notice'),
-    );
+    /** Generic board notices this visit (board-notices.ts), resolved. */
+    protected readonly boardNotices = signal<{ id: string; text: string }[]>([]);
 
     constructor() {
         void this.refresh();
         void this.loadRescues();
         void this.initWrongness();
+        void this.initNotices();
         void this.db.listRunStates().then(states => this.runStates.set(states));
+    }
+
+    /**
+     * Generic notices (doc 13 §7's notice kind as data): filtered against
+     * beats / rank / seen-flags; a `once` notice records its display the
+     * same way the wrongness posting does — shown means seen.
+     */
+    private async initNotices(): Promise<void> {
+        const profile = await this.save.getProfile();
+        const stripSpine = (key: string) =>
+            key.startsWith('spine.') ? key.slice('spine.'.length) : key;
+        const beats = new Set(
+            Object.entries(profile.story?.beats ?? {})
+                .filter(([, done]) => done === true)
+                .map(([key]) => stripSpine(key)),
+        );
+        const seen = new Set(
+            Object.keys(profile.storyFlags)
+                .filter(f => profile.storyFlags[f] === true && f.startsWith('board-notice-'))
+                .map(f => f.slice('board-notice-'.length)),
+        );
+        const active = availableNotices({
+            beats,
+            rankTier: rankForRp(profile.rankPoints).tier,
+            seen,
+        });
+        this.boardNotices.set(
+            active.map(n => ({
+                id: n.id,
+                text: this.trans.instant(`${n.keyBase}.notice`),
+            })),
+        );
+        for (const notice of active.filter(n => n.once)) {
+            await this.save.setStoryFlag(noticeSeenFlag(notice.id));
+        }
     }
 
     protected expeditionName(state: PmdRunState): string {

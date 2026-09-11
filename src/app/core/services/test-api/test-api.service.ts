@@ -23,12 +23,22 @@ import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'post',
+    | 'shop'
+    | 'tmshop'
+    | 'megashop'
+    | 'storage'
+    | 'team'
+    | 'board'
+    | 'bank'
+    | 'party'
+    | 'post'
+    | 'log',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -39,7 +49,10 @@ const HUB_STATION_DIALOGS: Record<
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
     party: { component: PartyDialogComponent },
+    /** Pelipper's Trade Post (doc 24): market/vault/parcel e2e, DOM-only. */
     post: { component: TradePostDialogComponent },
+    /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
+    log: { component: TeamLogDialogComponent },
 };
 
 /**

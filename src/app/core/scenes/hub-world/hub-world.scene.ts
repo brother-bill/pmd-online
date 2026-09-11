@@ -21,6 +21,9 @@ import { LuminousSpringDialogComponent } from '../../../shared/components/dialog
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -57,7 +60,11 @@ import {
 import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import { playCharterScene, CHARTER_DEX_NOS } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { FeatureGateService } from '../../services/town/feature-gate.service';
+import { getTownFeature } from '../../../shared/config/town-features';
+import type { TownFeatureId } from '../../../shared/config/town-features';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -88,6 +95,10 @@ type StationKey =
     | 'spring'
     | 'bank'
     | 'guild'
+    | 'pond'
+    | 'plot'
+    | 'yard'
+    | 'dojo'
     | 'post';
 
 interface HubStation {
@@ -102,6 +113,11 @@ interface HubStation {
     npcVariant?: string;
     /** Extra label lift so side-by-side stations (the Kecleon brothers) stack instead of overlap. */
     labelOffsetY?: number;
+    /**
+     * Town feature owning this station (doc 19): forgotten features render
+     * as a gray prop and play their keeper's closed line on walk-up.
+     */
+    feature?: TownFeatureId;
 }
 
 /** Walk-up interaction radius in pixels. */
@@ -125,6 +141,7 @@ export class HubWorldScene extends BaseScene {
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly featureGates = inject(FeatureGateService);
     private readonly trans = inject(TranslationService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
@@ -144,13 +161,24 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
-        // Trade Post (doc 24 §5) — Pelipper, postmaster. Coords are a first
-        // pass beside the board; move via the Tiled "Stations" object layer
-        // (point named 'post') when the map gets one.
-        { key: 'post', label: 'Trade Post', x: 543, y: 400, npcId: '0279', npcName: 'Pelipper' },
+        // Forgotten places (doc 19): sign props until each feature's ticket
+        // lands. PLACEHOLDER coords along the west/south edges (dev click
+        // logger first pass) — a Tiled "Stations" point per key overrides.
+        // Labels are re-resolved from each feature's `.name` i18n key at
+        // create time; the literals here are only the pre-create fallback.
+        { key: 'pond', label: 'The Old Pond', x: 74, y: 470, feature: 'pond' },
+        { key: 'plot', label: 'The Overgrown Plot', x: 170, y: 520, feature: 'plot' },
+        { key: 'yard', label: 'The Play Yard', x: 300, y: 545, feature: 'yard' },
+        { key: 'dojo', label: 'The Dojo', x: 545, y: 545, feature: 'dojo' },
+        { key: 'post', label: 'The Trade Post', x: 795, y: 520, feature: 'post' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
+    /** Static station NPC sprites by key — cutscenes hide one while a staged twin walks. */
+    private readonly stationNpcSprites = new Map<
+        string,
+        { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite }
+    >();
     private dialogBusy = false;
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
@@ -208,6 +236,10 @@ export class HubWorldScene extends BaseScene {
 
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
+
+        // Forgotten-place prop (doc 19): the same object-sprite family the
+        // dungeon loads (Stairs_Down.None, Trap_*.None)
+        this.load.image('Sign.None', this.assetService.getAssetUrl('objects/Sign.None.png'));
     }
 
     override onInit() {}
@@ -432,6 +464,13 @@ export class HubWorldScene extends BaseScene {
         return station ? { x: station.x, y: station.y } : null;
     }
 
+    /** Hide/show a station's static NPC while a staged twin acts for it. */
+    private setStationNpcVisible(key: string, visible: boolean): void {
+        const sprites = this.stationNpcSprites.get(key);
+        sprites?.sprite.setVisible(visible);
+        sprites?.shadow.setVisible(visible);
+    }
+
     /**
      * One story key to prose for cast-less hub messages ({{param}} syntax,
      * doc 14 §3). A missing key renders AS the key, same as StoryScript.t —
@@ -572,6 +611,36 @@ export class HubWorldScene extends BaseScene {
                 const tone = picks?.[BELL_CHOICE_ID];
                 if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
                 await this.storyState.markBeat('act1.vignette-bell');
+                return;
+            }
+
+            // square.charter (doc 19): once the team is inducted, Ampharos
+            // finally asks Kangaskhan for the founding ledger. No cast
+            // lines, so the leader stand-in covers partner-less saves.
+            const charterScript = castScript ?? (await this.buildLeaderStandInScript());
+            if (
+                charterScript &&
+                (await this.storyState.hasBeat('act1.guild-induction')) &&
+                !(await this.storyState.hasBeat('square.charter'))
+            ) {
+                const script = charterScript;
+                await this.runStoryScene(script, CHARTER_DEX_NOS, () =>
+                    playCharterScene({
+                        stage: this.sceneStage!,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: s => this.storyState.speciesName(s),
+                        say: lines => this.sayStory(lines),
+                        npcAt: key => this.stationNpcAt(key),
+                        setStationNpcVisible: (key, visible) =>
+                            this.setStationNpcVisible(key, visible),
+                        playSfx: key => void this.battleSfx.play(key),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                );
+                await this.storyState.markBeat('square.charter');
+                // The recovered charter opens the Team Log, once, right here
+                this.openSimpleDialog(TeamLogDialogComponent);
                 return;
             }
         } catch (error) {
@@ -1210,15 +1279,43 @@ export class HubWorldScene extends BaseScene {
         }).setScale(scale);
     }
 
+    /** Muted label tint for forgotten places (the gray of doc 19's fiction). */
+    private static readonly FORGOTTEN_LABEL_COLOR = '#8892a8';
+
     private async createStations(): Promise<void> {
+        // Town-feature states, evaluated once per hub entry (doc 19). A
+        // feature remembered mid-visit re-renders on the next entry.
+        const remembered = await this.featureGates.refresh();
+
         for (const station of this.stations) {
+            const forgotten = station.feature !== undefined && !remembered[station.feature];
+            // Feature stations take their display name from the feature's
+            // i18n subtree; the hardcoded label is only the fallback.
+            const labelText = station.feature
+                ? this.storyText(`${getTownFeature(station.feature).keyBase}.name`)
+                : station.label;
             const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
-            const label = this.addHubText(station.x, labelY, station.label, 12, {
-                color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
+            const label = this.addHubText(station.x, labelY, labelText, 12, {
+                color:
+                    station.key === 'gate'
+                        ? '#ffd54f'
+                        : forgotten
+                          ? HubWorldScene.FORGOTTEN_LABEL_COLOR
+                          : '#ffffff',
             })
                 .setOrigin(0.5, 1)
                 .setDepth(50);
             this.keepLabelOnMap(label);
+
+            // Forgotten-place prop (doc 19): a sign, grayed out — the label
+            // text plus the prop carry the state, never colour alone (the
+            // walk-up line says it in words too).
+            if (station.feature) {
+                this.add
+                    .image(station.x, station.y, 'Sign.None')
+                    .setAlpha(forgotten ? 0.55 : 1)
+                    .setDepth(30);
+            }
 
             if (station.key === 'gate') {
                 // Make the adventure entry point unmissable (doc 08 §1)
@@ -1250,6 +1347,7 @@ export class HubWorldScene extends BaseScene {
                         driver.ensureAnimations();
                         driver.setIdle('down');
                         sprites.sprite.setDepth(40);
+                        this.stationNpcSprites.set(station.key, sprites);
                         if (station.npcVariant) await manager.switchVariant('0000');
                     }
                 } catch {
@@ -1349,10 +1447,41 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'pond':
+            case 'plot':
+            case 'yard':
+            case 'dojo':
             case 'post':
-                await this.openTradePost();
+                await this.openTownStation(key);
                 return;
         }
+    }
+
+    /**
+     * A town-feature station (doc 19): forgotten places answer in the
+     * keeper's voice and stay shut; remembered ones open a keyed
+     * "coming soon" placeholder — the sibling feature tickets swap in the
+     * real dialog here and change nothing else.
+     */
+    private async openTownStation(id: TownFeatureId): Promise<void> {
+        const def = getTownFeature(id);
+        if (!(await this.featureGates.isRemembered(id))) {
+            await this.sayStory([this.storyText(`${def.keyBase}.closed`)]);
+            return;
+        }
+        // T6b: the Post is the first feature to swap its placeholder for the
+        // real counter, at exactly the seam this method was built around.
+        if (id === 'post') {
+            await this.openTradePost();
+            return;
+        }
+        const data: ConfirmData = {
+            title: this.storyText(`${def.keyBase}.name`),
+            body: this.storyText(`${def.keyBase}.soon`),
+            confirmLabel: this.storyText('story.square.soon.ok'),
+            cancelLabel: this.storyText('story.square.soon.close'),
+        };
+        this.openSimpleDialog(ConfirmDialogComponent, data);
     }
 
     /**
@@ -1401,11 +1530,19 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
-     * Pelipper's Trade Post (doc 24 §5). The first visit reads postal
-     * regulation 7-C — the in-world statement of the whole design: the Post
-     * only ever handles goods it registered itself, so nothing can be
-     * conjured out of a player's pack. After that the counter opens straight
-     * away with a standing line.
+     * Pelipper's Trade Post (doc 24 §7). The reopening plays once: Pelipper
+     * finds the regulations binder propping up a table, reads regulation 7-C
+     * aloud, and admits why he kept the Post shut. After that he has a
+     * standing line and the counter opens straight away.
+     *
+     * Gated on its own beat, not on `square.post` — FeatureGateService marks
+     * that one the moment the place is REMEMBERED, which happens before the
+     * player has walked up to it.
+     *
+     * The scene lives under `.scene.*` rather than doc 24 §7's `.open.1-9`:
+     * T0's feature registry already renders `${keyBase}.open` as a one-line
+     * blurb (and its validator requires it as a string), and a JSON key
+     * cannot be both a string and a subtree.
      */
     private async openTradePost(): Promise<void> {
         const pelipper = {
@@ -1419,17 +1556,21 @@ export class HubWorldScene extends BaseScene {
         });
         this.dialogBusy = true;
         try {
-            if (await this.storyState.hasBeat('square.post-intro')) {
-                await this.sayStory([say('story.square.post.return.1')]);
+            if (await this.storyState.hasBeat('square.post-open')) {
+                await this.sayStory([say('story.square.post.standing.1')]);
             } else {
                 await this.sayStory([
-                    this.storyText('story.square.post.intro.1'),
-                    say('story.square.post.intro.2'),
-                    say('story.square.post.intro.3'),
-                    say('story.square.post.intro.4'),
-                    say('story.square.post.intro.5'),
+                    this.storyText('story.square.post.scene.1'),
+                    say('story.square.post.scene.2'),
+                    say('story.square.post.scene.3'),
+                    say('story.square.post.scene.4'),
+                    say('story.square.post.scene.5'),
+                    say('story.square.post.scene.6'),
+                    say('story.square.post.scene.7'),
+                    say('story.square.post.scene.8'),
+                    say('story.square.post.scene.9'),
                 ]);
-                await this.storyState.markBeat('square.post-intro');
+                await this.storyState.markBeat('square.post-open');
             }
         } finally {
             this.dialogBusy = false;
@@ -1647,6 +1788,7 @@ export class HubWorldScene extends BaseScene {
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;
         this.hubMenu.onUseMove = undefined;
+        this.stationNpcSprites.clear();
         this.destroyHubGhosts();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
