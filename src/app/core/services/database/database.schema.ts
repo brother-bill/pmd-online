@@ -53,7 +53,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -119,6 +119,28 @@ export const pmdRosterSchema = {
             },
         },
         recruitedAt: {
+            type: 'string',
+        },
+        /**
+         * Guild Register seal (doc 28, v6): true once the server minted a row
+         * for this Pokémon. Absent/false = unregistered — playable in every
+         * solo mode, but it cannot enter a battle against another player.
+         * When the mint lands the entry's `id` is REWRITTEN to the server
+         * uuid, so this flag and the id always travel together.
+         */
+        registered: {
+            type: 'boolean',
+        },
+        /** ISO stamp the register sealed it (absent while unregistered). */
+        registeredAt: {
+            type: 'string',
+        },
+        /**
+         * How this Pokémon joined (doc 28 §3): 'quiz' | 'partner' | 'wild' |
+         * 'boss' | 'raid'. Absent reads as 'unfiled' — the honest answer for
+         * pre-v6 saves and for recruits the server never registered.
+         */
+        origin: {
             type: 'string',
         },
     },
@@ -387,6 +409,34 @@ export const pmdTownRecordsSchema = {
         },
         yard: {
             type: 'object',
+        },
+        /** Mints that have not reached the server yet. */
+        pendingRegistrations: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /** Releases (Set free) of already-registered Pokémon. */
+        pendingReleases: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /** Field reports (doc 28 §3.1) — run starts and ends. */
+        pendingRunReports: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /**
+         * Won-but-unclaimed raid legendaries. A prize is never lost to a full
+         * roster: it waits here and the Register page claims it once there is
+         * space (doc 28 §4 "the raid prize stays claimable on the register").
+         */
+        pendingPrizes: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /** Cached signed guild attestation, valid until its expiresAt. */
+        attestation: {
+            type: ['object', 'null'],
         },
         updatedAt: {
             type: 'string',

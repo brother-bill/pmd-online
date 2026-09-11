@@ -276,7 +276,14 @@ describe('a dojo bout is its own run mode', () => {
 describe('a dojo bout persists only its own records', () => {
     /** Records every collection touched, so a stray write is visible. */
     function makeDb() {
-        let stored: PmdTownRecords = { id: 'main', updatedAt: '2026-09-09T00:00:00.000Z' };
+        let stored: PmdTownRecords = {
+            id: 'main',
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
+            updatedAt: '2026-09-09T00:00:00.000Z',
+        };
         const touched: string[] = [];
         const db = {
             async getTownRecords() {

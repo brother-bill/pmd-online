@@ -113,6 +113,26 @@ for (const base of personaBases) referenced.delete(base);
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Guild Register (doc 28): tab/filter/sort/origin labels are built from
+    // the enum member, so the scanner can't see them.
+    ...['team', 'register'].flatMap(tab => [
+        `story.register.tab.${tab}`,
+        `story.register.hint.${tab}`,
+    ]),
+    ...['any', 'registered', 'unregistered'].map(o => `story.register.filter.seal_${o}`),
+    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'].map(
+        o => `story.register.origin.${o}`,
+    ),
+    ...[
+        'registered-first',
+        'recruited-desc',
+        'recruited-asc',
+        'level-desc',
+        'level-asc',
+        'species-asc',
+        'dex-asc',
+    ].map(s => `story.register.sort.${s}`),
+    ...['hero', 'partner'].map(r => `story.register.free.refused_${r}`),
     // Marowak Dojo (dojo-config): belts, rulesets, tabs and bout names are
     // all built from ids, so the scanner can't see any of them.
     ...['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'].map(
