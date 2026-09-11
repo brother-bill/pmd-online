@@ -21,6 +21,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 - `combat-replay.golden.spec.ts` is the multiplayer-determinism guard: any
   combat/RNG refactor must keep it green with identical outputs.
+- No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
+  (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
+  it now asserts the engine's own stall tally (`awaitAnimation` counts the
+  awaits its 2s bound cut short → `__pmdTestApi.turnPacing()`), and bounds
+  its walk by turns taken rather than presses or seconds. Timings there are
+  printed as diagnostics — if you are tempted to assert on one, read that
+  spec's header first.
 - Deeper visual/behavioral verification: Playwright probe scripts against
   `ng serve --port 4201` using the `window.__pmdTestApi` hooks
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
