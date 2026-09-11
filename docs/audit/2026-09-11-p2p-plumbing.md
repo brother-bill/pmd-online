@@ -5,6 +5,14 @@
 **Dimension:** multiplayer channels — party session, floor sync, tables, dojo, chat, home visiting
 **Status:** audit only. No source, test, config or i18n file was changed. This document is the whole diff.
 
+> **Follow-up, 2026-09-11:** F1, F2 and F3 have since been fixed together (one
+> ticket, because they share four files) — see `shared/lib/multiplayer/parse.ts`,
+> `shared/lib/missions/run-missions.ts`, `FloorSyncService.isHostSender`, and the
+> `dropItem` block in `floor-host.ts`. Each has a spec that feeds a forged
+> payload: `parse.spec.ts`, `run-missions.spec.ts`, `floor-drop-sweep.spec.ts`,
+> `floor-sync.service.spec.ts`, `table-session.service.spec.ts`. F4–F10 are
+> untouched and the worklist below still stands for them.
+
 ---
 
 ## 0. Scope and method

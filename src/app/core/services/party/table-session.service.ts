@@ -278,9 +278,13 @@ export class TableSessionService {
             this.session.sendTableSnapshot({ tableId, state }, from);
         };
 
-        this.session.onTableSnapshot = (snapshot: TableSnapshot) => {
+        this.session.onTableSnapshot = (snapshot: TableSnapshot, from: string) => {
             const state = this._state();
             if (!state || snapshot.tableId !== state.tableId) return;
+            // The host's word — so only from the host. Same rule as tblEvent
+            // above, and it matters more here: a snapshot is adopted WHOLESALE,
+            // so without this any peer could hand us a finished game.
+            if (from !== state.hostId) return;
             // A snapshot is the host's word on everything; adopt it wholesale
             // rather than trying to reconcile a log we know has a hole in it.
             this._state.set(snapshot.state);
