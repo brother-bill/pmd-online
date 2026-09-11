@@ -386,7 +386,7 @@ interface PokemonDisplay {
                 color: #b8b0c8;
             }
 
-            /* Screen-space dialog (scaled:false — no --ui-dialog-zoom, so no
+            /* Screen-space dialog (scaled:false — no --ui-magnification, so no
                zoom-inv compensation). Defaults to the FULL viewport for
                maximum working space; the resize grip + header drag make it a
                window, and the applied size persists (see ngAfterViewInit).

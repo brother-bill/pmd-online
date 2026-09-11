@@ -27,9 +27,18 @@
     height: var(--ui-box-h, 1080px);
     transform-origin: top left;
     transform: scale(var(--ui-scale, 1));
-    /* Design-space font multiplier: children author px values as if on a
-       1920x1080 canvas and multiply them by this constant. Screen-space UI
-       (CDK dialog panes) gets the equivalent magnification via
-       --ui-dialog-zoom (= 3 * --ui-scale) instead — see styles.scss. */
-    --ui-font-scale: 3;
+    /* Design space's half of the ONE magnification model — the definition
+       site is shared/config/ui-scale.config.ts, read it before changing
+       anything here. Geometry is magnified by the transform above, so text
+       (authored as if on the 1920x1080 canvas) multiplies by the design font
+       scale to reach the same effective magnification a CDK pane gets from
+       `zoom: var(--ui-magnification)` alone:
+
+           --ui-font-scale x the context's geometric scale == --ui-magnification
+
+       This is a `var()`, not a literal 3, so the number lives in one place;
+       the fallback is only for the frames before the first ResizeObserver
+       measurement, and ui-scale.config.spec.ts pins it to
+       UI_DESIGN_FONT_SCALE. */
+    --ui-font-scale: var(--ui-design-font-scale, 3);
 }

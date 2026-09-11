@@ -10,7 +10,7 @@ import {
 /**
  * Proportional-rendering probe (epic: "the game renders equivalently at any
  * resolution"). Loads the game at 720p/1080p/1440p/4K and asserts that the
- * canvas box, the HUD design box, --ui-scale, --ui-dialog-zoom, and two
+ * canvas box, the HUD design box, --ui-scale, --ui-magnification, and two
  * representative rendered labels all scale linearly with viewport width —
  * and that the canvas and HUD design boxes agree with each other at every
  * size.
@@ -60,9 +60,10 @@ const VIEWPORTS = [
 const RATIO_TOLERANCE = 0.02;
 
 /**
- * --ui-scale and --ui-dialog-zoom are plain JS division
- * (ResizeObserver contentRect.width / 1920 — see base-ui-overlay.component.ts),
- * not CSS layout, so they should be exact to float precision. Tighter than
+ * --ui-scale and --ui-magnification are plain JS division
+ * (ResizeObserver contentRect.width / 1920 — see computeUiScaleVars in
+ * src/app/shared/config/ui-scale.config.ts, which also unit-tests their
+ * parity), not CSS layout, so they should be exact to float precision. Tighter than
  * RATIO_TOLERANCE on purpose: a real proportionality break here would be a
  * logic bug, not sub-pixel noise, and this tolerance should not hide one.
  */
@@ -85,7 +86,7 @@ interface Sample {
     canvas: Box;
     hudDesignBox: Box;
     uiScale: number;
-    uiDialogZoom: number;
+    uiMagnification: number;
     hudLabelHeight: number;
     dialogLabelHeight: number;
 }
@@ -146,7 +147,7 @@ async function measureAtSize(
                 canvas: { width: canvasRect.width, height: canvasRect.height },
                 hudDesignBox: { width: overlayRect.width, height: overlayRect.height },
                 uiScale: root.getPropertyValue('--ui-scale'),
-                uiDialogZoom: root.getPropertyValue('--ui-dialog-zoom'),
+                uiMagnification: root.getPropertyValue('--ui-magnification'),
             };
         });
         if (!boxes) throw new Error(`${label}: #game-container canvas or .overlay-wrapper missing`);
@@ -168,7 +169,7 @@ async function measureAtSize(
             canvas: boxes.canvas,
             hudDesignBox: boxes.hudDesignBox,
             uiScale: parseCssPixels(boxes.uiScale),
-            uiDialogZoom: parseCssPixels(boxes.uiDialogZoom),
+            uiMagnification: parseCssPixels(boxes.uiMagnification),
             hudLabelHeight,
             dialogLabelHeight,
         };
@@ -220,16 +221,16 @@ test.describe('proportional rendering across resolutions', () => {
             describe('HUD design box height', hudHeights),
         ).toBe(true);
 
-        // --ui-scale / --ui-dialog-zoom: see SCALE_TOLERANCE for why this is
+        // --ui-scale / --ui-magnification: see SCALE_TOLERANCE for why this is
         // tighter than the CSS-layout-derived checks above.
         const scales = samples.map(s => s.uiScale);
-        const zooms = samples.map(s => s.uiDialogZoom);
+        const zooms = samples.map(s => s.uiMagnification);
         expect(isProportional(scales, widths, SCALE_TOLERANCE), describe('--ui-scale', scales)).toBe(true);
-        expect(isProportional(zooms, widths, SCALE_TOLERANCE), describe('--ui-dialog-zoom', zooms)).toBe(true);
+        expect(isProportional(zooms, widths, SCALE_TOLERANCE), describe('--ui-magnification', zooms)).toBe(true);
 
         // Representative labels: one HUD (main menu "Play" option, inside
         // .overlay-wrapper), one dialog (Kecleon Shop's title, inside a CDK
-        // pane scaled by --ui-dialog-zoom).
+        // pane scaled by --ui-magnification).
         const hudLabelHeights = samples.map(s => s.hudLabelHeight);
         const dialogLabelHeights = samples.map(s => s.dialogLabelHeight);
         expect(
