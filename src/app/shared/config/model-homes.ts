@@ -1,0 +1,171 @@
+import { EXTERIOR_ID } from '../lib/home/placement';
+import type { HomeSnapshot } from '../lib/home/home-snapshot';
+import type { PlacedItem, RoomLayout } from '../lib/home/placement';
+import { getFurnitureDef } from './furniture-registry';
+
+/**
+ * The three model homes (design doc 22 §3.1, §6.3) — the neighbours on the
+ * west road, authored into the map and into this file.
+ *
+ * They are the **offline face of the directory** (doc 19 §7): with the API
+ * down, the Visit dialog is not an error and not a spinner — it is three
+ * houses you can actually walk through, plus a line about a quiet road. They
+ * are also the tutorial: a player who has never decorated anything can see
+ * what a decorated house looks like before spending a single Poké.
+ *
+ * Because they are authored, they never fail, never load and never need a
+ * network. `MODEL_HOMES` is a plain constant; the visit path treats a model
+ * home exactly as it treats a peer's snapshot, which is what keeps visiting
+ * one code path instead of two.
+ *
+ * The cast is doc 20's (doc 22 §3.1): the Bidoof gang's "investment
+ * property", Chansey's filed-and-labelled house, and one that is boarded up
+ * and gray, for later.
+ */
+
+/** A model home, plus who it belongs to. */
+export interface ModelHome {
+    /** Stable id — the visit target key is `model:<id>`. */
+    id: string;
+    /** Flavour line shown on the directory card (`story.home.visit.model.*`). */
+    blurbKey: string;
+    snapshot: HomeSnapshot;
+}
+
+/** Terse row builder — the layouts below are data, and should read as data. */
+function at(furnitureId: string, x: number, y: number, rot: 0 | 1 | 2 | 3 = 0): PlacedItem {
+    const def = getFurnitureDef(furnitureId);
+    return {
+        instanceId: `${furnitureId}-model-${x}-${y}`,
+        furnitureId,
+        x,
+        y,
+        rot,
+        // The registry owns the layer everywhere else (home-snapshot.ts), so
+        // it owns it here too — a model home must not be the one place a
+        // layer can drift from its piece.
+        layer: def?.layer ?? 'object',
+    };
+}
+
+function room(id: string, w: number, h: number, placed: PlacedItem[], skin?: {
+    wallpaper?: { tileset: string; variant: string };
+    floor?: { tileset: string; variant: string };
+}): RoomLayout {
+    return { id, w, h, placed, ...skin };
+}
+
+/**
+ * The Bidoof gang's plot. They bought it as an *investment*. There is a
+ * tent in the yard, a sign with their name on it, and inside: crates.
+ */
+const BIDOOF: ModelHome = {
+    id: 'bidoof',
+    blurbKey: 'story.home.visit.model.bidoof',
+    snapshot: {
+        tier: 1,
+        rooms: [
+            room('main', 8, 6, [
+                at('bidoof_plaque', 3, 0),
+                at('crate', 1, 1),
+                at('crate', 2, 1),
+                at('barrel', 6, 1),
+                at('lantern_paper', 6, 4),
+            ]),
+            room(EXTERIOR_ID, 8, 4, [
+                at('tent', 0, 1),
+                at('sign', 4, 0),
+                at('campfire', 5, 2),
+                at('crate', 7, 3),
+            ]),
+        ],
+        residents: [{ species: 'Bidoof', shiny: false }],
+        teamName: 'Team Bidoof',
+        leaderSpecies: 'Bidoof',
+        badge: '🥉',
+        visibility: 'public',
+        updatedAt: '',
+    },
+};
+
+/**
+ * Chansey's house: everything filed, everything labelled, a tea set laid out
+ * for a visitor who has not arrived yet. Form 9-C is in the bookshelf.
+ */
+const CHANSEY: ModelHome = {
+    id: 'chansey',
+    blurbKey: 'story.home.visit.model.chansey',
+    snapshot: {
+        tier: 2,
+        rooms: [
+            room('main', 12, 8, [
+                at('painting_small', 2, 0),
+                at('window', 7, 0),
+                at('clock', 10, 0),
+                at('bookshelf', 1, 1),
+                at('bookshelf', 2, 1),
+                at('bookshelf', 3, 1),
+                at('bookshelf', 4, 1),
+                at('table', 5, 3),
+                at('teaset', 5, 3),
+                at('vase', 6, 3),
+                at('chair_wood', 4, 3),
+                at('chair_wood', 7, 3),
+                at('rug_long', 4, 6),
+                at('bed', 9, 4),
+                at('lamp', 8, 1),
+                at('plant_leafy', 11, 6),
+            ]),
+            room(EXTERIOR_ID, 8, 4, [
+                at('flowerbed', 0, 0),
+                at('flowerbed', 2, 0),
+                at('mailbox', 5, 0),
+                at('bench', 5, 2),
+                at('lantern_stone', 7, 3),
+            ]),
+        ],
+        residents: [
+            { species: 'Chansey', shiny: false },
+            { species: 'Marill', shiny: false },
+        ],
+        teamName: 'Guild Records',
+        leaderSpecies: 'Chansey',
+        badge: '🥇',
+        visibility: 'public',
+        updatedAt: '',
+    },
+};
+
+/**
+ * The boarded house. Somebody lived here. The directory lists it because the
+ * road does, and walking in is the point: doc 22's west road "went gray with
+ * everything else nobody was keeping lit". Nobody lives here yet.
+ */
+const BOARDED: ModelHome = {
+    id: 'boarded',
+    blurbKey: 'story.home.visit.model.boarded',
+    snapshot: {
+        tier: 1,
+        rooms: [
+            room('main', 8, 6, [
+                at('painting_small', 5, 0),
+                at('crate', 1, 4),
+                at('barrel', 6, 2),
+                at('candle', 1, 4),
+            ]),
+            room(EXTERIOR_ID, 8, 4, [at('fence', 0, 0), at('fence', 1, 0), at('pot', 6, 3)]),
+        ],
+        residents: [],
+        teamName: 'Nobody',
+        leaderSpecies: 'Unknown',
+        badge: '⚪',
+        visibility: 'public',
+        updatedAt: '',
+    },
+};
+
+export const MODEL_HOMES: readonly ModelHome[] = [BIDOOF, CHANSEY, BOARDED] as const;
+
+export function getModelHome(id: string): ModelHome | undefined {
+    return MODEL_HOMES.find(home => home.id === id);
+}

@@ -27,6 +27,8 @@ const RESIDENT_REFUSALS = [
 const DEED_REFUSALS = ['no-next-tier', 'gate-locked', 'not-enough-banked'];
 const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
 const RESIDENT_LINE_COUNT = 2;
+/** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
+const HOME_VISIBILITIES = ['private', 'friends', 'public'];
 
 /**
  * Furniture ids, read out of the registry's own rows.
@@ -105,6 +107,10 @@ const VARIANTS = [
     ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
     ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),
     ...[1, 2, 3, 4].map(t => `story.home.persian.tier${t}.buy`),
+    // Visiting (doc 22 §6): the visibility chips and their announcements are
+    // built from the union, so both families are enumerated here.
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.${v}`),
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.set.${v}`),
     ...RESIDENT_MOODS.flatMap(mood =>
         Array.from({ length: RESIDENT_LINE_COUNT }, (_, i) => `story.home.resident.${mood}.${i + 1}`),
     ),

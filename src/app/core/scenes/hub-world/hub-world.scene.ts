@@ -60,11 +60,11 @@ import {
     playTeamAlakazamIntro,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
-import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
-import { PlotScene } from '../plot/plot.scene';
 import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
+import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
+import { PlotScene } from '../plot/plot.scene';
 import { playPondUnlock, POND_CUTSCENE_DEX_NOS } from './pond-cutscene';
 import { FishingService } from '../../services/fishing/fishing.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';

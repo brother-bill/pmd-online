@@ -1,0 +1,462 @@
+import { Injector } from '@angular/core';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { MODEL_HOMES } from '../../../shared/config/model-homes';
+import { HomeService } from './home.service';
+import { HomeVisitStore } from './home-visit.store';
+import { PartySessionService } from '../party/party-session.service';
+import type { PeerPresence } from '../party/party-session.service';
+import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
+
+/**
+ * Two peers, in memory, over the `floor-sim.spec.ts` pattern (doc 22 §11):
+ * no WebRTC, no browser, no scene — just two `HomeVisitStore`s wired through
+ * a bus that behaves the way Trystero does.
+ *
+ * What this proves, which is exactly what T2c's acceptance asks for:
+ *  1. the snapshot is **targeted** — only the peer standing on the plot gets
+ *     it, and only once until it changes;
+ *  2. a visitor **cannot mutate** the owner's home — structurally, not by
+ *     policy: the store exposes no write and the received value never
+ *     reaches a save;
+ *  3. a visitor who has **never signed in** can live-visit.
+ */
+
+/** The party bus: presence is broadcast, `homeSnap` is addressed. */
+class Bus {
+    readonly presence = new Map<string, PeerPresence>();
+    /** Every homeSnap that crossed the wire — the targeting audit trail. */
+    readonly sends: { from: string; to: string; body: unknown }[] = [];
+    private readonly inboxes = new Map<string, FakeSession>();
+
+    register(session: FakeSession): void {
+        this.inboxes.set(session.selfId, session);
+    }
+
+    publish(peerId: string, presence: PeerPresence): void {
+        this.presence.set(peerId, presence);
+    }
+
+    send(from: string, to: string, body: unknown): void {
+        this.sends.push({ from, to, body });
+        // Trystero delivers to the target and to nobody else. Round-tripping
+        // through JSON is not ceremony: it is how a real payload arrives,
+        // and it is what makes "the visitor got a COPY" true.
+        this.inboxes.get(to)?.deliver(from, JSON.parse(JSON.stringify(body)));
+    }
+}
+
+/** A `PartySessionService` with the same surface and none of the network. */
+class FakeSession {
+    onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
+    private status: Record<string, unknown> = { location: 'hub', homeOwner: '' };
+
+    constructor(
+        readonly selfId: string,
+        private readonly bus: Bus,
+    ) {
+        bus.register(this);
+        this.broadcast();
+    }
+
+    isActive(): boolean {
+        return true;
+    }
+
+    peers(): PeerPresence[] {
+        return [...this.bus.presence.values()].filter(p => p.peerId !== this.selfId);
+    }
+
+    peersOnPlot(homeOwner: string): PeerPresence[] {
+        return this.peers().filter(
+            p => p.location === 'plot' && (p.homeOwner ?? '') === homeOwner,
+        );
+    }
+
+    visitorsOnMyPlot(): PeerPresence[] {
+        return this.peersOnPlot(this.selfId);
+    }
+
+    updateLocalStatus(patch: Record<string, unknown>): void {
+        this.status = { ...this.status, ...patch };
+        this.broadcast();
+    }
+
+    sendHomeSnap(snapshot: unknown, toPeerId: string): void {
+        this.bus.send(this.selfId, toPeerId, snapshot);
+    }
+
+    deliver(fromPeerId: string, payload: unknown): void {
+        this.onHomeSnap?.(payload, fromPeerId);
+    }
+
+    /** Simulate quitting the game: presence stops, peers stop seeing us. */
+    drop(): void {
+        this.bus.presence.delete(this.selfId);
+    }
+
+    private broadcast(): void {
+        this.bus.publish(this.selfId, {
+            peerId: this.selfId,
+            name: `${this.selfId} team`,
+            species: 'Pikachu',
+            badge: '🥉',
+            floor: 0,
+            hp: 10,
+            maxHp: 10,
+            x: 0,
+            y: 0,
+            lastSeen: 0,
+            ...this.status,
+        } as PeerPresence);
+    }
+}
+
+/** The owner's house. `buildMine` is the only thing the visit store reads. */
+class FakeHomes {
+    snapshot: HomeSnapshot | null = ownerHome();
+    buildCount = 0;
+
+    async buildMine(): Promise<HomeSnapshot | null> {
+        this.buildCount++;
+        return this.snapshot;
+    }
+
+    async fetchHome(): Promise<HomeSnapshot | null> {
+        return null; // no server in this sim — live visits must not need one
+    }
+}
+
+function ownerHome(): HomeSnapshot {
+    return {
+        tier: 1,
+        rooms: [
+            {
+                id: 'main',
+                w: 8,
+                h: 6,
+                placed: [
+                    {
+                        instanceId: 'chest-1',
+                        furnitureId: 'chest',
+                        x: 2,
+                        y: 2,
+                        rot: 0,
+                        layer: 'object',
+                    },
+                ],
+            },
+        ],
+        residents: [{ species: 'Bidoof', shiny: false }],
+        teamName: 'Owner Team',
+        leaderSpecies: 'Chikorita',
+        badge: '🥈',
+        visibility: 'private',
+        updatedAt: '',
+    };
+}
+
+interface Peer {
+    id: string;
+    session: FakeSession;
+    homes: FakeHomes;
+    store: HomeVisitStore;
+}
+
+/** One peer = one injector, because a peer is one device. */
+function makePeer(id: string, bus: Bus): Peer {
+    const session = new FakeSession(id, bus);
+    const homes = new FakeHomes();
+    const injector = Injector.create({
+        providers: [
+            { provide: PartySessionService, useValue: session },
+            { provide: HomeService, useValue: homes },
+            { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
+        ],
+    });
+    return { id, session, homes, store: injector.get(HomeVisitStore) };
+}
+
+/** Drive the owner's host tick by hand — no timers in a sim. */
+async function hostTick(peer: Peer): Promise<void> {
+    await (peer.store as unknown as { serveVisitors(): Promise<void> }).serveVisitors();
+}
+
+describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
+    let bus: Bus;
+    let owner: Peer;
+    let visitor: Peer;
+    let bystander: Peer;
+
+    beforeEach(() => {
+        bus = new Bus();
+        owner = makePeer('owner', bus);
+        visitor = makePeer('visitor', bus);
+        bystander = makePeer('bystander', bus);
+        // Only the owner hosts; the visitor still needs its receive handler.
+        for (const peer of [owner, visitor, bystander]) {
+            peer.session.onHomeSnap = (payload, from) =>
+                (peer.store as unknown as {
+                    receiveSnap(p: unknown, f: string): void;
+                }).receiveSnap(payload, from);
+        }
+    });
+
+    it('sends the snapshot ONLY to the peer standing on the plot', async () => {
+        // The bystander is on a plot too — their own. Nobody visits anybody.
+        bystander.session.updateLocalStatus({
+            location: 'plot',
+            homeOwner: bystander.id,
+        });
+        await hostTick(owner);
+        expect(bus.sends).toHaveLength(0);
+
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        const state = await visit;
+
+        expect(bus.sends).toHaveLength(1);
+        expect(bus.sends[0]).toMatchObject({ from: owner.id, to: visitor.id });
+        expect(state.status).toBe('ready');
+        expect(state.source).toBe('peer');
+        expect(state.snapshot!.teamName).toBe('Owner Team');
+        // The bystander, on their own plot, received nothing at all
+        expect(bystander.store.snapshot()).toBeNull();
+    });
+
+    it('does not re-send an unchanged house on every tick', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+
+        await hostTick(owner);
+        await hostTick(owner);
+        expect(bus.sends).toHaveLength(1);
+    });
+
+    it('re-sends after an editor commit while the visitor is inside', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+
+        // The owner redecorates and closes the editor (doc 22 §6.1)
+        owner.homes.snapshot = {
+            ...ownerHome(),
+            rooms: [
+                {
+                    id: 'main',
+                    w: 8,
+                    h: 6,
+                    placed: [
+                        {
+                            instanceId: 'bed-1',
+                            furnitureId: 'bed',
+                            x: 1,
+                            y: 1,
+                            rot: 0,
+                            layer: 'object',
+                        },
+                    ],
+                },
+            ],
+        };
+        owner.store.notifyHomeChanged();
+        await hostTick(owner);
+
+        expect(bus.sends).toHaveLength(2);
+        // The room changed under the visitor's feet — which is the point
+        expect(visitor.store.snapshot()!.rooms[0].placed[0].furnitureId).toBe('bed');
+    });
+
+    it('a visitor cannot mutate the owner: the copy is a copy', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+
+        // MP-1, structurally: there is no write on the store to call, so the
+        // strongest thing a hostile visitor can do is scribble on the object
+        // it was handed. Prove that lands nowhere.
+        const received = visitor.store.snapshot()!;
+        received.rooms[0].placed.push({
+            instanceId: 'hostile-1',
+            furnitureId: 'chest',
+            x: 5,
+            y: 5,
+            rot: 0,
+            layer: 'object',
+        });
+        received.teamName = 'Pwned';
+
+        const ownerSide = await owner.homes.buildMine();
+        expect(ownerSide!.rooms[0].placed).toHaveLength(1);
+        expect(ownerSide!.teamName).toBe('Owner Team');
+        // And the visit store exposes nothing that could push it back
+        expect((visitor.store as unknown as Record<string, unknown>)['save']).toBeUndefined();
+    });
+
+    it('drops a hostile payload rather than rendering it', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        // The "owner" answers with garbage instead of a house
+        owner.session.sendHomeSnap({ rooms: 'not-a-room', evil: true }, visitor.id);
+        const state = await visit;
+
+        expect(state.status).toBe('empty');
+        expect(state.snapshot).toBeNull();
+    });
+
+    it('a guest who never signed in can live-visit (and a guest can host)', async () => {
+        // Neither peer has an auth token anywhere in this sim: `buildMine`
+        // is a local read and `homeSnap` is the party layer. Sign-in gates
+        // publishing (doc 22 §6.2) and nothing else.
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        const state = await visit;
+
+        expect(state.status).toBe('ready');
+        expect(state.snapshot!.rooms[0].placed[0].furnitureId).toBe('chest');
+    });
+
+    it('a tier-0 owner sends nothing, and the visitor is told so', async () => {
+        owner.homes.snapshot = null; // a tent has nothing to walk through
+        vi.useFakeTimers();
+        try {
+            const visit = visitor.store.begin({
+                kind: 'live',
+                peerId: owner.id,
+                teamName: 'Owner Team',
+            });
+            await hostTick(owner);
+            expect(bus.sends).toHaveLength(0);
+            await vi.advanceTimersByTimeAsync(BALANCE.homeVisitSnapTimeoutMs + 10);
+            const state = await visit;
+            expect(state.status).toBe('empty');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('presence carries the plot key, so ghosts filter by house', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+        bystander.session.updateLocalStatus({
+            location: 'plot',
+            homeOwner: bystander.id,
+        });
+
+        // From the owner's doorstep: the visitor is here, the bystander is
+        // on their own plot and is nowhere to be seen (doc 22 §6.1).
+        expect(owner.session.peersOnPlot(owner.id).map(p => p.peerId)).toEqual([visitor.id]);
+        expect(visitor.store.plotKey()).toBe(owner.id);
+        expect(bystander.store.plotKey()).toBe(bystander.id);
+    });
+
+    it('the owner leaving ends the visit', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+        expect(visitor.store.checkHostStillPresent()).toBe(true);
+
+        owner.session.drop();
+        expect(visitor.store.checkHostStillPresent()).toBe(false);
+        expect(visitor.store.visit()!.status).toBe('gone');
+    });
+
+    it('going home clears the visit and the plot key', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+
+        visitor.store.end();
+        expect(visitor.store.visit()).toBeNull();
+        expect(visitor.store.readOnly()).toBe(false);
+        expect(visitor.store.plotKey()).toBe(visitor.id);
+    });
+
+    it('forgets a visitor who left, so a return visit gets a fresh copy', async () => {
+        const visit = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await visit;
+
+        visitor.store.end();
+        await hostTick(owner); // nobody on the plot — the memo is dropped
+
+        const again = visitor.store.begin({
+            kind: 'live',
+            peerId: owner.id,
+            teamName: 'Owner Team',
+        });
+        await hostTick(owner);
+        await again;
+        expect(bus.sends).toHaveLength(2);
+    });
+});
+
+describe('model-home visits need no peer and no server (doc 22 §6.3)', () => {
+    it('resolves from the constant, with source local', async () => {
+        const bus = new Bus();
+        const solo = makePeer('solo', bus);
+
+        const state = await solo.store.begin({
+            kind: 'model',
+            id: MODEL_HOMES[1].id,
+            teamName: MODEL_HOMES[1].snapshot.teamName,
+        });
+
+        expect(state.status).toBe('ready');
+        expect(state.source).toBe('local');
+        expect(state.snapshot!.teamName).toBe(MODEL_HOMES[1].snapshot.teamName);
+        expect(solo.store.readOnly()).toBe(true);
+        expect(solo.store.plotKey()).toBe(`model:${MODEL_HOMES[1].id}`);
+        expect(bus.sends).toHaveLength(0);
+    });
+
+    it('an unknown model id is empty, not a crash', async () => {
+        const solo = makePeer('solo', new Bus());
+        const state = await solo.store.begin({
+            kind: 'model',
+            id: 'no-such-neighbour',
+            teamName: '?',
+        });
+        expect(state.status).toBe('empty');
+    });
+});
