@@ -71,6 +71,19 @@ export interface ReleaseOutcome {
 }
 
 /**
+ * Blob fields whose local collection may not exist yet: the player home
+ * (doc 22) and the town-wide records (doc 19 §8). Save schema v2 reserves
+ * them so the tickets that add those collections need no contract bump and no
+ * api-time redeploy — the server stores the blob opaquely either way.
+ */
+const OPAQUE_EXTRA_COLLECTIONS = {
+    home: 'pmdHome',
+    townRecords: 'pmdTownRecords',
+} as const;
+
+type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
+
+/**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
  * hooks land in one place. Client-authoritative RxDB underneath.
  */
@@ -1014,6 +1027,37 @@ export class SaveService {
         return { oldRp, newRp, crossed };
     }
 
+    // ─── snapshot sync extras (doc 21 §3.6) ───
+
+    /**
+     * Every document of an opaque extra collection, or undefined when this
+     * build has no such collection — the caller omits the blob key entirely
+     * rather than writing an empty array a future importer would read as
+     * "the player deleted their home".
+     */
+    async getSyncExtra(key: OpaqueExtraKey): Promise<Record<string, unknown>[] | undefined> {
+        const collection = await this.db.optionalCollection(OPAQUE_EXTRA_COLLECTIONS[key]);
+        if (!collection) return undefined;
+        const docs = await collection.find().exec();
+        return docs.map(d => d.toJSON() as Record<string, unknown>);
+    }
+
+    /**
+     * Replace an opaque extra collection from a restored blob. A blob without
+     * the key leaves the local collection alone (an older client wrote it and
+     * never knew about the collection); an empty array wipes it.
+     */
+    async importSyncExtra(key: OpaqueExtraKey, value: unknown): Promise<void> {
+        if (value === undefined || value === null) return;
+        const collection = await this.db.optionalCollection(OPAQUE_EXTRA_COLLECTIONS[key]);
+        if (!collection) return;
+        const docs = await collection.find().exec();
+        await Promise.all(docs.map(d => d.remove()));
+        for (const entry of Array.isArray(value) ? value : [value]) {
+            await collection.insert(entry as Record<string, unknown>);
+        }
+    }
+
     // ─── snapshot restore (doc 09 §2) ───
 
     /** A save with no quiz and no roster is safe to overwrite silently. */
@@ -1058,38 +1102,10 @@ export class SaveService {
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
-        // Town records (doc 19 §8) — absent on older blobs, in which case the
-        // doc is re-created empty on the next facility visit.
-        //
-        // The blob carries this key as `z.unknown()` on purpose (contracts
-        // save-schema): the server stores it opaquely so a client-only shape
-        // change ships without an api-time redeploy. That opacity is what
-        // makes the narrowing below the CLIENT's job — and why it is
-        // defensive rather than a bare cast. Unrecognised facility keys are
-        // spread through untouched, which is the whole point of the opacity;
-        // only the two fields RxDB itself requires are repaired.
-        //
-        // Replaced only when the blob actually carries records: a blob
-        // written before this shipped must not delete Play Yard tickets and
-        // dojo belts it has nothing to put back.
-        const townRecords = blob.townRecords as Partial<PmdTownRecords> | undefined | null;
-        if (townRecords && typeof townRecords === 'object') {
-            await wipe(collections.pmdTownRecords);
-            await collections.pmdTownRecords.insert({
-                ...townRecords,
-                id: 'main',
-                // The register's queues are required on the doc; a blob
-                // written before they existed reads as present-and-empty.
-                pendingRegistrations: townRecords.pendingRegistrations ?? [],
-                pendingReleases: townRecords.pendingReleases ?? [],
-                pendingRunReports: townRecords.pendingRunReports ?? [],
-                pendingPrizes: townRecords.pendingPrizes ?? [],
-                updatedAt:
-                    typeof townRecords.updatedAt === 'string'
-                        ? townRecords.updatedAt
-                        : new Date().toISOString(),
-            });
-        }
+        // Opaque extras last: their collections may not exist in this build,
+        // in which case the blob keys are carried but not applied.
+        await this.importSyncExtra('home', blob.home);
+        await this.importSyncExtra('townRecords', blob.townRecords);
 
         // Done AFTER the restore, or the blob would put the queue straight
         // back. A restore replaces the roster wholesale, so queued MINTS now
@@ -1097,9 +1113,17 @@ export class SaveService {
         // Pokémon this save never had. Queued RELEASES survive: a surrendered
         // seal is a fact about the register, not about the local roster, and
         // it still has to reach the server.
-        const records = await this.getTownRecords();
-        if (records.pendingRegistrations.length > 0) {
-            await this.updateTownRecords({ pendingRegistrations: [] });
+        // Read through the same optional handle the extras use, so a build
+        // without the town-records collection simply has no queue to clear.
+        const townCollection = await this.db.optionalCollection('pmdTownRecords');
+        const townDoc = await townCollection?.findOne('main').exec();
+        const queued = (townDoc?.toJSON() as PmdTownRecords | undefined)?.pendingRegistrations;
+        if (townCollection && queued && queued.length > 0) {
+            await townCollection.upsert({
+                ...(townDoc!.toJSON() as Record<string, unknown>),
+                pendingRegistrations: [],
+                updatedAt: new Date().toISOString(),
+            });
         }
     }
 

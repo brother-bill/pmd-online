@@ -29,17 +29,26 @@ export class SyncService {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }
 
-    /** Assemble (and schema-validate) the full snapshot from RxDB. */
+    /**
+     * Assemble (and schema-validate) the full snapshot from RxDB.
+     *
+     * The profile goes in whole: schema v2 declares `story`, the cast anchors
+     * and `bankMoney`, so the parse below no longer strips them (doc 21 §3.6).
+     * `home`/`townRecords` are omitted entirely when their collections do not
+     * exist in this build — an absent key restores as "leave it alone".
+     */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
-        const [profile, roster, bag, storage, missions, progress, townRecords] = await Promise.all([
-            this.save.getProfile(),
-            this.save.getRoster(),
-            this.save.getBag(),
-            this.save.getStorage(),
-            this.save.getMissions(),
-            this.db.getProgress(),
-            this.db.getTownRecords(),
-        ]);
+        const [profile, roster, bag, storage, missions, progress, home, townRecords] =
+            await Promise.all([
+                this.save.getProfile(),
+                this.save.getRoster(),
+                this.save.getBag(),
+                this.save.getStorage(),
+                this.save.getMissions(),
+                this.db.getProgress(),
+                this.save.getSyncExtra('home'),
+                this.save.getSyncExtra('townRecords'),
+            ]);
 
         // NOTE (doc 19 §1): `pmdTownRecords` is deliberately NOT in the blob
         // yet. The blob's Zod schema lives in `libs/pmd-contracts`, which is
@@ -56,7 +65,8 @@ export class SyncService {
             storage,
             progress,
             missions,
-            townRecords,
+            ...(home === undefined ? {} : { home }),
+            ...(townRecords === undefined ? {} : { townRecords }),
             savedAt: new Date().toISOString(),
             schemaVersion: SAVE_SCHEMA_VERSION,
         };

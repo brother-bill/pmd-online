@@ -1,0 +1,251 @@
+import { TestBed } from '@angular/core/testing';
+import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { DatabaseService } from '../database/database.service';
+import type { PmdProgress } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { SyncService } from './sync.service';
+
+/**
+ * The M-A regression suite (doc 21 §3.6). `buildSaveBlob()` ends with
+ * `PmdSaveBlobSchema.parse()`, so anything the contract does not declare is
+ * gone before the PUT and gone again when `importBlob()` reinserts the
+ * stripped profile. Under save schema v1 that silently ate the whole story
+ * record and the bank balance; these tests push a full profile through the
+ * real build → parse → import path and demand it come back identical.
+ */
+
+type Row = Record<string, unknown>;
+
+/** Enough of RxCollection for SaveService: find/findOne/insert/upsert + doc ops. */
+class FakeCollection {
+    private readonly rows = new Map<string, Row>();
+
+    constructor(private readonly primaryKey: string) {}
+
+    private wrap(row: Row) {
+        return {
+            ...row,
+            toJSON: () => ({ ...row }),
+            remove: () => {
+                this.rows.delete(String(row[this.primaryKey]));
+                return Promise.resolve();
+            },
+            incrementalPatch: (patch: Row) => {
+                Object.assign(row, patch);
+                return Promise.resolve();
+            },
+        };
+    }
+
+    find() {
+        return { exec: () => Promise.resolve([...this.rows.values()].map(r => this.wrap(r))) };
+    }
+
+    findOne(id: string) {
+        const row = this.rows.get(id);
+        return { exec: () => Promise.resolve(row ? this.wrap(row) : null) };
+    }
+
+    insert(doc: Row) {
+        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        return Promise.resolve(this.wrap(doc));
+    }
+
+    upsert(doc: Row) {
+        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        return Promise.resolve(this.wrap(doc));
+    }
+
+    get size() {
+        return this.rows.size;
+    }
+}
+
+class FakeDatabaseService {
+    readonly ready = Promise.resolve();
+
+    readonly store: Record<string, FakeCollection> = {
+        pmdProfile: new FakeCollection('id'),
+        pmdRoster: new FakeCollection('id'),
+        pmdBag: new FakeCollection('itemId'),
+        pmdStorage: new FakeCollection('itemId'),
+        pmdMissions: new FakeCollection('id'),
+        pmdProgress: new FakeCollection('id'),
+    };
+
+    /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
+    readonly extras: Record<string, FakeCollection> = {};
+
+    collections() {
+        return Promise.resolve(this.store);
+    }
+
+    optionalCollection(name: string) {
+        return Promise.resolve(this.extras[name] ?? this.store[name] ?? null);
+    }
+
+    async getProgress(): Promise<PmdProgress> {
+        const existing = await this.store['pmdProgress'].findOne('main').exec();
+        if (existing) return existing.toJSON() as unknown as PmdProgress;
+        const fresh: PmdProgress = {
+            id: 'main',
+            highestUnlockedIndex: 1,
+            clearedIds: [],
+            updatedAt: '2026-09-10T00:00:00.000Z',
+        };
+        await this.store['pmdProgress'].insert(fresh as unknown as Row);
+        return fresh;
+    }
+}
+
+describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
+    let db: FakeDatabaseService;
+    let save: SaveService;
+    let sync: SyncService;
+
+    beforeEach(() => {
+        db = new FakeDatabaseService();
+        TestBed.configureTestingModule({
+            providers: [{ provide: DatabaseService, useValue: db }],
+        });
+        save = TestBed.inject(SaveService);
+        sync = TestBed.inject(SyncService);
+    });
+
+    /** The state v1 threw away: beats, choices, cast anchors, banked Poké. */
+    async function seedStoriedProfile() {
+        await save.updateProfile({
+            teamName: 'Team Wire',
+            money: 400,
+            bankMoney: 1200,
+            rankPoints: 90,
+            storyFlags: { 'act1-awakening': true },
+            story: {
+                beats: { 'spine.act1.awakening': true, 'spine.act1.bell': true },
+                choices: { 'spine.bidoof-savings': 'lend' },
+                witnessed: { 'spine.act1.storm': true },
+            },
+            heroRosterId: 'charmander-1',
+            partnerRosterId: 'bulbasaur-2',
+        });
+    }
+
+    it('stamps the v2 schema version on the blob', async () => {
+        await seedStoriedProfile();
+        const blob = await sync.buildSaveBlob();
+        expect(blob.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+        expect(blob.schemaVersion).toBe(2);
+    });
+
+    it('carries the story record, cast anchors and bankMoney through the parse', async () => {
+        await seedStoriedProfile();
+        const blob = await sync.buildSaveBlob();
+
+        expect(blob.profile.bankMoney).toBe(1200);
+        expect(blob.profile.heroRosterId).toBe('charmander-1');
+        expect(blob.profile.partnerRosterId).toBe('bulbasaur-2');
+        expect(blob.profile.story?.beats).toEqual({
+            'spine.act1.awakening': true,
+            'spine.act1.bell': true,
+        });
+        expect(blob.profile.story?.choices).toEqual({ 'spine.bidoof-savings': 'lend' });
+        expect(blob.profile.story?.witnessed).toEqual({ 'spine.act1.storm': true });
+    });
+
+    it('build → wire → import restores an identical profile', async () => {
+        await seedStoriedProfile();
+        const before = await save.getProfile();
+
+        // Round-trip through exactly what the server sees and stores: JSON
+        // over the wire, re-parsed with the same schema on the way back.
+        const pushed = await sync.buildSaveBlob();
+        const restored = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
+        await save.importBlob(restored);
+
+        const after = await save.getProfile();
+        expect(after.story).toEqual(before.story);
+        expect(after.bankMoney).toBe(before.bankMoney);
+        expect(after.heroRosterId).toBe(before.heroRosterId);
+        expect(after.partnerRosterId).toBe(before.partnerRosterId);
+        expect(after.storyFlags).toEqual(before.storyFlags);
+        expect(after.money).toBe(before.money);
+        expect(after.rankPoints).toBe(before.rankPoints);
+        expect(after.teamName).toBe(before.teamName);
+    });
+
+    it('restores a v1 snapshot without inventing a story record', async () => {
+        await seedStoriedProfile();
+        const pushed = await sync.buildSaveBlob();
+        const legacy = PmdSaveBlobSchema.parse({
+            ...pushed,
+            profile: {
+                id: pushed.profile.id,
+                teamName: pushed.profile.teamName,
+                money: 10,
+                rankPoints: 0,
+                storyFlags: {},
+                updatedAt: pushed.profile.updatedAt,
+            },
+            schemaVersion: 1,
+        });
+
+        await save.importBlob(legacy);
+
+        const after = await save.getProfile();
+        expect(after.story).toBeUndefined();
+        expect(after.bankMoney).toBeUndefined();
+        expect(after.money).toBe(10);
+    });
+
+    it('omits home and townRecords while their collections do not exist', async () => {
+        await seedStoriedProfile();
+        const blob = await sync.buildSaveBlob();
+        expect('home' in blob).toBe(false);
+        expect('townRecords' in blob).toBe(false);
+
+        // A blob that carries them is not an error for a build without them —
+        // the keys are simply not applied (offline-safe, doc 21 §6).
+        await expect(
+            save.importBlob({ ...blob, home: [{ id: 'main' }], townRecords: [{ id: 'dojo' }] }),
+        ).resolves.toBeUndefined();
+    });
+
+    it('round-trips home and townRecords once their collections exist', async () => {
+        db.extras['pmdHome'] = new FakeCollection('id');
+        db.extras['pmdTownRecords'] = new FakeCollection('id');
+        await db.extras['pmdHome'].insert({ id: 'main', theme: 'cave', furniture: ['rug'] });
+        await db.extras['pmdTownRecords'].insert({ id: 'dojo-best', value: 41 });
+        await seedStoriedProfile();
+
+        const pushed = await sync.buildSaveBlob();
+        expect(pushed.home).toEqual([{ id: 'main', theme: 'cave', furniture: ['rug'] }]);
+        expect(pushed.townRecords).toEqual([{ id: 'dojo-best', value: 41 }]);
+
+        const restored = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
+        await save.importBlob(restored);
+
+        expect(await save.getSyncExtra('home')).toEqual([
+            { id: 'main', theme: 'cave', furniture: ['rug'] },
+        ]);
+        expect(await save.getSyncExtra('townRecords')).toEqual([{ id: 'dojo-best', value: 41 }]);
+    });
+
+    it('keeps story fields the contract has not named yet (doc 20/21 standings)', async () => {
+        await save.updateProfile({
+            story: {
+                beats: { 'spine.act1.awakening': true },
+                choices: {},
+                witnessed: {},
+                // Written by a later client than this contract knows about.
+                standing: { kecleon: 3 },
+            } as never,
+        });
+
+        const pushed = await sync.buildSaveBlob();
+        const restored = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
+        await save.importBlob(restored);
+
+        const after = await save.getProfile();
+        expect((after.story as unknown as Row)['standing']).toEqual({ kecleon: 3 });
+    });
+});

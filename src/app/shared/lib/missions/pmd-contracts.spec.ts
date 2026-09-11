@@ -126,4 +126,118 @@ describe('@singularity/pmd-contracts (shared with api-time)', () => {
         expect(parsed.storage).toEqual([]);
         expect(parsed.missions).toEqual([]);
     });
+
+    // ─── save schema v2 (doc 21 §3.6 / M-A) ───
+
+    describe('save schema v2 — the story record survives the wire', () => {
+        /** A v2 blob carrying everything v1 silently dropped. */
+        function v2Blob() {
+            return {
+                profile: {
+                    id: 'main',
+                    teamName: 'Team Test',
+                    money: 400,
+                    bankMoney: 1200,
+                    rankPoints: 90,
+                    storyFlags: { 'act1-awakening': true },
+                    story: {
+                        beats: { 'spine.act1.awakening': true },
+                        choices: { 'spine.bidoof-savings': 'lend' },
+                        witnessed: { 'spine.act1.bell': true },
+                    },
+                    heroRosterId: 'charmander-1',
+                    partnerRosterId: 'bulbasaur-2',
+                    updatedAt: '2026-09-10T00:00:00.000Z',
+                },
+                roster: [],
+                bag: [],
+                progress: {
+                    id: 'main',
+                    highestUnlockedIndex: 4,
+                    clearedIds: ['tiny-woods'],
+                    updatedAt: '2026-09-10T00:00:00.000Z',
+                },
+                savedAt: '2026-09-10T00:00:00.000Z',
+                schemaVersion: 2,
+            };
+        }
+
+        it('stamps version 2', () => {
+            expect(SAVE_SCHEMA_VERSION).toBe(2);
+        });
+
+        it('keeps story, cast anchors and bankMoney instead of stripping them', () => {
+            const parsed = PmdSaveBlobSchema.parse(v2Blob());
+            expect(parsed.profile.bankMoney).toBe(1200);
+            expect(parsed.profile.heroRosterId).toBe('charmander-1');
+            expect(parsed.profile.partnerRosterId).toBe('bulbasaur-2');
+            expect(parsed.profile.story).toEqual({
+                beats: { 'spine.act1.awakening': true },
+                choices: { 'spine.bidoof-savings': 'lend' },
+                witnessed: { 'spine.act1.bell': true },
+            });
+        });
+
+        it('passes through story fields docs 20/21 add later (standing/tokens/keys)', () => {
+            const blob = v2Blob();
+            const parsed = PmdSaveBlobSchema.parse({
+                ...blob,
+                profile: {
+                    ...blob.profile,
+                    story: {
+                        ...blob.profile.story,
+                        standing: { kecleon: 3 },
+                        tokens: { 'gang-favour': 2 },
+                        keys: { 'play-yard': true },
+                    },
+                },
+            });
+            expect(parsed.profile.story).toMatchObject({
+                standing: { kecleon: 3 },
+                tokens: { 'gang-favour': 2 },
+                keys: { 'play-yard': true },
+            });
+        });
+
+        it('back-fills a partial story record rather than failing the whole push', () => {
+            const blob = v2Blob();
+            const parsed = PmdSaveBlobSchema.parse({
+                ...blob,
+                profile: { ...blob.profile, story: { beats: { 'spine.act1.awakening': true } } },
+            });
+            expect(parsed.profile.story).toEqual({
+                beats: { 'spine.act1.awakening': true },
+                choices: {},
+                witnessed: {},
+            });
+        });
+
+        it('carries home and townRecords opaquely (docs 22, 19 §8)', () => {
+            const home = [{ id: 'main', theme: 'cave', furniture: [{ id: 'rug', x: 2, y: 3 }] }];
+            const townRecords = [{ id: 'dojo-best', value: 41 }];
+            const parsed = PmdSaveBlobSchema.parse({ ...v2Blob(), home, townRecords });
+            expect(parsed.home).toEqual(home);
+            expect(parsed.townRecords).toEqual(townRecords);
+        });
+
+        it('omits home and townRecords when the client never wrote them', () => {
+            const parsed = PmdSaveBlobSchema.parse(v2Blob());
+            expect('home' in parsed).toBe(false);
+            expect('townRecords' in parsed).toBe(false);
+        });
+
+        it('still accepts a v1 blob, and still rejects an unknown version', () => {
+            const v1 = { ...v2Blob(), profile: { ...v2Blob().profile }, schemaVersion: 1 };
+            delete (v1.profile as { story?: unknown }).story;
+            delete (v1.profile as { bankMoney?: unknown }).bankMoney;
+            delete (v1.profile as { heroRosterId?: unknown }).heroRosterId;
+            delete (v1.profile as { partnerRosterId?: unknown }).partnerRosterId;
+
+            const parsed = PmdSaveBlobSchema.parse(v1);
+            expect(parsed.schemaVersion).toBe(1);
+            expect(parsed.profile.story).toBeUndefined();
+
+            expect(() => PmdSaveBlobSchema.parse({ ...v2Blob(), schemaVersion: 3 })).toThrow();
+        });
+    });
 });
