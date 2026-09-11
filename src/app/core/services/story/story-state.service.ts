@@ -20,6 +20,20 @@ export interface StoryCast {
 
 const EMPTY_RECORD: PmdStoryRecord = { beats: {}, choices: {}, witnessed: {} };
 
+/**
+ * The story record as stored on a profile, with every map present. Pure and
+ * synchronous so it can run INSIDE a `mutateProfile` critical section — every
+ * write here spreads the record it read, and a beat marked from one scene
+ * while another marks a choice would otherwise erase it.
+ */
+function storyRecordOf(profile: { story?: PmdStoryRecord }): PmdStoryRecord {
+    return {
+        beats: profile.story?.beats ?? {},
+        choices: profile.story?.choices ?? {},
+        witnessed: profile.story?.witnessed ?? {},
+    };
+}
+
 /** Legacy one-shot flags that predate the structured record, by act scope. */
 const LEGACY_FLAGS_BY_SCOPE: Record<string, string[]> = {
     act1: ['team-alakazam-intro', 'act1-castswap-said'],
@@ -53,9 +67,14 @@ export class StoryStateService {
     }
 
     async markBeat(beat: string): Promise<void> {
-        const record = await this.record();
-        await this.save.updateProfile({
-            story: { ...record, beats: { ...record.beats, [`spine.${beat}`]: true } },
+        await this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            return {
+                patch: {
+                    story: { ...record, beats: { ...record.beats, [`spine.${beat}`]: true } },
+                },
+                result: null,
+            };
         });
         // Flat mirror for legacy/simple gates: 'act1.awakening' → 'act1-awakening'
         await this.save.setStoryFlag(beat.replace(/\./g, '-'));
@@ -69,9 +88,17 @@ export class StoryStateService {
     }
 
     async setChoice(choiceId: string, optionKey: string): Promise<void> {
-        const record = await this.record();
-        await this.save.updateProfile({
-            story: { ...record, choices: { ...record.choices, [`spine.${choiceId}`]: optionKey } },
+        await this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            return {
+                patch: {
+                    story: {
+                        ...record,
+                        choices: { ...record.choices, [`spine.${choiceId}`]: optionKey },
+                    },
+                },
+                result: null,
+            };
         });
     }
 
@@ -96,21 +123,35 @@ export class StoryStateService {
             (a.recruitedAt ?? '').localeCompare(b.recruitedAt ?? ''),
         );
 
+        // Each backfill claims its anchor inside the lock and reports back the
+        // id that WON — a second `cast()` racing the first (two scenes waking
+        // on the same hub entry) must not stamp a different hero than the one
+        // it then goes on to describe.
         let hero = roster.find(r => r.id === profile.heroRosterId);
         if (!hero) {
-            hero = byAge[0];
-            await this.save.updateProfile({ heroRosterId: hero.id });
+            const candidate = byAge[0];
+            const heroId = await this.save.mutateProfile(current =>
+                current.heroRosterId
+                    ? { patch: {}, result: current.heroRosterId }
+                    : { patch: { heroRosterId: candidate.id }, result: candidate.id },
+            );
+            hero = roster.find(r => r.id === heroId) ?? candidate;
         }
 
         let partner = roster.find(r => r.id === profile.partnerRosterId);
         if (!partner) {
             const heroId = hero.id;
-            partner =
+            const candidate =
                 byAge.find(
                     r => r.id !== heroId && PARTNER_CANDIDATES.includes(r.species),
                 ) ?? byAge.find(r => r.id !== heroId);
-            if (!partner) return null; // solo roster — no Partner yet
-            await this.save.updateProfile({ partnerRosterId: partner.id });
+            if (!candidate) return null; // solo roster — no Partner yet
+            const partnerId = await this.save.mutateProfile(current =>
+                current.partnerRosterId
+                    ? { patch: {}, result: current.partnerRosterId }
+                    : { patch: { partnerRosterId: candidate.id }, result: candidate.id },
+            );
+            partner = roster.find(r => r.id === partnerId) ?? candidate;
         }
 
         return { hero: this.member(hero), partner: this.member(partner) };
@@ -131,8 +172,9 @@ export class StoryStateService {
      * omitted = everything, including quest-written flags.
      */
     async resetStory(scope?: string): Promise<void> {
-        const [profile, record] = await Promise.all([this.save.getProfile(), this.record()]);
         if (!scope) {
+            // A full wipe names both keys outright, so the merge inside the
+            // lock is enough — nothing here is derived from a prior read.
             await this.save.updateProfile({ story: { ...EMPTY_RECORD }, storyFlags: {} });
             return;
         }
@@ -142,31 +184,35 @@ export class StoryStateService {
         const scopedChoices = (CHOICES_BY_SCOPE[scope] ?? []).map(id => `spine.${id}`);
         const keep = <T>(source: Record<string, T>, drop: (key: string) => boolean) =>
             Object.fromEntries(Object.entries(source).filter(([k]) => !drop(k)));
-        await this.save.updateProfile({
-            story: {
-                beats: keep(record.beats, k => k.startsWith(beatPrefix)),
-                choices: keep(
-                    record.choices,
-                    k => k.startsWith(`spine.${scope}-`) || scopedChoices.includes(k),
-                ),
-                witnessed: keep(record.witnessed, k => k.startsWith(beatPrefix)),
-            },
-            storyFlags: keep(
-                profile.storyFlags,
-                k => k.startsWith(flagPrefix) || legacy.includes(k),
-            ),
+        // A scoped reset keeps everything outside the scope, so it must filter
+        // the record and the flags as they are inside the lock.
+        await this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            return {
+                patch: {
+                    story: {
+                        beats: keep(record.beats, k => k.startsWith(beatPrefix)),
+                        choices: keep(
+                            record.choices,
+                            k => k.startsWith(`spine.${scope}-`) || scopedChoices.includes(k),
+                        ),
+                        witnessed: keep(record.witnessed, k => k.startsWith(beatPrefix)),
+                    },
+                    storyFlags: keep(
+                        current.storyFlags,
+                        k => k.startsWith(flagPrefix) || legacy.includes(k),
+                    ),
+                },
+                result: null,
+            };
         });
     }
 
     // ─── internals ───
 
+    /** Read-only view of the record — writers use `storyRecordOf` in-lock. */
     private async record(): Promise<PmdStoryRecord> {
-        const profile = await this.save.getProfile();
-        return {
-            beats: profile.story?.beats ?? {},
-            choices: profile.story?.choices ?? {},
-            witnessed: profile.story?.witnessed ?? {},
-        };
+        return storyRecordOf(await this.save.getProfile());
     }
 
     private member(entry: PmdRosterEntry): StoryCastMember {

@@ -119,8 +119,12 @@ export class FishingService {
     }
 
     private async persistSetting(key: string, value: boolean): Promise<void> {
-        const profile = await this.save.getProfile();
-        await this.save.updateProfile({ settings: { ...profile.settings, [key]: value } });
+        // Read inside the lock: the settings map is shared with chat's mutes
+        // and unlock list, and a spread of a stale map drops their keys.
+        await this.save.mutateProfile(current => ({
+            patch: { settings: { ...current.settings, [key]: value } },
+            result: null,
+        }));
     }
 
     // ─── Rod / gate context ───

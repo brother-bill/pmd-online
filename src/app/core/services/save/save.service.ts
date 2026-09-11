@@ -79,6 +79,12 @@ export interface TownRecordsMutation<T> {
     result: T;
 }
 
+/** One serialised profile edit: what to merge, and what to hand back. */
+export interface ProfileMutation<T> {
+    patch: Partial<Omit<PmdProfile, 'id'>>;
+    result: T;
+}
+
 /**
  * Blob fields whose local collection may not exist yet: the player home
  * (doc 22) and the town-wide records (doc 19 §8). Save schema v2 reserves
@@ -100,9 +106,55 @@ type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
 export class SaveService {
     private readonly db = inject(DatabaseService);
 
-    // ─── profile ───
+    // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
+    //
+    // One document, and by now the busiest one in the save: money, the bank
+    // balance, rank points, story flags, the story record, the cast anchors
+    // and the settings map are all fields on it, written from seven files.
+    // `updateProfile` used to be a whole-document read-modify-write with an
+    // `await` between the read and the upsert and no revision check, so two
+    // overlapping writers derived their documents from the same revision and
+    // RxDB refused the second — `RxError (CONFLICT)` on `pmdProfile/main`,
+    // 51 of them across the four Playwright shards. Where it did NOT throw it
+    // silently dropped the first write instead, which is the worse half.
+    //
+    // So this is `mutateTownRecords` again, field for field: every write goes
+    // through `mutateProfile`, which serialises on a promise chain and hands
+    // the mutator the CURRENT document — the read and the write derived from
+    // it cannot be split by another writer.
 
+    /** Pending profile writes, tail-to-head. The serialisation point. */
+    private profileWrites: Promise<unknown> = Promise.resolve();
+
+    /**
+     * Read the profile, creating it on first use.
+     *
+     * Reads of an EXISTING document are not queued: a read that waited on a
+     * write in flight would still be stale by the time the caller acted on
+     * it, so anything that intends to write must use `mutateProfile` and read
+     * inside the critical section instead.
+     *
+     * Creating it is a write, though, and it queues. On a fresh save every
+     * caller misses — the hub menu, the sync service and the party session
+     * all read the profile on the same boot, several of them inside one
+     * `Promise.all` — and an unqueued find-or-insert means two of them insert
+     * `main` and the second takes a 409. That is the same CONFLICT as a
+     * racing upsert, thrown one line earlier, and it is what the Playwright
+     * suite hit on the very first page load of every spec.
+     */
     async getProfile(): Promise<PmdProfile> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdProfile.findOne(PROFILE_ID).exec();
+        if (existing) return existing.toJSON() as PmdProfile;
+        return this.queueProfileWrite(() => this.readOrCreateProfile());
+    }
+
+    /**
+     * The find-or-insert itself, WITHOUT queueing — callers must already hold
+     * the lock. Re-reads first, because by the time the queue reaches it the
+     * writer ahead may have created (or imported) the document.
+     */
+    private async readOrCreateProfile(): Promise<PmdProfile> {
         const collections = await this.db.collections();
         const existing = await collections.pmdProfile.findOne(PROFILE_ID).exec();
         if (existing) return existing.toJSON() as PmdProfile;
@@ -120,17 +172,75 @@ export class SaveService {
         return fresh;
     }
 
+    /**
+     * Serialised read-modify-write over the profile.
+     *
+     * `mutate` is called with the document as it is at the front of the queue
+     * and returns the fields to merge plus whatever the caller needs back
+     * (the new balance, a refusal, the id that won a backfill race). It runs
+     * to completion before the next mutation reads, so two features can never
+     * derive patches from the same snapshot.
+     *
+     * `mutate` must stay synchronous and pure — awaiting inside it would
+     * reopen the window this exists to close.
+     */
+    async mutateProfile<T>(mutate: (current: PmdProfile) => ProfileMutation<T>): Promise<T> {
+        return (await this.commitProfile(mutate)).result;
+    }
+
+    /**
+     * Merge a patch into the profile.
+     *
+     * Safe against a sibling writer even though the patch was computed
+     * outside the lock: the merge happens against a fresh read inside it, so
+     * only the keys this caller named can move. A caller deriving a patch
+     * from its OWN earlier read (a balance, a flag map it spread) still wants
+     * `mutateProfile` — the merge protects the other fields, not the stale
+     * value the caller computed.
+     */
     async updateProfile(patch: Partial<Omit<PmdProfile, 'id'>>): Promise<PmdProfile> {
-        const collections = await this.db.collections();
-        const current = await this.getProfile();
-        const updated: PmdProfile = {
-            ...current,
-            ...patch,
-            id: PROFILE_ID,
-            updatedAt: new Date().toISOString(),
-        };
-        await collections.pmdProfile.upsert(updated);
-        return updated;
+        return (await this.commitProfile(() => ({ patch, result: null }))).profile;
+    }
+
+    private commitProfile<T>(
+        mutate: (current: PmdProfile) => ProfileMutation<T>,
+    ): Promise<{ profile: PmdProfile; result: T }> {
+        return this.queueProfileWrite(async () => {
+            const collections = await this.db.collections();
+            // `readOrCreateProfile`, not `getProfile` — we are already inside
+            // the lock, and `getProfile` would queue behind itself.
+            const current = await this.readOrCreateProfile();
+            const { patch, result } = mutate(current);
+            // A mutator that declines (insufficient funds, an anchor already
+            // stamped) writes nothing at all — not even a fresh `updatedAt`.
+            if (Object.keys(patch).length === 0) return { profile: current, result };
+            const profile: PmdProfile = {
+                ...current,
+                ...patch,
+                id: PROFILE_ID,
+                updatedAt: new Date().toISOString(),
+            };
+            await collections.pmdProfile.upsert(profile);
+            return { profile, result };
+        });
+    }
+
+    /**
+     * Put a pmdProfile write at the tail of the queue. Whole-document
+     * replacements (a snapshot restore) queue here too — they are not patches,
+     * but they must not land between another writer's read and its upsert.
+     */
+    private queueProfileWrite<T>(run: () => Promise<T>): Promise<T> {
+        // `then(run, run)` and a swallowed tail: one failed write (a full
+        // disk, a mutator that threw) must not wedge every later profile
+        // write behind a permanently rejected promise. The caller still sees
+        // its own rejection — only the chain is healed.
+        const queued = this.profileWrites.then(run, run);
+        this.profileWrites = queued.then(
+            () => undefined,
+            () => undefined,
+        );
+        return queued;
     }
 
     /** One-shot story/cutscene gates (doc 13) — persisted on the profile. */
@@ -140,8 +250,13 @@ export class SaveService {
     }
 
     async setStoryFlag(flag: string, value = true): Promise<void> {
-        const profile = await this.getProfile();
-        await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+        // The flag map is spread, so the read has to happen inside the lock:
+        // a sibling flag set from another beat would otherwise be erased by
+        // whichever of the two upserted last.
+        await this.mutateProfile(current => ({
+            patch: { storyFlags: { ...current.storyFlags, [flag]: value } },
+            result: null,
+        }));
     }
 
     // ─── home (doc 22 §4: the west-road plot) ───
@@ -181,15 +296,22 @@ export class SaveService {
      * starters but never re-anchor the story.
      */
     async completeQuiz(nature: string, starterSpecies: string): Promise<PmdRosterEntry> {
-        const profile = await this.getProfile();
-        await this.updateProfile({
-            quizCompletedAt: profile.quizCompletedAt ?? new Date().toISOString(),
-            quizNature: nature,
-        });
+        await this.mutateProfile(current => ({
+            patch: {
+                quizCompletedAt: current.quizCompletedAt ?? new Date().toISOString(),
+                quizNature: nature,
+            },
+            result: null,
+        }));
         const entry = await this.addToRoster(starterSpecies, 5, { origin: 'quiz' });
-        if (!profile.heroRosterId) {
-            await this.updateProfile({ heroRosterId: entry.id });
-        }
+        // Re-checked inside the lock rather than against the snapshot above:
+        // the roster insert sits between the two, and the anchor is exactly
+        // the kind of never-re-stamped field a lost update would overwrite.
+        await this.mutateProfile(current =>
+            current.heroRosterId
+                ? { patch: {}, result: null }
+                : { patch: { heroRosterId: entry.id }, result: null },
+        );
         return entry;
     }
 
@@ -199,10 +321,11 @@ export class SaveService {
      */
     async recruitPartner(species: string): Promise<PmdRosterEntry> {
         const entry = await this.addToRoster(species, 5, { origin: 'partner' });
-        const profile = await this.getProfile();
-        if (!profile.partnerRosterId) {
-            await this.updateProfile({ partnerRosterId: entry.id });
-        }
+        await this.mutateProfile(current =>
+            current.partnerRosterId
+                ? { patch: {}, result: null }
+                : { patch: { partnerRosterId: entry.id }, result: null },
+        );
         return entry;
     }
 
@@ -380,11 +503,14 @@ export class SaveService {
         if (serverId !== localId) {
             await doc.remove();
             await collections.pmdRoster.insert(next);
-            const profile = await this.getProfile();
-            const patch: Partial<PmdProfile> = {};
-            if (profile.heroRosterId === localId) patch.heroRosterId = serverId;
-            if (profile.partnerRosterId === localId) patch.partnerRosterId = serverId;
-            if (Object.keys(patch).length > 0) await this.updateProfile(patch);
+            // Both anchors are read and rewritten in one mutation: an empty
+            // patch writes nothing, so the old length guard is gone.
+            await this.mutateProfile(current => {
+                const patch: Partial<Omit<PmdProfile, 'id'>> = {};
+                if (current.heroRosterId === localId) patch.heroRosterId = serverId;
+                if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
+                return { patch, result: null };
+            });
         } else {
             await doc.incrementalPatch({ registered: true, registeredAt });
         }
@@ -1060,14 +1186,19 @@ export class SaveService {
      * only ever happen through here — and this is only called from hub flows.
      */
     async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankTier[] }> {
-        const profile = await this.getProfile();
-        const oldRp = profile.rankPoints;
-        const newRp = oldRp + Math.max(0, amount);
-        const crossed = tiersCrossed(oldRp, newRp);
-        const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
-        await this.updateProfile({
-            rankPoints: newRp,
-            money: profile.money + rewardMoney,
+        // RP and the tier reward are computed from the balances INSIDE the
+        // lock: two awards racing (a mission claim and a run payout) would
+        // otherwise both start from the same RP and the second would erase
+        // the first's points and its reward money together.
+        const { oldRp, newRp, crossed } = await this.mutateProfile(current => {
+            const oldRp = current.rankPoints;
+            const newRp = oldRp + Math.max(0, amount);
+            const crossed = tiersCrossed(oldRp, newRp);
+            const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
+            return {
+                patch: { rankPoints: newRp, money: current.money + rewardMoney },
+                result: { oldRp, newRp, crossed },
+            };
         });
         for (const tier of crossed) {
             for (const reward of tier.rewardItems) {
@@ -1130,14 +1261,19 @@ export class SaveService {
             await Promise.all(docs.map(d => d.remove()));
         };
 
-        await wipe(collections.pmdProfile);
+        // The profile is replaced wholesale rather than patched, but it still
+        // queues: dropping the document out from under a mutation in flight
+        // would make that mutation's upsert resurrect the save we just wiped.
+        await this.queueProfileWrite(async () => {
+            await wipe(collections.pmdProfile);
+            await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
+        });
         await wipe(collections.pmdRoster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdMissions);
         await wipe(collections.pmdProgress);
 
-        await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         for (const entry of blob.roster) {
             await collections.pmdRoster.insert({ ...entry, heldItem: entry.heldItem ?? null });
         }
@@ -1180,17 +1316,23 @@ export class SaveService {
     // ─── money ───
 
     async earnMoney(amount: number): Promise<number> {
-        const profile = await this.getProfile();
-        const updated = await this.updateProfile({ money: profile.money + Math.max(0, amount) });
-        return updated.money;
+        return this.mutateProfile(current => {
+            const money = current.money + Math.max(0, amount);
+            return { patch: { money }, result: money };
+        });
     }
 
-    /** False (and no change) when funds are insufficient. */
+    /**
+     * False (and no change) when funds are insufficient. The affordability
+     * check and the debit are one mutation, so two purchases racing the same
+     * balance cannot both read "affordable" and both go through.
+     */
     async spendMoney(amount: number): Promise<boolean> {
-        const profile = await this.getProfile();
-        if (profile.money < amount) return false;
-        await this.updateProfile({ money: profile.money - amount });
-        return true;
+        return this.mutateProfile(current =>
+            current.money < amount
+                ? { patch: {}, result: false }
+                : { patch: { money: current.money - amount }, result: true },
+        );
     }
 
     // ─── Trade Post withdrawal (doc 24 §5) ───
@@ -1293,16 +1435,11 @@ export class SaveService {
                 return { applied: true, kind: 'pokemon', rosterId: entry.id };
             }
             case 'poke': {
-                const profile = await this.getProfile();
-                const updated = await this.updateProfile({
-                    bankMoney: (profile.bankMoney ?? 0) + payload.poke,
+                const bankMoney = await this.mutateProfile(current => {
+                    const next = (current.bankMoney ?? 0) + payload.poke;
+                    return { patch: { bankMoney: next }, result: next };
                 });
-                return {
-                    applied: true,
-                    kind: 'poke',
-                    amount: payload.poke,
-                    bankMoney: updated.bankMoney ?? 0,
-                };
+                return { applied: true, kind: 'poke', amount: payload.poke, bankMoney };
             }
         }
     }
@@ -1312,13 +1449,16 @@ export class SaveService {
     /** Move carried Poké into the bank. False (and no change) when short. */
     async depositMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);
-        const profile = await this.getProfile();
-        if (clean <= 0 || profile.money < clean) return false;
-        await this.updateProfile({
-            money: profile.money - clean,
-            bankMoney: (profile.bankMoney ?? 0) + clean,
+        return this.mutateProfile(current => {
+            if (clean <= 0 || current.money < clean) return { patch: {}, result: false };
+            return {
+                patch: {
+                    money: current.money - clean,
+                    bankMoney: (current.bankMoney ?? 0) + clean,
+                },
+                result: true,
+            };
         });
-        return true;
     }
 
     /**
@@ -1330,25 +1470,25 @@ export class SaveService {
      */
     async spendBankMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);
-        const profile = await this.getProfile();
-        const banked = profile.bankMoney ?? 0;
-        if (clean < 0) return false;
-        if (banked < clean) return false;
-        await this.updateProfile({ bankMoney: banked - clean });
-        return true;
+        return this.mutateProfile(current => {
+            const banked = current.bankMoney ?? 0;
+            if (clean < 0) return { patch: {}, result: false };
+            if (banked < clean) return { patch: {}, result: false };
+            return { patch: { bankMoney: banked - clean }, result: true };
+        });
     }
 
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);
-        const profile = await this.getProfile();
-        const banked = profile.bankMoney ?? 0;
-        if (clean <= 0 || banked < clean) return false;
-        await this.updateProfile({
-            money: profile.money + clean,
-            bankMoney: banked - clean,
+        return this.mutateProfile(current => {
+            const banked = current.bankMoney ?? 0;
+            if (clean <= 0 || banked < clean) return { patch: {}, result: false };
+            return {
+                patch: { money: current.money + clean, bankMoney: banked - clean },
+                result: true,
+            };
         });
-        return true;
     }
 
     // ─── Play Yard (doc 26 §5) ───
