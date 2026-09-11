@@ -388,7 +388,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -428,6 +428,10 @@ export const pmdTownRecordsSchema = {
             type: 'object',
         },
         yard: {
+            type: 'object',
+        },
+        /** Daily one-shots (doc 21 §4): the coin flip's mirrored claim row. */
+        daily: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
