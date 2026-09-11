@@ -15,8 +15,11 @@ interface FakeSave {
 function configure(state: FakeSave): {
     service: FeatureGateService;
     markedBeats: string[];
+    saveWrites: string[];
 } {
     const markedBeats: string[] = [];
+    /** Every write the service attempts through the save layer, by method. */
+    const saveWrites: string[] = [];
     TestBed.configureTestingModule({
         providers: [
             {
@@ -26,6 +29,9 @@ function configure(state: FakeSave): {
                         rankPoints: state.rankPoints,
                         story: { beats: state.beats, choices: {}, witnessed: {} },
                     }),
+                    updateProfile: async () => void saveWrites.push('updateProfile'),
+                    setStoryFlag: async () => void saveWrites.push('setStoryFlag'),
+                    updateHome: async () => void saveWrites.push('updateHome'),
                 },
             },
             {
@@ -46,7 +52,7 @@ function configure(state: FakeSave): {
             },
         ],
     });
-    return { service: TestBed.inject(FeatureGateService), markedBeats };
+    return { service: TestBed.inject(FeatureGateService), markedBeats, saveWrites };
 }
 
 const rpFor = (tier: number) => RANK_TIERS.find(t => t.tier === tier)!.rpNeeded;
@@ -64,14 +70,16 @@ describe('FeatureGateService', () => {
         expect(await service.isRemembered('pond')).toBe(false);
     });
 
-    it('an anchor coming true remembers the feature and marks its beat', async () => {
+    it('an anchor coming true remembers the feature WITHOUT marking its beat', async () => {
         const { service, markedBeats } = configure({
             beats: { 'spine.square.charter': true },
             rankPoints: 0,
             clearedIds: ['frosty-forest'],
         });
         expect(await service.isRemembered('pond')).toBe(true);
-        expect(markedBeats).toContain('square.pond');
+        // The beat stays the unlock scene's to write — stamping it here is
+        // what disarmed Whiscash's scene (audit 2026-09-11 §F2)
+        expect(markedBeats).toEqual([]);
         // The signal mirrors the evaluation
         expect(service.remembered()['pond']).toBe(true);
         expect(service.remembered()['dojo']).toBe(false);
@@ -96,10 +104,50 @@ describe('FeatureGateService', () => {
             clearedIds: [],
         });
         expect(await service.isRemembered('pond')).toBe(true);
-        // No re-marking: the beat was already there
+        // The beat is read, never re-written
         expect(markedBeats).toEqual([]);
         // And the gate really would be false — its siblings stay forgotten
         expect(await service.isRemembered('yard')).toBe(false);
+    });
+
+    it('REGRESSION: evaluating is a pure read — every gate open, nothing written', async () => {
+        // The state that used to be maximally destructive: the charter plus
+        // Gold rank plus every anchor dungeon, so all six rows evaluate true
+        // on the very first refresh and all six beats look "newly satisfied".
+        const beats = {
+            'spine.square.charter': true,
+            'spine.act1.guild-induction': true,
+        };
+        const { service, markedBeats, saveWrites } = configure({
+            beats,
+            rankPoints: rpFor(4),
+            clearedIds: [
+                'tiny-woods',
+                'frosty-forest',
+                'mt-thunder',
+                'mt-blaze',
+                'western-cave',
+                'buried-relic',
+            ],
+        });
+        const before = JSON.stringify(beats);
+
+        const states = await service.refresh();
+        expect(Object.values(states).every(v => v === true)).toBe(true);
+
+        // `square.plot` marked here is Persian's grant cutscene never
+        // playing, and a home ladder stuck at ownedTier -1 forever
+        // (audit 2026-09-11 §F1) — the read must not write.
+        expect(markedBeats).toEqual([]);
+        expect(saveWrites).toEqual([]);
+        expect(JSON.stringify(beats)).toBe(before);
+
+        // ...and it stays a read on every later pass, not just the first
+        await service.refresh();
+        await service.snapshot();
+        await service.isRemembered('plot');
+        expect(markedBeats).toEqual([]);
+        expect(saveWrites).toEqual([]);
     });
 
     it('snapshot() returns one row per registry feature, in order', async () => {
