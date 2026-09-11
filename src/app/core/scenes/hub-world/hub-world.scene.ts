@@ -20,6 +20,9 @@ import { PartyDialogComponent } from '../../../shared/components/dialog/party-di
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -44,6 +47,9 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { ChatService } from '../../services/chat/chat.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -53,12 +59,16 @@ import {
     playTeamAlakazamIntro,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
+import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
+import { PlotScene } from '../plot/plot.scene';
 import { playAwakeningScene, AWAKENING_CHOICE_ID } from './awakening-cutscene';
 import { playGuildInduction, GUILD_DEX_NOS } from './guild-induction-cutscene';
 import { playVignetteBell, BELL_CHOICE_ID } from './vignette-bell-cutscene';
-import { playPlotGrant, PLOT_GRANT_DEX_NOS } from './plot-cutscene';
-import { PlotScene } from '../plot/plot.scene';
+import { playCharterScene, CHARTER_DEX_NOS } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { FeatureGateService } from '../../services/town/feature-gate.service';
+import { getTownFeature } from '../../../shared/config/town-features';
+import type { TownFeatureId } from '../../../shared/config/town-features';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -88,7 +98,12 @@ type StationKey =
     | 'party'
     | 'spring'
     | 'bank'
-    | 'guild';
+    | 'guild'
+    | 'pond'
+    | 'plot'
+    | 'yard'
+    | 'dojo'
+    | 'post';
 
 interface HubStation {
     key: StationKey;
@@ -102,6 +117,11 @@ interface HubStation {
     npcVariant?: string;
     /** Extra label lift so side-by-side stations (the Kecleon brothers) stack instead of overlap. */
     labelOffsetY?: number;
+    /**
+     * Town feature owning this station (doc 19): forgotten features render
+     * as a gray prop and play their keeper's closed line on walk-up.
+     */
+    feature?: TownFeatureId;
 }
 
 /** Walk-up interaction radius in pixels. */
@@ -125,7 +145,9 @@ export class HubWorldScene extends BaseScene {
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly musicService = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
+    private readonly featureGates = inject(FeatureGateService);
     private readonly trans = inject(TranslationService);
+    private readonly chat = inject(ChatService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -144,9 +166,26 @@ export class HubWorldScene extends BaseScene {
         // Coords are a first pass near the board; move via the Tiled
         // "Stations" object layer (point named 'guild') when the map gets one.
         { key: 'guild', label: "Lampkeepers' Guild", x: 476, y: 356, npcId: '0181', npcName: 'Ampharos' },
+        // Forgotten places (doc 19): sign props until each feature's ticket
+        // lands. PLACEHOLDER coords along the west/south edges (dev click
+        // logger first pass) — a Tiled "Stations" point per key overrides.
+        // Labels are re-resolved from each feature's `.name` i18n key at
+        // create time; the literals here are only the pre-create fallback.
+        { key: 'pond', label: 'The Old Pond', x: 74, y: 470, feature: 'pond' },
+        { key: 'plot', label: 'The Overgrown Plot', x: 170, y: 520, feature: 'plot' },
+        { key: 'yard', label: 'The Play Yard', x: 300, y: 545, feature: 'yard' },
+        { key: 'dojo', label: 'The Dojo', x: 545, y: 545, feature: 'dojo' },
+        { key: 'post', label: 'The Trade Post', x: 795, y: 520, feature: 'post' },
     ];
     private interactPrompt?: Phaser.GameObjects.Text;
     private nearestStation: HubStation | null = null;
+    /** Rotates Ampharos's standing/ambient lines between visits (doc 23 §7). */
+    private guildLineCursor = 0;
+    /** Static station NPC sprites by key — cutscenes hide one while a staged twin walks. */
+    private readonly stationNpcSprites = new Map<
+        string,
+        { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Sprite }
+    >();
     private dialogBusy = false;
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
     private hubGhosts = new Map<
@@ -166,6 +205,8 @@ export class HubWorldScene extends BaseScene {
     >();
     private hubGhostsLoading = new Set<string>();
     private lastHubPresenceSync = 0;
+    /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
+    private chatBubbles?: ChatBubbleManager;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -224,6 +265,10 @@ export class HubWorldScene extends BaseScene {
 
         // Move-flourish particles (doc 08): same rig as the dungeon
         this.particleLoader.preloadManifest(this);
+
+        // Forgotten-place prop (doc 19): the same object-sprite family the
+        // dungeon loads (Stairs_Down.None, Trap_*.None)
+        this.load.image('Sign.None', this.assetService.getAssetUrl('objects/Sign.None.png'));
 
         // West-road marker (doc 22 §2): a forgotten sign until square.plot
         this.load.image('sign-none', this.assetService.getAssetUrl('objects/Sign.None.png'));
@@ -324,11 +369,13 @@ export class HubWorldScene extends BaseScene {
         // The west road (doc 22 §2): forgotten sign or open exit to the plot
         await this.createPlotGate();
 
-        // Any open dialog OR the Tab menu owns input: the walker stops
-        // (Phaser reads key STATE, so only a shared gate can stop it —
-        // doc 10 input worlds)
+        // Any open dialog OR the Tab menu OR a focused chat input owns
+        // input: the walker stops (Phaser reads key STATE, so only a shared
+        // gate can stop it — doc 10 input worlds)
         this.player.isUiCaptured = () =>
-            this.dialogService.hasOpenDialogs() || this.hubMenu.open();
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.chat.inputCaptured();
 
         // Hub Tab menu hooks (doc 08): the Angular overlay owns the menu;
         // move picks flourish here and replicate to the party as an emote
@@ -362,7 +409,12 @@ export class HubWorldScene extends BaseScene {
                 this.cutsceneActive ||
                 audioDialogOpen ||
                 this.dialogService.hasOpenDialogs() ||
-                this.hubMenu.open() // ESC is closing the Tab menu right now
+                this.hubMenu.open() || // ESC is closing the Tab menu right now
+                // ESC is closing the chat input/panel — inputCaptured keeps a
+                // short grace after blur so the SAME keypress can't fall
+                // through here and open audio settings (doc 23 §4)
+                this.chat.inputCaptured() ||
+                this.chat.panelOpen()
             ) {
                 return;
             }
@@ -384,6 +436,40 @@ export class HubWorldScene extends BaseScene {
                 this.keepLabelOnMap(this.interactPrompt);
             }
         });
+
+        // Chat bubbles (doc 23 §2): one per speaker, above where the ghost
+        // name label sits, glued on postupdate like the interact prompt.
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.chatBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                // Hub text rule (addHubText): size 8 → HUB_ZOOM × 8/16 integer
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 61,
+                reducedMotion,
+            }),
+        );
+        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+            if (key === 'self') {
+                const s = this.player?.sprite;
+                return s ? { x: s.x, y: s.y - 26 } : null;
+            }
+            const ghost = this.hubGhosts.get(key);
+            return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
+        };
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
+            // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
+            if (!bubbleAnchor(speakerId)) return;
+            this.chatBubbles.show(speakerId, text);
+            this.chatBubbles.updatePositions(bubbleAnchor);
+        });
+        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
         // Team management / Luminous Spring can change WHO the leader is or
         // what species they are — when any UI closes, re-check and swap the
@@ -455,6 +541,13 @@ export class HubWorldScene extends BaseScene {
     private stationNpcAt(key: string): StagePoint | null {
         const station = this.stations.find(s => s.key === key && s.npcId);
         return station ? { x: station.x, y: station.y } : null;
+    }
+
+    /** Hide/show a station's static NPC while a staged twin acts for it. */
+    private setStationNpcVisible(key: string, visible: boolean): void {
+        const sprites = this.stationNpcSprites.get(key);
+        sprites?.sprite.setVisible(visible);
+        sprites?.shadow.setVisible(visible);
     }
 
     /**
@@ -597,6 +690,36 @@ export class HubWorldScene extends BaseScene {
                 const tone = picks?.[BELL_CHOICE_ID];
                 if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
                 await this.storyState.markBeat('act1.vignette-bell');
+                return;
+            }
+
+            // square.charter (doc 19): once the team is inducted, Ampharos
+            // finally asks Kangaskhan for the founding ledger. No cast
+            // lines, so the leader stand-in covers partner-less saves.
+            const charterScript = castScript ?? (await this.buildLeaderStandInScript());
+            if (
+                charterScript &&
+                (await this.storyState.hasBeat('act1.guild-induction')) &&
+                !(await this.storyState.hasBeat('square.charter'))
+            ) {
+                const script = charterScript;
+                await this.runStoryScene(script, CHARTER_DEX_NOS, () =>
+                    playCharterScene({
+                        stage: this.sceneStage!,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: s => this.storyState.speciesName(s),
+                        say: lines => this.sayStory(lines),
+                        npcAt: key => this.stationNpcAt(key),
+                        setStationNpcVisible: (key, visible) =>
+                            this.setStationNpcVisible(key, visible),
+                        playSfx: key => void this.battleSfx.play(key),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                );
+                await this.storyState.markBeat('square.charter');
+                // The recovered charter opens the Team Log, once, right here
+                this.openSimpleDialog(TeamLogDialogComponent);
                 return;
             }
 
@@ -1388,15 +1511,43 @@ export class HubWorldScene extends BaseScene {
         }).setScale(scale);
     }
 
+    /** Muted label tint for forgotten places (the gray of doc 19's fiction). */
+    private static readonly FORGOTTEN_LABEL_COLOR = '#8892a8';
+
     private async createStations(): Promise<void> {
+        // Town-feature states, evaluated once per hub entry (doc 19). A
+        // feature remembered mid-visit re-renders on the next entry.
+        const remembered = await this.featureGates.refresh();
+
         for (const station of this.stations) {
+            const forgotten = station.feature !== undefined && !remembered[station.feature];
+            // Feature stations take their display name from the feature's
+            // i18n subtree; the hardcoded label is only the fallback.
+            const labelText = station.feature
+                ? this.storyText(`${getTownFeature(station.feature).keyBase}.name`)
+                : station.label;
             const labelY = station.y - 30 + (station.labelOffsetY ?? 0);
-            const label = this.addHubText(station.x, labelY, station.label, 12, {
-                color: station.key === 'gate' ? '#ffd54f' : '#ffffff',
+            const label = this.addHubText(station.x, labelY, labelText, 12, {
+                color:
+                    station.key === 'gate'
+                        ? '#ffd54f'
+                        : forgotten
+                          ? HubWorldScene.FORGOTTEN_LABEL_COLOR
+                          : '#ffffff',
             })
                 .setOrigin(0.5, 1)
                 .setDepth(50);
             this.keepLabelOnMap(label);
+
+            // Forgotten-place prop (doc 19): a sign, grayed out — the label
+            // text plus the prop carry the state, never colour alone (the
+            // walk-up line says it in words too).
+            if (station.feature) {
+                this.add
+                    .image(station.x, station.y, 'Sign.None')
+                    .setAlpha(forgotten ? 0.55 : 1)
+                    .setDepth(30);
+            }
 
             if (station.key === 'gate') {
                 // Make the adventure entry point unmissable (doc 08 §1)
@@ -1428,6 +1579,7 @@ export class HubWorldScene extends BaseScene {
                         driver.ensureAnimations();
                         driver.setIdle('down');
                         sprites.sprite.setDepth(40);
+                        this.stationNpcSprites.set(station.key, sprites);
                         if (station.npcVariant) await manager.switchVariant('0000');
                     }
                 } catch {
@@ -1486,6 +1638,8 @@ export class HubWorldScene extends BaseScene {
         // cutsceneActive: Space/Enter advance dialogue, not stations
         if (!this.nearestStation || this.dialogBusy || this.cutsceneActive) return;
         if (this.dialogService.hasOpenDialogs() || this.hubMenu.open()) return;
+        // Typing 'e'/space into the chat field must not open a station
+        if (this.chat.inputCaptured()) return;
         void this.openStation(this.nearestStation.key);
     }
 
@@ -1527,7 +1681,35 @@ export class HubWorldScene extends BaseScene {
             case 'guild':
                 await this.openGuildStation();
                 return;
+            case 'pond':
+            case 'plot':
+            case 'yard':
+            case 'dojo':
+            case 'post':
+                await this.openTownStation(key);
+                return;
         }
+    }
+
+    /**
+     * A town-feature station (doc 19): forgotten places answer in the
+     * keeper's voice and stay shut; remembered ones open a keyed
+     * "coming soon" placeholder — the sibling feature tickets swap in the
+     * real dialog here and change nothing else.
+     */
+    private async openTownStation(id: TownFeatureId): Promise<void> {
+        const def = getTownFeature(id);
+        if (!(await this.featureGates.isRemembered(id))) {
+            await this.sayStory([this.storyText(`${def.keyBase}.closed`)]);
+            return;
+        }
+        const data: ConfirmData = {
+            title: this.storyText(`${def.keyBase}.name`),
+            body: this.storyText(`${def.keyBase}.soon`),
+            confirmLabel: this.storyText('story.square.soon.ok'),
+            cancelLabel: this.storyText('story.square.soon.close'),
+        };
+        this.openSimpleDialog(ConfirmDialogComponent, data);
     }
 
     /**
@@ -1549,7 +1731,22 @@ export class HubWorldScene extends BaseScene {
                 return;
             }
             if (await this.storyState.hasBeat('act1.guild-induction')) {
-                await this.sayStory([master('story.act1.guild.done.1')]);
+                // Chat badge beat (doc 23 §7): once, the Guildmaster hands
+                // the team its Quick Chat words; afterwards the standing
+                // line rotates with two chat-flavored ambient lines.
+                if (!(await this.storyState.hasBeat('square.chat-intro'))) {
+                    await this.sayStory([master('story.square.chat.badge')]);
+                    await this.storyState.markBeat('square.chat-intro');
+                    return;
+                }
+                const standingLines = [
+                    'story.act1.guild.done.1',
+                    'story.square.chat.ambient.1',
+                    'story.square.chat.ambient.2',
+                ] as const;
+                await this.sayStory([
+                    master(standingLines[this.guildLineCursor++ % standingLines.length]),
+                ]);
                 return;
             }
             await this.runStoryScene(script, [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
@@ -1783,10 +1980,14 @@ export class HubWorldScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        // Bubbles must never leak across scene visits (doc 23 §2)
+        this.chatBubbles?.destroyAll();
+        this.chatBubbles = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;
         this.hubMenu.onUseMove = undefined;
+        this.stationNpcSprites.clear();
         this.destroyHubGhosts();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);
@@ -1799,7 +2000,9 @@ export class HubWorldScene extends BaseScene {
             this.selectOpen ||
             this.cutsceneActive ||
             this.dialogService.hasOpenDialogs() ||
-            this.hubMenu.open()
+            this.hubMenu.open() ||
+            // Enter in the chat input SENDS — it must never open the gate
+            this.chat.inputCaptured()
         ) {
             return;
         }

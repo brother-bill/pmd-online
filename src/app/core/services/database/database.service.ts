@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import { LoggerService } from '../logger/logger.service';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 
@@ -156,6 +156,28 @@ export interface PmdRunState {
 }
 
 /**
+ * Town-feature persistence (doc 19) — one doc, id 'main'. Every field is
+ * optional: sibling feature tickets extend it with identity migrations.
+ * Local-only until pmd-contracts M-A adds it to the save blob (the blob
+ * schema strips unknown keys today — doc 21 §3.6).
+ */
+export interface PmdTownRecords {
+    id: string;
+    /** ticketId → held count. */
+    tickets?: Record<string, number>;
+    /** ticketId → per-day earn ledger (doc 21 §4 day-caps). */
+    ticketDay?: Record<string, { day: string; earned: number }>;
+    quickChatUnlocked?: string[];
+    mutedPeers?: string[];
+    chatOptIn?: boolean;
+    /** Opaque records owned by the later feature tickets. */
+    fishing?: Record<string, unknown>;
+    dojo?: Record<string, unknown>;
+    yard?: Record<string, unknown>;
+    updatedAt?: string;
+}
+
+/**
  * The player's home on the west-road plot (doc 22 §4): singleton (id
  * 'main'), all fields optional beyond the id. T2a writes tier/visibility;
  * rooms/placed/residents belong to later tickets and stay untyped records
@@ -183,6 +205,7 @@ interface DatabaseCollections {
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
+    pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
 type MyDatabase = RxDatabase<DatabaseCollections>;
@@ -272,6 +295,9 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                pmdTownRecords: {
+                    schema: pmdTownRecordsSchema,
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,

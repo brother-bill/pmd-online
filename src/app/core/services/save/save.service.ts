@@ -7,6 +7,7 @@ import type {
     PmdMissionStatus,
     PmdProfile,
     PmdRosterEntry,
+    PmdTownRecords,
 } from '../database/database.service';
 import {
     getPMDSpriteInfo,
@@ -627,6 +628,39 @@ export class SaveService {
             await existing.incrementalPatch({ qty: existing.qty - qty });
         }
         return true;
+    }
+
+    // ─── town records (doc 19) ───
+
+    /**
+     * The town-feature doc (tickets, chat prefs, later feature records).
+     * NOT part of the synced save blob yet: PmdSaveBlobSchema strips
+     * unknown keys (doc 21 §3.6), so this survives offline play perfectly
+     * but not a cloud restore — milestone M-A adds it to the contracts
+     * blob and importBlob together.
+     */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(PROFILE_ID).exec();
+        if (existing) return existing.toJSON() as PmdTownRecords;
+        const fresh: PmdTownRecords = { id: PROFILE_ID, updatedAt: new Date().toISOString() };
+        await collections.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    async updateTownRecords(
+        patch: Partial<Omit<PmdTownRecords, 'id'>>,
+    ): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: PROFILE_ID,
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdTownRecords.upsert(updated);
+        return updated;
     }
 
     // ─── missions (doc 05) ───
