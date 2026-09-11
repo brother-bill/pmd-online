@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
@@ -53,6 +54,19 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
             <div class="peer">
                 <div class="peer-name">
                     {{ peer.badge }} {{ peer.name }}
+                    @if (chat.chatEnabled) {
+                    <!-- One-tap chat mute (doc 23 §6) — stored by team-name
+                         hash, so it survives the peer's next page load -->
+                    <button
+                        type="button"
+                        class="mute-btn"
+                        [class.active]="chat.isMuted(peer.name)"
+                        (click)="chat.toggleMute(peer.name)"
+                        [attr.aria-pressed]="chat.isMuted(peer.name)"
+                        [attr.aria-label]="'Mute ' + peer.name + ' in chat'">
+                        {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
+                    </button>
+                    }
                     @if (inDanger(peer.peerId)) {
                     <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔</span>
                     }
@@ -63,7 +77,7 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
                 <div class="peer-detail">
                     <span class="peer-where">
                         {{ peer.species }} ·
-                        {{ peer.location === 'hub' ? 'Square' : 'B' + peer.floor + 'F' }}
+                        {{ peer.location === 'hub' ? 'Square' : peer.location === 'plot' ? 'West Road' : 'B' + peer.floor + 'F' }}
                         @if (peer.inCutscene) { · 🎬 in a scene }
                     </span>
                     <!-- Guild seal (doc 28 §2): glyph AND word, both states -->
@@ -148,6 +162,20 @@ import { RegisteredSealComponent } from '../../registered-seal/registered-seal.c
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            .mute-btn {
+                pointer-events: auto;
+                background: transparent;
+                border: none;
+                padding: 0 2px;
+                cursor: pointer;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                opacity: 0.55;
+            }
+
+            .mute-btn.active {
+                opacity: 1;
+            }
+
             .peer-detail {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 margin: 2px 0 4px;
@@ -188,6 +216,7 @@ export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
+    protected readonly chat = inject(ChatService);
 
     /** Downed spectator (doc 10 §5) — the banner explains the way back. */
     protected readonly selfDown = computed(

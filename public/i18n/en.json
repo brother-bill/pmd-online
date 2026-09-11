@@ -1203,6 +1203,901 @@
                 "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
                 "no_room": "Your roster is still full — {{species}} will keep waiting."
             }
+        },
+        "dojo": {
+            "title": "Marowak Dojo",
+            "leave": "Leave the mat",
+            "tab": {
+                "mazes": "Mazes",
+                "spar": "Spar",
+                "belts": "Belts & Prizes"
+            },
+            "belt": {
+                "white": "White Belt",
+                "yellow": "Yellow Belt",
+                "orange": "Orange Belt",
+                "green": "Green Belt",
+                "blue": "Blue Belt",
+                "brown": "Brown Belt",
+                "black": "Black Belt"
+            },
+            "ruleset": {
+                "bare": "the bare mat",
+                "pillars": "pillars",
+                "hazard": "pillars and traps",
+                "tide": "pillars and water",
+                "master": "the master's mat"
+            },
+            "rule": {
+                "bare": "nothing to hide behind",
+                "pillars": "pillars",
+                "water": "water",
+                "traps": "traps"
+            },
+            "mazes": {
+                "lede": "Every fighter here is somebody you know. That is the point.",
+                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
+                "ruleset": "Level cap {{cap}} · {{hazards}}",
+                "fight": "Step up",
+                "fight-a11y": "Fight {{name}}",
+                "won": "· won {{count}}×",
+                "locked": "Locked — earn the {{belt}} first"
+            },
+            "spar": {
+                "empty": "The mats are empty."
+            },
+            "belts": {
+                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
+                "held": "— earned",
+                "not-held": "— not yet",
+                "opens": "Opens: {{rulesets}}",
+                "opens-nothing": "Opens nothing further — the wall ends here.",
+                "prizes": "First-clear prizes",
+                "prize": "{{item}} ×{{qty}}"
+            },
+            "results": {
+                "title": "Bout results",
+                "subtitle": "Marowak Dojo",
+                "won": "A clean win.",
+                "lost": "Down on the mat.",
+                "won-body": "Marowak nods once. That is the whole ceremony.",
+                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
+                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
+                "belt": "Earned the {{belt}}",
+                "prize": "First-clear prize: {{item}} ×{{qty}}",
+                "tickets": "Earned {{count}} dojo ticket(s)",
+                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
+                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
+                "team": "On the mat",
+                "leave": "Leave the mat"
+            },
+            "bout": {
+                "marowak-first": {
+                    "name": "Marowak, the first lesson"
+                },
+                "bidoof-gang": {
+                    "name": "The Bidoof gang, all four"
+                },
+                "magnemite-patrol": {
+                    "name": "Magnemite's patrol drill"
+                },
+                "kecleon-dispute": {
+                    "name": "The Kecleon brothers' berry dispute"
+                },
+                "team-rascal": {
+                    "name": "Team Rascal, allegedly training"
+                },
+                "team-alakazam": {
+                    "name": "Team Alakazam, visiting"
+                },
+                "marowak-last": {
+                    "name": "Marowak, the last lesson"
+                }
+            }
+        },
+        "square": {
+            "dojo": {
+                "closed": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now.",
+                "first": {
+                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
+                },
+                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
+                "sos": {
+                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
+                },
+                "label": {
+                    "closed": "The old dojo"
+                },
+                "name": "The Dojo",
+                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
+                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
+                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
+            },
+            "pond": {
+                "closed": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it.",
+                "unlock": {
+                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
+                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
+                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
+                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
+                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open.",
+                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows."
+                },
+                "name": "The Old Pond",
+                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
+                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
+                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
+                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
+            },
+            "chat": {
+                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "ambient": {
+                    "1": "A good word at the right moment carries further than any move I know.",
+                    "2": "The guild's first rule of talk: light, never heat."
+                },
+                "name": "Guild Chat",
+                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
+                "open": "The guild relay is back in service — other teams' voices on the evening air.",
+                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+            },
+            "log": {
+                "title": "Team Log",
+                "close": "Close",
+                "tab": {
+                    "charter": "Charter",
+                    "town": "Town"
+                },
+                "state": {
+                    "remembered": "Remembered",
+                    "forgotten": "Forgotten"
+                },
+                "town": {
+                    "placeholder": "The town keeps its opinions to itself. For now."
+                }
+            },
+            "soon": {
+                "ok": "OK",
+                "close": "Close"
+            },
+            "charter": {
+                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
+                "2": "Kangaskhan. The guild's ledger. You have it.",
+                "3": "Mm.",
+                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
+                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
+                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "7": "(The Town Charter has been copied into your Team Log.)",
+                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
+            },
+            "yard": {
+                "name": "The Play Yard",
+                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
+                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
+                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
+                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
+                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
+            },
+            "plot": {
+                "name": "The Overgrown Plot",
+                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. —Chansey",
+                "open": "The plot is cleared and staked. Chansey has the second page ready, dear.",
+                "closed": "An overgrown plot behind a rope. A weathered sign: registered, awaiting… the rest has faded.",
+                "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
+                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+            },
+            "post": {
+                "name": "The Trade Post",
+                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty! When it comes back, I'll run it — properly. —Kecleon",
+                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
+                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
+                "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
+                "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. —Kecleon"
+            }
+        },
+        "yard": {
+            "dialog": {
+                "title": "Play Yard",
+                "pick": "Pick a table"
+            },
+            "station": {
+                "notice": "Play Yard",
+                "chess": "Chess Table",
+                "gummi": "Gummi Drop Table",
+                "memory": "Concentration Table"
+            },
+            "opening": {
+                "1": "Oh — hey! You found the yard. Nobody ever finds the yard.",
+                "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
+                "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
+                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
+                "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
+            },
+            "board": {
+                "selected": "selected",
+                "legal": "legal move"
+            },
+            "game": {
+                "chess": {
+                    "name": "Chess",
+                    "blurb": "The Bidoof Gang against Team Rascal. Full rules, no clock unless you want one."
+                },
+                "gummi": {
+                    "name": "Gummi Drop",
+                    "blurb": "Drop gummis down the chutes. Four in a row takes the jar."
+                },
+                "memory": {
+                    "name": "Concentration",
+                    "blurb": "Face-down portraits, two flips a turn. Two to four players."
+                },
+                "moves": "Moves",
+                "no-moves": "No moves yet.",
+                "clock": "Clock",
+                "clock-off": "Off",
+                "clock-minutes": "{{n}} minutes",
+                "clock-left": "{{time}} left",
+                "your-turn": "Your turn.",
+                "their-turn": "{{who}} is thinking.",
+                "waiting": "Waiting for the table.",
+                "draw-offered": "A draw has been offered.",
+                "offer-draw": "Offer draw",
+                "accept-draw": "Accept draw",
+                "resign": "Resign",
+                "claim-threefold": "Claim draw (repetition)",
+                "claim-fifty-move": "Claim draw (fifty moves)"
+            },
+            "lobby": {
+                "seats": "Seats",
+                "ready": "ready",
+                "waiting": "not ready",
+                "ready-up": "Ready",
+                "unready": "Not ready",
+                "remove": "Ask to stand",
+                "empty": "Nobody is seated yet.",
+                "spectators": "{{n}} watching",
+                "invite": "Ask someone to play",
+                "start": "Start",
+                "leave": "Leave the table",
+                "you": "You",
+                "peer": "Traveller {{id}}"
+            },
+            "result": {
+                "claimed": "You claimed the game",
+                "draw": "A draw",
+                "lost": "They claimed the game",
+                "tickets": "{{n}} play tickets",
+                "capped": "no tickets — that's today's lot"
+            },
+            "end": {
+                "resigned": "someone left the table",
+                "agreed-draw": "agreed a draw"
+            },
+            "chess": {
+                "board": "Chess board, eight by eight",
+                "promote": "Promote to",
+                "promote-cancel": "Pick another square",
+                "promote-queen": "Queen",
+                "promote-rook": "Rook",
+                "promote-bishop": "Bishop",
+                "promote-knight": "Knight",
+                "side": {
+                    "gang": "the Bidoof Gang",
+                    "rascal": "Team Rascal"
+                },
+                "log": {
+                    "move": "{{n}}. {{move}}"
+                },
+                "end": {
+                    "checkmate": "checkmate",
+                    "stalemate": "stalemate",
+                    "threefold": "draw by repetition",
+                    "fifty-move": "draw by the fifty-move rule",
+                    "material": "draw — not enough pieces left to mate"
+                },
+                "cell": {
+                    "empty": "{{square}}, empty",
+                    "gang-pawn": "{{square}}, Gang Bidoof",
+                    "gang-knight": "{{square}}, Gang Corphish",
+                    "gang-bishop": "{{square}}, Gang Sunflora",
+                    "gang-rook": "{{square}}, Gang Loudred",
+                    "gang-queen": "{{square}}, Gang Chatot",
+                    "gang-king": "{{square}}, Gang Wigglytuff",
+                    "rascal-pawn": "{{square}}, Rascal Grimer",
+                    "rascal-knight": "{{square}}, Rascal Shuppet",
+                    "rascal-bishop": "{{square}}, Rascal Zubat",
+                    "rascal-rook": "{{square}}, Rascal Koffing",
+                    "rascal-queen": "{{square}}, Rascal Drifblim",
+                    "rascal-king": "{{square}}, Rascal Skuntank"
+                }
+            },
+            "gummi": {
+                "board": "Gummi Drop board, seven chutes, six rows",
+                "log": {
+                    "drop": "Seat {{seat}} dropped into chute {{col}}"
+                },
+                "end": {
+                    "line": "four in a row",
+                    "full": "the board filled up — a draw"
+                },
+                "cell": {
+                    "empty": "Chute {{col}}, row {{row}}, empty",
+                    "filled": "Chute {{col}}, row {{row}}, {{gummi}} from seat {{seat}}"
+                }
+            },
+            "memory": {
+                "board": "Concentration board, six by four",
+                "log": {
+                    "match": "Seat {{seat}} took a pair",
+                    "miss": "Seat {{seat}} missed"
+                },
+                "end": {
+                    "pairs": "all the pairs are gone",
+                    "tied": "all the pairs are gone — a tie"
+                },
+                "cell": {
+                    "down": "Card {{n}}, face down",
+                    "up": "Card {{n}}, face up",
+                    "claimed": "Card {{n}}, taken by seat {{seat}}"
+                }
+            },
+            "persona": {
+                "munchlax": {
+                    "name": "Munchlax",
+                    "greet": "Best of three? …That's the same as best of one but longer. I like longer.",
+                    "tell": "I'm going to take whatever you leave lying about. I'm telling you now so it's fair.",
+                    "win": "I WON! Did you see? Someone tell Bidoof I won.",
+                    "lose": "Aw. Again? Again. Sit down, again.",
+                    "draw": "Nobody won. That means we both have to stay. Excellent."
+                },
+                "alakazam": {
+                    "name": "Alakazam",
+                    "greet": "Three moves ahead is enough for this table. I will not pretend otherwise.",
+                    "tell": "I see your threat. I do not always see the one behind it.",
+                    "win": "Well played to the eighth move. Come back and take the ninth.",
+                    "lose": "You saw further than I did. That is worth more than the ticket.",
+                    "draw": "Even. Rare, and honestly earned."
+                },
+                "bidoof": {
+                    "name": "Bidoof",
+                    "greet": "Yup yup! I don't really have a plan. That's the fun bit!",
+                    "tell": "I'm just going to put it somewhere and see what happens.",
+                    "win": "I won! I won and I don't know how!",
+                    "lose": "Aw shucks. Good game though! Real good game.",
+                    "draw": "A tie! That's like both of us winning, right?"
+                },
+                "chatot": {
+                    "name": "Chatot",
+                    "greet": "The Guildmaster taught me this. He is terrible at it. I am worse.",
+                    "tell": "If you leave something big out, I am taking it. I will not think about why.",
+                    "win": "Squawk! Note it in the ledger. Note it TWICE.",
+                    "lose": "That was a trap. That was clearly a trap. I walked right in.",
+                    "draw": "A draw. Acceptable. Barely. Squawk."
+                },
+                "wobbuffet": {
+                    "name": "Wobbuffet",
+                    "greet": "Wobbuffet! (He would like to play. That is all he ever says.)",
+                    "tell": "He remembers about half of what he sees. He is honest about which half he doesn't.",
+                    "win": "WOBBUFFET! (He is very pleased.)",
+                    "lose": "Wob… buffet. (He takes it well.)",
+                    "draw": "Wobbuffet? (He seems to think that counts.)"
+                }
+            },
+            "prize": {
+                "table-gummi": {
+                    "name": "Gummi Drop table",
+                    "blurb": "A table for your home. Opens the same lobby the yard's does."
+                },
+                "table-chess": {
+                    "name": "Chess table",
+                    "blurb": "Bidoof Gang set included. Nobody knows where the Wigglytuff piece came from."
+                },
+                "table-memory": {
+                    "name": "Concentration table",
+                    "blurb": "A table for your home, and a deck that is never in the same order twice."
+                },
+                "phrase-good-game": {
+                    "name": "Quick chat: “Good game!”",
+                    "blurb": "Say it and mean it. Mostly."
+                },
+                "phrase-your-move": {
+                    "name": "Quick chat: “Your move.”",
+                    "blurb": "For when the silence has gone on long enough."
+                },
+                "phrase-rematch": {
+                    "name": "Quick chat: “Rematch?”",
+                    "blurb": "The only word the yard really needs."
+                },
+                "title-regular": {
+                    "name": "Title: Yard Regular",
+                    "blurb": "You are here most days. Everyone has noticed."
+                },
+                "title-good-sport": {
+                    "name": "Title: Good Sport",
+                    "blurb": "Awarded for the games you lost well."
+                }
+            }
+        },
+        "home": {
+            "closed": {
+                "1": "A grass-grown road runs west out of the square. The town has forgotten where it goes — and it is not telling you yet."
+            },
+            "plot": {
+                "tent": "Your Tent",
+                "leave": "Leave",
+                "sign": {
+                    "1": "The paint has washed to a whisper: …OME. Someone has carved fresh letters beneath it: YOURS.",
+                    "label": "Weathered Sign"
+                },
+                "pond": {
+                    "1": "A quiet dip in the ground holds last night's rain. It looks like it is waiting to be a pond.",
+                    "label": "Rain Hollow"
+                },
+                "door": "Your Door"
+            },
+            "persian": {
+                "tier0": {
+                    "1": "You. The small team. The guild bunks are full — Ampharos has started stacking recruits like firewood.",
+                    "2": "West of the square there is a road nobody has walked in years. At the end of it, a plot. I hold the deed.",
+                    "3": "A plot of… grass?",
+                    "4": "A plot of POTENTIAL. And a tent. The tent is free — it would embarrass this bank to charge for canvas.",
+                    "5": "Walls come later, and walls cost. A cabin. A house. An extension, if you insist on breeding ambition. The bank will remember the terms when you are ready.",
+                    "6": "We will take it! …We will take it?",
+                    "7": "Interest is only the world remembering it lent you something. Walk west. Try not to get forgotten again."
+                },
+                "tier1": {
+                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once.",
+                    "buy": "Persian: “One cabin. Four walls, one door, and the bank's compliments. Do not lean on the door.”"
+                },
+                "tier2": {
+                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose.",
+                    "buy": "Persian: “A house. Rooms with names, dear. Try to give them nice ones.”"
+                },
+                "tier3": {
+                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is.",
+                    "buy": "Persian: “An extension. You have officially outgrown your own walls, which is the only kind of growing this bank respects.”"
+                },
+                "tier4": {
+                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back.",
+                    "buy": "Persian: “A yard. Fenced sky. There is nothing left on that road to sell you — congratulations, and do come in for tea.”"
+                }
+            },
+            "tier0": {
+                "name": "Campsite"
+            },
+            "tier1": {
+                "name": "Cabin"
+            },
+            "tier2": {
+                "name": "House"
+            },
+            "tier3": {
+                "name": "Extension"
+            },
+            "tier4": {
+                "name": "Yard"
+            },
+            "layer": {
+                "floor": "Ground",
+                "rug": "Rug",
+                "object": "Floor",
+                "wall": "Wall",
+                "surface": "Tabletop"
+            },
+            "room": {
+                "main": "Main Room",
+                "ext": "Back Room",
+                "yard": "Yard"
+            },
+            "furniture": {
+                "chest": "Chest",
+                "sign": "Yard Sign",
+                "pot": "Clay Pot",
+                "tent": "Tent",
+                "fence": "Fence Post",
+                "campfire": "Campfire",
+                "bed": "Bed",
+                "table": "Table",
+                "chair_wood": "Wooden Chair",
+                "chair_soft": "Soft Chair",
+                "bookshelf": "Bookshelf",
+                "rug_round": "Round Rug",
+                "rug_long": "Long Rug",
+                "lamp": "Lamp",
+                "plant_leafy": "Leafy Plant",
+                "plant_tall": "Tall Plant",
+                "crate": "Crate",
+                "barrel": "Barrel",
+                "cushion": "Cushion",
+                "clock": "Wall Clock",
+                "painting_small": "Small Painting",
+                "painting_large": "Large Painting",
+                "window": "Window",
+                "banner": "Banner",
+                "stove": "Stove",
+                "bench": "Bench",
+                "mailbox": "Mailbox",
+                "well": "Well",
+                "vase": "Vase",
+                "teaset": "Tea Set",
+                "candle": "Candle",
+                "floor_tiles": "Floor Tiles",
+                "flowerbed": "Flower Bed",
+                "punching_bag": "Punching Bag",
+                "trophy_shelf": "Trophy Shelf",
+                "chess_table": "Chess Table",
+                "card_table": "Card Table",
+                "aquarium": "Aquarium",
+                "fish_mount": "Fish Mount",
+                "driftwood_table": "Driftwood Table",
+                "bell": "Bell",
+                "lantern_paper": "Paper Lantern",
+                "lantern_stone": "Stone Lantern",
+                "bidoof_plaque": "Bidoof Plaque"
+            },
+            "editor": {
+                "title": "Home Editor",
+                "opened": "Home editor open. Arrows move the cursor.",
+                "closed": "Home editor closed. Everything is saved.",
+                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin.",
+                "fits": "Fits here.",
+                "slots": "{{used}} of {{total}} spaces used",
+                "cursor-at": "Cursor at column {{x}}, row {{y}}",
+                "rooms": "Rooms",
+                "move": "Move the cursor",
+                "holding": "Holding {{item}}.",
+                "empty-hands": "Nothing in hand. Pick something from the palette.",
+                "pick-something": "Pick a piece from the palette to place it.",
+                "selected": "{{item}} in hand.",
+                "placed": "{{item}} placed.",
+                "picked-up": "{{item}} picked up and put away.",
+                "rotated": "{{item}} turned.",
+                "no-rotation": "{{item}} only faces one way.",
+                "nothing-held": "Nothing in hand.",
+                "nothing-here": "Nothing here to pick up.",
+                "none-left": "You have no {{item}} left to place.",
+                "nothing-to-undo": "Nothing left to undo.",
+                "undone": "Undone.",
+                "wallpaper-set": "Walls redone in {{item}}.",
+                "floor-set": "Floor redone in {{item}}.",
+                "swatch-locked": "You do not own the {{item}} swatch yet.",
+                "no-swatch-outdoors": "The sky does not take wallpaper.",
+                "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
+                "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
+                "art-pending-short": "ART",
+                "row-label": "{{item}}, {{layer}}, {{count}} owned",
+                "swatch-label": "{{item}}, {{section}}",
+                "tab": {
+                    "cursor": "Cursor",
+                    "palette": "Furniture",
+                    "swatches": "Swatches"
+                },
+                "section": {
+                    "wall": "Wallpaper",
+                    "floor": "Floor"
+                },
+                "action": {
+                    "rotate": "Rotate",
+                    "place": "Place",
+                    "pick-up": "Pick up",
+                    "undo": "Undo",
+                    "done": "Done",
+                    "decorate": "Decorate"
+                },
+                "hint": {
+                    "keyboard": "Arrows move · R turns · Enter places · Backspace undoes · Esc is done",
+                    "touch": "Tap a square to move the cursor, then use the buttons below."
+                },
+                "blocked": {
+                    "unknown-piece": "That is not something you can put down.",
+                    "out-of-bounds": "That does not fit inside the room.",
+                    "occupied": "Something is already there.",
+                    "wall-only-on-wall": "That is the wall — furniture goes on the floor.",
+                    "not-a-wall-cell": "That one hangs on the wall, at the back of the room.",
+                    "needs-surface": "That needs a table or a shelf to sit on.",
+                    "surface-full": "There is no room left on top of that.",
+                    "outdoors-only": "That one is not made for outdoors.",
+                    "indoors-only": "There is no wall out here to hang it on.",
+                    "bad-rotation": "That does not turn that way.",
+                    "slots-full": "The house is as full as this tier allows.",
+                    "blocks-door": "This would block the door."
+                }
+            },
+            "deed": {
+                "title": "West-road deeds",
+                "buy": "Buy",
+                "buy-label": "Buy the {{item}} deed for {{price}} Poké",
+                "locked": "Persian will talk about this one once you hold the deed below it.",
+                "refused": {
+                    "no-next-tier": "Persian: “There is nothing left on that road to sell you, dear.”",
+                    "gate-locked": "Persian: “One deed at a time. The bank is not a ladder you may skip rungs on.”",
+                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. A deed is bought with money that cannot be dropped in a cave.”"
+                }
+            },
+            "residents": {
+                "title": "Residents",
+                "count": "{{used}} of {{total}} living here",
+                "living-here": "Living here",
+                "could-move-in": "Could move in",
+                "move-in": "Move in",
+                "move-out": "Move out",
+                "move-in-label": "Ask {{item}} to move in",
+                "move-out-label": "Ask {{item}} to move out",
+                "moved-in": "{{item}} moved in.",
+                "moved-out": "{{item}} moved back to the team quarters.",
+                "nobody": "Nobody lives here yet. A house with nobody in it is a diorama.",
+                "no-candidates": "Everyone is either on the team or already home.",
+                "done": "Close",
+                "refused": {
+                    "in-party": "{{item}} is on the team — out on expedition, by definition.",
+                    "is-partner": "{{item}} will not hear of it. Some Pokémon come with you or not at all.",
+                    "house-full": "There is no room for {{item}}. A bigger deed would make one.",
+                    "already-resident": "{{item}} already lives here.",
+                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”"
+                }
+            },
+            "resident": {
+                "settled": {
+                    "1": "The lamp by the door is lit. That is all a house is, really.",
+                    "2": "It rained last night and none of it came in. Marvellous."
+                },
+                "restless": {
+                    "1": "Are we going out? We could go out. I have been practising standing near doors.",
+                    "2": "I moved the rug two inches. Nobody noticed. I noticed."
+                },
+                "fond": {
+                    "1": "You came back. Everyone always says they will.",
+                    "2": "I told the neighbours about you. At length. They were very patient."
+                }
+            },
+            "visit": {
+                "title": "The Road Sign",
+                "sign": {
+                    "label": "The Road Sign"
+                },
+                "close": "Back to the road",
+                "go-home": "Go home",
+                "live": "here on the road",
+                "knocking": "You knock, and wait, the way you are supposed to.",
+                "tab": {
+                    "directory": "Directory",
+                    "friends": "Friends",
+                    "model": "Neighbours"
+                },
+                "party": {
+                    "title": "Standing on the road"
+                },
+                "directory": {
+                    "title": "Homes on the register",
+                    "none": "Nobody has left an address on the register yet."
+                },
+                "quiet": "The road is quiet today.",
+                "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
+                "friends": {
+                    "none": "No friends have left a door open yet."
+                },
+                "model": {
+                    "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
+                    "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
+                    "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
+                    "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
+                },
+                "visibility": {
+                    "legend": "Your door:",
+                    "private": "Shut",
+                    "friends": "Friends",
+                    "public": "Open",
+                    "set": {
+                        "private": "Your door is shut. Nobody will find your house on the register.",
+                        "friends": "Your door is open to friends.",
+                        "public": "Your door is open. Anyone walking the road may come in."
+                    }
+                },
+                "door": "{{team}}'s Door",
+                "read-only": "This is somebody else's house. You can look, and that is the whole of it.",
+                "arrived": {
+                    "live": "The door is open, and the lamp inside is lit. Someone is home.",
+                    "copy": "The door gives. Inside, everything sits exactly where it was left."
+                },
+                "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
+                "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
+                "went-home": "Your own plot. Smaller than you remembered, and yours."
+            }
+        },
+        "fishing": {
+            "msg": {
+                "cast": "You cast the line out over the pond…",
+                "bite": "Something bites!",
+                "reel": "Hold steady — reel it in, ease off when it pulls!",
+                "missed": "It slipped the hook. The ripples settle.",
+                "escaped": "The line snapped free — it got away!",
+                "landed": "Landed a {{species}}! ({{size}} cm)",
+                "shiny": "✨ Its coat glitters — a shiny!",
+                "tickets": "Whiscash hands over {{n}} pond ticket(s).",
+                "contest": "Today's contest catch — a {{species}}! Bonus {{n}} tickets!",
+                "storageFull": "The {{species}} thrashes free — the team storage is full, so Whiscash releases it gently.",
+                "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
+                "rodUnlocked": {
+                    "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
+                    "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                }
+            },
+            "junk": {
+                "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
+                "bigPearl": "A big pearl! Whiscash trades it for {{n}} Poké, whiskers twitching.",
+                "berry": "You fished up a {{item}}! It goes in the bag.",
+                "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
+                "furniture": {
+                    "driftwoodShelf": "You haul up a driftwood shelf. Whiscash sets it aside for your home… whenever you have one.",
+                    "lilyLamp": "You haul up a lily-pad lamp, still faintly glowing. Set aside for the home pond.",
+                    "pebbleTable": "You haul up a pebble table, river-smooth. Set aside for the home pond."
+                },
+                "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
+                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
+            },
+            "rod": {
+                "old": {
+                    "name": "Old Rod",
+                    "desc": "Whiscash's returned keepsake. Common and uncommon water dwellers bite.",
+                    "gate": "Open the pond"
+                },
+                "good": {
+                    "name": "Good Rod",
+                    "desc": "Deeper casts. Rare and very rare pools open up.",
+                    "gate": "Reach rank tier 3, or land 25 catches"
+                },
+                "super": {
+                    "name": "Super Rod",
+                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
+                    "gate": "Return all of Whiscash's lines and land 100 catches"
+                }
+            },
+            "prize": {
+                "skinReed": "Reed-wrapped rod skin",
+                "skinGilded": "Gilded rod skin",
+                "aquarium": "Aquarium (placeholder)"
+            },
+            "ui": {
+                "title": "Whiscash Pond",
+                "tickets": "tickets",
+                "tab": {
+                    "fish": "Fish",
+                    "log": "Log",
+                    "rods": "Rods & Prizes"
+                },
+                "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
+                "currentRod": "Rod",
+                "contestToday": "Today's contest catch: {{species}}",
+                "patient": "Patient fishing",
+                "patientHint": "The strike window stays open until you press — same odds, no timer.",
+                "simpleReel": "Simple reel",
+                "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
+                "totalCatches": "{{n}} total catches",
+                "linesFound": "lines found {{n}}/{{total}}",
+                "shinyCaught": "shiny caught",
+                "unlocked": "Unlocked",
+                "prizes": "Prizes",
+                "owned": "Owned",
+                "bought": "Whiscash wraps it in wet leaves. Yours.",
+                "cannotAfford": "Not enough tickets yet.",
+                "cast": "Cast your line",
+                "leave": "Leave",
+                "castAgain": "Cast again",
+                "progress": "Reel progress",
+                "tension": "Line tension",
+                "release": "It's pulling — let go!",
+                "log": "Pond log",
+                "hint": "Space/E or pad A: strike & reel · hold to reel, release on pulls · Esc/B: leave",
+                "holdReel": "Hold to reel",
+                "strike": "Strike!",
+                "phase": {
+                    "wait": "The bobber drifts…",
+                    "bite": "NOW! Set the hook!",
+                    "reel": "Reel it in!",
+                    "landed": "Caught it!",
+                    "missed": "It got away…",
+                    "escaped": "The line snapped…"
+                }
+            }
+        },
+        "quickchat": {
+            "context": {
+                "stairs-here": "Stairs here!",
+                "wait": "Wait!",
+                "follow-me": "Follow me!",
+                "ready": "Ready!",
+                "not-yet": "Not yet!",
+                "rest-here": "Let's rest here."
+            },
+            "navigation": {
+                "over-here": "Over here!",
+                "this-way": "This way!",
+                "wait-up": "Wait up!",
+                "go-ahead": "Go ahead.",
+                "coming": "Coming!",
+                "on-my-way": "On my way!",
+                "im-lost": "I'm lost…",
+                "hold-position": "Hold position.",
+                "lets-move-on": "Let's move on.",
+                "explore-more": "Let's explore some more.",
+                "back-to-town": "Let's head back to town.",
+                "lets-split-up": "Let's split up."
+            },
+            "combat": {
+                "attack": "Attack!",
+                "help-me": "Help me!",
+                "in-trouble": "I'm in trouble!",
+                "watch-out": "Watch out!",
+                "focus-this-one": "Focus this one!",
+                "low-hp": "My HP is low…",
+                "healing-up": "Healing up.",
+                "boss-ahead": "Boss ahead!",
+                "monster-house": "It's a Monster House!",
+                "retreat": "Retreat!",
+                "nice-hit": "Nice hit!",
+                "got-it": "Got it!"
+            },
+            "items": {
+                "need-oran": "I need an Oran Berry.",
+                "need-apple": "I need an Apple.",
+                "take-this": "Take this!",
+                "item-here": "There's an item here.",
+                "bag-full": "My bag is full.",
+                "save-your-items": "Save your items.",
+                "found-something": "I found something!",
+                "trap-here": "There's a trap here!",
+                "shop-visit": "Let's visit the shop.",
+                "sharing-loot": "I'll share the loot."
+            },
+            "social": {
+                "hello": "Hello!",
+                "goodbye": "Goodbye!",
+                "thanks": "Thank you!",
+                "sorry": "Sorry!",
+                "yes": "Yes!",
+                "no": "No.",
+                "good-job": "Good job!",
+                "no-problem": "No problem!",
+                "one-moment": "One moment…",
+                "im-back": "I'm back!",
+                "gotta-go": "I've got to go.",
+                "welcome": "Welcome!",
+                "nice-to-meet-you": "Nice to meet you!",
+                "lets-play-again": "Let's play again sometime!",
+                "cheer": "You can do it!",
+                "haha": "Hahaha!"
+            }
+        },
+        "chat": {
+            "open": "Open chat",
+            "title": "Team Chat",
+            "close": "Close chat",
+            "quick": "Quick Chat",
+            "quickTitle": "Quick Chat phrases",
+            "empty": "No messages yet. Quick Chat reaches everyone in the party.",
+            "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
+            "mutedChip": "muted",
+            "mute": "mute this player",
+            "unmute": "unmute this player",
+            "on": "On",
+            "off": "Off",
+            "settingsTitle": "Chat",
+            "settingsHint": "Team Talk is free-text chat with your party. Off by default; filtered on every screen, never saved, no report system — mute anyone with one tap.",
+            "groups": {
+                "context": "Right now",
+                "navigation": "Navigation",
+                "combat": "Combat",
+                "items": "Items",
+                "social": "Social"
+            },
+            "teamtalk": {
+                "label": "Team Talk (free text)",
+                "placeholder": "Message your team…",
+                "send": "Send",
+                "enable": "Team Talk…",
+                "explainTitle": "Turn on Team Talk?",
+                "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
+                "explainConfirm": "Turn it on",
+                "explainCancel": "Not now"
+            }
         }
     },
     "species": {

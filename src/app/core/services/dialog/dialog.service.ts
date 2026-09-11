@@ -94,19 +94,21 @@ export class DialogService {
             if (event.type !== 'down' || this.openRefs.length === 0) return;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
-                    this.moveFocus(-1);
+                    if (!this.forwardToArrowOwner('ArrowUp')) this.moveFocus(-1);
                     break;
                 case PAD_ACTIONS.DOWN:
-                    this.moveFocus(1);
+                    if (!this.forwardToArrowOwner('ArrowDown')) this.moveFocus(1);
                     break;
                 // Left/right: on a focused slider they CHANGE THE VALUE
                 // (volume bars were untouchable from a controller);
                 // everywhere else they walk focus like up/down
                 case PAD_ACTIONS.LEFT:
-                    if (!this.adjustFocusedRange(-1)) this.moveFocus(-1);
+                    if (this.adjustFocusedRange(-1) || this.forwardToArrowOwner('ArrowLeft')) break;
+                    this.moveFocus(-1);
                     break;
                 case PAD_ACTIONS.RIGHT:
-                    if (!this.adjustFocusedRange(1)) this.moveFocus(1);
+                    if (this.adjustFocusedRange(1) || this.forwardToArrowOwner('ArrowRight')) break;
+                    this.moveFocus(1);
                     break;
                 case PAD_ACTIONS.CONFIRM: {
                     const active = this.documentRef.activeElement as HTMLElement | null;
@@ -259,6 +261,29 @@ export class DialogService {
         next.focus();
     }
 
+    /**
+     * Widgets that own the arrow keys themselves. A `role="grid"` (the Play
+     * Yard's boards) navigates in TWO dimensions, which the roving walk
+     * fundamentally cannot express — walking a chess board in DOM order
+     * turns "one square up" into "eight presses left".
+     */
+    private arrowOwner(element: Element | null): HTMLElement | null {
+        return element?.closest<HTMLElement>('[role="grid"]') ?? null;
+    }
+
+    /**
+     * D-pad → the focused arrow-owning widget, as a real keydown. One code
+     * path serves keyboard and gamepad, so a grid never has to register (and
+     * keep in sync) its own pad actions.
+     */
+    private forwardToArrowOwner(key: string): boolean {
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        if (!active || !this.topPane()?.contains(active)) return false;
+        if (!this.arrowOwner(active)) return false;
+        active.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        return true;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (this.openRefs.length === 0) return;
         const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
@@ -268,6 +293,8 @@ export class DialogService {
         const target = event.target as HTMLElement | null;
         if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
         if (target?.isContentEditable) return;
+        // …and so do grids, which need both axes (see arrowOwner)
+        if (this.arrowOwner(target)) return;
         event.preventDefault();
         event.stopPropagation();
         this.moveFocus(forward ? 1 : -1);

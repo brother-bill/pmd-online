@@ -1,0 +1,483 @@
+import { TestBed } from '@angular/core/testing';
+import { HomeEditorStore } from './home-editor.store';
+import { SaveService } from '../save/save.service';
+import { SyncService } from '../sync/sync.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
+import { SWATCH_LIST } from '../../../shared/config/swatch-registry';
+
+/**
+ * An in-memory stand-in for the save layer with the SAME cap semantics the
+ * real one has, so "place then pick up leaves storage byte-identical" is a
+ * claim about behaviour and not about a mock that always says yes.
+ */
+class FakeSave {
+    home: Record<string, unknown> = { id: 'main', tier: 1 };
+    storage: { itemId: string; qty: number; lockedQty: number }[] = [];
+    bag: { itemId: string; qty: number }[] = [];
+    storageCap = 100;
+    bagCap = 8;
+
+    async getHome() {
+        return this.home as never;
+    }
+
+    async updateHome(patch: Record<string, unknown>) {
+        this.home = { ...this.home, ...patch, id: 'main' };
+        return this.home as never;
+    }
+
+    async getStorage() {
+        return this.storage.map(e => ({ ...e }));
+    }
+
+    async getBag() {
+        return this.bag.map(e => ({ ...e }));
+    }
+
+    async consumeFromStorage(itemId: string, qty = 1) {
+        const row = this.storage.find(e => e.itemId === itemId);
+        if (!row || row.qty < qty) return false;
+        row.qty -= qty;
+        if (row.qty === 0 && row.lockedQty === 0) {
+            this.storage = this.storage.filter(e => e !== row);
+        }
+        return true;
+    }
+
+    async removeFromBag(itemId: string, qty = 1) {
+        const row = this.bag.find(e => e.itemId === itemId);
+        if (!row || row.qty < qty) return false;
+        row.qty -= qty;
+        if (row.qty === 0) this.bag = this.bag.filter(e => e !== row);
+        return true;
+    }
+
+    /** Mirrors SaveService.bankToStorage: what fits stores, the rest locks. */
+    async bankToStorage(itemId: string, qty = 1) {
+        const used = this.storage.reduce((sum, e) => sum + e.qty, 0);
+        const fits = Math.max(0, Math.min(qty, this.storageCap - used));
+        const overflow = qty - fits;
+        const row = this.storage.find(e => e.itemId === itemId);
+        if (row) {
+            row.qty += fits;
+            row.lockedQty += overflow;
+        } else {
+            this.storage.push({ itemId, qty: fits, lockedQty: overflow });
+        }
+    }
+}
+
+function setup(configure: (save: FakeSave) => void = () => undefined) {
+    const save = new FakeSave();
+    configure(save);
+    const markDirty = vi.fn();
+    TestBed.configureTestingModule({
+        providers: [
+            HomeEditorStore,
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty } },
+        ],
+    });
+    return { save, markDirty, store: TestBed.inject(HomeEditorStore) };
+}
+
+/** Stock the storeroom with n copies of a piece. */
+function stock(save: FakeSave, itemId: string, qty = 1) {
+    save.storage.push({ itemId, qty, lockedQty: 0 });
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('HomeEditorStore — opening', () => {
+    it('refuses to open at tier 0 and says why', async () => {
+        const { store } = setup(save => (save.home = { id: 'main', tier: 0 }));
+        expect(await store.openEditor()).toBe(false);
+        expect(store.open()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.no-room');
+    });
+
+    it('builds the tier-1 cabin plus a yard', async () => {
+        const { store } = setup();
+        expect(await store.openEditor()).toBe(true);
+        expect(store.open()).toBe(true);
+        expect(store.rooms().map(r => r.id)).toEqual(['main', EXTERIOR_ID]);
+        expect(store.room()).toMatchObject({ id: 'main', w: 8, h: 6 });
+    });
+
+    it('grows with the tier', async () => {
+        const { store } = setup(save => (save.home = { id: 'main', tier: 3 }));
+        await store.openEditor();
+        expect(store.rooms().map(r => `${r.id}:${r.w}x${r.h}`)).toEqual([
+            'main:12x8',
+            'ext:8x6',
+            `${EXTERIOR_ID}:8x4`,
+        ]);
+    });
+
+    it('drops a saved row whose piece this build no longer knows', async () => {
+        const { store } = setup(save => {
+            save.home = {
+                id: 'main',
+                tier: 1,
+                rooms: [
+                    {
+                        id: 'main',
+                        w: 8,
+                        h: 6,
+                        placed: [
+                            { instanceId: 'lamp-1', furnitureId: 'lamp', x: 2, y: 2, rot: 0 },
+                            { instanceId: 'ghost-1', furnitureId: 'from_the_future', x: 3, y: 3 },
+                        ],
+                    },
+                ],
+            };
+        });
+        await store.openEditor();
+        expect(store.room()!.placed.map(p => p.furnitureId)).toEqual(['lamp']);
+    });
+
+    it('never reissues an instance id a saved room already uses', async () => {
+        const { store } = setup(save => {
+            stock(save, 'lamp', 1);
+            save.home = {
+                id: 'main',
+                tier: 1,
+                rooms: [
+                    {
+                        id: 'main',
+                        w: 8,
+                        h: 6,
+                        placed: [{ instanceId: 'lamp-7', furnitureId: 'lamp', x: 6, y: 4, rot: 0 }],
+                    },
+                ],
+            };
+        });
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        const ids = store.room()!.placed.map(p => p.instanceId);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids).toContain('lamp-8');
+    });
+});
+
+describe('HomeEditorStore — inventory truth (doc 22 §4)', () => {
+    it('leaves storage byte-identical after place → pick up', async () => {
+        const { save, store } = setup(s => stock(s, 'table', 2));
+        await store.openEditor();
+        const before = await save.getStorage();
+
+        store.select('table');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(await save.getStorage()).toEqual([
+            { itemId: 'table', qty: 1, lockedQty: 0 },
+        ]);
+
+        expect(await store.pickUp()).toBe(true);
+        expect(await save.getStorage()).toEqual(before);
+        expect(store.room()!.placed).toEqual([]);
+    });
+
+    it('round-trips the LAST copy without leaving a phantom row behind', async () => {
+        const { save, store } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        expect(await save.getStorage()).toEqual([]);
+        await store.pickUp();
+        expect(await save.getStorage()).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('takes from the bag when the storeroom has none — a piece just bought', async () => {
+        const { save, store } = setup(s => s.bag.push({ itemId: 'lamp', qty: 1 }));
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(save.bag).toEqual([]);
+        // Picking it up files it in the storeroom, where furniture lives
+        await store.pickUp();
+        expect(await save.getStorage()).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+    });
+
+    it('never places a piece the player does not actually own', async () => {
+        const { store } = setup();
+        await store.openEditor();
+        store.select('table');
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.announcement()?.key).toBe('story.home.editor.none-left');
+        expect(await store.place()).toBe(false);
+        expect(store.room()!.placed).toEqual([]);
+    });
+
+    it('parks an over-cap pick-up in the locked bin instead of destroying it', async () => {
+        const { save, store } = setup(s => {
+            stock(s, 'lamp', 1);
+            s.storageCap = 1;
+        });
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        // Fill the cap while the lamp is out on the floor
+        save.storage.push({ itemId: 'apple_red', qty: 1, lockedQty: 0 });
+        await store.pickUp();
+        expect(await save.getStorage()).toContainEqual({
+            itemId: 'lamp',
+            qty: 0,
+            lockedQty: 1,
+        });
+    });
+
+    it('keeps carrying a piece while copies remain, and lets go at the last one', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 2));
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        expect(store.heldFurnitureId()).toBe('lamp');
+        store.setCursor({ x: 4, y: 2 });
+        await store.place();
+        expect(store.heldFurnitureId()).toBeNull();
+    });
+});
+
+describe('HomeEditorStore — refusals are announced', () => {
+    it('announces the door-path refusal instead of only refusing', async () => {
+        const { store } = setup(s => {
+            stock(s, 'crate', 1);
+            s.home = { id: 'main', tier: 1 };
+        });
+        await store.openEditor();
+        const door = roomDoor(store.room()!);
+        store.select('crate');
+        store.setCursor(door);
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.blocked.blocks-door');
+        expect(store.room()!.placed).toEqual([]);
+    });
+
+    it('exposes live validity as words, not just a tint', async () => {
+        const { store } = setup(s => stock(s, 'crate', 1));
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(store.validityKey()).toBe('story.home.editor.fits');
+        store.setCursor(roomDoor(store.room()!));
+        expect(store.validityKey()).toBe('story.home.editor.blocked.blocks-door');
+        store.setCursor({ x: 2, y: 0 });
+        expect(store.validityKey()).toBe('story.home.editor.blocked.wall-only-on-wall');
+    });
+
+    it('refuses at the tier cap and says the cap is the reason', async () => {
+        const { store } = setup(s => stock(s, 'lamp', BALANCE.homeSlotsByTier[1] + 2));
+        await store.openEditor();
+        store.select('lamp');
+        // Fill the room row by row, skipping the wall row and the doorway
+        let placed = 0;
+        for (let y = 1; y < 6 && placed < BALANCE.homeSlotsByTier[1]; y++) {
+            for (let x = 0; x < 8 && placed < BALANCE.homeSlotsByTier[1]; x++) {
+                store.setCursor({ x, y });
+                if (await store.place()) placed++;
+                if (!store.heldFurnitureId()) store.select('lamp');
+            }
+        }
+        expect(placed).toBe(BALANCE.homeSlotsByTier[1]);
+        store.setCursor({ x: 7, y: 5 });
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.blocked.slots-full');
+    });
+
+    it('refuses an indoors piece in the yard', async () => {
+        const { store } = setup(s => stock(s, 'bookshelf', 1));
+        await store.openEditor();
+        store.selectRoom(1); // the yard
+        expect(store.room()!.id).toBe(EXTERIOR_ID);
+        store.select('bookshelf');
+        store.setCursor({ x: 1, y: 1 });
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.blocked.outdoors-only');
+    });
+});
+
+describe('HomeEditorStore — a full cycle, one input world at a time', () => {
+    /**
+     * Keyboard: arrows move, R rotates, Enter places, Backspace undoes, Esc
+     * is done. The overlay binds keys to exactly these calls, so driving the
+     * store IS driving the keyboard (doc 22 §5.5).
+     */
+    it('completes place → rotate → undo → done by keyboard alone', async () => {
+        const { save, store, markDirty } = setup(s => stock(s, 'bed', 1));
+        await store.openEditor();
+        store.select('bed');
+
+        store.moveCursor(1, 0); // →
+        store.moveCursor(0, 1); // ↓
+        expect(store.cursor()).toEqual({ x: 2, y: 2 });
+
+        store.rotate(); // R
+        expect(store.rot()).toBe(1);
+        expect(store.announcement()?.key).toBe('story.home.editor.rotated');
+
+        expect(await store.confirm()).toBe(true); // Enter
+        expect(store.room()!.placed).toHaveLength(1);
+        expect(store.room()!.placed[0].rot).toBe(1);
+        expect(markDirty).toHaveBeenCalled();
+        expect((save.home['rooms'] as unknown[]).length).toBeGreaterThan(0);
+
+        expect(await store.undo()).toBe(true); // Backspace
+        expect(store.room()!.placed).toEqual([]);
+        expect(await save.getStorage()).toEqual([{ itemId: 'bed', qty: 1, lockedQty: 0 }]);
+
+        store.close(); // Esc → Done
+        expect(store.open()).toBe(false);
+    });
+
+    /**
+     * Gamepad: d-pad moves, X rotates, A places, B picks up, START is done.
+     * Identical calls — which is the point: no operation is reachable from
+     * one input world and not another (doc 22 §10 / WCAG 2.1.1).
+     */
+    it('completes place → rotate → pick up → done by pad alone', async () => {
+        const { save, store } = setup(s => stock(s, 'table', 1));
+        await store.openEditor();
+        store.select('table'); // Y opens the palette, A picks the row
+
+        store.moveCursor(0, 1); // d-pad down
+        store.moveCursor(1, 0); // d-pad right
+        store.rotate(); // X
+        expect(await store.confirm()).toBe(true); // A
+
+        expect(store.room()!.placed).toHaveLength(1);
+        expect(await store.pickUp()).toBe(true); // B
+        expect(store.room()!.placed).toEqual([]);
+        expect(await save.getStorage()).toEqual([{ itemId: 'table', qty: 1, lockedQty: 0 }]);
+
+        store.close(); // START
+        expect(store.open()).toBe(false);
+    });
+
+    /** Touch: tap-to-move plus an action bar — the same six calls again. */
+    it('completes the cycle by tap and action bar alone', async () => {
+        const { store } = setup(s => stock(s, 'pot', 1));
+        await store.openEditor();
+        store.select('pot');
+        store.setCursor({ x: 5, y: 3 }); // tap a cell
+        expect(await store.place()).toBe(true); // Place button
+        expect(await store.undo()).toBe(true); // Undo button
+        store.close(); // Done button
+        expect(store.open()).toBe(false);
+    });
+});
+
+describe('HomeEditorStore — undo', () => {
+    it('is a single level and says when there is nothing left', async () => {
+        const { store } = setup(s => stock(s, 'lamp', 2));
+        await store.openEditor();
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        store.setCursor({ x: 4, y: 2 });
+        await store.place();
+
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.placed).toHaveLength(1);
+        expect(await store.undo()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.nothing-to-undo');
+        expect(store.room()!.placed).toHaveLength(1);
+    });
+
+    it('puts a picked-up piece back exactly where it was', async () => {
+        const { save, store } = setup(s => stock(s, 'table', 1));
+        await store.openEditor();
+        store.select('table');
+        store.setCursor({ x: 3, y: 2 });
+        await store.place();
+        const original = { ...store.room()!.placed[0] };
+
+        await store.pickUp();
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.placed).toEqual([original]);
+        expect(await save.getStorage()).toEqual([]);
+    });
+
+    it('reverts a swatch to the previous theme', async () => {
+        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const { store } = setup(s => stock(s, wall.id, 1));
+        await store.openEditor();
+        expect(store.room()!.wallpaper).toBeUndefined();
+        expect(await store.applySwatch(wall.id)).toBe(true);
+        expect(store.room()!.wallpaper).toEqual({ tileset: wall.tileset, variant: wall.variant });
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.wallpaper).toBeUndefined();
+    });
+});
+
+describe('HomeEditorStore — swatches', () => {
+    it('refuses a swatch the player has not bought', async () => {
+        const floor = SWATCH_LIST.find(s => s.section === 'floor')!;
+        const { store } = setup();
+        await store.openEditor();
+        expect(await store.applySwatch(floor.id)).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.swatch-locked');
+    });
+
+    it('refuses to wallpaper the sky', async () => {
+        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const { store } = setup(s => stock(s, wall.id, 1));
+        await store.openEditor();
+        store.selectRoom(1);
+        expect(await store.applySwatch(wall.id)).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.no-swatch-outdoors');
+    });
+
+    it('is a swatch, not a placeable — it never enters the palette', async () => {
+        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const { store } = setup(s => {
+            stock(s, wall.id, 1);
+            stock(s, 'lamp', 1);
+        });
+        await store.openEditor();
+        expect(store.catalogue().map(r => r.furnitureId)).toEqual(['lamp']);
+        expect(store.swatches().map(r => r.swatchId)).toEqual([wall.id]);
+    });
+});
+
+describe('HomeEditorStore — autosave', () => {
+    it('writes the home and marks the sync throttle on every commit', async () => {
+        const { save, store, markDirty } = setup(s => stock(s, 'lamp', 1));
+        await store.openEditor();
+        expect(markDirty).not.toHaveBeenCalled();
+
+        store.select('lamp');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+
+        expect(markDirty).toHaveBeenCalledTimes(1);
+        const rooms = save.home['rooms'] as { id: string; placed: unknown[] }[];
+        expect(rooms.find(r => r.id === 'main')!.placed).toHaveLength(1);
+        expect(save.home['tier']).toBe(1);
+
+        await store.pickUp();
+        expect(markDirty).toHaveBeenCalledTimes(2);
+    });
+
+    it('reloads what it saved', async () => {
+        const { save, store } = setup(s => stock(s, 'bookshelf', 1));
+        await store.openEditor();
+        store.select('bookshelf');
+        store.setCursor({ x: 4, y: 3 });
+        store.rotate();
+        await store.place();
+        const saved = store.room()!.placed[0];
+
+        store.close();
+        await store.openEditor();
+        expect(store.room()!.placed).toEqual([saved]);
+        expect(save.home['rooms']).toBeDefined();
+    });
+});

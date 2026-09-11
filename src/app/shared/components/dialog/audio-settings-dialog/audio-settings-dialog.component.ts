@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
 import { LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 
 /**
@@ -56,6 +58,22 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
                     (input)="onSfx($event)" />
                 <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
             </div>
+
+            @if (chat.chatEnabled) {
+                <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
+                <div class="row chat-row">
+                    <label for="team-talk-toggle">{{ t('story.chat.teamtalk.label') }}</label>
+                    <input
+                        id="team-talk-toggle"
+                        type="checkbox"
+                        [checked]="chat.teamTalkOptIn()"
+                        (change)="onTeamTalkToggle($event)" />
+                    <span class="pct" aria-hidden="true">
+                        {{ chat.teamTalkOptIn() ? t('story.chat.on') : t('story.chat.off') }}
+                    </span>
+                </div>
+                <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+            }
 
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">
@@ -137,13 +155,38 @@ import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
                 justify-content: flex-end;
                 margin-top: 6px;
             }
+
+            .chat-row input[type='checkbox'] {
+                justify-self: start;
+                width: 18px;
+                height: 18px;
+                accent-color: var(--pmd-gold);
+                cursor: pointer;
+            }
+
+            .chat-hint {
+                margin: -6px 0 12px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.7;
+            }
         `,
     ],
 })
 export class AudioSettingsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
+    protected readonly chat = inject(ChatService);
+    private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
+
+    protected t(key: string): string {
+        return this.trans.instant(key) as string;
+    }
+
+    protected onTeamTalkToggle(event: Event): void {
+        void this.chat.setTeamTalkOptIn((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
 
     protected pct(value: number): number {
         return Math.round(value * 100);

@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -12,7 +12,9 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
 interface QuizAnswer {
     id: string;
@@ -93,7 +95,7 @@ export interface PmdRosterEntry {
 }
 
 /** Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown. */
-export type RosterOrigin = 'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'unfiled';
+export type RosterOrigin = 'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'unfiled';
 
 export interface PmdBagEntry {
     itemId: string;
@@ -175,14 +177,45 @@ export interface PmdRunState {
     updatedAt: string;
 }
 
+/** The Marowak Dojo's records (dojo-config): belts, clears, tickets. */
+export interface PmdDojoRecord {
+    /** Belts earned, by belt id. Order is DOJO_BELTS, not insertion order. */
+    belts: string[];
+    /** Bout id → times won. */
+    clears: Record<string, number>;
+    /** Bout id → ISO timestamp of the first win. */
+    firstClearedAt: Record<string, string>;
+    /** Unspent tickets. */
+    tickets: number;
+    /** Local day key (YYYY-MM-DD) the daily earn counter belongs to. */
+    ticketDay: string;
+    /** Tickets earned on `ticketDay` — capped by BALANCE.dojoTicketCapPerDay. */
+    ticketsToday: number;
+    /** Marowak has fought his bout and stayed in town (doc 20 §8). */
+    marowakResident: boolean;
+}
+
 /**
- * Local-only town bookkeeping (doc 28 §5): the registry's offline queues,
- * unclaimed raid prizes, and the cached guild attestation. Single doc.
- *
- * Never part of the cloud save blob — see pmdTownRecordsSchema for why.
+ * Town-feature persistence (doc 19) — one doc, id 'main'. Every field is
+ * optional: sibling feature tickets extend it with identity migrations.
+ * Local-only until pmd-contracts M-A adds it to the save blob (the blob
+ * schema strips unknown keys today — doc 21 §3.6).
  */
 export interface PmdTownRecords {
     id: string;
+    /** ticketId → held count. */
+    tickets?: Record<string, number>;
+    /** ticketId → per-day earn ledger (doc 21 §4 day-caps). */
+    ticketDay?: Record<string, { day: string; earned: number }>;
+    quickChatUnlocked?: string[];
+    mutedPeers?: string[];
+    chatOptIn?: boolean;
+    /** Whiscash Pond (doc 27 §7): the Log, tickets, contest, lines. */
+    fishing?: PmdFishingRecord;
+    /** Play Yard: tickets, per-game tallies, prizes claimed (doc 26 §5). */
+    yard?: YardRecords;
+    /** Marowak Dojo (dojo-config): belts, clears, tickets. */
+    dojo?: PmdDojoRecord;
     pendingRegistrations: QueuedRegistration[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
@@ -190,7 +223,31 @@ export interface PmdTownRecords {
     pendingPrizes: PendingPrize[];
     /** Cached signed attestation; honoured until its payload.expiresAt. */
     attestation?: SignedAttestation | null;
-    updatedAt: string;
+    updatedAt?: string;
+}
+
+/**
+ * The player's home on the west-road plot (doc 22 §4): singleton (id
+ * 'main'), all fields optional beyond the id. T2a writes tier/visibility;
+ * T2b writes rooms (with their placed furniture) and residents.
+ */
+export interface PmdHome {
+    id: string;
+    /** Owned tier (home.config HOME_TIERS index); absent = no home yet. */
+    tier?: number;
+    /**
+     * Who may visit (doc 22 §4). T2a's comment sketched `'party' | 'open'`
+     * but nothing ever wrote either value; T2c settles on the doc's
+     * vocabulary. `normalizeVisibility` still reads the old spellings, so a
+     * save written by a half-landed build is never rejected — which is why
+     * this needs no schema version bump (the stored type is `string`).
+     */
+    visibility?: 'private' | 'friends' | 'public';
+    rooms?: Record<string, unknown>[];
+    placed?: Record<string, unknown>[];
+    /** Roster ids of the Pokémon living here (doc 22 §7). */
+    residents?: string[];
+    updatedAt?: string;
 }
 
 interface DatabaseCollections {
@@ -202,6 +259,7 @@ interface DatabaseCollections {
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
     pmdRunState: RxCollection<PmdRunState>;
+    pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
 }
 
@@ -313,6 +371,14 @@ export class DatabaseService {
                 pmdMissions: {
                     schema: pmdMissionSchema,
                 },
+                pmdHome: {
+                    schema: pmdHomeSchema,
+                    // v1 (T2b) retyped `residents` from records to roster
+                    // ids. Nothing had written the field yet, so the
+                    // identity passthrough every other collection uses is
+                    // the whole migration.
+                    migrationStrategies: { 1: (d: unknown) => d },
+                },
                 pmdRunState: {
                     schema: pmdRunStateSchema,
                     // v1 added optional party vitals + turnCount;
@@ -408,6 +474,48 @@ export class DatabaseService {
         await this.ready;
         await this.database!.pmdProgress.upsert(fresh);
         return fresh;
+    }
+
+    // ─── Town-facility records (doc 19) ───
+
+    /** Load (or create) the single town-records doc. */
+    async getTownRecords(): Promise<PmdTownRecords> {
+        await this.ready;
+        const existing = await this.database!.pmdTownRecords.findOne('main').exec();
+        if (existing) {
+            const doc = existing.toJSON() as PmdTownRecords;
+            return {
+                ...doc,
+                pendingRegistrations: doc.pendingRegistrations ?? [],
+                pendingReleases: doc.pendingReleases ?? [],
+                pendingRunReports: doc.pendingRunReports ?? [],
+                pendingPrizes: doc.pendingPrizes ?? [],
+            };
+        }
+        const fresh: PmdTownRecords = {
+            id: 'main',
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
+            attestation: null,
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdTownRecords.insert(fresh);
+        return fresh;
+    }
+
+    /** Merge a patch into the town-records doc (facility keys are optional). */
+    async updateTownRecords(patch: Partial<Omit<PmdTownRecords, 'id'>>): Promise<PmdTownRecords> {
+        const current = await this.getTownRecords();
+        const updated: PmdTownRecords = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await this.database!.pmdTownRecords.upsert(updated);
+        return updated;
     }
 
     // ─── Run-state quicksaves (doc 05 §4): one parked run per activity ───

@@ -16,6 +16,7 @@ import {
     getStoryQuest,
     storyQuestToMission,
 } from '../../../config/story-quests';
+import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -65,6 +66,15 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             <div class="wrongness-note" role="note">
                 <span class="pin" aria-hidden="true">📌</span>
                 <span class="note-body">{{ note }}</span>
+            </div>
+            }
+            <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
+                 never an acceptable mission — town-feature announcements
+                 ride here (board-notices.ts). -->
+            @for (note of boardNotices(); track note.id) {
+            <div class="wrongness-note" role="note">
+                <span class="pin" aria-hidden="true">📌</span>
+                <span class="note-body">{{ note.text }}</span>
             </div>
             }
             <ul class="missions">
@@ -402,11 +412,50 @@ export class BulletinBoardDialogComponent {
     /** A1-8 wrongness posting text (null = no note this open). */
     protected readonly wrongnessNote = signal<string | null>(null);
 
+    /** Generic board notices this visit (board-notices.ts), resolved. */
+    protected readonly boardNotices = signal<{ id: string; text: string }[]>([]);
+
     constructor() {
         void this.refresh();
         void this.loadRescues();
         void this.initWrongness();
+        void this.initNotices();
         void this.db.listRunStates().then(states => this.runStates.set(states));
+    }
+
+    /**
+     * Generic notices (doc 13 §7's notice kind as data): filtered against
+     * beats / rank / seen-flags; a `once` notice records its display the
+     * same way the wrongness posting does — shown means seen.
+     */
+    private async initNotices(): Promise<void> {
+        const profile = await this.save.getProfile();
+        const stripSpine = (key: string) =>
+            key.startsWith('spine.') ? key.slice('spine.'.length) : key;
+        const beats = new Set(
+            Object.entries(profile.story?.beats ?? {})
+                .filter(([, done]) => done === true)
+                .map(([key]) => stripSpine(key)),
+        );
+        const seen = new Set(
+            Object.keys(profile.storyFlags)
+                .filter(f => profile.storyFlags[f] === true && f.startsWith('board-notice-'))
+                .map(f => f.slice('board-notice-'.length)),
+        );
+        const active = availableNotices({
+            beats,
+            rankTier: rankForRp(profile.rankPoints).tier,
+            seen,
+        });
+        this.boardNotices.set(
+            active.map(n => ({
+                id: n.id,
+                text: this.trans.instant(`${n.keyBase}.notice`),
+            })),
+        );
+        for (const notice of active.filter(n => n.once)) {
+            await this.save.setStoryFlag(noticeSeenFlag(notice.id));
+        }
     }
 
     protected expeditionName(state: PmdRunState): string {

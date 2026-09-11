@@ -1,0 +1,395 @@
+import { BALANCE } from '../../config/balance.config';
+import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
+import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
+import type { SwatchRef } from '../../config/swatch-registry';
+
+/**
+ * Home placement rules (design doc 22 §5.4, T2b) — a PURE module.
+ *
+ * Everything the editor refuses is decided here and nowhere else: the store
+ * asks, the store obeys, and the rules can be spec'd without a scene, a
+ * database or a browser. Refusals carry an i18n key, never prose, because
+ * every refusal is ANNOUNCED (doc 22 §10 / WCAG 4.1.3) rather than merely
+ * drawn in red.
+ */
+
+/** One placed piece, exactly as `pmdHome` stores it (doc 22 §4). */
+export interface PlacedItem {
+    /** `${furnitureId}-${counter}` — a counter, never Date.now() (doc 22 §4). */
+    instanceId: string;
+    furnitureId: string;
+    /** Top-left cell of the ROTATED footprint. */
+    x: number;
+    y: number;
+    rot: 0 | 1 | 2 | 3;
+    layer: FurnitureLayer;
+}
+
+/** A room in the house, or the yard when `id` is EXTERIOR_ID. */
+export interface RoomLayout {
+    id: string;
+    w: number;
+    h: number;
+    wallpaper?: SwatchRef;
+    floor?: SwatchRef;
+    placed: PlacedItem[];
+}
+
+/** The yard is a room whose pieces must all be `outdoors`. */
+export const EXTERIOR_ID = 'yard';
+
+/**
+ * The yard grid (doc 22 §3.2): a fixed exterior plot, slot-capped by tier.
+ *
+ * Lives here rather than beside the editor because the snapshot builder
+ * (doc 22 §6) needs it too, and a shared constant in a leaf module is the
+ * difference between one import and an import cycle.
+ */
+export const EXTERIOR_SIZE = { w: 8, h: 4 } as const;
+
+export interface Cell {
+    x: number;
+    y: number;
+}
+
+/**
+ * Refusal reasons. Each maps to `story.home.editor.blocked.<reason>`; the
+ * union is exhaustive so a new rule cannot ship without a line to say it.
+ */
+export type PlacementReason =
+    | 'unknown-piece'
+    | 'out-of-bounds'
+    | 'occupied'
+    | 'wall-only-on-wall'
+    | 'not-a-wall-cell'
+    | 'needs-surface'
+    | 'surface-full'
+    | 'outdoors-only'
+    | 'indoors-only'
+    | 'bad-rotation'
+    | 'slots-full'
+    | 'blocks-door';
+
+export type PlacementResult =
+    | { ok: true }
+    | { ok: false; reason: PlacementReason };
+
+const OK: PlacementResult = { ok: true };
+const no = (reason: PlacementReason): PlacementResult => ({ ok: false, reason });
+
+/** i18n key for a refusal — the editor announces this, never the enum. */
+export function refusalKey(reason: PlacementReason): string {
+    return `story.home.editor.blocked.${reason}`;
+}
+
+// ─── geometry ───
+
+export const cellKey = (x: number, y: number): string => `${x},${y}`;
+
+/** Every cell a placement covers, at its rotation. */
+export function footprintCells(def: FurnitureDef, item: Pick<PlacedItem, 'x' | 'y' | 'rot'>): Cell[] {
+    const { w, h } = rotatedFootprint(def, item.rot);
+    const cells: Cell[] = [];
+    for (let dy = 0; dy < h; dy++) {
+        for (let dx = 0; dx < w; dx++) cells.push({ x: item.x + dx, y: item.y + dy });
+    }
+    return cells;
+}
+
+/**
+ * The door cell, derived from the room rather than stored.
+ *
+ * A stored door would be one more thing a corrupt or hand-edited save can
+ * put outside the room; deriving it means the door-path rule below can
+ * never be defeated by moving the door. Bottom edge, left of centre for
+ * even widths — the same cell the interior set draws the doorway on.
+ */
+export function roomDoor(room: Pick<RoomLayout, 'w' | 'h'>): Cell {
+    return { x: Math.floor((room.w - 1) / 2), y: room.h - 1 };
+}
+
+/**
+ * The top row of an interior IS the back wall (doc 22 §5.1): wall pieces
+ * hang there, nothing else stands there, and nobody walks there. Treating
+ * it as a wall rather than as "floor with a rule attached" is what keeps
+ * the door-path BFS honest — a hung painting must not read as a barricade.
+ */
+export function isWallCell(room: Pick<RoomLayout, 'w' | 'h'>, cell: Cell): boolean {
+    return cell.y === 0 && cell.x >= 0 && cell.x < room.w;
+}
+
+function inBounds(room: Pick<RoomLayout, 'w' | 'h'>, cell: Cell): boolean {
+    return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
+}
+
+// ─── occupancy ───
+
+/** Cells taken on one layer, mapped to the instance that took them. */
+export function layerOccupancy(
+    placed: readonly PlacedItem[],
+    layer: FurnitureLayer,
+    ignoreInstanceId?: string,
+): Map<string, PlacedItem> {
+    const out = new Map<string, PlacedItem>();
+    for (const item of placed) {
+        if (item.layer !== layer) continue;
+        if (item.instanceId === ignoreInstanceId) continue;
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def) continue;
+        for (const cell of footprintCells(def, item)) out.set(cellKey(cell.x, cell.y), item);
+    }
+    return out;
+}
+
+/**
+ * Cells a walker cannot enter because something STANDS there. Rugs, mats
+ * and flower beds declare `walkable`, so they never block; a surface piece
+ * rides on its host and a wall piece hangs above the floor, so neither adds
+ * a barrier of its own.
+ */
+export function blockedCells(
+    placed: readonly PlacedItem[],
+    ignoreInstanceId?: string,
+): Set<string> {
+    const out = new Set<string>();
+    for (const item of placed) {
+        if (item.instanceId === ignoreInstanceId) continue;
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def || def.walkable) continue;
+        if (def.layer === 'surface' || def.layer === 'wall') continue;
+        for (const cell of footprintCells(def, item)) out.add(cellKey(cell.x, cell.y));
+    }
+    return out;
+}
+
+/**
+ * Everything a walker cannot cross in this room: the back wall plus the
+ * furniture standing on the floor. The yard has no wall row.
+ */
+export function roomBlocked(room: RoomLayout, ignoreInstanceId?: string): Set<string> {
+    const out = blockedCells(room.placed, ignoreInstanceId);
+    if (room.id !== EXTERIOR_ID) {
+        for (let x = 0; x < room.w; x++) out.add(cellKey(x, 0));
+    }
+    return out;
+}
+
+/** Flood fill from a cell over everything not in `blocked`, 4-directional. */
+export function reachableFrom(
+    room: Pick<RoomLayout, 'w' | 'h'>,
+    blocked: ReadonlySet<string>,
+    from: Cell,
+): Set<string> {
+    const seen = new Set<string>();
+    if (!inBounds(room, from) || blocked.has(cellKey(from.x, from.y))) return seen;
+    const queue: Cell[] = [from];
+    seen.add(cellKey(from.x, from.y));
+    while (queue.length > 0) {
+        const cell = queue.shift()!;
+        for (const [dx, dy] of [
+            [0, -1],
+            [0, 1],
+            [-1, 0],
+            [1, 0],
+        ]) {
+            const next = { x: cell.x + dx, y: cell.y + dy };
+            const key = cellKey(next.x, next.y);
+            if (!inBounds(room, next) || seen.has(key) || blocked.has(key)) continue;
+            seen.add(key);
+            queue.push(next);
+        }
+    }
+    return seen;
+}
+
+// ─── the rules ───
+
+/** What the tier allows. Caps live in BALANCE, indexed by tier (doc 22 §9). */
+export function slotCap(tier: number, exterior: boolean): number {
+    const table = exterior ? BALANCE.homeExteriorSlotsByTier : BALANCE.homeSlotsByTier;
+    const clamped = Math.max(0, Math.min(table.length - 1, Math.floor(tier)));
+    return table[clamped];
+}
+
+export interface PlacementContext {
+    room: RoomLayout;
+    /** Owned home tier — drives the slot cap. */
+    tier: number;
+    /**
+     * Total pieces already placed across the WHOLE home for this cap's
+     * bucket (interior rooms share one cap; the yard has its own).
+     */
+    placedInBucket: number;
+    /** Editing an existing instance: it does not block or count against itself. */
+    movingInstanceId?: string;
+}
+
+/**
+ * Can this piece go here? The single source of refusal for the editor.
+ *
+ * Rules, in the order a player would discover them (doc 22 §5.4):
+ *  1. footprint inside the room, cells free on that layer
+ *  2. wall pieces on wall cells; non-wall pieces off them
+ *  3. surface pieces only over a host with a free slot
+ *  4. the yard takes `outdoors` pieces only
+ *  5. rotation is one the piece actually has
+ *  6. the tier's slot cap
+ *  7. **the door path stays open** — no sealing yourself out, no sealing a
+ *     resident in
+ */
+export function validatePlacement(
+    ctx: PlacementContext,
+    candidate: PlacedItem,
+): PlacementResult {
+    const def = getFurnitureDef(candidate.furnitureId);
+    if (!def) return no('unknown-piece');
+    if (candidate.layer !== def.layer) return no('unknown-piece');
+    if (candidate.rot < 0 || candidate.rot >= def.rotations) return no('bad-rotation');
+
+    const { room, movingInstanceId } = ctx;
+    const exterior = room.id === EXTERIOR_ID;
+    // The specific reason first: outdoors there is no wall to hang on, which
+    // is a better thing to announce than "this piece is indoors-only".
+    if (exterior && def.layer === 'wall') return no('indoors-only');
+    if (exterior && !def.outdoors) return no('outdoors-only');
+
+    const cells = footprintCells(def, candidate);
+    for (const cell of cells) {
+        if (!inBounds(room, cell)) return no('out-of-bounds');
+    }
+
+    // (2) the wall row belongs to wall pieces, and only to them
+    if (!exterior) {
+        const touchesWall = cells.some(cell => isWallCell(room, cell));
+        if (def.layer === 'wall' && !cells.every(cell => isWallCell(room, cell))) {
+            return no('not-a-wall-cell');
+        }
+        if (def.layer !== 'wall' && touchesWall) {
+            return no('wall-only-on-wall');
+        }
+    }
+
+    // (1) one item per layer per cell
+    const occupied = layerOccupancy(room.placed, def.layer, movingInstanceId);
+    for (const cell of cells) {
+        if (occupied.has(cellKey(cell.x, cell.y))) return no('occupied');
+    }
+
+    // (3) a surface piece needs a host under EVERY cell it covers, and the
+    //     host must have a slot left
+    if (def.layer === 'surface') {
+        const host = surfaceHostAt(room, cells[0], movingInstanceId);
+        if (!host) return no('needs-surface');
+        if (!cells.every(cell => surfaceHostAt(room, cell, movingInstanceId)?.instanceId === host.instanceId)) {
+            return no('needs-surface');
+        }
+        if (surfaceSlotsFree(room, host, movingInstanceId) <= 0) return no('surface-full');
+    }
+
+    // (6) the tier's slot cap — moving an existing piece does not add one
+    const adding = movingInstanceId ? 0 : 1;
+    if (ctx.placedInBucket + adding > slotCap(ctx.tier, exterior)) return no('slots-full');
+
+    // (7) the door path. The yard has no door to seal, and only pieces that
+    //     STAND on the floor can seal one.
+    if (!exterior && !def.walkable && def.layer !== 'surface' && def.layer !== 'wall') {
+        if (!doorPathSurvives(room, candidate, movingInstanceId)) return no('blocks-door');
+    }
+
+    return OK;
+}
+
+/** The object under a cell that can hold surface items. */
+export function surfaceHostAt(
+    room: RoomLayout,
+    cell: Cell,
+    ignoreInstanceId?: string,
+): PlacedItem | undefined {
+    const objects = layerOccupancy(room.placed, 'object', ignoreInstanceId);
+    const host = objects.get(cellKey(cell.x, cell.y));
+    if (!host) return undefined;
+    return getFurnitureDef(host.furnitureId)?.surfaceSlots ? host : undefined;
+}
+
+/** Slots left on a host after the surface items already sitting on it. */
+export function surfaceSlotsFree(
+    room: RoomLayout,
+    host: PlacedItem,
+    ignoreInstanceId?: string,
+): number {
+    const hostDef = getFurnitureDef(host.furnitureId);
+    if (!hostDef?.surfaceSlots) return 0;
+    const hostCells = new Set(footprintCells(hostDef, host).map(c => cellKey(c.x, c.y)));
+    let used = 0;
+    for (const item of room.placed) {
+        if (item.layer !== 'surface' || item.instanceId === ignoreInstanceId) continue;
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def) continue;
+        if (footprintCells(def, item).some(c => hostCells.has(cellKey(c.x, c.y)))) used++;
+    }
+    return hostDef.surfaceSlots - used;
+}
+
+/**
+ * The door-path rule (doc 22 §5.4 rule 2).
+ *
+ * Not "the door is still reachable" — that would let a placement wall off a
+ * corner with a resident in it. The rule is: **every cell that was reachable
+ * from the door before must still be reachable**, except the cells the new
+ * piece itself now occupies. Anything else is a room you can see and cannot
+ * walk to.
+ */
+export function doorPathSurvives(
+    room: RoomLayout,
+    candidate: PlacedItem,
+    movingInstanceId?: string,
+): boolean {
+    const door = roomDoor(room);
+    const before = roomBlocked(room, movingInstanceId);
+    const beforeReach = reachableFrom(room, before, door);
+
+    const after = new Set(before);
+    const def = getFurnitureDef(candidate.furnitureId);
+    if (!def) return true;
+    for (const cell of footprintCells(def, candidate)) after.add(cellKey(cell.x, cell.y));
+
+    // Standing on the doorway itself is the shortest way to seal a house
+    if (after.has(cellKey(door.x, door.y))) return false;
+
+    const afterReach = reachableFrom(room, after, door);
+    for (const key of beforeReach) {
+        if (after.has(key)) continue; // the piece is standing there now — fine
+        if (!afterReach.has(key)) return false;
+    }
+    return true;
+}
+
+/** Floor cells you can see but cannot walk to — specs and the debug menu. */
+export function unreachableCells(room: RoomLayout): string[] {
+    const blocked = roomBlocked(room);
+    const reach = reachableFrom(room, blocked, roomDoor(room));
+    const out: string[] = [];
+    for (let y = 0; y < room.h; y++) {
+        for (let x = 0; x < room.w; x++) {
+            const key = cellKey(x, y);
+            if (!reach.has(key) && !blocked.has(key)) out.push(key);
+        }
+    }
+    return out;
+}
+
+/** The instance whose footprint covers a cell, topmost layer first. */
+export function itemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
+    const order: FurnitureLayer[] = ['surface', 'wall', 'object', 'rug', 'floor'];
+    for (const layer of order) {
+        const hit = layerOccupancy(room.placed, layer).get(cellKey(cell.x, cell.y));
+        if (hit) return hit;
+    }
+    return undefined;
+}
+
+/** Room shapes for a tier (doc 22 §1.1): tier 0 is a tent, with no grid. */
+export function roomsForTier(tier: number): { w: number; h: number }[] {
+    const clamped = Math.max(0, Math.min(BALANCE.homeRoomsByTier.length - 1, Math.floor(tier)));
+    return BALANCE.homeRoomsByTier[clamped].map(([w, h]) => ({ w, h }));
+}

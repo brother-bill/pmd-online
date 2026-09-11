@@ -3,6 +3,7 @@ import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type {
+    PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
     PmdProfile,
@@ -20,6 +21,8 @@ import {
 } from '../../../shared/lib/roster/roster-query';
 import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
 import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -96,6 +99,33 @@ export class SaveService {
     async setStoryFlag(flag: string, value = true): Promise<void> {
         const profile = await this.getProfile();
         await this.updateProfile({ storyFlags: { ...profile.storyFlags, [flag]: value } });
+    }
+
+    // ─── home (doc 22 §4: the west-road plot) ───
+
+    /**
+     * The singleton home doc. Reads never write: a missing doc returns the
+     * bare default (no tier — the player has no home until Persian grants
+     * the campsite and updateHome stamps tier 0).
+     */
+    async getHome(): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdHome.findOne('main').exec();
+        if (existing) return existing.toJSON() as PmdHome;
+        return { id: 'main' };
+    }
+
+    async updateHome(patch: Partial<Omit<PmdHome, 'id'>>): Promise<PmdHome> {
+        const collections = await this.db.collections();
+        const current = await this.getHome();
+        const updated: PmdHome = {
+            ...current,
+            ...patch,
+            id: 'main',
+            updatedAt: new Date().toISOString(),
+        };
+        await collections.pmdHome.upsert(updated);
+        return updated;
     }
 
     /**
@@ -957,11 +987,45 @@ export class SaveService {
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
-        // A restore replaces the roster wholesale, so queued MINTS now name
-        // local ids that no longer exist — replaying them would seal Pokémon
-        // this save never had. Queued RELEASES survive: a surrendered seal is
-        // a fact about the register, not about the local roster, and it still
-        // has to reach the server.
+        // Town records (doc 19 §8) — absent on older blobs, in which case the
+        // doc is re-created empty on the next facility visit.
+        //
+        // The blob carries this key as `z.unknown()` on purpose (contracts
+        // save-schema): the server stores it opaquely so a client-only shape
+        // change ships without an api-time redeploy. That opacity is what
+        // makes the narrowing below the CLIENT's job — and why it is
+        // defensive rather than a bare cast. Unrecognised facility keys are
+        // spread through untouched, which is the whole point of the opacity;
+        // only the two fields RxDB itself requires are repaired.
+        //
+        // Replaced only when the blob actually carries records: a blob
+        // written before this shipped must not delete Play Yard tickets and
+        // dojo belts it has nothing to put back.
+        const townRecords = blob.townRecords as Partial<PmdTownRecords> | undefined | null;
+        if (townRecords && typeof townRecords === 'object') {
+            await wipe(collections.pmdTownRecords);
+            await collections.pmdTownRecords.insert({
+                ...townRecords,
+                id: 'main',
+                // The register's queues are required on the doc; a blob
+                // written before they existed reads as present-and-empty.
+                pendingRegistrations: townRecords.pendingRegistrations ?? [],
+                pendingReleases: townRecords.pendingReleases ?? [],
+                pendingRunReports: townRecords.pendingRunReports ?? [],
+                pendingPrizes: townRecords.pendingPrizes ?? [],
+                updatedAt:
+                    typeof townRecords.updatedAt === 'string'
+                        ? townRecords.updatedAt
+                        : new Date().toISOString(),
+            });
+        }
+
+        // Done AFTER the restore, or the blob would put the queue straight
+        // back. A restore replaces the roster wholesale, so queued MINTS now
+        // name local ids that no longer exist — replaying them would seal
+        // Pokémon this save never had. Queued RELEASES survive: a surrendered
+        // seal is a fact about the register, not about the local roster, and
+        // it still has to reach the server.
         const records = await this.getTownRecords();
         if (records.pendingRegistrations.length > 0) {
             await this.updateTownRecords({ pendingRegistrations: [] });
@@ -998,6 +1062,23 @@ export class SaveService {
         return true;
     }
 
+    /**
+     * Spend BANKED Poké directly, without it passing through the bag
+     * (doc 22 §1.1): a home deed is bought from the vault, so a team
+     * collapse on the way to the bank can never cost you a house. Deliberately
+     * not `withdrawMoney` + `spendMoney` — that pair leaves a window where
+     * the money is carried, which is exactly the risk the rule removes.
+     */
+    async spendBankMoney(amount: number): Promise<boolean> {
+        const clean = Math.floor(amount);
+        const profile = await this.getProfile();
+        const banked = profile.bankMoney ?? 0;
+        if (clean < 0) return false;
+        if (banked < clean) return false;
+        await this.updateProfile({ bankMoney: banked - clean });
+        return true;
+    }
+
     /** Move banked Poké back into the bag. False (and no change) when short. */
     async withdrawMoney(amount: number): Promise<boolean> {
         const clean = Math.floor(amount);
@@ -1009,5 +1090,20 @@ export class SaveService {
             bankMoney: banked - clean,
         });
         return true;
+    }
+
+    /** Play Yard records, defaulted for saves that have never visited it. */
+    async getYardRecords(): Promise<YardRecords> {
+        return (await this.getTownRecords()).yard ?? emptyYardRecords();
+    }
+
+    /**
+     * Write the yard's records. MP-1: only ever called with values this
+     * client computed from its own finished table — nothing a peer asserted
+     * about a result reaches this method.
+     */
+    async setYardRecords(yard: YardRecords): Promise<YardRecords> {
+        await this.updateTownRecords({ yard });
+        return yard;
     }
 }
