@@ -9,9 +9,43 @@ import type { Page } from '@playwright/test';
  * takes >1s. Walks the leader with real key presses and samples the store's
  * phase every frame, reporting per-round wall-clock and per-phase dwell.
  *
+ * WHAT IT ASSERTS (changed 2026-09-11 — read before adding a timing bound).
+ * The defect is a turn that sat out `awaitAnimation`'s 2s bound because a
+ * tween never fired onComplete. This used to be inferred from wall-clock:
+ * `rounds.max < 2000`. That inference does not hold on a shared machine.
+ * Two reasons, and the second is the fatal one:
+ *
+ *  - Contention. Measured on a loaded host, a clean `main` failed the bound
+ *    by 3% (2070ms) three runs running, and passed on the same commit when
+ *    the box was quiet. It measured the CPU, not the game.
+ *  - No margin even when quiet. A round that legitimately plays three
+ *    sequential enemy strikes measures ~1.7s here — attacker animations are
+ *    deliberately sequential (see below) — against a 2000ms bound. The
+ *    stopwatch cannot separate "wedged on the bound" from "a busy round",
+ *    so the bound could only ever have been a coin flip.
+ *
+ * So the engine counts the stalls itself: `awaitAnimation` records every
+ * await the bound had to cut short, and `__pmdTestApi.turnPacing()` reports
+ * the tally. The promise and its timeout race inside the same event loop,
+ * so a busy host delays both equally — the count moves only when a
+ * completion callback genuinely never arrives. The wall-clock numbers below
+ * are still gathered and still printed, because they are what a human reads
+ * when the probe does fail; they are diagnostics, not assertions.
+ *
+ * `turn-pacing.spec.ts` (unit) pins the counter itself: a never-settling
+ * animation registers exactly one stall and releases the loop at the bound.
+ *
  * Run it alone:
  *   cd e2e && npx playwright test tests/turn-pacing-probe.spec.ts
  */
+
+/** Mirror of the engine's TurnPacingReport (src/.../turn-engine.ts). */
+interface PacingReport {
+    awaits: number;
+    stalls: number;
+    stallsByLabel: Record<string, number>;
+    boundMs: number;
+}
 
 async function waitForTestApi(page: Page): Promise<void> {
     await page.goto('/');
@@ -70,6 +104,14 @@ test.describe('turn pacing probe', () => {
         );
         // Let the first floor settle before sampling.
         await page.waitForTimeout(1500);
+
+        // Stall tally BEFORE the walk. It is cumulative for the engine's
+        // life, and the floor's entry animations are already behind us, so
+        // the window we assert on is the diff across the walk.
+        const pacingBefore = await page.evaluate(
+            () => (window as any).__pmdTestApi.turnPacing() as PacingReport,
+        );
+        expect(pacingBefore, 'no live turn engine — the run never started').not.toBeNull();
 
         // Install a per-frame sampler: phase transitions + frame times.
         await page.evaluate(() => {
@@ -139,6 +181,9 @@ test.describe('turn pacing probe', () => {
                 };
             };
             frames.sort((a, b) => a - b);
+            // Diagnostics, all of it — printed for a human, asserted on by
+            // nobody. Wall-clock here tracks the host's load as much as the
+            // game's pacing (see the header); `turnPacing()` is the guard.
             return {
                 rounds: summarize(rounds),
                 slowRounds: rounds.filter(r => r > 700).map(r => +r.toFixed(0)),
@@ -151,7 +196,12 @@ test.describe('turn pacing probe', () => {
             };
         });
 
+        const pacingAfter = await page.evaluate(
+            () => (window as any).__pmdTestApi.turnPacing() as PacingReport,
+        );
+
         console.log('PROBE REPORT', JSON.stringify(report, null, 2));
+        console.log('PROBE PACING', JSON.stringify({ pacingBefore, pacingAfter }, null, 2));
 
         // What this guards is the STALL, not the pacing.
         //
@@ -163,25 +213,37 @@ test.describe('turn pacing probe', () => {
         // wedged on `awaitAnimation`'s 2s bound, which is what a walk tween
         // that never fires onComplete used to cost (measured: a 5.4s ally
         // walk, capped at 2s, felt like swallowed input).
-        // Frame time is the CONTROL, checked first. Running alongside the
-        // rest of the suite puts several browsers on one dev server, and a
-        // contended machine inflates every number here — asserting on turn
-        // timings in that state measures the CI box, not the game. A healthy
-        // frame is ~19ms; past 30ms the timings below are noise, so report
-        // and stop rather than fail for the wrong reason.
-        const frameMedian = report.frameMs!.median;
-        if (frameMedian > 30) {
-            console.log(
-                `PROBE contended (frame median ${frameMedian}ms) — skipping timing assertions`,
-            );
-            return;
-        }
 
-        const allyDwell = report.dwellByPhase['ally']?.median;
-        if (allyDwell != null) {
-            expect(allyDwell).toBeLessThan(1500);
-        }
-        // No round may sit on the 2s animation bound.
-        expect(report.rounds?.max ?? 0).toBeLessThan(2000);
+        // First, the probe has to have MEASURED something. Every assertion
+        // below is of the "nothing bad happened" shape, and those pass
+        // beautifully when the walk silently did nothing — a mis-seeded
+        // floor with no enemies, an input path that stopped reaching the
+        // game, a run that ended on turn one. This is the check that keeps
+        // the rest honest.
+        expect(report.turnsAdvanced, 'the walk advanced no turns').toBeGreaterThan(0);
+        expect(pacingAfter, 'the run ended during the walk — no engine left to report').not.toBeNull();
+        // A growing tally also proves it is the SAME engine: a floor advance
+        // or a collapse builds a fresh one with the counters back at zero,
+        // and the diff below would be meaningless across that seam.
+        expect(
+            pacingAfter!.awaits,
+            'no animation awaits were added — either nothing was exercised, or the ' +
+                'engine was replaced mid-probe (floor advance / run end)',
+        ).toBeGreaterThan(pacingBefore!.awaits);
+
+        // The assertion. Zero awaits were cut short by the bound: every
+        // animation the round waited on actually finished. A regression that
+        // drops a completion callback registers here whatever the host's
+        // load, and registers even when the stalled round would have
+        // measured under 2s on the stopwatch.
+        const stalls = pacingAfter!.stalls - pacingBefore!.stalls;
+        const bySite = Object.entries(pacingAfter!.stallsByLabel)
+            .map(([site, n]) => `${site}×${n - (pacingBefore!.stallsByLabel[site] ?? 0)}`)
+            .join(', ');
+        expect(
+            stalls,
+            `${stalls} animation await(s) hit the ${pacingAfter!.boundMs}ms bound (${bySite}) — ` +
+                'a completion callback never arrived; the wall-clock report above says where',
+        ).toBe(0);
     });
 });
