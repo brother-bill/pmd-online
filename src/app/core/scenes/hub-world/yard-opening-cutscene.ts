@@ -1,0 +1,117 @@
+import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type {
+    CutsceneStage,
+    StagePoint,
+} from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type {
+    StoryLine,
+    StoryTextResult,
+} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
+
+/** Everything the Play Yard opening needs from the hub scene. */
+export interface YardOpeningContext {
+    stage: CutsceneStage;
+    director: CutsceneDirector;
+    /** Keyed line pipeline with the cast params pre-injected (doc 14 §3). */
+    script: StoryScript;
+    /** Species display name through i18n (doc 13 §14 rule 5). */
+    speciesName(species: string): string;
+    say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
+    /** Live position of a yard table station, or null if it isn't placed. */
+    tableAt(stationKey: string): StagePoint | null;
+    playerSprite: { x: number; y: number; displayHeight?: number };
+    playSfx(key: string): void;
+    restoreCamera(): void;
+}
+
+/** The beat this scene records. Once marked, the notice opens the tables. */
+export const YARD_OPENING_BEAT = 'square.yard';
+
+const CAST = {
+    munchlax: { species: 'Munchlax', dexNo: 446 },
+    bidoof: { species: 'Bidoof', dexNo: 399 },
+    alakazam: { species: 'Alakazam', dexNo: 65 },
+} as const;
+
+/** Portrait/sprite dex numbers for the caller's pre-warm. */
+export const YARD_OPENING_DEX_NOS = Object.values(CAST).map(member => member.dexNo);
+
+/**
+ * `square.yard` (design doc 26 §6) — Munchlax opens the Play Yard.
+ *
+ * The scene has one job beyond charm: teach that the tables work whether or
+ * not anyone else is online. Munchlax says the quiet part out loud — he will
+ * sit down with you himself — because a player who thinks the yard needs a
+ * friend to be worth anything will never open it again after the first empty
+ * lobby. Bidoof is already mid-game to prove it, and Alakazam is there to be
+ * the wall you eventually want to hit.
+ *
+ * Short by design: in, one exchange, the notice board opens.
+ */
+export async function playYardOpening(ctx: YardOpeningContext): Promise<void> {
+    const { stage, director, script } = ctx;
+    const munchlax = script.as({
+        ...CAST.munchlax,
+        name: ctx.speciesName(CAST.munchlax.species),
+    });
+    const bidoof = script.as({ ...CAST.bidoof, name: ctx.speciesName(CAST.bidoof.species) });
+    const alakazam = script.as({
+        ...CAST.alakazam,
+        name: ctx.speciesName(CAST.alakazam.species),
+    });
+
+    const gummiTable = ctx.tableAt('yard-gummi');
+    const chessTable = ctx.tableAt('yard-chess');
+    const notice = ctx.tableAt('yard');
+
+    // No staging without somewhere to stage: keep the beat, skip the show.
+    if (!notice) {
+        await ctx.say([
+            munchlax('story.yard.opening.1'),
+            munchlax('story.yard.opening.2'),
+            munchlax('story.yard.opening.5'),
+        ]);
+        return;
+    }
+
+    if (gummiTable) await director.panTo(gummiTable, 500);
+
+    // Depth 40 = the hub NPC layer, above the map's "Above Player" tiles.
+    const host = await stage.spawn(CAST.munchlax.species, notice, {
+        facing: 'down',
+        depth: 40,
+    });
+    const player = gummiTable
+        ? await stage.spawn(CAST.bidoof.species, { x: gummiTable.x - 22, y: gummiTable.y + 8 }, {
+              facing: 'right',
+              depth: 40,
+          })
+        : null;
+    const thinker = chessTable
+        ? await stage.spawn(CAST.alakazam.species, { x: chessTable.x - 24, y: chessTable.y + 8 }, {
+              facing: 'right',
+              depth: 40,
+          })
+        : null;
+
+    ctx.playSfx('EVT_CH01_Transition');
+    await ctx.say([munchlax('story.yard.opening.1'), munchlax('story.yard.opening.2')]);
+
+    // The point of the scene, staged rather than stated: somebody is ALWAYS
+    // playing here, and that somebody can be one of the townsfolk.
+    if (player) {
+        await director.exclaim(player.sprite);
+        await ctx.say([bidoof('story.yard.opening.3', 'Joyous')]);
+    }
+    if (thinker) {
+        thinker.faceToward(ctx.playerSprite);
+        await ctx.say([alakazam('story.yard.opening.4')]);
+    }
+
+    host?.faceToward(ctx.playerSprite);
+    await ctx.say([munchlax('story.yard.opening.5', 'Joyous')]);
+
+    stage.destroyAll();
+    ctx.restoreCamera();
+}

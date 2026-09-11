@@ -65,6 +65,39 @@ DOM-only; canvas suites gate on the CDN), `pnpm validate:content` green
   bossScript variants (flee-and-chase / add-waves), run quicksave + rescue jobs,
   MP enemy lifecycle replication, hub Tiled anchoring, canvas e2e
 
+## Completed (Play Yard — minigames, 2026-09-09)
+
+Doc 26's T4. The town square gained a Play Yard: a notice board and three
+primitive-drawn table props (`yard`, `yard-chess`, `yard-gummi`, `yard-memory`
+stations; positions are a first pass, re-anchorable via the Tiled "Stations"
+object layer).
+
+- **Minigame contract** — `shared/lib/minigames/minigame-def.ts`: pure,
+  deterministic, serializable, no wall clock in state, `legal()` as the sole
+  validator. Adding a game is a data change, not a protocol change.
+- **`SeqTable`** — `shared/lib/multiplayer/seq-table.ts`, a SIBLING of
+  `floor-host.ts`/`floor-state.ts` (both untouched; the combat golden is green).
+  Six `tbl*` Trystero channels on `PartySessionService`, opener-hosts with
+  lowest-peerId migration, `stateHash` every 8 moves, snapshot on gap, resign,
+  20s leave grace, seats by join order, spectators receive events only.
+- **Launch games** — chess (full rules; perft matches published counts to
+  depth 3 on five standard positions), Gummi Drop (connect-four with gummi
+  sprites), Concentration (seeded portrait pairs, 2–4 seats).
+- **Personas** — `shared/config/yard-personas.ts`: Munchlax (capture bias),
+  Alakazam (depth-3 alpha-beta, node-capped), Bidoof, Chatot, Wobbuffet. Every
+  persona move is re-checked against `legal()` before it leaves the harness.
+- **Rewards** — `yardTicketsPerWin` / `yardTicketCapPerDay` in `BALANCE`,
+  identical vs NPC and vs peer; records in the new `pmdTownRecords` collection;
+  cosmetic prize wall (`yard-prizes.ts`). No ranked mode, ever.
+- **A11y** — `BoardGridComponent` is a real ARIA grid with roving tabindex and
+  two-dimensional arrow keys; `DialogService` forwards the gamepad d-pad into
+  it as key events; hints are text + shape, never colour; clocks are off by
+  default, adjustable, and never decide a game.
+
+Known follow-ups: `pmdTownRecords` is local-only until `libs/pmd-contracts`
+(superproject repo) gains a `townRecords` blob field; the day key is the local
+clock until `GET pmd/day` (doc 21 §4.2) exists.
+
 ## Completed (item-system fix campaign, 2026-07-17)
 
 A code-level item audit surfaced four defects; all closed (329 unit tests green,

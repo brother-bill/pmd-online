@@ -723,9 +723,21 @@ export class CombatResolver {
             rawDamage = Math.max(1, Math.floor(rawDamage * BALANCE.burnPhysicalScalar));
         }
 
-        // Enemy tuning layer (balance.config.ts): enemy → player/ally hits only
-        const attackerIsEnemy = isEnemy(attacker);
-        const targetIsPlayerSide = target.isPlayer || target.isAlly;
+        // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
+        // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
+        // hostile, so both halves of that test are pinned to what they
+        // actually mean rather than to the faction flags alone:
+        //  - a remote peer is never an "enemy" for tuning. enemyDamageScalar
+        //    is a difficulty knob for the AI; running player-vs-player
+        //    damage through it would silently rescale every spar.
+        //  - a remote peer is always player-SIDE, whichever team they are
+        //    on, so an enemy that does swing at a fighter in a hazard arena
+        //    is tuned exactly as it is in co-op.
+        // In a run with no teams every mirror is already an ally, so neither
+        // clause changes a single co-op number.
+        const attackerIsEnemy = isEnemy(attacker) && attacker.isRemotePeer !== true;
+        const targetIsPlayerSide =
+            target.isPlayer || target.isAlly || target.isRemotePeer === true;
         const damage =
             attackerIsEnemy && targetIsPlayerSide
                 ? applyEnemyDamageTuning(rawDamage, {
@@ -867,7 +879,9 @@ export class CombatResolver {
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
-        const xpPerDamage = getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0;
+        const xpPerDamage = context.isXpDisabled?.()
+            ? 0
+            : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
         if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
             messages.push(`${target.speciesName}'s Joy Ribbon turned the pain into experience!`);

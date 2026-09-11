@@ -1,0 +1,492 @@
+import { vi } from 'vitest';
+
+/**
+ * EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+ * jsdom, so the package is stubbed. Deliberately a WORKING emitter (the
+ * shape base.scene.spec.ts installs) rather than the no-op one seventeen
+ * other specs use: the Angular unit-test builder bundles specs, so EventBus
+ * — a module singleton — lands in a shared chunk and binds to whichever
+ * mock the chunking hoisted. A no-op mock winning that race is ticket #158.
+ * A functioning one is safe to win.
+ */
+vi.mock('phaser', () => {
+    class EventEmitter {
+        private readonly listeners = new Map<string, ((args: unknown) => void)[]>();
+
+        on(event: string, fn: (args: unknown) => void): this {
+            this.listeners.set(event, [...(this.listeners.get(event) ?? []), fn]);
+            return this;
+        }
+
+        off(event: string, fn?: (args: unknown) => void): this {
+            if (!fn) {
+                this.listeners.delete(event);
+                return this;
+            }
+            this.listeners.set(
+                event,
+                (this.listeners.get(event) ?? []).filter(listener => listener !== fn),
+            );
+            return this;
+        }
+
+        emit(event: string, args?: unknown): boolean {
+            const list = this.listeners.get(event) ?? [];
+            for (const fn of [...list]) fn(args);
+            return list.length > 0;
+        }
+
+        removeAllListeners(event?: string): this {
+            if (event) this.listeners.delete(event);
+            else this.listeners.clear();
+            return this;
+        }
+    }
+    class Scene {
+        constructor(_config?: unknown) {}
+    }
+    return { Scene, Events: { EventEmitter }, default: { Scene, Events: { EventEmitter } } };
+});
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import { TurnEngine } from '../turn-system/turn-engine';
+import { EntityGrid } from '../turn-system/entity-grid';
+import { createEntityStats } from '../turn-system/entity-stats-factory';
+import { CombatResolver } from '../turn-system/combat-resolver';
+import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
+import { resetGameplayRng, setGameplayRng } from '../rng';
+import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import {
+    TownRecordsService,
+    emptyDojoRecord,
+} from '../../../../core/services/town-records/town-records.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import type { PmdTownRecords } from '../../../../core/services/database/database.service';
+import { getDojoBout, getDojoRuleset } from '../../../config/dojo.config';
+import { BALANCE } from '../../../config/balance.config';
+
+/**
+ * "A bout writes nothing" — the acceptance guard for the Marowak Dojo.
+ *
+ * The claim has three halves and this spec covers all three:
+ *
+ * 1. **Nothing is earned.** The engine's XP paths — the kill award AND the
+ *    Joy Ribbon held-item trickle, which does not go through the kill award
+ *    at all — both yield zero with the mode flag set.
+ * 2. **Nothing is persisted.** TownRecordsService runs against a database
+ *    double that records every collection it is asked for, so a write to
+ *    roster / bag / progress / storage / run state would show up as a call.
+ * 3. **Nothing is missed.** A source audit over dungeon.scene.ts: the write
+ *    paths a bout could otherwise reach (persistLeader, the quicksave, the
+ *    recruit hook, the graypatch beat, Rest) each name `isDojo`, and the
+ *    dojo's own exit path calls none of the expedition settlement APIs.
+ *
+ * Half 3 is a static check because the alternative is booting Phaser, and a
+ * guard that silently disappears in a refactor is exactly the failure this
+ * mode cannot survive quietly.
+ */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom).
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const SCENE_SRC = join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/dungeon/dungeon.scene.ts');
+
+/** A plain combat entity, enough for one resolved hit. */
+function makeCombatEntity(
+    overrides: Partial<DungeonEntity> & { speciesName: string; level?: number },
+): DungeonEntity {
+    return {
+        id: overrides.id ?? 'entity',
+        pokemonId: '0000',
+        position: { x: 1, y: 1 },
+        direction: 'right',
+        stats: createEntityStats(overrides.speciesName, overrides.level ?? 10),
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+        ...overrides,
+    } as DungeonEntity;
+}
+
+/** One melee hit, with the dojo's XP gate on or off. */
+function resolveOneHit(attacker: DungeonEntity, target: DungeonEntity, xpDisabled: boolean) {
+    const entities = [attacker, target];
+    const context: TurnEngineContext = {
+        getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'enemy',
+        addMessage: () => undefined,
+        removeEntity: () => undefined,
+        isXpDisabled: () => xpDisabled,
+    };
+    return CombatResolver.resolve(
+        attacker,
+        { type: 'attack', direction: 'right', moveName: 'Tackle' },
+        context,
+    );
+}
+
+function makeEngine() {
+    const store = {
+        belly: () => 100,
+        currentWeather: () => null,
+        inventory: () => [],
+        allyTactic: () => 'normal',
+        addMessage: vi.fn(),
+        syncEntities: vi.fn(),
+    };
+    const grid = new EntityGrid();
+    const playerAdapter = {
+        id: 'player',
+        speciesName: 'Pikachu',
+        pokemonId: '0025',
+        position: { x: 1, y: 1 },
+        direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 10),
+        moves: ['Tackle'],
+        isPlayer: true,
+        isAlly: false,
+        statuses: [] as { type: string; turnsLeft: number }[],
+    };
+    const engine = new TurnEngine(
+        store as never,
+        grid,
+        { getTileAt: () => null } as never,
+        playerAdapter as never,
+        {} as never,
+    );
+    return { engine, playerAdapter, grid };
+}
+
+describe('a dojo bout earns nothing', () => {
+    it('awards no XP for a kill', async () => {
+        const { engine, playerAdapter } = makeEngine();
+        const defeated = {
+            id: 'dojo-marowak-first-0',
+            speciesName: 'Marowak',
+            stats: createEntityStats('Marowak', 12),
+            isPlayer: false,
+            isAlly: false,
+        };
+        const award = (
+            engine as never as {
+                awardExperience(killer: unknown, defeated: unknown): Promise<void>;
+            }
+        ).awardExperience.bind(engine);
+
+        engine.setXpDisabled(true);
+        const before = playerAdapter.stats.xp ?? 0;
+        await award(playerAdapter, defeated);
+        expect(playerAdapter.stats.xp ?? 0).toBe(before);
+        expect(playerAdapter.stats.level).toBe(10);
+
+        // Control: the same call outside the dojo DOES award — otherwise
+        // this test would pass just as well against a broken award path.
+        engine.setXpDisabled(false);
+        await award(playerAdapter, defeated);
+        expect(playerAdapter.stats.xp ?? 0).toBeGreaterThan(before);
+    });
+
+    it('blocks the Joy Ribbon XP trickle, which never touches the kill award', () => {
+        // A Joy Ribbon turns damage TAKEN into XP, entirely inside the
+        // resolver — so gating awardExperience alone would leave a dojo
+        // fighter quietly levelling by getting hit.
+        const attacker = makeCombatEntity({ id: 'dojo-0', speciesName: 'Marowak', level: 20 });
+        const holder = makeCombatEntity({
+            id: 'player',
+            speciesName: 'Pikachu',
+            level: 10,
+            isPlayer: true,
+            heldItem: 'joy_ribbon',
+            position: { x: 2, y: 1 },
+        });
+        holder.stats.xp = 100;
+
+        setGameplayRng(() => 0.5);
+        try {
+            const disabled = resolveOneHit(attacker, holder, true);
+            expect(disabled.some(r => r.damage > 0)).toBe(true);
+            expect(holder.stats.xp).toBe(100);
+
+            // Control: the same hit outside the dojo DOES pay the ribbon
+            holder.stats.hp = holder.stats.maxHp;
+            resolveOneHit(attacker, holder, false);
+            expect(holder.stats.xp).toBeGreaterThan(100);
+        } finally {
+            resetGameplayRng();
+        }
+    });
+
+    it('runs no belly clock', () => {
+        const { engine } = makeEngine();
+        engine.setBellyDisabled(true);
+        const counterBefore = (engine as never as { bellyTurnCounter: number }).bellyTurnCounter;
+        void (
+            engine as never as { processPersonalWorldPhase(): Promise<boolean> }
+        ).processPersonalWorldPhase();
+        expect((engine as never as { bellyTurnCounter: number }).bellyTurnCounter).toBe(
+            counterBefore,
+        );
+    });
+});
+
+describe('a dojo bout is its own run mode', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+    });
+
+    it('is neither a pit nor a raid, and has no stairs to route', () => {
+        expect(run.startDojoBout('marowak-first')).toBe(true);
+        expect(run.isDojo()).toBe(true);
+        expect(run.isPit()).toBe(false);
+        expect(run.isRaid()).toBe(false);
+        expect(run.isActive()).toBe(true);
+        expect(run.stairsLeadToBoss(1)).toBe(false);
+        expect(run.stairsLeadToBoss(99)).toBe(false);
+        expect(run.dl()).toBe(getDojoRuleset(getDojoBout('marowak-first')!.ruleset).levelCap);
+    });
+
+    it('refuses an unknown bout instead of starting an empty one', () => {
+        expect(run.startDojoBout('no-such-bout')).toBe(false);
+        expect(run.isDojo()).toBe(false);
+        expect(run.isActive()).toBe(false);
+    });
+
+    it('clears on endRun, and starting another mode clears it', () => {
+        run.startDojoBout('marowak-first');
+        run.endRun();
+        expect(run.isDojo()).toBe(false);
+
+        run.startDojoBout('marowak-first');
+        run.startPitRun();
+        expect(run.isDojo()).toBe(false);
+        expect(run.isPit()).toBe(true);
+    });
+});
+
+describe('a dojo bout persists only its own records', () => {
+    /** Records every collection touched, so a stray write is visible. */
+    function makeDb() {
+        let stored: PmdTownRecords = {
+            id: 'main',
+            pendingRegistrations: [],
+            pendingReleases: [],
+            pendingRunReports: [],
+            pendingPrizes: [],
+            updatedAt: '2026-09-09T00:00:00.000Z',
+        };
+        const touched: string[] = [];
+        const db = {
+            async getTownRecords() {
+                touched.push('townRecords:read');
+                return stored;
+            },
+            async updateTownRecords(patch: Partial<PmdTownRecords>) {
+                touched.push('townRecords:write');
+                stored = { ...stored, ...patch, id: 'main', updatedAt: 'now' };
+                return stored;
+            },
+            async collections() {
+                touched.push('collections');
+                return {} as never;
+            },
+            async getProgress() {
+                touched.push('progress');
+                return {} as never;
+            },
+            async saveRunState() {
+                touched.push('runState');
+            },
+        };
+        return { db, touched, read: () => stored };
+    }
+
+    function makeService(db: unknown): TownRecordsService {
+        TestBed.configureTestingModule({
+            providers: [{ provide: DatabaseService, useValue: db }],
+        });
+        return TestBed.inject(TownRecordsService);
+    }
+
+    it('records the belt, the clear and the tickets — and nothing else', async () => {
+        const { db, touched, read } = makeDb();
+        const service = makeService(db);
+        const bout = getDojoBout('marowak-first')!;
+
+        const credit = await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
+        expect(credit.firstClear).toBe(true);
+        expect(credit.beltEarned).toBe('white');
+        expect(credit.ticketsEarned).toBe(BALANCE.dojoTicketsPerWin);
+
+        const dojo = read().dojo!;
+        expect(dojo.belts).toEqual(['white']);
+        expect(dojo.clears['marowak-first']).toBe(1);
+        expect(dojo.tickets).toBe(BALANCE.dojoTicketsPerWin);
+        expect(dojo.marowakResident).toBe(true);
+
+        // The ONLY collection the dojo touched is its own
+        expect(new Set(touched)).toEqual(new Set(['townRecords:read', 'townRecords:write']));
+    });
+
+    it('awards a belt once — a repeat clear pays tickets only', async () => {
+        const { db, read } = makeDb();
+        const service = makeService(db);
+        const bout = getDojoBout('marowak-first')!;
+
+        await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00Z'));
+        const second = await service.recordDojoWin(bout, new Date('2026-09-09T11:00:00Z'));
+
+        expect(second.beltEarned).toBeNull();
+        expect(second.firstClear).toBe(false);
+        expect(second.firstClearItem).toBeUndefined();
+        expect(read().dojo!.belts).toEqual(['white']);
+        expect(read().dojo!.clears['marowak-first']).toBe(2);
+    });
+
+    it('keeps belts in ladder order however they were earned', async () => {
+        const { db, read } = makeDb();
+        const service = makeService(db);
+        // Clear the third bout's belt first (a save imported mid-ladder)
+        await service.recordDojoWin(getDojoBout('magnemite-patrol')!);
+        await service.recordDojoWin(getDojoBout('marowak-first')!);
+        expect(read().dojo!.belts).toEqual(['white', 'orange']);
+    });
+
+    it('caps the shared daily ticket earn, and reports what it withheld', async () => {
+        const { db, read } = makeDb();
+        const service = makeService(db);
+        const bout = getDojoBout('marowak-first')!;
+        const day = new Date('2026-09-09T10:00:00Z');
+        const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
+
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout, day);
+        expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
+        expect(await service.dojoTicketsRemainingToday(day)).toBe(0);
+
+        const capped = await service.recordDojoWin(bout, day);
+        expect(capped.ticketsEarned).toBe(0);
+        expect(capped.ticketsCapped).toBe(BALANCE.dojoTicketsPerWin);
+        expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
+        // …but the clear itself still counts
+        expect(read().dojo!.clears['marowak-first']).toBe(wins + 1);
+    });
+
+    it('rolls the cap over at the local day boundary', async () => {
+        const { db } = makeDb();
+        const service = makeService(db);
+        const bout = getDojoBout('marowak-first')!;
+        const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
+        for (let i = 0; i < wins; i++) {
+            await service.recordDojoWin(bout, new Date('2026-09-09T10:00:00'));
+        }
+        expect(await service.dojoTicketsRemainingToday(new Date('2026-09-09T23:00:00'))).toBe(0);
+        expect(await service.dojoTicketsRemainingToday(new Date('2026-09-10T00:30:00'))).toBe(
+            BALANCE.dojoTicketCapPerDay,
+        );
+    });
+
+    it('starts every profile unbelted and ticketless', () => {
+        const fresh = emptyDojoRecord();
+        expect(fresh.belts).toEqual([]);
+        expect(fresh.tickets).toBe(0);
+        expect(fresh.marowakResident).toBe(false);
+    });
+});
+
+describe('the scene keeps the dojo out of every write path', () => {
+    const source = readFileSync(SCENE_SRC, 'utf-8');
+
+    /** The body of a named private method, brace-matched from its signature. */
+    function methodBody(name: string): string {
+        const start = source.indexOf(`private async ${name}(`);
+        expect(start).toBeGreaterThan(-1);
+        let depth = 0;
+        let i = source.indexOf('{', start);
+        const open = i;
+        for (; i < source.length; i++) {
+            if (source[i] === '{') depth++;
+            else if (source[i] === '}' && --depth === 0) break;
+        }
+        return source.slice(open, i + 1);
+    }
+
+    it.each([
+        ['persistLeader', 'roster levels/XP/moves/PP'],
+        ['quicksaveRun', 'parked run state'],
+    ])('%s is gated on isDojo (would otherwise write %s)', name => {
+        // persistLeader gates itself; quicksaveRun is gated at its call site
+        const guarded =
+            /isDojo\(\)/.test(methodBody(name)) ||
+            /!this\.run\.isDojo\(\)[\s\S]{0,120}quicksaveRun/.test(source);
+        expect(guarded).toBe(true);
+    });
+
+    it('turns recruitment off, so no bout can write the roster', () => {
+        expect(source).toMatch(/onWildRecruit\s*=\s*this\.run\.isPit\(\)\s*\|\|\s*this\.run\.isDojo\(\)/);
+    });
+
+    it('cannot be parked by Rest — leaving the mat forfeits', () => {
+        const rest = source.slice(source.indexOf('AppEvents.SUSPEND_RUN'));
+        const dojoGate = rest.indexOf('isDojo()');
+        const forfeit = rest.indexOf("setEndReason('defeat')");
+        const quicksave = rest.indexOf('quicksaveRun');
+        expect(dojoGate).toBeGreaterThan(-1);
+        // The forfeit happens under the gate, and BEFORE any quicksave
+        expect(forfeit).toBeGreaterThan(dojoGate);
+        expect(forfeit).toBeLessThan(quicksave);
+    });
+
+    it('arms no story beat and rolls no weather inside a bout', () => {
+        expect(source).toMatch(/this\.run\.isDojo\(\)[\s\S]{0,40}\)\s*\{\s*\n\s*return;/);
+        expect(source).toMatch(/!bossFloor && !dojoBout/);
+    });
+
+    it('leaves by its own door, touching none of the expedition settlement', () => {
+        const body = methodBody('finishDojoBout');
+        for (const forbidden of [
+            'earnMoney',
+            'awardRp',
+            'markCleared',
+            'bankToStorage',
+            'returnLootToBag',
+            'saveRunState',
+            'addToRoster',
+            'updateRosterEntry',
+            'applyCollapsePenalty',
+            'maybePostRescue',
+        ]) {
+            expect(body).not.toContain(forbidden);
+        }
+        // The one exception it IS allowed: the first-clear prize into the bag
+        expect(body).toContain('addToBag');
+        expect(body).toContain('recordDojoWin');
+    });
+
+    it('drops the mat when a real floor is built (Phaser reuses the scene)', () => {
+        // Without this, the next expedition's turn system would read the
+        // last bout's tiles — `dojoArena?.tiles` is checked before the
+        // generated floor.
+        const build = methodBody('buildDungeon');
+        expect(build).toMatch(/this\.dojoArena = undefined;/);
+        expect(source).toMatch(/this\.dojoArena\?\.tiles \?\?/);
+    });
+
+    it('returns before the expedition settlement even runs', () => {
+        // The dojo branch must be the FIRST thing RETURN_TO_HUB does — a
+        // later gate would already have called persistLeader by then.
+        const handler = source.indexOf('AppEvents.RETURN_TO_HUB');
+        const dojoExit = source.indexOf('finishDojoBout(dojoBout)', handler);
+        const persist = source.indexOf('void this.persistLeader();', handler);
+        expect(dojoExit).toBeGreaterThan(handler);
+        expect(dojoExit).toBeLessThan(persist);
+    });
+});

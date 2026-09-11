@@ -11,6 +11,49 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+/**
+ * Kept in step with the unions they mirror by hand: importing the app's
+ * services here would drag Angular's DI into a node script. The specs that
+ * assert `refusalKey()` for each member are the other half of the guard.
+ */
+const PLACEMENT_REASONS = [
+    'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
+    'not-a-wall-cell', 'needs-surface', 'surface-full', 'outdoors-only',
+    'indoors-only', 'bad-rotation', 'slots-full', 'blocks-door',
+];
+const RESIDENT_REFUSALS = [
+    'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',
+];
+const DEED_REFUSALS = ['no-next-tier', 'gate-locked', 'not-enough-banked'];
+const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
+const RESIDENT_LINE_COUNT = 2;
+/** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
+const HOME_VISIBILITIES = ['private', 'friends', 'public'];
+
+/**
+ * Furniture ids, read out of the registry's own rows.
+ *
+ * Deliberately a regex and not an import: `furniture-registry.ts` reaches
+ * `dungeon-object-types`/`balance.config` through extensionless specifiers,
+ * which `node --experimental-strip-types` cannot resolve (this is why
+ * `dungeon-registry.ts` is documented as dependency-free). The row format is
+ * the contract, and the floor check below turns a rename of `prop`/
+ * `placeholder` into a loud failure rather than a silently empty family.
+ */
+function furnitureIds(): string[] {
+    const source = readFileSync(
+        join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts'),
+        'utf-8',
+    );
+    const ids = [...source.matchAll(/\b(?:prop|placeholder)\(\s*'([a-z0-9_]+)'/g)].map(m => m[1]);
+    if (ids.length < 40) {
+        fail(
+            `furniture-registry.ts yielded only ${ids.length} ids — the row scanner is stale ` +
+                '(did prop()/placeholder() get renamed?)',
+        );
+    }
+    return ids;
+}
 
 // argv[1] = this script's path — avoids import.meta, which the app tsconfig
 // (module preserve/esnext mismatch in the IDE) flags with TS1343
@@ -49,10 +92,167 @@ if (referenced.size === 0) {
     fail('no story.* keys found in src — the scanner regex is probably broken');
 }
 
+/**
+ * Play Yard personas (doc 26 §4) declare a `keyBase` and every line hangs off
+ * it as `${keyBase}.${suffix}` — invisible to the scanner. Read the bases
+ * out of the config so a persona added without its lines fails HERE rather
+ * than shipping raw keys into Munchlax's mouth.
+ */
+const PERSONA_FILE = join(SRC, 'app/shared/config/yard-personas.ts');
+const PERSONA_SUFFIXES = ['name', 'greet', 'tell', 'win', 'lose', 'draw'];
+const personaBases = [
+    ...readFileSync(PERSONA_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
+].map(match => match[1]);
+if (personaBases.length === 0) {
+    fail('no persona keyBase values found in yard-personas.ts — the reader is broken');
+}
+// A keyBase is a PREFIX, not a key: it resolves to an object, so drop it
+// from the scanned set or every persona would report as "missing".
+for (const base of personaBases) referenced.delete(base);
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
+    // Sparring (doc 25 §6): the lobby builds these from the live ruleset,
+    // and the Start refusal from whichever check failed. Listing them here
+    // is what keeps a ruleset option from shipping without its label.
+    ...['1v1', '2v2', 'ffa'].map(v => `story.dojo.rules.mode-${v}`),
+    ...['none', 'kit'].map(v => `story.dojo.rules.items-${v}`),
+    ...['none', 'traps', 'terrain', 'both'].map(v => `story.dojo.rules.hazards-${v}`),
+    ...['no-party', 'seats', 'not-ready', 'tickets', 'unattested'].map(
+        v => `story.dojo.lobby.blocked-${v}`,
+    ),
+    // Guild Register (doc 28): tab/filter/sort/origin labels are built from
+    // the enum member, so the scanner can't see them.
+    ...['team', 'register'].flatMap(tab => [
+        `story.register.tab.${tab}`,
+        `story.register.hint.${tab}`,
+    ]),
+    ...['any', 'registered', 'unregistered'].map(o => `story.register.filter.seal_${o}`),
+    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'].map(
+        o => `story.register.origin.${o}`,
+    ),
+    ...[
+        'registered-first',
+        'recruited-desc',
+        'recruited-asc',
+        'level-desc',
+        'level-asc',
+        'species-asc',
+        'dex-asc',
+    ].map(s => `story.register.sort.${s}`),
+    ...['hero', 'partner'].map(r => `story.register.free.refused_${r}`),
+    // Marowak Dojo (dojo-config): belts, rulesets, tabs and bout names are
+    // all built from ids, so the scanner can't see any of them.
+    ...['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'].map(
+        v => `story.dojo.belt.${v}`,
+    ),
+    ...['bare', 'pillars', 'hazard', 'tide', 'master'].map(v => `story.dojo.ruleset.${v}`),
+    ...['mazes', 'spar', 'belts'].map(v => `story.dojo.tab.${v}`),
+    ...[
+        'marowak-first',
+        'bidoof-gang',
+        'magnemite-patrol',
+        'kecleon-dispute',
+        'team-rascal',
+        'team-alakazam',
+        'marowak-last',
+    ].map(v => `story.dojo.bout.${v}.name`),
+    ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
+    // Home building (doc 22). Listing these by hand is the point: a new
+    // furniture piece, placement rule or resident mood cannot ship without
+    // its line, because the family is enumerated here and checked below.
+    ...furnitureIds().map(id => `story.home.furniture.${id}`),
+    ...['floor', 'rug', 'object', 'wall', 'surface'].map(l => `story.home.layer.${l}`),
+    ...['cursor', 'palette', 'swatches'].map(t => `story.home.editor.tab.${t}`),
+    ...['wall', 'floor'].map(s => `story.home.editor.section.${s}`),
+    ...['main', 'ext', 'yard'].map(r => `story.home.room.${r}`),
+    ...PLACEMENT_REASONS.map(r => `story.home.editor.blocked.${r}`),
+    ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
+    ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),
+    ...[1, 2, 3, 4].map(t => `story.home.persian.tier${t}.buy`),
+    // Visiting (doc 22 §6): the visibility chips and their announcements are
+    // built from the union, so both families are enumerated here.
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.${v}`),
+    ...HOME_VISIBILITIES.map(v => `story.home.visit.visibility.set.${v}`),
+    ...RESIDENT_MOODS.flatMap(mood =>
+        Array.from({ length: RESIDENT_LINE_COUNT }, (_, i) => `story.home.resident.${mood}.${i + 1}`),
+    ),
 ];
+
+// Quick Chat (doc 23): keys are built as `story.quickchat.${group}.${id}`
+// and `story.chat.groups.${group}`, so string-scanning can't see them.
+// Derive the full family from the config file itself (one source of truth):
+// each `id: '...'` group block contributes its `p('...')` phrase rows.
+{
+    const config = readFileSync(
+        join(SRC, 'app', 'shared', 'config', 'quick-chat.config.ts'),
+        'utf-8',
+    );
+    const groupBlocks = config.split(/\bid:\s*'/).slice(1);
+    let sawPhrase = false;
+    for (const block of groupBlocks) {
+        const group = block.slice(0, block.indexOf("'"));
+        VARIANTS.push(`story.chat.groups.${group}`);
+        for (const match of block.matchAll(/\bp\('([a-z0-9-]+)'/g)) {
+            VARIANTS.push(`story.quickchat.${group}.${match[1]}`);
+            sawPhrase = true;
+        }
+    }
+    if (!sawPhrase) {
+        fail('quick-chat.config.ts yielded no phrases — the extractor regex is broken');
+    }
+}
+// ─── config-module keyBase families (doc 20 §9) ───
+//
+// Town features and board notices build their keys from config `keyBase`
+// values, so the literal scanner above never sees them. Scrape the config
+// modules for the bases and expand the documented suffix families here.
+// (Importing the modules would be nicer, but app source uses extensionless
+// relative imports, which node --experimental-strip-types can't resolve.)
+
+const KEYBASE_RE = /keyBase:\s*'(story\.[a-z0-9_.-]+)'/g;
+const STATION_RE = /station:\s*'([a-z0-9-]+)'/g;
+
+function scrape(path: string, re: RegExp): string[] {
+    const text = readFileSync(join(SRC, path), 'utf-8');
+    return [...text.matchAll(re)].map(m => m[1]);
+}
+
+const CONFIG_KEYS: { key: string; from: string }[] = [];
+
+// town-features.ts: every feature has .name/.hint/.open/.notice; stationed
+// features (station value === feature id) add .closed and .soon.
+{
+    const file = 'app/shared/config/town-features.ts';
+    const bases = scrape(file, KEYBASE_RE);
+    const stationed = new Set(scrape(file, STATION_RE));
+    if (bases.length === 0) fail(`${file}: no keyBase values found — scraper broken?`);
+    for (const base of bases) {
+        const id = base.split('.').pop()!;
+        const suffixes = ['name', 'hint', 'open', 'notice'];
+        if (stationed.has(id)) suffixes.push('closed', 'soon');
+        for (const suffix of suffixes) {
+            CONFIG_KEYS.push({ key: `${base}.${suffix}`, from: file });
+        }
+    }
+}
+
+// board-notices.ts: every notice renders `${keyBase}.notice`.
+{
+    const file = 'app/shared/config/board-notices.ts';
+    const bases = scrape(file, KEYBASE_RE);
+    if (bases.length === 0) fail(`${file}: no keyBase values found — scraper broken?`);
+    for (const base of bases) {
+        CONFIG_KEYS.push({ key: `${base}.notice`, from: file });
+    }
+}
+
+// The bases themselves are subtree roots, not leaf keys — the literal
+// scanner above will have picked them up as `story.*` strings; drop them.
+for (const { key } of CONFIG_KEYS) {
+    referenced.delete(key.slice(0, key.lastIndexOf('.')));
+}
 // Choice prompts → their `-opt` option-label subtrees (doc 14 §4):
 const CHOICE_OPTIONS: Record<string, string[]> = {
     'story.act1.awakening.anthony': ['yes', 'no'],
@@ -80,6 +280,7 @@ for (const lang of ['en', 'es', 'ja']) {
 const allKeys = [
     ...[...referenced.keys()].map(key => ({ key, from: referenced.get(key)! })),
     ...VARIANTS.map(key => ({ key, from: '(dynamic variant list)' })),
+    ...CONFIG_KEYS,
     ...Object.entries(CHOICE_OPTIONS).flatMap(([prompt, options]) =>
         options.map(option => ({
             key: `${prompt}-opt.${option}`,

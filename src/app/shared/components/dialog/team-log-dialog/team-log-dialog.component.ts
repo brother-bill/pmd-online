@@ -1,0 +1,235 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
+import type { TownFeatureState } from '../../../../core/services/town/feature-gate.service';
+
+/**
+ * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
+ * the town. The CHARTER page lists every town feature the guild's founding
+ * ledger names, Remembered or Forgotten — with the hint line from the NPC
+ * who would know while it's forgotten, and their standing line once it's
+ * back. This is how players learn what there is to unlock; the ledger
+ * itself is recovered in the `square.charter` hub scene.
+ *
+ * The TOWN page is reserved for doc 20 §7's "What the town thinks"
+ * (standings in prose) — one authored placeholder line until that ticket.
+ *
+ * Rows are plain focusable buttons: DialogService's roving focus walk
+ * gives keyboard and d-pad navigation for free; state is carried as text
+ * plus a glyph, never colour alone.
+ */
+@Component({
+    selector: 'app-team-log-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame
+            role="dialog"
+            [attr.aria-label]="t('story.square.log.title')"
+            scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
+            <div class="tabs" role="tablist" pmdDialogHeader>
+                @for (tabDef of tabs; track tabDef.key) {
+                <button
+                    type="button"
+                    role="tab"
+                    class="tab"
+                    [attr.aria-selected]="tab() === tabDef.key"
+                    [class.active]="tab() === tabDef.key"
+                    (click)="tab.set(tabDef.key)">
+                    {{ t(tabDef.labelKey) }}
+                </button>
+                }
+            </div>
+            <!-- Fixed-height panel: switching tabs must not resize the frame -->
+            <div class="tab-panel">
+                @if (tab() === 'charter') {
+                <ul class="features" role="list">
+                    @for (row of rows(); track row.def.id) {
+                    <li>
+                        <button type="button" class="feature-row">
+                            <span class="feature-head">
+                                <span class="feature-name">{{
+                                    t(row.def.keyBase + '.name')
+                                }}</span>
+                                <span
+                                    class="feature-state"
+                                    [class.remembered]="row.remembered">
+                                    <span aria-hidden="true">{{
+                                        row.remembered ? '🔆' : '···'
+                                    }}</span>
+                                    {{
+                                        t(
+                                            row.remembered
+                                                ? 'story.square.log.state.remembered'
+                                                : 'story.square.log.state.forgotten'
+                                        )
+                                    }}
+                                </span>
+                            </span>
+                            <span class="feature-keeper">{{
+                                speciesName(row.def.keeper)
+                            }}</span>
+                            <span class="feature-line">{{
+                                t(row.def.keyBase + (row.remembered ? '.open' : '.hint'))
+                            }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+                } @else {
+                <p class="town-placeholder">
+                    {{ t('story.square.log.town.placeholder') }}
+                </p>
+                }
+            </div>
+            <button
+                type="button"
+                class="pmd-button close"
+                pmdDialogFooter
+                (click)="dialogRef.close()">
+                {{ t('story.square.log.close') }}
+            </button>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 420px;
+            }
+
+            .title {
+                margin: 0 0 8px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: flex;
+                gap: 4px;
+                margin-bottom: 8px;
+            }
+
+            .tab {
+                flex: 1;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 4px 4px 0 0;
+                color: inherit;
+                font: inherit;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                padding: 4px;
+                cursor: pointer;
+            }
+
+            .tab.active {
+                background: rgba(255, 255, 255, 0.25);
+            }
+
+            /* Constant frame across tabs; the panel owns the scroll
+               (scroll="child" on the frame), same as the bulletin board. */
+            .tab-panel {
+                height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: 0;
+                overflow-y: auto;
+            }
+
+            .features {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .feature-row {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                text-align: left;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                color: inherit;
+                font: inherit;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                cursor: default;
+            }
+
+            .feature-head {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                align-items: baseline;
+            }
+
+            .feature-state {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.8;
+            }
+
+            .feature-state.remembered {
+                color: var(--pmd-gold-bright);
+            }
+
+            .feature-keeper {
+                margin-top: 2px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: #80d8ff;
+            }
+
+            .feature-line {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.45;
+                opacity: 0.9;
+            }
+
+            .town-placeholder {
+                margin: 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+                opacity: 0.8;
+            }
+
+            .close {
+                margin-top: 10px;
+                align-self: flex-end;
+                font: inherit;
+                padding: 4px 14px;
+            }
+        `,
+    ],
+})
+export class TeamLogDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly trans = inject(TranslationService);
+    private readonly gates = inject(FeatureGateService);
+
+    protected readonly tabs = [
+        { key: 'charter' as const, labelKey: 'story.square.log.tab.charter' },
+        { key: 'town' as const, labelKey: 'story.square.log.tab.town' },
+    ];
+    protected readonly tab = signal<'charter' | 'town'>('charter');
+
+    /** Charter rows — the whole registry, evaluated (config-driven). */
+    protected readonly rows = signal<TownFeatureState[]>([]);
+
+    constructor() {
+        void this.gates.snapshot().then(rows => this.rows.set(rows));
+    }
+
+    /** Key → prose; a missing key renders AS the key (authors see gaps). */
+    protected t(key: string): string {
+        const value = this.trans.instant(key);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** Species display name through i18n, species fallback (doc 13 §14). */
+    protected speciesName(species: string): string {
+        const key = `species.${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        const value = this.trans.instant(key);
+        return typeof value === 'string' && value !== key ? value : species;
+    }
+}

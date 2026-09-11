@@ -25,6 +25,8 @@ export const AppEvents = {
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
     SUSPEND_RUN: 'suspend-run',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
+    /** A chat line landed (doc 23) — scenes float a bubble over the speaker. */
+    CHAT_BUBBLE: 'chat-bubble',
 } as const;
 
 export interface EventMap {
@@ -129,6 +131,9 @@ export interface EventMap {
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */
     [AppEvents.SUSPEND_RUN]: Record<string, never>;
+    /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
+     *  Text is display-ready (filtered/translated); '' = glyph-only line. */
+    [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string };
 }
 
 export interface TypedEventEmitter<T> {

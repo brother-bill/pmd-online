@@ -1,13 +1,36 @@
-import type { FloorEvent, FloorEventBody, FloorIntent, ReplicatedHit } from './protocol';
+import type { FloorEvent, FloorEventBody, FloorIntent, PeerVfxHit, ReplicatedHit } from './protocol';
 import type { FloorSimState } from './floor-state';
 import {
     applyEvent,
     clampAllowance,
     isEnemyDefeated,
     isItemClaimed,
+    isSparring,
     roundComplete,
     roundLaggards,
 } from './floor-state';
+import {
+    decideByElimination,
+    decideByTurnLimit,
+    orderHitsBySpeed,
+    turnLimitReached,
+} from './dojo-match';
+
+/** A player-vs-player hit waiting for the round's speed-ordered flush. */
+interface BufferedPeerHit {
+    from: string;
+    targetPeerId: string;
+    damage: number;
+    moveName?: string;
+    status?: string[];
+    crit?: boolean;
+    eff?: number;
+    vfx?: PeerVfxHit[];
+    speed?: number;
+}
+
+/** Live HP the host reads from presence when a match needs it. */
+export type PeerVitals = Record<string, { hp: number; maxHp: number } | undefined>;
 
 /**
  * Host-side intent validation (design doc 10 §2): the floor host runs this
@@ -21,6 +44,12 @@ import {
  */
 export class FloorHost {
     private nextSeq: number;
+    /**
+     * Player-vs-player hits landed this round, awaiting the speed-ordered
+     * flush (doc 25 §6). Sparring only — co-op friendly fire keeps landing
+     * the instant it is reported.
+     */
+    private pendingPeerHits: BufferedPeerHit[] = [];
 
     constructor(private readonly floor: number, startSeq = 0) {
         this.nextSeq = startSeq + 1;
@@ -44,9 +73,53 @@ export class FloorHost {
         let scratch = state;
         for (const event of actionEvents) scratch = applyEvent(scratch, event);
         if (roundComplete(scratch)) {
-            actionEvents.push(this.emit({ kind: 'roundAdvanced', round: scratch.round + 1 }));
+            this.closeRound(scratch, actionEvents);
         }
         return actionEvents;
+    }
+
+    /**
+     * End-of-round sequence, shared by every path that can complete one
+     * (an action, the AFK timer, a departure): flush the round's buffered
+     * peer hits in speed order FIRST, then turn the round over. Damage that
+     * landed during round N belongs to round N — resolving it after the
+     * advance would let a fighter act again on HP they should have lost.
+     */
+    private closeRound(scratch: FloorSimState, into: FloorEvent[]): void {
+        for (const event of this.flushPeerHits()) {
+            into.push(event);
+            scratch = applyEvent(scratch, event);
+        }
+        into.push(this.emit({ kind: 'roundAdvanced', round: scratch.round + 1 }));
+    }
+
+    /**
+     * Drain the round's buffered player-vs-player hits into ordered events,
+     * fastest attacker first (doc 25 §6). Public so the presence sweep can
+     * flush before it advances a round on a departure.
+     */
+    flushPeerHits(): FloorEvent[] {
+        if (this.pendingPeerHits.length === 0) return [];
+        const ordered = orderHitsBySpeed(this.pendingPeerHits);
+        this.pendingPeerHits = [];
+        return ordered.map(hit =>
+            this.emit({
+                kind: 'peerAttackApplied',
+                targetPeerId: hit.targetPeerId,
+                byPeerId: hit.from,
+                damage: hit.damage,
+                moveName: hit.moveName,
+                status: hit.status,
+                crit: hit.crit,
+                eff: hit.eff,
+                vfx: hit.vfx,
+            }),
+        );
+    }
+
+    /** Drop a departed/eliminated fighter's buffered swings (forfeit path). */
+    private dropPendingHitsFrom(peerId: string): void {
+        this.pendingPeerHits = this.pendingPeerHits.filter(hit => hit.from !== peerId);
     }
 
     /** A peer still owes nothing this round → their action intents wait. */
@@ -219,12 +292,31 @@ export class FloorHost {
                     this.emit({ kind: 'peerRevived', peerId: intent.targetPeerId, byPeerId: from }),
                 ];
 
-            case 'attackHitPeer':
+            case 'attackHitPeer': {
                 // Friendly fire between teammates (confusion, room-wide
-                // moves): the attacker resolved it against their cosmetic
-                // mirror; only the TARGET owner can make it real. Host just
-                // validates the target is on this floor and orders it.
+                // moves) — and, in an arena, the whole point of the match.
+                // Either way the attacker resolved it against their cosmetic
+                // mirror and only the TARGET owner can make it real, so the
+                // host validates the target is on this floor and orders it.
                 if (!state.peers[intent.targetPeerId]) return [];
+                if (isSparring(state)) {
+                    // A decided game takes no further hits — a swing already
+                    // in flight when the KO landed must not damage anyone
+                    if (state.match?.result !== undefined) return [];
+                    // Buffer for the round's speed-ordered flush (doc 25 §6)
+                    this.pendingPeerHits.push({
+                        from,
+                        targetPeerId: intent.targetPeerId,
+                        damage: intent.damage,
+                        moveName: intent.moveName,
+                        status: intent.status,
+                        crit: intent.crit,
+                        eff: intent.eff,
+                        vfx: intent.vfx,
+                        speed: intent.speed,
+                    });
+                    return [];
+                }
                 return [
                     this.emit({
                         kind: 'peerAttackApplied',
@@ -235,8 +327,21 @@ export class FloorHost {
                         status: intent.status,
                         crit: intent.crit,
                         eff: intent.eff,
+                        vfx: intent.vfx,
                     }),
                 ];
+            }
+
+            case 'forfeit':
+                // Always accepted: giving up is never blocked, and it is
+                // the one way a match can end that nobody has to wait for.
+                return this.forfeitPeer(state, from, 'quit');
+
+            case 'faint':
+                // Owner-reported, but never taken on the reporter's word —
+                // FloorSyncService supplies the host's own presence view of
+                // that peer's HP through faintPeer(). Routed there, not here.
+                return [];
 
             case 'itemHitPeer':
                 // Thrown supportive item on a teammate (doc 06 §3.6): the
@@ -278,8 +383,112 @@ export class FloorHost {
         let scratch = state;
         for (const event of events) scratch = applyEvent(scratch, event);
         if (roundComplete(scratch)) {
-            events.push(this.emit({ kind: 'roundAdvanced', round: scratch.round + 1 }));
+            this.closeRound(scratch, events);
         }
+        return events;
+    }
+
+    // ─── sparring (doc 25 §5/§6) ───
+
+    /**
+     * Order a KO. `presenceHp` is the HOST's own presence view of that
+     * peer's HP, not a number the reporter sent: HP is owner-authoritative,
+     * but "I am down" decides a match, so the host will only order a faint
+     * it can independently see. An unknown peer (no presence yet) reports
+     * `undefined` and is refused — the sweep forfeits genuinely absent
+     * fighters, which is the honest outcome for someone who vanished rather
+     * than fell.
+     */
+    faintPeer(
+        state: FloorSimState,
+        peerId: string,
+        by: string | undefined,
+        presenceHp: number | undefined,
+    ): FloorEvent[] {
+        const match = state.match;
+        if (!match || match.result !== undefined) return [];
+        if (!match.seats.includes(peerId)) return []; // spectators can't faint
+        if (match.fainted.includes(peerId) || match.forfeited.includes(peerId)) return [];
+        if (presenceHp === undefined || presenceHp > 0) return [];
+        this.dropPendingHitsFrom(peerId);
+        const events = [this.emit({ kind: 'peerFainted', peerId, by })];
+        return this.appendVerdict(state, events, 'ko');
+    }
+
+    /** A seat gave up — by choice, or because the sweep proved them gone. */
+    forfeitPeer(
+        state: FloorSimState,
+        peerId: string,
+        reason: 'quit' | 'disconnect',
+    ): FloorEvent[] {
+        const match = state.match;
+        if (!match || match.result !== undefined) return [];
+        if (!match.seats.includes(peerId)) return [];
+        if (match.forfeited.includes(peerId)) return [];
+        this.dropPendingHitsFrom(peerId);
+        const events = [this.emit({ kind: 'peerForfeited', peerId, reason })];
+        return this.appendVerdict(state, events, 'forfeit');
+    }
+
+    /**
+     * Round-limit check, run by the host after every `roundAdvanced`. Team
+     * HP% decides it (doc 25 §6); the vitals come from presence, which is
+     * why this cannot live in the pure reducer.
+     */
+    checkTurnLimit(state: FloorSimState, vitals: PeerVitals): FloorEvent[] {
+        const match = state.match;
+        if (!match || match.result !== undefined || !state.teams) return [];
+        if (!turnLimitReached(match, state.round)) return [];
+        const verdict = decideByTurnLimit(state.teams, match, vitals);
+        return [
+            this.emit({
+                kind: 'matchEnded',
+                winnerTeam: verdict.winnerTeam,
+                reason: verdict.reason,
+                game: match.game,
+            }),
+        ];
+    }
+
+    /** Next game of a best-of series — same seats, same ruleset, clean slate. */
+    restartMatch(state: FloorSimState): FloorEvent[] {
+        const match = state.match;
+        if (!match || match.result === undefined) return [];
+        this.pendingPeerHits = [];
+        return [
+            this.emit({ kind: 'matchRestarted', game: match.game + 1, round: state.round }),
+        ];
+    }
+
+    /**
+     * Append `matchEnded` when the elimination that just happened decided
+     * the game. Replayed over a scratch state so the verdict is read from
+     * the world AFTER the faint/forfeit lands, not before it.
+     */
+    private appendVerdict(
+        state: FloorSimState,
+        events: FloorEvent[],
+        cause: 'ko' | 'forfeit',
+    ): FloorEvent[] {
+        let scratch = state;
+        for (const event of events) scratch = applyEvent(scratch, event);
+        if (!scratch.teams || !scratch.match) return events;
+        const verdict = decideByElimination(scratch.teams, scratch.match, cause);
+        if (!verdict) {
+            // Still a live match — but losing a fighter can complete the
+            // round for everyone left standing (they are no longer waited
+            // on), so the round has to be re-checked right here
+            if (roundComplete(scratch)) this.closeRound(scratch, events);
+            return events;
+        }
+        events.push(
+            this.emit({
+                kind: 'matchEnded',
+                winnerTeam: verdict.winnerTeam,
+                reason: verdict.reason,
+                game: scratch.match.game,
+            }),
+        );
         return events;
     }
 

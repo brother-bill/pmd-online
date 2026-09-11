@@ -107,6 +107,13 @@ import {
     PIT_NAME,
 } from '../../../shared/config/pit-config';
 import { RAID_ID, pickRaidRecruit } from '../../../shared/config/raid-config';
+import { DOJO_TRAP_POOL, dojoHeadCount, getDojoRuleset } from '../../../shared/config/dojo.config';
+import type { DojoBout } from '../../../shared/config/dojo.config';
+import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import { TownRecordsService } from '../../services/town-records/town-records.service';
+import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
+import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import {
     ExpeditionResultsDialogComponent,
     missionResultLabel,
@@ -114,6 +121,9 @@ import {
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
+import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { ChatService } from '../../services/chat/chat.service';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
@@ -147,9 +157,14 @@ import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { RegistryService } from '../../services/registry/registry.service';
+import type { RunRecruitReport } from '../../../shared/lib/registry/registry-types';
 import { RescueService, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { TestApiService } from '../../services/test-api/test-api.service';
 import { firstValueFrom } from 'rxjs';
+import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
+import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 
 /** Wait-for-party window after stepping stairs in a party run (doc 10 §3). */
 const STAIRS_VOTE_MS = 30_000;
@@ -195,11 +210,23 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly testApi = inject(TestApiService);
+    private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
+    private readonly guildRegistry = inject(RegistryService);
     private readonly trans = inject(TranslationService);
+
+    /**
+     * Recruits made during THIS run, with the floor each joined on — the
+     * payload of the run-end field report (doc 28 §3.1). Cleared when a run
+     * report is sent, so a resumed park never re-reports old recruits.
+     */
+    private runRecruits: RunRecruitReport[] = [];
+    /** This run's report id; also what pairs the start and end reports. */
+    private runReportId: string | null = null;
+    private readonly chat = inject(ChatService);
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -242,6 +269,8 @@ export class DungeonScene extends BaseScene {
         }
     >();
     private ghostsLoading = new Set<string>();
+    /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
+    private chatBubbles?: ChatBubbleManager;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
     private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
     /** Status glyphs floated over teammate ghosts (presence-fed). */
@@ -286,6 +315,8 @@ export class DungeonScene extends BaseScene {
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
 
     private bossArena?: BossArena;
+    /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
+    private dojoArena?: DojoArena;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
     /**
@@ -344,6 +375,14 @@ export class DungeonScene extends BaseScene {
                 // frozen RxDB doc) — real progression is never touched;
                 // persistLeader/quicksave are gated off in pit mode below
                 this.leaderEntry = await this.pitCopyOf(this.leaderEntry);
+            }
+            const dojoBout = this.run.dojoBout();
+            if (this.leaderEntry && dojoBout) {
+                // Same shape in the dojo: a level-capped copy (dojo-config)
+                this.leaderEntry = await this.dojoCopyOf(
+                    this.leaderEntry,
+                    getDojoRuleset(dojoBout.ruleset).levelCap,
+                );
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -419,6 +458,10 @@ export class DungeonScene extends BaseScene {
         // resume seeds the saved floor's layout instead of floor 1)
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
 
+        // Field report, run start (doc 28 §3.1) — the register learns which
+        // expedition this is before anything can be recruited on it.
+        this.reportRunStart(this.run.dungeon()?.floors ?? 0);
+
         // Mega evolution (2026-07-16): a leader holding its stone enters in
         // mega form — the sprite loads the mega variant (own cache key), so
         // it bypasses the base-species manager cache.
@@ -446,13 +489,18 @@ export class DungeonScene extends BaseScene {
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
-        // and a peer sharing our tile never gets a grid mirror)
-        const steps = this.dungeonGenerationResult.generationSteps;
-        const lastStep = this.last(steps)!;
-        const seededSpawn = {
-            x: lastStep.dungeon_generation_info.player_spawn_x,
-            y: lastStep.dungeon_generation_info.player_spawn_y,
-        };
+        // and a peer sharing our tile never gets a grid mirror). A dojo bout
+        // has no generated floor: the entrant takes the mat's west slot 0,
+        // and the opponents the east ones.
+        const seededSpawn = this.dojoArena
+            ? { ...this.dojoArena.westSpawns[0] }
+            : (() => {
+                  const lastStep = this.last(this.dungeonGenerationResult.generationSteps)!;
+                  return {
+                      x: lastStep.dungeon_generation_info.player_spawn_x,
+                      y: lastStep.dungeon_generation_info.player_spawn_y,
+                  };
+              })();
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
@@ -509,6 +557,42 @@ export class DungeonScene extends BaseScene {
 
         // Party presence sync + ghost reconciliation (throttled)
         this.events.on('update', () => this.syncPartyPresence());
+
+        // Chat bubbles (doc 23 §2): over our own sprite and same-floor
+        // ghosts. postupdate glue keeps them on the 160ms glide tweens;
+        // cleanupTurnSystem destroys them (floor advance AND shutdown).
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.chatBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                textSizeWorldPx: 8,
+                resolution: Math.ceil(5 * Math.max(1, window.devicePixelRatio || 1)),
+                depth: 61,
+                reducedMotion,
+            }),
+        );
+        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
+            if (key === 'self') {
+                const s = this.player?.sprite;
+                return s ? { x: s.x, y: s.y - s.displayHeight * 0.55 } : null;
+            }
+            const ghost = this.ghostSprites.get(key);
+            return ghost
+                ? {
+                      x: ghost.sprite.x,
+                      y: ghost.sprite.y - ghost.sprite.displayHeight * 0.55,
+                  }
+                : null;
+        };
+        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text }) => {
+            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
+            // Speaker not on this floor (hub, other floor) — log line only
+            if (!bubbleAnchor(speakerId)) return;
+            this.chatBubbles.show(speakerId, text);
+            this.chatBubbles.updatePositions(bubbleAnchor);
+        });
+        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
@@ -977,7 +1061,42 @@ export class DungeonScene extends BaseScene {
                 }
             }
             applyPeerPresenceToMirror(mirror, peer);
+            // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
+            // on every presence tick alongside the stats, so a mirror rebuilt
+            // mid-match (species arriving late) never comes back friendly.
+            // In co-op both sides read undefined and the mirror stays an ally.
+            mirror.setSparringTeams(
+                this.floorSync.isSparringFloor()
+                    ? this.floorSync.teamFor(peer.peerId)
+                    : undefined,
+                this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
+            );
         }
+    }
+
+    /**
+     * Sparring result (doc 25 §6). Offered to everyone — fighters and
+     * spectators alike — but only the host can actually open the next game
+     * of a series, so only the host is shown Rematch.
+     */
+    private async showSparResult(result: DojoMatchResult): Promise<void> {
+        const match = this.floorSync.match();
+        if (!match) return;
+        const choice = await firstValueFrom(
+            this.dialogService.open<SparResultDialogComponent, SparResultData>(
+                SparResultDialogComponent,
+                {
+                    disableClose: true,
+                    data: {
+                        result,
+                        match,
+                        myTeam: this.floorSync.myTeam(),
+                        canRematch: this.floorSync.isHosting(),
+                    },
+                },
+            ).closed,
+        );
+        if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
     }
 
     /**
@@ -1235,11 +1354,13 @@ export class DungeonScene extends BaseScene {
 
         // Ground menu (Tab / START) owns arrows, d-pad, and A while open —
         // the player must not walk or attack underneath it.
-        // Ground menu OR any open DOM dialog owns input (doc 10 input worlds)
+        // Ground menu OR any open DOM dialog OR a focused chat input owns
+        // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () =>
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
-            this.dialogService.hasOpenDialogs();
+            this.dialogService.hasOpenDialogs() ||
+            this.chat.inputCaptured();
 
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
@@ -1286,25 +1407,40 @@ export class DungeonScene extends BaseScene {
                 // items MOVE with the team: with multiple parked runs, a
                 // home copy would duplicate on every exit-merge — so what
                 // was carried leaves the home bag until the run ends.
-                try {
-                    const carried: { itemId: string; qty: number }[] = [];
-                    for (const entry of await this.saveService.getBag()) {
-                        if (this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty)) {
-                            carried.push(entry);
-                        }
+                //
+                // The dojo takes NO bag. Its rulesets each declare a fixed
+                // kit (empty everywhere today), which is the whole point:
+                // a belt has to say something about the fighter, and a
+                // pocketful of Reviver Seeds says something about the shop.
+                if (this.run.isDojo()) {
+                    for (const item of getDojoRuleset(
+                        this.run.dojoBout()?.ruleset ?? '',
+                    ).kit) {
+                        this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
                     }
-                    if (this.run.isActive()) {
-                        for (const entry of carried) {
-                            await this.saveService.removeFromBag(entry.itemId, entry.qty);
+                } else {
+                    try {
+                        const carried: { itemId: string; qty: number }[] = [];
+                        for (const entry of await this.saveService.getBag()) {
+                            if (this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty)) {
+                                carried.push(entry);
+                            }
                         }
+                        if (this.run.isActive()) {
+                            for (const entry of carried) {
+                                await this.saveService.removeFromBag(entry.itemId, entry.qty);
+                            }
+                        }
+                    } catch {
+                        /* no bag yet */
                     }
-                } catch {
-                    /* no bag yet */
                 }
             }
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
+        /** The bout on the mat, or null outside the dojo (dojo-config). */
+        const dojoBout = this.dojoArena ? this.run.dojoBout() : null;
 
         // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
         // (play() no-ops when the track is already running, so per-floor
@@ -1383,10 +1519,12 @@ export class DungeonScene extends BaseScene {
         // Party of leader + up to 2 (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
 
-        // Tiles: boss floors use the fixed arena, everything else the PIGO output
+        // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
+        // mat, everything else the PIGO output
         const tiles = bossFloor
             ? this.bossArena!.tiles
-            : this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles;
+            : (this.dojoArena?.tiles ??
+              this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles);
 
         // Registry-driven pool + per-floor level; debug pool in free-roam mode
         const runActive = this.run.isActive();
@@ -1464,6 +1602,14 @@ export class DungeonScene extends BaseScene {
                 this.armBossScript(enemyPool, spawnOptions);
             }
             this.bossCarry = null;
+        } else if (dojoBout) {
+            // The bout's authored team, on the mat's east slots. No spawner
+            // context: a dojo bout has no reinforcements — the fight is
+            // exactly the fighters both sides walked in with.
+            this.turnEngine.setAnnihilationVictory(true);
+            this.turnEngine.setXpDisabled(true);
+            this.turnEngine.setBellyDisabled(true);
+            this.enemies = await this.spawnDojoOpponents(dojoBout);
         } else if (this.enemyCarry) {
             // Same floor, rebuilt mid-run: restore, never re-roll (a fresh
             // spawnEnemies would put every enemy back at full HP on its
@@ -1554,9 +1700,27 @@ export class DungeonScene extends BaseScene {
             );
         };
 
-        // Pit: recruitment off — a recruit would write the REAL roster from
-        // inside a mode that must never touch pokemon progression
-        this.turnEngine.onWildRecruit = this.run.isPit() ? undefined : async recruit => {
+        // Pit and dojo: recruitment off — a recruit would write the REAL
+        // roster from inside a mode that must never touch progression. In
+        // the dojo it would also be a category error: the cast are sparring
+        // partners who live in town, not wild pokemon to be collected.
+        this.turnEngine.onWildRecruit =
+            this.run.isPit() || this.run.isDojo()
+                ? undefined
+                : async recruit => {
+            // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
+            // roster never turns into a Pokémon that agreed to join and then
+            // vanished. The refusal names the remedy — Set free at the team
+            // desk — and the wild Pokémon simply stays wild.
+            if (!(await this.saveService.canAddToRoster())) {
+                this.dungeonTurnStore.addMessage(
+                    this.registerText('story.register.cap.wild', {
+                        species: recruit.species,
+                        cap: String(BALANCE.rosterCap),
+                    }),
+                );
+                return null;
+            }
             // The player decides (PMD rule) — declining leaves the wild
             // pokemon where it fell and costs nothing
             const accepted = await this.dialogService.confirm(
@@ -1575,7 +1739,22 @@ export class DungeonScene extends BaseScene {
             const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
                 moves: recruit.moves,
                 shiny: recruit.shiny === true,
+                origin: 'wild',
             });
+            // File it with the register (doc 28 §1) and remember it for the
+            // run's field report. Neither is awaited into the turn: the
+            // recruit is already on the roster, and a dungeon turn must not
+            // wait on the network (doc 19 §7).
+            this.runRecruits.push({
+                localId: entry.id,
+                species: entry.species,
+                dexNo: entry.dexNo,
+                level: entry.level,
+                shiny: entry.shiny === true,
+                floor: this.dungeonTurnStore.floorNumber(),
+                recruitedAt: entry.recruitedAt,
+            });
+            void this.guildRegistry.register(entry, 'wild');
             if (entry.partySlot > 0 && this.entityGrid) {
                 const spawned = await this.spawnAllyEntity(entry, recruit.position);
                 if (spawned) return 'party';
@@ -1621,7 +1800,10 @@ export class DungeonScene extends BaseScene {
         // registry id (the dungeon they're skinned as), so without this gate
         // a Sky Tower mission's client would spawn inside the Rayquaza raid
         // and be completable without ever entering Sky Tower.
-        if (runActive && !bossFloor) {
+        // A dojo bout is excluded wholesale: no missions (there is no
+        // dungeon to complete one in) and no weather (the mat is indoors,
+        // and a sandstorm would break the symmetry the arena promises).
+        if (runActive && !bossFloor && !dojoBout) {
             if (!this.run.isPit() && !this.run.isRaid()) {
                 if (freshEntry) {
                     await this.loadActiveMissions();
@@ -1633,8 +1815,10 @@ export class DungeonScene extends BaseScene {
 
         // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
         // lifecycle. No pit quicksave: level-5 copies can't resume from
-        // roster state, so a refresh forfeits the run (by design)
-        if (runActive && !this.run.isPit()) {
+        // roster state, so a refresh forfeits the run (by design). No dojo
+        // quicksave for the same reason and one more — a bout that could be
+        // parked would let a losing fighter walk out and come back fresh.
+        if (runActive && !this.run.isPit() && !this.run.isDojo()) {
             void this.quicksaveRun();
         }
 
@@ -1705,6 +1889,14 @@ export class DungeonScene extends BaseScene {
                 );
             }
             this.seedFloorSyncEnemies();
+            // Sparring (doc 25 §5): the host validates a KO against HP it can
+            // see, and presence never carries our OWN entry — so hand it the
+            // live pair straight from the engine.
+            this.floorSync.selfVitals = () => ({
+                hp: this.playerAdapter?.stats.hp ?? 0,
+                maxHp: this.playerAdapter?.stats.maxHp ?? 0,
+            });
+            this.floorSync.onMatchEnded = result => void this.showSparResult(result);
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
                 // the money, not the bag, or racing a pile duplicates it
@@ -1801,12 +1993,20 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.puppetEnemyPhase = () => !this.floorSync.isHosting();
             this.turnEngine.localPeerId = () => this.session.selfId;
             // Down-not-out (doc 10 §5): while any teammate still stands in
-            // the dungeon, our faint spectates instead of collapsing
-            this.turnEngine.mpSpectatorDown = () =>
-                this.session.isActive() &&
-                this.session
+            // the dungeon, our faint spectates instead of collapsing.
+            // In a spar it is ALWAYS down-not-out: losing a match must never
+            // collapse a team or end a run (doc 25 §5) — you sit the rest of
+            // the game out and watch, then walk away exactly as you arrived.
+            this.turnEngine.mpSpectatorDown = () => {
+                if (!this.session.isActive()) return false;
+                if (this.floorSync.isSparringFloor()) {
+                    this.floorSync.reportSelfFainted();
+                    return true;
+                }
+                return this.session
                     .peers()
                     .some(p => p.hp > 0 && (p.location ?? 'dungeon') === 'dungeon');
+            };
             // Waiting on the stairs = done with the floor: idle safely aside
             this.turnEngine.mpFloorDone = () => this.waitingAtStairs;
             this.turnEngine.onEnemyActed = (enemy, action, hits) => {
@@ -2252,6 +2452,9 @@ export class DungeonScene extends BaseScene {
     private cleanupTurnSystem(): void {
         this.clearStairsVote();
         this.floorSync.stopFloor();
+        // Bubble anchors (ghosts + player) die with the floor — the bubbles
+        // must die with them, and never leak across scene visits (doc 23 §2)
+        this.chatBubbles?.destroyAll();
         this.destroyGhosts();
         // The engine's enemy list is authoritative: it gains reinforcements
         // and gets reassigned on kills, so this.enemies is a stale spawn-time
@@ -2443,6 +2646,19 @@ export class DungeonScene extends BaseScene {
         // the next floor build on resume restores everything.
         this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
+            // You cannot Rest mid-bout: parking a dojo fight would write run
+            // state (forbidden) and would let a losing fighter walk out and
+            // come back at full HP, which is the one thing a belt must mean
+            // you did not do. Leaving the mat forfeits — same door, no save.
+            if (this.run.isDojo()) {
+                // Same order the engine's own defeat uses: set the reason,
+                // THEN stop — stopping first would leave the fight running
+                // under the defeat screen, so a forfeit could be un-forfeited
+                // by fighting on and winning.
+                this.dungeonTurnStore.setEndReason('defeat');
+                this.turnEngine?.stop();
+                return;
+            }
             void this.persistLeader();
             await this.quicksaveRun();
             void this.syncService.pushSnapshot();
@@ -2453,6 +2669,15 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
+            // A dojo bout leaves by its own door: none of the expedition
+            // settlement below applies to it (no money, no RP, no clear
+            // record, no loot, no parked run), and running any of it would
+            // be exactly the write the mode exists to forbid.
+            const dojoBout = this.run.dojoBout();
+            if (dojoBout) {
+                await this.finishDojoBout(dojoBout);
+                return;
+            }
             void this.persistLeader();
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
@@ -2578,6 +2803,12 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
+            // Field report, run end (doc 28 §3.1): every recruit this run made
+            // with the floor it joined on. Fire-and-queue — the hub transition
+            // below never waits on the register.
+            this.reportRunEnd(
+                endReason === 'clear' ? 'clear' : endReason === 'defeat' ? 'collapse' : 'escape',
+            );
             // Run-locked money settles with the run: credited on a live
             // exit, LOST with the collapse (it was carried), frozen runs
             // keep it in the quicksave for the rescue
@@ -2719,6 +2950,10 @@ export class DungeonScene extends BaseScene {
                     status: data.status,
                     crit: data.crit,
                     eff: data.eff,
+                    // Sparring (doc 25 §6): our SPEED stat decides where this
+                    // hit lands in the round's flush order. Harmless in co-op
+                    // — friendly fire is applied the moment it is reported.
+                    speed: this.playerAdapter?.stats.speed,
                 },
                 data.moveName,
             );
@@ -2996,6 +3231,18 @@ export class DungeonScene extends BaseScene {
         const loaded = await this.dungeonLoader.load(this, mapName);
         if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
 
+        // A dojo bout replaces PIGO generation outright — one symmetric mat,
+        // no stairs, no items, no monster house (dojo-arena-builder).
+        const bout = this.run.dojoBout();
+        if (bout) {
+            this.buildDojoFloor(mapName, bout);
+            return;
+        }
+        // Phaser reuses the scene INSTANCE across entries, so a mat left
+        // over from the last bout would otherwise be handed to the next
+        // expedition's turn system (which reads `dojoArena?.tiles` first).
+        this.dojoArena = undefined;
+
         // Seeded runs are fully deterministic per floor (doc 10 §2):
         // layout AND every gameplay roll replay from the same run seed
         const seeded = this.run.isActive();
@@ -3072,6 +3319,42 @@ export class DungeonScene extends BaseScene {
         this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
     }
 
+    /**
+     * Lay the dojo mat (dojo-config): the symmetric arena instead of a
+     * generated floor. Ordering mirrors buildDungeon's — the arena builder
+     * OWNS the rng stream while it runs (it re-seeds per attempt), so the
+     * floor's own gameplay stream is seeded AFTER it, never before.
+     */
+    private buildDojoFloor(mapName: string, bout: DojoBout): void {
+        const ruleset = getDojoRuleset(bout.ruleset);
+        this.dojoArena = buildDojoArena(this.run.runSeed(), dojoHeadCount(bout), ruleset);
+
+        const floorSeed = this.run.floorSeed(1);
+        seedGameplayRng(floorSeed ^ 0x9e3779b9);
+        // Restricted trap pool: a bagless, bellyless bout has no answer to a
+        // Hunger trap and no lesson in a Warp one.
+        this.dungeonState.setTrapSalt(floorSeed, DOJO_TRAP_POOL);
+
+        if (this.dungeonRenderer) this.dungeonRenderer.destroy();
+        this.dungeonRenderer = new SimpleDungeonRenderer(
+            this,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            mapName,
+            this.dungeonLoader.atlasKey(mapName),
+        );
+        this.dungeonRenderer.renderTiles(this.dojoArena.tiles);
+        this.dungeonState.setMoneyLevel(1);
+        this.dungeonState.processGenerationResult(this.dojoArena.tiles);
+        // Nothing to pick up and nowhere to go: the mat carries traps and
+        // fighters, and that is the whole inventory of the room.
+        this.itemManager?.clear();
+        this.objectManager?.clear();
+
+        this.currentMapName = mapName;
+        this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+    }
+
     private last<T>(arr: T[] | undefined | null): T | undefined {
         return arr && arr.length ? arr[arr.length - 1] : undefined;
     }
@@ -3121,6 +3404,13 @@ export class DungeonScene extends BaseScene {
                 );
             }
             party = await Promise.all(party.map(m => this.pitCopyOf(m)));
+        }
+        const dojoBout = this.run.dojoBout();
+        if (dojoBout) {
+            // Your real team walks onto the mat — as level-capped copies
+            // (dojo-config), so the belt measures the team, not the grind.
+            const levelCap = getDojoRuleset(dojoBout.ruleset).levelCap;
+            party = await Promise.all(party.map(m => this.dojoCopyOf(m, levelCap)));
         }
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
@@ -3228,6 +3518,58 @@ export class DungeonScene extends BaseScene {
         addCombatBonus(entity.stats, 'spDef', held.spDef ?? 0);
     }
 
+    /**
+     * One keyed line for the Guild Register's in-dungeon messages (doc 28).
+     * The combat log is otherwise inline English — a known gap — but these
+     * are new REGISTER content, and register content is keyed. A missing key
+     * renders as the key, same convention as StoryScript.t.
+     */
+    private registerText(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /**
+     * Field report, run start (doc 28 §3.1, decision 2026-09-09). Fired once
+     * per run at the first floor build; party runs report the SHARED
+     * `RunStartPayload.runSeed`, so the register sees one seed per expedition
+     * rather than one per player's local guess.
+     *
+     * Fire-and-queue like every other registry write, and never on a pit run:
+     * pit copies are not roster Pokémon and their recruits are not real.
+     */
+    private reportRunStart(floorCount: number): void {
+        if (this.run.isPit() || this.runReportId !== null) return;
+        const dungeonId = this.run.dungeon()?.id;
+        if (!dungeonId) return;
+        this.runReportId = `${dungeonId}-${this.run.runSeed()}-${Date.now()}`;
+        this.runRecruits = [];
+        void this.saveService.getParty().then(party =>
+            this.guildRegistry.reportRunStart(
+                this.runReportId!,
+                dungeonId,
+                this.run.runSeed(),
+                floorCount,
+                party.map(m => m.id),
+            ),
+        );
+    }
+
+    /** Field report, run end — clear, collapse or escape (doc 28 §3.1). */
+    private reportRunEnd(outcome: 'clear' | 'collapse' | 'escape'): void {
+        const runId = this.runReportId;
+        if (!runId) return;
+        const recruits = this.runRecruits;
+        this.runReportId = null;
+        this.runRecruits = [];
+        void this.guildRegistry.reportRunEnd(
+            runId,
+            outcome,
+            this.dungeonTurnStore.floorNumber(),
+            recruits,
+        );
+    }
+
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
         const offsets = [
             [0, 1],
@@ -3297,15 +3639,51 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
-        await this.saveService.addToRoster(def.boss.species, level, {
+
+        // Roster cap (doc 28 §4). A raid prize is the one acquisition that
+        // must NOT be refused outright — twenty floors and a raid boss earned
+        // it. With no room it is held on the register and the week stays
+        // UNCLAIMED, so the Register page can hand it over the moment space
+        // exists. Nothing is dropped and nothing is claimed twice.
+        if (!(await this.saveService.canAddToRoster())) {
+            await this.guildRegistry.holdPrize({
+                species: def.boss.species,
+                level,
+                moves,
+                shiny: true,
+                isBossRecruit: true,
+                weekKey,
+                origin: 'raid',
+            });
+            const held = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                StoryTextDialogComponent,
+                {
+                    data: {
+                        lines: [
+                            this.registerText('story.register.cap.raid_held', {
+                                species: def.boss.species,
+                                cap: String(BALANCE.rosterCap),
+                            }),
+                        ],
+                    },
+                    ...STORY_DIALOG_BACKDROP,
+                },
+            );
+            await firstValueFrom(held.closed);
+            return;
+        }
+
+        const entry = await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
             shiny: true,
             // Straight to storage: a raid party is already full, and a
             // silently-dropped legendary would be the worst possible bug here.
             toStorage: true,
+            origin: 'raid',
         });
         await this.saveService.markRaidClaimed(weekKey);
+        void this.guildRegistry.register(entry, 'raid');
         // Tell the party immediately — peers key their own priority off this.
         this.session.updateLocalStatus({ rc: 1 });
 
@@ -3336,6 +3714,19 @@ export class DungeonScene extends BaseScene {
         };
         if (Math.random() >= bossRecruitChance(mods)) return;
 
+        // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
+        // not consumed: declining writes nothing, so a boss that couldn't fit
+        // today can still ask on a later revisit once there's room.
+        if (!(await this.saveService.canAddToRoster())) {
+            this.dungeonTurnStore.addMessage(
+                this.registerText('story.register.cap.boss', {
+                    species: def.boss.species,
+                    cap: String(BALANCE.rosterCap),
+                }),
+            );
+            return;
+        }
+
         // The player decides, same as a wild recruit (doc 03 §3): a legendary
         // joining is an offer, not a conscription. Declining writes nothing,
         // so the offer can come round again on a later revisit.
@@ -3355,10 +3746,12 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
-        await this.saveService.addToRoster(def.boss.species, level, {
+        const entry = await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
+            origin: 'boss',
         });
+        void this.guildRegistry.register(entry, 'boss');
         const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -4237,9 +4630,78 @@ export class DungeonScene extends BaseScene {
         };
     }
 
+    /**
+     * A dojo entrant: a COPY of a roster member, clamped to the ruleset's
+     * level cap. Under the cap nothing changes but the object identity —
+     * you fight as yourself, just never above the belt's ceiling. Over it,
+     * the copy drops to the cap and re-learns the default kit for that
+     * level, which is what stops a level-80 leader from walking the white
+     * belt. The copy is thrown away at the door; `persistLeader` is gated.
+     */
+    private async dojoCopyOf(entry: PmdRosterEntry, levelCap: number): Promise<PmdRosterEntry> {
+        if (entry.level <= levelCap) return { ...entry, pp: undefined, moves: [...entry.moves] };
+        return {
+            ...entry,
+            level: levelCap,
+            xp: 0,
+            pp: undefined,
+            moves: await getDefaultMoveset(entry.species, levelCap),
+        };
+    }
+
+    /**
+     * The bout's authored team, on the mat's EAST spawn slots — the mirror
+     * of the entrant's west ones, which is the whole fairness promise of
+     * dojo-arena-builder made concrete. Opponents are ordinary enemies (not
+     * bosses): no HP multiplier, no boss AI, no shiny roll. A dojo teaches
+     * the game's real numbers or it teaches nothing.
+     */
+    private async spawnDojoOpponents(bout: DojoBout): Promise<EnemyEntity[]> {
+        const arena = this.dojoArena;
+        if (!arena || !this.entityGrid) return [];
+        const levelCap = getDojoRuleset(bout.ruleset).levelCap;
+
+        const opponents: EnemyEntity[] = [];
+        for (let i = 0; i < bout.team.length; i++) {
+            const member = bout.team[i];
+            const slot = arena.eastSpawns[i % arena.eastSpawns.length];
+            const sprite = getPMDSpriteInfo(member.species);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                sprite.spriteId,
+                member.species,
+            );
+            if (!manager) continue;
+
+            const level = Math.min(member.level, levelCap);
+            const moves = member.moves
+                ? [...member.moves]
+                : await getDefaultMoveset(member.species, level);
+            const driver = new PMDAnimationDriver(this, manager);
+            const opponent = new EnemyEntity(
+                `dojo-${bout.id}-${i}`,
+                member.species,
+                sprite.spriteId,
+                { ...slot },
+                this,
+                driver,
+                createEntityStats(member.species, level),
+                moves,
+            );
+            opponent.direction = 'left';
+            this.entityGrid.add(opponent);
+            opponents.push(opponent);
+        }
+        return opponents;
+    }
+
     private async persistLeader(): Promise<void> {
         // Pit runs never write progression back (level-5 copies, pit-config)
         if (this.run.isPit()) return;
+        // Dojo bouts never write progression back either (dojo-config), and
+        // for a stronger reason: the entrant IS a discarded copy, so a write
+        // here would push a level-capped stat block over the real member.
+        if (this.run.isDojo()) return;
         if (this.leaderEntry && this.playerAdapter) {
             const pp = this.turnEngine?.getPpSnapshot(this.playerAdapter.id);
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
@@ -4517,15 +4979,38 @@ export class DungeonScene extends BaseScene {
         if (def) {
             const species = def.boss.species;
             const level = this.run.bossLevel();
-            await this.saveService.addToRoster(species, level, {
-                moves: await getDefaultMoveset(species, level),
-                isBossRecruit: true,
-                shiny: true,
-                toStorage: true,
-            });
-            this.dungeonTurnStore.addMessage(
-                `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
-            );
+            const moves = await getDefaultMoveset(species, level);
+            // Roster cap (doc 28 §4). A trial prize is earned the same way a
+            // raid prize is, so it gets the same deal: with no room it waits
+            // on the register instead of evaporating into a full roster.
+            if (await this.saveService.canAddToRoster()) {
+                const entry = await this.saveService.addToRoster(species, level, {
+                    moves,
+                    isBossRecruit: true,
+                    shiny: true,
+                    toStorage: true,
+                    origin: 'boss',
+                });
+                void this.guildRegistry.register(entry, 'boss');
+                this.dungeonTurnStore.addMessage(
+                    `✨ Trial ${trial} conquered! The shiny ${species} was sent to storage!`,
+                );
+            } else {
+                await this.guildRegistry.holdPrize({
+                    species,
+                    level,
+                    moves,
+                    shiny: true,
+                    isBossRecruit: true,
+                    origin: 'boss',
+                });
+                this.dungeonTurnStore.addMessage(
+                    this.registerText('story.register.cap.prize_held', {
+                        species,
+                        cap: String(BALANCE.rosterCap),
+                    }),
+                );
+            }
         }
         const director = new CutsceneDirector(this);
         await director.flashWhite(2);
@@ -4717,7 +5202,16 @@ export class DungeonScene extends BaseScene {
         this.graypatch = undefined;
         // Raids borrow a dungeon's id, so gate them out alongside the pit —
         // a raid skinned as Mt. Thunder must not arm an Act 1 story room.
-        if (bossFloor || !this.run.isActive() || this.run.isPit() || this.run.isRaid()) return;
+        // The dojo is out for the plainer reason that it is not a dungeon.
+        if (
+            bossFloor ||
+            !this.run.isActive() ||
+            this.run.isPit() ||
+            this.run.isRaid() ||
+            this.run.isDojo()
+        ) {
+            return;
+        }
         if (this.run.dungeon()?.id !== 'mt-thunder') return;
         if (this.dungeonTurnStore.floorNumber() !== 3) return;
         if (await this.storyState.hasBeat('act1.first-graypatch')) return;
@@ -4996,6 +5490,65 @@ export class DungeonScene extends BaseScene {
             this.cutsceneActive = false;
             this.resyncPlayerGrid(gridFrom);
         }
+    }
+
+    /**
+     * Close out a dojo bout (dojo-config) — the mode's ONE write path, and
+     * the shortest exit in the scene by a wide margin.
+     *
+     * What a won bout writes: the dojo's own records (belt, clear count,
+     * tickets under the shared daily cap) and, on a first clear, the prize
+     * item. What it writes on a loss: nothing at all. What NEITHER writes,
+     * ever: roster levels/XP/moves/PP, recruits, bag, storage, money, RP,
+     * dungeon clears, run state. The party that walks out is the party that
+     * walked in, at full health — because the fighters on the mat were
+     * discarded copies and the real entries were never touched.
+     */
+    private async finishDojoBout(bout: DojoBout): Promise<void> {
+        const won = this.dungeonTurnStore.endReason() === 'clear';
+        const results: DojoResultsData = {
+            boutId: bout.id,
+            belt: bout.belt,
+            ruleset: bout.ruleset,
+            won,
+            ticketsEarned: 0,
+            ticketsCapped: 0,
+            beltEarned: null,
+            firstClear: false,
+            party: this.collectPartySummary(),
+        };
+
+        if (won) {
+            try {
+                const credit = await this.townRecords.recordDojoWin(bout);
+                results.ticketsEarned = credit.ticketsEarned;
+                results.ticketsCapped = credit.ticketsCapped;
+                results.beltEarned = credit.beltEarned;
+                results.firstClear = credit.firstClear;
+                if (credit.firstClearItem) {
+                    results.firstClearItem = credit.firstClearItem;
+                    await this.saveService.addToBag(
+                        credit.firstClearItem.itemId,
+                        credit.firstClearItem.qty,
+                    );
+                }
+            } catch (error) {
+                // A records write that fails must not strand the player in
+                // an ended bout — the fight happened, the door still opens.
+                console.error('[Dojo] failed to record the bout', error);
+            }
+        }
+
+        void this.syncService.pushSnapshot();
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dojoArena = undefined;
+        const ref = this.dialogService.open<DojoResultsDialogComponent, DojoResultsData>(
+            DojoResultsDialogComponent,
+            { data: results, ...STORY_DIALOG_BACKDROP },
+        );
+        await firstValueFrom(ref.closed);
+        this.changeScene();
     }
 
     /**

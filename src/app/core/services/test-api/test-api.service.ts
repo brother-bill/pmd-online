@@ -22,12 +22,22 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { HomeService } from '../home/home.service';
+import { HomeVisitStore } from '../home/home-visit.store';
+import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
+import { FishingService } from '../fishing/fishing.service';
+import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
+import { ChatService } from '../chat/chat.service';
+import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party',
+    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'pond' | 'log' | 'yard' | 'dojo',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -38,6 +48,13 @@ const HUB_STATION_DIALOGS: Record<
     board: { component: BulletinBoardDialogComponent },
     bank: { component: PersianBankDialogComponent },
     party: { component: PartyDialogComponent },
+    dojo: { component: DojoDialogComponent },
+    // Play Yard (doc 26): no `data`, so it opens on the table picker — the
+    // same surface the yard's notice board opens.
+    yard: { component: TableDialogComponent },
+    pond: { component: PondDialogComponent },
+    /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
+    log: { component: TeamLogDialogComponent },
 };
 
 /**
@@ -60,8 +77,12 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly homes = inject(HomeService);
+    private readonly homeVisits = inject(HomeVisitStore);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
+    private readonly fishing = inject(FishingService);
+    private readonly chat = inject(ChatService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -155,6 +176,35 @@ export class TestApiService {
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
 
+            // ─── party chat (doc 23) ───
+            /**
+             * Send chat as the local player: a Quick Chat phrase id
+             * ('context.wait' or its full story.quickchat.* key) sends
+             * Quick Chat; anything else is Team Talk (opt-in bypassed —
+             * this is the e2e hook, receive-side opt-in still applies).
+             */
+            sendChat: (input: string): boolean => {
+                // quickChatKey('') yields the story.quickchat key prefix
+                // (built, not a literal — the story-key validator scans literals)
+                const prefix = quickChatKey('');
+                const phraseId = input.startsWith(prefix)
+                    ? input.slice(prefix.length)
+                    : input;
+                if (findQuickChatGroup(phraseId)) return this.chat.sendQuickChat(phraseId);
+                return this.chat.sendTeamTalk(input, true);
+            },
+            /** The session chat log (ordered, capped) — two-peer e2e asserts. */
+            chatLog: () =>
+                this.chat.entries().map(e => ({
+                    peerId: e.peerId,
+                    name: e.name,
+                    kind: e.kind,
+                    phraseId: e.phraseId,
+                    text: e.text,
+                    ts: e.ts,
+                    seq: e.seq,
+                })),
+
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
             getRoster: () => this.save.getRoster(),
@@ -174,6 +224,17 @@ export class TestApiService {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             earnMoney: (amount: number) => this.save.earnMoney(amount),
+            /** Whiscash Pond probes (doc 27): drive + read the minigame. */
+            fishingState: () => ({
+                active: this.fishing.active(),
+                phase: this.fishing.phase(),
+                rod: this.fishing.rod(),
+                messages: [...this.fishing.messages()],
+            }),
+            startFishing: () => this.fishing.start(),
+            fishingPress: () => this.fishing.press(),
+            fishingRelease: () => this.fishing.release(),
+            endFishing: () => this.fishing.end(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
@@ -247,6 +308,40 @@ export class TestApiService {
                     entry.component,
                     entry.data === undefined ? undefined : { data: entry.data },
                 );
+                return true;
+            },
+            /**
+             * Open the road sign's Visit dialog (doc 22 §6) without walking
+             * to it, so directory/offline-face e2e is DOM-only.
+             */
+            openVisitDialog: () => {
+                this.dialogs.open(HomeVisitDialogComponent);
+                return true;
+            },
+            /**
+             * The directory as the dialog sees it — `source` included, so a
+             * Playwright probe can assert the offline face (model homes +
+             * `source: 'local'`) without guessing from pixels.
+             */
+            homeDirectory: async () => this.homes.directory(),
+            /**
+             * Walk into a home. `model:<id>` and `async:<userId>` resolve
+             * without a peer; a live visit needs a party, so e2e uses the
+             * model homes. Returns the resolved state, never throws.
+             */
+            visitHome: async (key: string) => {
+                const [prefix, ...rest] = key.split(':');
+                const id = rest.join(':');
+                const target =
+                    prefix === 'async'
+                        ? ({ kind: 'async', userId: id, teamName: '' } as const)
+                        : ({ kind: 'model', id, teamName: '' } as const);
+                const state = await this.homeVisits.begin(target);
+                return { status: state.status, source: state.source, plotKey: state.plotKey };
+            },
+            /** Leave whatever house we are in and stand on our own plot. */
+            leaveHomeVisit: () => {
+                this.homeVisits.end();
                 return true;
             },
             /**

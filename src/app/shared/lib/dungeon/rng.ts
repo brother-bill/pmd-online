@@ -41,6 +41,25 @@ export function setGameplayRng(fn: () => number): void {
     current = fn;
 }
 
+/**
+ * Run `fn` on a private stream seeded from `seed`, then put the previous
+ * stream back — even if `fn` throws.
+ *
+ * This is how the Play Yard (doc 26 §1) gets seeded, reproducible draws
+ * without owning the global stream: a table deal must be identical on every
+ * peer, but the hub may be sitting on a parked run's stream, and permanently
+ * re-seeding it from a board game would shift a dungeon's whole sequence.
+ */
+export function withSeededRng<T>(seed: number, fn: () => T): T {
+    const previous = current;
+    current = mulberry32(seed | 0);
+    try {
+        return fn();
+    } finally {
+        current = previous;
+    }
+}
+
 /** Derive a floor seed from a run seed (stable, string-hash based). */
 export function floorSeedFrom(runSeed: number, floor: number): number {
     let h = 2166136261 ^ runSeed;

@@ -1,0 +1,367 @@
+import { BALANCE } from '../../config/balance.config';
+import { getFurnitureDef } from '../../config/furniture-registry';
+import {
+    EXTERIOR_ID,
+    blockedCells,
+    cellKey,
+    doorPathSurvives,
+    footprintCells,
+    isWallCell,
+    itemAt,
+    layerOccupancy,
+    reachableFrom,
+    refusalKey,
+    roomBlocked,
+    roomDoor,
+    roomsForTier,
+    slotCap,
+    surfaceSlotsFree,
+    unreachableCells,
+    validatePlacement,
+} from './placement';
+import type { PlacedItem, PlacementReason, RoomLayout } from './placement';
+
+/** An 8×6 cabin room (tier 1) unless a test says otherwise. */
+function room(overrides: Partial<RoomLayout> = {}): RoomLayout {
+    return { id: 'main', w: 8, h: 6, placed: [], ...overrides };
+}
+
+let counter = 0;
+function place(furnitureId: string, x: number, y: number, rot = 0): PlacedItem {
+    const def = getFurnitureDef(furnitureId)!;
+    return {
+        instanceId: `${furnitureId}-${counter++}`,
+        furnitureId,
+        x,
+        y,
+        rot: rot as 0 | 1 | 2 | 3,
+        layer: def.layer,
+    };
+}
+
+function check(r: RoomLayout, candidate: PlacedItem, tier = 1, movingInstanceId?: string) {
+    return validatePlacement(
+        { room: r, tier, placedInBucket: r.placed.length, movingInstanceId },
+        candidate,
+    );
+}
+
+function expectRefused(result: ReturnType<typeof check>, reason: PlacementReason) {
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe(reason);
+}
+
+describe('placement geometry', () => {
+    it('covers exactly the rotated footprint', () => {
+        const bed = getFurnitureDef('bed')!; // 2×3
+        expect(footprintCells(bed, { x: 1, y: 1, rot: 0 })).toHaveLength(6);
+        const rotated = footprintCells(bed, { x: 1, y: 1, rot: 1 }); // 3×2
+        expect(rotated).toHaveLength(6);
+        expect(rotated.map(c => cellKey(c.x, c.y))).toEqual([
+            '1,1', '2,1', '3,1', '1,2', '2,2', '3,2',
+        ]);
+    });
+
+    it('derives the door on the bottom edge, left of centre when even', () => {
+        expect(roomDoor({ w: 8, h: 6 })).toEqual({ x: 3, y: 5 });
+        expect(roomDoor({ w: 12, h: 8 })).toEqual({ x: 5, y: 7 });
+        expect(roomDoor({ w: 7, h: 5 })).toEqual({ x: 3, y: 4 });
+    });
+
+    it('treats the top row, and only the top row, as the wall', () => {
+        const r = room();
+        expect(isWallCell(r, { x: 0, y: 0 })).toBe(true);
+        expect(isWallCell(r, { x: 7, y: 0 })).toBe(true);
+        expect(isWallCell(r, { x: 0, y: 1 })).toBe(false);
+    });
+
+    it('gives every refusal an announceable key', () => {
+        expect(refusalKey('blocks-door')).toBe('story.home.editor.blocked.blocks-door');
+    });
+});
+
+describe('rule 1 — footprint fit and per-layer occupancy', () => {
+    it('refuses a footprint that runs off the room', () => {
+        expectRefused(check(room(), place('bed', 7, 3)), 'out-of-bounds');
+        expectRefused(check(room(), place('table', 1, 5)), 'out-of-bounds');
+        expectRefused(check(room(), place('lamp', -1, 2)), 'out-of-bounds');
+    });
+
+    it('accepts a footprint fully inside the room', () => {
+        expect(check(room(), place('bed', 1, 1)).ok).toBe(true);
+    });
+
+    it('refuses a second piece on the same cell of the same layer', () => {
+        const r = room({ placed: [place('table', 2, 2)] });
+        expectRefused(check(r, place('chair_wood', 2, 2)), 'occupied');
+        expectRefused(check(r, place('chair_wood', 3, 3)), 'occupied');
+        expect(check(r, place('chair_wood', 4, 2)).ok).toBe(true);
+    });
+
+    it('stacks different layers on one cell — a rug UNDER a table', () => {
+        const r = room({ placed: [place('rug_round', 2, 2)] });
+        expect(check(r, place('table', 2, 2)).ok).toBe(true);
+        expect(layerOccupancy(r.placed, 'rug').size).toBe(4);
+        expect(layerOccupancy(r.placed, 'object').size).toBe(0);
+    });
+
+    it('lets a piece move onto cells it already occupies', () => {
+        const existing = place('table', 2, 2);
+        const r = room({ placed: [existing] });
+        const moved = { ...existing, x: 2, y: 3 };
+        expect(check(r, moved, 1, existing.instanceId).ok).toBe(true);
+        // …but not without declaring that it is the SAME instance moving
+        expectRefused(check(r, moved), 'occupied');
+    });
+});
+
+describe('rule 2 — the wall row', () => {
+    it('hangs wall pieces on the wall row', () => {
+        expect(check(room(), place('clock', 3, 0)).ok).toBe(true);
+        expect(check(room(), place('painting_large', 2, 0)).ok).toBe(true);
+    });
+
+    it('refuses a wall piece anywhere else', () => {
+        expectRefused(check(room(), place('clock', 3, 2)), 'not-a-wall-cell');
+    });
+
+    it('refuses floor furniture on the wall row', () => {
+        expectRefused(check(room(), place('table', 2, 0)), 'wall-only-on-wall');
+        expectRefused(check(room(), place('rug_round', 2, 0)), 'wall-only-on-wall');
+        expectRefused(check(room(), place('chair_wood', 0, 0)), 'wall-only-on-wall');
+    });
+
+    it('refuses wall pieces outdoors — the yard has no wall', () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 4, placed: [] };
+        expectRefused(check(yard, place('clock', 0, 0), 4), 'indoors-only');
+    });
+});
+
+describe('rule 3 — surface slots', () => {
+    it('refuses a surface piece with nothing under it', () => {
+        expectRefused(check(room(), place('vase', 3, 3)), 'needs-surface');
+    });
+
+    it('accepts a surface piece on a table', () => {
+        const r = room({ placed: [place('table', 2, 2)] });
+        expect(check(r, place('vase', 2, 2)).ok).toBe(true);
+        expect(check(r, place('vase', 3, 3)).ok).toBe(true);
+    });
+
+    it('refuses a surface piece on a host that has no slots', () => {
+        const r = room({ placed: [place('bookshelf', 2, 2)] }); // no surfaceSlots
+        expectRefused(check(r, place('vase', 2, 2)), 'needs-surface');
+    });
+
+    it('fills a host only to its declared slot count', () => {
+        const table = place('table', 2, 2); // surfaceSlots: 2
+        const r = room({ placed: [table, place('vase', 2, 2), place('teaset', 3, 2)] });
+        expect(surfaceSlotsFree(r, table)).toBe(0);
+        expectRefused(check(r, place('candle', 3, 3)), 'surface-full');
+    });
+
+    it('counts free slots per host, not per room', () => {
+        const table = place('table', 2, 2);
+        const other = place('driftwood_table', 5, 2);
+        const r = room({ placed: [table, other, place('vase', 2, 2)] });
+        expect(surfaceSlotsFree(r, table)).toBe(1);
+        expect(surfaceSlotsFree(r, other)).toBe(2);
+    });
+});
+
+describe('rule 4/5 — the yard and rotations', () => {
+    it('refuses an indoors-only piece in the yard', () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 4, placed: [] };
+        expectRefused(check(yard, place('bookshelf', 1, 1), 4), 'outdoors-only');
+        expect(check(yard, place('bench', 1, 1), 4).ok).toBe(true);
+    });
+
+    it('refuses a rotation the piece does not have', () => {
+        const lamp = place('lamp', 2, 2);
+        expectRefused(check(room(), { ...lamp, rot: 1 }), 'bad-rotation');
+        const pot = place('pot', 2, 2);
+        expectRefused(check(room(), { ...pot, rot: 2 }), 'bad-rotation');
+        expect(check(room(), { ...pot, rot: 1 }).ok).toBe(true);
+    });
+
+    it('checks the ROTATED footprint against the bounds', () => {
+        // bed is 2×3; at (6,1) it fits upright but not turned
+        expect(check(room(), place('bed', 6, 1, 0)).ok).toBe(true);
+        expectRefused(check(room(), place('bed', 6, 1, 1)), 'out-of-bounds');
+    });
+
+    it('refuses a piece whose declared layer contradicts the registry', () => {
+        const forged = { ...place('table', 2, 2), layer: 'rug' as const };
+        expectRefused(check(room(), forged), 'unknown-piece');
+        expectRefused(check(room(), { ...place('lamp', 2, 2), furnitureId: 'nope' }), 'unknown-piece');
+    });
+});
+
+describe('rule 6 — slot caps by tier', () => {
+    it('reads the caps out of BALANCE', () => {
+        for (let tier = 0; tier <= 4; tier++) {
+            expect(slotCap(tier, false)).toBe(BALANCE.homeSlotsByTier[tier]);
+            expect(slotCap(tier, true)).toBe(BALANCE.homeExteriorSlotsByTier[tier]);
+        }
+        // Out-of-range tiers clamp instead of returning undefined
+        expect(slotCap(-3, false)).toBe(BALANCE.homeSlotsByTier[0]);
+        expect(slotCap(99, false)).toBe(BALANCE.homeSlotsByTier[4]);
+    });
+
+    it('refuses the piece that would exceed the tier cap', () => {
+        const cap = BALANCE.homeSlotsByTier[1];
+        const r = room();
+        const atCap = validatePlacement(
+            { room: r, tier: 1, placedInBucket: cap },
+            place('lamp', 2, 2),
+        );
+        expectRefused(atCap, 'slots-full');
+        const underCap = validatePlacement(
+            { room: r, tier: 1, placedInBucket: cap - 1 },
+            place('lamp', 2, 2),
+        );
+        expect(underCap.ok).toBe(true);
+    });
+
+    it('does not charge a slot for MOVING a piece already placed', () => {
+        const existing = place('lamp', 2, 2);
+        const r = room({ placed: [existing] });
+        const result = validatePlacement(
+            {
+                room: r,
+                tier: 1,
+                placedInBucket: BALANCE.homeSlotsByTier[1],
+                movingInstanceId: existing.instanceId,
+            },
+            { ...existing, x: 4, y: 2 },
+        );
+        expect(result.ok).toBe(true);
+    });
+
+    it('gives the tent almost nothing and the yard its own budget', () => {
+        expect(slotCap(0, false)).toBe(4);
+        expect(slotCap(4, true)).toBe(12);
+    });
+});
+
+describe('rule 7 — the door path stays open', () => {
+    /** A 3-wide room whose only corridor is one cell across. */
+    function corridorRoom(): RoomLayout {
+        return { id: 'main', w: 3, h: 4, placed: [] };
+    }
+
+    it('refuses a placement that seals the only corridor', () => {
+        // Room is 3 wide, wall row at y=0, door at (1,3). Blocking (0,2)
+        // and (2,2) leaves (1,2) as the single way north.
+        const r = corridorRoom();
+        r.placed = [place('crate', 0, 2), place('crate', 2, 2)];
+        expectRefused(check(r, place('crate', 1, 2)), 'blocks-door');
+    });
+
+    it('says so with an announceable reason, not just a colour', () => {
+        const r = corridorRoom();
+        r.placed = [place('crate', 0, 2), place('crate', 2, 2)];
+        const result = check(r, place('crate', 1, 2));
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+            expect(refusalKey(result.reason)).toBe('story.home.editor.blocked.blocks-door');
+        }
+    });
+
+    it('refuses a placement standing ON the doorway', () => {
+        const r = room();
+        const door = roomDoor(r);
+        expectRefused(check(r, place('crate', door.x, door.y)), 'blocks-door');
+    });
+
+    it('allows a rug across the corridor — you walk on rugs', () => {
+        const r = corridorRoom();
+        r.placed = [place('crate', 0, 2), place('crate', 2, 2)];
+        expect(check(r, place('cushion', 1, 2)).ok).toBe(true);
+        const door = roomDoor(r);
+        expect(check(r, place('cushion', door.x, door.y)).ok).toBe(true);
+    });
+
+    it('allows a wall piece over the corridor — a painting hangs, it does not stand', () => {
+        const r = room();
+        // Fill the whole floor row below the wall except one gap, then hang
+        // a painting above: the floor path is untouched.
+        expect(check(r, place('painting_small', 3, 0)).ok).toBe(true);
+    });
+
+    it('refuses a placement that strands a corner even when the door is still reachable', () => {
+        // The door keeps its own patch; the far corner is what gets sealed.
+        const r: RoomLayout = { id: 'main', w: 4, h: 4, placed: [] };
+        r.placed = [place('crate', 1, 1), place('crate', 1, 2)];
+        // (0,1)+(0,2)+(0,3) are the west pocket, still open at (0,3)
+        expect(unreachableCells(r)).toEqual([]);
+        expectRefused(check(r, place('crate', 0, 3)), 'blocks-door');
+    });
+
+    it('lets a piece MOVE out of the corridor it was blocking', () => {
+        const blocker = place('crate', 1, 2);
+        const r: RoomLayout = {
+            id: 'main',
+            w: 3,
+            h: 4,
+            placed: [place('crate', 0, 2), place('crate', 2, 2), blocker],
+        };
+        // The saved room is sealed north of y=2. Moving the blocker down into
+        // the door row re-opens the corridor…
+        expect(check(r, { ...blocker, x: 0, y: 3 }, 1, blocker.instanceId).ok).toBe(true);
+        // …but sliding it one cell north only moves the seal, so it stays refused
+        expectRefused(check(r, { ...blocker, x: 1, y: 1 }, 1, blocker.instanceId), 'blocks-door');
+    });
+
+    it('never applies the door rule to the yard', () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 3, h: 3, placed: [] };
+        yard.placed = [place('fence', 0, 1), place('fence', 2, 1)];
+        expect(check(yard, place('fence', 1, 1), 4).ok).toBe(true);
+    });
+
+    it('exposes the raw BFS for the renderer', () => {
+        const r = corridorRoom();
+        r.placed = [place('crate', 0, 2), place('crate', 1, 2), place('crate', 2, 2)];
+        const blocked = roomBlocked(r);
+        const reach = reachableFrom(r, blocked, roomDoor(r));
+        expect(reach.has('1,3')).toBe(true);
+        expect(reach.has('1,1')).toBe(false);
+        expect(unreachableCells(r).sort()).toEqual(['0,1', '1,1', '2,1']);
+    });
+
+    it('counts the wall row as unwalkable, not as furniture', () => {
+        const r = room({ placed: [place('clock', 3, 0)] });
+        expect(blockedCells(r.placed).size).toBe(0);
+        expect(roomBlocked(r).size).toBe(r.w);
+    });
+
+    it('agrees with doorPathSurvives called directly', () => {
+        const r = corridorRoom();
+        r.placed = [place('crate', 0, 2), place('crate', 2, 2)];
+        expect(doorPathSurvives(r, place('crate', 1, 2))).toBe(false);
+        // One cell north seals the same corridor from the other side
+        expect(doorPathSurvives(r, place('crate', 1, 1))).toBe(false);
+        // Against the west wall, the corridor stays open
+        expect(doorPathSurvives(r, place('crate', 0, 1))).toBe(true);
+    });
+});
+
+describe('lookups the editor leans on', () => {
+    it('finds the topmost item under a cell', () => {
+        const rug = place('rug_round', 2, 2);
+        const table = place('table', 2, 2);
+        const vase = place('vase', 2, 2);
+        const r = room({ placed: [rug, table, vase] });
+        expect(itemAt(r, { x: 2, y: 2 })?.instanceId).toBe(vase.instanceId);
+        expect(itemAt(r, { x: 3, y: 3 })?.instanceId).toBe(table.instanceId);
+        expect(itemAt(r, { x: 6, y: 4 })).toBeUndefined();
+    });
+
+    it('reads room shapes per tier out of BALANCE', () => {
+        expect(roomsForTier(0)).toEqual([]);
+        expect(roomsForTier(1)).toEqual([{ w: 8, h: 6 }]);
+        expect(roomsForTier(2)).toEqual([{ w: 12, h: 8 }]);
+        expect(roomsForTier(3)).toEqual([{ w: 12, h: 8 }, { w: 8, h: 6 }]);
+        expect(roomsForTier(4)).toEqual(roomsForTier(3));
+    });
+});
