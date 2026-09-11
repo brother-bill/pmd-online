@@ -158,6 +158,14 @@ export class DungeonMessageLogComponent {
 
     @HostListener('document:keydown', ['$event'])
     onKeyDown(e: KeyboardEvent): void {
+        // Typing 't' into a text field (chat) must not toggle the preview
+        const target = e.target as HTMLElement | null;
+        if (
+            target &&
+            (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable)
+        ) {
+            return;
+        }
         if (e.key === 't' || e.key === 'T') {
             this.previewOpen.update(v => !v);
         }

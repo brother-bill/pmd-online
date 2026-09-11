@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 
@@ -51,6 +52,19 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
             <div class="peer">
                 <div class="peer-name">
                     {{ peer.badge }} {{ peer.name }}
+                    @if (chat.chatEnabled) {
+                    <!-- One-tap chat mute (doc 23 §6) — stored by team-name
+                         hash, so it survives the peer's next page load -->
+                    <button
+                        type="button"
+                        class="mute-btn"
+                        [class.active]="chat.isMuted(peer.name)"
+                        (click)="chat.toggleMute(peer.name)"
+                        [attr.aria-pressed]="chat.isMuted(peer.name)"
+                        [attr.aria-label]="'Mute ' + peer.name + ' in chat'">
+                        {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
+                    </button>
+                    }
                     @if (inDanger(peer.peerId)) {
                     <span class="danger-chip" role="img" aria-label="Enemy in combat range">⚔</span>
                     }
@@ -142,6 +156,20 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            .mute-btn {
+                pointer-events: auto;
+                background: transparent;
+                border: none;
+                padding: 0 2px;
+                cursor: pointer;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                opacity: 0.55;
+            }
+
+            .mute-btn.active {
+                opacity: 1;
+            }
+
             .peer-detail {
                 opacity: 0.7;
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -171,6 +199,7 @@ export class PartySidebarComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
+    protected readonly chat = inject(ChatService);
 
     /** Downed spectator (doc 10 §5) — the banner explains the way back. */
     protected readonly selfDown = computed(

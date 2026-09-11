@@ -1,0 +1,692 @@
+# 27 — Fishing: Whiscash Pond, rods, the reel, and the log
+
+_Status: first pass, 2026-09-09. Feature document under
+[doc 19](19-town-features.md), whose §1 (OFF-1, MP-1, MP-2), §3.1 row 2 (the
+unlock), §5 (authority: player-local, bucket 2), §7 (offline face) and §8
+(shared infrastructure) bind everything here. Fishing is the cheapest of the
+six town features to build and the one with the least network in it: every
+roll is local, every catch is your own roster, and the only server-touching
+part — the daily contest species — falls back to the device clock and
+produces the same answer._
+
+**The owner's ask:** *"catch any water type pokemon, even legendaries (all
+with their own spawn chance based on rarity/strength/etc). Timed event
+minigame. somehow need to figure out how this is balanced (maybe all pokemon
+fished are level 5?) shiny pokemon should be a chance too, although just like
+the mainline pokemon series which is very rare."*
+
+Every one of those clauses gets a section. Two decisions are taken here that
+the owner may want to move: **all catches are level 5** (§5.4), and the
+fishing shiny rate is **1/1024 base, never better than 1/512** (§5.5).
+
+---
+
+## §1 Fiction and the unlock
+
+**Whiscash Pond** is Rescue Team canon — the elder by the water who tells the
+town's stories at length and at no one's request. In this game he sits on the
+west edge of the Square beside the Luminous Spring (`hub-world.scene.ts:140`,
+station `spring` at (60, 340)), and he is a *forgotten place* (doc 19 §2.1)
+until the `square` thread remembers him.
+
+### 1.1 Whiscash, per the doc 20 §4 contract
+
+| NPC | Station | Disposition | Wants | Dislikes | Register |
+|---|---|---|---|---|---|
+| **Whiscash** — the pond | `pond` | Slow, expansive, incapable of a short answer | His *lines* back — both the fishing lines and the stories, which he lost together and does not distinguish | **Manaphy**, next door, who insists the spring "outranks" the pond ("It is a *pond*, Whiscash." "It was a *sea*, once. Ask it.") | "You'll want to sit. …No, further down. The good part is a while off." · "That's a Magikarp. Splendid creature. Went to school with one. Different one." |
+
+He "lost his lines" is the gentlest possible Silence touch: the pond went
+gray for a while and came back without its fisher, and when the fisher came
+back he had forgotten how the stories end. The thread's beats (§10) are the
+player fishing his lines back out of the water, one at a time. He never
+frames it as loss; he frames it as "the pond keeping them for me".
+
+### 1.2 The unlock, as data
+
+Doc 19 §3.1 row 2, in `shared/config/town-features.ts`:
+
+```ts
+{
+  id: 'pond', station: 'pond', keeper: 'whiscash',
+  keyBase: 'story.square.pond',
+  beat: 'square.pond',
+  unlock: { kind: 'all', of: [
+    { kind: 'beat',    beat: 'act1.first-graypatch' },          // the pond went gray and came back
+    { kind: 'cleared', dungeonId: 'tiny-woods', times: 2 },     // doc 21 §2.4b: the second visit finds the Old Rod
+  ] },
+  slowPath: { kind: 'rank', tier: 2 },
+}
+```
+
+Why these two: the first graypatch (`graypatch-room.ts`, Mt. Thunder F3 once
+per profile) is the moment the player *knows* places can go gray, so the
+pond having done so lands; and the Tiny Woods revisit is the exact mechanism
+doc 21 §2.4b built — the revisit variant's boss floor has the Bidoof gang
+running drills, and one of them has been using an Old Rod as a training
+sword. The player gets it for a line of dialogue. The slow path (Bronze rank)
+exists because doc 21 §4.1 forbids a single road.
+
+**Charter hint line** (`story.square.pond.hint`): *"Whiscash says the pond
+is 'resting'. He said it the way you say it about a relative."*
+
+**Closed line**, walking up before the unlock (`story.square.pond.closed`):
+Whiscash is *there* — a gray prop by the water, no NPC — and the sign reads
+*"POND. (Resting.)"* — Pelipper's handwriting.
+
+---
+
+## §2 Spots
+
+A `FishingSpot` is the unit everything else keys on. Three kinds, one shipped
+at T3, one at doc 22's yard upgrade, one deferred:
+
+```ts
+// shared/config/fishing.config.ts
+export interface FishingSpot {
+  id: string;             // 'hub-pond' | 'home-pond' | `dungeon:${dungeonId}`
+  poolId: string;         // key into the generated pools (§5)
+  tier: 1 | 2 | 3;        // caps the rarity tiers the spot can yield, before rod
+  contest?: boolean;      // participates in the daily contest (§7)
+}
+```
+
+### 2.1 The hub pond (T3)
+
+Station `pond` added to `StationKey` and the `stations` array in
+`hub-world.scene.ts` — one union member, one row, one `openStation` case,
+one `HUB_STATION_DIALOGS` entry for e2e — anchored by a Tiled `Stations`
+point named `pond` when the map gains that layer (`applyStationAnchors`,
+`hub-world.scene.ts:1158`), hardcoded beside the spring until then. The
+walk-up prompt is `[E] Whiscash Pond`; interacting opens the pond dialog
+(§7 UI) whose primary action is **Cast**, which closes the dialog and enters
+the minigame in the scene (§4). Casting faces the water: the scene turns the
+leader toward the pond tile before the bobber flies, using the station's
+`facing` field (new, optional on `HubStation`).
+
+### 2.2 The home pond (doc 22)
+
+The plot's yard upgrade "dig a pond" adds a `home-pond` spot with the same
+pool as the hub and no contest flag. It exists so a player decorating their
+home has a reason to *be* there; it is not a second economy. Doc 22 owns the
+upgrade gate; this document owns what happens when you cast.
+
+### 2.3 Dungeon water — designed, deferred
+
+`f_secondary_terrain_generation` is `false` in
+`dungeon-generator.ts:133`, so no dungeon has ever generated a water tile.
+Traversal, lava/water kinds and Water-type wading are all wired
+(`terrain-traversal.ts`, `dungeon.scene.ts:1435-1446`), but turning
+generation on is not a one-line change in effect: `floor-reachability.ts`
+exists because water can strand the stairs, its predicate is deliberately
+"plain ground only" so multiplayer peers with different leaders agree, and
+every seeded golden that walks a floor would need re-baselining. **That is a
+ticket of its own** (a dungeon-generation ticket, not a fishing one). The
+fishing side costs nothing to prepare: a dungeon spot is
+`{ id: 'dungeon:<id>', poolId: 'dungeon-<themeTag>', tier: <from def.tier> }`,
+cast is a ground-menu action available when the leader is orthogonally
+adjacent to a `TERRAIN_SECONDARY` water tile, and it spends a turn (doc 10
+§2.1 rule 4: anything that costs a turn spends it on the wire — as a `wait`
+mirror, exactly how item use does today). Nothing in T3 references
+dungeon spots except the type.
+
+---
+
+## §3 Rods
+
+Three rods, each a `Gate` (doc 21 §2.1) in `fishing.config.ts`, shown on the
+Charter page under the pond (doc 19 §3.2):
+
+| Rod | Gate | What it changes |
+|---|---|---|
+| **Old Rod** | the pond unlock itself | tiers 1–2 reachable; `rodRarityBonus 0` |
+| **Good Rod** | `any[ rank ≥ 3, fishing.totalCatches ≥ 25 ]` | tier 3 reachable; `rodRarityBonus +1` weight step (§5.3); shorter bite wait |
+| **Super Rod** | `all[ beat square.pond.lines-3, fishing.totalCatches ≥ 100 ]` | the legendary tier reachable (with the freed-Keeper rule, §5.2); `rodRarityBonus +2`; `fishShinyRodBonus` applies |
+
+A rod is not an item in the bag; it is a record field
+(`pmdTownRecords.fishing.rod`) so it cannot be lost, sold, or duplicated, and
+so the Trade Post (doc 24) never has to decide whether rods trade. The Super
+Rod's gate names the thread beat on purpose: the best rod is a *story*
+reward — Whiscash's third line found — with the catch count as the slow path
+(doc 21 §4.1).
+
+Rod **skins** are prize-wall cosmetics bought with pond tickets (§7.3) and
+stored as `fishing.rodSkin`; a skin changes the bobber colour and the cast
+particle, nothing else.
+
+**Modifier stack.** Rods modify rarity the way `RecruitModifiers`
+(`recruitment.ts:28-36`) modify recruit chance — a small additive stack,
+resolved once at the bite:
+
+```ts
+export interface FishingModifiers {
+  rodRarityBonus: 0 | 1 | 2;   // shifts weight from common toward rarer tiers, §5.3
+  contestBonus: boolean;        // today's contest species gets ×fishContestWeight
+  shinyBonus: number;           // 0 | fishShinyRodBonus; capped so the rate never beats fishShinyFloor
+}
+```
+
+---
+
+## §4 The minigame
+
+Six phases, promise-sequenced on `CutsceneDirector` (`cutscene-director.ts`
+— `wait`, `emote`, `exclaim` are already the right primitives) inside a small
+`FishingSession` class in `shared/lib/fishing/`. Input is collected by a
+`FishingInput` adapter that listens to all three worlds: keyboard
+(`Space`/`E`), pad (`LibGamepadButton.A` polled via `padButtonPressed`, the
+Phaser-side world), and touch (a tap anywhere on the canvas, or the
+on-screen A of `touch-controls`, which already synthesises a pad press).
+While a session is live, `isUiCaptured` returns true so the leader cannot
+walk (the existing gate, `hub-world.scene.ts:296`).
+
+| Phase | What happens | Timing key | Input |
+|---|---|---|---|
+| **Cast** | Leader plays the throw anim (`resolveAttackAnim('Throw')` fallback `Attack`), a bobber travels 2 tiles in the facing direction and lands with a ripple particle; log: "You cast your line." | `fishCastMs 600` | none |
+| **Wait** | Bobber idles. Duration is a seeded draw in `[fishWaitMinMs, fishWaitMaxMs]` — **not** correlated with rarity, so wait length leaks nothing. Occasional fake nibbles (`fishNibbleChance` per second: bobber dips, no "!") | `fishWaitMinMs 1500` / `fishWaitMaxMs 6000` | pressing early reels in empty: "Nothing yet." — no penalty |
+| **Bite** | The rarity roll happens **here** (§5.3). `director.exclaim(bobber)` — the "!" glyph, `EVT_Emote_Exclaim` SFX, `navigator.vibrate?.(60)` when a gamepad with haptics is active | — | — |
+| **Strike** | The player must press within `fishStrikeWindowMs` of the "!" | `fishStrikeWindowMs 700` | press = hooked; timeout = "It got away." |
+| **Reel** | A tension bar (§4.1) for `fishReelDurationMs`, scaled by tier | `fishReelDurationMs` by tier: 2500 / 3500 / 4500 / 6000 / 8000 | hold to reel, release to slack |
+| **Land / escape** | Landed: the species sprite leaps from the water (`loadPokemon(scene, id, name, {shiny})`), the catch dialog (§5.4). Escaped: splash, "The line snapped!" | `fishLandMs 900` | — |
+
+### 4.1 The reel
+
+The fish has a `pull` pattern: a seeded sequence of bursts
+(`fishPullBurstMs 400–900`, `fishPullRestMs 300–800`, count by tier). While
+the fish pulls and the player holds, tension rises at `fishTensionRise`
+per second; while the fish rests and the player holds, tension rises at
+`fishTensionRise * 0.4`; whenever the player releases, tension falls at
+`fishTensionFall`. Progress toward landing rises only while holding
+(`fishReelRate`), and drops slowly while slack (`fishSlackDrain`). Tension at
+or above `fishTensionBreak` (1.0) snaps the line; progress at 1.0 lands the
+fish. Rarer tiers pull longer and rest shorter; nothing in the reel changes
+*which* species was rolled.
+
+The bar is drawn by an Angular overlay (`overlays/fishing/`) — a
+`role="progressbar"` for progress and a second for tension, each with a text
+value, plus a live-region line ("Pulling!" / "Resting…") — so the state is
+never colour-only (§11).
+
+### 4.2 The two settings, stated once
+
+Both live in profile settings and both are free of penalty:
+
+- **Patient fishing** — the strike window stays open until the player
+  presses; the "!" stays up, the bobber keeps dipping, the fish never leaves.
+  This is WCAG 2.2.1 (Timing Adjustable) satisfied by *removing* the time
+  limit rather than extending it, and the roll is identical.
+- **Simple reel** — the reel phase becomes a single confirm after the strike;
+  the tension bar is shown as a short animation only. Same odds, same catch.
+
+Both default **off** on desktop and **on** when `TouchDeviceService`
+reports a coarse pointer, because a 700 ms window on a phone screen with
+touch latency is not a game, it is a reflex test.
+
+### 4.3 Rarity, reaction and the reroll
+
+Stated explicitly because it is the balance question: **the species is
+rolled at the bite and the player's reaction never changes it.** A missed
+strike or a snapped line loses *that* fish, and the next bite rolls fresh.
+The alternative — keeping the same roll until landed — turns a rare bite into
+a guaranteed catch after enough retries, which makes the reel meaningless for
+exactly the fish where it should matter. Losing the fish is the cost; the
+cost is capped by the Patient and Simple settings for anyone the timing
+would exclude, and by the fact that no roll is ever *consumed* by a miss
+(there is no daily cast cap, §9).
+
+### 4.4 Assets needed
+
+None exist on the CDN (`objects/` has no bobber, rod, or splash — doc 19 §8).
+T3 ships with placeholders behind a `?debug`-visible label, the way the guild
+interior does:
+
+| Prop | Placeholder | Real asset |
+|---|---|---|
+| Bobber | 6 px red/white circle, `Graphics` | one 16×16 PNG, two frames (float / dipped) |
+| Cast line | `Graphics.lineBetween` leader → bobber | none needed; keep the line |
+| Splash / ripple | existing `particle/` — `Water_Splash` family (present in the manifest); ripple = scaled `Bubble` | none needed |
+| Rod in hand | none (the throw anim covers it) | optional overlay per skin |
+
+---
+
+## §5 Pools and rarity
+
+### 5.1 Generation — a script, not runtime
+
+`scripts/generate-fishing-pools.ts` mirrors `scripts/generate-spawn-tables.ts`
+and writes `shared/config/fishing-pools.generated.ts`. The filter is the
+spawn-table filter verbatim, with one clause changed:
+
+```ts
+for (const species of Dex.species.all()) {
+  if (!species.exists) continue;
+  if (species.num < 1 || species.num > MAX_SPRITE_ID) continue;   // 1025
+  if (!hasSprite(species.num)) continue;                          // sprite-coverage.ts — else it renders as Substitute
+  if (species.name !== species.baseSpecies) continue;             // base formes only
+  if (species.isNonstandard && species.isNonstandard !== 'Past') continue;
+  if (!species.types.includes('Water')) continue;                 // the one new line
+  // Paradox and Ultra Beast tags: excluded outright (not "water Pokémon" in any sense the pond can justify)
+  // Legendary / Restricted Legendary / Sub-Legendary / Mythical: kept, in the legendary tier
+}
+```
+
+Measured against the current `@pkmn/dex` (before the sprite filter, which
+removes a handful): **154 base-forme Water-type species**. Tiers by BST band,
+reusing the bands `recruitBase()` already uses (`recruitment.ts:56-67`) so
+the game has one notion of "how strong is this species":
+
+| Tier | Rule | Count | Examples |
+|---|---|---|---|
+| 1 common | BST ≤ 320 | 40 | Magikarp, Wooper, Tympole, Wishiwashi |
+| 2 uncommon | 321–420 | 34 | Staryu, Chinchou, Frillish, Clauncher |
+| 3 rare | 421–500 | 45 | Lanturn, Golduck, Pelipper, Quagsire |
+| 4 very rare | > 500, not tagged | 25 | Gyarados, Kingdra, Milotic, Dracovish |
+| 5 legendary | tagged Legendary / Restricted / Sub-Legendary / Mythical | 10 (8 fishable, §5.2) | see §5.2 |
+
+Excluded by tag: Iron Bundle, Walking Wake (Paradox). Whiscash himself is
+tier 3 and catchable; he has opinions about that ("A relative. Distant.").
+
+The generated file is `Record<poolId, FishingPoolEntry[]>` with
+`{ species, dexNo, tier }`; pool `pond` is the whole list, and the deferred
+dungeon pools (§2.3) are theme-filtered subsets by the same `TAG_TYPES`
+table. A spec asserts every entry has a sprite and every tier is non-empty.
+
+### 5.2 The freed-Keeper rule
+
+A legendary or mythical is fishable only when **both** hold:
+
+1. the player holds the **Super Rod** (§3), and
+2. the player has **cleared the dungeon whose `boss.species` is that
+   Pokémon** (`dungeon-registry.ts`, `DungeonDef.boss`; `ProgressService.isCleared(id)`).
+
+This is doc 20 §8's cameo rule — a Keeper you have freed wanders through in
+a good mood — applied to the water. It also settles the balance worry for
+free: nobody fishes Kyogre before beating Kyogre, so the pond can never skip
+the spine (MP-2, OFF-1: the gate is a local `cleared` predicate). The
+Water-typed Keepers in the 104-boss registry, computed from the registry and
+the dex:
+
+| # | Dungeon | Keeper | Types | Tag |
+|---|---|---|---|---|
+| 9 | Northwind Field | Suicune | Water | Sub-Legendary |
+| 18 | Stormy Sea | Kyogre | Water | Restricted Legendary |
+| 27 | Spacial Rift | Palkia | Water/Dragon | Restricted Legendary |
+| 32 | Miracle Sea | Phione | Water | Mythical |
+| 33 | Waterfall Pond | Manaphy | Water | Mythical |
+| 47 | Craggy Coast | Keldeo | Water/Fighting | Mythical |
+| 55 | Steam Cave | Volcanion | Fire/Water | Mythical |
+| 59 | Water Maze | Tapu Fini | Water/Fairy | Sub-Legendary |
+
+Eight, and Manaphy is one of them — the spring keeper who thinks the pond is
+beneath it. Catching Manaphy in Whiscash's pond after freeing it at Waterfall
+Pond is the single best line the thread will ever get (§10). Lugia is
+Psychic/Flying and is not on this list; the doc 13 sea scene is a Keeper
+grieving *over* water, not living in it.
+
+### 5.3 The roll
+
+One roll, at the bite, on the seeded `gameplayRng` stream through the
+`chance()/randInt()/pick()` helpers in `shared/lib/dungeon/rng.ts` — **one
+draw per helper call**, the CLAUDE.md rule, kept so the spec in §12 can count
+draws. Weighted roulette is the `enemy-spawner.ts:65-73` shape.
+
+1. **Tier draw.** `fishTierWeights` in `balance.config.ts`, defaults
+   `[60, 28, 10, 1.9, 0.1]` for tiers 1–5. The spot's `tier` and the rod cap
+   which tiers are *eligible*; ineligible tiers get weight 0 and the rest
+   renormalise. `rodRarityBonus` moves weight rarer: each step multiplies
+   tiers 3–5 by `fishRodRarityStep 1.5` and takes the excess from tier 1.
+2. **Freed-Keeper filter.** Tier 5's candidate list is intersected with
+   cleared Keepers; empty ⇒ tier 5 weight is 0 for this roll.
+3. **Species draw.** `pick()` uniformly within the tier, except the contest
+   species (§7.2) which is weighted `fishContestWeight 4` inside its tier.
+4. **Shiny draw.** `chance(fishShinyChance + modifiers.shinyBonus)`.
+5. **Junk draw** happens *before* 1: `chance(fishJunkChance 0.18)` yields a
+   junk item (§6) instead of a Pokémon; junk never consumes a species roll.
+
+That is at most five draws per bite, fixed order, so a replay from the same
+seed reproduces the same pond.
+
+### 5.4 Level 5, and what a catch is
+
+**All fished Pokémon are level 5.** The owner suggested it and it is right,
+for three reasons the design can stand on:
+
+- **The Pit precedent.** Pit prizes and the pit's own roster copies are
+  level-5 instances already; the game has a settled meaning for "a fresh
+  Pokémon".
+- **Boss recruits stay the real one.** Recruit-on-revisit (doc 03) gives a
+  Keeper at Keeper level. A level-5 Kyogre from the pond is a *pet you raise*,
+  not a substitute — the spine's reward is untouched.
+- **Roster pressure is the balance lever.** Storage caps by rank (`rank.config.ts`)
+  mean the pond cannot flood the roster; the player curates.
+
+A catch goes through the shipped path, with nothing added to the protocol:
+
+```ts
+await save.addToRoster(species, 5, {
+  moves: pmdDefaultMoveset(species, 5) ?? [],   // pmd-learnset.ts:32 — level-5 learnset, up to 4
+  shiny,
+  toStorage: true,                              // catches land in Kangaskhan's, never in the party
+});
+```
+
+`addToRoster` (`save.service.ts:144`) rolls gender and stamps `recruitedAt`;
+fishing adds `origin: 'pond'` to the roster entry (new optional field,
+identity migration, and the same field the Trade Post will use for
+provenance — doc 24). Recruitment's netcode comment (`recruitment.ts:5-13`)
+applies verbatim: owner-authoritative, private roster, **no `caught` event
+and none should be added**.
+
+**Full storage.** `getStorageUsage()` (`save.service.ts:418`) is checked
+*before* the cast. If storage is at cap, Whiscash says so and the cast still
+happens — junk, records and the contest still count — but a Pokémon bite is
+**refused with a line** at the land phase ("Kangaskhan's shelves are full.
+It looked relieved, honestly.") and the fish swims off. The alternative,
+a locked bin like `lockedQty` for items, would let the pond mint roster
+entries past the cap; the cap is the balance, so it holds. Nothing is lost
+silently: the log names the species that got away.
+
+### 5.5 Shiny
+
+The owner asked for mainline rarity; the game's wild rate is
+`shinySpawnChance 1/256` (`balance.config.ts:135`). Making a fished shiny
+sixteen times rarer than a wild one would read as a bug, and the mainline
+1/4096 assumes a player who can *see* the odds shrink through charms and
+chains; this game has no such surface. **Decision: `fishShinyChance 1/1024`**
+— four times rarer than the dungeons, so a shiny from the pond is an event —
+with two modifiers that can never stack past `fishShinyFloor 1/512`:
+
+| Modifier | Key | Value |
+|---|---|---|
+| Super Rod | `fishShinyRodBonus` | +1/1024 (→ 1/512) |
+| Contest species, today | `fishShinyContestBonus` | +1/2048, applied only when the rod bonus is not |
+
+Bounds for tuning: no lower than 1/2048 (a reasonable player never sees
+one), no higher than 1/512 (the dungeon rate divided by two is the ceiling
+before the pond outcompetes the dungeons for shinies). A shiny catch uses the
+shipped legs: `loadPokemon(..., {shiny: true})` for the leap
+(`pokemon-loader.service.ts:109-113`; falls back to the normal coat if the
+species has no shiny pack — the pit rule, and the log still says shiny),
+`addToRoster(..., {shiny: true})`, and the sparkle particle.
+
+---
+
+## §6 Junk and items
+
+The junk roll (`fishJunkChance 0.18`) draws from a seeded table in
+`fishing.config.ts`, weighted:
+
+| Entry | Weight | What it is |
+|---|---|---|
+| Pearl / Big Pearl | 30 / 6 | sellable at Kecleon's (`sellPrice` from the registry; both need adding to `item-registry.ts`) |
+| a berry (Oran, Pecha, Rawst, Sitrus) | 24 | existing items |
+| Old Boot, Bottle, Driftwood, Rusted Can | 20 | **furniture pieces** — the doc 22 "found" source; each is a furniture item id |
+| Heart Scale | 8 | future: move relearner currency; sellable meanwhile |
+| **A line** | 12, only while `linesFound < 3` and the current beat allows | one of Whiscash's three lost lines (§10); a keyed story item, `story.square.pond.line.<n>` |
+| Nothing (weeds) | remainder | "Just weeds. Whiscash looked at them for a long time." |
+
+A junk bite skips the strike and reel: the "!" is a smaller "?" and the item
+just comes up. Junk into a full bag goes to the locked storage bin the way
+over-cap run loot does (`normalizeStorageOverflow`, `save.service.ts:436`).
+
+**Size.** Every Pokémon catch rolls a cosmetic length:
+`dexHeightCm × (0.7 + 0.6 × draw)` — one more draw, after the shiny draw, so
+the order in §5.3 stays fixed. It exists for the log's "best" column and for
+Whiscash to be unimpressed by.
+
+---
+
+## §7 The log and the contest
+
+### 7.1 Records
+
+`pmdTownRecords` (doc 19 §8) gains an optional `fishing` field:
+
+```ts
+fishing?: {
+  totalCatches: number;
+  bySpecies: Record<string, { count: number; bestCm: number; shiny: boolean; firstAt: string }>;
+  rod: 'old' | 'good' | 'super';
+  rodSkin?: string;
+  linesFound: number[];          // 1..3
+  contest: { dayKey: string; done: boolean };
+  tickets: number;               // pond tickets, doc 19 §5.1
+  junkFound: Record<string, number>;
+}
+```
+
+Identity migration; all optional; carried in the save blob after M-A lands
+(doc 19 §8). A guest and a signed-in player have the same log.
+
+### 7.2 The daily contest
+
+Whiscash names a fish of the day. It is derived exactly as the daily visitor
+is — `hubVisitorForDayKey` in `@singularity/pmd-contracts` is the precedent —
+by a pure function over the day key: `contestSpeciesForDayKey(dayKey)` picks
+from tiers 1–2 of the `pond` pool with `hashString(dayKey + 'fish')`
+(`shop.config.ts:45` is the FNV-1a already in use). The day key comes from
+`DayCycleService` (doc 21 M-F) server-preferred, device clock otherwise, and
+**the same species results either way** — that is the whole point of putting
+the function in the contracts lib rather than the client. Catching it awards
+`fishContestBonus 5` pond tickets once per day key (`contest.done`), on top
+of the `fishCatchTickets` every catch gives. There is no leaderboard and no
+server claim: doc 19 §5.1's rule — records and tickets, capped per day key,
+identical solo — holds, and nothing here needs `pmd_daily_claim`.
+
+### 7.3 The UI
+
+One dialog, `PmdDialogFrameComponent` with a tab strip in the header slot
+(the bulletin-board pattern): **Pond** (Cast, today's contest species,
+Whiscash's line), **Log** (dex-style list: silhouette + "???" for uncaught,
+sprite + count + best length + shiny mark for caught; `role="list"`, rows
+keyboard/pad navigable via the dialog's roving focus), **Prize wall**
+(rod skins, the aquarium furniture that displays up to six caught species in
+your home — doc 22 —, and a "Whiscash's chair" cosmetic; prices in
+`fishing.config.ts`). All strings `story.square.pond.*` and
+`ui.fishing.*`, three locales.
+
+---
+
+## §8 Multiplayer
+
+Fishing is doc 19 §5's **bucket 2**: the roll is yours, the roster is yours,
+and a bystander sees a splash. Concretely:
+
+- Presence gains `fs: 0 | 1 | 2 | 3` (idle / casting / bite / landed) — one
+  more flat scalar in `PresencePayload` (`party-session.service.ts:71-104`),
+  sent on phase change through `updateLocalStatus`, which broadcasts
+  immediately.
+- Hub ghosts (`spawnHubGhost`, `hub-world.scene.ts:782`) render the throw
+  anim on `fs 1`, a bobber and "!" on `fs 2`, and the splash particle on
+  `fs 3`. Nothing about *what* was caught crosses the wire; the log line
+  "Teammate caught something!" is enough, and quick chat (doc 23) has "Nice
+  catch".
+- **No shared RNG.** Doc 10 §2.1 rule 2 forbids local RNG feeding observable
+  shared state; a splash is observable but not *state* — no peer can
+  disagree with it in a way that matters. `Math.random` would even be
+  acceptable here; `gameplayRng` is used anyway so a solo replay is
+  deterministic.
+- The pond is not a shared object. Eight anglers on one bank is fine and
+  funny. Casting does not lock the station for anyone.
+
+---
+
+## §9 Balance
+
+All keys in `shared/config/balance.config.ts` under a `fishing` group, with
+the defaults this document assumes:
+
+| Key | Default | Note |
+|---|---|---|
+| `fishCastMs` | 600 | |
+| `fishWaitMinMs` / `fishWaitMaxMs` | 1500 / 6000 | uniform seeded |
+| `fishNibbleChance` | 0.15 /s | fake dips |
+| `fishStrikeWindowMs` | 700 | Patient mode ignores |
+| `fishReelDurationMs` | [2500, 3500, 4500, 6000, 8000] by tier | |
+| `fishTensionRise` / `fishTensionFall` | 0.55 /s / 0.7 /s | |
+| `fishReelRate` / `fishSlackDrain` | 0.35 /s / 0.08 /s | |
+| `fishTensionBreak` | 1.0 | |
+| `fishTierWeights` | [60, 28, 10, 1.9, 0.1] | |
+| `fishRodRarityStep` | 1.5 | per `rodRarityBonus` step |
+| `fishContestWeight` | 4 | within its tier |
+| `fishJunkChance` | 0.18 | |
+| `fishShinyChance` | 1/1024 | §5.5 |
+| `fishShinyRodBonus` / `fishShinyContestBonus` / `fishShinyFloor` | 1/1024 / 1/2048 / 1/512 | |
+| `fishCatchTickets` / `fishContestBonus` | 1 / 5 | pond tickets |
+| `fishTicketDayCap` | 20 | doc 19 §5.1 cap; solo and MP identical |
+
+**Expected pace.** A full cycle averages ~9 s at tier 1 (cast 0.6 + wait
+3.75 + strike ~0.4 + reel 2.5 + land 0.9 + dialog); call it 300 bites per
+hour of dedicated fishing. With `fishJunkChance` 0.18, ~245 are Pokémon
+bites; a novice misses some. Per hour, Old Rod: ~147 common, ~69 uncommon,
+~25 rare; Good Rod adds tier 4 at roughly 5 per hour. **Legendary
+expectation with the Super Rod:** tier-5 weight 0.1 of 100 → one legendary
+bite per ~1000 Pokémon bites, about **four hours** of fishing per Keeper
+bite, shared across however many Keepers the player has freed. That is rare
+enough to be an event and short enough to be a goal; it is also *behind*
+the Super Rod's two gates, so the earliest it can happen is well into the
+game. A shiny at 1/1024 lands about once per four hours too, and a shiny
+legendary is once per ~4000 hours — which is the mainline feeling the owner
+asked for, kept for the one case where it should feel impossible.
+
+**Storage pressure.** 300 bites/hour against a Bronze storage cap of 96 is
+the real limiter, by design: the pond fills the shelves in half an hour and
+the player must release, evolve, trade (doc 24) or rank up. Releasing is a
+roster removal — the `removeFromRoster` path that does not exist today
+(persistence report) is needed here first, and doc 24 needs it too; it is
+part of T3 with a confirm dialog and a "Whiscash keeps it" line.
+
+---
+
+## §10 Story integration
+
+The `square.pond` beats, all side-thread, all local, none spine-dependent:
+
+| Beat | Trigger | Scene |
+|---|---|---|
+| `square.pond` | unlock gate true, next hub entry (`maybePlayStoryCutscenes` queue) | Whiscash is *there* — sitting where the gray prop was, mid-sentence, as if he never left. He asks the player to hold the rod "while I remember the next bit". E-tier, ~40 s, uses `runStoryScene` |
+| `square.pond.lines-1/2/3` | a *line* comes up in the junk roll (§6) | Whiscash reads the line aloud — each is the end of one of his stories, and each is deliberately about somebody in the doc 20 cast (Ampharos young; the Kecleon brothers' first stall; Persian's one act of unexplained generosity) |
+| `square.pond.super-rod` | `lines-3` + 100 catches | he hands over the Super Rod, which was under his chair the whole time: "I was sitting on it. That's where I keep things." |
+| `square.pond.manaphy` | first Manaphy caught | one exchange, Manaphy furious, Whiscash serene. The thread's payoff |
+
+**Ambient chatter** (doc 20 §5, config `hub-chatter.ts`): the
+Whiscash/Manaphy pair as a two-speaker entry with `requires.beats:
+['square.pond']`; a one-speaker Whiscash line keyed on `fishing.totalCatches`
+bands (0 / 25 / 100 / 500) so the town notices you fishing; Kecleon (green)
+complaining that pearls are "not a berry".
+
+**Board notice** on unlock (`story.square.pond.notice`): *"The pond has a
+fisher again. He would like it known that he was always there. — W."*
+
+Keys, all three locales: `story.square.pond.{hint,closed,notice}`,
+`story.square.pond.open.1-6`, `story.square.pond.line.1-3`,
+`story.square.pond.superrod.1-3`, `story.square.pond.manaphy.1-4`,
+`story.chatter.pond-spring.*`, `story.chatter.whiscash-catches.*`,
+`ui.fishing.*` (phase messages, log labels, settings labels). The
+`validate-story-keys` config-module reading (doc 20 §9) must land or these
+are invisible to CI.
+
+---
+
+## §11 Accessibility (WCAG 2.2 AA)
+
+- **2.2.1 Timing Adjustable** — Patient fishing removes the strike time
+  limit; Simple reel removes the reel. Both are settings, both default on
+  for coarse pointers, both penalty-free. There is no fishing state a player
+  cannot reach with them on.
+- **4.1.3 Status messages** — cast / nibble / bite / hooked / snapped /
+  landed / escaped / storage-full all go to the hub message log's
+  `role="log" aria-live="polite"` region as well as the canvas.
+- **1.4.1 Use of colour** — tension and progress are bars *with* text values
+  and a live-region phrase; the bite is a glyph plus SFX plus haptic, never
+  a colour change alone.
+- **Input parity** — keyboard `Space`/`E`, pad A, touch tap and the
+  on-screen A all drive every phase; the pond dialog's tabs and log rows use
+  the dialog service's roving focus and `LibGamepadService` actions
+  (overlay-prefixed ids, the `hub-menu.component.ts:217-229` pattern).
+- **Reduced motion** — the leap and splash respect the app-level opt-out
+  (`--ui-motion-shift`); the bobber's dip becomes a static "!" frame.
+- **No time pressure in menus** — the dialog has none; the contest has no
+  countdown.
+
+---
+
+## §12 Tests
+
+- **Pool generator spec**: every generated entry passes `hasSprite`; tiers
+  1–5 non-empty; no Paradox/Ultra Beast tag; every tier-5 entry's species is
+  some `DungeonDef.boss.species`, and the freed-Keeper filter with an empty
+  `clearedIds` yields an empty tier 5.
+- **One draw per roll**: wrap `gameplayRng` with a counter; a junk bite
+  consumes 1 draw (+1 for the junk pick); a Pokémon bite consumes exactly 5
+  (junk, tier, species, shiny, size). This is the multiplayer-determinism
+  guard for fishing, alongside `combat-replay.golden.spec.ts`.
+- **Rate spec**: with a fixed seed and 200 000 simulated bites, tier
+  frequencies within ±5 % of `fishTierWeights` and the shiny count within a
+  binomial 99 % interval of 1/1024; the same with `rodRarityBonus 2` and the
+  floor holding at 1/512.
+- **Reel sim**: a pure `stepReel(state, dt, holding)` function; assert a
+  constant hold snaps at tier 5 and lands at tier 1, and an alternating
+  hold/release lands every tier within `fishReelDurationMs × 1.5`.
+- **Records**: `contest.done` resets on a new day key and not on reload;
+  tickets cap at `fishTicketDayCap` per day key; `totalCatches` gates Good
+  Rod at 25.
+- **Storage-full**: cast with cap reached → junk still lands, Pokémon bite
+  refused, roster unchanged, log names the species.
+- **Contest day key**: `contestSpeciesForDayKey` identical for a server day
+  key and a device day key that agree; a spec in `pmd-contracts` mirrors the
+  visitor spec.
+- **e2e** (deploy-time, not in fleet jobs): open the pond, cast in Patient +
+  Simple mode via `__pmdTestApi.openHubStation('pond')` and a `fishingState()`
+  hook, land one catch, assert the roster gained a level-5 entry in storage.
+
+## Definition of done
+
+- [ ] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2
+- [ ] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec
+- [ ] `FishingSession` phases with the seeded five-draw roll; Patient fishing and Simple reel settings
+- [ ] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec
+- [ ] Level-5 catches via `addToRoster(..., {toStorage: true})` with `origin: 'pond'`; storage-full refusal; roster release path
+- [ ] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor
+- [ ] `pmdTownRecords.fishing`, the log tab, the prize wall, pond tickets with the day cap
+- [ ] Daily contest species from a `pmd-contracts` pure function over the day key; identical offline
+- [ ] Presence `fs` field and ghost poses; no new protocol events
+- [ ] All `balance.config.ts` keys in §9 present with these defaults
+- [ ] `square.pond` scene + three lines + Super Rod + Manaphy beats, chatter entries, board notice, all keys in en/es/ja and validated
+- [ ] WCAG 2.2 AA per §11; no Playwright in fleet jobs
+
+## Ticket decomposition
+
+One ticket, **T3 — Fishing** (M), dispatched after T0 lands or behind a
+temporary `townFeatures.pond` flag if before. The dungeon-water generation
+ticket (§2.3) is separate and not part of T3.
+
+**Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
+serialises with them, which is correct):
+`apps/pmd-online/src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`apps/pmd-online/src/app/shared/lib/fishing/**`,
+`apps/pmd-online/src/app/shared/config/fishing.config.ts`,
+`apps/pmd-online/src/app/shared/config/fishing-pools.generated.ts`,
+`apps/pmd-online/scripts/generate-fishing-pools.ts`,
+`apps/pmd-online/src/app/shared/components/dialog/pond-dialog/**`,
+`apps/pmd-online/src/app/shared/components/overlays/fishing/**`,
+`apps/pmd-online/src/app/shared/config/balance.config.ts`,
+`apps/pmd-online/public/i18n/**`.
+
+**Acceptance criteria** (house format):
+
+- The pond is a forgotten place until its gate holds, then a station; the
+  unlock scene plays once and is i18n-keyed in all three locales.
+- A full cast → bite → strike → reel → land cycle works on keyboard, pad and
+  touch; Patient fishing and Simple reel each complete a catch with no timed
+  input.
+- Catches are level 5, land in storage with `origin: 'pond'`, use the
+  level-5 learnset, and are refused with a logged line when storage is full.
+- A legendary can only be rolled with the Super Rod and a cleared Keeper
+  dungeon (spec).
+- Specs cover the pool generator, the five-draw roll, the rate bounds, the
+  reel sim, the records/day-key rules and the storage-full path.
+- Presence carries `fs`; a spec on `PresencePayload` shape; no new intent or
+  event kinds in `protocol.ts`.
+- `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run test`,
+  `pnpm run validate:story-keys` green. Skip Playwright (fleet job).
+- Report `git status --porcelain` in the handoff.

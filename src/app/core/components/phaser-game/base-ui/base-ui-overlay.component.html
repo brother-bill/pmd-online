@@ -5,7 +5,10 @@
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>
         <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
-        <app-hub-menu *ngSwitchCase="Scenes.HubWorld"></app-hub-menu>
+        <ng-container *ngSwitchCase="Scenes.HubWorld">
+            <app-hub-menu></app-hub-menu>
+            <app-fishing-overlay></app-fishing-overlay>
+        </ng-container>
         <!-- The home placement editor's palette half (doc 22 §5.4); it
              renders nothing until the plot scene opens the editor -->
         <app-home-editor *ngSwitchCase="Scenes.Plot"></app-home-editor>
