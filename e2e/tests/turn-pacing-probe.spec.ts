@@ -67,7 +67,10 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('turn pacing probe', () => {
     test('the ally phase stays responsive while walking with a partner', async ({ page }) => {
-        test.setTimeout(180_000);
+        // Generous, and deliberately so: the walk below is bounded by turns
+        // taken, so a contended host makes this probe SLOWER rather than
+        // redder. Time is what we spend to keep the result honest.
+        test.setTimeout(240_000);
         page.on('console', m => {
             const t = m.text();
             if (t.startsWith('PROBE') || t.startsWith('[Perf]')) console.log(t);
@@ -102,8 +105,13 @@ test.describe('turn pacing probe', () => {
             () => (window as any).__pmdTestApi.dungeonState().dungeonActive === true,
             { timeout: 60_000 },
         );
-        // Let the first floor settle before sampling.
-        await page.waitForTimeout(1500);
+        // Wait for the engine to hand control over, rather than guessing with
+        // a sleep: on a loaded host the floor is still opening 1.5s in, and
+        // every key press before that lands on nothing at all.
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
+            { timeout: 60_000 },
+        );
 
         // Stall tally BEFORE the walk. It is cumulative for the engine's
         // life, and the floor's entry animations are already behind us, so
@@ -141,13 +149,32 @@ test.describe('turn pacing probe', () => {
         });
 
         // Walk. Real key presses, held briefly, like a player tapping a
-        // direction repeatedly — this is the input pattern that "drops".
-        for (let i = 0; i < 40; i++) {
-            const key = i % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
+        // direction repeatedly — this is the input pattern that "drops", and
+        // a tap that lands mid-round is SUPPOSED to drop. So the loop is
+        // bounded by turns taken, not by presses made: a fixed 40 presses
+        // gathers five rounds on a quiet host and (measured) as little as
+        // zero on a loaded one, which is how a fixed press count smuggles
+        // the machine's spare CPU back into the result. Pressing until the
+        // engine has played TARGET_ROUNDS gathers the same evidence either
+        // way; it just takes longer.
+        const TARGET_ROUNDS = 5;
+        // Backstop, in presses rather than seconds — 6x what a quiet host
+        // needs. Reaching it means turns are not coming out of the loop at
+        // all, which the assertions below call out.
+        const PRESS_BUDGET = 240;
+        const turnNumber = () =>
+            page.evaluate(() => (window as any).__pmdTestApi.dungeonState().turnNumber as number);
+        const startTurn = await turnNumber();
+        let presses = 0;
+        let roundsWalked = 0;
+        while (presses < PRESS_BUDGET && roundsWalked < TARGET_ROUNDS) {
+            const key = presses % 8 < 4 ? 'ArrowRight' : 'ArrowLeft';
             await page.keyboard.down(key);
             await page.waitForTimeout(90);
             await page.keyboard.up(key);
             await page.waitForTimeout(40);
+            presses++;
+            roundsWalked = (await turnNumber()) - startTurn;
         }
 
         const report = await page.evaluate(() => {
@@ -202,6 +229,11 @@ test.describe('turn pacing probe', () => {
 
         console.log('PROBE REPORT', JSON.stringify(report, null, 2));
         console.log('PROBE PACING', JSON.stringify({ pacingBefore, pacingAfter }, null, 2));
+        console.log(`PROBE WALK ${roundsWalked} round(s) from ${presses} press(es)`);
+        if (roundsWalked < TARGET_ROUNDS) {
+            // Not a failure — a smaller window to have found a stall in.
+            console.log(`PROBE thin sample: ${roundsWalked}/${TARGET_ROUNDS} rounds`);
+        }
 
         // What this guards is the STALL, not the pacing.
         //
@@ -219,8 +251,15 @@ test.describe('turn pacing probe', () => {
         // beautifully when the walk silently did nothing — a mis-seeded
         // floor with no enemies, an input path that stopped reaching the
         // game, a run that ended on turn one. This is the check that keeps
-        // the rest honest.
-        expect(report.turnsAdvanced, 'the walk advanced no turns').toBeGreaterThan(0);
+        // the rest honest. Two rounds, not five: the loop above already
+        // walks until five, so this fires only when the whole press budget
+        // failed to get turns out of the engine — an input path that is not
+        // connected, or a round loop that is wedged.
+        expect(
+            roundsWalked,
+            `${presses} presses produced only ${roundsWalked} round(s) — input is not ` +
+                'reaching the game, or the round loop is stuck',
+        ).toBeGreaterThanOrEqual(2);
         expect(pacingAfter, 'the run ended during the walk — no engine left to report').not.toBeNull();
         // A growing tally also proves it is the SAME engine: a floor advance
         // or a collapse builds a fresh one with the counters back at zero,
