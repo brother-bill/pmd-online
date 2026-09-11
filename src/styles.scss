@@ -93,6 +93,35 @@
     zoom: var(--ui-magnification);
 }
 
+// The one dialog heading. 23 dialogs write `<h2 class="title" pmdDialogHeader>`
+// verbatim (the frame's own `title` input covers the plain case; these are the
+// ones whose header slot also holds tabs, money rows or a subtitle), so the
+// line box belongs here rather than in 23 component stylesheets.
+//
+// Why it has to be stated at all — this is the second thing `zoom` multiplies,
+// after vh/vw: the USED font size. `line-height: normal` is not kept as a
+// ratio. Blink resolves it as
+// `round(ascent x usedPx) + round(descent x usedPx)`, rounded to whole DEVICE
+// pixels, so an 18px heading laid out at 36/54/72/108 real px across
+// 720p/1080p/1440p/4K comes out 22/33/46/68 instead of a clean 22/33/44/66 —
+// the heading stops tracking the viewport (a 4.5% spread) while every length
+// around it keeps tracking it. Design space never sees this: its font sizes
+// are constant and `transform: scale()` multiplies finished layout, so the
+// rounding happens once and lands identically at every viewport.
+//
+// 0.625 is not a restyle and not a taste value — it is
+// PKMN-Mystery-Dungeon.ttf's OWN line box ((576 + 64) / 1024 em), so this
+// renders what `normal` was already rendering, minus the per-zoom rounding
+// (+0.75 device px on the 1080p title). Definition, derivation and the guard
+// that keeps it equal to the shipped font's metrics:
+// shared/config/ui-scale.config.ts.
+//
+// NOT applied pane-wide on purpose — see that file's note on the lines whose
+// box is currently sized by FALLBACK font metrics.
+.pmd-dialog-pane h2.title {
+    line-height: 0.625;
+}
+
 // The one dialog/overlay action button. ~15 dialogs used to paste this
 // exact rgba-white block into their component styles; keep the look here
 // and give templates class="pmd-button" (+ --primary for the filled CTA).
