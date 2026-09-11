@@ -14,6 +14,7 @@ import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeo
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
+import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { SceneService } from '../scene/scene.service';
 import { DialogService } from '../dialog/dialog.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -116,6 +117,12 @@ export class TestApiService {
         // scene's floor-skip hotkeys (dev builds always install).
         const debugParam = new URLSearchParams(window.location.search).has('debug');
         if (!isDevMode() && !debugParam) return;
+        // The sprite meter rides the same gate — it is instrumentation, and
+        // it costs a Map insert per queued file, so production without
+        // ?debug does not pay for it. Installed HERE (app construction,
+        // before the first scene create) so the first scene entry is
+        // measured rather than being the one that gets missed.
+        spriteLoadMeter.install(true);
         void this.installEventLogs();
 
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
@@ -561,6 +568,24 @@ export class TestApiService {
             /** Rolling log of ENTITY_DAMAGED events — damage-number probes. */
             damageLog: () => [...this.damageEvents],
             clearDamageLog: () => void (this.damageEvents.length = 0),
+
+            /**
+             * Sprite files this scene entry asked the CDN for, per species
+             * (sprite-load-meter). The harness behind the narrowing numbers,
+             * kept so the next person re-measures instead of rebuilding it:
+             *
+             *   await __pmdTestApi.spriteLoadStats()        // current scene
+             *   await __pmdTestApi.spriteLoadStats('all')   // recent entries
+             *   await __pmdTestApi.weighSpriteLoad()        // + real bytes
+             *
+             * The request count is exact and free. Bytes are not: the asset
+             * CDN sends no Timing-Allow-Origin, so the browser reports 0 for
+             * them and `weighSpriteLoad` has to HEAD each file — which is
+             * why it is a separate, explicit call.
+             */
+            spriteLoadStats: (scope?: string) =>
+                scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),
+            weighSpriteLoad: (scope?: string) => spriteLoadMeter.weigh(scope),
 
             /**
              * Display-list census of the active scene: texture keys of all

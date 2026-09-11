@@ -7,6 +7,10 @@ import type { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 import { EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
+import {
+    formatSpriteLoadReport,
+    spriteLoadMeter,
+} from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 
 export class BaseScene extends Scene {
     protected readonly shutdown$ = new Subject<void>();
@@ -48,6 +52,11 @@ export class BaseScene extends Scene {
 
     create(data?: object): void {
         this.logger.info('CREATE');
+        // One sprite-load scope per scene ENTRY (sprite-load-meter): the
+        // question the meter answers is "what does walking into the hub
+        // cost", which is a per-entry question, so re-entering opens a new
+        // one rather than adding to the old.
+        spriteLoadMeter.beginScope(this.scene.key);
         this.onCreate(data);
     }
 
@@ -67,6 +76,11 @@ export class BaseScene extends Scene {
      **/
     private handleShutdown(): void {
         this.logger.info('SHUTDOWN');
+        // The scene's full sprite bill, stated once, where the visit ends.
+        // Closing the scope BEFORE onShutdown so the eviction sweep the
+        // dungeon and hub run there is not counted as part of the entry.
+        const spriteLoad = spriteLoadMeter.closeScope();
+        if (spriteLoad) console.info(`[Sprites] ${formatSpriteLoadReport(spriteLoad)}`);
         this.cleanupScene();
         this.shutdown$.next();
         this.onShutdown();

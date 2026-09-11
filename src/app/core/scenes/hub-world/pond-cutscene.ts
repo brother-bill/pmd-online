@@ -1,8 +1,10 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
+    CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
 } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -34,6 +36,16 @@ const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
 
 /** Portrait dex numbers, for the caller's portrait pre-warm. */
 export const POND_CUTSCENE_DEX_NOS = [WHISCASH.dexNo];
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * One actor, the elder, who turns twice and never leaves his spot: Idle,
+ * plus Walk as `setIdle`'s fallback.
+ */
+export function pondCutsceneAnimations(): CutsceneAnimationDecl {
+    return [{ species: WHISCASH.species, animations: CUTSCENE_WALK_ANIMATIONS }];
+}
 
 /**
  * Per-beat theater budget. Same posture as the awakening scene: Phaser

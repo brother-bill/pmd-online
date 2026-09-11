@@ -1,5 +1,9 @@
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
-import type { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type {
+    CutsceneAnimationDecl,
+    CutsceneStage,
+} from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
@@ -28,6 +32,23 @@ const GUILDMASTER = { species: 'Ampharos', dexNo: 181 };
 const CLERK = { species: 'Sentret', dexNo: 161 };
 
 export const GUILD_DEX_NOS = [GUILDMASTER.dexNo, CLERK.dexNo];
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * Nobody walks in the guild hall: the clerk, the two recruits and the
+ * Guildmaster are spawned facing a direction and stand there while the
+ * dialog and the director's flash do the work. Idle — with Walk as
+ * `setIdle`'s fallback for a species that has no Idle art.
+ */
+export function guildInductionAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [
+        GUILDMASTER.species,
+        CLERK.species,
+        script.cast.hero.species,
+        script.cast.partner.species,
+    ].map(species => ({ species, animations: CUTSCENE_WALK_ANIMATIONS }));
+}
 
 /**
  * Actors sit above the placeholder interior overlay; the whole set stays
