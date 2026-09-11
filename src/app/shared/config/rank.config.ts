@@ -17,22 +17,28 @@ export interface RankTier {
     rewardItems: readonly { itemId: string; qty: number }[];
     /** Badge glyph until CDN badge sprites are audited (doc 04 asset plan). */
     badge: string;
+    /**
+     * Trade Post stall slots (doc 24 §6): how many listings this tier may keep
+     * open at Pelipper's Post at once. A data column, not a formula — the Post
+     * is a rank perk, so a rookie team can trade but not corner the market.
+     */
+    stallSlots: number;
     /** Quick Chat phrases this tier adds (doc 23 §5) — full ids like
      *  'social.cheer', resolved against quick-chat.config. Data-only. */
     unlocksPhrases?: readonly string[];
 }
 
 export const RANK_TIERS: readonly RankTier[] = [
-    { tier: 1, name: 'Normal', rpNeeded: 0, bagSlots: 16, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: '⚪' },
-    { tier: 2, name: 'Bronze', rpNeeded: 100, bagSlots: 20, storageCap: 96, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: '🥉', unlocksPhrases: ['social.cheer', 'combat.nice-hit'] },
-    { tier: 3, name: 'Silver', rpNeeded: 300, bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: '🥈', unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
-    { tier: 4, name: 'Gold', rpNeeded: 800, bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: '🥇', unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },
-    { tier: 5, name: 'Diamond', rpNeeded: 2000, bagSlots: 32, storageCap: 256, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: '💎', unlocksPhrases: ['social.haha'] },
-    { tier: 6, name: 'Super', rpNeeded: 4000, bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: '🌟' },
-    { tier: 7, name: 'Ultra', rpNeeded: 7500, bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: '⚡' },
-    { tier: 8, name: 'Hyper', rpNeeded: 12000, bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: '🔥' },
-    { tier: 9, name: 'Master', rpNeeded: 20000, bagSlots: 48, storageCap: 512, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: '👑' },
-    { tier: 10, name: 'Guildmaster', rpNeeded: 35000, bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: '🏆' },
+    { tier: 1, name: 'Normal', rpNeeded: 0, bagSlots: 16, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: '⚪', stallSlots: 1 },
+    { tier: 2, name: 'Bronze', rpNeeded: 100, bagSlots: 20, storageCap: 96, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: '🥉', unlocksPhrases: ['social.cheer', 'combat.nice-hit'], stallSlots: 2 },
+    { tier: 3, name: 'Silver', rpNeeded: 300, bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: '🥈', unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'], stallSlots: 3 },
+    { tier: 4, name: 'Gold', rpNeeded: 800, bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: '🥇', unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'], stallSlots: 4 },
+    { tier: 5, name: 'Diamond', rpNeeded: 2000, bagSlots: 32, storageCap: 256, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: '💎', unlocksPhrases: ['social.haha'], stallSlots: 5 },
+    { tier: 6, name: 'Super', rpNeeded: 4000, bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: '🌟', stallSlots: 6 },
+    { tier: 7, name: 'Ultra', rpNeeded: 7500, bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: '⚡', stallSlots: 7 },
+    { tier: 8, name: 'Hyper', rpNeeded: 12000, bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: '🔥', stallSlots: 8 },
+    { tier: 9, name: 'Master', rpNeeded: 20000, bagSlots: 48, storageCap: 512, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: '👑', stallSlots: 10 },
+    { tier: 10, name: 'Guildmaster', rpNeeded: 35000, bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: '🏆', stallSlots: 12 },
 ];
 
 /** RP award baselines (doc 04). Bulletin RP rides the mission payload

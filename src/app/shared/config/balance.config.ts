@@ -533,6 +533,25 @@ export const BALANCE = {
     chatBubblePerCharMs: 40,
 } as const;
 
+/**
+ * Trade Post client behaviour (design doc 24 §5–§7).
+ *
+ * The ECONOMY is deliberately not here. Fees, price bands, stack caps and the
+ * Import markup live in `MARKET_CONFIG` / `listingFeeFor` / `priceBoundsFor`
+ * in @singularity/pmd-contracts, because the server charges what those say and
+ * a second copy of the arithmetic on this side is a preview that gets the
+ * player rejected. What is left below is how this client talks to the Post,
+ * which the server has no opinion about.
+ */
+export const MARKET = {
+    /** Listings asked for per Market page (`limit` on the keyset query). */
+    pageSize: 12,
+    /** Dialog-scoped refresh cadence while the Post is open (doc 24 §6). */
+    pollIntervalMs: 15_000,
+    /** Give up on a market read this fast — the Post must never hang the hub. */
+    requestTimeoutMs: 6_000,
+} as const;
+
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
 const MELEE_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
     'front-1',
