@@ -9,6 +9,8 @@ import type {
     PmdRosterEntry,
     PmdTownRecords,
 } from '../database/database.service';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import {
     getPMDSpriteInfo,
     getPMDSpecies,
@@ -791,6 +793,10 @@ export class SaveService {
             await collections.pmdMissions.insert(mission as PmdMissionDoc);
         }
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
+        // pmdTownRecords is intentionally NOT wiped: the save blob carries no
+        // town records yet (see SyncService.buildSaveBlob), so clearing them
+        // on a cloud restore would delete Play Yard tickets that the restore
+        // has nothing to put back.
     }
 
     // ─── money ───
@@ -851,5 +857,20 @@ export class SaveService {
             bankMoney: banked - clean,
         });
         return true;
+    }
+
+    /** Play Yard records, defaulted for saves that have never visited it. */
+    async getYardRecords(): Promise<YardRecords> {
+        return (await this.getTownRecords()).yard ?? emptyYardRecords();
+    }
+
+    /**
+     * Write the yard's records. MP-1: only ever called with values this
+     * client computed from its own finished table — nothing a peer asserted
+     * about a result reaches this method.
+     */
+    async setYardRecords(yard: YardRecords): Promise<YardRecords> {
+        await this.updateTownRecords({ yard });
+        return yard;
     }
 }

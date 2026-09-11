@@ -228,6 +228,228 @@
                 "4": "Well alrighty then..."
             }
         },
+        "yard": {
+            "dialog": {
+                "title": "Play Yard",
+                "pick": "Pick a table"
+            },
+            "station": {
+                "notice": "Play Yard",
+                "chess": "Chess Table",
+                "gummi": "Gummi Drop Table",
+                "memory": "Concentration Table"
+            },
+            "opening": {
+                "1": "Oh — hey! You found the yard. Nobody ever finds the yard.",
+                "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
+                "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
+                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
+                "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
+            },
+            "board": {
+                "selected": "selected",
+                "legal": "legal move"
+            },
+            "game": {
+                "chess": {
+                    "name": "Chess",
+                    "blurb": "The Bidoof Gang against Team Rascal. Full rules, no clock unless you want one."
+                },
+                "gummi": {
+                    "name": "Gummi Drop",
+                    "blurb": "Drop gummis down the chutes. Four in a row takes the jar."
+                },
+                "memory": {
+                    "name": "Concentration",
+                    "blurb": "Face-down portraits, two flips a turn. Two to four players."
+                },
+                "moves": "Moves",
+                "no-moves": "No moves yet.",
+                "clock": "Clock",
+                "clock-off": "Off",
+                "clock-minutes": "{{n}} minutes",
+                "clock-left": "{{time}} left",
+                "your-turn": "Your turn.",
+                "their-turn": "{{who}} is thinking.",
+                "waiting": "Waiting for the table.",
+                "draw-offered": "A draw has been offered.",
+                "offer-draw": "Offer draw",
+                "accept-draw": "Accept draw",
+                "resign": "Resign",
+                "claim-threefold": "Claim draw (repetition)",
+                "claim-fifty-move": "Claim draw (fifty moves)"
+            },
+            "lobby": {
+                "seats": "Seats",
+                "ready": "ready",
+                "waiting": "not ready",
+                "ready-up": "Ready",
+                "unready": "Not ready",
+                "remove": "Ask to stand",
+                "empty": "Nobody is seated yet.",
+                "spectators": "{{n}} watching",
+                "invite": "Ask someone to play",
+                "start": "Start",
+                "leave": "Leave the table",
+                "you": "You",
+                "peer": "Traveller {{id}}"
+            },
+            "result": {
+                "claimed": "You claimed the game",
+                "draw": "A draw",
+                "lost": "They claimed the game",
+                "tickets": "{{n}} play tickets",
+                "capped": "no tickets — that's today's lot"
+            },
+            "end": {
+                "resigned": "someone left the table",
+                "agreed-draw": "agreed a draw"
+            },
+            "chess": {
+                "board": "Chess board, eight by eight",
+                "promote": "Promote to",
+                "promote-cancel": "Pick another square",
+                "promote-queen": "Queen",
+                "promote-rook": "Rook",
+                "promote-bishop": "Bishop",
+                "promote-knight": "Knight",
+                "side": {
+                    "gang": "the Bidoof Gang",
+                    "rascal": "Team Rascal"
+                },
+                "log": {
+                    "move": "{{n}}. {{move}}"
+                },
+                "end": {
+                    "checkmate": "checkmate",
+                    "stalemate": "stalemate",
+                    "threefold": "draw by repetition",
+                    "fifty-move": "draw by the fifty-move rule",
+                    "material": "draw — not enough pieces left to mate"
+                },
+                "cell": {
+                    "empty": "{{square}}, empty",
+                    "gang-pawn": "{{square}}, Gang Bidoof",
+                    "gang-knight": "{{square}}, Gang Corphish",
+                    "gang-bishop": "{{square}}, Gang Sunflora",
+                    "gang-rook": "{{square}}, Gang Loudred",
+                    "gang-queen": "{{square}}, Gang Chatot",
+                    "gang-king": "{{square}}, Gang Wigglytuff",
+                    "rascal-pawn": "{{square}}, Rascal Grimer",
+                    "rascal-knight": "{{square}}, Rascal Shuppet",
+                    "rascal-bishop": "{{square}}, Rascal Zubat",
+                    "rascal-rook": "{{square}}, Rascal Koffing",
+                    "rascal-queen": "{{square}}, Rascal Drifblim",
+                    "rascal-king": "{{square}}, Rascal Skuntank"
+                }
+            },
+            "gummi": {
+                "board": "Gummi Drop board, seven chutes, six rows",
+                "log": {
+                    "drop": "Seat {{seat}} dropped into chute {{col}}"
+                },
+                "end": {
+                    "line": "four in a row",
+                    "full": "the board filled up — a draw"
+                },
+                "cell": {
+                    "empty": "Chute {{col}}, row {{row}}, empty",
+                    "filled": "Chute {{col}}, row {{row}}, {{gummi}} from seat {{seat}}"
+                }
+            },
+            "memory": {
+                "board": "Concentration board, six by four",
+                "log": {
+                    "match": "Seat {{seat}} took a pair",
+                    "miss": "Seat {{seat}} missed"
+                },
+                "end": {
+                    "pairs": "all the pairs are gone",
+                    "tied": "all the pairs are gone — a tie"
+                },
+                "cell": {
+                    "down": "Card {{n}}, face down",
+                    "up": "Card {{n}}, face up",
+                    "claimed": "Card {{n}}, taken by seat {{seat}}"
+                }
+            },
+            "persona": {
+                "munchlax": {
+                    "name": "Munchlax",
+                    "greet": "Best of three? …That's the same as best of one but longer. I like longer.",
+                    "tell": "I'm going to take whatever you leave lying about. I'm telling you now so it's fair.",
+                    "win": "I WON! Did you see? Someone tell Bidoof I won.",
+                    "lose": "Aw. Again? Again. Sit down, again.",
+                    "draw": "Nobody won. That means we both have to stay. Excellent."
+                },
+                "alakazam": {
+                    "name": "Alakazam",
+                    "greet": "Three moves ahead is enough for this table. I will not pretend otherwise.",
+                    "tell": "I see your threat. I do not always see the one behind it.",
+                    "win": "Well played to the eighth move. Come back and take the ninth.",
+                    "lose": "You saw further than I did. That is worth more than the ticket.",
+                    "draw": "Even. Rare, and honestly earned."
+                },
+                "bidoof": {
+                    "name": "Bidoof",
+                    "greet": "Yup yup! I don't really have a plan. That's the fun bit!",
+                    "tell": "I'm just going to put it somewhere and see what happens.",
+                    "win": "I won! I won and I don't know how!",
+                    "lose": "Aw shucks. Good game though! Real good game.",
+                    "draw": "A tie! That's like both of us winning, right?"
+                },
+                "chatot": {
+                    "name": "Chatot",
+                    "greet": "The Guildmaster taught me this. He is terrible at it. I am worse.",
+                    "tell": "If you leave something big out, I am taking it. I will not think about why.",
+                    "win": "Squawk! Note it in the ledger. Note it TWICE.",
+                    "lose": "That was a trap. That was clearly a trap. I walked right in.",
+                    "draw": "A draw. Acceptable. Barely. Squawk."
+                },
+                "wobbuffet": {
+                    "name": "Wobbuffet",
+                    "greet": "Wobbuffet! (He would like to play. That is all he ever says.)",
+                    "tell": "He remembers about half of what he sees. He is honest about which half he doesn't.",
+                    "win": "WOBBUFFET! (He is very pleased.)",
+                    "lose": "Wob… buffet. (He takes it well.)",
+                    "draw": "Wobbuffet? (He seems to think that counts.)"
+                }
+            },
+            "prize": {
+                "table-gummi": {
+                    "name": "Gummi Drop table",
+                    "blurb": "A table for your home. Opens the same lobby the yard's does."
+                },
+                "table-chess": {
+                    "name": "Chess table",
+                    "blurb": "Bidoof Gang set included. Nobody knows where the Wigglytuff piece came from."
+                },
+                "table-memory": {
+                    "name": "Concentration table",
+                    "blurb": "A table for your home, and a deck that is never in the same order twice."
+                },
+                "phrase-good-game": {
+                    "name": "Quick chat: “Good game!”",
+                    "blurb": "Say it and mean it. Mostly."
+                },
+                "phrase-your-move": {
+                    "name": "Quick chat: “Your move.”",
+                    "blurb": "For when the silence has gone on long enough."
+                },
+                "phrase-rematch": {
+                    "name": "Quick chat: “Rematch?”",
+                    "blurb": "The only word the yard really needs."
+                },
+                "title-regular": {
+                    "name": "Title: Yard Regular",
+                    "blurb": "You are here most days. Everyone has noticed."
+                },
+                "title-good-sport": {
+                    "name": "Title: Good Sport",
+                    "blurb": "Awarded for the games you lost well."
+                }
+            }
+        },
         "home": {
             "closed": {
                 "1": "A grass-grown road runs west out of the square. The town has forgotten where it goes — and it is not telling you yet."

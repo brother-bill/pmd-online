@@ -1,0 +1,474 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { YardPersona } from '../../../shared/config/yard-personas';
+import { personasFor } from '../../../shared/config/yard-personas';
+import { getYardGame } from '../../../shared/lib/minigames/yard-games';
+import { personaMoveById } from '../../../shared/lib/minigames/yard-games';
+import type {
+    MinigameDef,
+    MinigameFocus,
+    MinigameOutcome,
+    MinigamePick,
+    MinigameView,
+} from '../../../shared/lib/minigames/minigame-def';
+import type { YardAward } from '../../../shared/lib/minigames/yard-tickets';
+import { localDayKey, recordYardResult } from '../../../shared/lib/minigames/yard-tickets';
+import type {
+    TableEvent,
+    TableIntent,
+    TableSnapshot,
+    TableState,
+} from '../../../shared/lib/multiplayer/seq-table';
+import {
+    TABLE_LEAVE_GRACE_MS,
+    TableHost,
+    applyTableEvent,
+    electTableHost,
+    hasTableGap,
+    initialTableState,
+    seatIndexOf,
+    tableStateHash,
+} from '../../../shared/lib/multiplayer/seq-table';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { PartySessionService } from './party-session.service';
+import { SaveService } from '../save/save.service';
+
+/**
+ * Owns the ONE table this client is sitting at (design doc 26 §2).
+ *
+ * The service is the transport and lifecycle around `seq-table.ts`: host
+ * election and migration, the leave-grace clock, gap-driven snapshots, NPC
+ * turns, and paying out the result. All the rules live in the pure layer.
+ *
+ * **Offline is the normal case, not the fallback** (doc 19 §7 / doc 21 §6).
+ * With no party session this client simply IS the host: it validates its own
+ * intents, applies its own events, and fills the other seats with personas.
+ * Nothing here awaits the network, and there is no path that shows an error
+ * dialog because a table could not reach anyone — the authored offline face
+ * of the Play Yard is a game against the townsfolk, which is a real game.
+ *
+ * **MP-1**: results are recorded from the state THIS client reduced from the
+ * ordered event log. A peer cannot assert "you lost" into your save.
+ */
+@Injectable({ providedIn: 'root' })
+export class TableSessionService {
+    private readonly session = inject(PartySessionService);
+    private readonly save = inject(SaveService);
+
+    private def: MinigameDef<unknown, unknown> | null = null;
+    private host: TableHost<unknown, unknown> | null = null;
+    /** Peers who have said hello at this table (host election candidates). */
+    private members = new Set<string>();
+    /** peerId → first sweep that missed them; drives TABLE_LEAVE_GRACE_MS. */
+    private missingSince = new Map<string, number>();
+    private sweep?: ReturnType<typeof setInterval>;
+    /** Pending persona move (see maybeTakeNpcTurn) — cleared when the table closes. */
+    private npcTimer?: ReturnType<typeof setTimeout>;
+    private paidOut = false;
+
+    private readonly _state = signal<TableState | null>(null);
+    private readonly _gameId = signal<string | null>(null);
+    private readonly _award = signal<YardAward | null>(null);
+    /** Last desync fingerprint mismatch, surfaced for the debug overlay. */
+    private readonly _desynced = signal(false);
+
+    readonly state = this._state.asReadonly();
+    readonly gameId = this._gameId.asReadonly();
+    /** Tickets from the last finished table (null until one finishes). */
+    readonly award = this._award.asReadonly();
+    readonly desynced = this._desynced.asReadonly();
+
+    readonly selfId = () => this.session.selfId;
+    readonly isOpen = computed(() => this._state() !== null);
+    readonly isHost = computed(() => this._state()?.hostId === this.session.selfId);
+    /** Our seat index, or -1 while spectating / in the lobby. */
+    readonly mySeat = computed(() => {
+        const state = this._state();
+        return state ? seatIndexOf(state, this.session.selfId) : -1;
+    });
+    readonly outcome = computed<MinigameOutcome | null>(() => this._state()?.outcome ?? null);
+
+    /**
+     * Sit down at a table. `tableId` defaults to the yard's shared table for
+     * that game, so two party members walking up to the same prop land at the
+     * same board without any discovery handshake.
+     */
+    open(gameId: string, tableId = `yard:${gameId}`): void {
+        const game = getYardGame(gameId);
+        if (!game) return;
+        this.close();
+
+        this.def = game.def as unknown as MinigameDef<unknown, unknown>;
+        this._gameId.set(gameId);
+        this.paidOut = false;
+        this._award.set(null);
+        this._desynced.set(false);
+        this.members = new Set([this.session.selfId]);
+
+        // The opener hosts. If someone with a lower peer id is already here,
+        // their hello migrates us in a single event (doc 26 §2).
+        const state = initialTableState(tableId, gameId, this.session.selfId);
+        this._state.set(state);
+        this.host = new TableHost(this.def, tableId);
+
+        this.installHandlers();
+        this.session.announceTable(tableId, gameId, this.session.selfId, 0);
+        this.submit({ kind: 'sit' });
+        this.startSweep();
+    }
+
+    close(): void {
+        const state = this._state();
+        if (state) {
+            this.submit({ kind: 'leave' });
+            this.session.leaveTable(state.tableId);
+        }
+        if (this.sweep) {
+            clearInterval(this.sweep);
+            this.sweep = undefined;
+        }
+        if (this.npcTimer) {
+            clearTimeout(this.npcTimer);
+            this.npcTimer = undefined;
+        }
+        this.clearHandlers();
+        this.def = null;
+        this.host = null;
+        this.members.clear();
+        this.missingSince.clear();
+        this._state.set(null);
+        this._gameId.set(null);
+    }
+
+    // ─── player actions ───
+
+    sit(): void {
+        this.submit({ kind: 'sit' });
+    }
+    stand(): void {
+        this.submit({ kind: 'stand' });
+    }
+    spectate(): void {
+        this.submit({ kind: 'spectate' });
+    }
+    setReady(ready: boolean): void {
+        this.submit({ kind: 'ready', ready });
+    }
+    addNpc(personaId: string): void {
+        this.submit({ kind: 'addNpc', personaId });
+    }
+    removeNpc(personaId: string): void {
+        this.submit({ kind: 'removeNpc', personaId });
+    }
+    resign(): void {
+        this.submit({ kind: 'resign' });
+    }
+    offerDraw(): void {
+        this.submit({ kind: 'offerDraw' });
+    }
+    acceptDraw(): void {
+        this.submit({ kind: 'acceptDraw' });
+    }
+    play(move: unknown): void {
+        this.submit({ kind: 'move', move });
+    }
+
+    /**
+     * Start the game. The seed is drawn here, once, by whoever presses Start
+     * and then travels in the `started` event — so it is part of the ordered
+     * log like everything else and every peer deals the same board.
+     */
+    start(): void {
+        this.submit({ kind: 'start', seed: (Math.random() * 0x7fffffff) | 0 });
+    }
+
+    /** True when the lobby is startable (seat count + everyone ready). */
+    canStart(): boolean {
+        const state = this._state();
+        return !!state && !!this.host && this.host.canStart(state);
+    }
+
+    // ─── protocol plumbing ───
+
+    private submit(intent: TableIntent): void {
+        const state = this._state();
+        if (!state) return;
+        if (state.hostId === this.session.selfId) {
+            this.hostValidate(this.session.selfId, intent);
+        } else {
+            this.session.sendTableIntent({
+                tableId: state.tableId,
+                from: this.session.selfId,
+                intent,
+            });
+        }
+    }
+
+    /** Host path: validate, broadcast, and apply locally through the reducer. */
+    private hostValidate(from: string, intent: TableIntent): void {
+        const state = this._state();
+        if (!state || !this.host) return;
+        const events = this.host.validate(state, from, intent);
+        if (events.length === 0) return;
+        this.session.broadcastTableEvents(events);
+        for (const event of events) this.applyLocal(event);
+        this.maybeTakeNpcTurn();
+    }
+
+    private applyLocal(event: TableEvent): void {
+        const state = this._state();
+        if (!state || !this.def) return;
+        if (event.body.kind === 'stateHash') {
+            this._desynced.set(tableStateHash(state) !== event.body.hash);
+            return;
+        }
+        const next = applyTableEvent(this.def, state, event);
+        if (next === state) return;
+        this._state.set(next);
+        if (next.phase === 'over') void this.payOut(next);
+    }
+
+    private installHandlers(): void {
+        this.session.onTableEvent = (event, from) => {
+            const state = this._state();
+            if (!state || event.tableId !== state.tableId) return;
+            // Only the host issues events; ignore anything else so a stale
+            // ex-host cannot keep writing into a migrated table.
+            if (from !== state.hostId) return;
+            if (hasTableGap(state, event)) {
+                this.session.requestTableSnapshot(state.tableId);
+                return;
+            }
+            this.applyLocal(event);
+        };
+
+        this.session.onTableIntent = (envelope, from) => {
+            const state = this._state();
+            if (!state || envelope.tableId !== state.tableId) return;
+            if (state.hostId !== this.session.selfId) return;
+            // `from` is the transport's identity, not the envelope's claim —
+            // otherwise any peer could act as any seat.
+            this.hostValidate(from, envelope.intent);
+        };
+
+        this.session.onTableHello = (payload, from) => {
+            const state = this._state();
+            if (!state || payload.tableId !== state.tableId) return;
+            this.members.add(from);
+            this.missingSince.delete(from);
+            this.reelectHost();
+            // A newcomer needs the board, not just the news that we exist.
+            if (state.hostId === this.session.selfId && payload.seq < state.seq) {
+                this.session.sendTableSnapshot({ tableId: state.tableId, state }, from);
+            }
+        };
+
+        this.session.onTableBye = (payload, from) => {
+            const state = this._state();
+            if (!state || payload.tableId !== state.tableId) return;
+            this.members.delete(from);
+            this.missingSince.delete(from);
+            if (state.hostId === this.session.selfId) this.releaseSeat(from);
+            else this.reelectHost();
+        };
+
+        this.session.onTableSnapshotRequest = (tableId, from) => {
+            const state = this._state();
+            if (!state || tableId !== state.tableId) return;
+            if (state.hostId !== this.session.selfId) return;
+            this.session.sendTableSnapshot({ tableId, state }, from);
+        };
+
+        this.session.onTableSnapshot = (snapshot: TableSnapshot) => {
+            const state = this._state();
+            if (!state || snapshot.tableId !== state.tableId) return;
+            // A snapshot is the host's word on everything; adopt it wholesale
+            // rather than trying to reconcile a log we know has a hole in it.
+            this._state.set(snapshot.state);
+            this._desynced.set(false);
+            this.host?.resumeFrom(snapshot.state.seq);
+        };
+    }
+
+    private clearHandlers(): void {
+        this.session.onTableEvent = undefined;
+        this.session.onTableIntent = undefined;
+        this.session.onTableHello = undefined;
+        this.session.onTableBye = undefined;
+        this.session.onTableSnapshotRequest = undefined;
+        this.session.onTableSnapshot = undefined;
+    }
+
+    /**
+     * Deterministic migration: lowest peer id among everyone who has said
+     * hello, us included. A new host resumes the seq counter where the log
+     * left off, so nobody sees a gap on the handover.
+     */
+    private reelectHost(): void {
+        const state = this._state();
+        if (!state) return;
+        const elected = electTableHost([...this.members, this.session.selfId]);
+        if (elected === state.hostId) return;
+        this._state.set({ ...state, hostId: elected });
+        if (elected === this.session.selfId && this.def) {
+            this.host = new TableHost(this.def, state.tableId, state.seq);
+            const announce = this.host.announceHost(elected);
+            this.session.broadcastTableEvents([announce]);
+            this.applyLocal(announce);
+            this.maybeTakeNpcTurn();
+        }
+    }
+
+    /** Host-side: a peer is gone for good — free their seat (or end the game). */
+    private releaseSeat(peerId: string): void {
+        const state = this._state();
+        if (!state || !this.host || state.hostId !== this.session.selfId) return;
+        const events = this.host.seatLeft(state, peerId);
+        if (events.length === 0) return;
+        this.session.broadcastTableEvents(events);
+        for (const event of events) this.applyLocal(event);
+    }
+
+    /**
+     * Presence sweep. A peer who vanishes keeps their seat for
+     * TABLE_LEAVE_GRACE_MS — long enough to survive a refresh, short enough
+     * that the table isn't hostage to someone who closed the tab.
+     */
+    private startSweep(): void {
+        this.sweep = setInterval(() => {
+            const state = this._state();
+            if (!state) return;
+            if (state.hostId !== this.session.selfId) return;
+            const present = new Set([
+                this.session.selfId,
+                ...this.session.peers().map(peer => peer.peerId),
+            ]);
+            const now = Date.now();
+            for (const seat of state.seats) {
+                if (seat.kind === 'npc' || present.has(seat.id)) {
+                    this.missingSince.delete(seat.id);
+                    continue;
+                }
+                const since = this.missingSince.get(seat.id) ?? now;
+                this.missingSince.set(seat.id, since);
+                if (now - since >= TABLE_LEAVE_GRACE_MS) {
+                    this.missingSince.delete(seat.id);
+                    this.members.delete(seat.id);
+                    this.releaseSeat(seat.id);
+                }
+            }
+        }, 2_000);
+    }
+
+    /**
+     * The host plays for every persona seat, one move per tick.
+     *
+     * The delay is what makes an all-persona table watchable: recursing
+     * synchronously would resolve a whole chess game inside one call stack
+     * and the board would snap from the opening straight to the result. A
+     * persona with no legal move simply stops, which reads in the UI as
+     * "waiting" rather than as a frozen board.
+     */
+    private maybeTakeNpcTurn(): void {
+        if (this.npcTimer) return;
+        const state = this._state();
+        if (!state || !this.def || state.phase !== 'playing' || state.game === null) return;
+        if (state.hostId !== this.session.selfId) return;
+        const seat = state.seats.findIndex(
+            (entry, index) =>
+                entry.kind === 'npc' && this.def!.legal(state.game, index).length > 0,
+        );
+        if (seat < 0) return;
+
+        this.npcTimer = setTimeout(() => {
+            this.npcTimer = undefined;
+            // The table can have moved on (or closed) during the pause.
+            const current = this._state();
+            if (!current || !this.def || current.phase !== 'playing' || current.game === null) return;
+            if (current.hostId !== this.session.selfId) return;
+            const persona = current.seats[seat];
+            if (!persona || persona.kind !== 'npc') return;
+            if (this.def.legal(current.game, seat).length === 0) return;
+            const move = personaMoveById(
+                persona.id,
+                this.def,
+                current.game,
+                seat,
+                current.seed,
+                current.moveCount,
+            );
+            if (move === null) return;
+            this.hostValidate(persona.id, { kind: 'move', move });
+        }, BALANCE.yardNpcMoveDelayMs);
+    }
+
+    /**
+     * Pay for a finished table, exactly once. Losses are recorded too — the
+     * yard's records are a count of what you played, not a highlight reel.
+     */
+    private async payOut(state: TableState): Promise<void> {
+        if (this.paidOut) return;
+        this.paidOut = true;
+        const seat = seatIndexOf(state, this.session.selfId);
+        // Spectators watched; they didn't play.
+        if (seat < 0 || !state.outcome) return;
+        const result =
+            state.outcome.winner === seat ? 'win' : state.outcome.winner === null ? 'draw' : 'loss';
+        try {
+            const records = await this.save.getYardRecords();
+            // Day key is LOCAL today. `GET pmd/day` (doc 21 §4.2) plugs in
+            // here when it lands; until then — and whenever it is
+            // unreachable — the device clock is the answer, never a block.
+            const award = recordYardResult(records, state.gameId, result, localDayKey());
+            await this.save.setYardRecords(award.records);
+            this._award.set(award);
+        } catch {
+            // A save failure must not eat the result the player just watched.
+            this._award.set(null);
+        }
+    }
+
+    // ─── projections for the UI (the dialog never touches a def directly) ───
+
+    /** Rendered board for the open table, or null when there is no game yet. */
+    view(focus: MinigameFocus): MinigameView | null {
+        const state = this._state();
+        if (!state || !this.def || state.game === null) return null;
+        return this.def.view(state.game, focus);
+    }
+
+    /** Translate a board interaction into a move or a selection change. */
+    pickCell(seat: number, cell: number, selected: number | null): MinigamePick<unknown> | null {
+        const state = this._state();
+        if (!state || !this.def || state.game === null) return null;
+        return this.def.pick?.(state.game, seat, cell, selected) ?? null;
+    }
+
+    /** True when `seat` has something it may legally do right now. */
+    canAct(seat: number): boolean {
+        const state = this._state();
+        if (!state || !this.def || state.game === null || state.phase !== 'playing') return false;
+        return this.def.legal(state.game, seat).length > 0;
+    }
+
+    /** Draw claims currently on offer for `seat` (threefold / fifty-move). */
+    claims(seat: number): { claim: string }[] {
+        const state = this._state();
+        if (!state || !this.def || state.game === null || state.phase !== 'playing') return [];
+        return this.def
+            .legal(state.game, seat)
+            .filter(
+                (move): move is { claim: string } =>
+                    typeof move === 'object' && move !== null && 'claim' in move,
+            );
+    }
+
+    /** Personas that play this game and are not already at the table. */
+    availablePersonas(): YardPersona[] {
+        const gameId = this._gameId();
+        if (!gameId) return [];
+        const state = this._state();
+        return personasFor(gameId).filter(
+            persona => !state || seatIndexOf(state, persona.id) < 0,
+        );
+    }
+}
