@@ -77,6 +77,7 @@ import { FishingService } from '../../services/fishing/fishing.service';
 import { playCharterScene, CHARTER_DEX_NOS } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
+import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { TownFeatureId } from '../../../shared/config/town-features';
 import { StoryScript } from '../../../shared/lib/story/story-script';
@@ -182,6 +183,7 @@ export class HubWorldScene extends BaseScene {
     private readonly guildRegistry = inject(RegistryService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
+    private readonly homeDeeds = inject(HomeDeedsService);
     private readonly trans = inject(TranslationService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
@@ -613,6 +615,15 @@ export class HubWorldScene extends BaseScene {
      * are actually staying in the square.
      */
     private async runHubEntryFlow(): Promise<void> {
+        // Lazy repair before anything reads the home ladder: a save that met
+        // the registry's old auto-mark has the plot beat and no home tier,
+        // which locks the deeds forever (audit 2026-09-11 §F1). Silent and
+        // idempotent — a player with no plot yet has nothing to heal.
+        try {
+            await this.homeDeeds.healGrantedPlot();
+        } catch (error) {
+            console.error('[Hub] plot-grant backfill failed', error);
+        }
         try {
             await this.resolveFrozenRun();
         } catch (error) {

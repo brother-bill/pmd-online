@@ -1,6 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
-import { StoryStateService } from '../story/story-state.service';
 import { ProgressService } from '../progress/progress.service';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import type { GateSnapshot } from '../../../shared/lib/progression/gate';
@@ -22,16 +21,28 @@ export interface TownFeatureState {
  * a thin snapshot-builder over the pure gate evaluator. Every read is
  * local RxDB (doc 21 §6 OFF-1: no gate touches the network).
  *
- * Remembering is one-way: the first time a feature's `unlock` (or
- * `slowPath`) evaluates true, its `square.<id>` beat is marked, and from
- * then on the BEAT is what keeps it remembered — the gate can go false
- * (rank redesigns, anchor moves) without ever re-graying a place the
- * player has already seen lit (doc 21 §3.5's no-relocking rule).
+ * Remembering is one-way, and the BEAT is what makes it so: `square.<id>`
+ * is written by the feature's own unlock scene, and from then on it keeps
+ * the place lit even if the gate would go false (rank redesigns, anchor
+ * moves) — a place the player has already seen lit never re-grays
+ * (doc 21 §3.5's no-relocking rule).
+ *
+ * THIS SERVICE NEVER WRITES. It used to stamp the beat itself the first
+ * time a gate evaluated true, which silently disarmed the three unlock
+ * cutscenes that read the same key as their "already played" guard; for
+ * `square.plot` that was an unrecoverable dead-end, because the scene it
+ * ate is also the only writer of `home.tier` (audit 2026-09-11 §F1/§F2).
+ * Reading only loses nothing, because every gate input the registry uses
+ * is monotonic: `markBeat` only ever sets true, `markCleared` only ever
+ * adds, `awardRp` clamps its amount to >= 0, and `all` over monotone
+ * predicates is monotone. A gate that has passed cannot later fail, so
+ * there was never anything to grandfather. (The `?debug` menu's story and
+ * progress resets do move state backwards — that is their whole job, and
+ * a reset that re-grays the town is the honest outcome.)
  */
 @Injectable({ providedIn: 'root' })
 export class FeatureGateService {
     private readonly save = inject(SaveService);
-    private readonly storyState = inject(StoryStateService);
     private readonly progress = inject(ProgressService);
 
     private readonly _remembered = signal<Readonly<Record<TownFeatureId, boolean>>>(
@@ -46,13 +57,13 @@ export class FeatureGateService {
     /** Collapses concurrent refreshes into one snapshot build. */
     private inFlight: Promise<Readonly<Record<TownFeatureId, boolean>>> | null = null;
 
-    /** Re-evaluate every feature; marks newly-satisfied beats permanent. */
+    /** Re-evaluate every feature against the save. A read: nothing is written. */
     refresh(): Promise<Readonly<Record<TownFeatureId, boolean>>> {
         this.inFlight ??= this.evaluate().finally(() => (this.inFlight = null));
         return this.inFlight;
     }
 
-    /** Async remembered read (fresh evaluation, beat-marking included). */
+    /** Async remembered read (fresh evaluation; never writes). */
     async isRemembered(id: TownFeatureId): Promise<boolean> {
         return (await this.refresh())[id];
     }
@@ -67,12 +78,7 @@ export class FeatureGateService {
         const snapshot = await this.buildSnapshot();
         const states = {} as Record<TownFeatureId, boolean>;
         for (const def of TOWN_FEATURES) {
-            const remembered = isFeatureRemembered(def, snapshot);
-            // First time the gate opens: write the beat so it stays open
-            if (remembered && !snapshot.beats.has(def.beat)) {
-                await this.storyState.markBeat(def.beat);
-            }
-            states[def.id] = remembered;
+            states[def.id] = isFeatureRemembered(def, snapshot);
         }
         this._remembered.set(states);
         return states;

@@ -27,11 +27,19 @@ export interface HomeTierDef {
     hintKey?: string;
 }
 
+/**
+ * The beat Persian's grant cutscene marks when he hands over the west-road
+ * plot (doc 22 §2). It is the campsite's gate AND the scene's own "already
+ * played" guard, so it has exactly one writer — see the note on
+ * `FeatureGateService`, which used to be a second one.
+ */
+export const PLOT_GRANT_BEAT = 'square.plot';
+
 export const HOME_TIERS: readonly HomeTierDef[] = [
     {
         id: 'campsite',
         tier: 0,
-        unlock: { kind: 'beat', beat: 'square.plot' },
+        unlock: { kind: 'beat', beat: PLOT_GRANT_BEAT },
         loanPoke: 0,
         nameKey: 'story.home.tier0.name',
     },

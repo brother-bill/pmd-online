@@ -10,11 +10,17 @@ import type { Gate, GateSnapshot } from '../lib/progression/gate';
  *
  * The fiction (doc 20 §4): things the town forgot went gray; recovering
  * the guild's founding ledger (`square.charter`) shows the player the list.
- * A feature is FORGOTTEN until its beat (`square.<id>`) is set, and
- * REMEMBERED forever after — FeatureGateService marks the beat the first
- * time `unlock` (or `slowPath`) evaluates true, and the beat then
- * grandfathers the feature even if the gate would no longer pass
- * (doc 21 §3.5's no-relocking rule, applied to features).
+ * A feature is REMEMBERED once its beat (`square.<id>`) is set or its
+ * `unlock`/`slowPath` gate passes, and the beat then grandfathers it
+ * forever even if the gate would no longer pass (doc 21 §3.5's
+ * no-relocking rule, applied to features).
+ *
+ * The beat has exactly ONE writer: the feature's own unlock scene, which
+ * also reads it as its "already played" guard. FeatureGateService reads
+ * this table and never writes it — it used to stamp the beat on the first
+ * passing evaluation, which ate the scene that was supposed to stamp it
+ * (audit 2026-09-11 §F1/§F2). Nothing is lost: every gate input here is
+ * monotonic, so a gate that has passed cannot later fail.
  *
  * ── The ladder (anchors are RECOMMENDATIONS — the story team moves them
  *    by editing this table; nothing else changes) ─────────────────────────
@@ -49,7 +55,7 @@ export interface TownFeatureDef {
     station?: TownStationKey;
     /** The recommended anchor that remembers the feature. */
     unlock: Gate;
-    /** Beat marked when first remembered — `square.<id>`, permanent. */
+    /** The unlock scene's beat — `square.<id>`, permanent once played. */
     beat: string;
     /** i18n subtree root, e.g. `story.square.pond`. */
     keyBase: string;
@@ -134,8 +140,7 @@ export function getTownFeature(id: TownFeatureId): TownFeatureDef {
  * The remembered predicate, pure: the beat grandfathers first (a
  * remembered place never goes gray again, even if the gate would now be
  * false), then either the anchor or the slow path opens it fresh.
- * FeatureGateService is responsible for MARKING the beat the first time
- * this flips true; this function only reads.
+ * Nothing on this path writes: the beat is the unlock scene's to mark.
  */
 export function isFeatureRemembered(def: TownFeatureDef, snapshot: GateSnapshot): boolean {
     return (
