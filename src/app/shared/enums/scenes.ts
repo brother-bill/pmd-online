@@ -5,4 +5,5 @@ export enum Scenes {
     PersonalityQuiz = 'PersonalityQuizScene',
     HubWorld = 'HubWorldScene',
     Dungeon = 'DungeonScene',
+    Plot = 'PlotScene',
 }

@@ -338,6 +338,34 @@ export const BALANCE = {
      * global cap exists.
      */
     rosterStorageCap: 500,
+
+    // ─── Home tiers (doc 22, home.config) ───
+    /**
+     * Persian Bank loan for each home tier past the free campsite (tier 0).
+     * First-pass numbers scaled against early-game money flow — the cabin
+     * lands mid Act 1, the yard is a long-game sink.
+     */
+    homeLoanTier1: 3500,
+    homeLoanTier2: 9000,
+    homeLoanTier3: 20000,
+    homeLoanTier4: 45000,
+
+    // ─── Party chat (doc 23) ───
+    /**
+     * Chat availability gate. T0's FeatureGateService ('chat' remembered
+     * with the Charter) has not landed yet — until it does, this flag is
+     * the one switch that shows/hides every chat surface.
+     */
+    chatEnabled: true,
+    /** Team Talk hard length cap — enforced on send AND on receive. */
+    chatMaxChars: 140,
+    /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */
+    chatRateLimitMs: 1000,
+    /** Session log line cap — chat is never persisted, this bounds memory. */
+    chatLogCap: 200,
+    /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
+    chatBubbleMinMs: 2500,
+    chatBubblePerCharMs: 40,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
