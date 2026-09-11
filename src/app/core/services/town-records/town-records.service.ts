@@ -13,6 +13,14 @@ import {
     ticketsEarnableToday,
     type PmdDojoRecord,
 } from '../../../shared/lib/economy/dojo-tickets';
+import {
+    coinFlipResult,
+    coinFlipSpent,
+    emptyDailyRecord,
+    recordCoinFlip,
+    type CoinFlipOutcomeRecord,
+    type PmdDailyRecord,
+} from '../../../shared/lib/economy/daily-records';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
@@ -29,8 +37,8 @@ export interface DojoWinCredit {
 }
 
 /**
- * Town-facility records (doc 19) — the dojo's and the pond's face onto
- * `pmdTownRecords`.
+ * Town-facility records (doc 19) — the dojo's, the pond's and the daily
+ * cycle's face onto `pmdTownRecords`.
  *
  * This is a FACADE, not an owner: `SaveService` owns the document (doc 09 §1
  * single choke point) and every write here goes through its serialised
@@ -39,11 +47,16 @@ export interface DojoWinCredit {
  * through a second copy of that pair on `DatabaseService`, which is exactly
  * how two town features came to clobber each other.
  *
- * Local-only and offline by construction: the day key comes from the device
- * clock and nothing here reads the network, so a player with the server down
- * still earns belts and tickets on schedule. Nothing a peer asserts reaches
- * this service (MP-1) — the dojo writes only what the LOCAL simulation
- * resolved.
+ * Local-only and offline by construction: nothing here reads the network, so
+ * a player with the server down still earns belts and tickets on schedule.
+ * Nothing a peer asserts reaches this service (MP-1) — the dojo writes only
+ * what the LOCAL simulation resolved.
+ *
+ * The day keys differ by purpose, and the difference is load-bearing (the
+ * rule is stated in `day-key.ts`): the dojo's and the pond's caps stamp the
+ * DEVICE's calendar day, because a cap paces one player. The daily record is
+ * the exception — it mirrors a claim row the server keyed by ITS UTC day, so
+ * that key arrives as an argument and is never derived here.
  *
  * The RULES are pure functions elsewhere — tickets in
  * shared/lib/economy/dojo-tickets.ts, the pond Log in fishing-records.ts;
@@ -139,6 +152,58 @@ export class TownRecordsService {
             // Declining writes nothing at all: the refusal IS the record
             // coming back unchanged.
             return { patch: spent ? { dojo: record } : {}, result: { record, spent } };
+        });
+    }
+
+    // ─── daily one-shots (doc 21 §4) ───
+
+    /**
+     * The daily record as stored. Read-only, so opening the coin-flip dialog
+     * never writes a document by itself.
+     *
+     * Deliberately NOT rolled over by day here, unlike `dojo()`: the dojo's
+     * record is a per-player pacing cap and rolls on the LOCAL day, while
+     * this one mirrors a server row keyed by the server's UTC day. Rolling
+     * it on a clock this side controls would be exactly the hole the flip
+     * must not have (`daily-records.ts` states the rule).
+     */
+    async daily(): Promise<PmdDailyRecord> {
+        const records = await this.save.getTownRecords();
+        return { ...emptyDailyRecord(), ...(records.daily ?? {}) };
+    }
+
+    /** Has today's flip already been spent, per the record we hold? */
+    async coinFlipSpentToday(dayKey: string): Promise<boolean> {
+        return coinFlipSpent(await this.daily(), dayKey);
+    }
+
+    /** What the recorded flip for a day paid, or null when there is no row. */
+    async coinFlipOutcome(dayKey: string) {
+        return coinFlipResult(await this.daily(), dayKey);
+    }
+
+    /**
+     * Mirror a claim the server resolved, and report whether this caller owes
+     * the player the prize.
+     *
+     * `pay` comes back true exactly once per winning day — a replayed claim
+     * (the server answering `alreadyClaimed` after a response we never got,
+     * a second tab) finds the row already paid and gets false. The credit
+     * itself is the caller's to apply, because it lands in the bag and the
+     * wallet, which are SaveService's documents, not this one's.
+     *
+     * Recording happens BEFORE the credit, on purpose: the failure mode of
+     * that order is a prize lost to a crash mid-claim, and the failure mode
+     * of the other order is a prize paid twice. In a client-authoritative
+     * economy the second is the one that matters.
+     */
+    async recordCoinFlip(
+        outcome: CoinFlipOutcomeRecord,
+    ): Promise<{ record: PmdDailyRecord; pay: boolean }> {
+        return this.save.mutateTownRecords(current => {
+            const before = { ...emptyDailyRecord(), ...(current.daily ?? {}) };
+            const { record, pay } = recordCoinFlip(before, outcome);
+            return { patch: { daily: record }, result: { record, pay } };
         });
     }
 
