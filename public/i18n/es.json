@@ -1140,6 +1140,10 @@
                 "cursor-at": "Cursor at column {{x}}, row {{y}}",
                 "rooms": "Rooms",
                 "move": "Move the cursor",
+                "move-up": "Move the cursor up",
+                "move-down": "Move the cursor down",
+                "move-left": "Move the cursor left",
+                "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "pick-something": "Pick a piece from the palette to place it.",
@@ -1180,7 +1184,7 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "keyboard": "Arrows move · R turns · Enter places · Backspace undoes · Esc is done",
+                    "keyboard": "Arrows choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1465,6 +1469,7 @@
         },
         "chat": {
             "open": "Open chat",
+            "openUnread": "Open chat, {{unread}} unread",
             "title": "Team Chat",
             "close": "Close chat",
             "quick": "Quick Chat",
