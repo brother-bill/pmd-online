@@ -125,7 +125,9 @@ const PAD_ACTIONS = {
                 flex-direction: column;
                 align-items: center;
                 justify-content: flex-end;
-                padding-bottom: calc(24px * var(--ui-scale, 1));
+                /* Design space: .overlay-wrapper's transform already applies
+                   --ui-scale, so a raw px value IS the scaled one. */
+                padding-bottom: 24px;
                 gap: 12px;
             }
             .pond-stage {
@@ -178,7 +180,11 @@ const PAD_ACTIONS = {
             }
             .panel {
                 pointer-events: auto;
-                width: min(420px, 92vw);
+                /* --ui-box-w is the design box in DESIGN px (the container
+                   size ÷ --ui-scale), which is what "92% of the screen"
+                   means in here. Raw vw would measure the real viewport and
+                   then be scaled by the wrapper on top of that. */
+                width: min(420px, calc(var(--ui-box-w, 1920px) * 0.92));
                 background: var(--hud-panel-bg);
                 border: var(--hud-panel-border);
                 border-radius: 6px;

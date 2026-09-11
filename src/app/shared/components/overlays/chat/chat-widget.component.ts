@@ -61,8 +61,11 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                     type="button"
                     class="chat-pill"
                     (click)="openPanel()"
-                    [attr.aria-label]="t('story.chat.open')">
+                    [attr.aria-label]="pillLabel()">
                     💬
+                    <!-- The badge is decorative: the count it draws is already
+                         in the button's accessible name (pillLabel), which is
+                         the only place a player who cannot see it can get it. -->
                     @if (chat.unread() > 0) {
                         <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
                     }
@@ -168,7 +171,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 min-width: 44px;
                 min-height: 44px;
                 border-radius: 999px;
-                border: 2px solid rgba(255, 255, 255, 0.4);
+                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
                 color: #fff;
                 font-size: 18px;
@@ -200,7 +203,7 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 flex-direction: column;
                 gap: 6px;
                 padding: 8px;
-                border: 2px solid rgba(255, 255, 255, 0.35);
+                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 6px;
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
                 color: #fff;
@@ -377,6 +380,20 @@ export class ChatWidgetComponent {
     protected readonly visible = computed(
         () => this.chat.chatEnabled && this.session.isActive(),
     );
+
+    /**
+     * The closed pill's accessible name. The unread badge is `aria-hidden`
+     * (it is a decorative bubble), so the count has to live in the NAME or
+     * it is sighted-only — the panel's `role="log"` covers messages that
+     * arrive while it is open, which is exactly the case the badge is not
+     * for (WCAG 1.3.1 / 4.1.2).
+     */
+    protected readonly pillLabel = computed(() => {
+        const unread = this.chat.unread();
+        return unread > 0
+            ? this.t('story.chat.openUnread', { unread })
+            : this.t('story.chat.open');
+    });
 
     protected readonly quickOpen = signal(false);
     private readonly quickGroup = signal<string | null>(null);
@@ -619,8 +636,8 @@ export class ChatWidgetComponent {
         return `${entry.peerId}:${entry.seq}:${entry.ts}`;
     }
 
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
     }
 
     private focusTalkInput(): void {
