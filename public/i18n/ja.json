@@ -309,7 +309,9 @@
                     "forgotten": "Forgotten"
                 },
                 "town": {
-                    "placeholder": "The town keeps its opinions to itself. For now."
+                    "placeholder": "Nobody has said anything in earshot yet. Walk the square and listen.",
+                    "heading": "Overheard in the square",
+                    "hint": "Every line the town said where you could hear it, newest last."
                 }
             },
             "soon": {
@@ -1537,6 +1539,195 @@
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default"
+            }
+        },
+        "cast": {
+            "shop": {
+                "name": "Kecleon (Provisions)"
+            },
+            "tmshop": {
+                "name": "Kecleon (TMs)"
+            },
+            "megashop": {
+                "name": "Kecleon (Stones)"
+            },
+            "wareshop": {
+                "name": "Kecleon (Wares)"
+            },
+            "storage": {
+                "name": "Kangaskhan"
+            },
+            "team": {
+                "name": "Chansey"
+            },
+            "bank": {
+                "name": "Persian"
+            },
+            "quiz": {
+                "name": "Wobbuffet"
+            },
+            "party": {
+                "name": "Munchlax"
+            },
+            "spring": {
+                "name": "Manaphy"
+            },
+            "guild": {
+                "name": "Ampharos"
+            },
+            "post": {
+                "name": "Pelipper"
+            },
+            "dojo": {
+                "name": "Marowak"
+            },
+            "pond": {
+                "name": "Whiscash"
+            }
+        },
+        "chatter": {
+            "kecleon-eighty": {
+                "1": "Eighty. It's eighty, and he knows it's eighty.",
+                "2": "It is seventy-five at my counter. That is not a crime. That is a price.",
+                "3": "He undercuts me and then he tells them it's about philosophy!",
+                "4": "…It is about philosophy. A berry is a habit. A TM is a decision."
+            },
+            "kecleon-market-day": {
+                "1": "MARKET DAY! Everything fresh! Everything eighty!",
+                "2": "Everything is eighty every day, brother.",
+                "3": "Not with the sign up, it isn't. The sign makes it an event."
+            },
+            "kecleon-rugs": {
+                "1": "Cousin. Your berries are on my rugs.",
+                "2": "Your rugs are under my berries. Notice the difference.",
+                "3": "…The rugs were here on Tuesday. I remember Tuesday."
+            },
+            "kecleon-stones": {
+                "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
+                "2": "My brothers don't stock these. My brothers can't lift these."
+            },
+            "persian-chansey-filing": {
+                "1": "Chansey. You have filed the guild's lamp receipts under L.",
+                "2": "Lamps, dear.",
+                "3": "Under L. For lamps. They are an expense.",
+                "4": "They are not an expense, dear. They're a list."
+            },
+            "ampharos-pelipper-lamps": {
+                "1": "Forty a month, Persian calls it. As though it were a number.",
+                "2": "It is a number, Guildmaster. I stamp it on the first of every month.",
+                "3": "…You stamp it beautifully. It is still forty names."
+            },
+            "manaphy-whiscash-lifted": {
+                "1": "You may approach. …You are already approaching. Stop. Approach properly.",
+                "2": "Ho ho ho. Somebody picked the little one up again, did they.",
+                "3": "Croagunk picked me up ONE time and this pond has not been quiet since."
+            },
+            "munchlax-rematch": {
+                "1": "Best of three? Best of three. Come on.",
+                "2": "That is the same as best of one, only longer.",
+                "3": "…I like longer!"
+            },
+            "kangaskhan-ledger": {
+                "1": "The Guildmaster came asking after an old ledger again this morning.",
+                "2": "…Mm."
+            },
+            "charter-third-shelf": {
+                "1": "It was on the third shelf. The ledger was on the third shelf the entire time.",
+                "2": "It was safe.",
+                "3": "It was hidden, Kangaskhan.",
+                "4": "It was safe, and it was findable. Those are different shelves."
+            },
+            "ampharos-slow": {
+                "1": "…I'll get there. I would rather be slow and right than quick and quoted.",
+                "2": "Persian is quick. Persian is very quick. Ask him what the lamps are for."
+            },
+            "persian-solvent": {
+                "1": "The guild is solvent this quarter. Nobody will say so out loud.",
+                "2": "They will say the lamps are lit. Somebody paid for the lamps."
+            },
+            "persian-interest": {
+                "1": "Interest is only the world remembering it lent you something.",
+                "2": "…Yes. I did think of that myself."
+            },
+            "chansey-4b": {
+                "1": "Form 4-B, dear. …You have done Form 4-B. I watched you do it.",
+                "2": "I have the copy right here. I would simply like a second one."
+            },
+            "chansey-renumber": {
+                "1": "Three of you on the roster now — and if you renumber it mid-week, dear, I will know."
+            },
+            "kangaskhan-shelf": {
+                "1": "I keep things safe until they're remembered.",
+                "2": "Yours are on the third shelf. They have always been on the third shelf."
+            },
+            "kangaskhan-alone": {
+                "1": "Travelling alone today.",
+                "2": "…Third shelf, if you change your mind about the spare rope."
+            },
+            "kangaskhan-partner": {
+                "1": "{{partner}} came by yesterday and asked me what a safe was.",
+                "2": "I said it's a promise with a door on it. They wrote that down."
+            },
+            "wobbuffet-job": {
+                "1": "I don't tell you who you are. I ask. That's the whole job.",
+                "2": "Xatu tells them. That isn't the job. That's the end of the job."
+            },
+            "wobbuffet-unasked": {
+                "1": "Nobody has ever asked me who I am.",
+                "2": "…I would answer. I would have to think about it. But I would answer."
+            },
+            "munchlax-tell": {
+                "1": "I do not have a tell. Everyone says I have a tell. I don't.",
+                "2": "…Which table were you going to sit at? No reason."
+            },
+            "manaphy-approach": {
+                "1": "You may approach.",
+                "2": "…You were already approaching. Those are not the same thing."
+            },
+            "pelipper-leaf": {
+                "1": "That is not a stamp. That is a leaf.",
+                "2": "…It is a very good leaf. It is not a stamp."
+            },
+            "marowak-bow": {
+                "1": "Come in, bow. Go out, bow. The middle is negotiable.",
+                "2": "They hand out tickets in the yard for winning. We hand out nothing. Notice the difference."
+            },
+            "whiscash-water": {
+                "1": "Ho ho. The water remembers more than I do, and it never says a word.",
+                "2": "The little one at the spring says I tell it wrong. The little one wasn't there."
+            },
+            "rank-who-are-they": {
+                "1": "Who are they?",
+                "2": "New. They'll be gone by the rains."
+            },
+            "rank-bronze-lot": {
+                "1": "That is {{team}}. The Bronze lot. The ones who did Tiny Woods.",
+                "2": "Everyone does Tiny Woods, dear.",
+                "3": "…Everyone starts Tiny Woods."
+            },
+            "rank-torchic": {
+                "1": "Say what you like about {{team}} — they went back for the Torchic.",
+                "2": "One Torchic. And you will bring it up for a year."
+            },
+            "rank-deference": {
+                "1": "You don't just talk to them, they're—",
+                "2": "I have known that lot since they couldn't hold a stick. I'll talk to them.",
+                "3": "…Can I come?"
+            },
+            "rank-legend": {
+                "1": "…and then they carried Lugia out on their back!",
+                "2": "That is not what happened.",
+                "3": "It is what happened emotionally."
+            },
+            "bidoof-business-partner": {
+                "1": "Hey! Hey, everyone, it's the business partner!",
+                "2": "The what?",
+                "3": "The Bidoof have a partner now. They have a fund. There's a jar and everything."
+            },
+            "bidoof-handed-back": {
+                "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
+                "2": "…Financially, that is a catastrophe.",
+                "3": "I have filed it as a credit. I decided."
             }
         }
     },

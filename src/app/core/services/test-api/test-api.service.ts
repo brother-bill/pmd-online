@@ -35,6 +35,7 @@ import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-l
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
+import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
@@ -86,6 +87,7 @@ export class TestApiService {
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
+    private readonly chatter = inject(HubChatterService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -220,6 +222,19 @@ export class TestApiService {
                     text: e.text,
                     ts: e.ts,
                     seq: e.seq,
+                })),
+
+            /**
+             * Ambient town chatter (doc 20 §5): what the square has said in
+             * earshot this session, in order. The bubbles are timed canvas
+             * text, so this — like the Team Log page it mirrors — is the
+             * only way to assert on the layer from outside.
+             */
+            hubChatter: () =>
+                this.chatter.overheard().map(line => ({
+                    speaker: line.speaker,
+                    speakerName: line.speakerName,
+                    text: line.text,
                 })),
 
             // ─── read: persistence ───

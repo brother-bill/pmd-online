@@ -540,6 +540,29 @@ export const BALANCE = {
     /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
     chatBubbleMinMs: 2500,
     chatBubblePerCharMs: 40,
+    // ─── Ambient hub chatter (doc 20 §5) ───
+    /**
+     * How close the player must be to EVERY speaker of an entry before it can
+     * fire. Sized against the square's station spacing (the Kecleon counters
+     * are ~17px apart, Persian and Chansey ~120px), so a staged exchange only
+     * starts when the player can actually see both bubbles.
+     */
+    hubChatterRadiusPx: 96,
+    /** Quiet gap after any ambient exchange before the town may speak again. */
+    hubChatterCooldownMs: 14_000,
+    /**
+     * Reading time for one ambient line: this base plus `chatBubblePerCharMs`
+     * per character, capped by `hubChatterLineMaxMs`. The next speaker's
+     * bubble replaces it, so exactly one ambient bubble is ever on screen.
+     */
+    hubChatterLineGapMs: 1600,
+    hubChatterLineMaxMs: 4500,
+    /** An entry said within this window is suppressed (the no-repeat rule). */
+    hubChatterRepeatWindowMs: 6 * 60 * 1000,
+    /** …and so are the last N things the town said, whatever the clock says. */
+    hubChatterRecentMemory: 6,
+    /** Session cap on the Team Log's overheard page (memory bound, never persisted). */
+    hubChatterLogCap: 40,
 } as const;
 
 /**
