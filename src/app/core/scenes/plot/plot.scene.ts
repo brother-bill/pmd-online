@@ -13,6 +13,8 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PLOT_BGM } from '../../../shared/config/music-registry';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { InputBindingsService } from '../../services/input/input-bindings.service';
+import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
@@ -111,6 +113,7 @@ export class PlotScene extends BaseScene {
     private readonly editor = inject(HomeEditorStore);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
+    private readonly bindings = inject(InputBindingsService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly injector = inject(Injector);
 
@@ -276,28 +279,52 @@ export class PlotScene extends BaseScene {
             .setDepth(INTERIOR_DEPTH + 20)
             .setVisible(false);
 
-        this.input.keyboard?.on('keydown-E', () => this.interact());
-        this.input.keyboard?.on('keydown-SPACE', () => this.interact());
-        // Inside the house the cursor is the hand: arrows point at a cell,
-        // Enter talks to whoever is standing there, F opens the editor.
-        // The same three verbs the pad and the touch bar get (doc 22 §5.5).
-        this.input.keyboard?.on('keydown-F', () => void this.toggleEditor());
-        this.input.keyboard?.on('keydown-G', () => this.openResidents());
-        this.input.keyboard?.on('keydown-UP', () => this.moveViewCursor(0, -1));
-        this.input.keyboard?.on('keydown-DOWN', () => this.moveViewCursor(0, 1));
-        this.input.keyboard?.on('keydown-LEFT', () => this.moveViewCursor(-1, 0));
-        this.input.keyboard?.on('keydown-RIGHT', () => this.moveViewCursor(1, 0));
+        // Inside the house the cursor is the hand: the movement keys point at
+        // a cell and the interact key talks to whoever is standing there.
+        // One listener, and the KEY is whatever the player bound to the
+        // action — never a literal, so a remap reaches the plot too.
+        //
+        // The editor key/button is NOT here. `HomeEditorComponent` owns it
+        // for both worlds: this scene used to poll pad button 3 for "toggle
+        // the editor" while the overlay treated the same button as "open /
+        // next pane", so the two handlers raced on every press (doc 22 §5.5
+        // already said the Phaser side must not poll while the editor owns
+        // input — this is that line being true).
+        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+            switch (this.bindings.actionFor(event, PLOT_ACTIONS)) {
+                case INPUT_ACTIONS.HOME_INTERACT:
+                    this.interact();
+                    break;
+                case INPUT_ACTIONS.HOME_RESIDENTS:
+                    this.openResidents();
+                    break;
+                case INPUT_ACTIONS.HOME_UP:
+                    this.moveViewCursor(0, -1);
+                    break;
+                case INPUT_ACTIONS.HOME_DOWN:
+                    this.moveViewCursor(0, 1);
+                    break;
+                case INPUT_ACTIONS.HOME_LEFT:
+                    this.moveViewCursor(-1, 0);
+                    break;
+                case INPUT_ACTIONS.HOME_RIGHT:
+                    this.moveViewCursor(1, 0);
+                    break;
+            }
+        });
         let prevPadInteract = false;
-        let prevPadEditor = false;
         this.events.on('update', () => {
+            // The overlay owns the pad while the editor is open
+            if (this.editor.open()) {
+                prevPadInteract = false;
+                return;
+            }
             const pad = activeGamepad();
-            const pressed = padButtonPressed(pad, 2);
+            const pressed = this.bindings
+                .buttonsFor(INPUT_ACTIONS.HOME_INTERACT)
+                .some(button => padButtonPressed(pad, button));
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
-            // Y opens the editor, matching the overlay's own pad binding
-            const editorPressed = padButtonPressed(pad, 3);
-            if (editorPressed && !prevPadEditor && this.houseOpen) void this.toggleEditor();
-            prevPadEditor = editorPressed;
         });
         // Touch: tapping a cell inside the house moves the cursor there —
         // every drag has a tap equivalent (WCAG 2.5.7).
@@ -884,14 +911,14 @@ export class PlotScene extends BaseScene {
         });
     }
 
-    private async toggleEditor(): Promise<void> {
-        if (!this.houseOpen || this.dialogService.hasOpenDialogs()) return;
-        // Doc 22 §6: interactions in a visited house are door-only. The
-        // editor store refuses too — this is the line that says why.
-        if (this.refuseWhileVisiting()) return;
-        if (this.editor.open()) this.editor.close();
-        else await this.editor.openEditor();
-    }
+    /*
+     * `toggleEditor()` used to live here, driven by this scene's own F key
+     * and pad button. It is gone on purpose: opening, closing and cycling the
+     * editor are the OVERLAY's, so exactly one handler answers that key and
+     * that button (doc 22 §5.5). Its guards live on: `insideHouse` is only
+     * set for a real room and never while visiting, so the overlay cannot
+     * open an editor over a tent or over somebody else's house.
+     */
 
     /**
      * PLACEHOLDER SET (guild-induction buildInterior precedent): canvas

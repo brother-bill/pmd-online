@@ -294,6 +294,19 @@ export class HomeEditorStore {
         this.announce('story.home.editor.selected', { item: def.label });
     }
 
+    /**
+     * Put the carried piece back without placing it — the "cancel" half of
+     * the editor's back button. Nothing is committed, so this is only the
+     * held state plus the words for it (the palette row's `aria-pressed`
+     * follows `heldFurnitureId` and un-presses itself).
+     */
+    cancelHeld(): void {
+        if (!this._held()) return;
+        this._held.set(null);
+        this._rot.set(0);
+        this.announce('story.home.editor.empty-hands');
+    }
+
     rotate(): void {
         const def = this.heldDef();
         if (!def) {
