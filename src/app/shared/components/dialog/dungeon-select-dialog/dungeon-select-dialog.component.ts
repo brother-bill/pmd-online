@@ -73,6 +73,7 @@ type Readiness = 'ready' | 'under';
              are (doc 29). Confirm mode is a short panel; the body owns it. -->
         <app-pmd-dialog-frame
             label="Choose a dungeon"
+            [class.confirming]="confirming()"
             [scroll]="confirming() ? 'body' : 'none'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
@@ -121,6 +122,7 @@ type Readiness = 'ready' | 'under';
             <ul
                 class="dungeon-list"
                 [appPmdCursorList]="rows()"
+                pageSize="auto"
                 #list="appPmdCursorList"
                 [ariaLabel]="listLabel()">
                 @for (slot of list.window(); track slot.item.def.id) { @let row = slot.item;
@@ -229,9 +231,27 @@ type Readiness = 'ready' | 'under';
                 display: block;
             }
 
+            /* A DEFINITE height in list mode, not a max-height, and that is
+               load-bearing rather than cosmetic: pageSize="auto" measures
+               the box the frame body hands the list, so the body's height
+               must come from the panel and not from the rows. A
+               content-sized panel is a circular definition — the rows say
+               how tall the body is, the body says how many rows there are —
+               which settles on whatever the first paint happened to
+               measure, and in practice that was ONE row.
+
+               92dvh rather than the 70dvh this used to cap at: the list is
+               104 entries on every save, and a short panel was reserving
+               emptiness on exactly the viewports already short of rows.
+               Confirm mode is a handful of lines, so it goes back to being
+               sized by its content. */
             app-pmd-dialog-frame {
                 width: 440px;
-                max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            app-pmd-dialog-frame.confirming {
+                height: auto;
             }
 
             .title {
@@ -244,10 +264,10 @@ type Readiness = 'ready' | 'under';
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                /* No scroller and no flex growth: PmdCursorListDirective host-
-                   binds overflow: hidden and renders exactly
-                   BALANCE.cursorListWindow rows, so the list is as tall as
-                   its window and the rail sits directly under it. */
+                /* No scroller and no flex growth: PmdCursorListDirective
+                   host-binds overflow: hidden and renders exactly the rows
+                   that fit (pageSize="auto"), so the list is as tall as its
+                   window and the rail sits directly under it. */
             }
 
             .dungeon-row {
@@ -271,12 +291,32 @@ type Readiness = 'ready' | 'under';
                with it the rail's position) jumps between pages: an unlocked
                row stacks band/level/readiness in .meta while a locked one
                renders a single "Locked" span. A fixed count of fixed rows is
-               the retro shape anyway. Only the LIST rows — the pinned
-               pit/raid banners wrap their own longer blurbs. */
-            .dungeon-list .dungeon-row {
+               the retro shape anyway — and with pageSize="auto" it is also
+               what the measured window divides by.
+
+               The pinned pit/raid banners take the same height. They used to
+               wrap their blurb to two and three lines, which cost the list
+               the better part of two rows before it had rendered anything;
+               a banner is one choice, so it is one row tall and its blurb
+               ellipses. */
+            .dungeon-list .dungeon-row,
+            .pit-row,
+            .raid-row {
                 box-sizing: border-box;
-                height: calc(46px * var(--ui-font-scale, 1));
+                /* 40, down from 46. The tallest thing in a row is the meta
+                   column's three stacked lines (band/level/readiness) at
+                   ~24px plus 12px of padding, so 46 was six px of slack
+                   priced in rows — and a row is the unit this whole dialog
+                   is short of. */
+                height: calc(40px * var(--ui-font-scale, 1));
                 overflow: hidden;
+            }
+
+            .pit-row .boss,
+            .raid-row .boss {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
 
             .dungeon-row:hover:not([aria-disabled='true']) {
@@ -300,6 +340,10 @@ type Readiness = 'ready' | 'under';
 
             .name {
                 flex: 1;
+                /* Lets the blurb's ellipsis actually engage: a flex item's
+                   automatic minimum is min-content, which is wide enough to
+                   hold the whole unbroken line. */
+                min-width: 0;
             }
 
             .boss {
