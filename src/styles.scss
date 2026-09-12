@@ -138,15 +138,57 @@
         background: rgba(255, 255, 255, 0.25);
     }
 
-    &:focus-visible {
-        outline: 2px solid var(--pmd-gold);
-        outline-offset: 2px;
-    }
-
     &:disabled {
         opacity: 0.45;
         cursor: not-allowed;
     }
+}
+
+// The ONE selection indicator. Every control the dialog's roving nav can
+// land on gets this ring, and nothing re-inlines it. There used to be five
+// declarations of it — this .pmd-button rule plus four component copies —
+// and four of the five drew outside the border box, where the clipping
+// described below ate them.
+//
+// Both halves of the declaration are load-bearing:
+//
+// `:focus`, NOT `:focus-visible`. The dialog cursor IS focus: DialogService
+// .moveFocus() calls `next.focus()` and plays the nav blip off that same
+// move, so `:focus` is definitionally the state the sound already reports
+// and the two cannot drift apart. `:focus-visible` is a per-engine HEURISTIC
+// about input MODALITY, and this game has a modality it does not model — a
+// gamepad. A pad press is neither a key event nor a pointer event, so the
+// `element.focus()` LibGamepadService drives carries no activation the
+// heuristic recognises, and whether anything paints becomes the browser's
+// guess. Navigating a menu by ear is a 2.4.7 failure; a guess does not get
+// to own it. (Showing the ring after a mouse click is not a downside here —
+// the click moved the cursor, so the cursor should be drawn there.)
+//
+// `outline-offset` is NEGATIVE, and that is the fix for the reported bug.
+// An outline paints OUTSIDE the border box, so a positive or zero offset
+// puts the ring in an ANCESTOR's overflow region — and a dialog is nested
+// overflow regions all the way down: `.frame-body` scrolls (or is pinned
+// shut with overflow-y: hidden, which clips just as hard), and consumers
+// nest their own tab-panel scrollers inside it. A control sitting flush
+// against a scroller's padding box — a full-width list row, the first or
+// last tab in a strip — lost the ring on every flush side, and a row flush
+// on three sides lost it entirely. That is why selection was audible and
+// invisible. Painted INSIDE the border box it cannot be clipped by an
+// ancestor no matter how the dialog lays out.
+//
+// Contrast (2.4.11 / 1.4.11): the 3px inset keeps the control's OWN
+// background — not the 1px light border outside it — as the ring's adjacent
+// colour on both flanks, which is the high-contrast pairing: --pmd-gold on
+// the standard .pmd-button fill is ~8.9:1, well past the required 3:1.
+//
+// Excluded: `cdk-dialog-container` (CDK parks focus on the pane itself
+// before autofocus lands — ringing the whole dialog is not a cursor) and
+// the focus-trap anchors, which are 1px and off-screen by design.
+.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden),
+app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
+.pmd-button:focus {
+    outline: 2px solid var(--pmd-gold);
+    outline-offset: -3px;
 }
 
 .pmd-button--primary {
