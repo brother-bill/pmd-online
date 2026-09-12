@@ -20,6 +20,9 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    scroll without owning it elsewhere. A new dialog that adds an
  *    `overflow-y: auto` region without `scroll="child"` (the exact recipe
  *    for double scrollbars) fails here.
+ * 3. A dialog whose list is an `appPmdCursorList` (docs/design/29-retro-lists.md)
+ *    replaces scrolling rather than owning it: it must declare
+ *    `scroll="none"` and must not keep a scroller of its own.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -45,6 +48,10 @@ function dialogComponentFiles(dir: string): string[] {
 const VERTICAL_SCROLLER = /overflow(?:-y)?\s*:\s*auto/;
 /** The frame is told a child owns the scroll (static or bound form). */
 const DECLARES_CHILD_SCROLL = /(?:\sscroll="child"|\[scroll\]=)/;
+/** The frame is told nobody scrolls (static or bound form). */
+const DECLARES_NO_SCROLL = /(?:\sscroll="none"|\[scroll\]=)/;
+/** The dialog windows its rows with a cursor list instead of scrolling. */
+const USES_CURSOR_LIST = /appPmdCursorList/;
 
 describe('dialog scroll ownership', () => {
     describe('frame enforcement', () => {
@@ -58,10 +65,10 @@ describe('dialog scroll ownership', () => {
             `,
         })
         class HostComponent {
-            scroll: 'body' | 'child' = 'body';
+            scroll: 'body' | 'child' | 'none' = 'body';
         }
 
-        function render(scroll: 'body' | 'child') {
+        function render(scroll: 'body' | 'child' | 'none') {
             const fixture = TestBed.createComponent(HostComponent);
             fixture.componentInstance.scroll = scroll;
             fixture.detectChanges();
@@ -102,6 +109,27 @@ describe('dialog scroll ownership', () => {
                 /:host\(\.scroll-child\)\s+\.frame-body\s*\{[^}]*overflow-y:\s*hidden/,
             );
         });
+
+        it('none mode: the frame marks the body non-scrollable too', () => {
+            const { frame } = render('none');
+            expect(frame.classList.contains('scroll-none')).toBe(true);
+            // …and does NOT borrow the child mode's class: the two modes mean
+            // different things to the consumer audit below.
+            expect(frame.classList.contains('scroll-child')).toBe(false);
+        });
+
+        it('scroll-none has its OWN stylesheet rule, not a grouped selector', () => {
+            // Grouping it with .scroll-child would satisfy the sibling
+            // assertion above for the wrong reason, so both rules are
+            // asserted per-selector and must stay separate.
+            const frameSource = readFileSync(
+                join(DIALOG_DIR, 'pmd-dialog-frame/pmd-dialog-frame.component.ts'),
+                'utf8',
+            );
+            expect(frameSource).toMatch(
+                /:host\(\.scroll-none\)\s+\.frame-body\s*\{[^}]*overflow-y:\s*hidden/,
+            );
+        });
     });
 
     describe('consumer audit', () => {
@@ -120,6 +148,18 @@ describe('dialog scroll ownership', () => {
             const name = file.slice(DIALOG_DIR.length + 1);
             const hasOwnScroller = VERTICAL_SCROLLER.test(source);
             const declaresChild = DECLARES_CHILD_SCROLL.test(source);
+
+            // Checked FIRST: a cursor-list dialog has no scroller, and the
+            // "no scroller ⇒ must not declare" branch below would otherwise
+            // fire on its `[scroll]=` binding (DECLARES_CHILD_SCROLL matches
+            // the bound form too, since the bound value isn't readable here).
+            if (USES_CURSOR_LIST.test(source)) {
+                it(`${name}: a cursor list replaces scrolling, so nothing in the dialog may scroll`, () => {
+                    expect(hasOwnScroller).toBe(false);
+                    expect(DECLARES_NO_SCROLL.test(source)).toBe(true);
+                });
+                continue;
+            }
 
             if (hasOwnScroller) {
                 it(`${name}: declares its own scroller, so it must hand the frame scroll ownership (scroll="child")`, () => {

@@ -1,0 +1,637 @@
+# 29 — Retro lists: cursor-driven windows, chevrons, and no scrollbars
+
+_Status: first pass, 2026-09-12, from the owner's complaint of the same
+day; the prototype in §6 ships with it. Builds on the scroll-ownership
+contract the double-scrollbar fix established in
+`pmd-dialog-frame.component.ts` — this document adds a third mode to that
+contract rather than opening a second one. Binds nothing else yet: the
+migration in §7 is written as tickets, not as a sweep, and §8 fences the
+surfaces that must keep free scrolling._
+
+**The owner's words:**
+
+> I realize that the browser scrollbars feel out of shape with the rest of
+> the retro UI. Also, most menu UI back in the day couldn't be scrolled
+> without moving selection to the end of a list. There were other ways of
+> showing that a list isn't fully being shown.
+
+Two complaints, and the second one is the real one. The first is cosmetic:
+a Chrome scrollbar in a Pokémon-Mystery-Dungeon menu is an anachronism, and
+the retro theme makes it loud — `libs/ngx-ui/src/lib/styles/themes/_retro.scss:90`
+sets `--scrollbar-width: 16px` and styles it at `:328-349`, imported
+app-wide at `src/styles.scss:9`.
+
+The second is structural. In the games this imitates a list has **no scroll
+position independent of the cursor**. You move the cursor; when it reaches
+the edge, the window follows. The affordance for "there is more below" is a
+▲/▼ chevron or a `1/3` page counter, never a drag handle. Today every
+selectable list in the app is a native scroller whose position can drift
+from what is focused — and `DialogService.moveFocus`
+(`dialog.service.ts:253-271`) does not call `scrollIntoView`, so pad
+navigation can walk focus into a clipped region and leave the player
+looking at rows they are not on.
+
+---
+
+## §1 Inventory: every scrolling surface, classified
+
+Three kinds, and they want three different answers. Lumping them together
+is how a good idea becomes a bad one: a combat log genuinely does want free
+scrolling, and paging it would be worse than the scrollbar.
+
+- **Chooser** — a list of things you pick one of. The cursor is the point.
+- **Transcript** — an append-only record you read. There is nothing to
+  pick, the rows are wrapped prose of variable height, and it is usually a
+  live region the AT already streams.
+- **Prose** — one block of running text that happens to be too tall.
+
+| Surface | Scroller | Kind | Answer |
+|---|---|---|---|
+| `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
+| `kecleon-shop-dialog` | `.rows` | chooser | cursor list (adopter #2) |
+| `hub-menu.component` | `.menu-scroll` | chooser | cursor list |
+| `rescue-reward-dialog` | body region | chooser | cursor list |
+| `dojo-dialog` | `.tab-panel` | chooser | cursor list |
+| `team-log-dialog` | `.tab-panel` | chooser | cursor list (never overflows; consistency only) |
+| `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
+| `home-visit-dialog` | `.tab-panel` | chooser | cursor list |
+| `bulletin-board-dialog` | `.tab-panel` | chooser | cursor list, variable-height cards — §7 |
+| `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
+| `team-management-dialog` | `.list-scroll` | chooser | already paged; adopt as renderer — §7 |
+| `storage-dialog` | `.bag-scroll` + `.vault-scroll` | chooser ×2 | two disjoint scrollers — §7 |
+| `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | dev surface, low priority |
+| `home-editor` palette | `.rows` | chooser | cursor list |
+| `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
+| `dungeon-message-log` | `.message-preview` | **transcript** | **keeps its scrollbar — §8** |
+| `chat-widget` | `.chat-log` | **transcript** | **keeps its scrollbar — §8** |
+| `chat-widget` | `.quick-menu` | chooser | already a `LibGameMenuComponent` — §5 |
+| `fishing-overlay` | `.log` | **transcript** | **keeps its scrollbar — §8** |
+| `story-text-dialog` | frame body | **prose** | keeps it — §8 |
+| every other dialog | `.frame-body` | mixed | `scroll="body"`, untouched |
+
+Above all of them sits `src/styles.scss:231-240`: `html, body { overflow:
+hidden }`. The app is a fixed-viewport game and the document never scrolls,
+so every scrollbar in the inventory is an *inner* one. That is what makes
+this feature tractable — there is no page scroll to fight.
+
+---
+
+## §2 The affordance
+
+### 2.1 What the source games actually did
+
+Three devices, used together, none of them a drag handle:
+
+1. **▲ / ▼ chevrons** at the list edge, lit only when there is something
+   that way. The Rescue Team / Explorers menus, the shop, the bag.
+2. **A page counter** (`1/3`) when the list is long enough that "more
+   below" is not specific enough to be useful.
+3. **A partially-drawn next row** — the window cuts a row in half so the
+   eye reads "continues". Beautiful, and the one we do not take: it needs
+   sub-row pixel control inside a zoomed pane whose computed heights are
+   fractional, which is the exact class of rounding that produced the
+   double scrollbar this document builds on.
+
+### 2.2 What we ship, per kind
+
+| Kind | Affordance |
+|---|---|
+| Chooser | Chevrons **and** the counter, as one rail below the list: `▲  Page 1 / 18  ▼` |
+| Transcript | A real scrollbar — the retro one, unchanged |
+| Prose | A real scrollbar |
+
+**The rail goes below the list, not at its two edges.** One 44px target row
+instead of two; the counter and the arrows stay adjacent so the whole thing
+reads as a single control; and nothing floats over a clipped region. The
+rejected alternative — a `▲` pinned above the first row and a `▼` below the
+last — is prettier and costs a second target row, splits the affordance in
+half, and puts an absolutely-positioned glyph on top of content inside a
+container whose height is the thing we just took control of.
+
+**We do not touch the retro theme's scrollbar.** It stays correct for the
+surfaces in §8 that genuinely scroll. Cursor lists simply stop having one
+to style, which is why "we removed the scrollbar" is structural here rather
+than cosmetic: the list is `overflow: hidden` and so is the frame body
+(§5.4), and no bar can appear at any zoom.
+
+---
+
+## §3 The interaction
+
+### 3.1 Windowing: render the slice
+
+The list renders `pageSize` rows out of `items` and moves the slice when
+the cursor reaches an edge.
+
+```ts
+readonly window = computed<readonly PmdCursorSlot<T>[]>(() => {
+    const offset = this.offset(), cursor = this.cursor();
+    return this.items()
+        .slice(offset, offset + this.pageSize())
+        .map((item, i) => ({ item, index: offset + i, active: offset + i === cursor }));
+});
+```
+
+`index` is **absolute**, into the whole list, because that is what every
+ARIA attribute needs. Two things that are easy to get wrong:
+
+- **The counter reads off the cursor, not the offset.** Edge-triggered
+  scrolling leaves the offset unaligned (showing rows 2–7 of 104), so an
+  offset-derived counter would sit at "Page 1" while showing page two's
+  rows. `floor(cursor / pageSize)` means "which page-worth of entries am I
+  in", which is what the player is being told.
+- **`atStart`/`atEnd` stay offset-derived.** Those are the "is there
+  anything above/below the *window*" facts the chevrons assert, which is a
+  different question. The two must not be unified.
+
+Both `cursor` and `offset` are clamped computeds over raw signals, so a
+list that shrank under the cursor (an item bought, a Pokémon set free)
+cannot leave either pointing past the end at a blank window.
+
+`pageSize` is **declared, never measured** — a PMD menu shows a fixed small
+number of entries. It lives in `shared/config/balance.config.ts` as
+`cursorListWindow: 6`, next to `rosterPageSize: 50`, per CLAUDE.md's "all
+tuning numbers" rule. §3.5 says what that number is bounded by, and it is
+the pattern's one honest limitation.
+
+### 3.2 The contract
+
+- **The cursor clamps; it never wraps.** `board-grid.component.ts:250-255`
+  already made and documented this call (a wrap is disorienting for a
+  sighted player and actively misleading for one navigating by
+  announcement). Windowing adds a second reason: wrapping teleports the
+  window with zero visual continuity, and it would make "▲ is hidden" and
+  "Up goes to the bottom" true at the same time — the one thing the
+  chevrons must never do. This diverges from `DialogService`'s wrapping
+  walk on purpose, and the divergence is principled: that walk is a *cycle
+  of heterogeneous controls* and a dialog has no top, whereas a list has a
+  first item and a last item.
+- **The window follows at the edge, minimally**: `if (next < offset) offset
+  = next; else if (next >= offset + size) offset = next - size + 1`.
+  Centring would move the window on every keypress, churning the text under
+  the cursor and flickering the counter.
+- **Page jump** (PageUp/PageDown, L1/R1, a chevron tap) snaps the offset to
+  a page boundary and lands the cursor on that page's first row, so the
+  window and the counter agree afterwards.
+- **At the ends: no move and no sound.** An edge blip on every repeat of a
+  held key is audio spam.
+- Cursor moves play `menuSelect` at `UI_SFX_VOLUME.menuNav` — the same blip
+  the dialog walk and the game menus play, or movement inside the list
+  would be silent relative to movement outside it.
+- **`pointTo()` vs. an internal move**: `(focus)` and mouse hover move the
+  cursor *without* pulling focus, since it is already there. Tabbing or
+  clicking into the middle of the list keeps the cursor in sync; only
+  key/pad moves request focus.
+- **Focus follows the cursor only when focus was already inside the
+  list.** A key press or a pad page-turn always satisfies that — the event
+  reached the list from a focused row. A **chevron tap does not, and must
+  not**: yanking focus off the ▼ the player just pressed means they cannot
+  press it twice.
+- **Focus moves in an `afterRenderEffect`**, gated on a request counter so
+  first paint never steals focus. The roving tabindex makes the cursor row
+  *the* tab stop, so a move that does not carry DOM focus is a move no
+  screen reader hears about — and a move that shifts the window focuses a
+  row that did not exist when the key was pressed, which is why it must be
+  after render rather than synchronous.
+- **Left/Right are declined** and handed back to the wrapping global walk.
+  This is the easy part to get wrong: if the cursor clamps *and* the list
+  eats all four arrows, a pad user can never reach the tab strip or the
+  Leave button — a 2.1.1 keyboard trap a directive-only spec would not
+  surface.
+- **Disabled rows stay focusable** — `aria-disabled`, never `disabled`,
+  with activation guarded in the handler. With a cursor list, index *n*
+  maps to row *n*; a non-focusable row either breaks that invariant or
+  needs a skip-list that desynchronises `aria-posinset`. And a locked
+  dungeon's level range is precisely what a planning player wants to read;
+  `[disabled]` hides it from exactly them.
+
+### 3.3 Both input worlds
+
+A pointer-only affordance is the defect the UI-chrome audit filed against
+the home editor (`docs/audit/2026-09-11-ui-chrome.md:653-660`). Concretely:
+
+**Angular UI world (`LibGamepadService`) — keyboard and pad are ONE code
+path.** `DialogService` matches the list's `data-pmd-arrow-owner`
+attribute, stops consuming the arrows, and `forwardToArrowOwner`
+(`dialog.service.ts:288-294`) re-dispatches the gamepad d-pad as a **real
+`keydown`** on the focused row. That event bubbles from the row button to
+the list container, so one `onKeydown` serves both: a pad binding can never
+drift from its key, and the d-pad needs no separate registration.
+
+**Page turning** is PageUp/PageDown plus L1/R1, the latter registered as
+namespaced `pmdCursorPagePrev` / `pmdCursorPageNext`, matching
+`team-management-dialog`'s convention (`:73-76`). Two things the
+implementation has to handle, both of which bite silently:
+
+- **Refcount the registration.** `registerAction` overwrites by name on a
+  root singleton, so two cursor lists alive at once (a tabbed dialog,
+  later) must not let the first teardown unregister the survivor's binding.
+  The count is keyed on the *service* via a `WeakMap`, for the same reason
+  the sprite refcount is keyed on the texture registry rather than the
+  process.
+- **Filter by focus.** Pad actions are global; the subscription acts only
+  when the host contains `document.activeElement`, or every list in the app
+  pages at once. This also means `team-management-dialog` must drop its own
+  `pmdRosterPagePrev/Next` registrations when it migrates, or L1 pages
+  twice.
+
+**Phaser gameplay world (`shared/lib/input/gamepad-poll.ts`) stays
+separate.** A cursor list only ever runs in the Angular UI world, and the
+Phaser poll is gated by `DialogService.hasOpenDialogs()` (in use at
+`hub-world.scene.ts:581,617,712` and `plot.scene.ts:265,518,846,…`), so
+gameplay never reads the press that moved the cursor. An overlay-mounted
+cursor list (hub-menu, later) additionally gates on its own open state, as
+`hub-menu.component.ts:240-280` already does. Stated here so a future
+migration of the dungeon ground menu does not collapse the two worlds.
+
+### 3.4 Touch
+
+Touch is where a strict no-free-scrolling rule fights the platform, so it
+is defined **positively** rather than as a suppression. With the slice
+rendered there is nothing off-window to momentum-scroll in the first place.
+
+1. **Tap a row** = put the cursor there and activate. Rows are already
+   buttons, so this is the browser's. `(pointerenter)` → cursor is gated to
+   `pointerType === 'mouse'`, so a tap does not fire a phantom
+   hover-preview before the activation.
+2. **▲/▼ are real named `<button>`s**, 44px minimum box, one page per tap,
+   glyph in an `aria-hidden` span. `disabled` + `visibility: hidden` at the
+   ends, so the row does not reflow between pages.
+3. **Drag-to-page is designed but not built** (§11). A vertical pointer
+   drag past a threshold turns one page, `touch-action: pan-x`, synthetic
+   click suppressed past the threshold. Deferred because *the threshold is
+   the design* and it cannot be verified without Playwright.
+
+### 3.5 Behaviour across the 0.75×–2× player scale range
+
+Dialogs are **screen space** (a CDK pane: `zoom: --ui-magnification`,
+`--ui-font-scale` is 1, viewport units multiply by `--ui-dialog-zoom-inv`).
+Read `shared/config/ui-scale.config.ts` before sizing anything here. Four
+consequences:
+
+- **The line-box trap bites this feature specifically.** `line-height:
+  normal` is re-resolved *and re-rounded to whole device pixels* at every
+  used font size, so screen-space text must state an explicit unitless
+  line-height. But `UI_FONT_LINE_HEIGHT` (0.625, `:250`) is the **game
+  font's own** box — and **▲/▼ are glyphs `Pokemon-MD` does not have**, so
+  they are laid out by the taller fallback face and 0.625 would collapse
+  them. Therefore: chevron glyph spans get `line-height: 1` and the button
+  is sized by an explicit min box; the `Page 1 / 18` counter is all
+  game-font text and gets `0.625`.
+- **Target size.** Chevrons are authored at 44px min-width/height, the same
+  box `board-grid.component.ts:110-113` already uses inside a zoomed pane.
+  That renders at 44 × magnification device px — ≥57 at the legibility
+  floor (`MIN_UI_MAGNIFICATION = 1.3`) and larger throughout the range.
+- **The `pageSize` ceiling — the honest limitation.** The frame caps at
+  `92dvh × --ui-dialog-zoom-inv` (dungeon-select asks for 70dvh), so at the
+  top of the scale range or on a short viewport a too-large `pageSize`
+  clips rows **with no scroll to recover them** — `overflow: hidden` is the
+  whole point. Six full-height dungeon rows plus the pinned pit/raid rows
+  and the rail fit a 900px-tall viewport at the floor; eight do not, which
+  is why `cursorListWindow` is 6 and not the 8 a plain menu row would
+  allow. **A landscape phone (≈390px tall → ≈210 authored px of frame) is
+  still short of even six**, and there the design is a regression against
+  the scrollbar it replaces. That case is what makes the measured
+  `pageSize="auto"` in §11 a real ticket rather than a nicety, and it is
+  the one thing a reviewer should push on.
+- **Row sizing** keeps the `calc(13px * var(--ui-font-scale, 1))` idiom,
+  the documented way a component renders identically at either mount point.
+  Never reference `--ui-scale` and never use `vh`/`vw` inside a pane
+  without the `--ui-dialog-zoom-inv` factor.
+
+---
+
+## §4 Accessibility (WCAG 2.2 AA)
+
+Hiding a real scrollbar is only acceptable if what replaces it is at least
+as usable, including for someone navigating by screen reader. The scrollbar
+we removed was never announced as a position; `aria-posinset` is.
+
+| | |
+|---|---|
+| Container | `role="list"` (set by the directive, not left to the consumer's `<ul>`: `list-style: none` drops list semantics in Safari) + `aria-label` + `aria-describedby` → a visually-hidden `Page 1 of 18, 104 entries` |
+| Row | `<li>` with `aria-posinset` = absolute index + 1 and `aria-setsize` = the whole list — both valid on `listitem`, neither valid on `button`, and set by the row directive so a consumer cannot forget them |
+| Cursor | `aria-current` on the row's button (`aria-selected` is not valid on `button`) |
+| Disabled | `aria-disabled` + the state in visible words ("Locked"), never colour alone (1.4.1) |
+| Tab order | one stop per list, via roving tabindex — `board-grid`'s pattern |
+| Chevrons | real named `<button>`s, 44px box, glyph `aria-hidden`, `line-height: 1` |
+| Counter | `aria-hidden` decoration plus a `role="status" aria-live="polite"` line written **only on page change** |
+| Focus | `:focus-visible` outline *in addition to* the cursor highlight, never instead of it |
+
+**2.1.1 Keyboard.** The cursor spans `0..total-1` and the window is derived
+from it, so no item can be visually stranded: reaching an item is exactly
+moving the cursor to it. Home/End reach the extremes in one press,
+PageUp/PageDown one page per press, Left/Right and Tab exit the list. There
+is no trap, because the decline path (§5.3) is the documented way out — and
+that is fenced by a spec, not by a convention.
+
+**1.3.1 Info and Relationships.** List/listitem relationships and set
+position live in the roles and in `aria-posinset`/`aria-setsize` — *not* in
+the ▲/▼ glyphs or the `1/18` text, both of which are `aria-hidden`
+decoration with named-button and `describedby` equivalents. Strip every
+style from the page and the structure is still in the markup.
+
+**4.1.3 Status messages.** The page counter changes are announced once per
+page, politely. Cursor moves announce nothing: position is already carried
+by `aria-posinset`, and a live region on every arrow press is a torrent.
+
+---
+
+## §5 How it becomes shared
+
+### 5.1 Reuse review (what already exists)
+
+- **`LibGameMenuComponent`** (`libs/ngx-ui/.../lib-game-menu.component.ts:118`)
+  is already `@angular/aria` `Listbox`/`Option` with roving tabindex,
+  arrows, Home/End, typeahead, pad and SFX. **Keep it for short,
+  fully-rendered menus** (`menu-overlay`, the chat widget's Quick Chat). It
+  cannot be the long-list answer: the Aria listbox pattern's invariant is
+  "the rendered options *are* the list", so with a window `Home`/`End`/
+  typeahead would silently mean first/last **visible** — wrong in a way
+  nobody notices until a player complains.
+- **`@angular/aria`** is a declared dependency (`package.json:34`) with
+  zero direct app imports today, for the same reason. Roles are
+  hand-authored, as `board-grid` already does.
+- **`roster-query.ts:109-117`** — `pageCountFor` / `clampPage` are pure and
+  Angular-free. Imported, not re-derived.
+- **`RosterQueryStore`** pages the *data* (async, RxDB
+  `.find().sort().skip().limit()`, 1000 entries that cannot be in memory,
+  server-paged tabs later). The retro list windows the *viewport* (all rows
+  in hand, synchronous, counter derived rather than input). Same principle,
+  deliberately different machinery; the convergence point is data paging
+  underneath and cursor windowing on top, with one page counter, which is
+  why the list's inputs are shaped so `team-management` can adopt it with
+  `pageSize === BALANCE.rosterPageSize`.
+- **`LibIconRailComponent`**'s `overflowing()/atStart()/atEnd()` signals are
+  the precedent for the edge-detection API shape (horizontal only, so not
+  directly reusable).
+
+### 5.2 A directive family, not a component
+
+`src/app/shared/components/cursor-list/` — deliberately **outside**
+`shared/components/dialog/`, so the ownership audit's `readdirSync` walk
+does not sweep up a rail component that has no scroller.
+
+| File | Owns |
+|---|---|
+| `pmd-cursor-list.directive.ts` | `[appPmdCursorList]`, `exportAs: 'appPmdCursorList'` — items, cursor, window offset, page math, container ARIA, keydown, pad paging, SFX, focus |
+| `pmd-cursor-row.directive.ts` | `[appPmdCursorRow]` — `aria-posinset`/`aria-setsize`, cursor class, self-registration, `focus()` |
+| `pmd-cursor-rail.component.ts` | `<app-pmd-cursor-rail [list]="…">` — ▲ / `Page 1 / 18` / ▼, the live region, the `describedby` text |
+
+Why a directive family and not a component: the ~14 chooser lists in §1
+render heterogeneous rows — dungeon-select is one big button with three
+stacked spans, kecleon is a name + price + Buy button, bulletin-board is a
+multi-line card. A component that *owned* row markup needs a per-dialog
+config object and becomes a 400-line `RowConfig`. A component that
+*projects* rows cannot render a slice at all, because the consumer's `@for`
+is what produces the nodes. A directive leaves the markup alone and still
+owns every ARIA attribute that must not drift from the window.
+
+`overflow: hidden` is a **host binding**, not a stylesheet rule, so the
+literal string `overflow-y: auto` never appears in a consumer's source and
+the ownership audit's regex stays honest.
+
+An input on `PmdDialogFrameComponent` was rejected: the frame is a *panel*
+(its docblock insists), a dialog can hold two lists (kecleon's tabs), and a
+frame input would not help the non-dialog cursor lists (`hub-menu`, the
+dungeon ground menu) that will want this later.
+
+### 5.3 The `DialogService` seam — opt-in only
+
+`DialogService` listens in the **capture** phase and `stopPropagation()`s
+before any component handler runs, so a cursor list cannot receive arrows
+until `arrowOwner` matches it. Two edits, both small:
+
+```ts
+const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
+
+/** Escape valve for an arrow owner that DECLINES a direction. */
+walkFocus(direction: 1 | -1): void { this.moveFocus(direction); }
+```
+
+> **⚠ The dangerous version of this change is widening it to
+> `[role="listbox"]`.** `partner-select-dialog.component.ts:40` and
+> `story-text-dialog.component.ts:111` already declare that role with **no
+> arrow handling at all** — they depend entirely on the global walk.
+> Matching listbox would make `DialogService` bail, nothing else would
+> handle the keys, and every partner card would become keyboard-
+> unreachable: a 2.1.1 failure on character creation. Permanently fenced by
+> a spec in §9.
+
+Risk to existing dialogs is zero: nothing carries the attribute until it
+opts in.
+
+### 5.4 `scroll="none"` — the third frame mode
+
+`PmdDialogFrameComponent` takes `'body' | 'child' | 'none'`, host-binds
+`.scroll-none`, and gets a **separate** CSS rule pinning the body to
+`overflow-y: hidden`. Separate, not grouped with `.scroll-child`: the
+ownership spec asserts each mode with a per-selector regex, and a grouped
+selector would satisfy both for the wrong reason.
+
+The consumer audit needs a third branch, placed **first**, because
+`DECLARES_CHILD_SCROLL` matches the *bound* form `[scroll]=` too: once
+dungeon-select loses its `overflow-y: auto`, the "no scroller ⇒ must not
+declare" branch would fire on its surviving binding. The new branch asserts
+the honest thing instead — a cursor-list dialog must have no scroller *and*
+must declare `scroll="none"`.
+
+---
+
+## §6 The prototype: `dungeon-select-dialog`
+
+**Why this one.** `DUNGEON_REGISTRY` is **104 entries**, always, on every
+save — at six visible rows that is 18 pages and a scrollbar thumb ~6%
+tall, so the pattern is unambiguously *better* rather than merely
+different. One focusable per row. The list is the dialog's only scroller.
+Its array is a pure `computed` over a frozen registry, so it is the only
+candidate that **cannot mutate while open** — v1 need not answer "what does
+the cursor do when a row vanishes under it". And the pinned pit/raid rows
+above the list, plus the second confirm mode, prove the mechanism is a
+*widget* and not a dialog layout, so it composes into the tabbed dialogs
+later without a second design.
+
+What changed:
+
+- `<ul class="dungeon-list">` gains `[appPmdCursorList]="rows()"`,
+  `#list="appPmdCursorList"`, `[ariaLabel]`; the `@for` iterates
+  `list.window()` and the `<li>` takes `[appPmdCursorRow]="slot"`.
+- The button keeps its markup and gains `[attr.tabindex]="slot.active ? 0 :
+  -1"`, `[attr.aria-current]` and `(focus)="list.pointTo(slot.index)"`.
+  That tabindex line is the one piece of consumer boilerplate, and it is
+  exactly the line `home-editor.component.ts:123` already writes.
+- `[disabled]="!row.unlocked"` → `[attr.aria-disabled]`. `choose()` already
+  guarded, and the visible `Locked` span already carried the state in words.
+- `.dungeon-list` loses `flex/min-height/overflow-y`; `.dungeon-list
+  .dungeon-row` gains a fixed height so the window cannot jitter between a
+  page of unlocked rows (three stacked meta lines) and a page of locked
+  ones (one span).
+- `[scroll]="confirming() ? 'body' : 'child'"` → `… : 'none'`.
+- `<app-pmd-cursor-rail [list]="list" />` under the list, **inside the same
+  `@if` branch** — content projection only sees top-level nodes.
+
+**The rows stay plain `<button>`s with no explicit ARIA role**, and that is
+load-bearing rather than incidental: `e2e/tests/dungeon-run.spec.ts:50`
+finds Tiny Woods with `getByRole('button', { name: /tiny woods/i })`, and
+an explicit `role="option"` overrides the implicit button role and silently
+stops that matching. `home-editor.component.ts:110-113` had already made
+the same call for the other reason — an option may not own an interactive
+descendant. `<ul role="list">` → `<li>` (carrying posinset/setsize) →
+`<button>` gets correct semantics *and* keeps the selector.
+
+**New i18n.** One family, `list_nav.*` (`page`, `page_announce`,
+`description`, `prev_page`, `next_page`) plus `dungeon_select.list`, in
+`public/i18n/{en,es,ja}.json` (English values in all three, per the launch
+policy — the keys must exist everywhere). `validate-story-keys.ts` only
+scans `story.*`, so the real guard is the specs' `en.json` shim, which
+throws on a missing key.
+
+---
+
+## §7 Migration: the remaining scrollers
+
+Not a sweep. Each of these is a ticket, and several of them are also
+claimed by the UI-chrome audit's serialized block
+(`docs/audit/2026-09-11-ui-chrome.md:788-806`) — running both concurrently
+recreates, file for file, the conflict that produced that audit.
+
+**Tier 1, mechanical.** `kecleon-shop` (adopter #2; retires the
+`hovered` signal and the `(mouseenter)`/`(focus)` pair repeated on six
+controls across three tabs, in favour of the list's own cursor), `hub-menu`, `rescue-reward`, `dojo`,
+`home-visit`, `home-editor`'s palette. `team-log` never overflows, so it is
+consistency only — and **its spec asserts a full row count**, which a
+windowed list deliberately violates; the spec has to move to "the window
+plus the counter account for all of them", not be relaxed.
+
+**Tier 2, needs a decision first.**
+
+- `storage-dialog` — two disjoint scrollers side by side. Two cursors, or a
+  two-panel redesign where one side is the chooser and the other is detail.
+  Do not ship two lists both claiming L1/R1 without answering §3.3's focus
+  filter first.
+- `home-residents` — the candidate list is roster-sized. The genuine
+  convergence case for §5.1's "data paging underneath, cursor windowing on
+  top".
+- `team-management` — already paged. The migration is "adopt the list as
+  the renderer, keep `RosterQueryStore` as the source", and it must drop
+  its own `pmdRosterPagePrev/Next` registrations in the same commit.
+- `bulletin-board` — 5 tabs, variable-height cards, async content. A fixed
+  `pageSize` over variable-height rows is where §3.5's ceiling hurts most.
+- `trade-post` — **its spec already asserts on a literal `'▲'` at
+  `:128`** (a sort-direction marker), which will collide with the new
+  chevrons the moment both are in one DOM. Fix the selector, not the glyph.
+
+---
+
+## §8 What keeps free scrolling, and why that is the rule
+
+`dungeon-message-log` (`role="log" aria-live="polite"`), `chat-widget`'s
+`.chat-log` (tail-follow at `:463-469`), `fishing-overlay`'s `.log`, and
+`story-text-dialog`'s prose body **keep their scrollbars**. Four reasons,
+any one of which would be enough:
+
+1. A cursor list is a **chooser**. A log has nothing to act on, so a cursor
+   on it would be a cursor that selects nothing.
+2. Rows are variable-height wrapped prose; a fixed `pageSize` over them
+   windows an arbitrary amount of text.
+3. They are live regions AT already streams. Chunking a stream into pages
+   fights the thing that is already working.
+4. They append asynchronously *while open*, which is exactly the case §3.1
+   deliberately did not have to solve for v1.
+
+**The chat widget is the rule already shipped, side by side.** Its Quick
+Chat chooser is a cursor-style menu (`LibGameMenuComponent`, `:87-95`) and
+the transcript beside it is a scroller. That is the chooser/transcript
+split in one component, and it is written down here as policy so nobody
+"finishes the migration" by converting the combat log.
+
+---
+
+## §9 Tests
+
+**`cursor-list/pmd-cursor-list.spec.ts`** — a host with 12 items and
+`pageSize: 4`. This is testable in jsdom *because* the pattern renders a
+slice: the mechanism is index arithmetic and its entire observable surface
+is DOM attributes and node counts. No `offsetHeight`, no `scrollTop`, no
+`scrollIntoView`, no `ResizeObserver` — all of which jsdom stubs to 0 or
+does not implement, and all of which the rejected designs in §10 needed.
+
+| Test | Fences |
+|---|---|
+| exactly `pageSize` rows, absolute `aria-posinset`/`aria-setsize` | a window that renumbers against the slice — AT saying "1 of 4" for row 9 |
+| the window follows at the edge and **not before** | a "simplification" to centred scrolling |
+| Up on row 0 clamps, does not wrap | a future edit importing `DialogService`'s wrap semantics |
+| PageDown snaps to a boundary and lands on that page's first row | an unaligned offset, i.e. a counter that disagrees with the window |
+| Home/End reach the extremes and pull the window | an offset that does not follow a jump |
+| exactly one row in the tab order, and it is the cursor row | a broken roving tabindex — 104 tab stops |
+| the cursor row is re-focused after the window shifts | focusing synchronously; the row does not exist yet |
+| a locked row stays focusable, announces "Locked", does not activate | reverting to `[disabled]`, which desyncs cursor index from focus index |
+| ▲ disabled at the top, ▼ at the bottom, both named | a glyph-named button (4.1.2) |
+| a chevron tap turns the page and keeps its own focus | focus yanked into the list, so ▼ cannot be pressed twice |
+| page changes announce politely; **cursor moves announce nothing** | a live-region torrent on every arrow press |
+
+**`dialog.service.spec.ts`** (extending the existing `arrow-key ownership`
+block): arrows left alone inside `[data-pmd-arrow-owner]`; **focus still
+walked inside a plain `role="listbox"`** — the most important test in the
+change, per §5.3; `walkFocus` is public.
+
+**`dialog-scroll-ownership.spec.ts`**: `scroll="none"` sets `.scroll-none`
+and its CSS rule exists *as its own selector*; the consumer audit's third
+branch.
+
+**`dungeon-select-dialog.component.spec.ts`**: the four existing tests
+unchanged, plus one window of rows numbered against 104, the counter over
+the whole registry, locked rows focusable, one tab stop.
+
+Playwright is out of scope for the job that shipped this, but
+`dungeon-run.spec.ts` is left *able* to pass — see §6's note on the button
+role. It is unverified, not verified-green.
+
+---
+
+## Definition of done
+
+- [x] `PmdDialogFrameComponent` takes `scroll="none"`, with its own CSS rule and spec half
+- [x] `cursor-list/` directive family + rail, with `pmd-cursor-list.spec.ts`
+- [x] `DialogService`: `data-pmd-arrow-owner` opt-in + public `walkFocus`, with the `role="listbox"` guard spec
+- [x] `dungeon-select-dialog` retrofitted; four existing specs green unmodified
+- [x] `BALANCE.cursorListWindow`; `list_nav.*` + `dungeon_select.list` in en/es/ja
+- [x] `dialog-scroll-ownership.spec.ts` third branch
+- [x] This document + the README index row
+- [ ] Playwright `dungeon-run.spec.ts` re-run (out of scope for the fleet job that shipped this)
+
+## Ticket decomposition
+
+**R1 — measured `pageSize="auto"`.** A `ResizeObserver` on the list plus a
+measured row height, so the window is what actually fits. Justified by
+§3.5's landscape-phone case, which is a live regression against the
+scrollbar the prototype replaced. Touches `cursor-list/` only.
+
+**R2 — drag-to-page touch gestures.** Vertical pointer drag ≥24px = one
+page, `touch-action: pan-x`, synthetic click suppressed past the threshold.
+Deferred because the threshold *is* the design and it cannot be verified
+without Playwright. Depends on nothing; do it in a session that can run e2e.
+
+**R3 — `semantics="multi"`.** Grid semantics for rows with several controls
+(kecleon's name + Buy). Designed, not built: dungeon-select does not
+exercise it, and unexercised code in a shared primitive is how a config
+object starts. Built by adopter #2, against a real consumer.
+
+**R4 — Tier 1 migration** (§7). Six mechanical adopters, one commit each.
+`team-log`'s row-count spec is rewritten, not relaxed.
+
+**R5 — Tier 2 migration** (§7). One ticket per dialog, each starting with
+the decision named there. `trade-post`'s `'▲'` spec collision is part of
+its ticket.
+
+**R6 — `story-text-dialog.component.ts:331-336`, a bug found en route, not
+fixed here.** It registers `@HostListener('document:keydown.arrowup')` — a
+*bubble-phase* document listener — but `DialogService.onKeydown` is
+capture-phase and calls `stopPropagation()`, so it never fires. The ▶
+cursor sits on option 0 while real focus moves elsewhere, and Enter picks
+the wrong reply if the player arrowed down first. Unrelated to this
+document except that reading the seam is what found it.
+
+Acceptance for each follows the house format (lint, `tsc -p
+tsconfig.app.json`, `pnpm run test`, `validate:story-keys`; Playwright
+where the session can run it; `git status --porcelain` in the handoff).

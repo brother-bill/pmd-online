@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import {
     DUNGEON_REGISTRY,
@@ -55,16 +58,22 @@ type Readiness = 'ready' | 'under';
     selector: 'app-dungeon-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
         <!-- Both branches live inside @if/@else, so the confirm-actions row
              cannot reach the footer slot (projection only sees top-level
              nodes) — it stays in the body flow, as before. -->
-        <!-- List mode: .dungeon-list owns the scroll (title/pit/raid rows stay
-             pinned). Confirm mode has no child scroller, so the body owns it. -->
+        <!-- List mode: NOTHING scrolls — .dungeon-list is a cursor list, so it
+             renders a window of rows and the rail below says which page they
+             are (doc 29). Confirm mode is a short panel; the body owns it. -->
         <app-pmd-dialog-frame
             label="Choose a dungeon"
-            [scroll]="confirming() ? 'body' : 'child'">
+            [scroll]="confirming() ? 'body' : 'none'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
             @if (pitUnlocked()) {
@@ -105,14 +114,25 @@ type Readiness = 'ready' | 'under';
                 </span>
             </button>
             }
-            <ul class="dungeon-list">
-                @for (row of rows(); track row.def.id) {
-                <li>
+            <!-- A list of BUTTONS with the set position on the <li>: an
+                 explicit role="option" would both override the implicit
+                 button role (e2e/tests/dungeon-run.spec.ts finds rows by
+                 button name) and illegally own an interactive descendant. -->
+            <ul
+                class="dungeon-list"
+                [appPmdCursorList]="rows()"
+                #list="appPmdCursorList"
+                [ariaLabel]="listLabel()">
+                @for (slot of list.window(); track slot.item.def.id) { @let row = slot.item;
+                <li [appPmdCursorRow]="slot">
                     <button
                         type="button"
                         class="dungeon-row"
                         [class.locked]="!row.unlocked"
-                        [disabled]="!row.unlocked"
+                        [attr.aria-disabled]="row.unlocked ? null : 'true'"
+                        [attr.aria-current]="slot.active ? 'true' : null"
+                        [attr.tabindex]="slot.active ? 0 : -1"
+                        (focus)="list.pointTo(slot.index)"
                         (click)="choose(row)">
                         <span class="index">{{ row.def.index }}</span>
                         <span class="name">
@@ -155,6 +175,9 @@ type Readiness = 'ready' | 'under';
                 </li>
                 }
             </ul>
+            <!-- Inside this @if branch, like everything else here: content
+                 projection only sees top-level nodes. -->
+            <app-pmd-cursor-rail [list]="list" />
             } @else {
             <!-- Party confirmation panel (doc 08 §1): party + bag, then enter -->
             <h2 class="title">{{ confirming()!.def.displayName }}</h2>
@@ -221,13 +244,10 @@ type Readiness = 'ready' | 'under';
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                /* Title/banner live in the same @if branch (projection
-                   can't lift them to the header slot), so the LIST owns
-                   the scroll and they stay pinned — declared to the frame
-                   via scroll="child" in list mode */
-                flex: 1;
-                min-height: 0;
-                overflow-y: auto;
+                /* No scroller and no flex growth: PmdCursorListDirective host-
+                   binds overflow: hidden and renders exactly
+                   BALANCE.cursorListWindow rows, so the list is as tall as
+                   its window and the rail sits directly under it. */
             }
 
             .dungeon-row {
@@ -247,10 +267,27 @@ type Readiness = 'ready' | 'under';
                 text-align: left;
             }
 
-            .dungeon-row:hover:not(:disabled) {
+            /* Windowed rows must be pixel-uniform or the list's height (and
+               with it the rail's position) jumps between pages: an unlocked
+               row stacks band/level/readiness in .meta while a locked one
+               renders a single "Locked" span. A fixed count of fixed rows is
+               the retro shape anyway. Only the LIST rows — the pinned
+               pit/raid banners wrap their own longer blurbs. */
+            .dungeon-list .dungeon-row {
+                box-sizing: border-box;
+                height: calc(46px * var(--ui-font-scale, 1));
+                overflow: hidden;
+            }
+
+            .dungeon-row:hover:not([aria-disabled='true']) {
                 background: rgba(255, 255, 255, 0.2);
             }
 
+            /* aria-disabled, not [disabled]: a locked row stays focusable so
+               index n is always row n (a skipped row desynchronises
+               aria-posinset), and its level range is precisely what a
+               planning player wants to read. choose() guards activation
+               and the visible "Locked" span carries the state in words. */
             .dungeon-row.locked {
                 opacity: 0.45;
                 cursor: not-allowed;
@@ -434,6 +471,11 @@ export class DungeonSelectDialogComponent {
                 bossLv: bossLevel(dl),
             };
         }),
+    );
+
+    /** The cursor list's accessible name; the rail supplies the position. */
+    protected readonly listLabel = computed(
+        () => this.trans.instant('dungeon_select.list', { total: this.rows().length }) as string,
     );
 
     constructor() {

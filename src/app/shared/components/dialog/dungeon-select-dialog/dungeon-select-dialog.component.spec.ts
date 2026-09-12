@@ -15,6 +15,7 @@ import {
     enemyLevelForFloor,
 } from '../../../config/dungeon-registry';
 import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * The real en.json, so the spec also fails when a referenced
@@ -148,5 +149,52 @@ describe('DungeonSelectDialogComponent', () => {
         expect(chip).not.toBeNull();
         expect(chip!.classList.contains('under')).toBe(false);
         expect(chip!.textContent).toContain(lookup('dungeon_select.in_range'));
+    });
+
+    /**
+     * The retro-list retrofit (doc 29). 104 dungeons behind a scrollbar is a
+     * thumb ~4% tall; behind a cursor window it is a page number.
+     */
+    describe('cursor windowing', () => {
+        const PAGES = Math.ceil(DUNGEON_REGISTRY.length / BALANCE.cursorListWindow);
+
+        it('renders one window of rows, numbered against all 104 dungeons', async () => {
+            const el = await render();
+            const items = el.querySelectorAll('.dungeon-list li');
+            expect(items).toHaveLength(BALANCE.cursorListWindow);
+            expect(items[0].getAttribute('aria-posinset')).toBe('1');
+            expect(items[0].getAttribute('aria-setsize')).toBe(String(DUNGEON_REGISTRY.length));
+        });
+
+        it('replaces the scrollbar with a page counter over the whole registry', async () => {
+            const el = await render();
+            const counter = el.querySelector('.counter');
+            expect(counter).not.toBeNull();
+            expect(counter!.textContent!.trim()).toBe(
+                lookup('list_nav.page')
+                    .replace('{{page}}', '1')
+                    .replace('{{pages}}', String(PAGES)),
+            );
+        });
+
+        it('keeps a locked row focusable so the cursor index stays the row index', async () => {
+            const el = await render();
+            // The stub unlocks only DUNGEON_REGISTRY[0]; row 2 is locked.
+            const locked = el.querySelectorAll<HTMLButtonElement>('.dungeon-row.locked');
+            expect(locked.length).toBeGreaterThan(0);
+            expect(locked[0].disabled).toBe(false);
+            expect(locked[0].getAttribute('aria-disabled')).toBe('true');
+            // …and says so in words, not colour alone (1.4.1).
+            expect(locked[0].textContent).toContain('Locked');
+        });
+
+        it('is one tab stop, on the cursor row', async () => {
+            const el = await render();
+            const tabbable = Array.from(
+                el.querySelectorAll('.dungeon-list .dungeon-row'),
+            ).filter(b => b.getAttribute('tabindex') === '0');
+            expect(tabbable).toHaveLength(1);
+            expect(tabbable[0].getAttribute('aria-current')).toBe('true');
+        });
     });
 });

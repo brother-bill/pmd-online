@@ -4,7 +4,8 @@
         "in_range": "適正レベル",
         "under_leveled": "レベル不足",
         "readiness_ready": "パーティの平均レベル{{avg}}はこのダンジョンに適しています",
-        "readiness_under": "警告：パーティの平均レベル{{avg}}は敵のレベル{{min}}を大きく下回っています"
+        "readiness_under": "警告：パーティの平均レベル{{avg}}は敵のレベル{{min}}を大きく下回っています",
+        "list": "Dungeons, {{total}} in all"
     },
     "story": {
         "common": {
@@ -1970,5 +1971,12 @@
             "nature": "しんだんの けっか... あなたの せいかくは {{nature}}。",
             "species": "そして あなたは... {{species}} として めざめる! これが いまの あなた。"
         }
+    },
+    "list_nav": {
+        "page": "Page {{page}} / {{pages}}",
+        "page_announce": "Page {{page}} of {{pages}}",
+        "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "prev_page": "Previous page",
+        "next_page": "Next page"
     }
 }

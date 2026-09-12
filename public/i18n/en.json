@@ -6,7 +6,8 @@
         "in_range": "In range",
         "under_leveled": "Under-levelled",
         "readiness_ready": "Your party's average level {{avg}} is within range for this dungeon",
-        "readiness_under": "Warning: your party's average level {{avg}} is far below the level {{min}} enemies here"
+        "readiness_under": "Warning: your party's average level {{avg}} is far below the level {{min}} enemies here",
+        "list": "Dungeons, {{total}} in all"
     },
     "natures": {
         "Hardy": "Hardy",
@@ -2849,5 +2850,12 @@
         "l": "L button: hold to open the move wheel",
         "r": "R button: hold to open the move wheel",
         "start": "Start button: toggle menu"
+    },
+    "list_nav": {
+        "page": "Page {{page}} / {{pages}}",
+        "page_announce": "Page {{page}} of {{pages}}",
+        "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "prev_page": "Previous page",
+        "next_page": "Next page"
     }
 }
