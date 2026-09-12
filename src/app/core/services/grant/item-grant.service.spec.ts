@@ -288,6 +288,73 @@ describe('ItemGrantService — exactly once', () => {
         expect(await after.grants.owedCount()).toBe(0);
     });
 
+    it('a tab that died AFTER the item write settles without paying again', async () => {
+        // The row the dead tab left: claimed, destination recorded, and the
+        // bag stack already at the number it was told to expect.
+        const h = setup({
+            bag: [{ itemId: 'oran_berry', qty: 3 }],
+            pendingGrants: [
+                {
+                    id: 'mission:m1:reward',
+                    itemId: 'oran_berry',
+                    qty: 3,
+                    status: 'delivering',
+                    outcome: 'bag',
+                    expectQty: 3,
+                    createdAt: '2026-09-12T00:00:00.000Z',
+                },
+            ],
+        });
+
+        await h.grants.drain();
+
+        // Reading the stack, not guessing: it reached expectQty, so the
+        // write landed and re-delivering would duplicate the reward.
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+        expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
+    });
+
+    it('a tab that died BEFORE the item write retries rather than losing it', async () => {
+        const h = setup({
+            pendingGrants: [
+                {
+                    id: 'mission:m1:reward',
+                    itemId: 'oran_berry',
+                    qty: 3,
+                    status: 'delivering',
+                    outcome: 'bag',
+                    expectQty: 3,
+                    createdAt: '2026-09-12T00:00:00.000Z',
+                },
+            ],
+        });
+
+        await h.grants.drain();
+
+        // The stack never reached 3 — in fact it does not exist — so the
+        // write did not land and the grant is still owed, then paid.
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+        expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
+    });
+
+    it('an interrupted delivery still counts as owed until it is resolved', async () => {
+        const h = setup({
+            pendingGrants: [
+                {
+                    id: 'g',
+                    itemId: 'oran_berry',
+                    qty: 1,
+                    status: 'delivering',
+                    outcome: 'bag',
+                    expectQty: 1,
+                    createdAt: '2026-09-12T00:00:00.000Z',
+                },
+            ],
+        });
+
+        expect(await h.grants.owedCount()).toBe(1);
+    });
+
     it('a reload AFTER delivery does not hand the reward over twice', async () => {
         const h = setup();
         await h.grants.grant({ id: 'mission:m1:reward', itemId: 'oran_berry', qty: 3 });

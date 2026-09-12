@@ -153,8 +153,16 @@ export interface PmdPendingGrant {
     qty: number;
     /** i18n key suffix under `story.grant.source.*` — the "from where" line. */
     source?: string;
-    status: 'queued' | 'settled';
+    /**
+     * `delivering` is the crash window made readable: the row is claimed and
+     * the item write is in flight. On resume `expectQty` says whether it
+     * landed. See PendingGrantStore.markDelivering.
+     */
+    status: 'queued' | 'delivering' | 'settled';
+    /** While `delivering`, the destination; once settled, how it ended. */
     outcome?: PmdGrantOutcome;
+    /** What the destination stack should read once the write has landed. */
+    expectQty?: number;
     createdAt: string;
     settledAt?: string;
 }

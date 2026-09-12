@@ -69,6 +69,14 @@ export interface GrantRequest {
  *    A reload between the ledger write and the placement leaves the row
  *    QUEUED: the next drain re-offers it. Nothing is lost, nothing doubles.
  *
+ *    The remaining window — a tab dying BETWEEN the item write and the
+ *    settle, two IndexedDB transactions with no way to join them — is the
+ *    one place where guessing costs a duplicate one way and the reward the
+ *    other. So the row is claimed first with the stack size the destination
+ *    should read afterwards (`markDelivering`), and `resumeInterrupted`
+ *    reads the stack rather than guessing. Nothing else can have moved it:
+ *    the page was dead, and the drain runs before any gameplay.
+ *
  * The cutscene guarantee: no code path here blocks on space that cannot be
  * made. The panel always offers "leave it behind", closing it resolves to
  * `pending` rather than hanging, and a non-interactive grant returns
@@ -142,7 +150,12 @@ export class ItemGrantService {
         });
         if (queued === 'settled') return 'already-granted';
 
-        const placed = await this.place(request.itemId, qty);
+        // A row left mid-delivery by a dead tab: resolve which side of the
+        // item write it died on before touching anything.
+        const resumed = await this.resumeInterrupted(request.id);
+        if (resumed) return resumed;
+
+        const placed = await this.place(request.id, request.itemId, qty);
         if (placed) return (await this.store.settle(request.id, placed)) ? placed : 'already-granted';
 
         if (!request.interactive || this.asking) return 'pending';
@@ -155,22 +168,64 @@ export class ItemGrantService {
 
         // Re-read rather than trusting the panel: the player may have closed
         // it on a state their last discard did not actually reach.
-        const retried = await this.place(request.itemId, qty);
+        const retried = await this.place(request.id, request.itemId, qty);
         if (!retried) return 'pending';
         return (await this.store.settle(request.id, retried)) ? retried : 'already-granted';
     }
 
-    /** Bag first (it is where a prize is looked for), storage second. */
-    private async place(itemId: string, qty: number): Promise<'bag' | 'storage' | null> {
-        const space = await readGrantSpace(this.save, itemId);
-        const destination = grantDestination(space, qty);
-        if (destination === 'bag') {
-            return (await this.save.addToBag(itemId, qty, { enforceCap: true })) ? 'bag' : null;
+    /**
+     * Bag first (it is where a prize is looked for), storage second.
+     *
+     * The row is claimed with the expected post-write stack size BEFORE the
+     * item is written, so a tab that dies between the two writes leaves
+     * behind a fact rather than a guess — see `resumeInterrupted`.
+     */
+    private async place(
+        id: string,
+        itemId: string,
+        qty: number,
+    ): Promise<'bag' | 'storage' | null> {
+        const destination = grantDestination(await readGrantSpace(this.save, itemId), qty);
+        if (!destination) return null;
+        const before = await this.stackAt(destination, itemId);
+        // Another tab already owns this row — only one of us may credit.
+        if (!(await this.store.markDelivering(id, destination, before + qty))) return null;
+        const written =
+            destination === 'bag'
+                ? await this.save.addToBag(itemId, qty, { enforceCap: true })
+                : await this.save.storeGranted(itemId, qty);
+        if (!written) {
+            await this.store.requeue(id);
+            return null;
         }
-        if (destination === 'storage') {
-            return (await this.save.storeGranted(itemId, qty)) ? 'storage' : null;
+        return destination;
+    }
+
+    /**
+     * Settle or retry a row the last session died in the middle of.
+     *
+     * Nothing else can have moved the destination stack — the page was dead,
+     * and the drain runs before any gameplay — so the stack reaching
+     * `expectQty` is proof the item write landed, and falling short is proof
+     * it did not. Returns null when there is nothing to resume.
+     */
+    private async resumeInterrupted(id: string): Promise<GrantResult | null> {
+        const row = await this.store.get(id);
+        if (row?.status !== 'delivering') return null;
+        const destination = row.outcome === 'storage' ? 'storage' : 'bag';
+        const landed = (await this.stackAt(destination, row.itemId)) >= (row.expectQty ?? 0);
+        if (!landed) {
+            await this.store.requeue(id);
+            return null;
         }
-        return null;
+        return (await this.store.settle(id, destination)) ? destination : 'already-granted';
+    }
+
+    /** Current stack size for one item on one side, 0 when absent. */
+    private async stackAt(destination: 'bag' | 'storage', itemId: string): Promise<number> {
+        const rows =
+            destination === 'bag' ? await this.save.getBag() : await this.save.getStorage();
+        return rows.find(row => row.itemId === itemId)?.qty ?? 0;
     }
 
     private async askForRoom(

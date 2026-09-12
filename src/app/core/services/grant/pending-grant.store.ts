@@ -63,10 +63,17 @@ export class PendingGrantStore {
         return 'queued';
     }
 
-    /** Everything still owed, oldest first (delivery order is arrival order). */
+    /**
+     * Everything still owed, oldest first (delivery order is arrival order).
+     * Includes `delivering` rows — a row left in that state is a delivery
+     * the tab died in the middle of, and it is owed until someone resolves
+     * which side of the write the death landed on.
+     */
     async queued(): Promise<PmdPendingGrant[]> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdPendingGrants.find({ selector: { status: 'queued' } }).exec();
+        const docs = await collections.pmdPendingGrants
+            .find({ selector: { status: { $in: ['queued', 'delivering'] } } })
+            .exec();
         return docs
             .map(d => d.toJSON() as PmdPendingGrant)
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -79,6 +86,42 @@ export class PendingGrantStore {
     }
 
     /**
+     * Claim a row for delivery, recording WHERE the item is about to go and
+     * what the destination stack should read AFTERWARDS.
+     *
+     * This is the crash-window closure. The item write and the settle are
+     * two separate IndexedDB transactions with no way to join them, so a tab
+     * that dies between them leaves a row that is either already paid or not
+     * — and guessing wrong duplicates the reward or loses it, both of which
+     * the owner ruled out. `expectQty` turns the guess into a read: on
+     * resume, the destination stack either reached that number or it did
+     * not. Nothing else can have moved it, because the page was dead and the
+     * drain runs before any gameplay does.
+     *
+     * Returns false when the row is not `queued` — another tab already has
+     * it, and only one of them may credit.
+     */
+    async markDelivering(
+        id: string,
+        destination: 'bag' | 'storage',
+        expectQty: number,
+    ): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdPendingGrants.findOne(id).exec();
+        if (!doc || doc.status !== 'queued') return false;
+        await doc.incrementalPatch({ status: 'delivering', outcome: destination, expectQty });
+        return true;
+    }
+
+    /** Hand a claimed-but-unlanded row back for a fresh attempt. */
+    async requeue(id: string): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdPendingGrants.findOne(id).exec();
+        if (!doc || doc.status !== 'delivering') return;
+        await doc.incrementalPatch({ status: 'queued', outcome: undefined, expectQty: undefined });
+    }
+
+    /**
      * Close a grant out. Returns false when the row is missing or ALREADY
      * settled — that return is the exactly-once gate every caller checks
      * before it credits, so two racing deliveries can only pay one.
@@ -86,7 +129,7 @@ export class PendingGrantStore {
     async settle(id: string, outcome: PmdGrantOutcome): Promise<boolean> {
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();
-        if (!doc || doc.status !== 'queued') return false;
+        if (!doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
         await doc.incrementalPatch({
             status: 'settled',
             outcome,

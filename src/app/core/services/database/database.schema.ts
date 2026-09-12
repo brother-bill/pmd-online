@@ -261,13 +261,24 @@ export const pmdPendingGrantSchema = {
         source: {
             type: 'string',
         },
-        /** 'queued' = still owed; 'settled' = paid, declined, or replayed. */
+        /**
+         * 'queued' = still owed; 'delivering' = claimed with the item write
+         * in flight; 'settled' = paid, declined, or replayed.
+         */
         status: {
             type: 'string',
         },
-        /** How a settled row ended: 'bag' | 'storage' | 'declined'. */
+        /** Destination while delivering, then how the row ended. */
         outcome: {
             type: 'string',
+        },
+        /**
+         * What the destination stack should read once the write lands — the
+         * only way to tell, after a tab dies mid-delivery, whether the item
+         * was credited. Guessing either way duplicates or loses it.
+         */
+        expectQty: {
+            type: 'number',
         },
         createdAt: {
             type: 'string',
