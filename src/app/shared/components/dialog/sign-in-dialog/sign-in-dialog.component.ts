@@ -1,11 +1,12 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    ViewChild,
+    effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
-import type { AfterViewInit, ElementRef } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -33,10 +34,18 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
                 lives safely on this device.
             </p>
             } @else if (auth.isSignedIn()) {
+            <!-- Signed in is the session; the NAME is a separate fetch, so the
+                 two are rendered as the two facts they are rather than one. -->
+            @if (auth.user(); as user) {
             <p class="body">
-                Signed in as <strong>{{ auth.user()?.name }}</strong>
-                <small>({{ auth.user()?.email }})</small>
+                Signed in as <strong>{{ user.name }}</strong>
+                <small>({{ user.email }})</small>
             </p>
+            } @else {
+            <p class="body" role="status">
+                Signed in on this device — still fetching your account details.
+            </p>
+            }
             @if (fork(); as blob) {
             <p class="body">
                 A cloud save from <strong>{{ forkDate(blob) }}</strong> is newer than this
@@ -137,24 +146,31 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
         `,
     ],
 })
-export class SignInDialogComponent implements AfterViewInit {
+export class SignInDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly auth = inject(PmdAuthService);
     private readonly sync = inject(SyncService);
 
-    @ViewChild('gsiButton') gsiButton?: ElementRef<HTMLElement>;
+    private readonly gsiButton = viewChild<ElementRef<HTMLElement>>('gsiButton');
+    /** The host we already rendered into — renders exactly once per element. */
+    private renderedHost: HTMLElement | null = null;
 
     protected readonly buttonReady = signal(false);
     protected readonly notice = signal('');
     protected readonly fork = signal<PmdSaveBlob | null>(null);
 
-    ngAfterViewInit(): void {
+    constructor() {
         this.auth.onSignedIn = () => void this.resolveSaves();
-        if (!this.auth.isSignedIn() && this.gsiButton) {
-            void this.auth
-                .renderSignInButton(this.gsiButton.nativeElement)
-                .then(ok => this.buttonReady.set(ok));
-        }
+        // The host only exists in the signed-out branch, and that branch can
+        // be entered long after the view first settles: a restored session
+        // that the server rejects, or a sign-out from this very dialog. So
+        // the button is rendered whenever a host appears, not once on init.
+        effect(() => {
+            const host = this.gsiButton()?.nativeElement ?? null;
+            if (!host || this.auth.isSignedIn() || host === this.renderedHost) return;
+            this.renderedHost = host;
+            void this.auth.renderSignInButton(host).then(ok => this.buttonReady.set(ok));
+        });
     }
 
     protected forkDate(blob: PmdSaveBlob): string {
@@ -180,15 +196,10 @@ export class SignInDialogComponent implements AfterViewInit {
     protected signOut(): void {
         this.auth.signOut();
         this.fork.set(null);
+        this.buttonReady.set(false);
         this.notice.set('Signed out. Your save stays on this device.');
-        // Re-render the button for a fresh sign-in
-        setTimeout(() => {
-            if (this.gsiButton) {
-                void this.auth
-                    .renderSignInButton(this.gsiButton.nativeElement)
-                    .then(ok => this.buttonReady.set(ok));
-            }
-        });
+        // No re-render here: the signed-out branch brings a fresh host with
+        // it, and the effect above renders into whatever host it is handed.
     }
 
     private async resolveSaves(): Promise<void> {

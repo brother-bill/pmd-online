@@ -56,17 +56,51 @@ export class PmdAuthService {
     private refreshInFlight: Promise<string | null> | null = null;
 
     private readonly _user = signal<PmdUser | null>(null);
+    /**
+     * Does this device hold an account session? True the instant stored
+     * tokens are read — before `/auth/current-user` has answered for them.
+     */
+    private readonly _session = signal(false);
+    private readonly _resolving = signal(false);
+
+    /** The signed-in player's profile, or null until it has been fetched. */
     readonly user = this._user.asReadonly();
-    readonly isSignedIn = computed(() => this._user() !== null);
+    /**
+     * True while a restored session is still being validated. Only surfaces
+     * that show the profile ITSELF need this; a gate asking "does this player
+     * have an account" wants `isSignedIn`.
+     */
+    readonly resolving = this._resolving.asReadonly();
+
+    /**
+     * Is there an account behind this player?
+     *
+     * Deliberately the SESSION, not the profile. Reading `user() !== null`
+     * here is the bug that told a signed-in owner to sign in (playtest
+     * 2026-09-12): the profile arrives from `/auth/current-user` a network
+     * round trip after boot, so every dialog opened inside that window — the
+     * coin toss, the Post, the board, the register, the road sign — showed
+     * its guest branch to a player who had been signed in for weeks, and with
+     * api-time unreachable it never resolved at all.
+     *
+     * A stored session IS signed in until the server says otherwise, and
+     * `fetchCurrentUser` signing out on a 401 is what makes that "until"
+     * real: an expired refresh token clears the session, an unreachable
+     * server does not.
+     */
+    readonly isSignedIn = computed(() => this._session() || this._user() !== null);
 
     /** Callbacks fired after a successful interactive sign-in (sync flow). */
     onSignedIn?: () => void;
 
     constructor() {
         this.tokens = this.readStoredTokens();
+        this._session.set(this.tokens !== null);
         if (this.tokens) {
-            // Session restore: validate silently; failures just sign out
-            void this.fetchCurrentUser();
+            // Session restore: validate silently. A 401 signs out; a network
+            // failure leaves the session standing, because it is not evidence.
+            this._resolving.set(true);
+            void this.fetchCurrentUser().finally(() => this._resolving.set(false));
         }
     }
 
@@ -126,7 +160,14 @@ export class PmdAuthService {
 
     /**
      * Valid bearer token for API calls, refreshing when close to expiry.
-     * Null when signed out (callers degrade to offline behavior).
+     *
+     * **Null is not proof of a signed-out player.** It is equally what a
+     * refresh that could not reach api-time returns — the session survives
+     * that on purpose (see `refreshTokens`). Callers that merely make a
+     * request should degrade and say nothing; a caller that puts WORDS on
+     * screen must ask `isSignedIn()` before telling anyone to sign in,
+     * because "sign in" at someone who already did is a dead end with no
+     * action behind it.
      */
     async getValidAccessToken(): Promise<string | null> {
         if (!this.tokens) return null;
@@ -143,6 +184,7 @@ export class PmdAuthService {
 
     signOut(): void {
         this.tokens = null;
+        this._session.set(false);
         this._user.set(null);
         try {
             localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -210,6 +252,7 @@ export class PmdAuthService {
 
     private storeTokens(tokens: StoredTokens): void {
         this.tokens = tokens;
+        this._session.set(true);
         try {
             localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens));
         } catch {
