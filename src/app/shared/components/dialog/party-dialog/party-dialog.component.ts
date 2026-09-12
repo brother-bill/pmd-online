@@ -56,6 +56,11 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
                 Party code: <strong class="code">{{ session.shareCode() }}</strong>
             </p>
             <p class="hint">Share it with 1–3 friends, then enter any dungeon through the gate.</p>
+            <!-- The 2026-09-12 playtest found chat by not finding it. This is
+                 the screen a player is already on when they want to talk to
+                 the people they just invited, so it is where the shortcut
+                 goes; the widget's own hint row is the other copy. -->
+            <p class="hint">Chat with them from the 💬 Chat button — or press Y (SELECT on a gamepad).</p>
             <ul class="peer-list">
                 <li class="peer self">You</li>
                 @for (peer of session.peers(); track peer.peerId) {

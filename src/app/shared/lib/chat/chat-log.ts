@@ -20,7 +20,8 @@ export interface ChatSenderInfo {
  * signals; the two-peer ordering sim (chat-log.spec) drives it directly.
  *
  * Receive-side policy lives HERE so it is unit-testable end to end:
- * - Team Talk is dropped unless the LOCAL player opted in (both-sides rule)
+ * - Team Talk is dropped when the LOCAL player switched it off (doc 23 §7 —
+ *   the switch is default ON, so this drops nothing until they touch it)
  * - Team Talk from a muted sender is dropped entirely
  * - Quick Chat from a muted sender keeps only its group glyph
  * - free text is filtered on receive even though senders filter too
@@ -31,8 +32,12 @@ export class ChatLog {
     private seen = new Set<string>();
     private mutedHashes = new Set<string>();
 
-    /** Local Team Talk opt-in — gates RECEIVING free text too. */
-    teamTalkEnabled = false;
+    /**
+     * The local player's Team Talk switch — gates RECEIVING free text too.
+     * Default ON (doc 23 §7): a log constructed before settings load must
+     * not silently eat the first message of a session.
+     */
+    teamTalkEnabled = true;
 
     constructor(
         /** Resolves a Quick Chat phrase id to display text (i18n lookup). */
@@ -101,7 +106,7 @@ export class ChatLog {
         const muted = this.isMutedName(sender.name);
 
         if (payload.k === 't') {
-            // Both-sides opt-in: we never render free text we didn't opt into
+            // Both-sides switch: free text we switched off never renders
             if (!this.teamTalkEnabled || muted) return null;
             this.seen.add(dedupeKey);
             return this.insert({
