@@ -11,6 +11,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import {
     availableStoryQuests,
     getStoryQuest,
@@ -407,6 +408,9 @@ export class BulletinBoardDialogComponent {
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
+    private readonly grants = inject(ItemGrantService);
+    /** Mission ids being turned in right now — the double-press guard. */
+    private readonly claiming = new Set<string>();
     protected readonly tabs = [
         { key: 'daily' as const, label: 'Daily' },
         { key: 'story' as const, label: 'Story' },
@@ -639,16 +643,47 @@ export class BulletinBoardDialogComponent {
     /** Turn-in (doc 04): rewards + RP; rank-ups celebrate right here. */
     protected async claim(doc: PmdMissionDoc): Promise<void> {
         if (doc.status !== 'completed') return;
+        // `doc` is a snapshot off the accepted() signal and never updates, so
+        // the status check above is no guard at all against a double press —
+        // both clicks read 'completed' from the same stale object. This one
+        // is (2026-09-12): the reward item is protected by its grant id, but
+        // the money and the RP are not, and the owner has been explicit that
+        // spamming confirm must not pay twice.
+        if (this.claiming.has(doc.id)) return;
+        this.claiming.add(doc.id);
+        try {
+            await this.settleClaim(doc);
+        } finally {
+            this.claiming.delete(doc.id);
+        }
+    }
+
+    /** One mission turn-in, start to finish. Re-entered only via `claim`. */
+    private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
-        await this.save.setMissionStatus(doc.id, 'claimed');
-        await this.save.earnMoney(mission.reward.money);
+        // Reward items are OWED before the mission is marked claimed
+        // (2026-09-12). The status flip is the pay-once bound, so a reload
+        // between it and the credit used to lose the reward outright with
+        // the ledger insisting it had been paid; a queued grant survives
+        // that reload, and the deterministic id makes a second press a
+        // no-op rather than a second prize.
         if (mission.reward.item) {
-            await this.save.addToBag(mission.reward.item, 1);
+            await this.grants.grant({
+                id: `mission:${doc.id}:reward`,
+                itemId: mission.reward.item,
+                source: 'mission',
+            });
         }
         // Rescue thank-you (2026-07-21): the item the fallen player attached
         if (mission.reward.bonusItem) {
-            await this.save.addToBag(mission.reward.bonusItem, 1);
+            await this.grants.grant({
+                id: `mission:${doc.id}:bonus`,
+                itemId: mission.reward.bonusItem,
+                source: 'bonus',
+            });
         }
+        await this.save.setMissionStatus(doc.id, 'claimed');
+        await this.save.earnMoney(mission.reward.money);
         const { crossed } = await this.save.awardRp(mission.reward.rp);
         const itemNames = [mission.reward.item, mission.reward.bonusItem]
             .filter((id): id is string => !!id)
@@ -662,6 +697,14 @@ export class BulletinBoardDialogComponent {
         // plus a hub checkpoint for the save snapshot
         void this.sync.completeBoardMission(doc.boardDate, doc.id);
         this.sync.markDirty();
+
+        // Make-room step BEFORE the outro (owner, 2026-09-12): the case he
+        // hit is a reward handed over inside a cutscene he could not skip,
+        // so the "discard or leave it" panel has to come first. Anything
+        // that fitted was already placed silently and this is a no-op; a
+        // grant the player leaves undecided stays owed for the hub drain,
+        // so the outro below plays either way.
+        await this.grants.drain({ interactive: true });
 
         // Story quests write their flags and play the outro (doc 05 §3)
         if (mission.kind === 'story') {

@@ -36,6 +36,7 @@ import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entit
 import { ProgressService } from '../progress/progress.service';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
+import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 
@@ -56,6 +57,7 @@ const TICK_MS = 33;
 @Injectable({ providedIn: 'root' })
 export class FishingService {
     private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly records = inject(TownRecordsService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
@@ -390,7 +392,13 @@ export class FishingService {
             }
             case 'berry': {
                 const itemId = berryItemId ?? 'oran_berry';
-                const added = await this.save.addToBag(itemId, 1, { enforceCap: true });
+                // A full bag offers the make-room panel before the catch is
+                // written off (owner, 2026-09-12) — the refusal line below
+                // is still there for a player who declines it.
+                let added = await this.save.addToBag(itemId, 1, { enforceCap: true });
+                if (!added && (await this.grants.offerRoomFor(itemId, 1, 'fishing'))) {
+                    added = await this.save.addToBag(itemId, 1, { enforceCap: true });
+                }
                 const name = getItemDef(itemId)?.name ?? itemId;
                 this.pushMessage(
                     added
