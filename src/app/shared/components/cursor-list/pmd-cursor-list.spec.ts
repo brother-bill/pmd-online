@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from './pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The cursor-list mechanism (docs/design/29-retro-lists.md).
@@ -297,5 +298,132 @@ describe('appPmdCursorList', () => {
         // …and the next key press continues from there, not from row 0.
         await press('ArrowDown');
         expect(buttons()[3].getAttribute('aria-current')).toBe('true');
+    });
+});
+
+/**
+ * `pageSize="auto"` (doc 29 ticket R1) — the window is what FITS.
+ *
+ * jsdom has no layout, which is the whole reason the directive's default is
+ * a declared count: with every box 0 the measurement declines and the
+ * declared fallback stands. So these tests supply the layout by hand —
+ * stub the rows' rects and the container's height, and the arithmetic
+ * (stride between rows, the last row's unpaid margin, the space a sibling
+ * takes) is exactly what the browser feeds it.
+ */
+describe('appPmdCursorList pageSize="auto"', () => {
+    const ROW_H = 20;
+    const ROW_GAP = 4;
+    /** What the fake container reports; changed per test, then re-measured. */
+    let containerHeight = 100;
+    /** Every live ResizeObserver callback, so a test can fire one. */
+    let resizeCallbacks: (() => void)[] = [];
+
+    @Component({
+        standalone: true,
+        imports: [PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+        // The sibling stands in for the dungeon gate's title and rail:
+        // space inside the container that the list does not get.
+        template: `
+            <div class="sib"></div>
+            <ul class="list" [appPmdCursorList]="items" #list="appPmdCursorList" pageSize="auto">
+                @for (slot of list.window(); track slot.item) {
+                    <li [appPmdCursorRow]="slot">{{ slot.item }}</li>
+                }
+            </ul>
+            <app-pmd-cursor-rail [list]="list" />
+        `,
+    })
+    class AutoHostComponent {
+        readonly items: string[] = Array.from({ length: 12 }, (_, i) => `Item ${i}`);
+    }
+
+    let fixture: ComponentFixture<AutoHostComponent>;
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+        containerHeight = 100;
+        resizeCallbacks = [];
+        // jsdom has no ResizeObserver — supply one the tests can fire, so
+        // the re-measure path under test is the one the browser takes.
+        (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+            constructor(callback: () => void) {
+                resizeCallbacks.push(callback);
+            }
+            observe(): void {}
+            unobserve(): void {}
+            disconnect(): void {}
+        };
+        // One prototype-level stub, because the rows are re-created every
+        // time the window changes and a per-element spy would not survive.
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: Element,
+        ) {
+            if (this.tagName !== 'LI') return { height: 0, top: 0 } as DOMRect;
+            const index = Array.prototype.indexOf.call(this.parentElement!.children, this);
+            return { height: ROW_H, top: index * (ROW_H + ROW_GAP) } as DOMRect;
+        });
+
+        await TestBed.configureTestingModule({
+            imports: [AutoHostComponent],
+            providers: [{ provide: TranslationService, useValue: transStub }],
+        }).compileComponents();
+        fixture = TestBed.createComponent(AutoHostComponent);
+        host = fixture.nativeElement as HTMLElement;
+        Object.defineProperty(host, 'clientHeight', { get: () => containerHeight });
+        await settle();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        delete (globalThis as unknown as { ResizeObserver?: unknown }).ResizeObserver;
+    });
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+        fixture.detectChanges();
+    }
+
+    /** A container resize, delivered the way the browser delivers it. */
+    async function resize(height: number): Promise<void> {
+        containerHeight = height;
+        for (const callback of resizeCallbacks) callback();
+        await settle();
+    }
+
+    function rendered(): number {
+        return host.querySelectorAll('.list li').length;
+    }
+
+    it('renders the rows that fit, not the declared default', () => {
+        // 100px of container, 24px stride, and the last row does not pay
+        // its bottom margin: 4 rows (96px) fit, 5 (120px) do not.
+        expect(rendered()).toBe(4);
+        expect(rendered()).not.toBe(BALANCE.cursorListWindow);
+    });
+
+    it('re-measures when the container is resized', async () => {
+        await resize(52);
+        // 52px: two rows (44px) fit, three (68px) do not.
+        expect(rendered()).toBe(2);
+        // …and back up again, so this is a measurement and not a ratchet.
+        await resize(100);
+        expect(rendered()).toBe(4);
+    });
+
+    it('never reports zero rows, however little room there is', async () => {
+        await resize(3);
+        expect(rendered()).toBe(1);
+    });
+
+    it('the page counter is derived from the measured window, not the declared one', async () => {
+        await resize(52);
+        // 12 items, 2 to a window.
+        const list = host.querySelector('.list')!;
+        const described = document.getElementById(list.getAttribute('aria-describedby')!);
+        expect(described!.textContent!.trim()).toBe('Page 1 of 6, 12 entries');
     });
 });

@@ -23,6 +23,26 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  *   fixed-height dialog scrolls its content while the frame stays put.
  * - `[pmdDialogFooter]` — pinned below the body (confirm rows, hints).
  *
+ * ## Who gets the height
+ *
+ * The body does. The chrome yields. That is a rule with teeth here, not a
+ * hope: head and foot are wrapped in frame-owned regions that size to
+ * their CONTENT and are capped at `30dvh` of the real viewport each, so a
+ * body inside a frame at its own 92dvh cap can never be squeezed below
+ * ~32dvh no matter what a consumer projects into the slots.
+ *
+ * Before that cap existed the chrome took its content size first and the
+ * body got whatever was left, which on a landscape phone was measurably
+ * nothing: Kangaskhan storage rendered a 91px footer over a 122px body and
+ * its vault list showed ZERO rows (probe, 2026-09-12). A consumer that
+ * wants a taller header still gets it — the cap is a ceiling, not a
+ * reservation, and nothing in the app reaches it today.
+ *
+ * The corollary for consumers: a footer must not reserve a fixed block for
+ * text it does not currently hold. Size it to its content (a `max-height`
+ * for the longest case, `flex: 0 1 auto` so it yields) and let it collapse
+ * when it is empty.
+ *
  * Scroll ownership is structural, not conventional: exactly one element
  * per dialog owns vertical scrolling, declared via the `scroll` input.
  * `scroll="body"` (default) — the frame body is the scroller and no body
@@ -50,17 +70,21 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
         '[class.scroll-none]': "scroll() === 'none'",
     },
     template: `
-        @if (title()) {
-            <h2 class="frame-title">{{ title() }}</h2>
-        }
-        @if (subtitle()) {
-            <p class="frame-subtitle">{{ subtitle() }}</p>
-        }
-        <ng-content select="[pmdDialogHeader]" />
+        <div class="frame-head">
+            @if (title()) {
+                <h2 class="frame-title">{{ title() }}</h2>
+            }
+            @if (subtitle()) {
+                <p class="frame-subtitle">{{ subtitle() }}</p>
+            }
+            <ng-content select="[pmdDialogHeader]" />
+        </div>
         <div class="frame-body">
             <ng-content />
         </div>
-        <ng-content select="[pmdDialogFooter]" />
+        <div class="frame-foot">
+            <ng-content select="[pmdDialogFooter]" />
+        </div>
     `,
     styles: [
         `
@@ -103,6 +127,44 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
                 image-rendering: pixelated;
             }
 
+            /* The chrome regions. Both size to their CONTENT (flex-basis
+               auto) and both are CAPPED, which is the whole of this
+               component's answer to "the header and footer ate the list".
+               Three deliberate choices:
+
+               - flex-shrink: 0, so chrome never shrinks below what it
+                 holds. A clipped Close button or half a tab strip is worse
+                 than a shorter list, and a shrinking footer is what a
+                 flex: 1 1 auto body would produce every time its content
+                 overflowed — i.e. constantly.
+               - max-height in dvh, so the cap is a fraction of the
+                 SCREEN rather than of the panel: it is the same idiom (and
+                 the same --ui-dialog-zoom-inv correction) the frame's own
+                 max-height uses, and a percentage would resolve against an
+                 auto height and be dropped. 30dvh each against the frame's
+                 92dvh leaves the body ~32dvh in the worst case.
+               - overflow: CLIP (not hidden), so the cap clips instead of
+                 letting the overflow paint over the body — while
+                 overflow-clip-margin still lets a focus ring out. Every
+                 .pmd-button draws focus at outline-offset: 2px, and a
+                 footer region wraps its buttons tightly, so plain hidden
+                 would shave the ring off the app's footer buttons (2.4.11)
+                 in exchange for a cap nothing reaches today: the tallest
+                 measured footer is ~24dvh.
+
+               An empty region collapses to nothing on its own: no padding,
+               no min-height, no :empty special case to forget. */
+            .frame-head,
+            .frame-foot {
+                display: flex;
+                flex-direction: column;
+                flex: 0 0 auto;
+                min-height: 0;
+                max-height: calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow: clip;
+                overflow-clip-margin: 4px;
+            }
+
             .frame-title {
                 margin: 0 0 2px;
                 font-size: 18px;
@@ -116,6 +178,12 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
             }
 
             .frame-body {
+                /* flex: 1 is 1 1 0%: the body claims ALL the free space
+                   and contributes nothing to the frame's own shrinking. That
+                   is only safe because the chrome above is capped — with
+                   uncapped chrome, "free space" is whatever the header and
+                   footer did not want, and a body with a zero basis takes
+                   exactly that, down to nothing. */
                 flex: 1;
                 min-height: 0;
                 overflow-y: auto;

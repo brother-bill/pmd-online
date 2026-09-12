@@ -121,6 +121,7 @@ type Readiness = 'ready' | 'under';
             <ul
                 class="dungeon-list"
                 [appPmdCursorList]="rows()"
+                pageSize="auto"
                 #list="appPmdCursorList"
                 [ariaLabel]="listLabel()">
                 @for (slot of list.window(); track slot.item.def.id) { @let row = slot.item;
@@ -229,9 +230,13 @@ type Readiness = 'ready' | 'under';
                 display: block;
             }
 
+            /* No max-height of its own: the frame's own 92dvh cap is the
+               only one, and a tighter one here was reserving emptiness —
+               at 70dvh the list's share of a 1080p screen was three rows
+               of the six it rendered (probe, 2026-09-12). The panel is
+               content-sized, so a short list still draws a short dialog. */
             app-pmd-dialog-frame {
                 width: 440px;
-                max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -244,10 +249,10 @@ type Readiness = 'ready' | 'under';
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                /* No scroller and no flex growth: PmdCursorListDirective host-
-                   binds overflow: hidden and renders exactly
-                   BALANCE.cursorListWindow rows, so the list is as tall as
-                   its window and the rail sits directly under it. */
+                /* No scroller and no flex growth: PmdCursorListDirective
+                   host-binds overflow: hidden and renders exactly the rows
+                   that fit (pageSize="auto"), so the list is as tall as its
+                   window and the rail sits directly under it. */
             }
 
             .dungeon-row {
@@ -271,12 +276,27 @@ type Readiness = 'ready' | 'under';
                with it the rail's position) jumps between pages: an unlocked
                row stacks band/level/readiness in .meta while a locked one
                renders a single "Locked" span. A fixed count of fixed rows is
-               the retro shape anyway. Only the LIST rows — the pinned
-               pit/raid banners wrap their own longer blurbs. */
-            .dungeon-list .dungeon-row {
+               the retro shape anyway — and with pageSize="auto" it is also
+               what the measured window divides by.
+
+               The pinned pit/raid banners take the same height. They used to
+               wrap their blurb to two and three lines, which cost the list
+               the better part of two rows before it had rendered anything;
+               a banner is one choice, so it is one row tall and its blurb
+               ellipses. */
+            .dungeon-list .dungeon-row,
+            .pit-row,
+            .raid-row {
                 box-sizing: border-box;
                 height: calc(46px * var(--ui-font-scale, 1));
                 overflow: hidden;
+            }
+
+            .pit-row .boss,
+            .raid-row .boss {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
 
             .dungeon-row:hover:not([aria-disabled='true']) {
@@ -300,6 +320,10 @@ type Readiness = 'ready' | 'under';
 
             .name {
                 flex: 1;
+                /* Lets the blurb's ellipsis actually engage: a flex item's
+                   automatic minimum is min-content, which is wide enough to
+                   hold the whole unbroken line. */
+                min-width: 0;
             }
 
             .boss {

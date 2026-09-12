@@ -110,9 +110,11 @@ import { describeItem } from '../../../config/item-registry';
     `,
     styles: [
         `
+            /* No max-height of its own — the frame's 92dvh cap is the only
+               one. The 80dvh that used to be here was 12dvh of screen this
+               dialog refused on a viewport it was already losing rows on. */
             app-pmd-dialog-frame {
                 width: 440px;
-                max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -126,20 +128,27 @@ import { describeItem } from '../../../config/item-registry';
                 padding: 0;
             }
 
-            /* Bag stays a compact strip (~4 rows) with its own scroll,
-               pinned above the vault scroller. */
+            /* The body's two lists SHARE what the body has, one part to the
+               bag and two to the vault, instead of the bag taking a fixed
+               64-128px strip off the top and the vault living on the
+               remainder. That remainder was 36 authored px on a 1080p
+               desktop — one row — and zero on a landscape phone.
+               flex-basis: 0 on both is what makes the split a ratio
+               rather than a race between two lists' content heights. */
             .rows.bag {
-                max-height: 128px;
-                min-height: 64px;
+                flex: 1 1 0;
+                min-height: calc(26px * var(--ui-font-scale, 1));
+                max-height: calc(128px * var(--ui-font-scale, 1));
                 overflow-y: auto;
             }
 
             /* The dialog's scroll owner (scroll="child" on the frame):
                vault + locked bin scroll together; bag strip, section
-               headers, notice and footer stay pinned. */
+               headers, notice and footer stay pinned. Twice the bag's share
+               — this is the list the station is for. */
             .vault-scroll {
-                flex: 1;
-                min-height: 64px;
+                flex: 2 1 0;
+                min-height: calc(52px * var(--ui-font-scale, 1));
                 overflow-y: auto;
             }
 
@@ -213,11 +222,24 @@ import { describeItem } from '../../../config/item-registry';
                 opacity: 0.6;
             }
 
-            /* Fixed-height info pane (Kecleon pattern): swapping descriptions
-               never reflows the list above. */
+            /* Two lines reserved, not three, and the reservation YIELDS.
+               This pane is what the ticket calls out: it held a hard
+               three-line block from the moment the dialog opened, whether
+               or not anything was hovered, and on a landscape phone that
+               block plus the Leave button was a 91px footer over a 122px
+               body with a vault showing zero rows.
+
+               Why a reservation at all: the text swaps on hover, and a pane
+               that sized to each description would resize the lists above
+               it on every mouse move. Two lines covers the item
+               descriptions measured at this width; a longer one clips as
+               the third line always did. flex: 0 1 auto is the yield —
+               when the frame is short the pane shrinks to one line rather
+               than taking it out of the vault. */
             .info {
-                flex: 0 0 auto;
-                height: calc(3 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                flex: 0 1 auto;
+                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
                 margin-top: 8px;
                 padding-top: 4px;

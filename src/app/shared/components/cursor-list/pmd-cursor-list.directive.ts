@@ -130,13 +130,23 @@ const padHolders = new WeakMap<LibGamepadService, number>();
 export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     readonly items = input.required<readonly T[]>({ alias: 'appPmdCursorList' });
     /**
-     * Rows rendered at once. DECLARED, never measured — a PMD menu shows a
-     * fixed small number of entries, and a measured window is the deliberate
-     * v2 (§11 of the doc). Consumers with taller rows or a shorter frame
-     * bind a smaller value; nothing scrolls, so a value too large for the
-     * frame's height cap CLIPS.
+     * Rows rendered at once — a count, or `"auto"` to measure it.
+     *
+     * A declared count is the retro shape (a PMD menu shows a fixed small
+     * number of entries) and stays the default. Its cost is stated in doc
+     * 29 §3.5 and was measured on 2026-09-12: nothing scrolls, so a count
+     * larger than the frame can hold CLIPS rows away with no way to reach
+     * them — the dungeon gate rendered its six and showed two, on a 1080p
+     * desktop, and the cursor could walk onto a row nobody can see.
+     *
+     * `"auto"` (doc 29 ticket R1) makes the window what actually fits: the
+     * list becomes the growing child of its flex column and reports
+     * `floor(its own height / one row's stride)`. Rows must still be
+     * pixel-uniform — that is what makes one measured stride speak for all
+     * of them — and the list must sit in a column flex container whose
+     * height is bounded (a `PmdDialogFrameComponent` body is exactly that).
      */
-    readonly pageSize = input<number>(BALANCE.cursorListWindow);
+    readonly pageSize = input<number | 'auto'>(BALANCE.cursorListWindow);
     readonly ariaLabel = input('');
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -148,6 +158,12 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
     private readonly rawCursor = signal(0);
     private readonly rawOffset = signal(0);
+    /**
+     * What `pageSize="auto"` last measured, or null before the first
+     * measurement (and forever in jsdom, which has no layout: every box is
+     * 0, so `remeasure` declines and the declared fallback stands).
+     */
+    private readonly measuredSize = signal<number | null>(null);
     /** Bumped by key/pad moves only, so first paint never steals focus. */
     private readonly focusRequest = signal(0);
     private readonly rows = new Set<PmdCursorRowLike>();
@@ -156,6 +172,23 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     readonly describedBy = signal('');
 
     readonly total = computed(() => this.items().length);
+
+    /**
+     * The window actually in force: the declared count, or the measured one
+     * under `pageSize="auto"`. EVERYTHING downstream (the window slice, the
+     * offset clamp, the page counter, the edge chevrons) reads this and
+     * never `pageSize()` directly — a counter derived from the declared
+     * number over a measured window is exactly the "Page 1 while showing
+     * page two" bug doc 29 §3.1 fences.
+     */
+    readonly windowSize = computed(() => {
+        const declared = this.pageSize();
+        if (declared === 'auto') return this.measuredSize() ?? BALANCE.cursorListWindow;
+        return Math.max(1, Math.floor(declared));
+    });
+
+    /** `pageSize="auto"`, as a signal the host bindings can read. */
+    protected readonly auto = computed(() => this.pageSize() === 'auto');
 
     /**
      * Clamped, so a list that SHRANK under the cursor (an item bought, a
@@ -167,7 +200,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
     /** Likewise clamped — a stale offset would render a blank window. */
     private readonly offset = computed(() => {
-        const max = Math.max(0, this.total() - this.pageSize());
+        const max = Math.max(0, this.total() - this.windowSize());
         return Math.min(Math.max(0, this.rawOffset()), max);
     });
 
@@ -175,7 +208,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const offset = this.offset();
         const cursor = this.cursor();
         return this.items()
-            .slice(offset, offset + this.pageSize())
+            .slice(offset, offset + this.windowSize())
             .map((item, i) => ({ item, index: offset + i, active: offset + i === cursor }));
     });
 
@@ -185,8 +218,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * would say "Page 1" while showing page two's rows. "Which page-worth of
      * entries am I in" is what the player is being told.
      */
-    readonly pageIndex = computed(() => Math.floor(this.cursor() / this.pageSize()));
-    readonly pageCount = computed(() => pageCountFor(this.total(), this.pageSize()));
+    readonly pageIndex = computed(() => Math.floor(this.cursor() / this.windowSize()));
+    readonly pageCount = computed(() => pageCountFor(this.total(), this.windowSize()));
 
     /**
      * Offset-derived on purpose, and deliberately NOT unified with
@@ -195,7 +228,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      * page is the cursor on".
      */
     readonly atStart = computed(() => this.offset() === 0);
-    readonly atEnd = computed(() => this.offset() + this.pageSize() >= this.total());
+    readonly atEnd = computed(() => this.offset() + this.windowSize() >= this.total());
 
     constructor() {
         // After render, not synchronously: a move that shifts the window
@@ -227,7 +260,32 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             else if (event.action === PAD.PAGE_NEXT) this.pageBy(1);
         });
 
+        // `pageSize="auto"`: re-measure whenever the container changes size
+        // — the window, a rotation, the player's magnification preference.
+        // A ResizeObserver rather than a render hook, because none of those
+        // are renders of THIS list. Absent in jsdom, where there is no
+        // layout to observe anyway; `remeasure` declines a zero-height box,
+        // so the declared fallback stands there.
+        const observer =
+            typeof ResizeObserver === 'undefined'
+                ? null
+                : new ResizeObserver(() => this.remeasure());
+        afterRenderEffect(() => {
+            // `total()` is read so that a list whose CONTENT changed
+            // re-measures too: the rows it renders are what the stride is
+            // measured from, and a list that went empty and back has none.
+            this.total();
+            if (!this.auto()) {
+                observer?.disconnect();
+                return;
+            }
+            const parent = this.host.nativeElement.parentElement;
+            if (parent) observer?.observe(parent);
+            untracked(() => this.remeasure());
+        });
+
         this.destroyRef.onDestroy(() => {
+            observer?.disconnect();
             pad.unsubscribe();
             const left = (padHolders.get(this.gamepad) ?? 1) - 1;
             padHolders.set(this.gamepad, left);
@@ -236,6 +294,47 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 this.gamepad.unregisterAction(PAD.PAGE_NEXT);
             }
         });
+    }
+
+    /**
+     * How many rows fit: the space the container has LEFT once everything
+     * beside this list has taken its share, divided by one row's stride.
+     *
+     * The space is measured from the container and the siblings rather than
+     * from the list's own box, and that is the load-bearing choice. A list
+     * measured by its own height has to be the one that grows
+     * (`flex: 1 1 0`) or the number it reads is just the window it already
+     * renders — and a growing list leaves up to a full row of slack between
+     * its last row and whatever sits under it (the rail). Measured this way
+     * the list stays shrink-wrapped around its rows, and the answer cannot
+     * oscillate either: nothing in `avail` depends on how many rows are
+     * rendered.
+     *
+     * **Stride, not row height.** Rows carry a bottom margin; the space a
+     * row costs is the distance to the next one, and the LAST row does not
+     * pay its trailing margin — hence the `stride - box` credit. Off by
+     * that one margin and a list that fits four rows exactly reports three.
+     */
+    private remeasure(): void {
+        const host = this.host.nativeElement;
+        const parent = host.parentElement;
+        const first = host.children[0]?.getBoundingClientRect();
+        if (!parent || !first?.height) return;
+
+        const style = getComputedStyle(parent);
+        let avail = parent.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+        for (const sibling of Array.from(parent.children)) {
+            if (sibling !== host) avail -= outerHeight(sibling);
+        }
+        // The list's own margins are part of its share, not of the rows'.
+        avail -= outerHeight(host) - host.getBoundingClientRect().height;
+        if (avail <= 0) return;
+
+        const second = host.children[1]?.getBoundingClientRect();
+        const stride = second ? Math.max(first.height, second.top - first.top) : first.height;
+        const fits = Math.max(1, Math.floor((avail + (stride - first.height)) / stride));
+        if (!Number.isFinite(fits)) return;
+        if (fits !== this.measuredSize()) this.measuredSize.set(fits);
     }
 
     // ─── Commands ───
@@ -250,7 +349,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
     /** One page, snapping the window to a page boundary. */
     pageBy(delta: 1 | -1): void {
-        const size = this.pageSize();
+        const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
         // Set the offset FIRST and let its clamp settle: a final page with
@@ -331,7 +430,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
 
     private setCursor(index: number): void {
         this.rawCursor.set(index);
-        const size = this.pageSize();
+        const size = this.windowSize();
         const offset = this.offset();
         if (index < offset) this.rawOffset.set(index);
         else if (index >= offset + size) this.rawOffset.set(index - size + 1);
@@ -364,6 +463,23 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     private blip(): void {
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
+}
+
+/** Border-box height plus vertical margins — what an element really costs. */
+function outerHeight(el: Element): number {
+    const style = getComputedStyle(el);
+    return el.getBoundingClientRect().height + px(style.marginTop) + px(style.marginBottom);
+}
+
+/**
+ * A computed length as a number. A real browser always hands back `"12px"`,
+ * but an unstyled property outside one (jsdom, a detached node) is `""`,
+ * and `parseFloat("")` is NaN — which would poison the whole sum and make
+ * the measurement silently decline rather than obviously fail.
+ */
+function px(value: string): number {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? n : 0;
 }
 
 /**
