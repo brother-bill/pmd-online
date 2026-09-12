@@ -182,6 +182,11 @@ the pattern's one honest limitation.
   cursor *without* pulling focus, since it is already there. Tabbing or
   clicking into the middle of the list keeps the cursor in sync; only
   key/pad moves request focus.
+- **Focus follows the cursor only when focus was already inside the
+  list.** A key press or a pad page-turn always satisfies that — the event
+  reached the list from a focused row. A **chevron tap does not, and must
+  not**: yanking focus off the ▼ the player just pressed means they cannot
+  press it twice.
 - **Focus moves in an `afterRenderEffect`**, gated on a request counter so
   first paint never steals focus. The roving tabindex makes the cursor row
   *the* tab stop, so a move that does not carry DOM focus is a move no
@@ -562,6 +567,7 @@ does not implement, and all of which the rejected designs in §10 needed.
 | the cursor row is re-focused after the window shifts | focusing synchronously; the row does not exist yet |
 | a locked row stays focusable, announces "Locked", does not activate | reverting to `[disabled]`, which desyncs cursor index from focus index |
 | ▲ disabled at the top, ▼ at the bottom, both named | a glyph-named button (4.1.2) |
+| a chevron tap turns the page and keeps its own focus | focus yanked into the list, so ▼ cannot be pressed twice |
 | page changes announce politely; **cursor moves announce nothing** | a live-region torrent on every arrow press |
 
 **`dialog.service.spec.ts`** (extending the existing `arrow-key ownership`

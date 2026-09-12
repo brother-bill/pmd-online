@@ -108,6 +108,10 @@ describe('appPmdCursorList', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         host = fixture.nativeElement as HTMLElement;
+        // Focus starts on the cursor row, as it does in the app: the list
+        // only ever sees a keydown because a row inside it was focused.
+        host.querySelector<HTMLButtonElement>('.row')!.focus();
+        fixture.detectChanges();
     });
 
     function rows(): HTMLElement[] {
@@ -120,8 +124,8 @@ describe('appPmdCursorList', () => {
 
     /** The keys a player presses, delivered where the real ones land. */
     async function press(key: string): Promise<void> {
-        const list = host.querySelector('.list')!;
-        list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        const target = (document.activeElement as HTMLElement | null) ?? host.querySelector('.list')!;
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -250,12 +254,17 @@ describe('appPmdCursorList', () => {
         expect(chevrons()[1].disabled).toBe(true);
     });
 
-    it('turns the page when a chevron is tapped', async () => {
-        chevrons()[1].click();
+    it('turns the page when a chevron is tapped, without stealing its focus', async () => {
+        const next = chevrons()[1];
+        next.focus();
+        next.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(windowStart()).toBe(PAGE + 1);
+        // Yanking focus into the list would mean the player cannot press ▼
+        // twice — the one thing a paging control has to allow.
+        expect(document.activeElement).toBe(next);
     });
 
     it('announces page changes only — never a cursor move', async () => {

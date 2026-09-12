@@ -258,7 +258,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         // half-empty one, while the cursor still reads that page's number.
         this.rawOffset.set(page * size);
         this.rawCursor.set(Math.min(page * size, this.total() - 1));
-        this.focusRequest.update(n => n + 1);
+        this.requestFocus();
         this.blip();
     }
 
@@ -335,6 +335,18 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const offset = this.offset();
         if (index < offset) this.rawOffset.set(index);
         else if (index >= offset + size) this.rawOffset.set(index - size + 1);
+        this.requestFocus();
+    }
+
+    /**
+     * Pull DOM focus to the cursor row — but only if focus was already
+     * INSIDE the list. A key press or a pad page-turn always satisfies that
+     * (the event reached here from a focused row). A chevron TAP does not,
+     * and must not: yanking focus off the ▼ button the player just pressed
+     * means they cannot press it twice.
+     */
+    private requestFocus(): void {
+        if (!this.host.nativeElement.contains(this.documentRef.activeElement)) return;
         this.focusRequest.update(n => n + 1);
     }
 
