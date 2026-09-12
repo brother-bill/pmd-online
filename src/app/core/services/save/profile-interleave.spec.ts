@@ -136,6 +136,7 @@ function setup(seed: Partial<PmdProfile> | null = {}) {
         pmdStorage: new FakeCollection('itemId', []),
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
+        pmdPendingGrants: new FakeCollection('id', []),
     };
     TestBed.configureTestingModule({
         providers: [

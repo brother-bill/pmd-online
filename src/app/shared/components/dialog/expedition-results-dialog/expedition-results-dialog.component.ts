@@ -36,6 +36,12 @@ export interface ExpeditionResultsData {
     lootBanked: { itemId: string; qty: number }[];
     /** Loot the bag had no room for — waiting in storage instead. */
     lootStored?: { itemId: string; qty: number }[];
+    /**
+     * Loot neither the bag nor storage would take (owner, 2026-09-12).
+     * Nothing is destroyed: it is owed, and the square asks whether to make
+     * room for it or leave it behind.
+     */
+    lootOwed?: { itemId: string; qty: number }[];
     /** Total item count lost to the collapse penalty. */
     lootLostQty: number;
     /** Player-rescue completions get their own credit line. */
@@ -101,6 +107,14 @@ export interface ExpeditionResultsData {
                 <li>
                     📦 Bag was full — sent to storage:
                     @for (entry of data.lootStored ?? []; track entry.itemId; let last = $last) {
+                    {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
+                    }
+                </li>
+                }
+                @if ((data.lootOwed ?? []).length > 0) {
+                <li>
+                    🧺 No room left — waiting for you in the square:
+                    @for (entry of data.lootOwed ?? []; track entry.itemId; let last = $last) {
                     {{ itemName(entry.itemId) }} ×{{ entry.qty }}@if (!last) {, }
                     }
                 </li>

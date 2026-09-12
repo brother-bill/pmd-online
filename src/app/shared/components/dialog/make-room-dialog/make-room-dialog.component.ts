@@ -1,0 +1,495 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import {
+    planGrants,
+    readGrantSpace,
+    storageShortfall,
+    type GrantSpace,
+} from '../../../../core/services/grant/grant-space';
+import { describeItem, getItemDef } from '../../../config/item-registry';
+
+/** One item waiting to be taken. `key` is how the caller identifies it back. */
+export interface MakeRoomIncoming {
+    key: string;
+    itemId: string;
+    qty: number;
+    /** `story.grant.from.*` suffix — who is handing it over. */
+    source?: string;
+}
+
+export interface MakeRoomData {
+    incoming: MakeRoomIncoming[];
+}
+
+/** Keys of the items the player chose to leave behind. */
+export interface MakeRoomChoice {
+    declined: string[];
+}
+
+/**
+ * The player's answer, or undefined when they dismissed the panel without
+ * one — which deliberately means "not decided": owed items stay owed and
+ * are offered again rather than vanishing.
+ */
+export type MakeRoomResult = MakeRoomChoice | undefined;
+
+interface OwnedRow {
+    itemId: string;
+    name: string;
+    qty: number;
+    /** How many units this button throws away. */
+    discardQty: number;
+}
+
+interface IncomingRow extends MakeRoomIncoming {
+    name: string;
+    fits: boolean;
+}
+
+/**
+ * Who is handing the item over, as whole literal keys rather than a
+ * `story.grant.from.${source}` template — `validate:story-keys` scans for
+ * string literals, and a key it cannot see is a key it cannot guard.
+ */
+const SOURCE_KEYS: Record<string, string> = {
+    rank: 'story.grant.from.rank',
+    mission: 'story.grant.from.mission',
+    bonus: 'story.grant.from.bonus',
+    coin: 'story.grant.from.coin',
+    boss: 'story.grant.from.boss',
+    clear: 'story.grant.from.clear',
+    dojo: 'story.grant.from.dojo',
+    loot: 'story.grant.from.loot',
+    shop: 'story.grant.from.shop',
+    storage: 'story.grant.from.storage',
+    held: 'story.grant.from.held',
+    fishing: 'story.grant.from.fishing',
+    generic: 'story.grant.from.generic',
+};
+
+/**
+ * The make-room step (owner playtest 2026-09-12, refined the same day).
+ *
+ * The complaint it answers is not really "the bag filled up" — it is that
+ * item space carried no weight: loot that would not fit was quietly pushed
+ * into a withdraw-only bin that grew forever, so players stockpiled dozens
+ * of items with no repercussion, and a reward handed over inside an
+ * unskippable cutscene had nowhere to go at all. The caps bite now, and
+ * this panel is what makes that fair: whenever items arrive with no room,
+ * the player gets to clear space on EITHER side — the bag or Kangaskhan's
+ * storage — so they have a chance to keep anything they receive.
+ *
+ * It takes the whole arrival at once. A cleared expedition can walk out
+ * with a dozen spare items, and asking about them one panel at a time
+ * (each freed slot swallowed by the next item) would be a worse chore than
+ * the bin ever was. The incoming list shows the cumulative plan: what fits
+ * now, and what is still homeless after everything before it lands.
+ *
+ * Two properties hold no matter what the player presses:
+ *
+ *  - nothing is silently dropped — every exit either places an item,
+ *    leaves it behind by name, or leaves it owed in `pmdPendingGrants`;
+ *  - the cutscene can always continue — Continue is never disabled and
+ *    dismissing the panel resolves, so nothing waits on space that cannot
+ *    be made.
+ *
+ * Discards are two-press (Throw away → Sure?) rather than a nested confirm
+ * dialog: this panel is already the interruption, and stacking another
+ * modal on top of it inside a cutscene is how the frozen-run Resume bug
+ * happened (hub-world.scene.ts, runHubEntryFlow).
+ */
+@Component({
+    selector: 'app-make-room-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.grant.title')" scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ t('story.grant.title') }}</h2>
+
+            <p class="body">{{ headline() }}</p>
+            <p class="state" role="status">{{ stateLine() }}</p>
+
+            <div class="lists">
+                <h3 class="section">{{ t('story.grant.incomingSection') }}</h3>
+                <ul class="rows">
+                    @for (row of incoming(); track row.key) {
+                    <li class="row inline">
+                        <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
+                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="detail">×{{ row.qty }}</span>
+                        <span class="fitness">{{
+                            row.fits ? t('story.grant.rowFits') : t('story.grant.rowHomeless')
+                        }}</span>
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="t('story.grant.aria.leave', { item: row.name })"
+                            (click)="leave(row)">
+                            {{ t('story.grant.leaveRow') }}
+                        </button>
+                    </li>
+                    } @empty {
+                    <li class="row">{{ t('story.grant.nothingLeft') }}</li>
+                    }
+                </ul>
+
+                <h3 class="section">
+                    {{ t('story.grant.bagSection') }}
+                    <span class="usage">{{ space().bagItemIds.length }}/{{ space().bagCap }}</span>
+                </h3>
+                <ul class="rows">
+                    @for (row of bag(); track row.itemId) {
+                    <li class="row inline">
+                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="detail">×{{ row.qty }}</span>
+                        @if (confirming() === 'bag:' + row.itemId) {
+                        <button
+                            type="button"
+                            class="pmd-button action danger"
+                            [attr.aria-label]="
+                                t('story.grant.aria.confirmDiscard', { item: row.name, n: row.discardQty })
+                            "
+                            (click)="discardFromBag(row)">
+                            {{ t('story.grant.confirmYes') }}
+                        </button>
+                        <button type="button" class="pmd-button action" (click)="confirming.set(null)">
+                            {{ t('story.grant.confirmNo') }}
+                        </button>
+                        } @else {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="
+                                t('story.grant.aria.throwAway', { item: row.name, n: row.discardQty })
+                            "
+                            (mouseenter)="hovered.set(row.itemId)"
+                            (focus)="hovered.set(row.itemId)"
+                            (click)="confirming.set('bag:' + row.itemId)">
+                            {{ t('story.grant.throwAway', { n: row.discardQty }) }}
+                        </button>
+                        }
+                    </li>
+                    } @empty {
+                    <li class="row">{{ t('story.grant.emptyBag') }}</li>
+                    }
+                </ul>
+
+                <h3 class="section">
+                    {{ t('story.grant.storageSection') }}
+                    <span class="usage">{{ space().storageUsed }}/{{ space().storageCap }}</span>
+                </h3>
+                <ul class="rows">
+                    @for (row of storage(); track row.itemId) {
+                    <li class="row inline">
+                        <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
+                        <span class="detail">×{{ row.qty }}</span>
+                        @if (confirming() === 'vault:' + row.itemId) {
+                        <button
+                            type="button"
+                            class="pmd-button action danger"
+                            [attr.aria-label]="
+                                t('story.grant.aria.confirmDiscard', { item: row.name, n: row.discardQty })
+                            "
+                            (click)="discardFromStorage(row)">
+                            {{ t('story.grant.confirmYes') }}
+                        </button>
+                        <button type="button" class="pmd-button action" (click)="confirming.set(null)">
+                            {{ t('story.grant.confirmNo') }}
+                        </button>
+                        } @else {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="
+                                t('story.grant.aria.throwAway', { item: row.name, n: row.discardQty })
+                            "
+                            (mouseenter)="hovered.set(row.itemId)"
+                            (focus)="hovered.set(row.itemId)"
+                            (click)="confirming.set('vault:' + row.itemId)">
+                            {{ t('story.grant.throwAway', { n: row.discardQty }) }}
+                        </button>
+                        }
+                    </li>
+                    } @empty {
+                    <li class="row">{{ t('story.grant.emptyStorage') }}</li>
+                    }
+                </ul>
+            </div>
+
+            @if (notice()) {
+            <p class="notice" role="status">{{ notice() }}</p>
+            }
+
+            <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
+            <!-- Never disabled: this is the exit that cannot depend on space,
+                 so a cutscene can always carry on. -->
+            <button type="button" class="pmd-button continue" pmdDialogFooter (click)="finish()">
+                {{ continueLabel() }}
+            </button>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 460px;
+                max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .title {
+                margin: 0 0 8px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .body,
+            .state {
+                margin: 0 0 6px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
+
+            .state {
+                color: var(--pmd-gold);
+            }
+
+            .lists {
+                overflow-y: auto;
+                min-height: 0;
+            }
+
+            .section {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 8px;
+                margin: 10px 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold);
+            }
+
+            .usage {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                opacity: 0.85;
+            }
+
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .row {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .row.inline {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .mark {
+                flex: 0 0 auto;
+            }
+
+            .name {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .detail,
+            .fitness {
+                flex: 0 0 auto;
+                opacity: 0.85;
+            }
+
+            .fitness {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .action {
+                flex: 0 0 auto;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                padding: 3px 8px;
+            }
+
+            .action.danger {
+                color: #ffd0d0;
+            }
+
+            .notice {
+                margin: 8px 0 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .info {
+                margin-top: 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                opacity: 0.85;
+                line-height: 1.5;
+            }
+
+            .continue {
+                margin-top: 10px;
+                align-self: flex-end;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                padding: 4px 14px;
+            }
+        `,
+    ],
+})
+export class MakeRoomDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<MakeRoomResult>>(DialogRef);
+    protected readonly data = inject<MakeRoomData>(DIALOG_DATA);
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly space = signal<GrantSpace>({
+        bagItemIds: [],
+        bagCap: 0,
+        storageUsed: 0,
+        storageCap: 0,
+    });
+    /** Still wanted, in arrival order. Leaving a row removes it from here. */
+    private readonly kept = signal<MakeRoomIncoming[]>([...this.data.incoming]);
+    private readonly declined = signal<string[]>([]);
+    protected readonly bag = signal<OwnedRow[]>([]);
+    protected readonly storage = signal<OwnedRow[]>([]);
+    protected readonly notice = signal('');
+    protected readonly hovered = signal<string | null>(null);
+    /** `'bag:<itemId>'` / `'vault:<itemId>'` while that row asks "Sure?". */
+    protected readonly confirming = signal<string | null>(null);
+
+    /** The plan: where each kept item lands if everything before it lands. */
+    protected readonly incoming = computed<IncomingRow[]>(() => {
+        const items = this.kept();
+        const plan = planGrants(this.space(), items);
+        return items.map((item, i) => ({
+            ...item,
+            name: this.itemLabel(item.itemId),
+            fits: plan[i] !== null,
+        }));
+    });
+
+    private readonly homeless = computed(() => this.incoming().filter(row => !row.fits));
+
+    protected readonly headline = computed(() => {
+        const rows = this.kept();
+        if (rows.length === 1) {
+            return this.t('story.grant.body', {
+                item: this.itemLabel(rows[0].itemId),
+                n: rows[0].qty,
+                from: this.t(SOURCE_KEYS[rows[0].source ?? 'generic'] ?? SOURCE_KEYS['generic']),
+            });
+        }
+        return this.t('story.grant.bodyMany', { n: rows.length });
+    });
+
+    protected readonly stateLine = computed(() => {
+        const stuck = this.homeless().length;
+        if (stuck === 0) return this.t('story.grant.roomForAll');
+        return this.t('story.grant.noRoom', { n: stuck });
+    });
+
+    protected readonly continueLabel = computed(() =>
+        this.homeless().length === 0
+            ? this.t('story.grant.continueAll')
+            : this.t('story.grant.continueSome', { n: this.homeless().length }),
+    );
+
+    protected readonly infoText = computed(() => {
+        const key = this.hovered();
+        return key ? describeItem(key) : this.t('story.grant.hint');
+    });
+
+    constructor() {
+        void this.refresh();
+    }
+
+    /** Leave one arrival behind, by name — never a silent drop. */
+    protected leave(row: IncomingRow): void {
+        this.declined.update(keys => [...keys, row.key]);
+        this.kept.update(rows => rows.filter(item => item.key !== row.key));
+        this.notice.set(this.t('story.grant.leftBehind', { item: row.name }));
+    }
+
+    protected async discardFromBag(row: OwnedRow): Promise<void> {
+        this.confirming.set(null);
+        // The whole stack, because the bag cap counts STACKS: dropping one
+        // of five Oran Berries frees no slot and would read as a bug.
+        const removed = await this.save.removeFromBag(row.itemId, row.discardQty);
+        this.afterDiscard(removed, row);
+        await this.refresh();
+    }
+
+    protected async discardFromStorage(row: OwnedRow): Promise<void> {
+        this.confirming.set(null);
+        // Only as much as the batch is short by: storage is capped in item
+        // COUNT, so there is no reason to make the player burn a whole stack.
+        const removed = await this.save.consumeFromStorage(row.itemId, row.discardQty);
+        this.afterDiscard(removed, row);
+        await this.refresh();
+    }
+
+    /**
+     * Hand back what the player kept and what they left. Items that still do
+     * not fit are NOT declined by pressing this — they stay owed, so walking
+     * away costs nothing.
+     */
+    protected finish(): void {
+        this.dialogRef.close({ declined: this.declined() });
+    }
+
+    private afterDiscard(removed: boolean, row: OwnedRow): void {
+        this.notice.set(
+            removed
+                ? this.t('story.grant.discarded', { item: row.name, n: row.discardQty })
+                : this.t('story.grant.discardFailed', { item: row.name }),
+        );
+        if (removed) this.sync.markDirty();
+    }
+
+    private itemLabel(itemId: string): string {
+        return getItemDef(itemId)?.name ?? itemId;
+    }
+
+    private async refresh(): Promise<void> {
+        const space = await readGrantSpace(this.save);
+        this.space.set(space);
+        this.bag.set(
+            (await this.save.getBag()).map(entry => ({
+                itemId: entry.itemId,
+                name: this.itemLabel(entry.itemId),
+                qty: entry.qty,
+                discardQty: entry.qty,
+            })),
+        );
+        const short = storageShortfall(space, this.kept());
+        this.storage.set(
+            (await this.save.getStorage())
+                .filter(entry => entry.qty > 0)
+                .map(entry => ({
+                    itemId: entry.itemId,
+                    name: this.itemLabel(entry.itemId),
+                    qty: entry.qty,
+                    discardQty: Math.max(1, Math.min(entry.qty, short || 1)),
+                })),
+        );
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}

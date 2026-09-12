@@ -440,8 +440,12 @@ describe('the scene keeps the dojo out of every write path', () => {
         ]) {
             expect(body).not.toContain(forbidden);
         }
-        // The one exception it IS allowed: the first-clear prize into the bag
-        expect(body).toContain('addToBag');
+        // The one exception it IS allowed: the first-clear prize. It rides
+        // the grant ledger rather than `addToBag` (2026-09-12) — queued here,
+        // placed at the next safe point — because the dojo results dialog
+        // opens two statements later and this is not a place to interrupt.
+        expect(body).not.toContain('addToBag');
+        expect(body).toContain('grants.grant');
         expect(body).toContain('recordDojoWin');
     });
 

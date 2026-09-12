@@ -7,6 +7,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
+import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
@@ -86,6 +87,7 @@ const HUB_STATION_DIALOGS: Record<
 export class TestApiService {
     private readonly store = inject(DungeonTurnStore);
     private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
@@ -307,6 +309,19 @@ export class TestApiService {
             fishingRelease: () => this.fishing.release(),
             endFishing: () => this.fishing.end(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
+            /**
+             * Forced-grant probes (owner playtest 2026-09-12). `grantItem`
+             * drives the real ledger path, so a probe can reproduce the
+             * full-bag/full-storage dead end and watch the make-room panel
+             * open; `owedGrants` is what is still undelivered.
+             */
+            grantItem: (id: string, itemId: string, qty = 1, interactive = true) =>
+                this.grants.grant({ id, itemId, qty, source: 'mission', interactive }),
+            owedGrants: () => this.grants.owedCount(),
+            /** Deliver everything owed — the same call hub entry makes. */
+            drainGrants: (interactive = true) => this.grants.drain({ interactive }),
+            bagContents: () => this.save.getBag(),
+            storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
             startRun: (dungeonId: string, seed?: number) => {
