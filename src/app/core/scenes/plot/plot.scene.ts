@@ -31,7 +31,7 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { roomDoor } from '../../../shared/lib/home/placement';
+import { itemAt, roomDoor } from '../../../shared/lib/home/placement';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import {
     CELL_PX,
@@ -161,6 +161,8 @@ export class PlotScene extends BaseScene {
     // ─── the editor cursor + residents (T2b) ───
     private cursorRect?: Phaser.GameObjects.Rectangle;
     private cursorLabel?: Phaser.GameObjects.Text;
+    /** Placement cells, shown only while the editor owns the room. */
+    private gridLines?: Phaser.GameObjects.Graphics;
     private residentSprites = new Map<string, ResidentSprite>();
     private residentTimer?: Phaser.Time.TimerEvent;
     private residentTalkBusy = false;
@@ -737,6 +739,16 @@ export class PlotScene extends BaseScene {
         this.interiorEnteredAt = Date.now();
         this.dialogBusy = false;
         this.cameras.main.fadeIn(300, 0, 0, 0);
+
+        // A tent has no grid, no residents and no editor, so stepping into
+        // one is otherwise a room with nothing in it and nothing said about
+        // it (playtest 2026-09-12: "What is the overgrown plot?"). Say what
+        // this is, that there is nothing to do here yet, and what opens the
+        // thing there IS to do — the cabin deed. Only our own tent: a
+        // visitor is being shown around somebody else's campsite.
+        if (!this.houseSet && !this.visits.readOnly()) {
+            await this.sayLines(['story.home.plot.inside.tent']);
+        }
     }
 
     private async leaveInterior(): Promise<void> {
@@ -764,6 +776,8 @@ export class PlotScene extends BaseScene {
         this.cursorRect = undefined;
         this.cursorLabel?.destroy();
         this.cursorLabel = undefined;
+        this.gridLines?.destroy();
+        this.gridLines = undefined;
         this.residentTimer?.destroy();
         this.residentTimer = undefined;
         for (const resident of this.residentSprites.values()) resident.destroy();
@@ -790,6 +804,25 @@ export class PlotScene extends BaseScene {
             text: (x, y, text, size, overrides) => this.addPlotText(x, y, text, size, overrides),
             nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
         });
+
+        // The cells you are placing ON, drawn only while the editor is open.
+        // The floor is one flat colour, so without this the player is aiming
+        // a cell-sized cursor at a surface with no cells on it — half of the
+        // playtest's "hard to distinguish things" (2026-09-12). Kept faint
+        // and editor-only: a room being looked at is not a spreadsheet.
+        this.gridLines = this.add
+            .graphics()
+            .setDepth(INTERIOR_DEPTHS.rug - 0.1)
+            .setVisible(false);
+        this.gridLines.lineStyle(1, 0xffffff, 0.18);
+        for (let x = 0; x <= room.w; x++) {
+            const world = cellToWorld(this.houseOrigin, x, 0);
+            this.gridLines.lineBetween(world.x, world.y, world.x, world.y + room.h * CELL_PX);
+        }
+        for (let y = 0; y <= room.h; y++) {
+            const world = cellToWorld(this.houseOrigin, 0, y);
+            this.gridLines.lineBetween(world.x, world.y, world.x + room.w * CELL_PX, world.y);
+        }
 
         this.cursorRect = this.add
             .rectangle(0, 0, CELL_PX, CELL_PX)
@@ -825,6 +858,7 @@ export class PlotScene extends BaseScene {
         if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
         const room = this.viewRoom();
         if (!room) return;
+        this.gridLines?.setVisible(this.editor.open());
         const cursor = this.cursorCell();
         const held = this.editor.heldDef();
         const size = held ? rotatedFootprint(held, this.editor.rot()) : { w: 1, h: 1 };
@@ -847,7 +881,27 @@ export class PlotScene extends BaseScene {
         } else {
             this.cursorRect.setStrokeStyle(2, 0xffffff);
             this.cursorRect.setFillStyle(0xffffff, 0);
+            // Empty-handed, the cursor is a POINTER, so it names and outlines
+            // whatever it is pointing at — a resident first, then the piece
+            // standing there. Playtest 2026-09-12: "hard to distinguish
+            // things". A 1×1 box on a 2×1 table, with nothing written above
+            // it, tells the player neither which object they are on nor how
+            // much of the floor it takes.
             const resident = this.residentAt(cursor.x, cursor.y);
+            const item = resident ? undefined : itemAt(room, cursor);
+            const def = item ? getFurnitureDef(item.furnitureId) : undefined;
+            if (item && def) {
+                const footprint = rotatedFootprint(def, item.rot);
+                const itemWorld = cellToWorld(this.houseOrigin, item.x, item.y);
+                this.cursorRect
+                    .setPosition(itemWorld.x, itemWorld.y)
+                    .setSize(footprint.w * CELL_PX, footprint.h * CELL_PX);
+                this.cursorLabel
+                    .setText(this.storyText(def.nameKey))
+                    .setPosition(itemWorld.x + (footprint.w * CELL_PX) / 2, itemWorld.y - 2)
+                    .setVisible(true);
+                return;
+            }
             this.cursorLabel
                 .setText(resident ? resident.name : '')
                 .setPosition(world.x + CELL_PX / 2, world.y - 2)

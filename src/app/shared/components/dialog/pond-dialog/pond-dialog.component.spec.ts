@@ -1,0 +1,160 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { PondDialogComponent } from './pond-dialog.component';
+import { FishingService } from '../../../../core/services/fishing/fishing.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { BALANCE } from '../../../config/balance.config';
+import { FISHING_RODS } from '../../../config/fishing.config';
+import { emptyFishingRecord } from '../../../lib/fishing/fishing-records';
+
+/**
+ * Playtest 2026-09-12, the owner's own session: "how does one fish?".
+ *
+ * The pond dialog used to open on a tab holding one line of flavour, a rod
+ * name, two accessibility toggles and a Cast button — the cast→strike→reel
+ * loop was only ever described inside the overlay you reach BY casting, and
+ * the ticket counter at the top was a number with no story attached. So
+ * these are legibility tests, not behaviour tests: they render the real
+ * component against the REAL en.json and assert that a player standing at
+ * the pond can read what this is, what to do now, and what opens later.
+ *
+ * Rendering against en.json is the point — a spec with a stub dictionary
+ * would pass with the copy deleted.
+ */
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+/** ngx-translate stand-in over the real en.json, with `{{x}}` params. */
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) => {
+        let value: string;
+        try {
+            value = lookup(key);
+        } catch {
+            return key;
+        }
+        return value.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        );
+    },
+};
+
+const fishingStub = {
+    patientFishing: signal(false),
+    simpleReel: signal(false),
+    loadSettings: async () => undefined,
+    contestSpeciesToday: () => null,
+    gateContext: async () => ({
+        pondUnlocked: true,
+        rankTier: 1,
+        totalCatches: 0,
+        hasLinesBeat: false,
+    }),
+    start: async () => undefined,
+    buyPrize: async () => false,
+    setPatientFishing: async () => undefined,
+    setSimpleReel: async () => undefined,
+};
+
+const recordsStub = {
+    getFishing: async () => emptyFishingRecord(),
+};
+
+async function render() {
+    await TestBed.configureTestingModule({
+        imports: [PondDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: TranslationService, useValue: transStub },
+            { provide: FishingService, useValue: fishingStub },
+            { provide: TownRecordsService, useValue: recordsStub },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PondDialogComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const openTab = (label: string) => {
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('button.tab')].find(button =>
+            button.textContent?.trim().includes(label),
+        );
+        expect(tab, `no tab reading "${label}"`).toBeTruthy();
+        tab!.click();
+        fixture.detectChanges();
+    };
+    return { fixture, el, openTab };
+}
+
+describe('Whiscash Pond dialog — "how does one fish?"', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('spells the whole cast → strike → reel → land loop out on the Fish tab', async () => {
+        const { el } = await render();
+        expect(el.textContent).toContain(lookup('story.fishing.ui.how.title'));
+        const steps = [...el.querySelectorAll('.steps li')].map(li => li.textContent?.trim());
+        expect(steps).toEqual([
+            lookup('story.fishing.ui.how.1'),
+            lookup('story.fishing.ui.how.2'),
+            lookup('story.fishing.ui.how.3'),
+            lookup('story.fishing.ui.how.4'),
+        ]);
+    });
+
+    it('the loop is readable BEFORE casting — it sits above the Cast button', async () => {
+        const { el } = await render();
+        const cast = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button =>
+            button.textContent?.trim().includes(lookup('story.fishing.ui.cast')),
+        );
+        expect(cast, 'no Cast button').toBeTruthy();
+        const steps = el.querySelector('.steps');
+        expect(steps).not.toBeNull();
+        // DOCUMENT_POSITION_FOLLOWING: the button comes after the steps.
+        expect(steps!.compareDocumentPosition(cast!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('says where tickets come from, using the live BALANCE numbers', async () => {
+        const { el } = await render();
+        const help = lookup('story.fishing.ui.ticketsHelp')
+            .replace('{{perCatch}}', String(BALANCE.fishTicketsPerCatch))
+            .replace('{{cap}}', String(BALANCE.fishTicketCapPerDay))
+            .replace('{{bonus}}', String(BALANCE.fishContestBonus));
+        expect(el.textContent).toContain(help);
+        // The copy must not hard-code the economy it is describing.
+        expect(lookup('story.fishing.ui.ticketsHelp')).toContain('{{cap}}');
+    });
+
+    it('the Rods tab says what each rod DOES as well as what opens it', async () => {
+        const { el, openTab } = await render();
+        openTab(lookup('story.fishing.ui.tab.rods'));
+        expect(el.textContent).toContain(lookup('story.fishing.ui.rodsHelp'));
+        expect(el.textContent).toContain(lookup('story.fishing.ui.prizesHelp'));
+        for (const rod of FISHING_RODS) {
+            expect(el.textContent).toContain(lookup(rod.nameKey));
+            expect(el.textContent, `${rod.id} has no description on screen`).toContain(
+                lookup(rod.descKey),
+            );
+        }
+        // `old` is the only rod a fresh pond opens; the other two must show
+        // the requirement rather than nothing at all.
+        expect(el.textContent).toContain(lookup('story.fishing.rod.good.gate'));
+        expect(el.textContent).toContain(lookup('story.fishing.rod.super.gate'));
+    });
+});

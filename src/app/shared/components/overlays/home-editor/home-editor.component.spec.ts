@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -12,6 +14,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
+import { getFurnitureDef } from '../../../config/furniture-registry';
 
 /**
  * The editor's palette used to have exactly ONE route into
@@ -319,6 +322,131 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
         ui.press('ArrowDown');
         ui.press('Enter');
         expect(ui.rows()[0].getAttribute('aria-pressed')).toBe('true');
+    });
+});
+
+/**
+ * Playtest 2026-09-12, the owner's own session: "How to decorate? hard to
+ * distinguish things".
+ *
+ * Two separate failures, both fixed in the view rather than the store:
+ *
+ * - The editor OPENS on the palette, and the only control list lived on the
+ *   cursor pane — a pane you reach by pressing a key nothing had told you
+ *   about. So "how" was reachable only by already knowing how.
+ * - Which row was in hand, and which piece the cursor was standing on, were
+ *   carried by a blue tint and by nothing at all respectively. "Pick up"
+ *   acted on an object the player could not name.
+ *
+ * Rendered against the REAL en.json — the key-echoing stub the specs above
+ * use would pass with every one of these strings deleted from the file.
+ */
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookupEn(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const realTranslate = {
+    instant: (key: string, params?: Record<string, unknown>) => {
+        let value: string;
+        try {
+            value = lookupEn(key);
+        } catch {
+            return key;
+        }
+        return value.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        );
+    },
+};
+
+async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = []) {
+    const save = new FakeSave();
+    for (const row of stocked) save.storage.push({ ...row, lockedQty: 0 });
+    TestBed.configureTestingModule({
+        imports: [HomeEditorComponent],
+        providers: [
+            HomeEditorStore,
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: LibGamepadService, useValue: new FakePad() },
+            { provide: TranslationService, useValue: realTranslate },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(false) } },
+        ],
+    });
+    const store = TestBed.inject(HomeEditorStore);
+    const fixture = TestBed.createComponent(HomeEditorComponent);
+    fixture.detectChanges();
+    await store.openEditor();
+    fixture.detectChanges();
+    return {
+        fixture,
+        store,
+        root: fixture.nativeElement as HTMLElement,
+        sync: () => fixture.detectChanges(),
+    };
+}
+
+describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () => {
+    it('explains the loop and the controls on the pane the editor opens on', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        // Palette is the opening pane…
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        // …and both the "what for" line and the key list are legible from it.
+        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.how'));
+        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.hint.keyboard'));
+    });
+
+    it('keeps the control list visible on every pane, not just the cursor one', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        for (const pane of ['palette', 'cursor', 'swatches'] as const) {
+            ui.fixture.componentInstance['activePane'].set(pane);
+            ui.sync();
+            expect(ui.root.querySelector('.hint')?.textContent, `hint missing on ${pane}`).toContain(
+                lookupEn('story.home.editor.hint.keyboard'),
+            );
+        }
+    });
+
+    it('says in words which row is in hand, not only in blue (WCAG 1.4.1)', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        expect(ui.root.querySelector('.row-held')).toBeNull();
+
+        ui.store.select('table');
+        ui.sync();
+
+        const held = ui.root.querySelector('.row-held');
+        expect(held?.textContent?.trim()).toBe(lookupEn('story.home.editor.in-hand'));
+    });
+
+    it('names the piece the cursor is standing on, and says so when there is none', async () => {
+        const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        ui.fixture.componentInstance['activePane'].set('cursor');
+        ui.sync();
+        expect(ui.root.textContent).toContain(lookupEn('story.home.editor.under-cursor-empty'));
+
+        ui.store.select('table');
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+        ui.sync();
+
+        const name = lookupEn(getFurnitureDef('table')!.nameKey);
+        expect(ui.root.textContent).toContain(
+            lookupEn('story.home.editor.under-cursor').replace('{{item}}', name),
+        );
+        // The whole point: the name is the same one "Pick up" would act on.
+        expect(ui.store.itemUnderCursor()?.furnitureId).toBe('table');
     });
 });
 

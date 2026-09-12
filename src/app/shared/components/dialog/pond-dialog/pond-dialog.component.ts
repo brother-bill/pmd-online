@@ -64,10 +64,22 @@ interface LogRow {
             <div class="tab-panel">
                 @if (tab() === 'fish') {
                     <p class="blurb">{{ t('story.fishing.ui.blurb') }}</p>
+                    <!-- The playtest question this tab exists to answer is
+                         "how does one fish?" — so the loop is spelled out
+                         above the Cast button, not left to the overlay the
+                         player only reaches by pressing it. -->
+                    <h3 class="section">{{ t('story.fishing.ui.how.title') }}</h3>
+                    <ol class="steps">
+                        @for (step of howSteps; track step) {
+                            <li>{{ t(step) }}</li>
+                        }
+                    </ol>
                     <p class="rod-line">
                         {{ t('story.fishing.ui.currentRod') }}:
                         <span class="gold">{{ rodName() }}</span>
                     </p>
+                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.currentRodHint') }}</p>
+                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.ticketsHelp', ticketParams) }}</p>
                     @if (contestSpecies(); as contest) {
                         <p class="contest-line">
                             {{ t('story.fishing.ui.contestToday', { species: contest }) }}
@@ -122,10 +134,19 @@ interface LogRow {
                         }
                     </ul>
                 } @else {
+                    <h3 class="section first">{{ t('story.fishing.ui.rods') }}</h3>
+                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.rodsHelp') }}</p>
                     <ul class="rows">
                         @for (rod of rods; track rod.id) {
                             <li class="row rod-row" [class.locked]="!isRodUnlocked(rod.id)">
-                                <span class="name">{{ t(rod.nameKey) }}</span>
+                                <span class="name">
+                                    {{ t(rod.nameKey) }}
+                                    <!-- What the rod DOES, not only whether it
+                                         is open: a gate with no reward named
+                                         is not an answer to "what unlocks
+                                         later". -->
+                                    <span class="desc">{{ t(rod.descKey) }}</span>
+                                </span>
                                 <span class="stat">
                                     {{ isRodUnlocked(rod.id) ? t('story.fishing.ui.unlocked') : t(rod.gateKey) }}
                                 </span>
@@ -133,6 +154,7 @@ interface LogRow {
                         }
                     </ul>
                     <h3 class="section">{{ t('story.fishing.ui.prizes') }}</h3>
+                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.prizesHelp') }}</p>
                     <ul class="rows">
                         @for (prize of prizes; track prize.id) {
                             <li class="row">
@@ -235,6 +257,32 @@ interface LogRow {
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 opacity: 0.75;
                 margin: 0 0 4px 22px;
+                /* Screen space: line-height normal is re-resolved and
+                   re-rounded to whole device pixels at every used size
+                   inside a zoomed pane, so wrapped hint text stops tracking
+                   the viewport (the line-box rule in CLAUDE.md). Explicit,
+                   and roomy enough for the fallback face that renders the
+                   em dash and multiplication sign, which Pokemon-MD has no
+                   glyph for — hence not UI_FONT_LINE_HEIGHT's 0.625. */
+                line-height: 1.35;
+            }
+            /* The same small explanatory voice, but not hanging off a
+               checkbox — these sit under a heading or a value line. */
+            .setting-hint.no-indent {
+                margin-left: 0;
+                margin-bottom: 8px;
+            }
+            .steps {
+                margin: 0 0 8px;
+                padding-left: 18px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+            .steps li {
+                margin-bottom: 3px;
+                /* Explicit, for the same reason as .setting-hint above —
+                   and step 3 holds an em dash, so the box is sized for the
+                   fallback face rather than for Pokemon-MD's 0.625. */
+                line-height: 1.35;
             }
             .rows {
                 list-style: none;
@@ -269,6 +317,17 @@ interface LogRow {
                 margin: 10px 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold);
+            }
+            .section.first {
+                margin-top: 0;
+            }
+            /* A second line inside the row's name column, so a rod reads as
+               "what it is" above "what opens it". */
+            .desc {
+                display: block;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                opacity: 0.75;
+                line-height: 1.35;
             }
             .footer {
                 display: flex;
@@ -308,6 +367,24 @@ export class PondDialogComponent {
     protected readonly rods = FISHING_RODS;
     protected readonly prizes = FISHING_PRIZES;
     protected readonly linesTotal = BALANCE.fishLinesTotal;
+
+    /** The cast→strike→reel→land loop, in order. */
+    protected readonly howSteps = [
+        'story.fishing.ui.how.1',
+        'story.fishing.ui.how.2',
+        'story.fishing.ui.how.3',
+        'story.fishing.ui.how.4',
+    ];
+
+    /**
+     * The ticket economy, read from BALANCE rather than written into the
+     * copy — a tuning change must not be able to make the help text lie.
+     */
+    protected readonly ticketParams = {
+        perCatch: BALANCE.fishTicketsPerCatch,
+        cap: BALANCE.fishTicketCapPerDay,
+        bonus: BALANCE.fishContestBonus,
+    };
 
     private readonly gate = signal<RodGateContext | null>(null);
 
