@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -29,13 +29,28 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  * footer sat over a 122px body and the vault list showed no rows at all.
  */
 
+// Specs are bundled for the browser but execute in Node, so reach process
+// via globalThis — a bare `process` fails the bundle step.
+const DIALOG_DIR = join(
+    (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+    'src/app/shared/components/dialog',
+);
+
 const FRAME_SOURCE = readFileSync(
-    join(
-        (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
-        'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
-    ),
+    join(DIALOG_DIR, 'pmd-dialog-frame/pmd-dialog-frame.component.ts'),
     'utf8',
 );
+
+/** All dialog component sources, recursively. */
+function dialogComponentFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
+        else if (entry.endsWith('.component.ts')) out.push(full);
+    }
+    return out;
+}
 
 describe('dialog chrome budget', () => {
     // Both slots filled. NOT behind an `@if` — projection only sees
@@ -116,7 +131,9 @@ describe('dialog chrome budget', () => {
         expect(rule, 'the chrome regions must be styled as one rule').not.toBeNull();
         const body = rule![1];
         expect(body).toMatch(/flex:\s*0\s+0\s+auto/);
-        expect(body).toMatch(/max-height:\s*calc\(30dvh\s*\*\s*var\(--ui-dialog-zoom-inv/);
+        expect(body).toMatch(
+            /max-height:\s*var\(\s*--pmd-dialog-chrome-max,\s*calc\(30dvh\s*\*\s*var\(--ui-dialog-zoom-inv/,
+        );
         // The cap has to clip rather than paint over the body — with a clip
         // margin, or it would shave the focus ring off footer buttons.
         expect(body).toMatch(/overflow:\s*clip/);
@@ -126,5 +143,17 @@ describe('dialog chrome budget', () => {
     it('leaves the body as the flex child that grows', () => {
         expect(FRAME_SOURCE).toMatch(/\.frame-body\s*\{[^}]*flex:\s*1;/);
         expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
+    });
+
+    it('keeps the list of dialogs that raise the cap short and deliberate', () => {
+        // The escape hatch is for a header that is a control panel rather
+        // than a caption — clipping a filter puts it out of reach, which is
+        // worse than a short list. It is also exactly how the cap gets
+        // eroded one dialog at a time, so the users are enumerated here and
+        // a new one has to argue for itself in this test.
+        const users = dialogComponentFiles(DIALOG_DIR)
+            .filter(file => readFileSync(file, 'utf8').includes('--pmd-dialog-chrome-max:'))
+            .map(file => file.slice(DIALOG_DIR.length + 1));
+        expect(users).toEqual(['team-management-dialog/team-management-dialog.component.ts']);
     });
 });

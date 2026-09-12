@@ -43,6 +43,15 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * for the longest case, `flex: 0 1 auto` so it yields) and let it collapse
  * when it is empty.
  *
+ * A header that is genuinely a control panel rather than a caption can
+ * raise the cap with `--pmd-dialog-chrome-max` on the frame element —
+ * `team-management-dialog` does, because five filters, a tab strip and a
+ * rank card are all interactive and clipping a control puts it out of
+ * reach, which is worse than a short list. Raising it is a judgement that
+ * belongs in the consumer's stylesheet with the reason next to it;
+ * `dialog-chrome-budget.spec.ts` keeps the list of dialogs that do it
+ * short.
+ *
  * Scroll ownership is structural, not conventional: exactly one element
  * per dialog owns vertical scrolling, declared via the `scroll` input.
  * `scroll="body"` (default) — the frame body is the scroller and no body
@@ -160,7 +169,10 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
                 flex-direction: column;
                 flex: 0 0 auto;
                 min-height: 0;
-                max-height: calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: var(
+                    --pmd-dialog-chrome-max,
+                    calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333))
+                );
                 overflow: clip;
                 overflow-clip-margin: 4px;
             }
