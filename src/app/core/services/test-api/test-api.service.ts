@@ -290,6 +290,9 @@ export class TestApiService {
             grantItem: (id: string, itemId: string, qty = 1, interactive = true) =>
                 this.grants.grant({ id, itemId, qty, source: 'mission', interactive }),
             owedGrants: () => this.grants.owedCount(),
+            /** Deliver everything owed — the same call hub entry makes. */
+            drainGrants: (interactive = true) => this.grants.drain({ interactive }),
+            bagContents: () => this.save.getBag(),
             storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
