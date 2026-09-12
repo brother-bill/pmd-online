@@ -47,12 +47,16 @@ const transStub = {
 /** Rank 1: 16 bag stacks, 64 storage — both filled to the brim below. */
 const TIER1 = rankForRp(0);
 
-function render(data: MakeRoomData = { itemId: 'reviver_seed', qty: 1, source: 'mission' }) {
+const ONE: MakeRoomData = {
+    incoming: [{ key: 'g1', itemId: 'reviver_seed', qty: 1, source: 'mission' }],
+};
+
+function render(data: MakeRoomData = ONE, opts: { freeBagSlots?: number } = {}) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
-        // Every stack slot taken, and the first stack four deep so the
-        // whole-stack discard has something to be tested against.
-        bag: Array.from({ length: TIER1.bagSlots }, (_, i) => ({
+        // Every stack slot taken by default, and the first stack four deep so
+        // the whole-stack discard has something to be tested against.
+        bag: Array.from({ length: TIER1.bagSlots - (opts.freeBagSlots ?? 0) }, (_, i) => ({
             itemId: `filler_${i}`,
             qty: i === 0 ? 4 : 1,
         })),
@@ -92,21 +96,43 @@ function byText(fixture: { nativeElement: HTMLElement }, label: string): HTMLBut
 }
 
 describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
-    it('opens with Take refused and Leave-it-behind always available', async () => {
+    it('says what has nowhere to go, and Continue is never disabled', async () => {
         const { fixture } = render();
         await flush(fixture);
 
-        const take = byText(fixture, transStub.instant('story.grant.take', { item: 'Reviver Seed' }));
-        const leave = byText(
-            fixture,
-            transStub.instant('story.grant.decline', { item: 'Reviver Seed' }),
-        );
-        expect(take!.disabled, 'nothing fits yet').toBe(true);
-        // The anti-soft-lock guarantee: this exit never depends on space.
-        expect(leave!.disabled).toBe(false);
         expect(fixture.nativeElement.querySelector('.state')!.textContent).toContain(
-            lookup('story.grant.noRoom'),
+            transStub.instant('story.grant.noRoom', { n: 1 }),
         );
+        expect(fixture.nativeElement.querySelector('.fitness')!.textContent!.trim()).toBe(
+            lookup('story.grant.rowHomeless'),
+        );
+        // The anti-soft-lock guarantee: this exit never depends on space.
+        const cont = byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }));
+        expect(cont, 'Continue is present').not.toBeNull();
+        expect(cont!.disabled).toBe(false);
+    });
+
+    it('plans a whole haul cumulatively, not one item at a time', async () => {
+        // Two free slots, three homeless items: the panel must say ONE is
+        // still stuck, not three and not none. Planning each item against
+        // the ORIGINAL space would claim all three fit.
+        const { fixture } = render({
+            incoming: [
+                { key: 'a', itemId: 'reviver_seed', qty: 1, source: 'loot' },
+                { key: 'b', itemId: 'joy_ribbon', qty: 1, source: 'loot' },
+                { key: 'c', itemId: 'power_band', qty: 1, source: 'loot' },
+            ],
+        }, { freeBagSlots: 2 });
+        await flush(fixture);
+
+        const marks = [...fixture.nativeElement.querySelectorAll('.fitness')].map(
+            (el: Element) => el.textContent!.trim(),
+        );
+        expect(marks).toEqual([
+            lookup('story.grant.rowFits'),
+            lookup('story.grant.rowFits'),
+            lookup('story.grant.rowHomeless'),
+        ]);
     });
 
     it('a bag discard is two-press, and frees the slot the whole stack occupied', async () => {
@@ -127,10 +153,9 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
 
         expect(collections.pmdBag.rows).toHaveLength(TIER1.bagSlots - 1);
         expect(
-            byText(fixture, transStub.instant('story.grant.take', { item: 'Reviver Seed' }))!
-                .disabled,
+            fixture.nativeElement.querySelector('.state')!.textContent,
             'and now the reward fits',
-        ).toBe(false);
+        ).toContain(lookup('story.grant.roomForAll'));
     });
 
     it('"Keep it" backs out of a discard without destroying anything', async () => {
@@ -145,16 +170,32 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(collections.pmdBag.rows).toHaveLength(TIER1.bagSlots);
     });
 
-    it('closes with the player\'s choice, not a silent dismissal', async () => {
+    it('leaving an item behind names it, and reports it back to the caller', async () => {
         const { fixture, closed } = render();
         await flush(fixture);
 
-        byText(fixture, transStub.instant('story.grant.decline', { item: 'Reviver Seed' }))!.click();
-        expect(closed).toEqual(['decline']);
+        byText(fixture, lookup('story.grant.leaveRow'))!.click();
+        await flush(fixture);
+        expect(fixture.nativeElement.querySelector('.notice')!.textContent).toContain(
+            'Reviver Seed',
+        );
+
+        byText(fixture, lookup('story.grant.continueAll'))!.click();
+        expect(closed).toEqual([{ declined: ['g1'] }]);
+    });
+
+    it('Continue does NOT decline what still does not fit — walking away is free', async () => {
+        const { fixture, closed } = render();
+        await flush(fixture);
+
+        byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }))!.click();
+        expect(closed).toEqual([{ declined: [] }]);
     });
 
     it('names who is handing the item over', async () => {
-        const { fixture } = render({ itemId: 'reviver_seed', qty: 2, source: 'coin' });
+        const { fixture } = render({
+            incoming: [{ key: 'g1', itemId: 'reviver_seed', qty: 2, source: 'coin' }],
+        });
         await flush(fixture);
 
         expect(fixture.nativeElement.querySelector('.body')!.textContent).toContain(

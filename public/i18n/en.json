@@ -2808,21 +2808,29 @@
             }
         },
         "grant": {
-            "title": "No room for that",
-            "body": "{{from}} {{item}} ×{{n}} — but your bag and your storage are both full.",
-            "noRoom": "Throw something away to make room, or leave it behind.",
-            "roomNow": "There's room now — the {{item}} is yours if you want it.",
-            "hint": "Hover an item for details.",
+            "title": "Make some room?",
+            "body": "{{from}} {{item}} ×{{n}} — but there's nowhere to put it.",
+            "bodyMany": "{{n}} items are waiting, and there's nowhere to put them all.",
+            "noRoom": "{{n}} of them still won't fit. Throw something away, or leave them behind.",
+            "roomForAll": "Everything fits now — go ahead.",
+            "hint": "Hover an item for details. Nothing is thrown away without you saying so.",
+            "incomingSection": "Waiting for you",
+            "rowFits": "fits",
+            "rowHomeless": "no room",
+            "leaveRow": "Leave it",
+            "leftBehind": "Left the {{item}} behind.",
+            "nothingLeft": "You left everything behind.",
             "bagSection": "Your bag",
             "storageSection": "Kangaskhan Storage",
             "emptyBag": "Your bag is empty.",
+            "emptyStorage": "The storeroom is empty.",
             "throwAway": "Throw away ×{{n}}",
             "confirmYes": "Yes, throw it away",
             "confirmNo": "Keep it",
             "discarded": "Threw away {{item}} ×{{n}}.",
             "discardFailed": "The {{item}} is already gone.",
-            "take": "Take the {{item}}",
-            "decline": "Leave the {{item}}",
+            "continueAll": "Take everything",
+            "continueSome": "Continue ({{n}} still waiting)",
             "from": {
                 "generic": "You are handed a",
                 "rank": "Your rank-up prize is a",
@@ -2831,11 +2839,17 @@
                 "coin": "Meowth's coin pot is a",
                 "boss": "The boss dropped a",
                 "clear": "Your first clear earned a",
-                "dojo": "The dojo prize is a"
+                "dojo": "The dojo prize is a",
+                "loot": "You carried home a",
+                "shop": "Kecleon is selling you a",
+                "storage": "Kangaskhan is handing back a",
+                "held": "Your teammate is holding a",
+                "fishing": "You reeled in a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
-                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them"
+                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
+                "leave": "Leave the {{item}} behind"
             }
         }
     },

@@ -7,6 +7,7 @@ import { grantDestination, readGrantSpace } from './grant-space';
 import {
     MakeRoomDialogComponent,
     type MakeRoomData,
+    type MakeRoomIncoming,
     type MakeRoomResult,
 } from '../../../shared/components/dialog/make-room-dialog/make-room-dialog.component';
 
@@ -116,21 +117,76 @@ export class ItemGrantService {
      * claim — which is also how a grant queued from a Phaser teardown, or
      * stranded by a reload, finally lands.
      *
-     * Stops at the first grant the player leaves undecided: re-asking about
-     * the next one when they just closed the last panel is nagging, and the
-     * queue keeps until the next visit either way.
+     * Two passes, and the split is the point. The first places everything
+     * that fits, silently: the common case must not cost the player a
+     * keypress. Only what is genuinely homeless reaches the panel, and it
+     * reaches it ALL AT ONCE — a cleared expedition can owe a dozen items,
+     * and one panel per item (each freed slot swallowed by the next) would
+     * be a worse chore than the bin this replaced.
      */
     async drain(opts: { interactive?: boolean } = {}): Promise<void> {
         for (const owed of await this.store.queued()) {
-            const result = await this.grant({
+            await this.grant({
                 id: owed.id,
                 itemId: owed.itemId,
                 qty: owed.qty,
                 source: owed.source,
-                interactive: opts.interactive,
             });
-            if (result === 'pending') break;
         }
+        if (!opts.interactive) return;
+        await this.resolveHomeless();
+    }
+
+    /**
+     * Show everything still homeless in ONE panel, then honour the answer.
+     *
+     * Deliberately does NOT go back through `grant()`: `run()` calls this
+     * while it is itself the in-flight promise for its own id, and awaiting
+     * that promise from inside it would deadlock. Placement here is a
+     * direct `place()` + `settle()`, which is safe because `markDelivering`
+     * is the CAS — a row another caller already claimed simply refuses.
+     */
+    private async resolveHomeless(): Promise<void> {
+        if (this.asking) return;
+        const homeless = await this.store.queued();
+        if (homeless.length === 0) return;
+
+        const choice = await this.askForRoom(
+            homeless.map(owed => ({
+                key: owed.id,
+                itemId: owed.itemId,
+                qty: owed.qty,
+                source: owed.source,
+            })),
+        );
+        // Dismissed without answering: everything stays owed, and the next
+        // safe point asks again. Nothing is lost by walking away.
+        if (!choice) return;
+
+        for (const key of choice.declined) {
+            await this.store.settle(key, 'declined');
+        }
+        // Whatever the player made room for lands now; anything still
+        // homeless stays owed rather than being quietly binned.
+        for (const owed of await this.store.queued()) {
+            const placed = await this.place(owed.id, owed.itemId, owed.qty);
+            if (placed) await this.store.settle(owed.id, placed);
+        }
+    }
+
+    /**
+     * Offer the make-room panel for an item the CALLER will place itself —
+     * a shop purchase, a Kangaskhan withdrawal, an unequip. Those repeat, so
+     * they have no once-ever id to settle against and must not enter the
+     * ledger; they only need the same chance to clear space. Resolves true
+     * when the player made room and still wants it.
+     */
+    async offerRoomFor(itemId: string, qty: number, source: string): Promise<boolean> {
+        if (this.asking) return false;
+        const key = `offer:${itemId}`;
+        const choice = await this.askForRoom([{ key, itemId, qty, source }]);
+        if (!choice || choice.declined.includes(key)) return false;
+        return grantDestination(await readGrantSpace(this.save), itemId, qty) !== null;
     }
 
     /** How many grants are still owed (test hook / debug overlay). */
@@ -158,19 +214,13 @@ export class ItemGrantService {
         const placed = await this.place(request.id, request.itemId, qty);
         if (placed) return (await this.store.settle(request.id, placed)) ? placed : 'already-granted';
 
-        if (!request.interactive || this.asking) return 'pending';
-
-        const choice = await this.askForRoom(request.itemId, qty, request.source);
-        if (choice === 'decline') {
-            return (await this.store.settle(request.id, 'declined')) ? 'declined' : 'already-granted';
-        }
-        if (choice !== 'take') return 'pending';
-
-        // Re-read rather than trusting the panel: the player may have closed
-        // it on a state their last discard did not actually reach.
-        const retried = await this.place(request.id, request.itemId, qty);
-        if (!retried) return 'pending';
-        return (await this.store.settle(request.id, retried)) ? retried : 'already-granted';
+        // No room. The item is owed and stays owed; the panel is opened by
+        // `drain`, which can show the whole arrival at once rather than
+        // ambushing the player once per item.
+        if (!request.interactive) return 'pending';
+        await this.resolveHomeless();
+        const row = await this.store.get(request.id);
+        return row?.status === 'settled' ? (row.outcome ?? 'pending') : 'pending';
     }
 
     /**
@@ -185,7 +235,8 @@ export class ItemGrantService {
         itemId: string,
         qty: number,
     ): Promise<'bag' | 'storage' | null> {
-        const destination = grantDestination(await readGrantSpace(this.save, itemId), qty);
+        const space = await readGrantSpace(this.save);
+        const destination = grantDestination(space, itemId, qty);
         if (!destination) return null;
         const before = await this.stackAt(destination, itemId);
         // Another tab already owns this row — only one of us may credit.
@@ -228,16 +279,12 @@ export class ItemGrantService {
         return rows.find(row => row.itemId === itemId)?.qty ?? 0;
     }
 
-    private async askForRoom(
-        itemId: string,
-        qty: number,
-        source?: string,
-    ): Promise<MakeRoomResult> {
+    private async askForRoom(incoming: MakeRoomIncoming[]): Promise<MakeRoomResult> {
         this.asking = true;
         try {
             const ref = this.dialogService.open<MakeRoomDialogComponent, MakeRoomData>(
                 MakeRoomDialogComponent,
-                { data: { itemId, qty, source } },
+                { data: { incoming } },
             );
             // DialogService types `closed` as the component; it emits the
             // MakeRoomResult (undefined when the panel was dismissed).

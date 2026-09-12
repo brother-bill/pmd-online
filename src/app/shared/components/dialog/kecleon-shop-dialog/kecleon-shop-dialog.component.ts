@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SHOP_PRICING, dailyShopStock, swatchShelf } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
@@ -285,6 +286,7 @@ export interface KecleonShopDialogData {
 export class KecleonShopDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly progress = inject(ProgressService);
@@ -367,10 +369,16 @@ export class KecleonShopDialogComponent {
 
     protected async buy(entry: ShopStockEntry): Promise<void> {
         if (entry.qty <= 0) return;
-        // Rank bag cap applies to hub buys too (doc 04 DoD)
+        // Rank bag cap applies to hub buys too (doc 04 DoD) — but a full
+        // bag OFFERS the make-room panel rather than just saying no (owner,
+        // 2026-09-12). Checked before any money moves, and re-checked after,
+        // so a player who made no room is never charged.
         if (!(await this.save.canAddToBag(entry.itemKey))) {
-            this.notice.set('Kecleon: “Your bag is stuffed full! Make some room first.”');
-            return;
+            const madeRoom = await this.grants.offerRoomFor(entry.itemKey, 1, 'shop');
+            if (!madeRoom || !(await this.save.canAddToBag(entry.itemKey))) {
+                this.notice.set('Kecleon: “Your bag is stuffed full! Make some room first.”');
+                return;
+            }
         }
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {

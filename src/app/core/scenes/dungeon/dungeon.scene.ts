@@ -2913,9 +2913,16 @@ export class DungeonScene extends BaseScene {
                     // BAG (2026-07-28). Entering moves the home bag into the
                     // run, so banking it all to storage emptied the player's
                     // bag on every clear. Only the overspill goes to storage.
-                    const split = await this.saveService.returnLootToBag(inventory);
+                    // The run seed keys the overflow grants: a haul repeats
+                    // where a mission reward does not, so without it a second
+                    // expedition's surplus would collide with the first's.
+                    const split = await this.saveService.returnLootToBag(
+                        inventory,
+                        `${def?.id ?? 'run'}:${this.run.runSeed()}`,
+                    );
                     results.lootBanked = split.toBag;
                     results.lootStored = split.toStorage;
+                    results.lootOwed = split.owed;
                 }
                 // Only THIS activity's parked run — others stay on the board
                 // Must match the id quicksaveRun parked under, or the run

@@ -1083,35 +1083,60 @@ export class SaveService {
     /**
      * A successful expedition coming home (2026-07-28): loot goes back into
      * the BAG, which is where the player carried it and where they expect to
-     * find it. Only what the rank-capped bag genuinely can't hold spills to
-     * storage via bankToStorage.
+     * find it. What the rank-capped bag can't hold goes to storage, and what
+     * storage can't hold either is OWED rather than binned.
      *
      * Entering a dungeon MOVES the home bag into the run (so parked runs
      * can't duplicate stacks), so without this every clear emptied the bag
      * into storage — including the supplies you walked in with.
+     *
+     * The third bucket is new (owner, 2026-09-12). Overflow used to go
+     * cap-exempt into the withdraw-only locked bin, which is precisely why
+     * item space carried no weight: a haul that did not fit anywhere was
+     * absorbed silently and forever, so players stockpiled dozens of items
+     * with no repercussion. Now the cap holds and the surplus waits in the
+     * grant ledger, where hub entry offers the make-room panel — clear a
+     * slot on either side and keep it, or leave it behind by name. Nothing
+     * is destroyed without the player saying so.
+     *
+     * `runKey` makes the grant ids unique per expedition (a haul repeats;
+     * a mission reward does not), so re-entering this for the same run
+     * cannot duplicate the haul.
      *
      * Deliberately NOT the collapse / awaiting-rescue path: those still hold
      * or bank the haul, which is the anti-duplication rule.
      *
      * Returns the split so the results screen can report it honestly.
      */
-    async returnLootToBag(inventory: { itemId: string; qty: number }[]): Promise<{
+    async returnLootToBag(
+        inventory: { itemId: string; qty: number }[],
+        runKey = 'run',
+    ): Promise<{
         toBag: { itemId: string; qty: number }[];
         toStorage: { itemId: string; qty: number }[];
+        owed: { itemId: string; qty: number }[];
     }> {
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
+        const owed: { itemId: string; qty: number }[] = [];
         for (const entry of inventory) {
             if (entry.qty <= 0) continue;
             if (await this.addToBag(entry.itemId, entry.qty, { enforceCap: true })) {
                 toBag.push(entry);
-            } else {
+            } else if (await this.storeGranted(entry.itemId, entry.qty)) {
                 // Bag is out of stack slots — the rest waits in storage
-                await this.bankToStorage(entry.itemId, entry.qty);
                 toStorage.push(entry);
+            } else {
+                await this.grants.enqueue({
+                    id: `loot:${runKey}:${entry.itemId}`,
+                    itemId: entry.itemId,
+                    qty: entry.qty,
+                    source: 'loot',
+                });
+                owed.push(entry);
             }
         }
-        return { toBag, toStorage };
+        return { toBag, toStorage, owed };
     }
 
     /**

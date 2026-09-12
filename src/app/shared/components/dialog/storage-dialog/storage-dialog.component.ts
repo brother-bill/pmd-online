@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
@@ -239,6 +240,7 @@ export class StorageDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly grants = inject(ItemGrantService);
 
     protected readonly bag = signal<{ itemId: string; name: string; qty: number }[]>([]);
     protected readonly storage = signal<{ itemId: string; name: string; qty: number }[]>([]);
@@ -274,23 +276,35 @@ export class StorageDialogComponent {
     }
 
     protected async withdraw(itemId: string): Promise<void> {
-        const moved = await this.save.withdrawFromStorage(itemId, 1);
-        this.notice.set(
-            moved
-                ? `Took back 1 ${this.itemName(itemId)}.`
-                : 'Kangaskhan: “Your bag has no free slot for that, dear!”',
-        );
-        if (moved) this.sync.markDirty();
-        await this.refresh();
+        await this.withdrawing(itemId, () => this.save.withdrawFromStorage(itemId, 1), `Took back 1 ${this.itemName(itemId)}.`);
     }
 
     protected async withdrawLocked(itemId: string): Promise<void> {
-        const moved = await this.save.withdrawLockedFromStorage(itemId, 1);
-        this.notice.set(
-            moved
-                ? `Claimed 1 ${this.itemName(itemId)} from the locked deliveries.`
-                : 'Kangaskhan: “Your bag has no free slot for that, dear!”',
+        await this.withdrawing(
+            itemId,
+            () => this.save.withdrawLockedFromStorage(itemId, 1),
+            `Claimed 1 ${this.itemName(itemId)} from the locked deliveries.`,
         );
+    }
+
+    /**
+     * A withdrawal the bag has no slot for OFFERS the make-room panel
+     * instead of refusing (owner, 2026-09-12): "your bag is full" was a
+     * dead end at the one counter whose whole job is moving items about,
+     * and the locked bin in particular could only be emptied through here.
+     * One retry after the panel — if they made no room, the refusal stands
+     * and says so.
+     */
+    private async withdrawing(
+        itemId: string,
+        take: () => Promise<boolean>,
+        success: string,
+    ): Promise<void> {
+        let moved = await take();
+        if (!moved && (await this.grants.offerRoomFor(itemId, 1, 'storage'))) {
+            moved = await take();
+        }
+        this.notice.set(moved ? success : 'Kangaskhan: “Your bag has no free slot for that, dear!”');
         if (moved) this.sync.markDirty();
         await this.refresh();
     }
