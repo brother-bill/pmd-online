@@ -90,12 +90,16 @@ async function walkTo(
         ).toBeLessThan(6);
         last = at;
 
+        // Per-axis dead zone well under the radial tolerance: at 4px each
+        // axis can still be inside its own dead zone while the diagonal is
+        // outside `tolerance`, and then no key gets pressed and the walk
+        // "stalls" on open ground.
         const keys: string[] = [];
-        if (Math.abs(dx) > tolerance) keys.push(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
-        if (Math.abs(dy) > tolerance) keys.push(dy > 0 ? 'ArrowDown' : 'ArrowUp');
+        if (Math.abs(dx) > 3) keys.push(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+        if (Math.abs(dy) > 3) keys.push(dy > 0 ? 'ArrowDown' : 'ArrowUp');
         // Walk speed is 160px/s; aim the burst at the remaining distance so
         // the last few steps are small rather than overshooting forever.
-        const burst = Math.min(220, Math.max(40, (Math.hypot(dx, dy) / 160) * 1000));
+        const burst = Math.min(220, Math.max(30, (Math.hypot(dx, dy) / 160) * 1000));
         for (const key of keys) await page.keyboard.down(key);
         await page.waitForTimeout(burst);
         for (const key of keys) await page.keyboard.up(key);
@@ -140,14 +144,36 @@ async function enterHub(page: Page): Promise<void> {
     }).toPass({ timeout: 30_000 });
 }
 
+/**
+ * Wait until the square can prompt AT ALL, by walking to the station next to
+ * the spawn and watching for its name.
+ *
+ * `createStations` awaits a CDN sprite load for each of the fourteen station
+ * NPCs and only then builds the prompt text object — and `updateStationPrompt`
+ * returns early while that object is missing, so for the first seconds in the
+ * hub EVERY station reads as "no prompt". Without this gate the probe races
+ * that warm-up and reports the pond unreachable when it is merely early.
+ * Doubles as a second reachability check on a second station.
+ */
+async function waitForPromptsToWork(page: Page): Promise<void> {
+    const { stations } = await hubStations(page);
+    const rps = stations.find(s => s.key === 'rps');
+    expect(rps, 'no rps station to gate on').toBeDefined();
+    await walkTo(page, { x: rps!.x, y: rps!.y }, "Munchlax's hand game by the spawn");
+    await expect
+        .poll(async () => (await hubStations(page)).prompt, { timeout: 60_000 })
+        .toBe('rps');
+}
+
 test.describe('Whiscash Pond is walkable to (doc 27)', () => {
     test('the player walks to the pond from three sides and it opens', async ({ page }) => {
         test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterHub(page);
-
         const spawn = await playerPos(page);
+        await waitForPromptsToWork(page);
+
         const { stations } = await hubStations(page);
         const pond = stations.find(s => s.key === 'pond');
         expect(pond, 'the hub has no pond station — is BALANCE.fishingEnabled off?').toBeDefined();
