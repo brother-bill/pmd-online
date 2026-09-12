@@ -206,6 +206,30 @@ export class TestApiService {
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
 
+            /**
+             * The hub's station table and the station its walk-up prompt is
+             * currently offering (doc 08) — the REACHABILITY surface.
+             *
+             * `openHubStation` opens a station's dialog without the walk, so
+             * a probe built on it alone can pass while the station sits
+             * inside collision geometry and no player can ever get there
+             * (which is exactly how Whiscash Pond shipped unreachable). This
+             * returns the coordinates to walk to and the prompt the scene
+             * actually resolved, so a probe can assert the walk itself.
+             * Null outside the hub.
+             */
+            hubStations: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    stations?: { key: string; x: number; y: number }[];
+                    nearestStation?: { key: string } | null;
+                };
+                if (!scene?.stations) return null;
+                return {
+                    stations: scene.stations.map(s => ({ key: s.key, x: s.x, y: s.y })),
+                    prompt: scene.nearestStation?.key ?? null,
+                };
+            },
+
             // ─── party chat (doc 23) ───
             /**
              * Send chat as the local player: a Quick Chat phrase id
