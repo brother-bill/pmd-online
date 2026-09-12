@@ -9,6 +9,7 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { DungeonScene } from '../index';
 import { AssetService } from '../../services/asset.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
@@ -140,6 +141,15 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import type { DojoBoutChoice } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import { LevelSyncDialogComponent } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import type {
+    LevelSyncBriefRow,
+    LevelSyncData,
+} from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import { getDojoBout, getDojoRuleset } from '../../../shared/config/dojo.config';
+import type { DojoBout } from '../../../shared/config/dojo.config';
+import { previewLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -234,6 +244,7 @@ export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
     private readonly dialogService = inject(DialogService);
+    private readonly grants = inject(ItemGrantService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
@@ -313,12 +324,24 @@ export class HubWorldScene extends BaseScene {
         // to be the first thing a new player can try, far enough that they
         // do not spawn standing inside his interact radius.)
         { key: 'rps', label: 'Hand Game', labelKey: 'story.rps.station.label', x: 330, y: 360, npcId: '0446', npcName: 'Munchlax' },
-        // Whiscash Pond (doc 27 / T3) — west edge, beside the Luminous
-        // Spring (Manaphy next door is the grudge). First-pass coords; a
-        // Tiled "Stations" point named 'pond' overrides them. Feature-flag
-        // gated until the T0 forgotten-place web replaces the flag.
+        // Whiscash Pond (doc 27 / T3) — the west river, on the east bank two
+        // steps south of the bridge, looking straight across the water at
+        // Manaphy's spring (60,340). Feature-flag gated until the T0
+        // forgotten-place web replaces the flag; a Tiled "Stations" point
+        // named 'pond' still overrides these, like every other station.
+        //
+        // The doc's first-pass coords were (60,430) and the owner could not
+        // reach them (playtest 2026-09-12). That spot is SEALED: the shipped
+        // obstacle layer fences the whole south-west quarter off — the rail
+        // at y 336–360 runs from x -5 to x 133 and the river collider closes
+        // x 133–166 from y 336 down to y 563, so x<133 / y>360 is scenery no
+        // walk can enter (BFS over every collider from the spawn point; the
+        // nearest a player could stand was 111px away, twice the 56px
+        // STATION_RADIUS). Same BFS says this point is stood-next-to from all
+        // EIGHT octants, 17px off the water and 128px from the nearest other
+        // station, and `hub-station-reach.spec.ts` keeps it that way.
         ...(BALANCE.fishingEnabled
-            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 60, y: 430, npcId: '0340', npcName: 'Whiscash' }]
+            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 180, y: 384, npcId: '0340', npcName: 'Whiscash' }]
             : []),
         // Forgotten places (doc 19): sign props until each feature's ticket
         // lands. PLACEHOLDER coords along the west/south edges (dev click
@@ -798,6 +821,19 @@ export class HubWorldScene extends BaseScene {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !this.scene.isActive()) return;
+        // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
+        // a rank-up or an interrupted reload left in `pmdPendingGrants` is
+        // placed silently if it fits, and only stops to ask for room if it
+        // genuinely does not. Deliberately BEFORE the story beats: a beat
+        // that hands over another item should not find the bag still full,
+        // and this is the last point the player has full agency before a
+        // cutscene owns the screen.
+        try {
+            await this.grants.drain({ interactive: true });
+        } catch (error) {
+            console.error('[Hub] owed-grant delivery failed', error);
+        }
+        if (!this.scene.isActive()) return;
         await this.maybePlayStoryCutscenes();
     }
 
@@ -1005,8 +1041,8 @@ export class HubWorldScene extends BaseScene {
                                 speciesName: s => this.storyState.speciesName(s),
                                 say: lines => this.sayStory(lines),
                                 pondPoint: {
-                                    x: pondStation?.x ?? 60,
-                                    y: pondStation?.y ?? 430,
+                                    x: pondStation?.x ?? 180,
+                                    y: pondStation?.y ?? 384,
                                 },
                                 springPoint: this.stationNpcAt('spring'),
                                 playerSprite: this.player.sprite,
@@ -2497,11 +2533,22 @@ export class HubWorldScene extends BaseScene {
             ),
         ]);
 
-        this.selectOpen = true;
-        const ref = this.dialogService.open<DojoDialogComponent, undefined>(DojoDialogComponent);
-        const boutId = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
-        this.selectOpen = false;
-        if (boutId) await this.launchDojoBout(boutId);
+        // Loop, because backing out of the level-sync brief means "not this
+        // bout", not "not the dojo": a player who reads what the cap will do
+        // to their team and changes their mind lands back on the mat list
+        // rather than out in the square.
+        for (;;) {
+            this.selectOpen = true;
+            const ref = this.dialogService.open<DojoDialogComponent, undefined>(
+                DojoDialogComponent,
+            );
+            const choice = (await firstValueFrom(ref.closed)) as unknown as
+                | DojoBoutChoice
+                | undefined;
+            this.selectOpen = false;
+            if (!choice) return;
+            if ((await this.launchDojoBout(choice)) !== 'declined') return;
+        }
     }
 
     /**
@@ -2509,8 +2556,19 @@ export class HubWorldScene extends BaseScene {
      * while your own team is down is the one thing Marowak would refuse to
      * officiate. No parked-run check: a bout writes no run state, so there
      * is never one of its own to clobber.
+     *
+     * The level-sync brief runs LAST, immediately before the run starts:
+     * it is the last thing the player reads, and it is the only place the
+     * game says out loud that a capped copy fights with a derived moveset
+     * (doc 25 §5.1). Declining it starts nothing and says so — 'declined'
+     * sends the caller back to the mat list, where the other two outcomes
+     * are finished with the dojo either way.
      */
-    private async launchDojoBout(boutId: string): Promise<void> {
+    private async launchDojoBout(
+        choice: DojoBoutChoice,
+    ): Promise<'started' | 'declined' | 'blocked'> {
+        const bout = getDojoBout(choice.boutId);
+        if (!bout) return 'blocked';
         const sos = await this.pendingSosState();
         if (sos) {
             await this.sayStory([
@@ -2519,12 +2577,50 @@ export class HubWorldScene extends BaseScene {
                 }),
                 this.storyText('story.square.dojo.sos.2'),
             ]);
-            return;
+            return 'blocked';
         }
-        if (!this.run.startDojoBout(boutId)) return;
+        if (!(await this.confirmLevelSync(bout, choice.unrestricted))) return 'declined';
+        if (!this.run.startDojoBout(choice.boutId, undefined, choice.unrestricted)) {
+            return 'blocked';
+        }
         this.dialogService.closeAll();
         void this.changeScene();
+        return 'started';
+    }
 
+    /**
+     * The level-sync brief (doc 25 §5.1): what the cap does to THIS party,
+     * member by member, before a single turn is taken. The rows come from
+     * the same `previewLevelSync` the scene's entrant copies are built
+     * from, so what the player agreed to is what walks onto the mat.
+     *
+     * On the open mat the cap is null: the brief then says there is no sync,
+     * that the bag comes along, and that the win pays nothing.
+     *
+     * Returns false when the player backs out.
+     */
+    private async confirmLevelSync(bout: DojoBout, unrestricted: boolean): Promise<boolean> {
+        const levelCap = unrestricted ? null : getDojoRuleset(bout.ruleset).levelCap;
+        const party = await this.save.getParty();
+        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => ({
+            ...row,
+            name: this.storyState.speciesName(row.species),
+        }));
+        const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData>(
+            LevelSyncDialogComponent,
+            {
+                // A question the player must answer, like every other
+                // confirm: the role belongs to the CDK container.
+                role: 'alertdialog',
+                disableClose: true,
+                data: {
+                    levelCap,
+                    boutName: this.storyText(`story.dojo.bout.${bout.id}.name`),
+                    rows,
+                },
+            },
+        );
+        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
     }
 
     /**

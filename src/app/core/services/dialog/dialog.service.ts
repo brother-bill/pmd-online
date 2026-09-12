@@ -319,8 +319,30 @@ export class DialogService {
         return true;
     }
 
+    /**
+     * ENTER on a focused checkbox. SPACE is the standard key and, once
+     * Phaser stops cancelling it (`scope-phaser-keyboard.ts`), the browser
+     * handles it natively — but a checkbox is then the ONE control in a
+     * dialog that ignores Enter, while every button here activates on it and
+     * the pad's A already clicks whatever has focus. Matching that costs
+     * nothing: Enter has no native behaviour on a checkbox outside a form,
+     * and these are not in forms.
+     */
+    private activateFocusedCheckbox(): boolean {
+        const active = this.documentRef.activeElement;
+        if (!(active instanceof HTMLInputElement) || active.type !== 'checkbox') return false;
+        if (active.disabled || !this.topPane()?.contains(active)) return false;
+        active.click();
+        return true;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (this.openRefs.length === 0) return;
+        if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
         const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
         if (!forward && !backward) return;

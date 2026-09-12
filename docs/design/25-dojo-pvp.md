@@ -534,6 +534,48 @@ then carries the capped `level`/`atk`/`def`/`spa`/`spd`, so mirrors are
 capped too — no separate sync of the cap is needed. The copy is discarded
 on exit (§2.3).
 
+**Resolved 2026-09-12 (owner call), after a playtest reported "it's changing
+the movesets I have".** It was: the shipped code dropped an over-cap copy to
+the cap *and* re-derived its moveset from the species learnset there
+(`getDefaultMoveset`), which is this section's "real moves retained"
+inverted for precisely the players it applied to. That derivation is gone.
+`level-sync.ts` (`applyLevelSync`, which `dungeon.scene.ts#dojoCopyOf`
+delegates to) now caps the LEVEL and nothing else — own moves, own held
+item, own IQ. The rule the owner gave: **what the mat measures is the team
+the player built**, so the effort in a build survives the door.
+
+Two consequences this accepts. An over-cap veteran arrives at the cap
+holding moves a player legitimately at that level could not have — level-
+fair, moveset-asymmetric. And the derived-set weakness that made the old
+behaviour feel like a punishment (Chikorita at cap 40 derived to Sweet
+Scent + Body Slam; 86 of 2495 species/cap pairs derive a set with no
+damaging move at all, and 74 derive one with a duplicate move in it) stops
+mattering on this path entirely. The duplicate-move defect still affects
+every OTHER `getDefaultMoveset` consumer (enemy spawns, the pit) and is
+logged as its own job: fixing it moves combat goldens.
+
+**The open mat.** The same fights with sync switched off: real levels, real
+moves, your own bag (a COPY — the home bag is never touched, so a Seed spent
+there costs nothing), and, because it proves nothing, **no belt, no tickets,
+no first-clear prize**. `DungeonRunService.startDojoBout(id, seed,
+unrestricted)` carries it, `dojoLevelCap()` returns null for it, the Mazes
+tab toggles it (default off — the ladder is what the tab is for), and both
+the pre-bout brief and the results dialog state its terms.
+
+For sparring the same two terms are on the wire: `DojoRuleset.levelSync`
+(absent or true = synced, the safer reading of a stale payload) and
+`items: 'bag'`, with `DOJO_UNRESTRICTED_RULESET` as the named preset and the
+lobby able to set both. Nothing consumes
+`DojoSessionService.consumePendingStart()` yet (T5b), so no PvP match
+*executes* under either ruleset today — this is the contract T5b builds
+against, not a shipped PvP mode.
+
+**Legibility, either way.** `level-sync-dialog` opens before every bout: the
+cap being applied, each member's level change, the moves each one actually
+fights with, and on the open mat what the win will not pay. The Mazes tab
+states the rule before a bout is even picked. A player should never learn a
+rule of the fight by noticing its effects mid-fight.
+
 ### 5.2 Player-vs-player damage is player damage
 
 `applyEnemyDamageTuning` (`balance.config.ts:266`) scales **enemy → player**

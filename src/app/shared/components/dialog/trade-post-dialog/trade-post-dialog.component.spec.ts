@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -224,5 +225,25 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(hint.textContent).toContain('P');
         // The reference price is quoted where the ask is typed
         expect(hint.textContent).toContain('Kecleon Imports asks');
+    });
+
+    it('stops calling a signed-in player a guest the moment the session resolves', async () => {
+        // The Post used to snapshot `market.signedIn` into a `signal()` at
+        // construction, so a dialog opened while the restored session was
+        // still being validated kept the guest note for its whole life
+        // (playtest 2026-09-12). The note has to follow the account, not the
+        // frame the dialog happened to open in.
+        const session = signal(false);
+        const market = Object.defineProperty(marketStub(), 'signedIn', {
+            get: () => session(),
+        }) as ReturnType<typeof marketStub>;
+
+        const fixture = await render(market);
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain(lookup('story.market.guest.signin'));
+
+        session.set(true);
+        fixture.detectChanges();
+        expect(element.textContent).not.toContain(lookup('story.market.guest.signin'));
     });
 });

@@ -733,7 +733,11 @@
                 "turn-limit": "Turn limit",
                 "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
                 "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}"
+                "best-of": "Best of {{games}}",
+                "level-sync-on": "あり",
+                "level-sync-off": "なし (せいげんなし)",
+                "items-bag": "じぶんの どうぐぶくろ",
+                "no-sync-note": "レベルシンクなし。みんな ほんとうの レベルと わざと もちもので たたかう。どちらでも きみの ポケモンには なにも おきない。"
             },
             "match": {
                 "round": "Round {{round}}",
@@ -786,14 +790,35 @@
                 "water": "water",
                 "traps": "traps"
             },
+            "sync": {
+                "title": "レベルシンク",
+                "open-title": "じゆう たいせん — レベルシンクなし",
+                "bout": "つぎの しあい: {{name}}",
+                "lede": "ガラガラが 道場の レベルを そろえる。Lv.{{cap}} を こえる なかまは Lv.{{cap}} の ぶんしんとして たたかう。ぶんしんは 入口に おいていくので、きみの ポケモンは なにも かわらない。",
+                "moves-note": "そろえるのは レベルだけ。きみが おしえた わざも、もちものも、IQも そのまま ついていく。",
+                "open-lede": "レベルシンクなし。みんな じぶんの レベルと わざと もちもので たたかい、どうぐぶくろも もっていける。",
+                "open-cost": "そのかわり なにも しょうめいせず、なにも もらえない。おびも チケットも はつクリア賞も なし。じぶんの チームの ちからを ためす ための ばしょだ。",
+                "row-level-capped": "Lv.{{own}} → Lv.{{fight}} で たたかう",
+                "row-level-kept": "Lv.{{own}} — そのままの すがたで たたかう",
+                "row-moves-own": "わざ: {{moves}}",
+                "no-moves": "なし",
+                "none": "じょうげんを こえた なかまは いない。みんな じぶんの レベルで たたかう。",
+                "no-writes": "道場での できごとは そとに ついてこない。けいけんちも どうぐも きずも のこらない。",
+                "confirm": "道場に あがる",
+                "cancel": "まだ やめておく"
+            },
             "mazes": {
                 "lede": "Every fighter here is somebody you know. That is the point.",
+                "sync-lede": "レベルシンク: しあいの レベルを こえる なかまは そのレベルの ぶんしんとして たたかう。そろえるのは レベルだけで、わざも もちものも IQも ついていく。なにが かわるかは あがる まえに ぜんぶ みせる。",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "ruleset": "Level cap {{cap}} · {{hazards}}",
                 "fight": "Step up",
                 "fight-a11y": "Fight {{name}}",
                 "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first"
+                "locked": "Locked — earn the {{belt}} first",
+                "open-mat": "じゆう たいせん",
+                "open-mat-on": "オン: レベルシンクなし。どうぐぶくろも もっていけるが、かっても なにも もらえない。",
+                "open-mat-off": "オフ: ふつうの ルール。レベルシンクあり、どうぐぶくろなし、おびと チケットが もらえる。"
             },
             "spar": {
                 "empty": "The mats are empty."
@@ -821,7 +846,8 @@
                 "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
                 "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
                 "team": "On the mat",
-                "leave": "Leave the mat"
+                "leave": "Leave the mat",
+                "open-mat": "じゆう たいせん: おびも チケットも しょうひんも なし。ただの ひとしあいだ。"
             },
             "bout": {
                 "marowak-first": {
@@ -1695,7 +1721,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat with your party. Off by default; filtered on every screen, never saved, no report system — mute anyone with one tap.",
+            "settingsHint": "Team Talk is free-text chat with your party. On whenever you are in a party; filtered on every screen, never saved, no report system — mute anyone with one tap, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -1707,12 +1733,14 @@
                 "label": "Team Talk (free text)",
                 "placeholder": "Message your team…",
                 "send": "Send",
-                "enable": "Team Talk…",
-                "explainTitle": "Turn on Team Talk?",
-                "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
-                "explainConfirm": "Turn it on",
-                "explainCancel": "Not now"
-            }
+                "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
+            },
+            "pill": "Chat",
+            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hintTouch": "Tap the chat bubble any time.",
+            "noParty": "No chat yet — chat reaches the party you are in.",
+            "noPartyHint": "Play Together to make a party or join a friend's code, then talk here.",
+            "startParty": "Play Together…"
         },
         "party": {
             "sidebar": {
@@ -1939,6 +1967,51 @@
                 "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
                 "2": "…Financially, that is a catastrophe.",
                 "3": "I have filed it as a credit. I decided."
+            }
+        },
+        "grant": {
+            "title": "Make some room?",
+            "body": "{{from}} {{item}} ×{{n}} — but there's nowhere to put it.",
+            "bodyMany": "{{n}} items are waiting, and there's nowhere to put them all.",
+            "noRoom": "{{n}} of them still won't fit. Throw something away, or leave them behind.",
+            "roomForAll": "Everything fits now — go ahead.",
+            "hint": "Hover an item for details. Nothing is thrown away without you saying so.",
+            "incomingSection": "Waiting for you",
+            "rowFits": "fits",
+            "rowHomeless": "no room",
+            "leaveRow": "Leave it",
+            "leftBehind": "Left the {{item}} behind.",
+            "nothingLeft": "You left everything behind.",
+            "bagSection": "Your bag",
+            "storageSection": "Kangaskhan Storage",
+            "emptyBag": "Your bag is empty.",
+            "emptyStorage": "The storeroom is empty.",
+            "throwAway": "Throw away ×{{n}}",
+            "confirmYes": "Yes, throw it away",
+            "confirmNo": "Keep it",
+            "discarded": "Threw away {{item}} ×{{n}}.",
+            "discardFailed": "The {{item}} is already gone.",
+            "continueAll": "Take everything",
+            "continueSome": "Continue ({{n}} still waiting)",
+            "from": {
+                "generic": "You are handed a",
+                "rank": "Your rank-up prize is a",
+                "mission": "The mission reward is a",
+                "bonus": "The rescued team left you a",
+                "coin": "Meowth's coin pot is a",
+                "boss": "The boss dropped a",
+                "clear": "Your first clear earned a",
+                "dojo": "The dojo prize is a",
+                "loot": "You carried home a",
+                "shop": "Kecleon is selling you a",
+                "storage": "Kangaskhan is handing back a",
+                "held": "Your teammate is holding a",
+                "fishing": "You reeled in a"
+            },
+            "aria": {
+                "throwAway": "Throw away {{item}}, {{n}} of them",
+                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
+                "leave": "Leave the {{item}} behind"
             }
         }
     },

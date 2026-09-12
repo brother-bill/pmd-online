@@ -356,13 +356,40 @@ other hub write uses.
 
 ### 5.5 Input, all three worlds
 
-- **Keyboard**: arrows move the cursor, `R` rotates, Enter places / picks up,
-  Backspace undoes, Tab focuses the palette, Esc opens "Done / Keep editing".
-- **Gamepad**: `LibGamepadService` action registration with overlay-prefixed
-  ids (`hub-menu.component.ts:28` `PAD_ACTIONS` pattern): d-pad/stick moves,
-  A places, B picks up or backs out, X rotates, Y opens the palette, START
-  is done. The Phaser side does *not* poll the pad while the editor owns
-  input — the editor is UI, so it lives in the Angular input world.
+**No call site names a key.** `InputBindingsService`
+(`core/services/input/`, defaults in `shared/config/input-bindings.config.ts`)
+owns the action → (keys, pad buttons) map, persists the player's remap in
+localStorage, and every surface here asks it what a press meant. Before it
+existed the editor read raw key codes (`case 'ArrowUp':`) and the plot scene
+raw button indices, so a player who remapped their controls found the one
+screen in the game that ignored them — and had nowhere to remap *to*. The map
+is a signal: the pad registration is rebuilt by an `effect`, so a remap
+applies without reopening the editor. (A Controls settings screen is still
+missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
+
+- **Keyboard** (defaults): arrows move the cursor, `R` rotates, Enter places /
+  picks up, `P` cycles panes (`Shift+P` back), Backspace undoes, Esc backs out
+  — the piece in hand goes back to the palette, and with empty hands the
+  editor closes. `F` opens and closes the editor from inside the house. Tab is
+  the browser's, never bindable (2.1.2).
+- **Gamepad**: `LibGamepadService` action registration, the action ids doubling
+  as the binding ids so they cannot collide with another overlay's
+  (`hub-menu.component.ts:28` `PAD_ACTIONS` pattern): d-pad/stick moves, A
+  places, B backs out, X rotates, Y opens the editor and then cycles the
+  panes, L/R are pane-back and undo (both of which had no pad route at all
+  before), START is done. Every default sits on a button the on-screen virtual
+  pad actually renders, so touch players reach all of them.
+- The Phaser side does *not* poll the pad while the editor owns input — the
+  editor is UI, so it lives in the Angular input world. This line was aspirational
+  for a while: `PlotScene` polled button 3 for "toggle the editor" while the
+  overlay treated the same button as "open / next pane", so opening by pad was
+  a race between two handlers and pressing it inside the editor closed the
+  whole screen. The scene's toggle (key and button) is gone; the overlay owns
+  both.
+- The highlighted palette row draws its outline from the highlight index, not
+  from `:focus-visible`: a pad press focuses the row programmatically, which
+  is not keyboard modality, so the selection would otherwise be audible and
+  invisible (the ticket #232 class of bug).
 - **Touch** (`TouchDeviceService`, `touch-device.service.ts:15`): tap a cell
   to move the cursor there, drag a placed item, and an on-screen action bar
   (Rotate · Place · Pick up · Undo · Done) replaces the pad face buttons;
@@ -582,6 +609,16 @@ advantage.
   "a rug is walkable".
 - **Inventory truth**: place → item leaves the bag; pick up → returns; bag at
   cap → lands in the locked storage bin, never lost.
+- **Input** (`input-bindings.service.spec.ts`,
+  `home-editor.component.spec.ts`): a whole decorating cycle from the pad
+  alone; the same cycle through `setVirtualButton` on the REAL gamepad service
+  (what a phone has); a remapped key and a remapped button honoured over the
+  shipped one; the pane button opening the editor and then NOT closing it.
+  **Still missing: a Controls screen.** The store, its persistence and its
+  reset are in place and the editor and plot read nothing else, but the only
+  way a player can currently reach a remap is `__pmdTestApi.remapInput()`.
+  That screen is app-wide work (the dungeon, hub and menus still hard-code
+  their keys), so it is its own ticket rather than a corner of this one.
 - **Gate**: each tier's `Gate` against a save with the deed key, without it,
   and via the slow path; a home unlocked under an old anchor stays unlocked
   when the anchor moves (doc 19 §10 grandfathering).

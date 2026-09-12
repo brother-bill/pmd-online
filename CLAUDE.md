@@ -58,6 +58,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   consumes exactly one seeded draw (determinism).
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts`.
 - Tile→pixel: `tileToWorld()/worldToTile()` next to DungeonConfig.
+- Keyboard defaults: Phaser's `KeyboardManager` listens on **window** and
+  `preventDefault()`s every captured key — and `createCursorKeys()` /
+  `addKey()` capture by default, so the walker's SPACE/arrows/WASD are
+  captured process-wide from the moment a scene builds its player. That
+  cancelled the browser's own behaviour for whatever had focus elsewhere
+  (SPACE on a checkbox, a typed space, arrows on a volume slider —
+  playtest 2026-09-12). `shared/lib/input/scope-phaser-keyboard.ts` scopes
+  the preventDefault to keys the focused control is NOT going to act on;
+  it is installed once next to `patchPhaserGamepadPlugin()`. If a key
+  "does nothing" in a dialog, check that file before patching a control —
+  and never widen the capture instead. Scoping only the default action,
+  never the dispatch, is deliberate: swallowing the event desynchronises
+  `Key.isDown` when a keyup lands after focus moved.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`

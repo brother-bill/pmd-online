@@ -7,6 +7,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
+import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
 import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
@@ -30,6 +31,9 @@ import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
+import { InputBindingsService } from '../input/input-bindings.service';
+import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -83,6 +87,7 @@ const HUB_STATION_DIALOGS: Record<
 export class TestApiService {
     private readonly store = inject(DungeonTurnStore);
     private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly run = inject(DungeonRunService);
@@ -92,6 +97,7 @@ export class TestApiService {
     private readonly dialogs = inject(DialogService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
+    private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
@@ -206,6 +212,30 @@ export class TestApiService {
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
 
+            /**
+             * The hub's station table and the station its walk-up prompt is
+             * currently offering (doc 08) — the REACHABILITY surface.
+             *
+             * `openHubStation` opens a station's dialog without the walk, so
+             * a probe built on it alone can pass while the station sits
+             * inside collision geometry and no player can ever get there
+             * (which is exactly how Whiscash Pond shipped unreachable). This
+             * returns the coordinates to walk to and the prompt the scene
+             * actually resolved, so a probe can assert the walk itself.
+             * Null outside the hub.
+             */
+            hubStations: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    stations?: { key: string; x: number; y: number }[];
+                    nearestStation?: { key: string } | null;
+                };
+                if (!scene?.stations) return null;
+                return {
+                    stations: scene.stations.map(s => ({ key: s.key, x: s.x, y: s.y })),
+                    prompt: scene.nearestStation?.key ?? null,
+                };
+            },
+
             // ─── party chat (doc 23) ───
             /**
              * Send chat as the local player: a Quick Chat phrase id
@@ -279,6 +309,19 @@ export class TestApiService {
             fishingRelease: () => this.fishing.release(),
             endFishing: () => this.fishing.end(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
+            /**
+             * Forced-grant probes (owner playtest 2026-09-12). `grantItem`
+             * drives the real ledger path, so a probe can reproduce the
+             * full-bag/full-storage dead end and watch the make-room panel
+             * open; `owedGrants` is what is still undelivered.
+             */
+            grantItem: (id: string, itemId: string, qty = 1, interactive = true) =>
+                this.grants.grant({ id, itemId, qty, source: 'mission', interactive }),
+            owedGrants: () => this.grants.owedCount(),
+            /** Deliver everything owed — the same call hub entry makes. */
+            drainGrants: (interactive = true) => this.grants.drain({ interactive }),
+            bagContents: () => this.save.getBag(),
+            storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
             startRun: (dungeonId: string, seed?: number) => {
@@ -367,6 +410,26 @@ export class TestApiService {
              * `source: 'local'`) without guessing from pixels.
              */
             homeDirectory: async () => this.homes.directory(),
+            /**
+             * Input bindings (`input-bindings.config.ts`). Until a Controls
+             * screen exists these are the only way to REACH a remap, and a
+             * probe needs them to prove the remapped key is the one the game
+             * answers to:
+             *
+             *   __pmdTestApi.remapInput('home.rotate', { keys: ['k'] })
+             *   __pmdTestApi.inputBindings()['home.rotate']
+             *   __pmdTestApi.resetInput()
+             */
+            inputBindings: () => this.bindings.bindings(),
+            remapInput: (action: InputAction, patch: { keys?: string[]; buttons?: number[] }) => {
+                if (!ALL_INPUT_ACTIONS.includes(action)) return false;
+                this.bindings.setBinding(action, patch);
+                return true;
+            },
+            resetInput: (action?: InputAction) => {
+                this.bindings.reset(action);
+                return true;
+            },
             /**
              * The day as the hub sees it (doc 21 §4): day key, visitor, coin
              * prize and `source`. A probe asserts the offline face — that

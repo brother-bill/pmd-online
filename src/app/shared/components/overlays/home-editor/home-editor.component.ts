@@ -4,37 +4,28 @@ import {
     DestroyRef,
     HostListener,
     computed,
+    effect,
     inject,
     signal,
     viewChildren,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGamepadService, LibGamepadInputDevice } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
+import {
+    HOME_EDITOR_ACTIONS,
+    INPUT_ACTIONS,
+} from '../../../config/input-bindings.config';
+import type { InputAction } from '../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog/home-residents-dialog.component';
-
-/**
- * Gamepad actions, overlay-prefixed so they never collide with the hub menu
- * or the dungeon ground menu (the `PAD_ACTIONS` pattern, doc 22 §5.5).
- */
-const PAD_ACTIONS = {
-    UP: 'homeEditorUp',
-    DOWN: 'homeEditorDown',
-    LEFT: 'homeEditorLeft',
-    RIGHT: 'homeEditorRight',
-    PLACE: 'homeEditorPlace',
-    PICK_UP: 'homeEditorPickUp',
-    ROTATE: 'homeEditorRotate',
-    PALETTE: 'homeEditorPalette',
-    DONE: 'homeEditorDone',
-} as const;
 
 type Pane = 'cursor' | 'palette' | 'swatches';
 
@@ -47,16 +38,32 @@ type Pane = 'cursor' | 'palette' | 'swatches';
  *
  * Accessibility is structural here, not decorative. Every operation has a
  * keyboard, a pad and a touch route — no drag-only and no pointer-only
- * anything (WCAG 2.1.1 / 2.5.7) — and the two worlds run the SAME methods:
- * `moveHighlight`, `activate`, `cyclePane` are called from `onKeydown` and
- * from the pad subscription alike, so neither can grow an ability the other
- * lacks. Validity is announced as words in a live region as well as tinted
- * on the cursor.
+ * anything (WCAG 2.1.1 / 2.5.7) — and both routes end in ONE method,
+ * `dispatch(action)`: the keydown listener turns a key into an action, the
+ * pad subscription turns a button into the same action, and neither can grow
+ * an ability the other lacks. Validity is announced as words in a live region
+ * as well as tinted on the cursor.
+ *
+ * WHICH INPUT WORLD: this screen is Angular UI, so it lives in the
+ * `LibGamepadService` world end to end — the Phaser side must not poll the
+ * pad while the editor is open (doc 22 §5.5). It used to: `PlotScene` polled
+ * button 3 for "toggle the editor" at the same time this overlay treated it
+ * as "open / next pane", so opening by pad was a coin flip between the two
+ * handlers and pressing it INSIDE the editor closed the whole thing. The
+ * overlay is the single owner of that button now.
+ *
+ * WHICH KEY: never a literal. `InputBindingsService` owns the map, this
+ * component asks it which action a press means, and the pad registration is
+ * rebuilt from the same map by an `effect` — so a remap applies at once, to
+ * both worlds, without reopening the editor.
  *
  * The palette is a list of buttons with a roving tabindex: the highlight and
  * the DOM focus are the same thing, so arrows/d-pad move both and a screen
- * reader reads each row as it is reached. Tab is deliberately NOT bound —
- * it belongs to the browser's focus order (2.1.2); `P` cycles the panes.
+ * reader reads each row as it is reached. The highlight is ALSO drawn from
+ * state (`.row.highlight`), because programmatic focus from a pad press does
+ * not match `:focus-visible`. Tab is deliberately NOT bound — it belongs to
+ * the browser's focus order (2.1.2); the pane key (`P` by default) cycles
+ * the panes.
  */
 @Component({
     selector: 'app-home-editor',
@@ -121,7 +128,8 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                     @for (row of store.catalogue(); track row.furnitureId; let i = $index) {
                     <li
                         class="row"
-                        [class.selected]="row.furnitureId === store.heldFurnitureId()">
+                        [class.selected]="row.furnitureId === store.heldFurnitureId()"
+                        [class.highlight]="i === highlight()">
                         <button
                             #rowButton
                             type="button"
@@ -162,7 +170,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 } @case ('swatches') {
                 <ul class="rows" role="list" [attr.aria-label]="t('story.home.editor.tab.swatches')">
                     @for (row of store.swatches(); track row.swatchId; let i = $index) {
-                    <li class="row">
+                    <li class="row" [class.highlight]="i === highlight()">
                         <button
                             #rowButton
                             type="button"
@@ -418,6 +426,18 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 outline-offset: 1px;
             }
 
+            /* The SAME indicator, drawn from the highlight index rather than
+               from :focus-visible. A pad press moves the highlight with
+               element.focus(), and programmatic focus after a BUTTON event is
+               not keyboard modality — Chromium and WebKit both decline to
+               match :focus-visible for it, so the d-pad used to move a
+               selection nobody could see (the ticket #232 class of bug).
+               Selection is state here, so it is drawn from state. */
+            .row.highlight .row-button {
+                outline: 2px solid var(--pmd-gold-bright, #ffd54f);
+                outline-offset: 1px;
+            }
+
             .row.selected .row-button {
                 background: rgba(128, 216, 255, 0.18);
                 border-color: rgba(128, 216, 255, 0.6);
@@ -553,6 +573,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
 export class HomeEditorComponent {
     protected readonly store = inject(HomeEditorStore);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly dialogService = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
@@ -655,6 +676,13 @@ export class HomeEditorComponent {
 
     constructor() {
         this.registerPadActions();
+        // A remap has to reach the pad too: `registerAction` overwrites by
+        // name, so re-running the whole registration is the update.
+        effect(() => {
+            this.bindings.bindings();
+            this.registerPadActions();
+        });
+
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -662,135 +690,123 @@ export class HomeEditorComponent {
                 if (event.type !== 'down') return;
                 // A confirm dialog on top owns the pad while it is up
                 if (this.dialogService.hasOpenDialogs()) return;
-                if (!this.store.open()) {
-                    // Y opens the editor from inside the house — the same
-                    // button that cycles the panes once it is open
-                    if (event.action === PAD_ACTIONS.PALETTE && this.store.insideHouse()) {
-                        this.openEditor();
-                    }
-                    return;
-                }
-                // Same four methods the keyboard calls, so the pad cannot be
-                // missing an ability the keyboard has (which is exactly how
-                // "no pad route to the palette" happened).
-                switch (event.action) {
-                    case PAD_ACTIONS.UP:
-                        this.navigate(-1);
-                        break;
-                    case PAD_ACTIONS.DOWN:
-                        this.navigate(1);
-                        break;
-                    case PAD_ACTIONS.LEFT:
-                        this.store.moveCursor(-1, 0);
-                        break;
-                    case PAD_ACTIONS.RIGHT:
-                        this.store.moveCursor(1, 0);
-                        break;
-                    case PAD_ACTIONS.PLACE:
-                        this.activate();
-                        break;
-                    case PAD_ACTIONS.PICK_UP:
-                        this.pickUp();
-                        break;
-                    case PAD_ACTIONS.ROTATE:
-                        this.rotate();
-                        break;
-                    case PAD_ACTIONS.PALETTE:
-                        this.cyclePane(1);
-                        break;
-                    case PAD_ACTIONS.DONE:
-                        this.done();
-                        break;
-                }
+                // Our registrations carry no keyboard keys — the keydown
+                // listener below owns those, because it can also see the
+                // modifiers and the focused element. Belt and braces.
+                if (event.device === LibGamepadInputDevice.KEYBOARD) return;
+                this.dispatch(event.action as InputAction, 'pad');
             });
 
         this.destroyRef.onDestroy(() => {
-            for (const action of Object.values(PAD_ACTIONS)) {
-                this.gamepad.unregisterAction(action);
-            }
+            for (const action of HOME_EDITOR_ACTIONS) this.gamepad.unregisterAction(action);
         });
     }
 
+    /** Every editor action, with the buttons the PLAYER has on it. */
     private registerPadActions(): void {
-        const bind = (action: string, button: number) =>
-            this.gamepad.registerAction(action, { gamepad: { buttons: [button] } });
-        bind(PAD_ACTIONS.UP, LibGamepadButton.DPAD_UP);
-        bind(PAD_ACTIONS.DOWN, LibGamepadButton.DPAD_DOWN);
-        bind(PAD_ACTIONS.LEFT, LibGamepadButton.DPAD_LEFT);
-        bind(PAD_ACTIONS.RIGHT, LibGamepadButton.DPAD_RIGHT);
-        bind(PAD_ACTIONS.PLACE, LibGamepadButton.A);
-        bind(PAD_ACTIONS.PICK_UP, LibGamepadButton.B);
-        bind(PAD_ACTIONS.ROTATE, LibGamepadButton.X);
-        bind(PAD_ACTIONS.PALETTE, LibGamepadButton.Y);
-        bind(PAD_ACTIONS.DONE, LibGamepadButton.START);
+        for (const action of HOME_EDITOR_ACTIONS) {
+            this.gamepad.registerAction(action, {
+                gamepad: { buttons: [...this.bindings.buttonsFor(action)] },
+            });
+        }
     }
 
     /**
-     * Keyboard (doc 22 §5.5): up/down walk the palette on a list pane and
-     * move the cursor on the cursor pane, left/right always move the cursor,
-     * R rotates, Enter takes the pane's action (pick a row / place or pick
-     * up), P cycles the panes (Shift+P backwards), Backspace undoes, Esc is
-     * done. Typing in a field is not a thing this overlay has, so the
-     * bindings are unguarded apart from an open dialog.
+     * Keyboard: the same actions, resolved through the same bindings — the
+     * defaults are up/down to walk the palette on a list pane and move the
+     * cursor on the cursor pane, left/right to move the cursor, `R` to
+     * rotate, Enter to take the pane's action (pick a row / place or pick
+     * up), `P` to cycle the panes (`Shift+P` backwards), Backspace to undo
+     * and Esc to back out. Typing in a field is not a thing this overlay
+     * has, so the keys are unguarded apart from an open dialog.
      *
-     * Tab is NOT here on purpose. It used to cycle the panes and was
+     * Tab is NOT bindable here on purpose. It used to cycle the panes and was
      * `preventDefault`ed, which trapped the keyboard inside an overlay whose
      * own opening had just destroyed the button that had focus (WCAG 2.1.2).
-     * Tab is the browser's; P is ours.
+     * Tab is the browser's; the pane key is ours.
      */
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
-        if (!this.store.open() || this.dialogService.hasOpenDialogs()) return;
-        switch (event.key) {
-            case 'ArrowUp':
-                this.navigate(-1);
-                break;
-            case 'ArrowDown':
-                this.navigate(1);
-                break;
-            case 'ArrowLeft':
-                this.store.moveCursor(-1, 0);
-                break;
-            case 'ArrowRight':
-                this.store.moveCursor(1, 0);
-                break;
-            case 'r':
-            case 'R':
-                this.rotate();
-                break;
-            case 'p':
-            case 'P':
-                this.cyclePane(event.shiftKey ? -1 : 1);
-                break;
-            case 'Enter':
-                // Enter belongs to whatever the player has TABBED to — a
-                // focused footer button must not both activate itself and
-                // fire the overlay's action. The palette rows are the one
-                // exception: they are driven from here so that the keyboard
-                // and the pad take the identical path, and `preventDefault`
-                // below suppresses the native click that would double it.
-                if (!this.ownsEnter(event)) return;
-                this.activate();
-                break;
-            case 'Backspace':
-                this.undo();
-                break;
-            case 'Escape':
-                this.done();
-                break;
-            default:
-                return;
-        }
+        if (this.dialogService.hasOpenDialogs()) return;
+        const action = this.bindings.actionFor(event, HOME_EDITOR_ACTIONS);
+        if (action === null) return;
+        // Enter belongs to whatever the player has TABBED to — a focused
+        // footer button must not both activate itself and fire the overlay's
+        // action. The palette rows are the one exception: they are driven
+        // from here so that the keyboard and the pad take the identical path,
+        // and the `preventDefault` below suppresses the native click that
+        // would double it.
+        if (action === INPUT_ACTIONS.HOME_CONFIRM && !this.ownsConfirm(event)) return;
+        if (!this.dispatch(action, 'key')) return;
         event.preventDefault();
     }
 
-    private ownsEnter(event: KeyboardEvent): boolean {
+    private ownsConfirm(event: KeyboardEvent): boolean {
         const target = event.target;
         if (!(target instanceof Element)) return true;
         const control = target.closest(
             'button, [href], input, select, textarea, [contenteditable="true"]',
         );
         return control === null || control.classList.contains('row-button');
+    }
+
+    /**
+     * ONE table for both worlds. Returns whether the action was consumed, so
+     * the keyboard route knows whether to swallow the press.
+     */
+    private dispatch(action: InputAction, source: 'key' | 'pad'): boolean {
+        if (!this.store.open()) {
+            // The editor key/button also OPENS the editor from inside the
+            // house. Nothing else reaches a closed overlay.
+            if (action === INPUT_ACTIONS.HOME_EDITOR && this.store.insideHouse()) {
+                this.openEditor();
+                return true;
+            }
+            return false;
+        }
+        switch (action) {
+            case INPUT_ACTIONS.HOME_UP:
+                this.navigate(-1);
+                return true;
+            case INPUT_ACTIONS.HOME_DOWN:
+                this.navigate(1);
+                return true;
+            case INPUT_ACTIONS.HOME_LEFT:
+                this.store.moveCursor(-1, 0);
+                return true;
+            case INPUT_ACTIONS.HOME_RIGHT:
+                this.store.moveCursor(1, 0);
+                return true;
+            case INPUT_ACTIONS.HOME_CONFIRM:
+                this.activate();
+                return true;
+            case INPUT_ACTIONS.HOME_BACK:
+                this.back();
+                return true;
+            case INPUT_ACTIONS.HOME_ROTATE:
+                this.rotate();
+                return true;
+            case INPUT_ACTIONS.HOME_PANE_NEXT:
+                this.cyclePane(1);
+                return true;
+            case INPUT_ACTIONS.HOME_PANE_PREV:
+                this.cyclePane(-1);
+                return true;
+            case INPUT_ACTIONS.HOME_UNDO:
+                this.undo();
+                return true;
+            case INPUT_ACTIONS.HOME_DONE:
+                this.done();
+                return true;
+            case INPUT_ACTIONS.HOME_EDITOR:
+                // Open and close are the same key: pressing it again leaves.
+                // From the pad it is the pane cycle instead (doc 22 §5.5),
+                // which is why the source matters here and nowhere else.
+                if (source === 'key') this.done();
+                return source === 'key';
+            default:
+                return false;
+        }
     }
 
     // ─── operations (one route each for keyboard, pad and touch) ───
@@ -813,6 +829,17 @@ export class HomeEditorComponent {
 
     protected done(): void {
         this.store.close();
+    }
+
+    /**
+     * Back out one step (pad B / Esc): the piece in hand goes back to the
+     * palette, and with empty hands the editor closes. Two presses are never
+     * needed to understand where you are — before this there was no way at
+     * all to put a piece down again without placing it somewhere.
+     */
+    protected back(): void {
+        if (this.store.heldFurnitureId()) this.store.cancelHeld();
+        else this.done();
     }
 
     protected openEditor(): void {

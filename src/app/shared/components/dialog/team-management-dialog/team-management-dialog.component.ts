@@ -12,6 +12,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
@@ -462,6 +463,16 @@ const PAD = {
             app-pmd-dialog-frame {
                 width: 560px;
                 max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                /* The frame caps chrome at 30dvh so the body cannot be
+                   squeezed out (pmd-dialog-frame). This header is not a
+                   caption, it is a control panel — tab strip, rank card,
+                   cap meter and five filters — and every part of it is
+                   interactive, so the cap would put controls out of reach
+                   rather than trim decoration. Measured at 108 authored px
+                   against a header that wants ~135 on a desktop and more
+                   than twice that in portrait, where the filters wrap.
+                   The list below owns the dialog's scroll either way. */
+                --pmd-dialog-chrome-max: none;
             }
 
             /* "Team & Guild Register" — the ampersand is one of the glyphs
@@ -834,6 +845,7 @@ const PAD = {
 export class TeamManagementDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
@@ -1366,7 +1378,22 @@ export class TeamManagementDialogComponent {
             return;
         }
         if (member.heldItem) {
-            await this.save.addToBag(member.heldItem, 1);
+            // The swapped-out item obeys the rank's stack cap (2026-09-12).
+            // It used to bypass it, which quietly grew the bag past its rank
+            // — and the alternative, dropping it, is not a trade the player
+            // agreed to. So the swap is undone instead: the stack we just
+            // decremented is either still there or has left a free slot, so
+            // putting it back always succeeds.
+            if (!(await this.swapBack(member.heldItem))) {
+                await this.save.addToBag(itemId, 1);
+                this.notice.set(
+                    `No bag slot for the ${this.itemName(member.heldItem)} it is already ` +
+                        'holding — make room first.',
+                );
+                this.givingTo.set(null);
+                await this.refresh();
+                return;
+            }
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
         this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
@@ -1391,9 +1418,31 @@ export class TeamManagementDialogComponent {
         await this.refresh();
     }
 
+    /**
+     * Put a held item back in the bag, cap-checked, offering the make-room
+     * panel once if there is no slot (owner, 2026-09-12). Not a ledger
+     * grant: unequipping repeats, so it has no once-ever id to settle
+     * against and a tombstone would block the second unequip.
+     */
+    private async swapBack(itemId: string): Promise<boolean> {
+        if (await this.save.addToBag(itemId, 1, { enforceCap: true })) return true;
+        if (!(await this.grants.offerRoomFor(itemId, 1, 'held'))) return false;
+        return this.save.addToBag(itemId, 1, { enforceCap: true });
+    }
+
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
-        await this.save.addToBag(member.heldItem, 1);
+        // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
+        // honest and recoverable — the item stays held — where silently
+        // overfilling the bag was neither. Not a ledger grant: unequipping
+        // repeats, so it has no once-ever id to settle against.
+        if (!(await this.swapBack(member.heldItem))) {
+            this.notice.set(
+                `Your bag has no free slot for the ${this.itemName(member.heldItem)} — ` +
+                    'make room first.',
+            );
+            return;
+        }
         await this.save.updateRosterEntry(member.id, { heldItem: null });
         this.notice.set(`Took the ${this.itemName(member.heldItem)} back.`);
         await this.refresh();

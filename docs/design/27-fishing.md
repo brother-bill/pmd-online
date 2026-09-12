@@ -29,6 +29,17 @@ west edge of the Square beside the Luminous Spring (`hub-world.scene.ts:140`,
 station `spring` at (60, 340)), and he is a *forgotten place* (doc 19 §2.1)
 until the `square` thread remembers him.
 
+He sits at **(180, 384)** — the east bank of the west river, two steps south
+of the bridge, facing the spring across the water. Not "beside" it in the
+literal sense the sentence above reads as, and deliberately so: the west bank
+below the bridge is sealed by the shipped map's own collision (the rail at
+y 336–360 plus the river collider), so the (60, 430) that literal reading
+produces is a station no player can walk to. It shipped that way once and an
+owner playtest (2026-09-12) is what found it. Anything moving this station —
+including a future Tiled `Stations` point — has to keep it walkable;
+`hub-station-reach.spec.ts` flood-fills the real colliders and fails the
+build if it does not.
+
 ### 1.1 Whiscash, per the doc 20 §4 contract
 
 | NPC | Station | Disposition | Wants | Dislikes | Register |

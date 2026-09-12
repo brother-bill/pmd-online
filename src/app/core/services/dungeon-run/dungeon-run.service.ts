@@ -73,6 +73,8 @@ export class DungeonRunService {
     private readonly _raidWeekKey = signal<string | null>(null);
     /** Dojo state (dojo-config): the bout id being fought, or null. */
     private readonly _dojoBoutId = signal<string | null>(null);
+    /** Open mat (doc 25 §5.1): this bout runs with no level sync at all. */
+    private readonly _dojoUnrestricted = signal(false);
     private _resume: RunResume | null = null;
 
     readonly dungeon = this._dungeon.asReadonly();
@@ -96,8 +98,13 @@ export class DungeonRunService {
      * strictest. One symmetric arena, an authored opponent team, and every
      * write path gated off in the scene: no XP, no recruits, no belly, no
      * bag, no quicksave. Returns false for an unknown bout id.
+     *
+     * `unrestricted` is the OPEN MAT (doc 25 §5.1): no level sync, your own
+     * bag on your hip, and — because it proves nothing — no belt, no
+     * tickets and no first-clear prize. It is the mode for trying a build
+     * out; the ladder above it still means what it meant.
      */
-    startDojoBout(mazeId: string, runSeed?: number): boolean {
+    startDojoBout(mazeId: string, runSeed?: number, unrestricted = false): boolean {
         const bout = getDojoBout(mazeId);
         if (!bout) return false;
         this._dungeon.set(dojoDungeonDef(bout));
@@ -105,8 +112,25 @@ export class DungeonRunService {
         this._pitFloor.set(0);
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(bout.id);
+        this._dojoUnrestricted.set(unrestricted);
         this._runSeed.set(runSeed ?? ((Math.random() * 0x7fffffff) | 0));
         return true;
+    }
+
+    /** Is the active bout an open-mat one (no sync, own bag, no prizes)? */
+    dojoUnrestricted(): boolean {
+        return this._dojoBoutId() !== null && this._dojoUnrestricted();
+    }
+
+    /**
+     * The level every entrant copy is clamped to, or `null` on the open mat
+     * where nothing is clamped. The one place the cap is resolved, so the
+     * pre-bout brief and the copies cannot disagree about it.
+     */
+    dojoLevelCap(): number | null {
+        const bout = this.dojoBout();
+        if (!bout || this.dojoUnrestricted()) return null;
+        return getDojoRuleset(bout.ruleset).levelCap;
     }
 
     /** The bout being fought (null outside the dojo). */
@@ -252,7 +276,10 @@ export class DungeonRunService {
         if (this.isPit()) return pitDungeonLevel(this._pitFloor());
         // The dojo's "depth" is its ruleset level cap: it drives the AI's
         // base-power cap and nothing else, because a bout has no floors to
-        // scale, no loot to weight and no penalty to compute.
+        // scale, no loot to weight and no penalty to compute. The open mat
+        // keeps that number (the cast is still the cast — only the entrants
+        // stop being clamped), which is why this reads the RULESET rather
+        // than `dojoLevelCap()`.
         const bout = this.dojoBout();
         if (bout) return getDojoRuleset(bout.ruleset).levelCap;
         // Raids sit at a fixed endgame DL regardless of the week's skin, so

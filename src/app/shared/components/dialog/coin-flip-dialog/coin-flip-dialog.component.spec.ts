@@ -1,15 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { coinPrizeForDayKey } from '@singularity/pmd-contracts';
 import { CoinFlipDialogComponent } from './coin-flip-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import type { CoinFlipOutcome } from '../../../../core/services/daily/daily-cycle.service';
 
 /**
@@ -59,7 +61,10 @@ interface Harness {
 function render(harness: Partial<Harness> = {}) {
     const claim = vi.fn(async () => harness.outcome ?? ({ kind: 'offline' } as CoinFlipOutcome));
     const recordCoinFlip = vi.fn(async () => ({ record: {}, pay: harness.pay ?? true }));
-    const addToBag = vi.fn(async () => true);
+    // The pot rides the grant ledger, not addToBag: `pay` is true exactly
+    // once per winning day, so a full bag used to leave the prize nowhere to
+    // go and a reload mid-credit lost it with the server row already spent.
+    const grant = vi.fn(async () => 'bag' as const);
     const earnMoney = vi.fn(async () => 0);
     const markDirty = vi.fn();
 
@@ -87,14 +92,15 @@ function render(harness: Partial<Harness> = {}) {
                     recordCoinFlip,
                 },
             },
-            { provide: SaveService, useValue: { addToBag, earnMoney } },
+            { provide: SaveService, useValue: { earnMoney } },
+            { provide: ItemGrantService, useValue: { grant } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: TranslationService, useValue: transStub },
         ],
     });
     const fixture = TestBed.createComponent(CoinFlipDialogComponent);
     fixture.detectChanges();
-    return { fixture, claim, recordCoinFlip, addToBag, earnMoney, markDirty };
+    return { fixture, claim, recordCoinFlip, grant, earnMoney, markDirty };
 }
 
 async function flush(fixture: { detectChanges(): void }): Promise<void> {
@@ -141,20 +147,24 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
     });
 
     it('credits a fresh win exactly once, and only when the record says to', async () => {
-        const { fixture, addToBag, earnMoney, markDirty } = render({
+        const { fixture, grant, earnMoney, markDirty } = render({
             outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
         });
         await flush(fixture);
         flipButton(fixture)!.click();
         await flush(fixture);
 
-        expect(addToBag).toHaveBeenCalledWith(PRIZE.itemId, 1);
+        // The day key IS the grant id — the same pay-once bound the server
+        // row is, now durable on this side of the wire too.
+        expect(grant).toHaveBeenCalledWith(
+            expect.objectContaining({ id: `coin:${DAY}`, itemId: PRIZE.itemId }),
+        );
         expect(earnMoney).toHaveBeenCalledWith(PRIZE.money);
         expect(markDirty).toHaveBeenCalled();
     });
 
     it('credits nothing when the record says the prize was already paid', async () => {
-        const { fixture, addToBag, earnMoney } = render({
+        const { fixture, grant, earnMoney } = render({
             outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: true },
             pay: false,
         });
@@ -162,12 +172,12 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         flipButton(fixture)!.click();
         await flush(fixture);
 
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(earnMoney).not.toHaveBeenCalled();
     });
 
     it('records a loss and pays nothing', async () => {
-        const { fixture, recordCoinFlip, addToBag } = render({
+        const { fixture, recordCoinFlip, grant } = render({
             outcome: { kind: 'lost', dayKey: DAY, alreadyClaimed: false },
             pay: false,
         });
@@ -178,7 +188,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         expect(recordCoinFlip).toHaveBeenCalledWith(
             expect.objectContaining({ dayKey: DAY, won: false, itemId: null, money: 0 }),
         );
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.lost'));
     });
 
@@ -194,7 +204,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
     });
 
     it('offline: says so in an authored line, spends nothing, credits nothing', async () => {
-        const { fixture, recordCoinFlip, addToBag } = render({
+        const { fixture, recordCoinFlip, grant } = render({
             outcome: { kind: 'offline' },
         });
         await flush(fixture);
@@ -205,7 +215,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         // Nothing rolled locally, nothing written, nothing paid — the flip is
         // still there. That is the whole rule.
         expect(recordCoinFlip).not.toHaveBeenCalled();
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(flipButton(fixture), 'the flip is still offered').not.toBeNull();
         expect(flipButton(fixture)!.disabled).toBe(false);
     });
@@ -246,5 +256,122 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         expect(button.tagName).toBe('BUTTON');
         expect(button.getAttribute('type')).toBe('button');
         expect(button.hasAttribute('disabled')).toBe(false);
+    });
+});
+
+/**
+ * Who is told to sign in (playtest 2026-09-12).
+ *
+ * The owner, signed in, was shown `story.daily.coin.signed-out` — a line
+ * whose only instruction was one they had already followed. These run the
+ * REAL `DailyCycleService` against a session, because the bug lived in the
+ * wiring between "has an account" and "has a token this second", and a stub
+ * that returns a `CoinFlipOutcome` straight to the dialog cannot see it.
+ *
+ * The account requirement itself is real and stays: the flip is server-tossed
+ * (doc 21 §4), so a genuine guest still gets the ledger line.
+ */
+describe('CoinFlipDialogComponent — who gets told to sign in', () => {
+    /** Mutable so a test can play the boot sequence out in order. */
+    let session: { token: string | null; signedIn: boolean };
+
+    function renderLive() {
+        const recordCoinFlip = vi.fn(async () => ({ record: {}, pay: false }));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CoinFlipDialogComponent],
+            providers: [
+                DailyCycleService,
+                {
+                    provide: PmdAuthService,
+                    useValue: {
+                        getValidAccessToken: async () => session.token,
+                        isSignedIn: () => session.signedIn,
+                    },
+                },
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                {
+                    provide: TownRecordsService,
+                    useValue: { coinFlipOutcome: async () => null, recordCoinFlip },
+                },
+                {
+                    provide: SaveService,
+                    useValue: { addToBag: vi.fn(), earnMoney: vi.fn() },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: TranslationService, useValue: transStub },
+            ],
+        });
+        const fixture = TestBed.createComponent(CoinFlipDialogComponent);
+        fixture.detectChanges();
+        return { fixture, recordCoinFlip };
+    }
+
+    beforeEach(() => {
+        session = { token: null, signedIn: false };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                url.endsWith('/pmd/daily/claim')
+                    ? ({
+                          ok: true,
+                          json: async () => ({
+                              dayKey: DAY,
+                              kind: 'coin-flip',
+                              won: false,
+                              prize: null,
+                              alreadyClaimed: false,
+                          }),
+                      } as Response)
+                    : // The day itself falls back to the local clock, which is
+                      // the identical content — not what is under test here.
+                      Promise.reject(new Error('offline')),
+            ),
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('a signed-in player is never told to sign in — not before the session resolves, not after', async () => {
+        // FRAME 1: the account is restored but its token is still being
+        // minted. This is the frame the owner pressed Flip in, and the frame
+        // the old code called "signed out".
+        session = { token: null, signedIn: true };
+        const { fixture, recordCoinFlip } = renderLive();
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).not.toBe(lookup('story.daily.coin.signed-out'));
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.offline'));
+        // The refusal costs nothing, so the toss is still there to press.
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(flipButton(fixture)).not.toBeNull();
+
+        // FRAME 2: the session resolved. The same press now reaches the
+        // server — which is what makes frame 1's line true rather than merely
+        // kinder: it really was a "not yet", and the flip really did keep.
+        session.token = 'access-token';
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.lost'));
+        expect(recordCoinFlip).toHaveBeenCalledWith(
+            expect.objectContaining({ dayKey: DAY, won: false }),
+        );
+    });
+
+    it('an anonymous player still is — the account requirement is real', async () => {
+        session = { token: null, signedIn: false };
+        const { fixture, recordCoinFlip } = renderLive();
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.signed-out'));
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(flipButton(fixture), 'and the toss keeps until they do').not.toBeNull();
     });
 });

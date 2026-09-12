@@ -8,177 +8,179 @@
     "client": "Smoochum",
     "difficulty": 1,
     "reward": {
-      "money": 100,
-      "rp": 10
+      "money": 120,
+      "rp": 12,
+      "item": "big_apple"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z"
   },
   {
     "id": "daily-2026-01-15-1",
     "kind": "daily",
-    "type": "escort",
-    "dungeonId": "purity-forest",
-    "targetFloor": 1,
-    "client": "Poochyena",
+    "type": "defeat-outlaw",
+    "dungeonId": "northern-range",
+    "targetFloor": 5,
+    "client": "Sunkern",
     "difficulty": 2,
     "reward": {
-      "money": 250,
-      "rp": 25
+      "money": 370,
+      "rp": 37,
+      "item": "fairy_gummi"
     },
-    "expiresAt": "2026-01-15T23:59:59.999Z"
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "Murkrow"
   },
   {
     "id": "daily-2026-01-15-2",
     "kind": "daily",
-    "type": "find-item",
-    "dungeonId": "crystal-crossing",
-    "targetFloor": 3,
-    "client": "Shroomish",
-    "difficulty": 2,
-    "reward": {
-      "money": 250,
-      "rp": 25,
-      "item": "apple_red"
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "blast_seed"
-  },
-  {
-    "id": "daily-2026-01-15-3",
-    "kind": "daily",
     "type": "deliver-item",
-    "dungeonId": "the-nightmare",
+    "dungeonId": "foggy-forest",
     "targetFloor": 1,
     "client": "Hoothoot",
-    "difficulty": 3,
+    "difficulty": 2,
     "reward": {
-      "money": 500,
-      "rp": 50,
-      "item": "blast_seed"
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "oran_berry"
-  },
-  {
-    "id": "daily-2026-01-15-4",
-    "kind": "daily",
-    "type": "deliver-item",
-    "dungeonId": "lush-prairie",
-    "targetFloor": 3,
-    "client": "Whismur",
-    "difficulty": 3,
-    "reward": {
-      "money": 500,
-      "rp": 50,
-      "item": "escape_orb"
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "oran_berry"
-  },
-  {
-    "id": "daily-2026-01-15-5",
-    "kind": "daily",
-    "type": "deliver-item",
-    "dungeonId": "darknight-relic",
-    "targetFloor": 3,
-    "client": "Sunkern",
-    "difficulty": 3,
-    "reward": {
-      "money": 500,
-      "rp": 50
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "escape_orb"
-  },
-  {
-    "id": "daily-2026-01-15-6",
-    "kind": "daily",
-    "type": "escort",
-    "dungeonId": "deep-sealed-ruin",
-    "targetFloor": 2,
-    "client": "Sunkern",
-    "difficulty": 3,
-    "reward": {
-      "money": 500,
-      "rp": 50,
-      "item": "sleep_seed"
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z"
-  },
-  {
-    "id": "daily-2026-01-15-7",
-    "kind": "daily",
-    "type": "deliver-item",
-    "dungeonId": "spacial-cliffs",
-    "targetFloor": 3,
-    "client": "Pichu",
-    "difficulty": 4,
-    "reward": {
-      "money": 900,
-      "rp": 90
-    },
-    "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "escape_orb"
-  },
-  {
-    "id": "daily-2026-01-15-8",
-    "kind": "daily",
-    "type": "find-item",
-    "dungeonId": "dark-hill",
-    "targetFloor": 3,
-    "client": "Hoothoot",
-    "difficulty": 4,
-    "reward": {
-      "money": 900,
-      "rp": 90
+      "money": 210,
+      "rp": 21
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "sleep_seed"
   },
   {
-    "id": "daily-2026-01-15-9",
+    "id": "daily-2026-01-15-3",
     "kind": "daily",
-    "type": "find-item",
-    "dungeonId": "mystery-jungle-depths",
+    "type": "defeat-outlaw",
+    "dungeonId": "the-nightmare",
     "targetFloor": 2,
-    "client": "Smoochum",
-    "difficulty": 5,
+    "client": "Poochyena",
+    "difficulty": 3,
     "reward": {
-      "money": 1500,
-      "rp": 150,
-      "item": "sleep_seed"
+      "money": 480,
+      "rp": 48
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "escape_orb"
+    "target": "Houndour"
+  },
+  {
+    "id": "daily-2026-01-15-4",
+    "kind": "daily",
+    "type": "escort",
+    "dungeonId": "amp-plains",
+    "targetFloor": 2,
+    "client": "Sentret",
+    "difficulty": 3,
+    "reward": {
+      "money": 520,
+      "rp": 52
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z"
+  },
+  {
+    "id": "daily-2026-01-15-5",
+    "kind": "daily",
+    "type": "deliver-item",
+    "dungeonId": "far-amp-plains",
+    "targetFloor": 3,
+    "client": "Pichu",
+    "difficulty": 3,
+    "reward": {
+      "money": 780,
+      "rp": 78
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "blast_seed"
+  },
+  {
+    "id": "daily-2026-01-15-6",
+    "kind": "daily",
+    "type": "defeat-outlaw",
+    "dungeonId": "water-maze",
+    "targetFloor": 4,
+    "client": "Spearow",
+    "difficulty": 4,
+    "reward": {
+      "money": 1220,
+      "rp": 122,
+      "item": "elixir"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "Houndour"
+  },
+  {
+    "id": "daily-2026-01-15-7",
+    "kind": "daily",
+    "type": "find-item",
+    "dungeonId": "hidden-highland",
+    "targetFloor": 4,
+    "client": "Spearow",
+    "difficulty": 4,
+    "reward": {
+      "money": 1410,
+      "rp": 141
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "sleep_seed"
+  },
+  {
+    "id": "daily-2026-01-15-8",
+    "kind": "daily",
+    "type": "escort",
+    "dungeonId": "murky-forest",
+    "targetFloor": 4,
+    "client": "Spearow",
+    "difficulty": 4,
+    "reward": {
+      "money": 1040,
+      "rp": 104,
+      "item": "tm_surf"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z"
+  },
+  {
+    "id": "daily-2026-01-15-9",
+    "kind": "daily",
+    "type": "rescue",
+    "dungeonId": "mystery-jungle-depths",
+    "targetFloor": 1,
+    "client": "Azurill",
+    "difficulty": 5,
+    "reward": {
+      "money": 1620,
+      "rp": 162,
+      "item": "friend_bow"
+    },
+    "expiresAt": "2026-01-15T23:59:59.999Z",
+    "target": "Togepi"
   },
   {
     "id": "daily-2026-01-15-10",
     "kind": "daily",
-    "type": "deliver-item",
-    "dungeonId": "tiny-meadow",
-    "targetFloor": 5,
+    "type": "find-item",
+    "dungeonId": "southern-cavern-pit",
+    "targetFloor": 3,
     "client": "Togepi",
     "difficulty": 5,
     "reward": {
-      "money": 1500,
-      "rp": 150
+      "money": 1710,
+      "rp": 171,
+      "item": "special_band"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "apple_red"
+    "target": "sleep_seed"
   },
   {
     "id": "daily-2026-01-15-11",
     "kind": "daily",
-    "type": "deliver-item",
-    "dungeonId": "deep-limestone-cavern",
-    "targetFloor": 3,
-    "client": "Spearow",
+    "type": "rescue",
+    "dungeonId": "crystal-cave-depths",
+    "targetFloor": 2,
+    "client": "Wooper",
     "difficulty": 5,
     "reward": {
-      "money": 1500,
-      "rp": 150
+      "money": 1550,
+      "rp": 155,
+      "item": "tm_earthquake"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
-    "target": "escape_orb"
+    "target": "Smoochum"
   }
 ]

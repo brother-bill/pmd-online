@@ -116,10 +116,10 @@ import {
                     <input
                         id="team-talk-toggle"
                         type="checkbox"
-                        [checked]="chat.teamTalkOptIn()"
+                        [checked]="chat.teamTalkOn()"
                         (change)="onTeamTalkToggle($event)" />
                     <span class="pct" aria-hidden="true">
-                        {{ chat.teamTalkOptIn() ? t('story.chat.on') : t('story.chat.off') }}
+                        {{ chat.teamTalkOn() ? t('story.chat.on') : t('story.chat.off') }}
                     </span>
                 </div>
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
@@ -305,7 +305,7 @@ export class AudioSettingsDialogComponent {
     }
 
     protected onTeamTalkToggle(event: Event): void {
-        void this.chat.setTeamTalkOptIn((event.target as HTMLInputElement).checked);
+        void this.chat.setTeamTalkOn((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

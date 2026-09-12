@@ -11,12 +11,14 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import {
     availableStoryQuests,
     getStoryQuest,
     storyQuestToMission,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
+import { BOARD } from '../../../config/balance.config';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -94,6 +96,12 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                         {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
                         {{ '★'.repeat(mission.difficulty) }} · {{ mission.reward.money }}P +
                         {{ mission.reward.rp }} RP
+                        <!-- The item a notice pays is rolled per notice
+                             (board-rewards.ts) — it is half of what makes one
+                             row worth taking over another, so it is ON the row. -->
+                        @if (mission.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         @if (acceptedIds().has(mission.id)) {
@@ -119,6 +127,9 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                     <span class="mission-detail">
                         {{ dungeonName(quest.mission.dungeonId) }} · B{{ quest.mission.targetFloor }}F ·
                         {{ quest.reward.money }}P + {{ quest.reward.rp }} RP
+                        @if (quest.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(quest.reward.item) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         <button
@@ -138,19 +149,25 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             </ul>
             } @else if (tab() === 'accepted') {
             <ul class="missions">
-                @for (doc of accepted(); track doc.id) {
+                @for (doc of accepted(); track doc.id) { @let mission = asMission(doc);
                 <li class="mission">
-                    <span class="mission-title">{{ missionTitle(asMission(doc)) }}</span>
+                    <span class="mission-title">{{ missionTitle(mission) }}</span>
                     <span class="mission-detail">
-                        {{ dungeonName(asMission(doc).dungeonId) }} · B{{ asMission(doc).targetFloor }}F ·
-                        {{ asMission(doc).reward.money }}P + {{ asMission(doc).reward.rp }} RP
+                        {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
+                        {{ mission.reward.money }}P + {{ mission.reward.rp }} RP
+                        @if (mission.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
+                        }
+                        @if (mission.reward.bonusItem) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.bonusItem) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         @if (doc.status === 'completed') {
                         <button
                             type="button"
                             class="pmd-button action claim"
-                            [attr.aria-label]="'Claim reward for ' + missionTitle(asMission(doc))"
+                            [attr.aria-label]="'Claim reward for ' + missionTitle(mission)"
                             (click)="claim(doc)">
                             Claim
                         </button>
@@ -158,7 +175,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-label]="'Abandon ' + missionTitle(asMission(doc))"
+                            [attr.aria-label]="'Abandon ' + missionTitle(mission)"
                             (click)="abandon(doc)">
                             Abandon
                         </button>
@@ -391,6 +408,9 @@ export class BulletinBoardDialogComponent {
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
+    private readonly grants = inject(ItemGrantService);
+    /** Mission ids being turned in right now — the double-press guard. */
+    private readonly claiming = new Set<string>();
     protected readonly tabs = [
         { key: 'daily' as const, label: 'Daily' },
         { key: 'story' as const, label: 'Story' },
@@ -541,6 +561,10 @@ export class BulletinBoardDialogComponent {
     private static readonly EXPEDITION_NOTICE =
         'You have a pending expedition — finish or abandon it before taking new jobs.';
 
+    /** …and one for the mission cap, which `acceptMission` enforces. */
+    private static readonly FULL_NOTICE =
+        `You already carry ${BOARD.maxAcceptedMissions} missions — finish or abandon one first.`;
+
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
@@ -549,8 +573,8 @@ export class BulletinBoardDialogComponent {
             return;
         }
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
-        if (active.length >= 8) {
-            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+        if (active.length >= BOARD.maxAcceptedMissions) {
+            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
             return;
         }
         const claimed = await this.rescueService.claim(job.id);
@@ -564,7 +588,7 @@ export class BulletinBoardDialogComponent {
             this.notice.set(
                 result === 'expedition'
                     ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
-                    : 'You already carry 8 missions — finish or abandon one first.',
+                    : BulletinBoardDialogComponent.FULL_NOTICE,
             );
             return;
         }
@@ -586,7 +610,7 @@ export class BulletinBoardDialogComponent {
             return;
         }
         if (result === 'full') {
-            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
             return;
         }
         this.notice.set(`Quest accepted: ${quest.title}`);
@@ -604,7 +628,7 @@ export class BulletinBoardDialogComponent {
                 : result === 'expedition'
                   ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
                   : result === 'full'
-                    ? 'You already carry 8 missions — finish or abandon one first.'
+                    ? BulletinBoardDialogComponent.FULL_NOTICE
                     : 'Already accepted.',
         );
         await this.refresh();
@@ -619,16 +643,47 @@ export class BulletinBoardDialogComponent {
     /** Turn-in (doc 04): rewards + RP; rank-ups celebrate right here. */
     protected async claim(doc: PmdMissionDoc): Promise<void> {
         if (doc.status !== 'completed') return;
+        // `doc` is a snapshot off the accepted() signal and never updates, so
+        // the status check above is no guard at all against a double press —
+        // both clicks read 'completed' from the same stale object. This one
+        // is (2026-09-12): the reward item is protected by its grant id, but
+        // the money and the RP are not, and the owner has been explicit that
+        // spamming confirm must not pay twice.
+        if (this.claiming.has(doc.id)) return;
+        this.claiming.add(doc.id);
+        try {
+            await this.settleClaim(doc);
+        } finally {
+            this.claiming.delete(doc.id);
+        }
+    }
+
+    /** One mission turn-in, start to finish. Re-entered only via `claim`. */
+    private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
-        await this.save.setMissionStatus(doc.id, 'claimed');
-        await this.save.earnMoney(mission.reward.money);
+        // Reward items are OWED before the mission is marked claimed
+        // (2026-09-12). The status flip is the pay-once bound, so a reload
+        // between it and the credit used to lose the reward outright with
+        // the ledger insisting it had been paid; a queued grant survives
+        // that reload, and the deterministic id makes a second press a
+        // no-op rather than a second prize.
         if (mission.reward.item) {
-            await this.save.addToBag(mission.reward.item, 1);
+            await this.grants.grant({
+                id: `mission:${doc.id}:reward`,
+                itemId: mission.reward.item,
+                source: 'mission',
+            });
         }
         // Rescue thank-you (2026-07-21): the item the fallen player attached
         if (mission.reward.bonusItem) {
-            await this.save.addToBag(mission.reward.bonusItem, 1);
+            await this.grants.grant({
+                id: `mission:${doc.id}:bonus`,
+                itemId: mission.reward.bonusItem,
+                source: 'bonus',
+            });
         }
+        await this.save.setMissionStatus(doc.id, 'claimed');
+        await this.save.earnMoney(mission.reward.money);
         const { crossed } = await this.save.awardRp(mission.reward.rp);
         const itemNames = [mission.reward.item, mission.reward.bonusItem]
             .filter((id): id is string => !!id)
@@ -642,6 +697,14 @@ export class BulletinBoardDialogComponent {
         // plus a hub checkpoint for the save snapshot
         void this.sync.completeBoardMission(doc.boardDate, doc.id);
         this.sync.markDirty();
+
+        // Make-room step BEFORE the outro (owner, 2026-09-12): the case he
+        // hit is a reward handed over inside a cutscene he could not skip,
+        // so the "discard or leave it" panel has to come first. Anything
+        // that fitted was already placed silently and this is a no-op; a
+        // grant the player leaves undecided stays owed for the hub drain,
+        // so the outro below plays either way.
+        await this.grants.drain({ interactive: true });
 
         // Story quests write their flags and play the outro (doc 05 §3)
         if (mission.kind === 'story') {

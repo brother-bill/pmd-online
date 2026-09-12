@@ -1,0 +1,172 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+
+/**
+ * The player's input bindings — the one place a key or a pad button is named
+ * for the home/plot surfaces.
+ *
+ * WHY THIS EXISTS: before it, every surface read raw key codes at the call
+ * site (`case 'ArrowUp':`, `keydown-F`, `padButtonPressed(pad, 3)`), so a
+ * player who remaps anything finds the screen answering to keys they did not
+ * choose — and no store existed to remap INTO. Bindings are data now:
+ * `InputBindingsService` owns the (persisted) map, call sites ask it what an
+ * action's keys and buttons are and never spell one out themselves.
+ *
+ * Pad buttons are indices from `LibGamepadButton` (the W3C standard mapping),
+ * never raw numbers, and every default sits on a button the on-screen virtual
+ * pad actually renders (stick/d-pad, A B X Y, L R, START — see
+ * `touch-controls.component.ts`), so a touch player can reach all of them.
+ */
+
+/**
+ * Action ids. These double as `LibGamepadService.registerAction` names, so
+ * they are prefixed by surface and can never collide with another overlay's
+ * (the `PAD_ACTIONS` rule, doc 22 §5.5).
+ */
+export const INPUT_ACTIONS = {
+    /** Editor: walk the palette rows / move the cursor on the cursor pane. */
+    HOME_UP: 'home.up',
+    HOME_DOWN: 'home.down',
+    HOME_LEFT: 'home.left',
+    HOME_RIGHT: 'home.right',
+    /** Editor: take the pane's action — choose a row, place, or pick up. */
+    HOME_CONFIRM: 'home.confirm',
+    /** Editor: back out — put the carried piece back, else leave the editor. */
+    HOME_BACK: 'home.back',
+    HOME_ROTATE: 'home.rotate',
+    HOME_PANE_NEXT: 'home.pane-next',
+    HOME_PANE_PREV: 'home.pane-prev',
+    HOME_UNDO: 'home.undo',
+    HOME_DONE: 'home.done',
+    /** Plot: open/close the editor (the overlay owns this, see §5.5). */
+    HOME_EDITOR: 'home.editor',
+    /** Plot: Chansey's resident form. */
+    HOME_RESIDENTS: 'home.residents',
+    /** Plot: talk / doors / "leave the house". */
+    HOME_INTERACT: 'home.interact',
+} as const;
+
+export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
+
+/** One action's routes: keyboard tokens (see `keyToken`) and pad indices. */
+export interface InputBinding {
+    readonly keys: readonly string[];
+    readonly buttons: readonly number[];
+}
+
+export type InputBindingMap = Readonly<Record<InputAction, InputBinding>>;
+
+/**
+ * Ships-with bindings. Editor face buttons follow doc 22 §5.5 — A places,
+ * B picks up or backs out, X rotates, Y opens the palette, START is done —
+ * with the two operations that had no pad route at all (undo, pane back)
+ * on the shoulders.
+ */
+const DEFAULTS: Record<InputAction, InputBinding> = {
+    [INPUT_ACTIONS.HOME_UP]: { keys: ['ArrowUp'], buttons: [LibGamepadButton.DPAD_UP] },
+    [INPUT_ACTIONS.HOME_DOWN]: { keys: ['ArrowDown'], buttons: [LibGamepadButton.DPAD_DOWN] },
+    [INPUT_ACTIONS.HOME_LEFT]: { keys: ['ArrowLeft'], buttons: [LibGamepadButton.DPAD_LEFT] },
+    [INPUT_ACTIONS.HOME_RIGHT]: { keys: ['ArrowRight'], buttons: [LibGamepadButton.DPAD_RIGHT] },
+    [INPUT_ACTIONS.HOME_CONFIRM]: { keys: ['Enter'], buttons: [LibGamepadButton.A] },
+    [INPUT_ACTIONS.HOME_BACK]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
+    [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
+    [INPUT_ACTIONS.HOME_PANE_NEXT]: { keys: ['p'], buttons: [LibGamepadButton.Y] },
+    [INPUT_ACTIONS.HOME_PANE_PREV]: { keys: ['shift+p'], buttons: [LibGamepadButton.LB] },
+    [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.RB] },
+    [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [LibGamepadButton.START] },
+    [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
+    [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [] },
+    [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
+};
+
+export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
+
+/** The editor overlay's own actions, in the order it resolves a key. */
+export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_RIGHT,
+    INPUT_ACTIONS.HOME_CONFIRM,
+    INPUT_ACTIONS.HOME_BACK,
+    INPUT_ACTIONS.HOME_ROTATE,
+    // The modified token (`shift+p`) is matched before the bare one, so the
+    // "previous" pane has to be offered to the matcher before "next".
+    INPUT_ACTIONS.HOME_PANE_PREV,
+    INPUT_ACTIONS.HOME_PANE_NEXT,
+    INPUT_ACTIONS.HOME_UNDO,
+    INPUT_ACTIONS.HOME_DONE,
+    INPUT_ACTIONS.HOME_EDITOR,
+];
+
+/**
+ * The plot scene's house verbs (the Phaser half of doc 22 §5.5). The four
+ * directions are here too because the scene owns the cursor while the editor
+ * is CLOSED — visitors browsing a room, and the hand you point at a resident.
+ * The overlay owns them the moment it opens, so the two never both move it.
+ */
+export const PLOT_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_INTERACT,
+    INPUT_ACTIONS.HOME_RESIDENTS,
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_RIGHT,
+];
+
+/**
+ * Canonical form of a key: lower case, space spelled out (`' '` is unreadable
+ * in a settings row and unloggable), modifiers in a fixed order. Authored
+ * defaults and stored remaps both pass through here, so `'ArrowUp'`,
+ * `'arrowup'` and `'Shift+P'` cannot disagree.
+ */
+export function keyToken(raw: string): string {
+    const parts = raw.split('+').map(p => p.trim().toLowerCase()).filter(p => p.length > 0);
+    const base = parts.pop() ?? '';
+    const mods = new Set(parts);
+    const name = base === '' || base === 'space' || base === 'spacebar' ? 'space' : base;
+    return [
+        mods.has('ctrl') ? 'ctrl' : null,
+        mods.has('alt') ? 'alt' : null,
+        mods.has('shift') ? 'shift' : null,
+        name,
+    ]
+        .filter(Boolean)
+        .join('+');
+}
+
+/** The token a real keypress produces, modifiers included. */
+export function eventToken(event: KeyboardEvent): string {
+    const base = event.key === ' ' ? 'space' : event.key.toLowerCase();
+    return [
+        event.ctrlKey || event.metaKey ? 'ctrl' : null,
+        event.altKey ? 'alt' : null,
+        event.shiftKey ? 'shift' : null,
+        base,
+    ]
+        .filter(Boolean)
+        .join('+');
+}
+
+/**
+ * The same press with Shift dropped. Shift is the one modifier that also
+ * arrives incidentally (an arrow pressed while a shift-run is held), so a
+ * binding with no shifted claimant still answers to it; ctrl/alt/meta never
+ * fall back, or `Ctrl+R` would rotate the room on its way to reloading.
+ */
+export function unshiftedToken(event: KeyboardEvent): string | null {
+    if (event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;
+    return event.key === ' ' ? 'space' : event.key.toLowerCase();
+}
+
+/** Defaults, normalized once — the shape every consumer reads. */
+export const DEFAULT_INPUT_BINDINGS: InputBindingMap = Object.freeze(
+    Object.fromEntries(
+        (Object.entries(DEFAULTS) as [InputAction, InputBinding][]).map(([action, binding]) => [
+            action,
+            Object.freeze({
+                keys: Object.freeze(binding.keys.map(keyToken)),
+                buttons: Object.freeze([...binding.buttons]),
+            }),
+        ]),
+    ) as Record<InputAction, InputBinding>,
+);

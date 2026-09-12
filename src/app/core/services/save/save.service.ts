@@ -12,8 +12,9 @@ import type {
     PmdTownRecords,
     RosterOrigin,
 } from '../database/database.service';
+import { PendingGrantStore } from '../grant/pending-grant.store';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     applyRosterQuery,
     buildRosterSelector,
@@ -105,6 +106,12 @@ type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
 @Injectable({ providedIn: 'root' })
 export class SaveService {
     private readonly db = inject(DatabaseService);
+    /**
+     * The owed-grant ledger. Only the LEDGER half is reachable from here —
+     * placement and the make-room dialog live in ItemGrantService, which
+     * injects this service, so importing it back would close a DI cycle.
+     */
+    private readonly grants = inject(PendingGrantStore);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -1048,37 +1055,88 @@ export class SaveService {
     }
 
     /**
+     * Deliver a granted item straight into storage, UNDER the rank cap —
+     * false (and no write) when it would not fit, which is the signal
+     * ItemGrantService turns into the make-room step.
+     *
+     * Deliberately not `bankToStorage`: the locked over-cap bin is for loot
+     * the player physically carried out of a dungeon, and routing forced
+     * grants into it is what produced the full-bag/full-storage dead end
+     * (owner playtest 2026-09-12) — the item landed somewhere it could only
+     * be withdrawn from, and withdrawing needs the bag space that was the
+     * problem in the first place.
+     */
+    async storeGranted(itemId: string, qty = 1): Promise<boolean> {
+        if (qty <= 0) return true;
+        const { used, cap } = await this.getStorageUsage();
+        if (used + qty > cap) return false;
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({ qty: existing.qty + qty });
+        } else {
+            await collections.pmdStorage.insert({ itemId, qty });
+        }
+        return true;
+    }
+
+    /**
      * A successful expedition coming home (2026-07-28): loot goes back into
      * the BAG, which is where the player carried it and where they expect to
-     * find it. Only what the rank-capped bag genuinely can't hold spills to
-     * storage via bankToStorage.
+     * find it. What the rank-capped bag can't hold goes to storage, and what
+     * storage can't hold either is OWED rather than binned.
      *
      * Entering a dungeon MOVES the home bag into the run (so parked runs
      * can't duplicate stacks), so without this every clear emptied the bag
      * into storage — including the supplies you walked in with.
+     *
+     * The third bucket is new (owner, 2026-09-12). Overflow used to go
+     * cap-exempt into the withdraw-only locked bin, which is precisely why
+     * item space carried no weight: a haul that did not fit anywhere was
+     * absorbed silently and forever, so players stockpiled dozens of items
+     * with no repercussion. Now the cap holds and the surplus waits in the
+     * grant ledger, where hub entry offers the make-room panel — clear a
+     * slot on either side and keep it, or leave it behind by name. Nothing
+     * is destroyed without the player saying so.
+     *
+     * `runKey` makes the grant ids unique per expedition (a haul repeats;
+     * a mission reward does not), so re-entering this for the same run
+     * cannot duplicate the haul.
      *
      * Deliberately NOT the collapse / awaiting-rescue path: those still hold
      * or bank the haul, which is the anti-duplication rule.
      *
      * Returns the split so the results screen can report it honestly.
      */
-    async returnLootToBag(inventory: { itemId: string; qty: number }[]): Promise<{
+    async returnLootToBag(
+        inventory: { itemId: string; qty: number }[],
+        runKey = 'run',
+    ): Promise<{
         toBag: { itemId: string; qty: number }[];
         toStorage: { itemId: string; qty: number }[];
+        owed: { itemId: string; qty: number }[];
     }> {
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
+        const owed: { itemId: string; qty: number }[] = [];
         for (const entry of inventory) {
             if (entry.qty <= 0) continue;
             if (await this.addToBag(entry.itemId, entry.qty, { enforceCap: true })) {
                 toBag.push(entry);
-            } else {
+            } else if (await this.storeGranted(entry.itemId, entry.qty)) {
                 // Bag is out of stack slots — the rest waits in storage
-                await this.bankToStorage(entry.itemId, entry.qty);
                 toStorage.push(entry);
+            } else {
+                await this.grants.enqueue({
+                    id: `loot:${runKey}:${entry.itemId}`,
+                    itemId: entry.itemId,
+                    qty: entry.qty,
+                    source: 'loot',
+                });
+                owed.push(entry);
             }
         }
-        return { toBag, toStorage };
+        return { toBag, toStorage, owed };
     }
 
     /**
@@ -1134,7 +1192,7 @@ export class SaveService {
         return docs.map(d => d.toJSON() as PmdMissionDoc);
     }
 
-    /** Accept a mission from the board; cap 8 active (doc 05 §1). */
+    /** Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active (doc 05 §1). */
     async acceptMission(
         mission: Mission,
     ): Promise<'accepted' | 'full' | 'duplicate' | 'expedition'> {
@@ -1148,7 +1206,7 @@ export class SaveService {
         const missions = await this.getMissions();
         if (missions.some(m => m.id === mission.id)) return 'duplicate';
         const active = missions.filter(m => m.status !== 'claimed');
-        if (active.length >= 8) return 'full';
+        if (active.length >= BOARD.maxAcceptedMissions) return 'full';
         await collections.pmdMissions.insert({
             id: mission.id,
             boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
@@ -1200,9 +1258,21 @@ export class SaveService {
                 result: { oldRp, newRp, crossed },
             };
         });
+        // Tier prizes are QUEUED, not credited here (2026-09-12). awardRp is
+        // called from the dungeon's run-end teardown as well as from the
+        // board, so this is not a place a make-room dialog may open — and
+        // the prize must not silently blow past the bag cap either. The
+        // ledger row is durable; ItemGrantService.drain() places it at the
+        // next safe point (hub entry, board claim) and asks the player to
+        // free space only if it genuinely does not fit.
         for (const tier of crossed) {
             for (const reward of tier.rewardItems) {
-                await this.addToBag(reward.itemId, reward.qty);
+                await this.grants.enqueue({
+                    id: `rank:${tier.tier}:${reward.itemId}`,
+                    itemId: reward.itemId,
+                    qty: reward.qty,
+                    source: 'rank',
+                });
             }
         }
         return { oldRp, newRp, crossed };

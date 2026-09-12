@@ -18,6 +18,9 @@ config.push({
         // `--import` (scripts/ts-extension-resolver.mjs).
         'scripts/**/*.ts',
         'scripts/**/*.mjs',
+        // …and the CommonJS Playwright probes, which run under plain node
+        // against a built app rather than under the app's TS project.
+        'scripts/**/*.cjs',
         // Exclude dungeon-mystery library fork from linting
         'src/app/shared/lib/dungeon-mystery/**',
     ],

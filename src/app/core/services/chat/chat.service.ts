@@ -19,9 +19,21 @@ import {
 import type { ChatEntry, ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-types';
 
-/** profile.settings keys (flat scalars — the settings object is Record<string, scalar>). */
-const SETTING_TEAM_TALK = 'teamTalkOptIn';
-const SETTING_TEAM_TALK_SEEN = 'teamTalkExplained';
+/**
+ * profile.settings keys (flat scalars — the settings object is
+ * Record<string, scalar>).
+ *
+ * `teamTalk` is doc 23 §7's name and its semantics are **default on**:
+ * absent reads as ON, and only an explicit `false` turns it off. T1 shipped
+ * a `teamTalkOptIn` key with the opposite default, which is what made chat
+ * unfindable in the 2026-09-12 playtest — the owner had to discover a pill,
+ * open a panel and confirm a dialog before an input existed, and until they
+ * did, incoming Team Talk was dropped on receive too. The old key is left
+ * unread rather than migrated: it only ever held `true` for someone who
+ * opted in (which the new default already gives them) and `false`/absent for
+ * everyone who never found the switch.
+ */
+const SETTING_TEAM_TALK = 'teamTalk';
 const SETTING_MUTES = 'chatMutedNameHashes';
 // TODO(T0): move to pmdTownRecords.quickChatUnlocked once the town-records
 // collection lands — profile.settings is the documented interim home.
@@ -33,8 +45,10 @@ const SETTING_UNLOCKED = 'quickChatUnlocked';
  * renders its signals; scenes float bubbles off the CHAT_BUBBLE bus event.
  *
  * Hard rules: session log only (never persisted, cleared with the party),
- * filter on send AND receive, Team Talk off by default, P2P never writes
- * saves (MP-1 — mutes/opt-in are OUR profile, nothing a peer asserts).
+ * filter on send AND receive, Team Talk ON whenever you are in a party
+ * (doc 23 §7 — the party code is the consent boundary), P2P never writes
+ * saves (MP-1 — mutes/the Team Talk switch are OUR profile, nothing a peer
+ * asserts).
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
@@ -63,8 +77,13 @@ export class ChatService {
      *  so movement must be captured exactly like the dungeon move wheel. */
     readonly wheelOpen = signal(false);
 
-    readonly teamTalkOptIn = signal(false);
-    private teamTalkExplained = false;
+    /**
+     * Free-text Team Talk, on unless the player turned it off in the audio
+     * settings' Chat section. Starts `true` (not "unknown") so free text that
+     * lands in the gap before `loadSettings()` resolves still renders —
+     * `ChatLog.teamTalkEnabled` gates RECEIVING as well as sending.
+     */
+    readonly teamTalkOn = signal(true);
     private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
 
@@ -82,8 +101,19 @@ export class ChatService {
         AppEvents: { CHAT_BUBBLE: 'chat-bubble' };
     };
 
+    /**
+     * Settles when the lazy EventBus import above lands. Nothing in the app
+     * waits on it (bubbles are best-effort, `this.bus?.` covers the gap) —
+     * it exists so a jsdom spec can await the import instead of letting it
+     * resolve after vitest has torn the environment down, which surfaces as
+     * an `EnvironmentTeardownError` attributed to whichever spec was last.
+     */
+    readonly busReady: Promise<void>;
+
     constructor() {
-        void import('../../../shared/events').then(m => (this.bus = m));
+        this.busReady = import('../../../shared/events')
+            .then(m => void (this.bus = m))
+            .catch(() => undefined);
         this.session.onChat = (payload, fromPeerId) => this.receive(payload, fromPeerId);
         void this.loadSettings();
 
@@ -153,11 +183,12 @@ export class ChatService {
 
     /**
      * Send Team Talk free text. `force` is the __pmdTestApi hook's bypass
-     * of the opt-in gate (never the UI's) — receive-side opt-in still holds.
+     * of the per-profile switch (never the UI's) — the receiver's own switch
+     * still holds.
      */
     sendTeamTalk(text: string, force = false): boolean {
         if (!this.chatEnabled || !this.session.isActive()) return false;
-        if (!this.teamTalkOptIn() && !force) return false;
+        if (!this.teamTalkOn() && !force) return false;
         const trimmed = text.trim().slice(0, BALANCE.chatMaxChars);
         if (!trimmed) return false;
         const now = Date.now();
@@ -224,21 +255,13 @@ export class ChatService {
         void this.patchSettings({ [SETTING_MUTES]: [...next].join(',') });
     }
 
-    // ─── Team Talk opt-in ───
+    // ─── Team Talk switch (doc 23 §7) ───
 
-    /** Whether the first-open explainer has been acknowledged already. */
-    needsTeamTalkExplainer(): boolean {
-        return !this.teamTalkExplained;
-    }
-
-    async setTeamTalkOptIn(optIn: boolean): Promise<void> {
-        this.teamTalkOptIn.set(optIn);
-        this.log.teamTalkEnabled = optIn;
-        this.teamTalkExplained = true;
-        await this.patchSettings({
-            [SETTING_TEAM_TALK]: optIn,
-            [SETTING_TEAM_TALK_SEEN]: true,
-        });
+    /** The audio-settings Chat row. Off also stops free text RENDERING. */
+    async setTeamTalkOn(on: boolean): Promise<void> {
+        this.teamTalkOn.set(on);
+        this.log.teamTalkEnabled = on;
+        await this.patchSettings({ [SETTING_TEAM_TALK]: on });
     }
 
     // ─── phrase unlocks ───
@@ -282,9 +305,9 @@ export class ChatService {
         try {
             const profile = await this.save.getProfile();
             const settings = profile.settings ?? {};
-            this.teamTalkOptIn.set(settings[SETTING_TEAM_TALK] === true);
-            this.teamTalkExplained = settings[SETTING_TEAM_TALK_SEEN] === true;
-            this.log.teamTalkEnabled = this.teamTalkOptIn();
+            // Default ON: only an explicit `false` turns Team Talk off
+            this.teamTalkOn.set(settings[SETTING_TEAM_TALK] !== false);
+            this.log.teamTalkEnabled = this.teamTalkOn();
             const mutes = new Set(
                 String(settings[SETTING_MUTES] ?? '')
                     .split(',')

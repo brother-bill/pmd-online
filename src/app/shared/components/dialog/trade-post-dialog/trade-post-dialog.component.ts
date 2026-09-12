@@ -804,7 +804,15 @@ export class TradePostDialogComponent {
     protected readonly tab = signal<PostTab>('market');
     protected readonly notice = signal('');
     protected readonly source = signal<MarketSource>('server');
-    protected readonly signedIn = signal(this.market.signedIn);
+    /**
+     * Live, not a snapshot. A `signal(this.market.signedIn)` read once at
+     * construction froze whatever auth happened to say at open time, so a
+     * Post opened before the session resolved — or before the player signed
+     * in from the main menu — kept showing the guest note for the life of the
+     * dialog. Reading through the getter inside a computed tracks the auth
+     * signal behind it.
+     */
+    protected readonly signedIn = computed(() => this.market.signedIn);
 
     protected readonly listings = signal<Listing[]>([]);
     /** Cursors used to reach pages 2…N — its length IS the page index. */
@@ -906,7 +914,6 @@ export class TradePostDialogComponent {
 
     /** @param quiet a poll tick — must never stomp a notice the player is reading. */
     private async reload(quiet = false): Promise<void> {
-        this.signedIn.set(this.market.signedIn);
         switch (this.tab()) {
             case 'market': {
                 const trail = this.trail();

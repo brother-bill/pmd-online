@@ -69,8 +69,18 @@ describe('chat session log (doc 23) — two-peer in-memory sim', () => {
         expect(log.addRemote(quick('social.own-the-libs', 1, 0), PEER_A, SENDER_A)).toBeNull();
     });
 
-    it('drops Team Talk unless the LOCAL player opted in (both-sides rule)', () => {
+    it('renders Team Talk by default — the switch is ON until turned off', () => {
+        // Regression (2026-09-12 playtest): this defaulted OFF, so a fresh
+        // profile dropped every teammate's free text on receive and showed
+        // no input to send any. Doc 23 §7: on whenever you are in a party.
         const log = makeLog();
+        expect(log.teamTalkEnabled).toBe(true);
+        expect(log.addRemote(talk('hi!', 1, 0), PEER_A, SENDER_A)).not.toBeNull();
+    });
+
+    it('drops Team Talk once the LOCAL player switches it off (both-sides rule)', () => {
+        const log = makeLog();
+        log.teamTalkEnabled = false;
         expect(log.addRemote(talk('hi!', 1, 0), PEER_A, SENDER_A)).toBeNull();
         log.teamTalkEnabled = true;
         expect(log.addRemote(talk('hi!', 1, 1), PEER_A, SENDER_A)).not.toBeNull();
