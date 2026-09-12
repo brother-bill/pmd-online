@@ -134,11 +134,12 @@ export function artKey(art: MinigameArt): string {
                 cursor: pointer;
             }
 
-            /* Focus must be visible against BOTH square shades. */
-            .cell:focus-visible {
-                outline: 3px solid var(--pmd-gold-bright, #ffd54f);
-                outline-offset: -3px;
-            }
+            /* Focus must be visible against BOTH square shades — and is, from
+               the one rule in styles.scss: both shades are translucent over
+               the dark panel (white 0.06 / black 0.3), so --pmd-gold clears
+               3:1 on either. This component's copy is gone so the canonical
+               rule is not fighting it for specificity; it was already inset,
+               which is now the rule everywhere. */
 
             .cell.is-selected {
                 box-shadow: inset 0 0 0 3px var(--pmd-gold, #e0b83c);

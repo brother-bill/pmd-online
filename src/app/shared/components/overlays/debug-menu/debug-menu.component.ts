@@ -140,9 +140,15 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 background: #263352;
             }
 
-            .debug-btn:focus-visible {
-                outline: 2px solid #ffd76a;
-                outline-offset: 1px;
+            /* Same indicator as the dialogs, but this overlay is neither a CDK
+               pane nor an app-pmd-dialog-frame, so it states it itself.
+               Matches the canonical rule in styles.scss: :focus (a pad move
+               is not a modality :focus-visible models) and a NEGATIVE offset
+               (the menu's own scroll region clips anything drawn outside the
+               border box). */
+            .debug-btn:focus {
+                outline: 2px solid var(--pmd-gold);
+                outline-offset: -3px;
             }
 
             .debug-btn.danger {
