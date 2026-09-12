@@ -117,6 +117,7 @@ import { DOJO_TRAP_POOL, dojoHeadCount, getDojoRuleset } from '../../../shared/c
 import type { DojoBout } from '../../../shared/config/dojo.config';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -396,11 +397,9 @@ export class DungeonScene extends BaseScene {
             }
             const dojoBout = this.run.dojoBout();
             if (this.leaderEntry && dojoBout) {
-                // Same shape in the dojo: a level-capped copy (dojo-config)
-                this.leaderEntry = await this.dojoCopyOf(
-                    this.leaderEntry,
-                    getDojoRuleset(dojoBout.ruleset).levelCap,
-                );
+                // Same shape in the dojo: a level-capped copy (dojo-config).
+                // `dojoLevelCap()` is null on the open mat — nothing to clamp.
+                this.leaderEntry = this.dojoCopyOf(this.leaderEntry, this.run.dojoLevelCap());
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -1465,10 +1464,26 @@ export class DungeonScene extends BaseScene {
                 // a belt has to say something about the fighter, and a
                 // pocketful of Reviver Seeds says something about the shop.
                 if (this.run.isDojo()) {
-                    for (const item of getDojoRuleset(
-                        this.run.dojoBout()?.ruleset ?? '',
-                    ).kit) {
-                        this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
+                    if (this.run.dojoUnrestricted()) {
+                        // The OPEN MAT takes your bag — as a copy. Nothing is
+                        // removed from the home bag and nothing is written
+                        // back, so a Reviver Seed spent here is spent out of a
+                        // duplicate: the mode that earns nothing also costs
+                        // nothing, and "a bout writes nothing" stays true in
+                        // both directions.
+                        try {
+                            for (const entry of await this.saveService.getBag()) {
+                                this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+                            }
+                        } catch {
+                            /* no bag yet */
+                        }
+                    } else {
+                        for (const item of getDojoRuleset(
+                            this.run.dojoBout()?.ruleset ?? '',
+                        ).kit) {
+                            this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
+                        }
                     }
                 } else {
                     try {
@@ -3493,8 +3508,8 @@ export class DungeonScene extends BaseScene {
         if (dojoBout) {
             // Your real team walks onto the mat — as level-capped copies
             // (dojo-config), so the belt measures the team, not the grind.
-            const levelCap = getDojoRuleset(dojoBout.ruleset).levelCap;
-            party = await Promise.all(party.map(m => this.dojoCopyOf(m, levelCap)));
+            const levelCap = this.run.dojoLevelCap();
+            party = party.map(m => this.dojoCopyOf(m, levelCap));
         }
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
@@ -4747,21 +4762,19 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A dojo entrant: a COPY of a roster member, clamped to the ruleset's
-     * level cap. Under the cap nothing changes but the object identity —
-     * you fight as yourself, just never above the belt's ceiling. Over it,
-     * the copy drops to the cap and re-learns the default kit for that
-     * level, which is what stops a level-80 leader from walking the white
-     * belt. The copy is thrown away at the door; `persistLeader` is gated.
+     * level cap (`null` = the open mat, nothing clamped). Under the cap
+     * nothing changes but the object identity; over it, the copy drops to
+     * the cap and keeps everything else it is — its own four moves above
+     * all, because what the mat measures is the team you built.
+     * The copy is thrown away at the door; `persistLeader` is gated.
+     *
+     * The rule itself lives in `dojo/level-sync.ts`, because the briefing
+     * the player reads before stepping onto the mat is derived from the
+     * SAME function — a preview that can drift from the party it previews
+     * would teach a rule the bout then breaks.
      */
-    private async dojoCopyOf(entry: PmdRosterEntry, levelCap: number): Promise<PmdRosterEntry> {
-        if (entry.level <= levelCap) return { ...entry, pp: undefined, moves: [...entry.moves] };
-        return {
-            ...entry,
-            level: levelCap,
-            xp: 0,
-            pp: undefined,
-            moves: await getDefaultMoveset(entry.species, levelCap),
-        };
+    private dojoCopyOf(entry: PmdRosterEntry, levelCap: number | null): PmdRosterEntry {
+        return applyLevelSync(entry, levelCap);
     }
 
     /**
@@ -4774,7 +4787,9 @@ export class DungeonScene extends BaseScene {
     private async spawnDojoOpponents(bout: DojoBout): Promise<EnemyEntity[]> {
         const arena = this.dojoArena;
         if (!arena || !this.entityGrid) return [];
-        const levelCap = getDojoRuleset(bout.ruleset).levelCap;
+        // null on the open mat: the cast then fights at its authored levels,
+        // which is what the ladder's numbers were written to be anyway.
+        const levelCap = this.run.dojoLevelCap();
 
         const opponents: EnemyEntity[] = [];
         for (let i = 0; i < bout.team.length; i++) {
@@ -4782,7 +4797,7 @@ export class DungeonScene extends BaseScene {
             const slot = arena.eastSpawns[i % arena.eastSpawns.length];
             const sprite = getPMDSpriteInfo(member.species);
 
-            const level = Math.min(member.level, levelCap);
+            const level = levelCap === null ? member.level : Math.min(member.level, levelCap);
             // The bout's authored moveset (or the species default) names the
             // animation set, so it is resolved before the sprite loads.
             const moves = member.moves
@@ -5629,11 +5644,16 @@ export class DungeonScene extends BaseScene {
      */
     private async finishDojoBout(bout: DojoBout): Promise<void> {
         const won = this.dungeonTurnStore.endReason() === 'clear';
+        // The open mat is off the record by construction: no sync means the
+        // win says nothing about the fighter, so it pays no belt, no ticket
+        // and no first-clear prize. Read BEFORE endRun() clears the mode.
+        const unrestricted = this.run.dojoUnrestricted();
         const results: DojoResultsData = {
             boutId: bout.id,
             belt: bout.belt,
             ruleset: bout.ruleset,
             won,
+            unrestricted,
             ticketsEarned: 0,
             ticketsCapped: 0,
             beltEarned: null,
@@ -5641,7 +5661,7 @@ export class DungeonScene extends BaseScene {
             party: this.collectPartySummary(),
         };
 
-        if (won) {
+        if (won && !unrestricted) {
             try {
                 const credit = await this.townRecords.recordDojoWin(bout);
                 results.ticketsEarned = credit.ticketsEarned;

@@ -17,6 +17,13 @@ import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 
 type DojoTab = 'mazes' | 'spar' | 'belts';
 
+/** What the dialog closes with: which bout, and under which terms. */
+export interface DojoBoutChoice {
+    boutId: string;
+    /** Open mat — no level sync, own bag, nothing earned (doc 25 §5.1). */
+    unrestricted: boolean;
+}
+
 /**
  * The Marowak Dojo (doc 19 §1, T5a).
  *
@@ -26,7 +33,8 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
  * **Belts & Prizes** (the ladder as a page: what each belt opened and what
  * the next one costs).
  *
- * Closing with a bout id starts it; closing with undefined walks away.
+ * Closing with a `DojoBoutChoice` starts that bout on those terms; closing
+ * with undefined walks away.
  *
  * WCAG 2.2 AA: real `tablist`/`tab` semantics, every row a focusable
  * button with its own accessible name, the ruleset spelled out as text on
@@ -60,6 +68,30 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
             <div class="tab-panel">
                 @if (tab() === 'mazes') {
                 <p class="lede">{{ t('story.dojo.mazes.lede') }}</p>
+                <!-- Level sync is stated HERE as well as in the pre-bout
+                     brief: a rule that only appears at the door is one the
+                     player cannot plan a team around. -->
+                <p class="lede">{{ t('story.dojo.mazes.sync-lede') }}</p>
+                <!-- Open mat: the same fights with the cap switched off, for
+                     a player who wants their build tested rather than
+                     levelled down. aria-pressed (not colour) carries the
+                     state, and the consequence is spelled out beside it. -->
+                <p class="open-mat">
+                    <button
+                        type="button"
+                        class="pmd-button tiny"
+                        [attr.aria-pressed]="openMat()"
+                        (click)="toggleOpenMat()">
+                        {{ openMat() ? '✓ ' : '' }}{{ t('story.dojo.mazes.open-mat') }}
+                    </button>
+                    <span class="open-mat-note">
+                        {{
+                            openMat()
+                                ? t('story.dojo.mazes.open-mat-on')
+                                : t('story.dojo.mazes.open-mat-off')
+                        }}
+                    </span>
+                </p>
                 <p class="tickets" role="status" aria-live="polite">
                     {{ t('story.dojo.mazes.tickets', { tickets: tickets(), remaining: remaining() }) }}
                 </p>
@@ -202,6 +234,24 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
                 color: #80d8ff;
             }
 
+            .open-mat {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin: 0 0 8px;
+            }
+
+            .open-mat .tiny {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                padding: 2px 8px;
+                flex: none;
+            }
+
+            .open-mat-note {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.8;
+            }
+
             .rows {
                 list-style: none;
                 margin: 0 0 10px;
@@ -250,7 +300,7 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
     ],
 })
 export class DojoDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<string | undefined>>(DialogRef);
+    protected readonly dialogRef = inject<DialogRef<DojoBoutChoice | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
 
@@ -262,6 +312,13 @@ export class DojoDialogComponent {
 
     protected readonly record = signal<PmdDojoRecord | null>(null);
     protected readonly remaining = signal<number>(BALANCE.dojoTicketCapPerDay);
+    /**
+     * Open mat (doc 25 §5.1): fight the same team with level sync switched
+     * off — your levels, your moves, your bag — for nothing. Off by default,
+     * because the ladder is what the tab is FOR; the toggle is the escape
+     * hatch for "I want to see what my build actually does".
+     */
+    protected readonly openMat = signal(false);
 
     constructor() {
         void this.load();
@@ -341,7 +398,11 @@ export class DojoDialogComponent {
         return this.t('story.dojo.belts.opens', { rulesets: opened.join(', ') });
     }
 
+    protected toggleOpenMat(): void {
+        this.openMat.update(on => !on);
+    }
+
     protected fight(bout: DojoBout): void {
-        this.dialogRef.close(bout.id);
+        this.dialogRef.close({ boutId: bout.id, unrestricted: this.openMat() });
     }
 }

@@ -14,17 +14,32 @@ import { BALANCE } from '../../config/balance.config';
 
 /** 1v1 and 2v2 fix their seat count; ffa seats 2..dojoMaxSeats. */
 export type DojoMode = '1v1' | '2v2' | 'ffa';
-/** Bags: 'none' strips consumables, 'kit' gives every seat the same kit. */
-export type DojoItems = 'none' | 'kit';
+/**
+ * Bags: 'none' strips consumables, 'kit' gives every seat the same kit,
+ * 'bag' lets everyone bring their own — the unrestricted match, where the
+ * point is to fight with what you actually built and carry.
+ */
+export type DojoItems = 'none' | 'kit' | 'bag';
 export type DojoHazards = 'none' | 'traps' | 'terrain' | 'both';
 
 export interface DojoRuleset {
     mode: DojoMode;
     /**
+     * Is level sync on at all? `false` is the unrestricted match: nobody is
+     * capped, everyone fights at their real level, and `levelCap` is inert
+     * (kept, not zeroed, so toggling sync back on restores the agreed
+     * number instead of silently resetting it to the default).
+     */
+    levelSync: boolean;
+    /**
      * Level sync: a temporary ceiling on the COPIES that fight (pmd-damage
      * takes level as a pure input — see calculatePMDDamage's attackerLevel/
      * defenderLevel). The saved roster is never touched, so an over-levelled
      * partner is capped for the match and walks out unchanged.
+     *
+     * It caps the LEVEL and nothing else: real moves and items are retained
+     * (doc 25 §5.1, owner's call 2026-09-12 — the build a player made is
+     * what the mat is supposed to measure).
      */
     levelCap: number;
     items: DojoItems;
@@ -37,6 +52,7 @@ export interface DojoRuleset {
 
 export const DOJO_DEFAULT_RULESET: DojoRuleset = {
     mode: '1v1',
+    levelSync: true,
     levelCap: BALANCE.dojoLevelCapDefault,
     items: 'none',
     hazards: 'none',
@@ -44,8 +60,20 @@ export const DOJO_DEFAULT_RULESET: DojoRuleset = {
     bestOf: BALANCE.dojoBestOfDefault,
 };
 
+/**
+ * The unrestricted match (owner's call, 2026-09-12): no sync, own bag, and
+ * otherwise whatever the openers agree on. Kept as a named preset rather
+ * than two loose toggles so "we spar unrestricted" is one decision in the
+ * lobby and one object on the wire.
+ */
+export const DOJO_UNRESTRICTED_RULESET: DojoRuleset = {
+    ...DOJO_DEFAULT_RULESET,
+    levelSync: false,
+    items: 'bag',
+};
+
 const MODES: readonly DojoMode[] = ['1v1', '2v2', 'ffa'];
-const ITEMS: readonly DojoItems[] = ['none', 'kit'];
+const ITEMS: readonly DojoItems[] = ['none', 'kit', 'bag'];
 const HAZARDS: readonly DojoHazards[] = ['none', 'traps', 'terrain', 'both'];
 
 /** Seat range a mode accepts. ffa is open up to the party ceiling. */
@@ -90,6 +118,10 @@ export function normalizeRuleset(input?: Partial<DojoRuleset> | null): DojoRules
     );
     return {
         mode,
+        // Only an explicit `false` turns sync off: a payload that predates
+        // the flag (or drops it) is a SYNCED match, which is the safer
+        // reading of a missing term.
+        levelSync: input?.levelSync !== false,
         levelCap: clamp(
             input?.levelCap ?? DOJO_DEFAULT_RULESET.levelCap,
             BALANCE.dojoLevelCapMin,
