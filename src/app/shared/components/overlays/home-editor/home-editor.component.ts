@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
+import { getFurnitureDef } from '../../../config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
@@ -91,6 +92,11 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                         {{ roomName() }} ·
                         {{ t('story.home.editor.slots', slotParams()) }}
                     </p>
+                    <!-- The loop in one sentence, above the tabs. The key
+                         list in the footer says which buttons; this says
+                         what the buttons are FOR, and the editor opens on
+                         the palette, where neither used to be visible. -->
+                    <p class="how">{{ t('story.home.editor.how') }}</p>
                     <div class="tabs" role="tablist">
                         @for (pane of panes; track pane) {
                         <button
@@ -140,6 +146,11 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                             </span>
                             }
                             <span class="row-name">{{ t(row.def.nameKey) }}</span>
+                            <!-- Which row is selected was carried by a blue
+                                 tint alone (1.4.1). The word is the state. -->
+                            @if (row.furnitureId === store.heldFurnitureId()) {
+                            <span class="row-held">{{ t('story.home.editor.in-hand') }}</span>
+                            }
                             <span class="row-layer">{{ layerLabel(row.def.layer) }}</span>
                             <span class="row-count">×{{ row.owned }}</span>
                         </button>
@@ -181,11 +192,18 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                     <p class="cursor-pos">
                         {{ t('story.home.editor.cursor-at', cursorParams()) }}
                     </p>
-                    <p class="hint">{{ t(hintKey()) }}</p>
+                    <!-- Names what the cursor is standing on. A room of
+                         16px props is otherwise a guessing game about which
+                         one "Pick up" would take. -->
+                    <p class="cursor-pos">{{ underCursorText() }}</p>
                 </div>
                 } }
 
                 <div class="footer" pmdDialogFooter>
+                    <!-- Moved out of the cursor pane: the editor OPENS on the
+                         palette, so a control list only that pane showed was
+                         a control list nobody read. -->
+                    <p class="hint">{{ t(hintKey()) }}</p>
                     <!-- Touch action bar: every pad face button has a visible
                          twin, so no operation is pad- or drag-only (2.5.7) -->
                     <div class="actions" [class.touch]="isTouch()">
@@ -329,6 +347,13 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
+            .how {
+                margin: 0 0 6px;
+                color: rgba(255, 255, 255, 0.8);
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
             .tabs {
                 display: flex;
                 gap: 3px;
@@ -424,6 +449,15 @@ type Pane = 'cursor' | 'palette' | 'swatches';
             .row-count {
                 color: rgba(255, 255, 255, 0.7);
                 font-size: calc(8px * var(--ui-font-scale, 1));
+            }
+
+            .row-held {
+                flex: 0 0 auto;
+                color: #80d8ff;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(128, 216, 255, 0.6);
+                border-radius: 3px;
+                padding: 0 3px;
             }
 
             .cursor-pane p {
@@ -574,6 +608,21 @@ export class HomeEditorComponent {
     protected readonly validityText = computed(() => {
         const key = this.store.validityKey();
         return key ? this.t(key) : this.t('story.home.editor.pick-something');
+    });
+
+    /**
+     * What the cursor is standing on, by name. The store already knows —
+     * `itemUnderCursor` is what "Pick up" acts on — and saying it is the
+     * cheapest answer to "hard to distinguish things": the room is 16px
+     * props with no labels once real art replaces the placeholders.
+     */
+    protected readonly underCursorText = computed(() => {
+        const item = this.store.itemUnderCursor();
+        if (!item) return this.t('story.home.editor.under-cursor-empty');
+        const def = getFurnitureDef(item.furnitureId);
+        return this.t('story.home.editor.under-cursor', {
+            item: def ? this.t(def.nameKey) : item.furnitureId,
+        });
     });
 
     protected readonly heldName = computed(() => {
