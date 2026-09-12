@@ -313,12 +313,24 @@ export class HubWorldScene extends BaseScene {
         // to be the first thing a new player can try, far enough that they
         // do not spawn standing inside his interact radius.)
         { key: 'rps', label: 'Hand Game', labelKey: 'story.rps.station.label', x: 330, y: 360, npcId: '0446', npcName: 'Munchlax' },
-        // Whiscash Pond (doc 27 / T3) — west edge, beside the Luminous
-        // Spring (Manaphy next door is the grudge). First-pass coords; a
-        // Tiled "Stations" point named 'pond' overrides them. Feature-flag
-        // gated until the T0 forgotten-place web replaces the flag.
+        // Whiscash Pond (doc 27 / T3) — the west river, on the east bank two
+        // steps south of the bridge, looking straight across the water at
+        // Manaphy's spring (60,340). Feature-flag gated until the T0
+        // forgotten-place web replaces the flag; a Tiled "Stations" point
+        // named 'pond' still overrides these, like every other station.
+        //
+        // The doc's first-pass coords were (60,430) and the owner could not
+        // reach them (playtest 2026-09-12). That spot is SEALED: the shipped
+        // obstacle layer fences the whole south-west quarter off — the rail
+        // at y 336–360 runs from x -5 to x 133 and the river collider closes
+        // x 133–166 from y 336 down to y 563, so x<133 / y>360 is scenery no
+        // walk can enter (BFS over every collider from the spawn point; the
+        // nearest a player could stand was 111px away, twice the 56px
+        // STATION_RADIUS). Same BFS says this point is stood-next-to from all
+        // EIGHT octants, 17px off the water and 128px from the nearest other
+        // station, and `hub-station-reach.spec.ts` keeps it that way.
         ...(BALANCE.fishingEnabled
-            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 60, y: 430, npcId: '0340', npcName: 'Whiscash' }]
+            ? [{ key: 'pond' as const, label: 'Whiscash Pond', x: 180, y: 384, npcId: '0340', npcName: 'Whiscash' }]
             : []),
         // Forgotten places (doc 19): sign props until each feature's ticket
         // lands. PLACEHOLDER coords along the west/south edges (dev click
@@ -1005,8 +1017,8 @@ export class HubWorldScene extends BaseScene {
                                 speciesName: s => this.storyState.speciesName(s),
                                 say: lines => this.sayStory(lines),
                                 pondPoint: {
-                                    x: pondStation?.x ?? 60,
-                                    y: pondStation?.y ?? 430,
+                                    x: pondStation?.x ?? 180,
+                                    y: pondStation?.y ?? 384,
                                 },
                                 springPoint: this.stationNpcAt('spring'),
                                 playerSprite: this.player.sprite,
