@@ -20,6 +20,7 @@ import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/d
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
+import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 
 @Component({
     selector: 'app-phaser-game',
@@ -139,9 +140,11 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         }, 150);
     };
     private resizeDebounce = 0;
+    private releaseKeyboardScope?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
+        this.releaseKeyboardScope?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -156,6 +159,10 @@ export class PhaserGameComponent implements OnInit, OnDestroy {
         this.config.scene = new BootScene(preloader, this.assetService);
         patchPhaserGamepadPlugin();
         this.game = new Phaser.Game({ ...this.config });
+        // The walker's keys (SPACE, arrows, WASD) are captured window-wide
+        // the moment a scene builds its player; scope the preventDefault so
+        // a focused control keeps its own keyboard behaviour (2.1.1)
+        this.releaseKeyboardScope = scopeGameKeyboardCapture(this.game);
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();
