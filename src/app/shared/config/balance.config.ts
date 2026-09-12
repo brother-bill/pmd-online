@@ -676,6 +676,23 @@ export const DAILY = {
     claimTimeoutMs: 8_000,
 } as const;
 
+/**
+ * Bulletin board client behaviour (doc 05 §2).
+ *
+ * What a notice PAYS is deliberately not here: the money/RP curve, the item
+ * chance and the difficulty→price-band table live in `board-rewards.ts` in
+ * @singularity/pmd-contracts, because api-time re-runs `generateDailyBoard`
+ * to validate a claim's RP. A second copy of that curve on this side would
+ * advertise a payout the server does not honour — the same split
+ * `MARKET_CONFIG` and `daily-gen`'s prize pot already make. What is left
+ * below is how this client presents the board, which the server has no
+ * opinion about.
+ */
+export const BOARD = {
+    /** Accepted missions a team may carry at once (doc 05 §2). */
+    maxAcceptedMissions: 8,
+} as const;
+
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
 const MELEE_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
     'front-1',

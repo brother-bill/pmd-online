@@ -17,6 +17,7 @@ import {
     storyQuestToMission,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
+import { BOARD } from '../../../config/balance.config';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -94,6 +95,12 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                         {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
                         {{ '★'.repeat(mission.difficulty) }} · {{ mission.reward.money }}P +
                         {{ mission.reward.rp }} RP
+                        <!-- The item a notice pays is rolled per notice
+                             (board-rewards.ts) — it is half of what makes one
+                             row worth taking over another, so it is ON the row. -->
+                        @if (mission.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         @if (acceptedIds().has(mission.id)) {
@@ -119,6 +126,9 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                     <span class="mission-detail">
                         {{ dungeonName(quest.mission.dungeonId) }} · B{{ quest.mission.targetFloor }}F ·
                         {{ quest.reward.money }}P + {{ quest.reward.rp }} RP
+                        @if (quest.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(quest.reward.item) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         <button
@@ -138,19 +148,25 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
             </ul>
             } @else if (tab() === 'accepted') {
             <ul class="missions">
-                @for (doc of accepted(); track doc.id) {
+                @for (doc of accepted(); track doc.id) { @let mission = asMission(doc);
                 <li class="mission">
-                    <span class="mission-title">{{ missionTitle(asMission(doc)) }}</span>
+                    <span class="mission-title">{{ missionTitle(mission) }}</span>
                     <span class="mission-detail">
-                        {{ dungeonName(asMission(doc).dungeonId) }} · B{{ asMission(doc).targetFloor }}F ·
-                        {{ asMission(doc).reward.money }}P + {{ asMission(doc).reward.rp }} RP
+                        {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
+                        {{ mission.reward.money }}P + {{ mission.reward.rp }} RP
+                        @if (mission.reward.item) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
+                        }
+                        @if (mission.reward.bonusItem) {
+                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.bonusItem) }}</span>
+                        }
                     </span>
                     <span class="mission-actions">
                         @if (doc.status === 'completed') {
                         <button
                             type="button"
                             class="pmd-button action claim"
-                            [attr.aria-label]="'Claim reward for ' + missionTitle(asMission(doc))"
+                            [attr.aria-label]="'Claim reward for ' + missionTitle(mission)"
                             (click)="claim(doc)">
                             Claim
                         </button>
@@ -158,7 +174,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-label]="'Abandon ' + missionTitle(asMission(doc))"
+                            [attr.aria-label]="'Abandon ' + missionTitle(mission)"
                             (click)="abandon(doc)">
                             Abandon
                         </button>
@@ -541,6 +557,10 @@ export class BulletinBoardDialogComponent {
     private static readonly EXPEDITION_NOTICE =
         'You have a pending expedition — finish or abandon it before taking new jobs.';
 
+    /** …and one for the mission cap, which `acceptMission` enforces. */
+    private static readonly FULL_NOTICE =
+        `You already carry ${BOARD.maxAcceptedMissions} missions — finish or abandon one first.`;
+
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
@@ -549,8 +569,8 @@ export class BulletinBoardDialogComponent {
             return;
         }
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
-        if (active.length >= 8) {
-            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+        if (active.length >= BOARD.maxAcceptedMissions) {
+            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
             return;
         }
         const claimed = await this.rescueService.claim(job.id);
@@ -564,7 +584,7 @@ export class BulletinBoardDialogComponent {
             this.notice.set(
                 result === 'expedition'
                     ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
-                    : 'You already carry 8 missions — finish or abandon one first.',
+                    : BulletinBoardDialogComponent.FULL_NOTICE,
             );
             return;
         }
@@ -586,7 +606,7 @@ export class BulletinBoardDialogComponent {
             return;
         }
         if (result === 'full') {
-            this.notice.set('You already carry 8 missions — finish or abandon one first.');
+            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
             return;
         }
         this.notice.set(`Quest accepted: ${quest.title}`);
@@ -604,7 +624,7 @@ export class BulletinBoardDialogComponent {
                 : result === 'expedition'
                   ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
                   : result === 'full'
-                    ? 'You already carry 8 missions — finish or abandon one first.'
+                    ? BulletinBoardDialogComponent.FULL_NOTICE
                     : 'Already accepted.',
         );
         await this.refresh();
