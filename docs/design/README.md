@@ -1,6 +1,6 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-09-09. This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-12. This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
 > and [doc 21](21-progression-web.md) supersede the linear unlock chain in
@@ -61,6 +61,7 @@ account persistence, and same-dungeon multiplayer.
 | [26-minigames.md](26-minigames.md) | The Play Yard: the deterministic minigame contract, the P2P table protocol shared with the dojo lobby, chess / Gummi Drop / Concentration, NPC opponents, tables as home furniture |
 | [27-fishing.md](27-fishing.md) | Whiscash Pond: rods, the cast/bite/reel minigame with adjustable timing, generated Water-type pools with a freed-Keeper rule for legendaries, level-5 catches, shiny odds, the log and daily contest |
 | [28-guild-register.md](28-guild-register.md) | The Guild Register: verified (server-minted) vs unverified Pokémon and items — starters/partners/raid prizes/vault goods are server-authoritative records with a seal; only they trade or spar (Ed25519 attestation for P2P); the 1,000 roster cap and *Set free*; keyset pagination for every roster and server list |
+| [29-retro-lists.md](29-retro-lists.md) | **Retro lists**: the scrollbar replaced by cursor-driven windowing — ▲/▼ chevrons and a page counter instead of a drag handle, the chooser/transcript split (logs keep free scrolling), the `appPmdCursorList` directive family, the `data-pmd-arrow-owner` seam and `scroll="none"`, the dungeon-select prototype, and the migration order for the remaining scrollers |
 
 ## Current state (verified 2026-07-04)
 

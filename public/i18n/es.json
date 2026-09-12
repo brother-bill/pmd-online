@@ -4,7 +4,8 @@
         "in_range": "Nivel adecuado",
         "under_leveled": "Nivel insuficiente",
         "readiness_ready": "El nivel medio de tu equipo ({{avg}}) es adecuado para esta mazmorra",
-        "readiness_under": "Aviso: el nivel medio de tu equipo ({{avg}}) está muy por debajo de los enemigos de nivel {{min}}"
+        "readiness_under": "Aviso: el nivel medio de tu equipo ({{avg}}) está muy por debajo de los enemigos de nivel {{min}}",
+        "list": "Dungeons, {{total}} in all"
     },
     "story": {
         "common": {
@@ -1970,5 +1971,12 @@
             "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
             "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
         }
+    },
+    "list_nav": {
+        "page": "Page {{page}} / {{pages}}",
+        "page_announce": "Page {{page}} of {{pages}}",
+        "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "prev_page": "Previous page",
+        "next_page": "Next page"
     }
 }

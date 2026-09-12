@@ -26,6 +26,9 @@ const FOCUSABLE_SELECTOR =
     'button:not([disabled]), [href], input:not([disabled]), ' +
     'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Widgets that handle the arrow keys themselves — see `arrowOwner`. */
+const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
+
 /** Pad actions the dialog bridge registers (namespaced, doc 10 input worlds). */
 const PAD_ACTIONS = {
     UP: 'pmdDialogUp',
@@ -275,9 +278,32 @@ export class DialogService {
      * Yard's boards) navigates in TWO dimensions, which the roving walk
      * fundamentally cannot express — walking a chess board in DOM order
      * turns "one square up" into "eight presses left".
+     *
+     * `data-pmd-arrow-owner` is the explicit opt-in for ONE-dimensional
+     * owners — an `appPmdCursorList`, whose cursor drives its own window
+     * (docs/design/29-retro-lists.md).
+     *
+     * ⚠ Do NOT widen this to `[role="listbox"]`. `partner-select-dialog` and
+     * `story-text-dialog` declare that role with no arrow handling at all
+     * and depend entirely on this walk to be reachable: matching listbox
+     * would make this listener bail, nothing else would handle the keys,
+     * and every partner card would become keyboard-unreachable — a 2.1.1
+     * failure on the character-creation flow. Owning arrows is a claim a
+     * widget makes for itself, which is what the attribute is.
      */
     private arrowOwner(element: Element | null): HTMLElement | null {
-        return element?.closest<HTMLElement>('[role="grid"]') ?? null;
+        return element?.closest<HTMLElement>(ARROW_OWNER_SELECTOR) ?? null;
+    }
+
+    /**
+     * Escape valve for an arrow owner that DECLINES a direction — a cursor
+     * list clamps up/down but hands left/right back so the dialog's other
+     * controls stay reachable by pad. Public because the owner cannot fall
+     * through on its own: this listener is capture-phase and has already
+     * decided before the owner's handler runs.
+     */
+    walkFocus(direction: 1 | -1): void {
+        this.moveFocus(direction);
     }
 
     /**
@@ -302,7 +328,7 @@ export class DialogService {
         const target = event.target as HTMLElement | null;
         if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
         if (target?.isContentEditable) return;
-        // …and so do grids, which need both axes (see arrowOwner)
+        // …and so do grids and cursor lists (see arrowOwner)
         if (this.arrowOwner(target)) return;
         event.preventDefault();
         event.stopPropagation();
