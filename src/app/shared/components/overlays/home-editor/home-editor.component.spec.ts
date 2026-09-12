@@ -4,6 +4,8 @@ import { Subject } from 'rxjs';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -21,6 +23,11 @@ import { HomeEditorComponent } from './home-editor.component';
  * These are therefore deliberately NOT click tests: a test that clicks proves
  * nothing about that bug. Everything below drives the real component through
  * `document` keydowns and through the gamepad's own event stream.
+ *
+ * The second half of the file is the input-bindings half: every key and every
+ * button the editor answers to comes out of `InputBindingsService`, so a
+ * player who remapped one is driving the screen they remapped, not the
+ * defaults somebody typed into a `case` label.
  */
 
 /** The same in-memory save layer shape the store spec uses. */
@@ -71,7 +78,11 @@ class FakeSave {
     }
 }
 
-/** A pad we can press: the same `buttonEvents()` stream the real one emits. */
+/**
+ * A pad we can press: the same `buttonEvents()` stream the real one emits,
+ * and — importantly — the same dispatch rule, so a button registered by TWO
+ * actions fires both of them here exactly as it does in the browser.
+ */
 class FakePad {
     readonly events = new Subject<{ type: string; action: string }>();
     readonly registered = new Map<string, number[]>();
@@ -99,7 +110,14 @@ class FakePad {
 /** Echoes the key back, so assertions read the KEY and never English prose. */
 const fakeTranslate = { instant: (key: string) => key };
 
-async function setup(stocked: { itemId: string; qty: number }[] = []) {
+interface SetupOptions {
+    /** Remap before the component is built, as a stored preference would. */
+    remap?: (bindings: InputBindingsService) => void;
+    /** Leave the editor closed — for the "open it by pad" tests. */
+    open?: boolean;
+}
+
+async function setup(stocked: { itemId: string; qty: number }[] = [], options: SetupOptions = {}) {
     const save = new FakeSave();
     for (const row of stocked) save.storage.push({ ...row, lockedQty: 0 });
     const pad = new FakePad();
@@ -119,10 +137,14 @@ async function setup(stocked: { itemId: string; qty: number }[] = []) {
     });
 
     const store = TestBed.inject(HomeEditorStore);
+    const bindings = TestBed.inject(InputBindingsService);
+    options.remap?.(bindings);
     const fixture = TestBed.createComponent(HomeEditorComponent);
     fixture.detectChanges();
-    await store.openEditor();
-    fixture.detectChanges();
+    if (options.open !== false) {
+        await store.openEditor();
+        fixture.detectChanges();
+    }
 
     const root: HTMLElement = fixture.nativeElement;
     return {
@@ -130,6 +152,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = []) {
         store,
         save,
         pad,
+        bindings,
         rows: () => Array.from(root.querySelectorAll<HTMLButtonElement>('.row-button')),
         /** A keydown the way a browser sends one: at the focused element. */
         press(key: string, options: KeyboardEventInit = {}) {
@@ -147,7 +170,12 @@ async function setup(stocked: { itemId: string; qty: number }[] = []) {
     };
 }
 
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+    TestBed.resetTestingModule();
+    // A remap is persisted, and specs share a worker: leaving one behind
+    // would hand the next spec file somebody else's controls.
+    localStorage.removeItem('pmd:input-bindings');
+});
 
 describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () => {
     it('selects a piece and places it with keys alone', async () => {
@@ -291,5 +319,188 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
         ui.press('ArrowDown');
         ui.press('Enter');
         expect(ui.rows()[0].getAttribute('aria-pressed')).toBe('true');
+    });
+});
+
+describe('HomeEditorComponent — the pad, and the bindings the player chose', () => {
+    it('runs a whole decorating cycle from the pad alone', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        const pane = () => ui.fixture.componentInstance['activePane']();
+
+        ui.pad.press(LibGamepadButton.DPAD_DOWN); // into the palette
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.A); // choose the row
+        expect(ui.store.heldFurnitureId()).toBe('table');
+
+        ui.pad.press(LibGamepadButton.Y); // next pane
+        ui.fixture.detectChanges();
+        expect(pane()).toBe('cursor');
+
+        ui.pad.press(LibGamepadButton.DPAD_RIGHT);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        expect(ui.store.cursor()).toEqual({ x: 2, y: 2 });
+
+        const before = ui.store.rot();
+        ui.pad.press(LibGamepadButton.X); // rotate (a table turns two ways)
+        expect(ui.store.rot()).not.toBe(before);
+
+        ui.pad.press(LibGamepadButton.A); // place
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
+
+        // Undo and "previous pane" had NO pad route at all before this
+        // ticket: the shoulders are where they went.
+        ui.pad.press(LibGamepadButton.RB);
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(0));
+
+        ui.pad.press(LibGamepadButton.LB);
+        ui.fixture.detectChanges();
+        expect(pane()).toBe('palette');
+
+        ui.pad.press(LibGamepadButton.START); // done
+        expect(ui.store.open()).toBe(false);
+    });
+
+    it('backs out of a held piece with B, and leaves with B again', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        ui.pad.press(LibGamepadButton.A);
+        expect(ui.store.heldFurnitureId()).toBe('table');
+
+        // Cancel: the piece goes back, and the editor stays up — there was
+        // no way to put something down again without placing it somewhere.
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.open()).toBe(true);
+
+        ui.pad.press(LibGamepadButton.B);
+        expect(ui.store.open()).toBe(false);
+    });
+
+    /**
+     * The headline playtest bug. `PlotScene` polled pad button 3 for "toggle
+     * the editor" in the Phaser world while this overlay treated the same
+     * button as "open / next pane" in the Angular one, so the open press was
+     * a race between two handlers and a press INSIDE the editor closed it.
+     * The overlay owns that button now; the scene half is gone.
+     */
+    it('opens from inside the house by pad, and the same button never closes it', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }], { open: false });
+        ui.store.setInsideHouse(true); // what the plot scene does indoors
+        ui.fixture.detectChanges();
+
+        ui.pad.press(LibGamepadButton.Y);
+        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
+        ui.fixture.detectChanges();
+
+        ui.pad.press(LibGamepadButton.Y);
+        ui.fixture.detectChanges();
+        expect(ui.store.open()).toBe(true);
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+    });
+
+    it('honours a remapped KEY rather than the one it shipped with', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }], {
+            remap: bindings =>
+                bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['k'] }),
+        });
+        ui.press('ArrowDown');
+        ui.press('Enter');
+        expect(ui.store.heldFurnitureId()).toBe('table');
+
+        // R is not this player's rotate key any more, so it must do nothing.
+        const before = ui.store.rot();
+        ui.press('r');
+        expect(ui.store.rot()).toBe(before);
+
+        ui.press('k');
+        expect(ui.store.rot()).not.toBe(before);
+    });
+
+    it('honours a remapped BUTTON, and re-registers it without reopening', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+
+        // Remapped while the editor is already open: the `effect` rebuilds
+        // the registration, so it takes hold on the very next press.
+        ui.bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, {
+            buttons: [LibGamepadButton.LT],
+        });
+        ui.fixture.detectChanges();
+
+        ui.pad.press(LibGamepadButton.A);
+        expect(ui.store.heldFurnitureId()).toBeNull();
+
+        ui.pad.press(LibGamepadButton.LT);
+        expect(ui.store.heldFurnitureId()).toBe('table');
+    });
+
+    it('draws the highlight from state, not from :focus-visible (#232)', async () => {
+        const ui = await setup([
+            { itemId: 'table', qty: 1 },
+            { itemId: 'bed', qty: 1 },
+        ]);
+        const highlighted = () =>
+            Array.from(
+                (ui.fixture.nativeElement as HTMLElement).querySelectorAll('.row.highlight'),
+            );
+
+        // A pad press focuses the row programmatically, which no browser
+        // treats as keyboard modality — the outline has to come from the
+        // highlight index or the d-pad moves an invisible selection.
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        expect(highlighted()).toHaveLength(1);
+        expect(highlighted()[0].querySelector('.row-button')).toBe(ui.rows()[0]);
+
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        expect(highlighted()[0].querySelector('.row-button')).toBe(ui.rows()[1]);
+    });
+
+    /**
+     * Mobile has no physical pad: `touch-controls.component.ts` impersonates
+     * one into BOTH worlds — `setVirtualButton` here, a synthetic Gamepad for
+     * the Phaser poll. This test uses the REAL `LibGamepadService` and the
+     * exact call the touch deck makes, so "works on a controller" cannot
+     * quietly mean "does not work on a phone".
+     */
+    it('answers the on-screen virtual pad through the real gamepad service', async () => {
+        TestBed.resetTestingModule();
+        const save = new FakeSave();
+        save.storage.push({ itemId: 'table', qty: 1, lockedQty: 0 });
+        TestBed.configureTestingModule({
+            imports: [HomeEditorComponent],
+            providers: [
+                HomeEditorStore,
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: () => undefined } },
+                { provide: TranslationService, useValue: fakeTranslate },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+                { provide: TouchDeviceService, useValue: { isTouchDevice: signal(true) } },
+            ],
+        });
+        const store = TestBed.inject(HomeEditorStore);
+        const gamepad = TestBed.inject(LibGamepadService);
+        const fixture = TestBed.createComponent(HomeEditorComponent);
+        fixture.detectChanges();
+        await store.openEditor();
+        fixture.detectChanges();
+
+        const tap = (button: number) => {
+            gamepad.setVirtualButton(button, true);
+            gamepad.setVirtualButton(button, false); // release: no auto-repeat left running
+            fixture.detectChanges();
+        };
+
+        tap(LibGamepadButton.DPAD_DOWN);
+        tap(LibGamepadButton.A);
+        expect(store.heldFurnitureId()).toBe('table');
+
+        tap(LibGamepadButton.START);
+        expect(store.open()).toBe(false);
     });
 });
