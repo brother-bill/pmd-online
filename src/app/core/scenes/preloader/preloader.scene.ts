@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
 import { Scenes } from '../../../shared/enums/scenes';
+import { queueUiSfx } from '../../../shared/config/ui-sfx.config';
 import type { MainMenuScene } from '../index';
 import type { AssetService } from '../../services/asset.service';
 
@@ -27,8 +28,9 @@ export class PreloaderScene extends Scene {
     }
 
     preload() {
-        this.load.audio('menuSelect', this.assetService.getAssetUrl('sound/menu/Select.ogg'));
-        this.load.audio('menuClick', this.assetService.getAssetUrl('sound/menu/Confirm.ogg'));
+        // Every UI blip, once, into the game-global audio cache — a key
+        // loaded per-scene is only audible in that scene (see queueUiSfx).
+        queueUiSfx(this.load, path => this.assetService.getAssetUrl(path));
     }
 
     create() {
