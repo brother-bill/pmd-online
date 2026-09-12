@@ -8,9 +8,9 @@ import type { LevelSyncBriefRow, LevelSyncData } from './level-sync-dialog.compo
 
 /**
  * The brief has one job: a player must be able to read, BEFORE the bout,
- * that a capped copy fights with a moveset it did not choose. So these
- * assertions are about the text a player actually sees — the cap number,
- * both movesets side by side — not about the component's internals.
+ * what the mat is going to do to their team — which levels are capped, that
+ * their moves come with them, and (on the open mat) that the win pays
+ * nothing. So these assertions are about the text a player actually sees.
  */
 
 /** The real en.json, so a missing/renamed key fails here too. */
@@ -52,10 +52,8 @@ function row(overrides: Partial<LevelSyncBriefRow> = {}): LevelSyncBriefRow {
         dexNo: 4,
         ownLevel: 12,
         fightLevel: 12,
-        ownMoves: ['Ember', 'Slash'],
-        fightMoves: ['Ember', 'Slash'],
+        moves: ['Ember', 'Slash'],
         levelSynced: false,
-        movesDerived: false,
         ...overrides,
     };
 }
@@ -89,7 +87,7 @@ describe('LevelSyncDialogComponent', () => {
         expect(el.textContent).toContain('Marowak, the first lesson');
     });
 
-    it('prints the substituted moveset BESIDE the player’s own', async () => {
+    it('states that only the level is capped, and lists the player’s own moves', async () => {
         const { el } = await render({
             levelCap: 15,
             boutName: 'bout',
@@ -97,32 +95,44 @@ describe('LevelSyncDialogComponent', () => {
                 row({
                     ownLevel: 40,
                     fightLevel: 15,
-                    ownMoves: ['Flamethrower', 'Dragon Claw'],
-                    fightMoves: ['Ember', 'Smokescreen'],
+                    moves: ['Flamethrower', 'Dragon Claw'],
                     levelSynced: true,
-                    movesDerived: true,
                 }),
             ],
         });
         const text = el.textContent ?? '';
 
-        // Both sets, so "my moves changed" is a comparison and not a shock
+        expect(text).toContain(lookup('story.dojo.sync.moves-note'));
         expect(text).toContain('Flamethrower, Dragon Claw');
-        expect(text).toContain('Ember, Smokescreen');
         expect(text).toContain('40');
         expect(text).toContain('15');
-        // The rule stated in words, not implied by the two lists
-        expect(text).toContain(lookup('story.dojo.sync.derived-note').replace('{{cap}}', '15'));
     });
 
-    it('says plainly when nothing about the team changes', async () => {
+    it('says plainly when nothing about the team is capped', async () => {
         const { el } = await render({ levelCap: 55, boutName: 'bout', rows: [row()] });
         const text = el.textContent ?? '';
 
         expect(text).toContain(lookup('story.dojo.sync.none'));
         expect(text).toContain('Moves: Ember, Slash');
-        // …and does not claim a substitution that isn't happening
-        expect(text).not.toContain(lookup('story.dojo.sync.row-moves-mat').replace('{{moves}}', ''));
+    });
+
+    describe('open mat (no cap)', () => {
+        it('says there is no sync, and that the win pays nothing', async () => {
+            const { el } = await render({
+                levelCap: null,
+                boutName: 'bout',
+                rows: [row({ ownLevel: 80, fightLevel: 80 })],
+            });
+            const text = el.textContent ?? '';
+
+            expect(text).toContain(lookup('story.dojo.sync.open-title'));
+            expect(text).toContain(lookup('story.dojo.sync.open-lede'));
+            // The terms a player is agreeing to, up front and in words
+            expect(text).toContain(lookup('story.dojo.sync.open-cost'));
+            // …and no cap sentence, which would contradict all of that
+            expect(text).not.toContain(lookup('story.dojo.sync.moves-note'));
+            expect(text).not.toContain(lookup('story.dojo.sync.none'));
+        });
     });
 
     it('renders one row per party member', async () => {

@@ -1,27 +1,26 @@
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { getDefaultMoveset } from '../turn-system/entity-stats-factory';
 
 /**
  * Level sync (doc 25 §5.1) — what a dojo entrant actually is, in one place.
  *
- * A bout fights COPIES. Under the ruleset's cap a copy is you: same level,
- * same four moves. Over the cap the copy drops to the cap and fights with
- * the moveset its SPECIES knows at that level — which is the part players
- * were discovering by noticing their moves had changed mid-bout, because
- * nothing ever said it out loud (playtest, 2026-09-12).
+ * A bout fights COPIES, and level sync is a **temporary level cap and
+ * nothing else**: a copy over the cap drops to it, and everything the
+ * player built — the four moves it knows, its IQ, its held item — comes
+ * with it. It used to re-derive the moveset from the species learnset at
+ * the cap, which silently threw away the moves the player chose (playtest,
+ * 2026-09-12: "it's changing the movesets I have"). The owner's call was
+ * that the effort put into a build is what the mat should measure, so the
+ * derivation is gone: what is capped is the LEVEL, which is the number the
+ * damage calc and `createEntityStats` take as a plain input.
  *
- * The derivation lives here rather than in dungeon.scene so the briefing a
- * player reads BEFORE the bout and the party that walks onto the mat are
- * computed by the same function. A preview that can drift from the thing it
- * previews is worse than no preview: it teaches a rule the game then breaks.
+ * `levelCap: null` means no sync at all (the open mat — see
+ * `DungeonRunService.dojoUnrestricted`), and is the same code path with
+ * nothing to clamp.
  *
- * NOTE on `movesDerived` vs `levelSynced`: today one implies the other (a
- * copy at or under the cap keeps its own moves; a capped copy never does).
- * They are separate fields because *whether* an over-cap copy should keep
- * its real moves is an open design question — doc 25 §5.1 says level sync is
- * a "temporary level cap; real moves and items retained", which this code
- * does not currently do. Whichever way that lands, the UI already says which
- * of the two happened instead of assuming.
+ * The rule lives here rather than in dungeon.scene so the briefing a player
+ * reads BEFORE the bout and the party that walks onto the mat are computed
+ * by the same function. A preview that can drift from the thing it previews
+ * is worse than no preview: it teaches a rule the game then breaks.
  */
 export interface LevelSyncRow {
     /** Roster id of the member this copy is made from. */
@@ -32,87 +31,66 @@ export interface LevelSyncRow {
     ownLevel: number;
     /** The level the copy fights at. */
     fightLevel: number;
-    /** The four moves you taught it, in roster order. */
-    ownMoves: readonly string[];
-    /** The moves the copy actually fights with. */
-    fightMoves: readonly string[];
+    /**
+     * The moves the copy fights with — ALWAYS the player's own. Kept on the
+     * row (rather than read off the entry by the UI) because it is the
+     * promise this module makes: level sync never rewrites a moveset.
+     */
+    moves: readonly string[];
     /** The copy fights below its real level. */
     levelSynced: boolean;
-    /** `fightMoves` came from the species learnset, not from `ownMoves`. */
-    movesDerived: boolean;
 }
 
 /**
- * What level sync will do to one roster member under `levelCap`. Async
- * because the derived moveset comes from the learnset data.
+ * What level sync will do to one roster member under `levelCap`
+ * (`null` = no cap, the open mat).
  */
-export async function levelSyncRow(
-    entry: PmdRosterEntry,
-    levelCap: number,
-): Promise<LevelSyncRow> {
-    const synced = entry.level > levelCap;
-    const base = {
+export function levelSyncRow(entry: PmdRosterEntry, levelCap: number | null): LevelSyncRow {
+    const synced = levelCap !== null && entry.level > levelCap;
+    return {
         rosterId: entry.id,
         species: entry.species,
         dexNo: entry.dexNo,
         ownLevel: entry.level,
-        ownMoves: [...entry.moves],
-    };
-    if (!synced) {
-        return {
-            ...base,
-            fightLevel: entry.level,
-            fightMoves: [...entry.moves],
-            levelSynced: false,
-            movesDerived: false,
-        };
-    }
-    return {
-        ...base,
-        fightLevel: levelCap,
-        fightMoves: await getDefaultMoveset(entry.species, levelCap),
-        levelSynced: true,
-        movesDerived: true,
+        fightLevel: synced ? levelCap : entry.level,
+        moves: [...entry.moves],
+        levelSynced: synced,
     };
 }
 
 /** The same thing for a whole party, in party order (leader first). */
 export function previewLevelSync(
     party: readonly PmdRosterEntry[],
-    levelCap: number,
-): Promise<LevelSyncRow[]> {
-    return Promise.all(party.map(entry => levelSyncRow(entry, levelCap)));
+    levelCap: number | null,
+): LevelSyncRow[] {
+    return party.map(entry => levelSyncRow(entry, levelCap));
 }
 
-/** Does any member of this preview get changed at all? */
+/** Does any member of this preview get capped at all? */
 export function anySynced(rows: readonly LevelSyncRow[]): boolean {
-    return rows.some(row => row.levelSynced || row.movesDerived);
+    return rows.some(row => row.levelSynced);
 }
 
 /**
  * The entrant itself: a plain COPY of the roster entry (never the frozen
- * RxDB doc), carrying the row's level and moves. PP is dropped so the copy
- * enters rested, and a capped copy enters with no XP banked toward a level
- * it is not allowed to reach. The saved entry is untouched — `persistLeader`
- * is gated off in dojo mode, and the copy is thrown away at the door.
+ * RxDB doc), carrying the row's level and the player's own moves. PP is
+ * dropped so the copy enters rested, and a capped copy enters with no XP
+ * banked toward a level it is not allowed to reach. The saved entry is
+ * untouched — `persistLeader` is gated off in dojo mode, and the copy is
+ * thrown away at the door.
  */
 export function entrantFromSyncRow(entry: PmdRosterEntry, row: LevelSyncRow): PmdRosterEntry {
-    if (!row.levelSynced && !row.movesDerived) {
-        return { ...entry, pp: undefined, moves: [...row.fightMoves] };
-    }
+    if (!row.levelSynced) return { ...entry, pp: undefined, moves: [...row.moves] };
     return {
         ...entry,
         level: row.fightLevel,
         xp: 0,
         pp: undefined,
-        moves: [...row.fightMoves],
+        moves: [...row.moves],
     };
 }
 
 /** Roster entry → dojo entrant, in one step. */
-export async function applyLevelSync(
-    entry: PmdRosterEntry,
-    levelCap: number,
-): Promise<PmdRosterEntry> {
-    return entrantFromSyncRow(entry, await levelSyncRow(entry, levelCap));
+export function applyLevelSync(entry: PmdRosterEntry, levelCap: number | null): PmdRosterEntry {
+    return entrantFromSyncRow(entry, levelSyncRow(entry, levelCap));
 }

@@ -1,21 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-    anySynced,
-    applyLevelSync,
-    levelSyncRow,
-    previewLevelSync,
-} from './level-sync';
-import { getDefaultMoveset } from '../turn-system/entity-stats-factory';
+import { anySynced, applyLevelSync, levelSyncRow, previewLevelSync } from './level-sync';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 
 /**
- * Level sync (doc 25 §5.1), and the reason it is a module rather than a
- * private scene method: the pre-bout brief and the party that actually
- * walks onto the mat must be the SAME computation. A player who reads
- * "Flamethrower, Slash…" at the door and then opens a move menu holding
- * something else has been told a lie by the UI, which is a worse bug than
- * the silence it replaced (playtest, 2026-09-12).
+ * Level sync (doc 25 §5.1) — a temporary level CAP and nothing else.
+ *
+ * The moveset rule is the point of this file. The dojo used to re-derive an
+ * over-cap copy's moves from the species learnset, which threw away the
+ * build the player made; the owner's call (2026-09-12) is that the effort
+ * behind a team is exactly what the mat should be measuring. These specs
+ * are what stops that derivation coming back.
+ *
+ * The module is also why the pre-bout brief can be trusted: it and the
+ * party that walks onto the mat are the same computation.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom).
@@ -29,7 +27,7 @@ function entry(overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
         dexNo: 4,
         level: 10,
         xp: 120,
-        moves: ['Ember', 'Metronome', 'Dig', 'Slash'],
+        moves: ['Flamethrower', 'Dragon Claw', 'Dig', 'Slash'],
         pp: [10, 5, 5, 5],
         partySlot: 0,
         isBossRecruit: false,
@@ -40,18 +38,17 @@ function entry(overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
 
 describe('level sync', () => {
     describe('at or under the cap', () => {
-        it('keeps the real level and the real moveset', async () => {
-            const row = await levelSyncRow(entry({ level: 15 }), 15);
+        it('keeps the real level and the real moveset', () => {
+            const row = levelSyncRow(entry({ level: 15 }), 15);
 
             expect(row.fightLevel).toBe(15);
-            expect(row.fightMoves).toEqual(['Ember', 'Metronome', 'Dig', 'Slash']);
+            expect(row.moves).toEqual(['Flamethrower', 'Dragon Claw', 'Dig', 'Slash']);
             expect(row.levelSynced).toBe(false);
-            expect(row.movesDerived).toBe(false);
         });
 
-        it('still hands the bout a COPY, rested, never the saved entry', async () => {
+        it('still hands the bout a COPY, rested, never the saved entry', () => {
             const saved = entry({ level: 15 });
-            const entrant = await applyLevelSync(saved, 15);
+            const entrant = applyLevelSync(saved, 15);
 
             expect(entrant).not.toBe(saved);
             expect(entrant.moves).not.toBe(saved.moves);
@@ -63,31 +60,29 @@ describe('level sync', () => {
     });
 
     describe('over the cap', () => {
-        it('drops to the cap and derives the moveset from the learnset', async () => {
-            const row = await levelSyncRow(entry({ level: 40 }), 15);
+        it('drops the LEVEL and keeps the moves the player taught it', () => {
+            const row = levelSyncRow(entry({ level: 40 }), 15);
 
             expect(row.ownLevel).toBe(40);
             expect(row.fightLevel).toBe(15);
             expect(row.levelSynced).toBe(true);
-            expect(row.movesDerived).toBe(true);
-            // The row must report the player's OWN set too — the brief prints
-            // both, because "your moves changed" is only legible next to what
-            // they changed from.
-            expect(row.ownMoves).toEqual(['Ember', 'Metronome', 'Dig', 'Slash']);
-            expect(row.fightMoves).toEqual(await getDefaultMoveset('Charmander', 15));
+            // The regression this file exists for: a capped copy fights with
+            // its OWN four moves, not a learnset-derived substitute.
+            expect(row.moves).toEqual(['Flamethrower', 'Dragon Claw', 'Dig', 'Slash']);
         });
 
-        it('never smuggles a banked level back in: the copy enters with no xp', async () => {
-            const entrant = await applyLevelSync(entry({ level: 40 }), 15);
+        it('never smuggles a banked level back in: the copy enters with no xp', () => {
+            const entrant = applyLevelSync(entry({ level: 40 }), 15);
 
             expect(entrant.level).toBe(15);
             expect(entrant.xp).toBe(0);
             expect(entrant.pp).toBeUndefined();
+            expect(entrant.moves).toEqual(['Flamethrower', 'Dragon Claw', 'Dig', 'Slash']);
         });
 
-        it('leaves everything that is not level or moves alone', async () => {
+        it('leaves everything that is not the level alone', () => {
             const saved = entry({ level: 40, heldItem: 'oran-berry', iq: 220, shiny: true });
-            const entrant = await applyLevelSync(saved, 15);
+            const entrant = applyLevelSync(saved, 15);
 
             expect(entrant.heldItem).toBe('oran-berry');
             expect(entrant.iq).toBe(220);
@@ -96,14 +91,34 @@ describe('level sync', () => {
         });
     });
 
+    describe('the open mat (no cap at all)', () => {
+        it('changes nothing but the object identity', () => {
+            const saved = entry({ level: 80 });
+            const row = levelSyncRow(saved, null);
+            const entrant = applyLevelSync(saved, null);
+
+            expect(row.levelSynced).toBe(false);
+            expect(row.fightLevel).toBe(80);
+            expect(entrant.level).toBe(80);
+            expect(entrant.xp).toBe(saved.xp); // nothing capped, nothing reset
+            expect(entrant.moves).toEqual(saved.moves);
+            expect(entrant).not.toBe(saved);
+        });
+
+        it('reports no member as synced', () => {
+            const rows = previewLevelSync([entry({ level: 80 }), entry({ id: 'b' })], null);
+            expect(anySynced(rows)).toBe(false);
+        });
+    });
+
     describe('the brief and the entrant are one computation', () => {
-        it('previews the whole party in party order', async () => {
+        it('previews the whole party in party order', () => {
             const party = [
                 entry({ id: 'a', level: 40, partySlot: 0 }),
                 entry({ id: 'b', species: 'Pikachu', dexNo: 25, level: 12, partySlot: 1 }),
             ];
 
-            const rows = await previewLevelSync(party, 15);
+            const rows = previewLevelSync(party, 15);
 
             expect(rows.map(r => r.rosterId)).toEqual(['a', 'b']);
             expect(rows[0].levelSynced).toBe(true);
@@ -111,26 +126,26 @@ describe('level sync', () => {
             expect(anySynced(rows)).toBe(true);
         });
 
-        it('reports a party that is entirely under the cap as unchanged', async () => {
-            const rows = await previewLevelSync([entry({ level: 9 })], 15);
-            expect(anySynced(rows)).toBe(false);
+        it('reports a party that is entirely under the cap as unchanged', () => {
+            expect(anySynced(previewLevelSync([entry({ level: 9 })], 15))).toBe(false);
         });
 
-        it('builds the entrant from exactly the row the player was shown', async () => {
+        it('builds the entrant from exactly the row the player was shown', () => {
             const saved = entry({ level: 40 });
-            const [row] = await previewLevelSync([saved], 15);
-            const entrant = await applyLevelSync(saved, 15);
+            const [row] = previewLevelSync([saved], 15);
+            const entrant = applyLevelSync(saved, 15);
 
             expect(entrant.level).toBe(row.fightLevel);
-            expect(entrant.moves).toEqual([...row.fightMoves]);
+            expect(entrant.moves).toEqual([...row.moves]);
         });
     });
 
     /**
      * Static half, for the same reason dojo-writes-nothing.spec.ts has one:
-     * the guarantee above is worth nothing if the scene quietly grows a
-     * second copy of the rule. A refactor that re-inlines the derivation
-     * fails here rather than silently un-briefing the player.
+     * the guarantees above are worth nothing if the scene quietly grows a
+     * second copy of the rule. A refactor that re-inlines the derivation —
+     * or re-introduces a learnset lookup on this path — fails here rather
+     * than silently swapping a player's moveset again.
      */
     it('the dungeon scene derives its dojo entrants from this module', () => {
         const source = readFileSync(SCENE_SRC, 'utf8');

@@ -229,6 +229,26 @@ describe('a dojo bout is its own run mode', () => {
         expect(run.isDojo()).toBe(false);
         expect(run.isPit()).toBe(true);
     });
+
+    it('caps entrants by the ruleset, or not at all on the open mat', () => {
+        const cap = getDojoRuleset(getDojoBout('marowak-first')!.ruleset).levelCap;
+
+        run.startDojoBout('marowak-first');
+        expect(run.dojoUnrestricted()).toBe(false);
+        expect(run.dojoLevelCap()).toBe(cap);
+
+        run.startDojoBout('marowak-first', undefined, true);
+        expect(run.dojoUnrestricted()).toBe(true);
+        expect(run.dojoLevelCap()).toBeNull();
+        // …but the mat is still the mat: the AI's base-power cap (dl) is the
+        // ruleset's, because the cast did not change — only the entrants.
+        expect(run.dl()).toBe(cap);
+
+        // The flag never leaks into the next run
+        run.startPitRun();
+        expect(run.dojoUnrestricted()).toBe(false);
+        expect(run.dojoLevelCap()).toBeNull();
+    });
 });
 
 describe('a dojo bout persists only its own records', () => {
@@ -443,6 +463,31 @@ describe('the scene keeps the dojo out of every write path', () => {
         // The one exception it IS allowed: the first-clear prize into the bag
         expect(body).toContain('addToBag');
         expect(body).toContain('recordDojoWin');
+    });
+
+    it('pays nothing at all for an open-mat win', () => {
+        // The open mat (doc 25 §5.1) runs with no level sync and your own
+        // bag, so a win there says nothing about the fighter: belts,
+        // tickets and the first-clear prize all sit behind the SAME gate as
+        // `won`, and the mode is read before endRun() clears it.
+        const body = methodBody('finishDojoBout');
+        expect(body).toMatch(/const unrestricted = this\.run\.dojoUnrestricted\(\)/);
+        expect(body).toMatch(/if \(won && !unrestricted\)/);
+        expect(body.indexOf('dojoUnrestricted()')).toBeLessThan(body.indexOf('recordDojoWin'));
+        expect(body.indexOf('dojoUnrestricted()')).toBeLessThan(body.indexOf('this.run.endRun()'));
+    });
+
+    it('takes a COPY of the bag on the open mat, and never writes it back', () => {
+        // An open-mat bout carries your bag, but the home bag is untouched:
+        // items are added to the run inventory only, with no
+        // removeFromBag under the dojo branch to strand them.
+        const dojoBag = source.slice(
+            source.indexOf('if (this.run.isDojo()) {'),
+            source.indexOf('} else {', source.indexOf('if (this.run.isDojo()) {')),
+        );
+        expect(dojoBag).toContain('dojoUnrestricted()');
+        expect(dojoBag).toContain('getBag()');
+        expect(dojoBag).not.toContain('removeFromBag');
     });
 
     it('drops the mat when a real floor is built (Phaser reuses the scene)', () => {

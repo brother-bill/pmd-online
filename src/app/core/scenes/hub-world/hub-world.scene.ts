@@ -140,6 +140,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import type { DojoBoutChoice } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import { LevelSyncDialogComponent } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
 import type {
     LevelSyncBriefRow,
@@ -2514,10 +2515,12 @@ export class HubWorldScene extends BaseScene {
             const ref = this.dialogService.open<DojoDialogComponent, undefined>(
                 DojoDialogComponent,
             );
-            const boutId = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+            const choice = (await firstValueFrom(ref.closed)) as unknown as
+                | DojoBoutChoice
+                | undefined;
             this.selectOpen = false;
-            if (!boutId) return;
-            if ((await this.launchDojoBout(boutId)) !== 'declined') return;
+            if (!choice) return;
+            if ((await this.launchDojoBout(choice)) !== 'declined') return;
         }
     }
 
@@ -2534,8 +2537,10 @@ export class HubWorldScene extends BaseScene {
      * sends the caller back to the mat list, where the other two outcomes
      * are finished with the dojo either way.
      */
-    private async launchDojoBout(boutId: string): Promise<'started' | 'declined' | 'blocked'> {
-        const bout = getDojoBout(boutId);
+    private async launchDojoBout(
+        choice: DojoBoutChoice,
+    ): Promise<'started' | 'declined' | 'blocked'> {
+        const bout = getDojoBout(choice.boutId);
         if (!bout) return 'blocked';
         const sos = await this.pendingSosState();
         if (sos) {
@@ -2547,8 +2552,10 @@ export class HubWorldScene extends BaseScene {
             ]);
             return 'blocked';
         }
-        if (!(await this.confirmLevelSync(bout))) return 'declined';
-        if (!this.run.startDojoBout(boutId)) return 'blocked';
+        if (!(await this.confirmLevelSync(bout, choice.unrestricted))) return 'declined';
+        if (!this.run.startDojoBout(choice.boutId, undefined, choice.unrestricted)) {
+            return 'blocked';
+        }
         this.dialogService.closeAll();
         void this.changeScene();
         return 'started';
@@ -2560,12 +2567,15 @@ export class HubWorldScene extends BaseScene {
      * the same `previewLevelSync` the scene's entrant copies are built
      * from, so what the player agreed to is what walks onto the mat.
      *
+     * On the open mat the cap is null: the brief then says there is no sync,
+     * that the bag comes along, and that the win pays nothing.
+     *
      * Returns false when the player backs out.
      */
-    private async confirmLevelSync(bout: DojoBout): Promise<boolean> {
-        const levelCap = getDojoRuleset(bout.ruleset).levelCap;
+    private async confirmLevelSync(bout: DojoBout, unrestricted: boolean): Promise<boolean> {
+        const levelCap = unrestricted ? null : getDojoRuleset(bout.ruleset).levelCap;
         const party = await this.save.getParty();
-        const rows: LevelSyncBriefRow[] = (await previewLevelSync(party, levelCap)).map(row => ({
+        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => ({
             ...row,
             name: this.storyState.speciesName(row.species),
         }));

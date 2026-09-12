@@ -1618,7 +1618,11 @@
                 "turn-limit": "Turn limit",
                 "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
                 "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}"
+                "best-of": "Best of {{games}}",
+                "level-sync-on": "On",
+                "level-sync-off": "Off (unrestricted)",
+                "items-bag": "Own bags",
+                "no-sync-note": "No level sync: everyone fights at their real level, with their own moves and items. Nothing here touches your Pokémon either way."
             },
             "match": {
                 "round": "Round {{round}}",
@@ -1673,29 +1677,33 @@
             },
             "sync": {
                 "title": "Level sync",
+                "open-title": "Open mat — no level sync",
                 "bout": "Next up: {{name}}",
-                "lede": "Marowak levels the mat. Your team steps on as copies capped at Lv. {{cap}} — the copies are left behind at the door, so nothing you own changes.",
-                "derived-note": "A copy that has to come down to the cap also fights with the moveset its species knows at Lv. {{cap}}, not the moves you taught it.",
+                "lede": "Marowak levels the mat. Anyone above Lv. {{cap}} steps on as a copy capped at Lv. {{cap}} — the copies are left behind at the door, so nothing you own changes.",
+                "moves-note": "Only the level is capped. The moves you taught them, their held items and their IQ all come with them.",
+                "open-lede": "No level sync: everyone fights at their own level, with their own moves and held items, and your bag comes along.",
+                "open-cost": "So it proves nothing and pays nothing — no belt, no tickets, no first-clear prize. It is here to let you see what your team actually does.",
                 "row-level-capped": "Lv. {{own}} → fights at Lv. {{fight}}",
                 "row-level-kept": "Lv. {{own}} — fights as itself",
                 "row-moves-own": "Moves: {{moves}}",
-                "row-moves-yours": "Your moves: {{moves}}",
-                "row-moves-mat": "On the mat: {{moves}}",
                 "no-moves": "none",
-                "none": "Nothing on your team is over the cap — everyone fights at their own level, with their own moves.",
+                "none": "Nothing on your team is over the cap — everyone fights at their own level.",
                 "no-writes": "Nothing that happens on the mat follows you out: no experience, no items, no injuries.",
                 "confirm": "Step onto the mat",
                 "cancel": "Not yet"
             },
             "mazes": {
                 "lede": "Every fighter here is somebody you know. That is the point.",
-                "sync-lede": "Level sync: your team fights as copies capped at the maze's level. A copy that comes down to the cap also fights with the moveset its species knows there — you'll see exactly what changes before you step on.",
+                "sync-lede": "Level sync: anyone over a maze's level fights as a copy capped at it. Only the level is capped — their moves, held items and IQ all come along, and you'll see exactly what changes before you step on.",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "ruleset": "Level cap {{cap}} · {{hazards}}",
                 "fight": "Step up",
                 "fight-a11y": "Fight {{name}}",
                 "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first"
+                "locked": "Locked — earn the {{belt}} first",
+                "open-mat": "Open mat",
+                "open-mat-on": "On — no level sync, your bag comes along, and a win pays nothing.",
+                "open-mat-off": "Off — the ladder's rules: level sync on, no bag, belts and tickets count."
             },
             "spar": {
                 "empty": "The mats are empty."
@@ -1723,7 +1731,8 @@
                 "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
                 "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
                 "team": "On the mat",
-                "leave": "Leave the mat"
+                "leave": "Leave the mat",
+                "open-mat": "Open mat: no belt, no tickets, no prize — this one was just for the fight."
             },
             "bout": {
                 "marowak-first": {

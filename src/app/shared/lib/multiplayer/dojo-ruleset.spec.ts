@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import {
     DOJO_DEFAULT_RULESET,
+    DOJO_UNRESTRICTED_RULESET,
     normalizeRuleset,
     seatCountValid,
     seatRangeForMode,
@@ -52,6 +53,33 @@ describe('dojo rulesets (doc 25 §6)', () => {
         expect(wild.hazards).toBe(DOJO_DEFAULT_RULESET.hazards);
         expect(wild.turnLimit).toBe(BALANCE.dojoTurnLimitMax);
         expect(wild.bestOf).toBe(BALANCE.dojoBestOfMax);
+    });
+
+    describe('the unrestricted match (owner call, 2026-09-12)', () => {
+        it('is level sync off plus own bags, and survives the wire', () => {
+            const wire = JSON.parse(
+                JSON.stringify(DOJO_UNRESTRICTED_RULESET),
+            ) as Partial<typeof DOJO_UNRESTRICTED_RULESET>;
+            const agreed = normalizeRuleset(wire);
+
+            expect(agreed.levelSync).toBe(false);
+            expect(agreed.items).toBe('bag');
+        });
+
+        it('keeps the agreed cap while sync is off, so toggling back restores it', () => {
+            const agreed = normalizeRuleset({ levelSync: false, levelCap: 42 });
+
+            expect(agreed.levelSync).toBe(false);
+            expect(agreed.levelCap).toBe(42);
+            expect(normalizeRuleset({ ...agreed, levelSync: true }).levelCap).toBe(42);
+        });
+
+        it('reads a missing levelSync as ON: the safer half of a stale payload', () => {
+            // A peer on an older build sends no flag at all — that match is
+            // synced, never silently unrestricted.
+            expect(normalizeRuleset({ mode: '1v1' }).levelSync).toBe(true);
+            expect(normalizeRuleset({ levelSync: 'yes' as never }).levelSync).toBe(true);
+        });
     });
 
     it('keeps turnLimit 0 (no limit) instead of clamping it up to the min', () => {

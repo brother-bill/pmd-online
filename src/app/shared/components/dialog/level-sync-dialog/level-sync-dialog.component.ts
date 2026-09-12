@@ -10,8 +10,8 @@ export interface LevelSyncBriefRow extends LevelSyncRow {
 }
 
 export interface LevelSyncData {
-    /** The ceiling the copies fight under. */
-    levelCap: number;
+    /** The ceiling the copies fight under; null on the open mat. */
+    levelCap: number | null;
     /** What the bout is called, so the brief names the fight it is for. */
     boutName: string;
     rows: readonly LevelSyncBriefRow[];
@@ -21,22 +21,25 @@ export interface LevelSyncData {
  * The level-sync brief (doc 25 §5.1) — what the mat is about to do to your
  * team, BEFORE it does it.
  *
- * A bout fights copies: capped at the ruleset's level, and — for a copy over
- * that cap — carrying the moveset its species knows at the cap rather than
- * the four moves you taught it. The rule was correct and completely
- * invisible: the only way to find out was to open the move menu mid-bout and
- * notice it had changed (playtest, 2026-09-12). This dialog is the fix for
- * the *comprehension* half: it states the level being applied, marks which
- * copies are synced, and prints your set beside the one that walks onto the
- * mat so the substitution is a thing you agreed to rather than a surprise.
+ * A bout fights copies. Level sync caps the LEVEL those copies fight at and
+ * touches nothing else: the moves you taught them come with them. That rule
+ * was invisible in both directions — a player could not find out that the
+ * cap existed, and (until the owner's call on 2026-09-12) could not find out
+ * that it had swapped their moveset either, short of opening the move menu
+ * mid-bout. This dialog states the level being applied, marks which copies
+ * are capped, and lists the moves each one actually fights with.
+ *
+ * `levelCap: null` is the OPEN MAT: no sync at all, your bag on your hip,
+ * and nothing earned. The brief says that too, because "nothing is earned"
+ * is exactly the kind of term a player should agree to up front.
  *
  * Closes with `true` to step onto the mat, `false` to walk away. It opens on
  * EVERY bout, not only when something changes: a player who only ever sees
- * it when their moves are about to be swapped has still learned the rule too
+ * it when their team is about to be capped has still learned the rule too
  * late to plan around it.
  *
  * WCAG 2.2 AA: an `alertdialog` question, every row readable as text (the
- * synced state is never carried by colour alone — it is a sentence), move
+ * capped state is never carried by colour alone — it is a sentence), move
  * lists in a `<ul>` so a screen reader can walk them, and both actions are
  * ordinary `.pmd-button`s, so keyboard, gamepad and touch all reach them.
  */
@@ -46,22 +49,27 @@ export interface LevelSyncData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.dojo.sync.title')" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ t('story.dojo.sync.title') }}</h2>
+        <app-pmd-dialog-frame [label]="title()" scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <p class="bout" pmdDialogHeader>
                 {{ t('story.dojo.sync.bout', { name: data.boutName }) }}
             </p>
 
             <div class="brief">
-                <p class="lede">{{ t('story.dojo.sync.lede', { cap: data.levelCap }) }}</p>
-                <p class="lede">{{ t('story.dojo.sync.derived-note', { cap: data.levelCap }) }}</p>
+                @if (cap(); as levelCap) {
+                <p class="lede">{{ t('story.dojo.sync.lede', { cap: levelCap }) }}</p>
+                <p class="lede">{{ t('story.dojo.sync.moves-note') }}</p>
+                } @else {
+                <p class="lede">{{ t('story.dojo.sync.open-lede') }}</p>
+                <p class="lede">{{ t('story.dojo.sync.open-cost') }}</p>
+                }
 
                 <ul class="rows">
                     @for (row of data.rows; track row.rosterId) {
                     <li class="row">
                         <span class="row-title">
                             {{ row.name }}
-                            <small class="level">
+                            <small class="level" [class.capped]="row.levelSynced">
                                 {{
                                     row.levelSynced
                                         ? t('story.dojo.sync.row-level-capped', {
@@ -74,23 +82,14 @@ export interface LevelSyncData {
                                 }}
                             </small>
                         </span>
-                        @if (row.movesDerived) {
                         <span class="row-detail">
-                            {{ t('story.dojo.sync.row-moves-yours', { moves: list(row.ownMoves) }) }}
+                            {{ t('story.dojo.sync.row-moves-own', { moves: list(row.moves) }) }}
                         </span>
-                        <span class="row-detail derived">
-                            {{ t('story.dojo.sync.row-moves-mat', { moves: list(row.fightMoves) }) }}
-                        </span>
-                        } @else {
-                        <span class="row-detail">
-                            {{ t('story.dojo.sync.row-moves-own', { moves: list(row.fightMoves) }) }}
-                        </span>
-                        }
                     </li>
                     }
                 </ul>
 
-                @if (!changesAnything()) {
+                @if (cap() !== null && !anyCapped()) {
                 <p class="lede">{{ t('story.dojo.sync.none') }}</p>
                 }
                 <p class="lede">{{ t('story.dojo.sync.no-writes') }}</p>
@@ -176,16 +175,16 @@ export interface LevelSyncData {
                 opacity: 0.75;
             }
 
+            /* The capped line is the one to read — not by colour alone: it
+               already says "Lv. 62 → fights at Lv. 55" in words. */
+            .level.capped {
+                color: var(--pmd-gold-bright);
+                opacity: 1;
+            }
+
             .row-detail {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.8;
-            }
-
-            /* The substituted set is the line to read — not by colour alone:
-               its own sentence already says where the moves came from. */
-            .row-detail.derived {
-                color: var(--pmd-gold-bright);
-                opacity: 1;
             }
 
             .actions {
@@ -207,12 +206,21 @@ export class LevelSyncDialogComponent {
         return typeof value === 'string' ? value : key;
     }
 
+    /** The cap, or null on the open mat. (`@if` needs a non-zero value.) */
+    protected cap(): number | null {
+        return this.data.levelCap;
+    }
+
+    protected title(): string {
+        return this.t(this.cap() === null ? 'story.dojo.sync.open-title' : 'story.dojo.sync.title');
+    }
+
     /** Move names are the engine's own (English) ids — see the i18n gap note. */
     protected list(moves: readonly string[]): string {
         return moves.length > 0 ? moves.join(', ') : this.t('story.dojo.sync.no-moves');
     }
 
-    protected changesAnything(): boolean {
-        return this.data.rows.some(row => row.levelSynced || row.movesDerived);
+    protected anyCapped(): boolean {
+        return this.data.rows.some(row => row.levelSynced);
     }
 }
