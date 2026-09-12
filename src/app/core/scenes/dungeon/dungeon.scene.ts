@@ -116,6 +116,7 @@ import { DOJO_TRAP_POOL, dojoHeadCount, getDojoRuleset } from '../../../shared/c
 import type { DojoBout } from '../../../shared/config/dojo.config';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
+import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -4726,16 +4727,14 @@ export class DungeonScene extends BaseScene {
      * the copy drops to the cap and re-learns the default kit for that
      * level, which is what stops a level-80 leader from walking the white
      * belt. The copy is thrown away at the door; `persistLeader` is gated.
+     *
+     * The rule itself lives in `dojo/level-sync.ts`, because the briefing
+     * the player reads before stepping onto the mat is derived from the
+     * SAME function — a preview that can drift from the party it previews
+     * would teach a rule the bout then breaks.
      */
-    private async dojoCopyOf(entry: PmdRosterEntry, levelCap: number): Promise<PmdRosterEntry> {
-        if (entry.level <= levelCap) return { ...entry, pp: undefined, moves: [...entry.moves] };
-        return {
-            ...entry,
-            level: levelCap,
-            xp: 0,
-            pp: undefined,
-            moves: await getDefaultMoveset(entry.species, levelCap),
-        };
+    private dojoCopyOf(entry: PmdRosterEntry, levelCap: number): Promise<PmdRosterEntry> {
+        return applyLevelSync(entry, levelCap);
     }
 
     /**

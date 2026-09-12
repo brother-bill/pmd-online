@@ -534,6 +534,29 @@ then carries the capped `level`/`atk`/`def`/`spa`/`spd`, so mirrors are
 capped too — no separate sync of the cap is needed. The copy is discarded
 on exit (§2.3).
 
+**Implementation note (2026-09-12), and an open question.** What shipped
+does not retain real moves. `level-sync.ts` (`applyLevelSync`, which
+`dungeon.scene.ts#dojoCopyOf` now delegates to) keeps a copy at or under
+the cap exactly as it is — own level, own four moves — but a copy ABOVE the
+cap drops to the cap *and* has its moveset re-derived from the species
+learnset at that level (`getDefaultMoveset`), discarding the moves the
+player taught it. That is the paragraph above's "real moves retained"
+inverted for precisely the players it applies to. A playtest on 2026-09-12
+reported it as movesets changing for no stated reason; the *legibility* half
+is fixed (the pre-bout brief, `level-sync-dialog`, prints the cap, the
+per-member level change, and the player's own set beside the one that walks
+onto the mat, and the Mazes tab states the rule before a bout is picked).
+Whether an over-cap copy should keep its real moves — always, only when the
+player is in or under the band, or per-ruleset — is an owner decision and is
+deliberately NOT decided here. `LevelSyncRow` already carries `levelSynced`
+and `movesDerived` as separate fields so a change lands in one function and
+the UI keeps telling the truth either way.
+
+Note that the cap reaches gameplay through solo maze bouts only. Sparring
+carries `DojoRuleset.levelCap` over the wire and shows it in the lobby, but
+nothing consumes `DojoSessionService.consumePendingStart()` yet (T5b), so no
+PvP path applies level sync today.
+
 ### 5.2 Player-vs-player damage is player damage
 
 `applyEnemyDamageTuning` (`balance.config.ts:266`) scales **enemy → player**

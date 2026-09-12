@@ -786,8 +786,25 @@
                 "water": "water",
                 "traps": "traps"
             },
+            "sync": {
+                "title": "Sincronización de nivel",
+                "bout": "A continuación: {{name}}",
+                "lede": "Marowak iguala el tatami. Tu equipo entra como copias limitadas al Nv. {{cap}}: las copias se quedan en la puerta, así que nada de lo tuyo cambia.",
+                "derived-note": "Una copia que tiene que bajar al límite también pelea con los movimientos que su especie conoce al Nv. {{cap}}, no con los que tú le enseñaste.",
+                "row-level-capped": "Nv. {{own}} → pelea al Nv. {{fight}}",
+                "row-level-kept": "Nv. {{own}} — pelea tal cual",
+                "row-moves-own": "Movimientos: {{moves}}",
+                "row-moves-yours": "Tus movimientos: {{moves}}",
+                "row-moves-mat": "En el tatami: {{moves}}",
+                "no-moves": "ninguno",
+                "none": "Nadie de tu equipo pasa del límite: todos pelean a su propio nivel y con sus propios movimientos.",
+                "no-writes": "Nada de lo que pase en el tatami te sigue afuera: ni experiencia, ni objetos, ni heridas.",
+                "confirm": "Subir al tatami",
+                "cancel": "Todavía no"
+            },
             "mazes": {
                 "lede": "Every fighter here is somebody you know. That is the point.",
+                "sync-lede": "Sincronización de nivel: tu equipo pelea como copias limitadas al nivel del laberinto. Una copia que baja al límite también pelea con los movimientos que su especie conoce ahí; verás exactamente qué cambia antes de subir.",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "ruleset": "Level cap {{cap}} · {{hazards}}",
                 "fight": "Step up",

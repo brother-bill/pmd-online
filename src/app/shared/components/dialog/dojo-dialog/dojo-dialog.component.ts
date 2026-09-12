@@ -60,6 +60,10 @@ type DojoTab = 'mazes' | 'spar' | 'belts';
             <div class="tab-panel">
                 @if (tab() === 'mazes') {
                 <p class="lede">{{ t('story.dojo.mazes.lede') }}</p>
+                <!-- Level sync is stated HERE as well as in the pre-bout
+                     brief: a rule that only appears at the door is one the
+                     player cannot plan a team around. -->
+                <p class="lede">{{ t('story.dojo.mazes.sync-lede') }}</p>
                 <p class="tickets" role="status" aria-live="polite">
                     {{ t('story.dojo.mazes.tickets', { tickets: tickets(), remaining: remaining() }) }}
                 </p>
