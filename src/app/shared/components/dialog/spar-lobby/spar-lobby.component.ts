@@ -106,9 +106,21 @@ import { BALANCE } from '../../../config/balance.config';
                 </dd>
                 <dt>{{ t('story.dojo.rules.level-cap') }}</dt>
                 <dd>
+                    <button
+                        type="button"
+                        class="pmd-button tiny"
+                        [attr.aria-pressed]="dojo.ruleset().levelSync"
+                        (click)="toggleLevelSync()">
+                        {{ syncLabel() }}
+                    </button>
+                    <!-- The cap is only offered while sync is on: a level
+                         number sitting next to "no sync" reads as a rule
+                         that still applies. -->
+                    @if (dojo.ruleset().levelSync) {
                     <button type="button" class="pmd-button tiny" (click)="cycleLevelCap()">
                         Lv. {{ dojo.ruleset().levelCap }}
                     </button>
+                    }
                 </dd>
                 <dt>{{ t('story.dojo.rules.items') }}</dt>
                 <dd>
@@ -131,7 +143,13 @@ import { BALANCE } from '../../../config/balance.config';
                     </button>
                 </dd>
             </dl>
-            <p class="hint">{{ t('story.dojo.rules.level-cap-note') }}</p>
+            <p class="hint">
+                {{
+                    dojo.ruleset().levelSync
+                        ? t('story.dojo.rules.level-cap-note')
+                        : t('story.dojo.rules.no-sync-note')
+                }}
+            </p>
 
             <!-- ─── start ─── -->
             <!-- The SAME two numbers the Mazes tab shows, off the same
@@ -371,7 +389,21 @@ export class SparLobbyComponent {
     }
 
     protected cycleItems(): void {
-        this.cycle('items', ['none', 'kit'] as DojoItems[], this.dojo.ruleset().items);
+        this.cycle('items', ['none', 'kit', 'bag'] as DojoItems[], this.dojo.ruleset().items);
+    }
+
+    protected syncLabel(): string {
+        return this.t(
+            this.dojo.ruleset().levelSync
+                ? 'story.dojo.rules.level-sync-on'
+                : 'story.dojo.rules.level-sync-off',
+        );
+    }
+
+    /** Sync off = the unrestricted match: real levels, real moves, real bags. */
+    protected toggleLevelSync(): void {
+        this.dojo.setRuleset({ levelSync: !this.dojo.ruleset().levelSync });
+        this.revision.update(n => n + 1);
     }
 
     protected cycleHazards(): void {

@@ -11,6 +11,8 @@ export interface DojoResultsData {
     belt: string;
     ruleset: string;
     won: boolean;
+    /** Open mat (no level sync): the bout was off the record and paid nothing. */
+    unrestricted?: boolean;
     ticketsEarned: number;
     /** Tickets the daily cap withheld — shown, never silently dropped. */
     ticketsCapped: number;
@@ -64,6 +66,12 @@ export interface DojoResultsData {
                 <li class="muted">
                     🎟️ {{ t('story.dojo.results.tickets-capped', { count: data.ticketsCapped }) }}
                 </li>
+                }
+                @if (data.unrestricted) {
+                <!-- Said on the way OUT as well as on the way in: a win with
+                     no sync pays nothing, and the player should not have to
+                     infer that from an empty prize list. -->
+                <li class="muted">{{ t('story.dojo.results.open-mat') }}</li>
                 }
                 <li class="muted">{{ t('story.dojo.results.no-writes') }}</li>
             </ul>

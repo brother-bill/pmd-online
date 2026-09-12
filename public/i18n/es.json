@@ -733,7 +733,11 @@
                 "turn-limit": "Turn limit",
                 "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
                 "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}"
+                "best-of": "Best of {{games}}",
+                "level-sync-on": "Activada",
+                "level-sync-off": "Desactivada (sin límites)",
+                "items-bag": "Mochila propia",
+                "no-sync-note": "Sin sincronización: cada uno pelea a su nivel real, con sus movimientos y objetos. Pase lo que pase, esto no toca a tus Pokémon."
             },
             "match": {
                 "round": "Round {{round}}",
@@ -786,14 +790,35 @@
                 "water": "water",
                 "traps": "traps"
             },
+            "sync": {
+                "title": "Sincronización de nivel",
+                "open-title": "Tatami libre — sin sincronización",
+                "bout": "A continuación: {{name}}",
+                "lede": "Marowak iguala el tatami. Quien pase del Nv. {{cap}} entra como copia limitada al Nv. {{cap}}: las copias se quedan en la puerta, así que nada de lo tuyo cambia.",
+                "moves-note": "Solo se limita el nivel. Los movimientos que les enseñaste, sus objetos y su CI van con ellos.",
+                "open-lede": "Sin sincronización: cada uno pelea a su propio nivel, con sus movimientos y objetos, y tu mochila viene contigo.",
+                "open-cost": "Por eso no demuestra nada ni paga nada: ni cinturón, ni tiques, ni premio de primera victoria. Está para que veas lo que tu equipo hace de verdad.",
+                "row-level-capped": "Nv. {{own}} → pelea al Nv. {{fight}}",
+                "row-level-kept": "Nv. {{own}} — pelea tal cual",
+                "row-moves-own": "Movimientos: {{moves}}",
+                "no-moves": "ninguno",
+                "none": "Nadie de tu equipo pasa del límite: todos pelean a su propio nivel.",
+                "no-writes": "Nada de lo que pase en el tatami te sigue afuera: ni experiencia, ni objetos, ni heridas.",
+                "confirm": "Subir al tatami",
+                "cancel": "Todavía no"
+            },
             "mazes": {
                 "lede": "Every fighter here is somebody you know. That is the point.",
+                "sync-lede": "Sincronización de nivel: quien pase del nivel del laberinto pelea como copia limitada a ese nivel. Solo se limita el nivel; sus movimientos, objetos y CI van con ellos, y verás exactamente qué cambia antes de subir.",
                 "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
                 "ruleset": "Level cap {{cap}} · {{hazards}}",
                 "fight": "Step up",
                 "fight-a11y": "Fight {{name}}",
                 "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first"
+                "locked": "Locked — earn the {{belt}} first",
+                "open-mat": "Tatami libre",
+                "open-mat-on": "Activado: sin sincronización, tu mochila viene contigo y ganar no paga nada.",
+                "open-mat-off": "Desactivado: las reglas de la escalera — sincronización activa, sin mochila, cinturones y tiques cuentan."
             },
             "spar": {
                 "empty": "The mats are empty."
@@ -821,7 +846,8 @@
                 "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
                 "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
                 "team": "On the mat",
-                "leave": "Leave the mat"
+                "leave": "Leave the mat",
+                "open-mat": "Tatami libre: sin cinturón, sin tiques, sin premio; este fue solo por pelear."
             },
             "bout": {
                 "marowak-first": {

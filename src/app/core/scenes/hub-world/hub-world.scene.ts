@@ -141,6 +141,15 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import type { DojoBoutChoice } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import { LevelSyncDialogComponent } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import type {
+    LevelSyncBriefRow,
+    LevelSyncData,
+} from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import { getDojoBout, getDojoRuleset } from '../../../shared/config/dojo.config';
+import type { DojoBout } from '../../../shared/config/dojo.config';
+import { previewLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -2524,11 +2533,22 @@ export class HubWorldScene extends BaseScene {
             ),
         ]);
 
-        this.selectOpen = true;
-        const ref = this.dialogService.open<DojoDialogComponent, undefined>(DojoDialogComponent);
-        const boutId = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
-        this.selectOpen = false;
-        if (boutId) await this.launchDojoBout(boutId);
+        // Loop, because backing out of the level-sync brief means "not this
+        // bout", not "not the dojo": a player who reads what the cap will do
+        // to their team and changes their mind lands back on the mat list
+        // rather than out in the square.
+        for (;;) {
+            this.selectOpen = true;
+            const ref = this.dialogService.open<DojoDialogComponent, undefined>(
+                DojoDialogComponent,
+            );
+            const choice = (await firstValueFrom(ref.closed)) as unknown as
+                | DojoBoutChoice
+                | undefined;
+            this.selectOpen = false;
+            if (!choice) return;
+            if ((await this.launchDojoBout(choice)) !== 'declined') return;
+        }
     }
 
     /**
@@ -2536,8 +2556,19 @@ export class HubWorldScene extends BaseScene {
      * while your own team is down is the one thing Marowak would refuse to
      * officiate. No parked-run check: a bout writes no run state, so there
      * is never one of its own to clobber.
+     *
+     * The level-sync brief runs LAST, immediately before the run starts:
+     * it is the last thing the player reads, and it is the only place the
+     * game says out loud that a capped copy fights with a derived moveset
+     * (doc 25 §5.1). Declining it starts nothing and says so — 'declined'
+     * sends the caller back to the mat list, where the other two outcomes
+     * are finished with the dojo either way.
      */
-    private async launchDojoBout(boutId: string): Promise<void> {
+    private async launchDojoBout(
+        choice: DojoBoutChoice,
+    ): Promise<'started' | 'declined' | 'blocked'> {
+        const bout = getDojoBout(choice.boutId);
+        if (!bout) return 'blocked';
         const sos = await this.pendingSosState();
         if (sos) {
             await this.sayStory([
@@ -2546,12 +2577,50 @@ export class HubWorldScene extends BaseScene {
                 }),
                 this.storyText('story.square.dojo.sos.2'),
             ]);
-            return;
+            return 'blocked';
         }
-        if (!this.run.startDojoBout(boutId)) return;
+        if (!(await this.confirmLevelSync(bout, choice.unrestricted))) return 'declined';
+        if (!this.run.startDojoBout(choice.boutId, undefined, choice.unrestricted)) {
+            return 'blocked';
+        }
         this.dialogService.closeAll();
         void this.changeScene();
+        return 'started';
+    }
 
+    /**
+     * The level-sync brief (doc 25 §5.1): what the cap does to THIS party,
+     * member by member, before a single turn is taken. The rows come from
+     * the same `previewLevelSync` the scene's entrant copies are built
+     * from, so what the player agreed to is what walks onto the mat.
+     *
+     * On the open mat the cap is null: the brief then says there is no sync,
+     * that the bag comes along, and that the win pays nothing.
+     *
+     * Returns false when the player backs out.
+     */
+    private async confirmLevelSync(bout: DojoBout, unrestricted: boolean): Promise<boolean> {
+        const levelCap = unrestricted ? null : getDojoRuleset(bout.ruleset).levelCap;
+        const party = await this.save.getParty();
+        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => ({
+            ...row,
+            name: this.storyState.speciesName(row.species),
+        }));
+        const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData>(
+            LevelSyncDialogComponent,
+            {
+                // A question the player must answer, like every other
+                // confirm: the role belongs to the CDK container.
+                role: 'alertdialog',
+                disableClose: true,
+                data: {
+                    levelCap,
+                    boutName: this.storyText(`story.dojo.bout.${bout.id}.name`),
+                    rows,
+                },
+            },
+        );
+        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
     }
 
     /**
