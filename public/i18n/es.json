@@ -339,10 +339,10 @@
             },
             "plot": {
                 "name": "The Overgrown Plot",
-                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. —Chansey",
-                "open": "The plot is cleared and staked. Chansey has the second page ready, dear.",
-                "closed": "An overgrown plot behind a rope. A weathered sign: registered, awaiting… the rest has faded.",
-                "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
+                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. Persian files it the day the guild takes a new team in; then the west road is yours to walk. —Chansey",
+                "open": "The plot is cleared and staked, dear — end of the west road, straight out of the square. Your tent is already standing on it.",
+                "closed": "A rope across the gate, and a weathered sign: REGISTERED, AWAITING — the rest has faded. Chansey, filing: “The deed is Persian's to hand over, dear, and he only does that once the guild has taken your team in properly. After your induction, then.”",
+                "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road — walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
                 "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
             }
         },
@@ -1235,7 +1235,7 @@
         },
         "home": {
             "closed": {
-                "1": "A grass-grown road runs west out of the square. The town has forgotten where it goes — and it is not telling you yet."
+                "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
             },
             "plot": {
                 "tent": "Your Tent",
@@ -1245,10 +1245,13 @@
                     "label": "Weathered Sign"
                 },
                 "pond": {
-                    "1": "A quiet dip in the ground holds last night's rain. It looks like it is waiting to be a pond.",
+                    "1": "Rainwater in a dip in the ground — not a pond. Nothing lives in it, nothing bites, and there is nothing to do here yet. It only becomes real water once the west road has a yard to put it in, and the yard is the last deed Persian has to sell.",
                     "label": "Rain Hollow"
                 },
-                "door": "Your Door"
+                "door": "Your Door",
+                "inside": {
+                    "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls — Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
+                }
             },
             "persian": {
                 "tier0": {
@@ -1354,7 +1357,7 @@
                 "title": "Home Editor",
                 "opened": "Home editor open. Arrows move the cursor.",
                 "closed": "Home editor closed. Everything is saved.",
-                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin.",
+                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
                 "fits": "Fits here.",
                 "slots": "{{used}} of {{total}} spaces used",
                 "cursor-at": "Cursor at column {{x}}, row {{y}}",
@@ -1420,7 +1423,11 @@
                     "bad-rotation": "That does not turn that way.",
                     "slots-full": "The house is as full as this tier allows.",
                     "blocks-door": "This would block the door."
-                }
+                },
+                "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
+                "under-cursor": "Under the cursor: {{item}}",
+                "under-cursor-empty": "Under the cursor: bare floor",
+                "in-hand": "in hand"
             },
             "deed": {
                 "title": "West-road deeds",
@@ -1616,7 +1623,19 @@
                     "landed": "Caught it!",
                     "missed": "It got away…",
                     "escaped": "The line snapped…"
-                }
+                },
+                "how": {
+                    "title": "How to fish",
+                    "1": "Cast, then watch the bobber. Something down there is making up its mind.",
+                    "2": "The moment it dips, strike: Space or E, pad A, or the Strike button.",
+                    "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
+                    "4": "What you land is recorded in the Log, and pays a pond ticket."
+                },
+                "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
+                "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
+                "rods": "Rods",
+                "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
+                "prizesHelp": "Bought with pond tickets — one per catch you land."
             }
         },
         "quickchat": {
