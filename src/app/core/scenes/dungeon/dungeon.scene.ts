@@ -456,11 +456,9 @@ export class DungeonScene extends BaseScene {
             this.pokemonManagers.set(cfg.id, mgr);
         });
 
-        // HUD sounds
-        this.load.audio('textSpeak', this.assetService.getAssetUrl('sound/menu/Speak.ogg'));
-        this.load.audio('menuCancel', this.assetService.getAssetUrl('sound/menu/Cancel.ogg'));
-        this.load.audio('menuSelect', this.assetService.getAssetUrl('sound/menu/Select.ogg'));
-        this.load.audio('menuConfirm', this.assetService.getAssetUrl('sound/menu/Confirm.ogg'));
+        // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
+        // re-loaded here too, which made them audible ONLY in the dungeon —
+        // they now come from the preloader's game-global queueUiSfx().
         this.load.audio('fanfareItem', this.assetService.getAssetUrl('sound/fanfare/Item.ogg'));
         this.load.audio('fanfareFloor', this.assetService.getAssetUrl('sound/fanfare/NewArea.ogg'));
 
