@@ -29,7 +29,10 @@ export interface ResolvedDay {
 export type CoinFlipOutcome =
     | { kind: 'won'; dayKey: string; prize: CoinFlipPrize; alreadyClaimed: boolean }
     | { kind: 'lost'; dayKey: string; alreadyClaimed: boolean }
-    /** No account to record the flip against. Today's flip is still there. */
+    /**
+     * No account to record the flip against — a real guest, not a player
+     * whose token merely could not be minted. Today's flip is still there.
+     */
     | { kind: 'signed-out' }
     /** The server never answered. Today's flip is still there. */
     | { kind: 'offline' };
@@ -173,7 +176,15 @@ export class DailyCycleService {
      */
     async claimCoinFlip(opts: { timeoutMs?: number } = {}): Promise<CoinFlipOutcome> {
         const token = await this.auth.getValidAccessToken();
-        if (!token) return { kind: 'signed-out' };
+        if (!token) {
+            // A missing token is NOT a missing account. A refresh that could
+            // not reach api-time returns null with the session fully intact,
+            // and this branch used to answer that with "no name in the book,
+            // sign in" — at a player whose name was in the book, and who had
+            // no action to take. That case is what it actually is: the post
+            // is down, and the flip keeps until it is running again.
+            return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
+        }
 
         const controller = new AbortController();
         const timer = setTimeout(
