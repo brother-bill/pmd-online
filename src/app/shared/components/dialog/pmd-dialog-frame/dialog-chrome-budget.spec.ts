@@ -1,0 +1,159 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
+
+/**
+ * Who gets the height (playtest 2026-09-12: "usually scrollable lists are
+ * only showing 1 item in this space which is really bad").
+ *
+ * The frame is a flex column of three regions, and the rule is that the
+ * BODY is the one that grows while the chrome yields. jsdom has no layout,
+ * so — exactly as `dialog-scroll-ownership.spec.ts` does for the scroll
+ * contract — this proves the structure that makes the rule true rather
+ * than measuring pixels:
+ *
+ * 1. Head and foot are real frame-owned regions. Projected chrome lands
+ *    inside them, in frame order, and an unused region has nothing in it,
+ *    so it collapses without an `:empty` rule anyone has to remember.
+ * 2. Those regions are content-sized (`flex-basis: auto`), never shrink
+ *    below their content (`flex-shrink: 0`), and are CAPPED. The cap is
+ *    what turns "the body should get the space" from a hope into
+ *    arithmetic: 30dvh + 30dvh of chrome against the frame's own 92dvh
+ *    leaves the body ~32dvh whatever a consumer projects.
+ * 3. The body keeps the zero flex-basis that makes it take all of the rest.
+ *
+ * The measured before/after that motivated this is in the job handoff; the
+ * short version is Kangaskhan storage on a landscape phone, where a 91px
+ * footer sat over a 122px body and the vault list showed no rows at all.
+ */
+
+// Specs are bundled for the browser but execute in Node, so reach process
+// via globalThis — a bare `process` fails the bundle step.
+const DIALOG_DIR = join(
+    (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+    'src/app/shared/components/dialog',
+);
+
+const FRAME_SOURCE = readFileSync(
+    join(DIALOG_DIR, 'pmd-dialog-frame/pmd-dialog-frame.component.ts'),
+    'utf8',
+);
+
+/** All dialog component sources, recursively. */
+function dialogComponentFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
+        else if (entry.endsWith('.component.ts')) out.push(full);
+    }
+    return out;
+}
+
+describe('dialog chrome budget', () => {
+    // Both slots filled. NOT behind an `@if` — projection only sees
+    // top-level nodes, so a footer inside a control-flow block silently
+    // lands in the body instead (the constraint the dungeon gate's confirm
+    // panel is written around).
+    @Component({
+        standalone: true,
+        imports: [PmdDialogFrameComponent],
+        template: `
+            <app-pmd-dialog-frame title="Kangaskhan Storage">
+                <div class="tabs" pmdDialogHeader>tabs</div>
+                <p class="content">body</p>
+                <div class="hint" pmdDialogFooter>hint</div>
+                <button class="leave" type="button" pmdDialogFooter>Leave</button>
+            </app-pmd-dialog-frame>
+        `,
+    })
+    class HostComponent {}
+
+    /** A dialog that is all body — neither slot used, no title. */
+    @Component({
+        standalone: true,
+        imports: [PmdDialogFrameComponent],
+        template: `
+            <app-pmd-dialog-frame>
+                <p class="content">body</p>
+            </app-pmd-dialog-frame>
+        `,
+    })
+    class BareHostComponent {}
+
+    function render(host: typeof HostComponent | typeof BareHostComponent = HostComponent) {
+        const fixture = TestBed.createComponent(host);
+        fixture.detectChanges();
+        const frame: HTMLElement =
+            fixture.nativeElement.querySelector('app-pmd-dialog-frame');
+        return {
+            frame,
+            head: frame.querySelector<HTMLElement>('.frame-head')!,
+            body: frame.querySelector<HTMLElement>('.frame-body')!,
+            foot: frame.querySelector<HTMLElement>('.frame-foot')!,
+        };
+    }
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [HostComponent, BareHostComponent],
+        }).compileComponents();
+    });
+
+    it('projects chrome into frame-owned regions, head then body then foot', () => {
+        const { frame, head, body, foot } = render();
+        expect(Array.from(frame.children)).toEqual([head, body, foot]);
+        // The title the frame renders itself and the projected header share
+        // one region…
+        expect(head.querySelector('.frame-title')!.textContent).toContain('Kangaskhan');
+        expect(head.querySelector('.tabs')).not.toBeNull();
+        // …the body holds only the default slot…
+        expect(body.querySelector('.content')).not.toBeNull();
+        expect(body.querySelector('.hint')).toBeNull();
+        // …and every footer node lands in the foot, not just the first.
+        expect(foot.querySelector('.hint')).not.toBeNull();
+        expect(foot.querySelector('.leave')).not.toBeNull();
+    });
+
+    it('an unused region holds nothing at all, so it collapses on its own', () => {
+        const { head, foot } = render(BareHostComponent);
+        expect(head.childElementCount).toBe(0);
+        expect(foot.childElementCount).toBe(0);
+    });
+
+    it('caps the chrome regions, so the body cannot be squeezed to nothing', () => {
+        // Source-level, because jsdom resolves neither dvh nor the cascade
+        // into a used height. The pair that matters is the cap and the
+        // refusal to shrink: either one alone re-opens the bug.
+        const rule = /\.frame-head,\s*\.frame-foot\s*\{([^}]*)\}/.exec(FRAME_SOURCE);
+        expect(rule, 'the chrome regions must be styled as one rule').not.toBeNull();
+        const body = rule![1];
+        expect(body).toMatch(/flex:\s*0\s+0\s+auto/);
+        expect(body).toMatch(
+            /max-height:\s*var\(\s*--pmd-dialog-chrome-max,\s*calc\(30dvh\s*\*\s*var\(--ui-dialog-zoom-inv/,
+        );
+        // The cap has to clip rather than paint over the body — with a clip
+        // margin, or it would shave the focus ring off footer buttons.
+        expect(body).toMatch(/overflow:\s*clip/);
+        expect(body).toMatch(/overflow-clip-margin:/);
+    });
+
+    it('leaves the body as the flex child that grows', () => {
+        expect(FRAME_SOURCE).toMatch(/\.frame-body\s*\{[^}]*flex:\s*1;/);
+        expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
+    });
+
+    it('keeps the list of dialogs that raise the cap short and deliberate', () => {
+        // The escape hatch is for a header that is a control panel rather
+        // than a caption — clipping a filter puts it out of reach, which is
+        // worse than a short list. It is also exactly how the cap gets
+        // eroded one dialog at a time, so the users are enumerated here and
+        // a new one has to argue for itself in this test.
+        const users = dialogComponentFiles(DIALOG_DIR)
+            .filter(file => readFileSync(file, 'utf8').includes('--pmd-dialog-chrome-max:'))
+            .map(file => file.slice(DIALOG_DIR.length + 1));
+        expect(users).toEqual(['team-management-dialog/team-management-dialog.component.ts']);
+    });
+});

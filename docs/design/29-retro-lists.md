@@ -148,11 +148,12 @@ Both `cursor` and `offset` are clamped computeds over raw signals, so a
 list that shrank under the cursor (an item bought, a Pokémon set free)
 cannot leave either pointing past the end at a blank window.
 
-`pageSize` is **declared, never measured** — a PMD menu shows a fixed small
+`pageSize` is **declared by default** — a PMD menu shows a fixed small
 number of entries. It lives in `shared/config/balance.config.ts` as
 `cursorListWindow: 6`, next to `rosterPageSize: 50`, per CLAUDE.md's "all
-tuning numbers" rule. §3.5 says what that number is bounded by, and it is
-the pattern's one honest limitation.
+tuning numbers" rule. §3.5 says what that number is bounded by, and it was
+the pattern's one honest limitation until R1 shipped `pageSize="auto"`
+(2026-09-12) — see §3.6.
 
 ### 3.2 The contract
 
@@ -298,6 +299,42 @@ consequences:
   the documented way a component renders identically at either mount point.
   Never reference `--ui-scale` and never use `vh`/`vw` inside a pane
   without the `--ui-dialog-zoom-inv` factor.
+
+### 3.6 `pageSize="auto"` — the measured window (R1, shipped 2026-09-12)
+
+§3.5's ceiling was not only a landscape-phone problem. Measured on the
+built app, the gate rendered its six rows and **showed two** on a 1080p
+desktop: six rows at 46px plus the rail did not fit the 70dvh panel, and
+with `overflow: hidden` the other four were simply gone — including,
+sometimes, the row the cursor was on. `pageSize="auto"` makes the window
+`floor(box / row stride)`.
+
+Three things it has to get right, each of which produced a visible bug
+before it was:
+
+- **One coordinate space.** A pane is `zoom: --ui-magnification`, and
+  `getBoundingClientRect()` reports real screen px while
+  `clientHeight`/`offsetHeight` report layout px. Dividing one by the other
+  is off by the magnification — at zoom 3 the measurement said one row fit
+  a box holding five. Everything is `offsetHeight`/`offsetTop`.
+- **Stride, not row height**, with the last row's trailing margin credited
+  back, and one pixel held in reserve: pane heights are fractional, and a
+  list that rounds a hair taller than the body it sits in loses the bottom
+  row to a two-device-pixel clip.
+- **A container bounded by something other than the list.** This is the
+  consumer's half of the bargain and the one that bites: a content-sized
+  panel makes "how many rows fit" circular (fewer rows → shorter panel →
+  fewer rows), and it settles wherever the first paint happened to land,
+  which in practice was one row. `dungeon-select` therefore states a
+  *definite* 92dvh panel height in list mode. The directive fails safe
+  rather than silently: the list grows into its container (`flex: 1 1 0`),
+  so an unbounded one gives a zero box, which declines the measurement and
+  leaves the declared `cursorListWindow` standing.
+
+The cost is up to one row of slack between the last row and the rail, since
+the list's box is the space it was given rather than the rows it drew. A
+shrink-wrapped list measured through its parent avoids that and reopens the
+ratchet; the slack is the cheaper of the two.
 
 ---
 
@@ -602,10 +639,14 @@ role. It is unverified, not verified-green.
 
 ## Ticket decomposition
 
-**R1 — measured `pageSize="auto"`.** A `ResizeObserver` on the list plus a
-measured row height, so the window is what actually fits. Justified by
-§3.5's landscape-phone case, which is a live regression against the
-scrollbar the prototype replaced. Touches `cursor-list/` only.
+**R1 — measured `pageSize="auto"`. SHIPPED 2026-09-12** (job 524, the
+dialog-space-allocation ticket, which is where the clipping turned out to
+be a desktop problem too). A `ResizeObserver` on the list plus a measured
+row stride, so the window is what actually fits; `dungeon-select` adopts
+it. §3.6 documents the three traps — the zoom coordinate mismatch, the
+fractional-pixel clip, and the container that must not be sized by the
+list. It did NOT touch `cursor-list/` only in the end: a consumer has to
+bound the list's container, which is a line of the consumer's CSS.
 
 **R2 — drag-to-page touch gestures.** Vertical pointer drag ≥24px = one
 page, `touch-action: pan-x`, synthetic click suppressed past the threshold.

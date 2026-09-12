@@ -462,6 +462,16 @@ const PAD = {
             app-pmd-dialog-frame {
                 width: 560px;
                 max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                /* The frame caps chrome at 30dvh so the body cannot be
+                   squeezed out (pmd-dialog-frame). This header is not a
+                   caption, it is a control panel — tab strip, rank card,
+                   cap meter and five filters — and every part of it is
+                   interactive, so the cap would put controls out of reach
+                   rather than trim decoration. Measured at 108 authored px
+                   against a header that wants ~135 on a desktop and more
+                   than twice that in portrait, where the filters wrap.
+                   The list below owns the dialog's scroll either way. */
+                --pmd-dialog-chrome-max: none;
             }
 
             /* "Team & Guild Register" — the ampersand is one of the glyphs

@@ -150,9 +150,14 @@ export interface KecleonShopDialogData {
             }
 
             <div class="footer" pmdDialogFooter>
-                <!-- Fixed info pane (ground-menu pattern): what the highlighted
-                     item does, so nobody buys blind -->
-                <div class="info" role="note">{{ infoText() }}</div>
+                <!-- Reserved info pane (ground-menu pattern): what the
+                     highlighted item does, so nobody buys blind. Present
+                     only when there IS a description — an empty tab used to
+                     reserve three blank lines and its rule above the
+                     Leave button for nothing. -->
+                @if (infoText(); as info) {
+                <div class="info" role="note">{{ info }}</div>
+                }
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
@@ -168,9 +173,11 @@ export interface KecleonShopDialogData {
                2026-07-21). The old fixed 70dvh height + pinned footer left
                a ~2-row body on 1440p and could run past the letterboxed
                canvas on non-16:9 windows — only the LIST scrolls now. */
+            /* No max-height of its own: the frame's 92dvh is the only cap.
+               The 85dvh that used to be here cost the stock list a row on
+               every viewport that had the height to spare. */
             app-pmd-dialog-frame {
                 width: 420px;
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -207,14 +214,23 @@ export interface KecleonShopDialogData {
 
             /* The list is the scroll region (scroll="child" on the frame):
                header/footer stay visible, tab switches keep a stable body.
-               Fixed height for stability, but min-height 0 so the list
-               shrinks (and keeps scrolling) instead of overflowing the
-               body when the frame is viewport-clamped. */
+
+               It takes the whole body rather than a fixed 45dvh slice of
+               the screen. The fixed height was both too small where there
+               was room (5 of 10 stock rows on a 1080p desktop, with the
+               body 45dvh and the frame allowed 85) and too big where there
+               was not, where it just shrank to whatever was left anyway —
+               so it never described the list's real height at any size.
+
+               flex-basis stays AUTO. With a zero basis the list contributes
+               nothing to the content-sized panel's height, and the shop
+               shrink-wraps to its own chrome with a zero-height body —
+               measured, ten visible rows to none. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                flex: 1 1 auto;
                 min-height: 0;
                 overflow-y: auto;
             }
@@ -245,22 +261,28 @@ export interface KecleonShopDialogData {
                 color: var(--pmd-gold-bright);
             }
 
-            /* Fixed-height info pane: swapping descriptions must never
-               resize the shop (a growing line shifted rows under the cursor) */
             .footer {
                 display: flex;
                 flex-direction: column;
+                min-height: 0;
             }
 
+            /* Reserved, because the text swaps on hover and a pane that
+               sized to each description would resize the shop under the
+               cursor — but TWO lines, and shrinkable to one. Three lines
+               held unconditionally is what made this footer 233px of a
+               918px panel on a 1080p desktop while the stock list showed
+               five of ten rows. */
             .info {
-                flex: 0 0 auto;
+                flex: 0 1 auto;
                 margin-top: 6px;
                 padding: 4px 8px;
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 color: #80d8ff;
-                height: calc(3 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
+                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
             }
 
