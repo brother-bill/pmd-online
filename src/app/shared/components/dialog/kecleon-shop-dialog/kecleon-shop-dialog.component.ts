@@ -173,9 +173,11 @@ export interface KecleonShopDialogData {
                2026-07-21). The old fixed 70dvh height + pinned footer left
                a ~2-row body on 1440p and could run past the letterboxed
                canvas on non-16:9 windows — only the LIST scrolls now. */
+            /* No max-height of its own: the frame's 92dvh is the only cap.
+               The 85dvh that used to be here cost the stock list a row on
+               every viewport that had the height to spare. */
             app-pmd-dialog-frame {
                 width: 420px;
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -218,12 +220,17 @@ export interface KecleonShopDialogData {
                was room (5 of 10 stock rows on a 1080p desktop, with the
                body 45dvh and the frame allowed 85) and too big where there
                was not, where it just shrank to whatever was left anyway —
-               so it never described the list's real height at any size. */
+               so it never described the list's real height at any size.
+
+               flex-basis stays AUTO. With a zero basis the list contributes
+               nothing to the content-sized panel's height, and the shop
+               shrink-wraps to its own chrome with a zero-height body —
+               measured, ten visible rows to none. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                flex: 1 1 0;
+                flex: 1 1 auto;
                 min-height: 0;
                 overflow-y: auto;
             }

@@ -210,6 +210,12 @@ async function measureDungeonGate(page) {
             ]);
             res.shop = await measureStation(page, 'shop', [['stock', 'ul.rows']]);
             res.gate = await measureDungeonGate(page);
+            // …and again with the pit and the weekly raid open, which pins
+            // two more rows above the list. Both unlock on the first clear,
+            // so this is what the gate looks like for everyone past
+            // Tiny Woods.
+            await page.evaluate(() => window.__pmdTestApi.clearDungeonsThrough(1));
+            res.gateUnlocked = await measureDungeonGate(page);
             report[vp.label] = res;
         } catch (err) {
             report[vp.label] = { error: String(err && err.message) };

@@ -73,6 +73,7 @@ type Readiness = 'ready' | 'under';
              are (doc 29). Confirm mode is a short panel; the body owns it. -->
         <app-pmd-dialog-frame
             label="Choose a dungeon"
+            [class.confirming]="confirming()"
             [scroll]="confirming() ? 'body' : 'none'">
             @if (!confirming()) {
             <h2 class="title">Dungeon Gate</h2>
@@ -230,13 +231,27 @@ type Readiness = 'ready' | 'under';
                 display: block;
             }
 
-            /* No max-height of its own: the frame's own 92dvh cap is the
-               only one, and a tighter one here was reserving emptiness —
-               at 70dvh the list's share of a 1080p screen was three rows
-               of the six it rendered (probe, 2026-09-12). The panel is
-               content-sized, so a short list still draws a short dialog. */
+            /* A DEFINITE height in list mode, not a max-height, and that is
+               load-bearing rather than cosmetic: pageSize="auto" measures
+               the box the frame body hands the list, so the body's height
+               must come from the panel and not from the rows. A
+               content-sized panel is a circular definition — the rows say
+               how tall the body is, the body says how many rows there are —
+               which settles on whatever the first paint happened to
+               measure, and in practice that was ONE row.
+
+               92dvh rather than the 70dvh this used to cap at: the list is
+               104 entries on every save, and a short panel was reserving
+               emptiness on exactly the viewports already short of rows.
+               Confirm mode is a handful of lines, so it goes back to being
+               sized by its content. */
             app-pmd-dialog-frame {
                 width: 440px;
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            app-pmd-dialog-frame.confirming {
+                height: auto;
             }
 
             .title {
@@ -288,7 +303,12 @@ type Readiness = 'ready' | 'under';
             .pit-row,
             .raid-row {
                 box-sizing: border-box;
-                height: calc(46px * var(--ui-font-scale, 1));
+                /* 40, down from 46. The tallest thing in a row is the meta
+                   column's three stacked lines (band/level/readiness) at
+                   ~24px plus 12px of padding, so 46 was six px of slack
+                   priced in rows — and a row is the unit this whole dialog
+                   is short of. */
+                height: calc(40px * var(--ui-font-scale, 1));
                 overflow: hidden;
             }
 

@@ -354,15 +354,28 @@ describe('appPmdCursorList pageSize="auto"', () => {
             unobserve(): void {}
             disconnect(): void {}
         };
-        // One prototype-level stub, because the rows are re-created every
-        // time the window changes and a per-element spy would not survive.
-        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-            this: Element,
-        ) {
-            if (this.tagName !== 'LI') return { height: 0, top: 0 } as DOMRect;
-            const index = Array.prototype.indexOf.call(this.parentElement!.children, this);
-            return { height: ROW_H, top: index * (ROW_H + ROW_GAP) } as DOMRect;
-        });
+        // Prototype-level stubs, because the rows are re-created every time
+        // the window changes and a per-element spy would not survive. These
+        // are the same two properties the directive reads — offsetHeight and
+        // offsetTop, never a rect, since a zoomed pane makes the two
+        // families of geometry disagree.
+        for (const [prop, value] of [
+            ['offsetHeight', (el: HTMLElement) => (el.tagName === 'LI' ? ROW_H : 0)],
+            [
+                'offsetTop',
+                (el: HTMLElement) =>
+                    el.tagName === 'LI'
+                        ? Array.prototype.indexOf.call(el.parentElement!.children, el) *
+                          (ROW_H + ROW_GAP)
+                        : 0,
+            ],
+        ] as [string, (el: HTMLElement) => number][]) {
+            vi.spyOn(HTMLElement.prototype, prop as 'offsetHeight', 'get').mockImplementation(
+                function (this: HTMLElement) {
+                    return value(this);
+                },
+            );
+        }
 
         await TestBed.configureTestingModule({
             imports: [AutoHostComponent],
@@ -370,8 +383,15 @@ describe('appPmdCursorList pageSize="auto"', () => {
         }).compileComponents();
         fixture = TestBed.createComponent(AutoHostComponent);
         host = fixture.nativeElement as HTMLElement;
-        Object.defineProperty(host, 'clientHeight', { get: () => containerHeight });
-        await settle();
+        fixture.detectChanges();
+        // The list measures its OWN box (it is the flex child that grows),
+        // and jsdom reports 0 for every one of them. The <ul> survives a
+        // window change — only its rows are re-created — so the stub can
+        // live on the element itself.
+        Object.defineProperty(host.querySelector('.list')!, 'clientHeight', {
+            get: () => containerHeight,
+        });
+        await resize(containerHeight);
     });
 
     afterEach(() => {
@@ -387,7 +407,7 @@ describe('appPmdCursorList pageSize="auto"', () => {
         fixture.detectChanges();
     }
 
-    /** A container resize, delivered the way the browser delivers it. */
+    /** A resize of the list's box, delivered the way the browser does. */
     async function resize(height: number): Promise<void> {
         containerHeight = height;
         for (const callback of resizeCallbacks) callback();
@@ -399,13 +419,13 @@ describe('appPmdCursorList pageSize="auto"', () => {
     }
 
     it('renders the rows that fit, not the declared default', () => {
-        // 100px of container, 24px stride, and the last row does not pay
-        // its bottom margin: 4 rows (96px) fit, 5 (120px) do not.
+        // 100px of box, 24px stride, and the last row does not pay its
+        // bottom margin: 4 rows (96px) fit, 5 (120px) do not.
         expect(rendered()).toBe(4);
         expect(rendered()).not.toBe(BALANCE.cursorListWindow);
     });
 
-    it('re-measures when the container is resized', async () => {
+    it('re-measures when the box is resized', async () => {
         await resize(52);
         // 52px: two rows (44px) fit, three (68px) do not.
         expect(rendered()).toBe(2);
@@ -417,6 +437,29 @@ describe('appPmdCursorList pageSize="auto"', () => {
     it('never reports zero rows, however little room there is', async () => {
         await resize(3);
         expect(rendered()).toBe(1);
+    });
+
+    it('declines rather than collapsing when the container gives it no box', async () => {
+        // The failure mode that matters: a consumer whose panel is sized by
+        // its own content hands the list a zero box. Reporting "one row"
+        // there would be self-fulfilling — one row makes the panel shorter
+        // still — so a zero box measures nothing at all and the declared
+        // default stands. A second fixture, because this has to be the
+        // state the list STARTS in.
+        containerHeight = 0;
+        const unbounded = TestBed.createComponent(AutoHostComponent);
+        unbounded.detectChanges();
+        Object.defineProperty(unbounded.nativeElement.querySelector('.list'), 'clientHeight', {
+            get: () => containerHeight,
+        });
+        for (const callback of resizeCallbacks) callback();
+        for (let i = 0; i < 3; i++) {
+            unbounded.detectChanges();
+            await unbounded.whenStable();
+        }
+        expect(unbounded.nativeElement.querySelectorAll('.list li').length).toBe(
+            BALANCE.cursorListWindow,
+        );
     });
 
     it('the page counter is derived from the measured window, not the declared one', async () => {

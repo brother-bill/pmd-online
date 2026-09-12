@@ -128,16 +128,29 @@ import { describeItem } from '../../../config/item-registry';
                 padding: 0;
             }
 
-            /* The body's two lists SHARE what the body has, one part to the
-               bag and two to the vault, instead of the bag taking a fixed
+            /* The body's two lists SHARE what the body has — two parts to
+               the vault, one to the bag, and the bag gives way first
+               (shrink 2 against 1) — instead of the bag taking a fixed
                64-128px strip off the top and the vault living on the
                remainder. That remainder was 36 authored px on a 1080p
-               desktop — one row — and zero on a landscape phone.
-               flex-basis: 0 on both is what makes the split a ratio
-               rather than a race between two lists' content heights. */
+               desktop (one row) and zero on a landscape phone.
+
+               Both keep flex-basis AUTO. A zero basis looks like the
+               cleaner way to state a ratio and quietly breaks the panel:
+               the frame is content-sized up to its cap, and a zero-basis
+               child contributes nothing to that content, so the dialog
+               shrink-wraps to its chrome and both lists land on their
+               min-heights. Measured, not reasoned: it took the vault from
+               six visible rows to zero. */
             .rows.bag {
-                flex: 1 1 0;
-                min-height: calc(26px * var(--ui-font-scale, 1));
+                flex: 1 2 auto;
+                /* Two rows, the floor it had before: yielding to the vault
+                   is the point, but a deposit list you can only see one
+                   item of is its own bug. 56 rather than 52 because a row
+                   measures 25px and carries a 4px margin — the qty column in it
+                   is drawn by the taller fallback face, so the box is not
+                   the 13px the font-size says. */
+                min-height: calc(56px * var(--ui-font-scale, 1));
                 max-height: calc(128px * var(--ui-font-scale, 1));
                 overflow-y: auto;
             }
@@ -147,7 +160,7 @@ import { describeItem } from '../../../config/item-registry';
                headers, notice and footer stay pinned. Twice the bag's share
                — this is the list the station is for. */
             .vault-scroll {
-                flex: 2 1 0;
+                flex: 2 1 auto;
                 min-height: calc(52px * var(--ui-font-scale, 1));
                 overflow-y: auto;
             }
@@ -158,7 +171,10 @@ import { describeItem } from '../../../config/item-registry';
             }
 
             .section {
-                margin: 6px 0 4px;
+                /* 4/2 rather than 6/4: two of these sit between the two
+                   lists, so eight authored px of heading margin is a third
+                   of a vault row on the viewport that has none to spare. */
+                margin: 4px 0 2px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 opacity: 0.8;
             }
@@ -241,7 +257,7 @@ import { describeItem } from '../../../config/item-registry';
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
                 min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
-                margin-top: 8px;
+                margin-top: 6px;
                 padding-top: 4px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -250,7 +266,7 @@ import { describeItem } from '../../../config/item-registry';
             }
 
             .close {
-                margin-top: 10px;
+                margin-top: 4px;
                 align-self: flex-end;
                 padding: 4px 14px;
             }

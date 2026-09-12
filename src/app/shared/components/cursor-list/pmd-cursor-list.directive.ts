@@ -124,6 +124,17 @@ const padHolders = new WeakMap<LibGamepadService, number>();
         // "overflow-y: auto" never appears in a consumer's source and
         // dialog-scroll-ownership.spec.ts's regex audit stays honest.
         '[style.overflow]': '"hidden"',
+        // `pageSize="auto"` measures the list's OWN box, so in auto mode the
+        // list must be the flex child that takes the leftover space. Set
+        // here, not asked of the consumer: a list sized by its content
+        // measures the window it already renders, and any transient
+        // undershoot then becomes permanent (fewer rows -> shorter list ->
+        // less space -> fewer rows). Growing into the container has one
+        // fixed point and one failure mode — an unbounded container gives a
+        // zero box, which declines the measurement and leaves the declared
+        // fallback in place.
+        '[style.flex]': 'auto() ? "1 1 0" : null',
+        '[style.min-height]': 'auto() ? "0" : null',
         '(keydown)': 'onKeydown($event)',
     },
 })
@@ -141,10 +152,15 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      *
      * `"auto"` (doc 29 ticket R1) makes the window what actually fits: the
      * list becomes the growing child of its flex column and reports
-     * `floor(its own height / one row's stride)`. Rows must still be
-     * pixel-uniform — that is what makes one measured stride speak for all
-     * of them — and the list must sit in a column flex container whose
-     * height is bounded (a `PmdDialogFrameComponent` body is exactly that).
+     * `floor(its own height / one row's stride)`.
+     *
+     * Two things the consumer owes it. Rows must be pixel-uniform — that is
+     * what makes one measured stride speak for all of them. And the
+     * container's height must be BOUNDED by something other than this
+     * list's content: a dialog frame that is content-sized gives the list
+     * whatever the rows already add up to, which measures nothing. The
+     * dungeon gate states a definite panel height in list mode for exactly
+     * this reason.
      */
     readonly pageSize = input<number | 'auto'>(BALANCE.cursorListWindow);
     readonly ariaLabel = input('');
@@ -271,16 +287,19 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 ? null
                 : new ResizeObserver(() => this.remeasure());
         afterRenderEffect(() => {
-            // `total()` is read so that a list whose CONTENT changed
-            // re-measures too: the rows it renders are what the stride is
-            // measured from, and a list that went empty and back has none.
-            this.total();
+            // Read the rendered slice, so every render of this list checks
+            // the measurement again: the first one happens while a dialog
+            // is still settling (siblings above the list arrive, the rail's
+            // counter takes its box) and can be a row out. Re-running is
+            // safe because the box does not depend on the rows in it — the
+            // set below is guarded on a change, so a stable measurement
+            // stops the cycle instead of feeding it.
+            this.window();
             if (!this.auto()) {
                 observer?.disconnect();
                 return;
             }
-            const parent = this.host.nativeElement.parentElement;
-            if (parent) observer?.observe(parent);
+            observer?.observe(this.host.nativeElement);
             untracked(() => this.remeasure());
         });
 
@@ -297,42 +316,49 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     }
 
     /**
-     * How many rows fit: the space the container has LEFT once everything
-     * beside this list has taken its share, divided by one row's stride.
-     *
-     * The space is measured from the container and the siblings rather than
-     * from the list's own box, and that is the load-bearing choice. A list
-     * measured by its own height has to be the one that grows
-     * (`flex: 1 1 0`) or the number it reads is just the window it already
-     * renders — and a growing list leaves up to a full row of slack between
-     * its last row and whatever sits under it (the rail). Measured this way
-     * the list stays shrink-wrapped around its rows, and the answer cannot
-     * oscillate either: nothing in `avail` depends on how many rows are
-     * rendered.
+     * How many rows fit in the box the container gave this list.
      *
      * **Stride, not row height.** Rows carry a bottom margin; the space a
      * row costs is the distance to the next one, and the LAST row does not
      * pay its trailing margin — hence the `stride - box` credit. Off by
      * that one margin and a list that fits four rows exactly reports three.
+     *
+     * **offsetHeight/offsetTop, never getBoundingClientRect.** A dialog
+     * pane is `zoom: --ui-magnification` (ui-scale.config.ts), and the two
+     * families of geometry disagree under zoom: rects come back in real
+     * screen pixels, `clientHeight`/`offsetHeight` in the element's own
+     * layout pixels. Divide one by the other and the answer is off by the
+     * magnification — measured at zoom 3 it reported ONE row for a box that
+     * held five. Everything here is layout px.
+     *
+     * **Why this cannot spiral.** The box comes from `flex: 1 1 0` (the
+     * host binding above), so it is what the container had left, not what
+     * the rows add up to. Rendering fewer rows therefore does not shrink
+     * the box that produced the number, and the measurement has one fixed
+     * point. The consumer's side of that bargain is a container with a
+     * bounded height; give it a content-sized one and the box is zero, the
+     * measurement declines, and the declared fallback stands — wrong, but
+     * visibly and consistently wrong rather than silently ratcheting down
+     * to a single row.
      */
     private remeasure(): void {
         const host = this.host.nativeElement;
-        const parent = host.parentElement;
-        const first = host.children[0]?.getBoundingClientRect();
-        if (!parent || !first?.height) return;
+        const avail = host.clientHeight;
+        const first = host.children[0] as HTMLElement | undefined;
+        if (avail <= 0 || !first?.offsetHeight) return;
 
-        const style = getComputedStyle(parent);
-        let avail = parent.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
-        for (const sibling of Array.from(parent.children)) {
-            if (sibling !== host) avail -= outerHeight(sibling);
-        }
-        // The list's own margins are part of its share, not of the rows'.
-        avail -= outerHeight(host) - host.getBoundingClientRect().height;
-        if (avail <= 0) return;
-
-        const second = host.children[1]?.getBoundingClientRect();
-        const stride = second ? Math.max(first.height, second.top - first.top) : first.height;
-        const fits = Math.max(1, Math.floor((avail + (stride - first.height)) / stride));
+        const second = host.children[1] as HTMLElement | undefined;
+        const stride = second
+            ? Math.max(first.offsetHeight, second.offsetTop - first.offsetTop)
+            : first.offsetHeight;
+        // Minus one, because the box the list is given and the box its
+        // container actually shows can differ by a fraction of a pixel —
+        // the pane zoom makes every computed height fractional, and the
+        // list rounding a hair taller than the body means the last row is
+        // clipped by two device px. Measured on a landscape phone: the
+        // window said two rows and the second one was cut. A row lost at an
+        // exact fit is cheaper than a row that is there but unreadable.
+        const fits = Math.max(1, Math.floor((avail - 1 + (stride - first.offsetHeight)) / stride));
         if (!Number.isFinite(fits)) return;
         if (fits !== this.measuredSize()) this.measuredSize.set(fits);
     }
@@ -463,23 +489,6 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     private blip(): void {
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
-}
-
-/** Border-box height plus vertical margins — what an element really costs. */
-function outerHeight(el: Element): number {
-    const style = getComputedStyle(el);
-    return el.getBoundingClientRect().height + px(style.marginTop) + px(style.marginBottom);
-}
-
-/**
- * A computed length as a number. A real browser always hands back `"12px"`,
- * but an unstyled property outside one (jsdom, a detached node) is `""`,
- * and `parseFloat("")` is NaN — which would poison the whole sum and make
- * the measurement silently decline rather than obviously fail.
- */
-function px(value: string): number {
-    const n = parseFloat(value);
-    return Number.isFinite(n) ? n : 0;
 }
 
 /**
