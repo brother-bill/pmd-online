@@ -2561,7 +2561,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat with your party. Off by default; filtered on every screen, never saved, no report system — mute anyone with one tap.",
+            "settingsHint": "Team Talk is free-text chat with your party. On whenever you are in a party; filtered on every screen, never saved, no report system — mute anyone with one tap, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -2573,12 +2573,14 @@
                 "label": "Team Talk (free text)",
                 "placeholder": "Message your team…",
                 "send": "Send",
-                "enable": "Team Talk…",
-                "explainTitle": "Turn on Team Talk?",
-                "explainBody": "Team Talk lets you type freely with your party. It stays off unless you turn it on, is filtered on every screen, is never saved anywhere, and there is no report system — but you can mute anyone with one tap.",
-                "explainConfirm": "Turn it on",
-                "explainCancel": "Not now"
-            }
+                "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
+            },
+            "pill": "Chat",
+            "hint": "Press Y (or SELECT on a gamepad) to open chat.",
+            "hintTouch": "Tap the chat bubble any time.",
+            "noParty": "No chat yet — chat reaches the party you are in.",
+            "noPartyHint": "Play Together to make a party or join a friend's code, then talk here.",
+            "startParty": "Play Together…"
         },
         "party": {
             "sidebar": {
