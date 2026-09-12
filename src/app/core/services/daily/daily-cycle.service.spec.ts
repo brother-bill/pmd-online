@@ -49,6 +49,13 @@ function serverDay(dayKey = DAY) {
 describe('DailyCycleService (doc 21 §4)', () => {
     let daily: DailyCycleService;
     let token: string | null;
+    /**
+     * Deliberately independent of `token`. A player can hold an account and
+     * still get no token back — a refresh that could not reach api-time
+     * returns null with the session intact — and conflating the two is what
+     * told a signed-in owner to sign in (playtest 2026-09-12).
+     */
+    let signedIn: boolean;
     let fetchMock: ReturnType<typeof vi.fn>;
 
     function configure(): void {
@@ -60,7 +67,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
                     provide: PmdAuthService,
                     useValue: {
                         getValidAccessToken: async () => token,
-                        isSignedIn: () => token !== null,
+                        isSignedIn: () => signedIn,
                     },
                 },
             ],
@@ -70,6 +77,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
 
     beforeEach(() => {
         token = 'test-token';
+        signedIn = true;
         fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         configure();
@@ -246,9 +254,23 @@ describe('DailyCycleService (doc 21 §4)', () => {
 
         it('never reaches the network signed out', async () => {
             token = null;
+            signedIn = false;
             configure();
             expect(await daily.claimCoinFlip()).toEqual({ kind: 'signed-out' });
             expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('never says "sign in" to a player who is signed in', async () => {
+            // The account is there; only the token could not be minted (a
+            // refresh that never reached api-time, or a session still being
+            // validated at boot). "Sign in" here is a dead end — there is no
+            // action behind it — so this is the post being down, which is
+            // true, actionable, and already has its own authored line.
+            token = null;
+            signedIn = true;
+            configure();
+            expect(await daily.claimCoinFlip()).toEqual({ kind: 'offline' });
+            expect(fetchMock, 'and nothing is claimed without a token').not.toHaveBeenCalled();
         });
 
         it('prices a win the server reported without a prize', async () => {

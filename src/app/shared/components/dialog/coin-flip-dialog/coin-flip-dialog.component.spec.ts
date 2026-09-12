@@ -1,12 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { coinPrizeForDayKey } from '@singularity/pmd-contracts';
 import { CoinFlipDialogComponent } from './coin-flip-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -246,5 +247,122 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         expect(button.tagName).toBe('BUTTON');
         expect(button.getAttribute('type')).toBe('button');
         expect(button.hasAttribute('disabled')).toBe(false);
+    });
+});
+
+/**
+ * Who is told to sign in (playtest 2026-09-12).
+ *
+ * The owner, signed in, was shown `story.daily.coin.signed-out` — a line
+ * whose only instruction was one they had already followed. These run the
+ * REAL `DailyCycleService` against a session, because the bug lived in the
+ * wiring between "has an account" and "has a token this second", and a stub
+ * that returns a `CoinFlipOutcome` straight to the dialog cannot see it.
+ *
+ * The account requirement itself is real and stays: the flip is server-tossed
+ * (doc 21 §4), so a genuine guest still gets the ledger line.
+ */
+describe('CoinFlipDialogComponent — who gets told to sign in', () => {
+    /** Mutable so a test can play the boot sequence out in order. */
+    let session: { token: string | null; signedIn: boolean };
+
+    function renderLive() {
+        const recordCoinFlip = vi.fn(async () => ({ record: {}, pay: false }));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [CoinFlipDialogComponent],
+            providers: [
+                DailyCycleService,
+                {
+                    provide: PmdAuthService,
+                    useValue: {
+                        getValidAccessToken: async () => session.token,
+                        isSignedIn: () => session.signedIn,
+                    },
+                },
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                {
+                    provide: TownRecordsService,
+                    useValue: { coinFlipOutcome: async () => null, recordCoinFlip },
+                },
+                {
+                    provide: SaveService,
+                    useValue: { addToBag: vi.fn(), earnMoney: vi.fn() },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: TranslationService, useValue: transStub },
+            ],
+        });
+        const fixture = TestBed.createComponent(CoinFlipDialogComponent);
+        fixture.detectChanges();
+        return { fixture, recordCoinFlip };
+    }
+
+    beforeEach(() => {
+        session = { token: null, signedIn: false };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                url.endsWith('/pmd/daily/claim')
+                    ? ({
+                          ok: true,
+                          json: async () => ({
+                              dayKey: DAY,
+                              kind: 'coin-flip',
+                              won: false,
+                              prize: null,
+                              alreadyClaimed: false,
+                          }),
+                      } as Response)
+                    : // The day itself falls back to the local clock, which is
+                      // the identical content — not what is under test here.
+                      Promise.reject(new Error('offline')),
+            ),
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('a signed-in player is never told to sign in — not before the session resolves, not after', async () => {
+        // FRAME 1: the account is restored but its token is still being
+        // minted. This is the frame the owner pressed Flip in, and the frame
+        // the old code called "signed out".
+        session = { token: null, signedIn: true };
+        const { fixture, recordCoinFlip } = renderLive();
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).not.toBe(lookup('story.daily.coin.signed-out'));
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.offline'));
+        // The refusal costs nothing, so the toss is still there to press.
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(flipButton(fixture)).not.toBeNull();
+
+        // FRAME 2: the session resolved. The same press now reaches the
+        // server — which is what makes frame 1's line true rather than merely
+        // kinder: it really was a "not yet", and the flip really did keep.
+        session.token = 'access-token';
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.lost'));
+        expect(recordCoinFlip).toHaveBeenCalledWith(
+            expect.objectContaining({ dayKey: DAY, won: false }),
+        );
+    });
+
+    it('an anonymous player still is — the account requirement is real', async () => {
+        session = { token: null, signedIn: false };
+        const { fixture, recordCoinFlip } = renderLive();
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.signed-out'));
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(flipButton(fixture), 'and the toss keeps until they do').not.toBeNull();
     });
 });
