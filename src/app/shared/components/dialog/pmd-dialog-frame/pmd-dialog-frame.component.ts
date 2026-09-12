@@ -32,8 +32,10 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * scrollbar cannot appear no matter how the available space rounds —
  * inside a zoomed pane the computed heights are fractional and used to
  * round the body a pixel past its content, growing a phantom body bar
- * next to the child's. `dialog-scroll-ownership.spec.ts` audits every
- * consumer against this contract.
+ * next to the child's. `scroll="none"` — nothing in the dialog scrolls at
+ * all, because a cursor list windows its rows instead of scrolling them
+ * (docs/design/29-retro-lists.md). `dialog-scroll-ownership.spec.ts`
+ * audits every consumer against this contract.
  *
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
@@ -45,6 +47,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
+        '[class.scroll-none]': "scroll() === 'none'",
     },
     template: `
         @if (title()) {
@@ -147,6 +150,18 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
             :host(.scroll-child) .frame-body {
                 overflow-y: hidden;
             }
+
+            /* scroll="none": NOTHING in this dialog scrolls vertically — a
+               cursor list renders a window of rows and moves the window with
+               the cursor instead (docs/design/29-retro-lists.md), so there is
+               no scroll position to own and no bar to style. Same lockdown as
+               scroll-child, deliberately stated as its OWN rule rather than
+               grouped with it: dialog-scroll-ownership.spec.ts asserts each
+               mode's rule with a per-selector regex, and a grouped selector
+               would make both assertions pass for the wrong reason. */
+            :host(.scroll-none) .frame-body {
+                overflow-y: hidden;
+            }
         `,
     ],
 })
@@ -167,8 +182,10 @@ export class PmdDialogFrameComponent {
      * 'body' (default): the frame body scrolls; the consumer must not put
      * a vertical scroller in the body. 'child': one consumer element in
      * the body scrolls and the body is forced to overflow-y: hidden.
+     * 'none': nobody scrolls — the body is pinned shut and the content
+     * windows itself (an `appPmdCursorList`).
      */
-    readonly scroll = input<'body' | 'child'>('body');
+    readonly scroll = input<'body' | 'child' | 'none'>('body');
 
     /** Null when the frame is used outside a CDK dialog (home editor). */
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {

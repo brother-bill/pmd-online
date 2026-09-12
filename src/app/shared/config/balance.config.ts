@@ -317,6 +317,23 @@ export const BALANCE = {
      * virtual scroll, so the page number is a real, announceable position).
      */
     rosterPageSize: 50,
+    // ─── Retro lists (doc 29) ───
+    /**
+     * Rows an `appPmdCursorList` renders at once — the window the cursor moves,
+     * in place of a scroll position. Nothing scrolls, so this is a HARD
+     * ceiling rather than a hint: a window taller than the dialog frame's
+     * `92dvh × --ui-dialog-zoom-inv` cap clips rows with no way to recover
+     * them.
+     *
+     * Six, not the eight a short row would allow, because the first adopter
+     * sets the floor: a dungeon row stacks a name, a boss line, a rank band,
+     * a level range and a readiness chip, so it is roughly twice the height
+     * of a plain menu entry. Six of those plus the pinned pit/raid rows and
+     * the page rail fit a 900px-tall viewport at the 1.3 legibility floor;
+     * eight do not. A measured `pageSize="auto"` is the follow-up (doc 29
+     * §11) — until then a consumer with shorter rows binds a larger value.
+     */
+    cursorListWindow: 6,
     // ─── Play Yard (doc 26 §5.1) ───
     /**
      * Play tickets for winning a table. IDENTICAL against a persona and
