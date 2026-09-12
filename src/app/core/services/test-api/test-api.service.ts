@@ -30,6 +30,9 @@ import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
+import { InputBindingsService } from '../input/input-bindings.service';
+import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -92,6 +95,7 @@ export class TestApiService {
     private readonly dialogs = inject(DialogService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
+    private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
@@ -367,6 +371,26 @@ export class TestApiService {
              * `source: 'local'`) without guessing from pixels.
              */
             homeDirectory: async () => this.homes.directory(),
+            /**
+             * Input bindings (`input-bindings.config.ts`). Until a Controls
+             * screen exists these are the only way to REACH a remap, and a
+             * probe needs them to prove the remapped key is the one the game
+             * answers to:
+             *
+             *   __pmdTestApi.remapInput('home.rotate', { keys: ['k'] })
+             *   __pmdTestApi.inputBindings()['home.rotate']
+             *   __pmdTestApi.resetInput()
+             */
+            inputBindings: () => this.bindings.bindings(),
+            remapInput: (action: InputAction, patch: { keys?: string[]; buttons?: number[] }) => {
+                if (!ALL_INPUT_ACTIONS.includes(action)) return false;
+                this.bindings.setBinding(action, patch);
+                return true;
+            },
+            resetInput: (action?: InputAction) => {
+                this.bindings.reset(action);
+                return true;
+            },
             /**
              * The day as the hub sees it (doc 21 §4): day key, visitor, coin
              * prize and `source`. A probe asserts the offline face — that

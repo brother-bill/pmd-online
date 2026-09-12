@@ -1,0 +1,157 @@
+import { TestBed } from '@angular/core/testing';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import {
+    HOME_EDITOR_ACTIONS,
+    INPUT_ACTIONS,
+} from '../../../shared/config/input-bindings.config';
+import { InputBindingsService } from './input-bindings.service';
+
+const STORAGE_KEY = 'pmd:input-bindings';
+
+/**
+ * The store the home editor (and the plot scene) read instead of naming a
+ * key. Before it existed there was nowhere for a remap to LIVE, which is why
+ * "the editor ignores my custom bindings" had no fix at the call site.
+ *
+ * A fresh injector is a page load: it re-reads localStorage in its
+ * constructor, so "the remap survives a reload" is testable without a
+ * browser (the `UiSettingsService` spec's pattern).
+ */
+function freshService(): InputBindingsService {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    return TestBed.inject(InputBindingsService);
+}
+
+function keydown(key: string, options: KeyboardEventInit = {}): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key, ...options });
+}
+
+describe('InputBindingsService', () => {
+    beforeEach(() => localStorage.removeItem(STORAGE_KEY));
+    afterEach(() => localStorage.removeItem(STORAGE_KEY));
+
+    it('resolves the shipped keys and buttons out of the box', () => {
+        const bindings = freshService();
+        expect(bindings.actionFor(keydown('ArrowUp'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_UP,
+        );
+        expect(bindings.actionFor(keydown('Enter'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_CONFIRM,
+        );
+        expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual([LibGamepadButton.A]);
+        expect(bindings.customized()).toBe(false);
+    });
+
+    it('normalizes however the key was written', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['K', 'Shift+J', ' '] });
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['k', 'shift+j', 'space']);
+        expect(bindings.actionFor(keydown('K'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
+        );
+        expect(bindings.actionFor(keydown(' '), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
+        );
+    });
+
+    it('drops the default once the player has taken the key', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['k'] });
+        expect(bindings.actionFor(keydown('r'), HOME_EDITOR_ACTIONS)).toBeNull();
+        expect(bindings.customized()).toBe(true);
+    });
+
+    it('prefers the modified binding, and lets an incidental Shift through', () => {
+        const bindings = freshService();
+        // Shift+P is its own action; P alone is the other one.
+        expect(bindings.actionFor(keydown('P', { shiftKey: true }), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_PANE_PREV,
+        );
+        expect(bindings.actionFor(keydown('p'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_PANE_NEXT,
+        );
+        // Nothing claims Shift+ArrowUp, so the cursor still moves — a player
+        // holding Shift to run does not lose the d-pad's twin.
+        expect(
+            bindings.actionFor(keydown('ArrowUp', { shiftKey: true }), HOME_EDITOR_ACTIONS),
+        ).toBe(INPUT_ACTIONS.HOME_UP);
+    });
+
+    it('never steals a ctrl/meta chord from the browser', () => {
+        const bindings = freshService();
+        // Ctrl+R is a reload, not a rotate; Cmd+ArrowUp is not a cursor move.
+        expect(bindings.actionFor(keydown('r', { ctrlKey: true }), HOME_EDITOR_ACTIONS)).toBeNull();
+        expect(
+            bindings.actionFor(keydown('ArrowUp', { metaKey: true }), HOME_EDITOR_ACTIONS),
+        ).toBeNull();
+    });
+
+    it('remaps pad buttons too, by index and never by guess', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { buttons: [LibGamepadButton.B] });
+        expect(bindings.actionForButton(LibGamepadButton.B, HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_CONFIRM,
+        );
+        // The keys are untouched by a button-only patch.
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['enter']);
+    });
+
+    it('survives a reload, and stores only what changed', () => {
+        freshService().setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['z'] });
+
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+        expect(Object.keys(stored.actions)).toEqual([INPUT_ACTIONS.HOME_CONFIRM]);
+
+        const reloaded = freshService();
+        expect(reloaded.keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['z']);
+        expect(reloaded.actionFor(keydown('z'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_CONFIRM,
+        );
+        // Everything else is still the shipped binding.
+        expect(reloaded.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+    });
+
+    it('keeps the defaults when storage is corrupt or hand-edited', () => {
+        localStorage.setItem(STORAGE_KEY, '{not json');
+        expect(freshService().keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['enter']);
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+                v: 1,
+                actions: {
+                    'home.confirm': { keys: [7, 'Z'], buttons: ['A'] },
+                    'not.an.action': { keys: ['q'] },
+                },
+            }),
+        );
+        const bindings = freshService();
+        // Neither field parsed WHOLE, so both fall back to the shipped
+        // binding — a garbled blob must never leave "place" unreachable.
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['enter']);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual([LibGamepadButton.A]);
+    });
+
+    it('keeps a deliberate unbind, which is not the same as a broken one', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_UNDO, { keys: [] });
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual([]);
+        expect(bindings.actionFor(keydown('Backspace'), HOME_EDITOR_ACTIONS)).toBeNull();
+        expect(freshService().keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual([]);
+    });
+
+    it('resets one action or all of them', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['k'] });
+        bindings.setBinding(INPUT_ACTIONS.HOME_UNDO, { keys: ['u'] });
+
+        bindings.reset(INPUT_ACTIONS.HOME_ROTATE);
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['u']);
+
+        bindings.reset();
+        expect(bindings.customized()).toBe(false);
+        expect(freshService().customized()).toBe(false);
+    });
+});
