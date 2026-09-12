@@ -13,7 +13,7 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     applyRosterQuery,
     buildRosterSelector,
@@ -1134,7 +1134,7 @@ export class SaveService {
         return docs.map(d => d.toJSON() as PmdMissionDoc);
     }
 
-    /** Accept a mission from the board; cap 8 active (doc 05 §1). */
+    /** Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active (doc 05 §1). */
     async acceptMission(
         mission: Mission,
     ): Promise<'accepted' | 'full' | 'duplicate' | 'expedition'> {
@@ -1148,7 +1148,7 @@ export class SaveService {
         const missions = await this.getMissions();
         if (missions.some(m => m.id === mission.id)) return 'duplicate';
         const active = missions.filter(m => m.status !== 'claimed');
-        if (active.length >= 8) return 'full';
+        if (active.length >= BOARD.maxAcceptedMissions) return 'full';
         await collections.pmdMissions.insert({
             id: mission.id,
             boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
