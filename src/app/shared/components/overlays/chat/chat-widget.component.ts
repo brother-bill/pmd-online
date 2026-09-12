@@ -471,9 +471,14 @@ type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
                 }
 
                 /* Arrival cue. Reinforcement only — the count badge and the
-                   button's accessible name carry it without motion. */
+                   button's accessible name carry it without motion.
+                   THREE beats, not infinite: motion that starts by itself
+                   and runs past five seconds needs a pause control (WCAG
+                   2.2.2), and a pill that never stops moving is also one a
+                   pointer (and Playwright's actionability check) has to
+                   chase. 3 x 600ms draws the eye and then holds still. */
                 .chat-pill.has-unread {
-                    animation: chat-pill-nudge 1.6s ease-in-out infinite;
+                    animation: chat-pill-nudge 600ms ease-in-out 3;
                 }
 
                 @keyframes chat-pill-nudge {
