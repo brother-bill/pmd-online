@@ -1,0 +1,250 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { coinPrizeForDayKey } from '@singularity/pmd-contracts';
+import { CoinFlipDialogComponent } from './coin-flip-dialog.component';
+import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import type { CoinFlipOutcome } from '../../../../core/services/daily/daily-cycle.service';
+
+/**
+ * The coin toss's face, rendered against the REAL en.json — so a renamed or
+ * dropped `story.daily.coin.*` key fails here as well as in
+ * validate:story-keys, and the accessibility contract is asserted on the DOM
+ * that ships.
+ *
+ * What this is really guarding is the offline rule (doc 21 §6). The flip is
+ * the one interaction allowed to refuse rather than fake it, and "refuse"
+ * has to mean something exact: an authored line, the flip left UNSPENT on
+ * both sides, nothing credited, and the button still there to press when the
+ * connection comes back. An error dialog, a disabled station or a locally
+ * rolled prize would each fail one of the assertions below.
+ */
+
+const DAY = '2026-09-11';
+const PRIZE = coinPrizeForDayKey(DAY)!;
+
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(p => join(process.cwd(), p))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+            String(params?.[name] ?? `{{${name}}}`),
+        ),
+};
+
+interface Harness {
+    outcome: CoinFlipOutcome;
+    spent: { won: boolean; itemId: string | null; money: number } | null;
+    pay: boolean;
+}
+
+function render(harness: Partial<Harness> = {}) {
+    const claim = vi.fn(async () => harness.outcome ?? ({ kind: 'offline' } as CoinFlipOutcome));
+    const recordCoinFlip = vi.fn(async () => ({ record: {}, pay: harness.pay ?? true }));
+    const addToBag = vi.fn(async () => true);
+    const earnMoney = vi.fn(async () => 0);
+    const markDirty = vi.fn();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        imports: [CoinFlipDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: () => undefined } },
+            {
+                provide: DailyCycleService,
+                useValue: {
+                    resolve: async () => ({
+                        dayKey: DAY,
+                        visitor: { species: 'Pikachu', dexNo: 25, shiny: false },
+                        coinPrize: PRIZE,
+                        source: 'local' as const,
+                    }),
+                    claimCoinFlip: claim,
+                },
+            },
+            {
+                provide: TownRecordsService,
+                useValue: {
+                    coinFlipOutcome: async () => harness.spent ?? null,
+                    recordCoinFlip,
+                },
+            },
+            { provide: SaveService, useValue: { addToBag, earnMoney } },
+            { provide: SyncService, useValue: { markDirty } },
+            { provide: TranslationService, useValue: transStub },
+        ],
+    });
+    const fixture = TestBed.createComponent(CoinFlipDialogComponent);
+    fixture.detectChanges();
+    return { fixture, claim, recordCoinFlip, addToBag, earnMoney, markDirty };
+}
+
+async function flush(fixture: { detectChanges(): void }): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+    }
+}
+
+function text(fixture: { nativeElement: HTMLElement }, selector: string): string {
+    return fixture.nativeElement.querySelector(selector)?.textContent?.trim() ?? '';
+}
+
+function flipButton(fixture: { nativeElement: HTMLElement }): HTMLButtonElement | null {
+    return [...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('button')].find(
+        button => button.textContent?.trim() === lookup('story.daily.coin.flip'),
+    ) ?? null;
+}
+
+describe('CoinFlipDialogComponent (doc 21 §4)', () => {
+    beforeEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it("advertises today's pot before anything is claimed", async () => {
+        const { fixture } = render();
+        await flush(fixture);
+        expect(text(fixture, '.prize')).toContain(String(PRIZE.money));
+        expect(flipButton(fixture)).not.toBeNull();
+    });
+
+    it('announces the outcome in a live region rather than only showing it', async () => {
+        const { fixture } = render({
+            outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        const region = fixture.nativeElement.querySelector('.outcome')!;
+        expect(region.getAttribute('role')).toBe('status');
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.textContent).toContain(String(PRIZE.money));
+    });
+
+    it('credits a fresh win exactly once, and only when the record says to', async () => {
+        const { fixture, addToBag, earnMoney, markDirty } = render({
+            outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(addToBag).toHaveBeenCalledWith(PRIZE.itemId, 1);
+        expect(earnMoney).toHaveBeenCalledWith(PRIZE.money);
+        expect(markDirty).toHaveBeenCalled();
+    });
+
+    it('credits nothing when the record says the prize was already paid', async () => {
+        const { fixture, addToBag, earnMoney } = render({
+            outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: true },
+            pay: false,
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(addToBag).not.toHaveBeenCalled();
+        expect(earnMoney).not.toHaveBeenCalled();
+    });
+
+    it('records a loss and pays nothing', async () => {
+        const { fixture, recordCoinFlip, addToBag } = render({
+            outcome: { kind: 'lost', dayKey: DAY, alreadyClaimed: false },
+            pay: false,
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(recordCoinFlip).toHaveBeenCalledWith(
+            expect.objectContaining({ dayKey: DAY, won: false, itemId: null, money: 0 }),
+        );
+        expect(addToBag).not.toHaveBeenCalled();
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.lost'));
+    });
+
+    it('opens on the spent state when today is already flipped, with no button', async () => {
+        const { fixture, claim } = render({
+            spent: { won: true, itemId: PRIZE.itemId, money: PRIZE.money },
+        });
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toContain(String(PRIZE.money));
+        expect(flipButton(fixture), 'a spent flip offers nothing to press').toBeNull();
+        expect(claim, 'and asks the server for nothing').not.toHaveBeenCalled();
+    });
+
+    it('offline: says so in an authored line, spends nothing, credits nothing', async () => {
+        const { fixture, recordCoinFlip, addToBag } = render({
+            outcome: { kind: 'offline' },
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.offline'));
+        // Nothing rolled locally, nothing written, nothing paid — the flip is
+        // still there. That is the whole rule.
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(addToBag).not.toHaveBeenCalled();
+        expect(flipButton(fixture), 'the flip is still offered').not.toBeNull();
+        expect(flipButton(fixture)!.disabled).toBe(false);
+    });
+
+    it('signed out: the same, in its own words', async () => {
+        const { fixture, recordCoinFlip } = render({ outcome: { kind: 'signed-out' } });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.signed-out'));
+        expect(recordCoinFlip).not.toHaveBeenCalled();
+        expect(flipButton(fixture)).not.toBeNull();
+    });
+
+    it('records the day the SERVER stamped, not the one it was showing', async () => {
+        const { fixture, recordCoinFlip } = render({
+            outcome: {
+                kind: 'lost',
+                dayKey: '2026-09-12',
+                alreadyClaimed: false,
+            },
+            pay: false,
+        });
+        await flush(fixture);
+        flipButton(fixture)!.click();
+        await flush(fixture);
+
+        expect(recordCoinFlip).toHaveBeenCalledWith(
+            expect.objectContaining({ dayKey: '2026-09-12' }),
+        );
+    });
+
+    it('is operable from the keyboard: the flip is a real button', async () => {
+        const { fixture } = render();
+        await flush(fixture);
+        const button = flipButton(fixture)!;
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.getAttribute('type')).toBe('button');
+        expect(button.hasAttribute('disabled')).toBe(false);
+    });
+});

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { existsSync, readFileSync } from 'node:fs';
@@ -7,6 +8,8 @@ import { TeamLogDialogComponent } from './team-log-dialog.component';
 import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
 import { TOWN_FEATURES } from '../../../config/town-features';
 import type { TownFeatureId } from '../../../config/town-features';
+import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import type { OverheardLine } from '../../../../core/services/story/hub-chatter.service';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -46,13 +49,14 @@ function gatesStub(rememberedIds: TownFeatureId[]) {
     return { snapshot: async () => rows };
 }
 
-async function render(rememberedIds: TownFeatureId[]) {
+async function render(rememberedIds: TownFeatureId[], overheard: OverheardLine[] = []) {
     await TestBed.configureTestingModule({
         imports: [TeamLogDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
             { provide: FeatureGateService, useValue: gatesStub(rememberedIds) },
+            { provide: HubChatterService, useValue: { overheard: signal(overheard) } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -105,6 +109,23 @@ describe('TeamLogDialogComponent', () => {
             lookup('story.square.log.town.placeholder'),
         );
         expect(el.querySelector('.feature-row')).toBeNull();
+    });
+
+    it('the Town tab reprints overheard chatter as text (the a11y copy)', async () => {
+        const { fixture, el } = await render([], [
+            { speaker: 'shop', speakerName: 'Kecleon (Provisions)', text: "It's eighty." },
+            { speaker: 'tmshop', speakerName: 'Kecleon (TMs)', text: 'It is seventy-five.' },
+        ]);
+        const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
+        (tabs[1] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        // The timed bubbles are gone; the words are still readable here.
+        expect(el.querySelector('.town-placeholder')).toBeNull();
+        const log = el.querySelector('.overheard');
+        expect(log?.getAttribute('role')).toBe('log');
+        expect(log?.querySelectorAll('li').length).toBe(2);
+        expect(log?.textContent).toContain('Kecleon (Provisions)');
+        expect(log?.textContent).toContain('It is seventy-five.');
     });
 
     it('rows are focusable buttons (keyboard/pad walkable, touch tappable)', async () => {

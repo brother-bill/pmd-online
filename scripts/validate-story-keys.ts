@@ -130,6 +130,26 @@ if (rpsBases.length === 0) {
 }
 for (const base of rpsBases) referenced.delete(base);
 
+/**
+ * Daily hub visitors (doc 20 §8) work the same way: one `keyBase` per pool
+ * species, three lines hanging off it. The pool itself lives in
+ * @singularity/pmd-contracts (api-time draws from the same table), so the
+ * table read here is the CLIENT's persona list — `daily-visitor.spec.ts` is
+ * the other half of the guard and holds it to the pool.
+ */
+const VISITOR_FILE = join(SRC, 'app/shared/config/daily-visitor.ts');
+const VISITOR_SUFFIXES = ['greet', 'want', 'opinion'];
+const visitorBases = [
+    ...readFileSync(VISITOR_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
+].map(match => match[1]);
+if (visitorBases.length < 20) {
+    fail(
+        `daily-visitor.ts yielded only ${visitorBases.length} visitor keyBase values — ` +
+            'the reader is stale (did the persona row format change?)',
+    );
+}
+for (const base of visitorBases) referenced.delete(base);
+
 // Dynamic families built with template literals, listed by hand:
 const VARIANTS = [
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
@@ -180,6 +200,7 @@ const VARIANTS = [
     ].map(v => `story.dojo.bout.${v}.name`),
     ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     ...rpsBases.flatMap(base => RPS_SUFFIXES.map(suffix => `${base}.${suffix}`)),
+    ...visitorBases.flatMap(base => VISITOR_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     // Home building (doc 22). Listing these by hand is the point: a new
     // furniture piece, placement rule or resident mood cannot ship without
     // its line, because the family is enumerated here and checked below.
@@ -255,6 +276,36 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
         if (stationed.has(id)) suffixes.push('closed', 'soon');
         for (const suffix of suffixes) {
             CONFIG_KEYS.push({ key: `${base}.${suffix}`, from: file });
+        }
+    }
+}
+
+// hub-chatter.ts (doc 20 §5): the ambient layer is entirely keyBase-built —
+// every cast member has `${keyBase}.name` and every chatter entry has
+// `${keyBase}.1 … .${lines}`. Without this block the whole town is invisible
+// to CI, which is exactly the failure doc 20 §9 warns about.
+{
+    const file = 'app/shared/config/hub-chatter.ts';
+    const text = readFileSync(join(SRC, file), 'utf-8');
+
+    const castBases = [...text.matchAll(/keyBase:\s*'(story\.cast\.[a-z0-9-]+)'/g)].map(
+        m => m[1],
+    );
+    if (castBases.length === 0) fail(`${file}: no cast keyBase values found — scraper broken?`);
+    for (const base of castBases) CONFIG_KEYS.push({ key: `${base}.name`, from: file });
+
+    // `keyBase` and `lines` are adjacent rows of the same literal, and the
+    // count is what says how many lines must exist — reading them as a pair
+    // is what makes "entry added, lines forgotten" fail here.
+    const entries = [
+        ...text.matchAll(/keyBase:\s*'(story\.chatter\.[a-z0-9-]+)',\s*\n\s*lines:\s*(\d+)/g),
+    ];
+    if (entries.length === 0) {
+        fail(`${file}: no chatter keyBase/lines pairs found — scraper broken?`);
+    }
+    for (const [, base, count] of entries) {
+        for (let i = 1; i <= Number(count); i++) {
+            CONFIG_KEYS.push({ key: `${base}.${i}`, from: file });
         }
     }
 }

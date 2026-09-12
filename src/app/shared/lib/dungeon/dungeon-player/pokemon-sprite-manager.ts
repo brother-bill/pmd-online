@@ -71,7 +71,7 @@ export class PokemonSpriteManager {
      */
     private readonly held = new Set<string>();
     /**
-     * Live holders per key, across every manager in the game.
+     * Live holders per key, across every manager in ONE game.
      *
      * Managers of one species share keys by construction — the narrowed
      * enemy manager and the boss's Idle/Walk cutscene stand-in both hold
@@ -79,8 +79,23 @@ export class PokemonSpriteManager {
      * second download. So a key is only really removed when its LAST holder
      * is destroyed; anything else would blank a sprite that is still on
      * screen.
+     *
+     * The SCOPE matters as much as the count, hence the WeakMap. These keys
+     * are not unique to a process: two Phaser games (a `phaser-game`
+     * component re-created, or the fake scene each spec builds its cast on)
+     * hold `Walk_Anim_0025_0000` in two unrelated registries. A count kept
+     * per process lets a live manager in one game veto eviction in the
+     * other — the key is decremented to 1 instead of 0, nothing is freed,
+     * and the atlas is pinned for as long as the process lives, which is the
+     * exact accumulation this refcount exists to prevent. So the counts hang
+     * off the registry they count into. `scene.textures` identifies it:
+     * Phaser gives one TextureManager per GAME (shared by every scene in
+     * it), and the animation and cache registries a manager writes to are
+     * that same game's, so they live and die with it.
      */
-    private static readonly refCounts = new Map<string, number>();
+    private static readonly refCounts = new WeakMap<object, Map<string, number>>();
+    /** This manager's registry's holder counts — see `refCounts`. */
+    private readonly counts: Map<string, number>;
 
     constructor(
         scene: Scene,
@@ -88,6 +103,7 @@ export class PokemonSpriteManager {
         opts?: { resolveUrl?: (rel: string) => string; animations?: readonly string[] },
     ) {
         this.scene = scene;
+        this.counts = PokemonSpriteManager.countsFor(scene);
         this.pokemonId = pokemonId.padStart(4, '0');
         this.baseRel = `sprites/${this.pokemonId}/`;
         this.baseUrl = this.baseRel;
@@ -146,13 +162,28 @@ export class PokemonSpriteManager {
         return resolved;
     }
 
+    /**
+     * The holder counts for the registry `scene` loads into, created on
+     * first use. Resolved once per manager, in the constructor, so eviction
+     * decrements the same map it incremented even if the scene is being
+     * torn down around it.
+     */
+    private static countsFor(scene: Scene): Map<string, number> {
+        const registry: object = (scene as { textures?: object }).textures ?? scene;
+        let counts = PokemonSpriteManager.refCounts.get(registry);
+        if (!counts) {
+            counts = new Map<string, number>();
+            PokemonSpriteManager.refCounts.set(registry, counts);
+        }
+        return counts;
+    }
+
     /** Record that this manager is one of the live holders of a cache key. */
     private hold(kind: 'tex' | 'json' | 'xml' | 'anim', key: string): void {
         const id = `${kind}:${key}`;
         if (this.held.has(id)) return;
         this.held.add(id);
-        const counts = PokemonSpriteManager.refCounts;
-        counts.set(id, (counts.get(id) ?? 0) + 1);
+        this.counts.set(id, (this.counts.get(id) ?? 0) + 1);
     }
 
     getAnimationNames(variantId?: string): string[] {
@@ -619,7 +650,7 @@ export class PokemonSpriteManager {
     }
 
     private releaseHeld(): void {
-        const counts = PokemonSpriteManager.refCounts;
+        const counts = this.counts;
         for (const id of this.held) {
             const remaining = (counts.get(id) ?? 1) - 1;
             if (remaining > 0) {

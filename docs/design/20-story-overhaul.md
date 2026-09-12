@@ -215,11 +215,30 @@ interface ChatterDef {
 }
 ```
 
+**As shipped** (`shared/config/hub-chatter.ts`), with four deltas worth
+naming: `lines` counts the entry's i18n lines so the validator can demand
+them; `needsCast` holds a `{{partner}}` line back until the cast resolves;
+`minPartySize`/`maxPartySize`/`partyHasSpecies` are the party-composition
+axis; and `region` is absent until doc 21's regions exist. `visitor` and
+`standing` are implemented but unused — the visitor has no sprite in the
+square yet, and nothing writes a standing, so shipping lines for either
+would be writing about people who are not there. Speaker ids ARE hub station
+keys: the one NPC identity the square already has, and the thing a bubble
+can be anchored to.
+
 **Staging.** Two-speaker entries play as a short exchange when the player walks
-within range of that pair, using `CutsceneStage` + `StoryTextDialog` — formats
-doc 14 §1 already lists as shipped. One-speaker entries are overhead lines. No
-new scene format, no new art. Exchanges are interruptible and never lock input:
-a bickering pair is scenery, not a cutscene.
+within range of that pair. One-speaker entries are overhead lines. No new scene
+format, no new art. Exchanges are interruptible and never lock input: a
+bickering pair is scenery, not a cutscene.
+
+*Implemented with speech bubbles, not `StoryTextDialog`.* The dialog is modal
+— it opens a CDK pane, traps focus and takes Space/Enter — which is precisely
+the thing an ambient line must never do, so the exchange reuses the chat
+bubble (`createSpeechBubble` + `ChatBubbleManager`, doc 23 §2) on its own
+manager instance, anchored over each speaker and glued on `postupdate`. One
+bubble is on screen at a time, each replacing the last, which reads as a
+back-and-forth and keeps the four Kecleon counters legible. A cutscene or a
+dialog opening mid-argument drops the remaining lines.
 
 **Selection is deterministic per day.** The eligible pool is filtered by
 `requires`, then picked with `hash(dayKey + pairId)`. Two consequences: the town
@@ -438,13 +457,13 @@ Cutting the whole of §5 leaves Act 1 and the spine untouched.
 ## Definition of done
 
 - [ ] Doc 13 §12 extended in place with rules 8–11 (or this doc's §3 referenced from it)
-- [ ] `hub-chatter.ts` config module + `ChatterDef` type + deterministic daily selection
-- [ ] Two-speaker exchange staging in the hub (interruptible, never input-locking)
-- [ ] Rank-band chatter axis wired to `rankForRp().tier`
-- [ ] `story.standing` on the story record (optional field, identity migration, `EMPTY_RECORD` default)
-- [ ] Team Log "What the town thinks" page
+- [x] `hub-chatter.ts` config module + `ChatterDef` type + deterministic daily selection
+- [x] Two-speaker exchange staging in the hub (interruptible, never input-locking)
+- [x] Rank-band chatter axis wired to `rankForRp().tier`
+- [ ] `story.standing` on the story record (optional field, identity migration, `EMPTY_RECORD` default) — `ChatterRequires.standing` reads it already (the record schema is passthrough, so the writer needs no migration); nothing writes one yet
+- [x] Team Log town page — shipped as **"Overheard in the square"**, the session log of ambient lines. This is also the ambient layer's accessible copy (bubbles are timed canvas text); standings-in-prose join the same page once a standing exists to print
 - [ ] `witnessed` actually written by the P2P scene path
-- [ ] Cast line tables for all twelve station / wandering NPCs, keyed
-- [ ] `validate-story-keys` reads config-module `keyBase` values
-- [ ] **Offline:** no proposal here performs a network call on the hub's critical path; every server-side idea in §6 has its authored offline face implemented, not just its failure handled
-- [ ] WCAG 2.2 AA on every new surface (Team Log page; chatter exchanges skippable by keyboard, gamepad and touch; live-region announcements)
+- [~] Cast line tables for all twelve station / wandering NPCs, keyed — the 14 station NPCs have keyed names and at least one line each (`hub-chatter.spec` fails if one goes silent); the wandering cast (Magnemite, the Bidoof gang, Team Rascal) has no sprite in the square yet
+- [x] `validate-story-keys` reads config-module `keyBase` values
+- [x] **Offline:** the ambient layer performs no network call at all — every input is the local save plus the pure tables here, and `hub-chatter.service.spec` fails if `fetch` is so much as touched. A local read that fails leaves the square quiet, never stuck
+- [x] WCAG 2.2 AA on the shipped surfaces: chatter never takes focus or input (nothing to skip — it is scenery), every line is re-readable as text in the Team Log's `role="log"` list, and the bubble pop respects `prefers-reduced-motion`

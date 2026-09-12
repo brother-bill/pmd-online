@@ -588,6 +588,29 @@ export const BALANCE = {
     /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
     chatBubbleMinMs: 2500,
     chatBubblePerCharMs: 40,
+    // ─── Ambient hub chatter (doc 20 §5) ───
+    /**
+     * How close the player must be to EVERY speaker of an entry before it can
+     * fire. Sized against the square's station spacing (the Kecleon counters
+     * are ~17px apart, Persian and Chansey ~120px), so a staged exchange only
+     * starts when the player can actually see both bubbles.
+     */
+    hubChatterRadiusPx: 96,
+    /** Quiet gap after any ambient exchange before the town may speak again. */
+    hubChatterCooldownMs: 14_000,
+    /**
+     * Reading time for one ambient line: this base plus `chatBubblePerCharMs`
+     * per character, capped by `hubChatterLineMaxMs`. The next speaker's
+     * bubble replaces it, so exactly one ambient bubble is ever on screen.
+     */
+    hubChatterLineGapMs: 1600,
+    hubChatterLineMaxMs: 4500,
+    /** An entry said within this window is suppressed (the no-repeat rule). */
+    hubChatterRepeatWindowMs: 6 * 60 * 1000,
+    /** …and so are the last N things the town said, whatever the clock says. */
+    hubChatterRecentMemory: 6,
+    /** Session cap on the Team Log's overheard page (memory bound, never persisted). */
+    hubChatterLogCap: 40,
 } as const;
 
 /**
@@ -607,6 +630,33 @@ export const MARKET = {
     pollIntervalMs: 15_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
+} as const;
+
+/**
+ * Daily cycle client behaviour (doc 20 §8 / doc 21 §4).
+ *
+ * The CONTENT is deliberately not here: the visitor pool, the prize pot and
+ * the win chance live in `daily-gen.ts` in @singularity/pmd-contracts,
+ * because api-time rolls against those and a second copy on this side would
+ * advertise a prize the server does not pay. What is left is how long this
+ * client waits, which the server has no opinion about.
+ */
+export const DAILY = {
+    /**
+     * Give up on `GET /pmd/daily` this fast. Short: the answer is only ever
+     * a correction to a computation this device has already done, so waiting
+     * longer buys nothing but a later visitor.
+     */
+    dayRequestTimeoutMs: 4_000,
+    /**
+     * Give up on a coin-flip claim this fast. Deliberately longer than the
+     * day read: this one is a WRITE the player pressed a button for, and an
+     * abort that beats a claim already landing turns into a "needs a
+     * connection" message for a flip the server recorded. That case is
+     * recoverable (the claim route is idempotent — the next attempt re-reads
+     * the stored roll), but it is still a wrong thing to have said.
+     */
+    claimTimeoutMs: 8_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

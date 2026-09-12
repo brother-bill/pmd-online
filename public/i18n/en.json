@@ -1194,7 +1194,9 @@
                     "forgotten": "Forgotten"
                 },
                 "town": {
-                    "placeholder": "The town keeps its opinions to itself. For now."
+                    "placeholder": "Nobody has said anything in earshot yet. Walk the square and listen.",
+                    "heading": "Overheard in the square",
+                    "hint": "Every line the town said where you could hear it, newest last."
                 }
             },
             "soon": {
@@ -1227,6 +1229,150 @@
                 "soon": "The plot is yours to build on — foundations arrive with a later expedition. Form 9-A, page two, is ready.",
                 "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
             }
+        },
+        "daily": {
+            "coin": {
+                "station": "Meowth's Coin Toss",
+                "station-spent": "Coin Toss (done today)",
+                "greet": "One toss a day, and the coin decides — not me, and not you. That's the only reason it's worth anything.",
+                "greet-spent": "You've had your toss today. The coin's asleep. Come back when the sun's been round again.",
+                "title": "Meowth's Coin Toss",
+                "loading": "Meowth turns the coin over, checking both faces are still where he left them.",
+                "intro": "One toss a day. Heads takes the pot; tails takes nothing but the walk home.",
+                "prize": "Today's pot: {{item}} and {{money}} Poké.",
+                "flip": "Flip the coin",
+                "flipping": "The coin is in the air…",
+                "won": "Heads! The pot is yours: {{item}} and {{money}} Poké.",
+                "lost": "Tails. Nothing today — and nothing lost but the asking.",
+                "spent-won": "Today's toss already came up heads: {{item}} and {{money}} Poké.",
+                "spent-lost": "Today's toss already came up tails. The next one belongs to tomorrow.",
+                "offline": "Meowth pockets the coin. “Can't toss what I can't write down. Come back when the post is running — your toss keeps till then.”",
+                "signed-out": "Meowth taps the ledger. “No name in the book, no toss. Sign in and the coin's yours — it'll keep till you do.”",
+                "close": "Step back"
+            }
+        },
+        "visitor": {
+            "pikachu": {
+                "greet": "Oh! Hello. Don't mind the sparks — my cheeks are still full of the storm out past the bridge.",
+                "want": "Somewhere flat and dry to nap where nobody will step on me. That bench looks promising.",
+                "opinion": "Everyone thinks the loud part of a Thunderbolt is letting it out. It isn't. It's holding it in."
+            },
+            "eevee": {
+                "greet": "Hi! Sorry. Hi. I practised saying that the whole way here and it still came out twice.",
+                "want": "Someone to tell me what I'm going to be. Nobody will. They all say that's the good part.",
+                "opinion": "The spring at the west edge is showing off. Water that glows is just water that can't sit still."
+            },
+            "charizard": {
+                "greet": "Mind the wings. I came down for a drink, not an audience.",
+                "want": "A proper thermal. The air in this valley is soup, and soup makes for a graceless landing.",
+                "opinion": "Any dungeon you can fly over was never a dungeon. That's why I walk into them like everyone else."
+            },
+            "blastoise": {
+                "greet": "Morning. Mind the puddle — that one's mine, I'm afraid.",
+                "want": "A whetstone that fits a cannon. Kecleon keeps handing me a rock and naming a price.",
+                "opinion": "Speed is a young Pokémon's answer. Pressure is the old one, and pressure always arrives."
+            },
+            "venusaur": {
+                "greet": "…Ah. Hello. Give me a moment, I only finished arriving on Tuesday.",
+                "want": "Six unbroken hours of sun and nobody asking me to move along.",
+                "opinion": "That plot up the west road isn't overgrown. It's patient. There is a difference."
+            },
+            "snorlax": {
+                "greet": "Mmf. Speak up, would you. I'm mostly asleep and entirely comfortable.",
+                "want": "Whatever is in that bag. No — don't show me. I'll only want it more.",
+                "opinion": "Rest is a move like any other. Nobody respects it because it doesn't make a noise."
+            },
+            "lapras": {
+                "greet": "Hello, small one. I came up the river as far as the bridge, so this square is as far as I get.",
+                "want": "News from the sea. Any of it. It's a long swim back and I like something to turn over.",
+                "opinion": "Everybody wants to cross the water. Almost nobody wants to learn it first."
+            },
+            "dragonite": {
+                "greet": "Delivery for— …no. Sorry. Force of habit. I'm off duty, I promise.",
+                "want": "To sit somewhere that isn't a cloud and eat something I didn't carry here myself.",
+                "opinion": "A parcel is a promise with a weight to it. So is a rescue. Same job, heavier paper."
+            },
+            "alakazam": {
+                "greet": "You're early. Not late — early. I had already accounted for you.",
+                "want": "Nothing, and that's the trouble with knowing how things end. You stop needing.",
+                "opinion": "Wobbuffet's quiz is better than mine ever was. It asks who you are. Mine only asked what you knew."
+            },
+            "gengar": {
+                "greet": "Boo. …Nothing? Not even a flinch? Tough square, this one.",
+                "want": "One good scream before sundown. Just the one. I'm not greedy.",
+                "opinion": "The frightening part of the dark isn't me. I'm the friendly part. Remember that down in the caves."
+            },
+            "scizor": {
+                "greet": "State your business briefly. I have eleven minutes and I intend to keep four.",
+                "want": "A flat stone and no conversation. My claws have gone soft on soft ground.",
+                "opinion": "Armour isn't for surviving hits. It's for not having to think about them mid-swing."
+            },
+            "heracross": {
+                "greet": "HELLO! …Sorry. I'm told I do that. It's the sap.",
+                "want": "A tree with honest sap in it. Every tree here is decorative. Decorative trees are a cruel joke.",
+                "opinion": "If you can lift it, it isn't heavy. If you can't, fetch someone who can. That's the whole of teamwork."
+            },
+            "espeon": {
+                "greet": "I felt you coming up the path. It isn't a trick — you walk very loudly.",
+                "want": "The warm flagstone by the medallion. To myself. Until the sun moves off it.",
+                "opinion": "Tomorrow is mostly today with the details changed. People find it rude of me to say so."
+            },
+            "umbreon": {
+                "greet": "You've caught me out in daylight. Don't tell anyone. I have a reputation to keep dim.",
+                "want": "Shade, and an exit behind me. In that order, and neither is negotiable.",
+                "opinion": "My sibling thinks seeing ahead is the gift. Seeing in the dark is the one that gets used."
+            },
+            "tyranitar": {
+                "greet": "I'll stand out here, if it's all the same. Last town, I leaned on a wall and it stopped being a wall.",
+                "want": "To be handed something to help with that isn't demolition. Once. Anything.",
+                "opinion": "The sandstorm isn't temper, it's weather. I stopped apologising for weather years ago."
+            },
+            "blaziken": {
+                "greet": "Good — someone's still moving at this hour. The rest of this square is asleep on its feet.",
+                "want": "A sparring partner who doesn't stop at the first burn. They're rarer than you'd hope.",
+                "opinion": "The dojo has the right idea and the wrong floor. You cannot pivot on flagstones."
+            },
+            "gardevoir": {
+                "greet": "Hello. You're carrying something heavy, and I don't mean the bag.",
+                "want": "To see somebody through their worst day and out the other side of it. It's the only errand I run.",
+                "opinion": "A shield you raise for yourself is half a shield. Ask me how I came to know that."
+            },
+            "aggron": {
+                "greet": "This isn't my mountain, so I am being polite. Do notice how polite I'm being.",
+                "want": "Iron. Not ore — worked iron. Kecleon insists that isn't a food category.",
+                "opinion": "Everything on my mountain gets counted. That includes the intruders. Especially the intruders."
+            },
+            "absol": {
+                "greet": "Don't. Whatever you were about to say about me turning up — don't.",
+                "want": "One town, one day, where nobody checks the sky the moment I arrive.",
+                "opinion": "I don't cause it. I only get there first. Somebody has to, and it may as well be someone who can take it."
+            },
+            "milotic": {
+                "greet": "Careful — the stones are wet where I've come through. I do apologise. I trail.",
+                "want": "Still water and no audience. I manage precisely one of those on most days.",
+                "opinion": "Beauty is a weather system. It settles a fight before it starts, and people call that an ornament."
+            },
+            "salamence": {
+                "greet": "I came in a little fast. Was that hedge important? It was already like that. Mostly.",
+                "want": "Altitude. This valley has a ceiling and I keep finding it with my head.",
+                "opinion": "I spent my whole childhood wanting to fly. Nobody warns you that the landing is the skill."
+            },
+            "metagross": {
+                "greet": "Good. A variable. I have been standing here solving this square and it had become trivial.",
+                "want": "A problem with more than one right answer. The square has run out of them.",
+                "opinion": "Four brains agree about nearly everything, which is the single most boring fact about me."
+            },
+            "lucario": {
+                "greet": "Your aura is steady. That's rarer than strong, and worth a good deal more.",
+                "want": "To train somebody who asks why more often than they ask how much stronger.",
+                "opinion": "The guild's lamp is honest work. Light doesn't summon anything — it only stops things being lost."
+            },
+            "garchomp": {
+                "greet": "You're slow. That's not an insult. It's true of everyone I meet.",
+                "want": "Open ground and a straight line. This square is nothing but corners.",
+                "opinion": "Everyone trains for the long fight. Very little lasts that long if you're quick enough about it."
+            },
+            "shiny": "Their coat catches the light wrong — brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
         },
         "market": {
             "title": "Trade Post",
@@ -2470,6 +2616,195 @@
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
                 "scaleReset": "Reset to default"
             }
+        },
+        "cast": {
+            "shop": {
+                "name": "Kecleon (Provisions)"
+            },
+            "tmshop": {
+                "name": "Kecleon (TMs)"
+            },
+            "megashop": {
+                "name": "Kecleon (Stones)"
+            },
+            "wareshop": {
+                "name": "Kecleon (Wares)"
+            },
+            "storage": {
+                "name": "Kangaskhan"
+            },
+            "team": {
+                "name": "Chansey"
+            },
+            "bank": {
+                "name": "Persian"
+            },
+            "quiz": {
+                "name": "Wobbuffet"
+            },
+            "party": {
+                "name": "Munchlax"
+            },
+            "spring": {
+                "name": "Manaphy"
+            },
+            "guild": {
+                "name": "Ampharos"
+            },
+            "post": {
+                "name": "Pelipper"
+            },
+            "dojo": {
+                "name": "Marowak"
+            },
+            "pond": {
+                "name": "Whiscash"
+            }
+        },
+        "chatter": {
+            "kecleon-eighty": {
+                "1": "Eighty. It's eighty, and he knows it's eighty.",
+                "2": "It is seventy-five at my counter. That is not a crime. That is a price.",
+                "3": "He undercuts me and then he tells them it's about philosophy!",
+                "4": "…It is about philosophy. A berry is a habit. A TM is a decision."
+            },
+            "kecleon-market-day": {
+                "1": "MARKET DAY! Everything fresh! Everything eighty!",
+                "2": "Everything is eighty every day, brother.",
+                "3": "Not with the sign up, it isn't. The sign makes it an event."
+            },
+            "kecleon-rugs": {
+                "1": "Cousin. Your berries are on my rugs.",
+                "2": "Your rugs are under my berries. Notice the difference.",
+                "3": "…The rugs were here on Tuesday. I remember Tuesday."
+            },
+            "kecleon-stones": {
+                "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
+                "2": "My brothers don't stock these. My brothers can't lift these."
+            },
+            "persian-chansey-filing": {
+                "1": "Chansey. You have filed the guild's lamp receipts under L.",
+                "2": "Lamps, dear.",
+                "3": "Under L. For lamps. They are an expense.",
+                "4": "They are not an expense, dear. They're a list."
+            },
+            "ampharos-pelipper-lamps": {
+                "1": "Forty a month, Persian calls it. As though it were a number.",
+                "2": "It is a number, Guildmaster. I stamp it on the first of every month.",
+                "3": "…You stamp it beautifully. It is still forty names."
+            },
+            "manaphy-whiscash-lifted": {
+                "1": "You may approach. …You are already approaching. Stop. Approach properly.",
+                "2": "Ho ho ho. Somebody picked the little one up again, did they.",
+                "3": "Croagunk picked me up ONE time and this pond has not been quiet since."
+            },
+            "munchlax-rematch": {
+                "1": "Best of three? Best of three. Come on.",
+                "2": "That is the same as best of one, only longer.",
+                "3": "…I like longer!"
+            },
+            "kangaskhan-ledger": {
+                "1": "The Guildmaster came asking after an old ledger again this morning.",
+                "2": "…Mm."
+            },
+            "charter-third-shelf": {
+                "1": "It was on the third shelf. The ledger was on the third shelf the entire time.",
+                "2": "It was safe.",
+                "3": "It was hidden, Kangaskhan.",
+                "4": "It was safe, and it was findable. Those are different shelves."
+            },
+            "ampharos-slow": {
+                "1": "…I'll get there. I would rather be slow and right than quick and quoted.",
+                "2": "Persian is quick. Persian is very quick. Ask him what the lamps are for."
+            },
+            "persian-solvent": {
+                "1": "The guild is solvent this quarter. Nobody will say so out loud.",
+                "2": "They will say the lamps are lit. Somebody paid for the lamps."
+            },
+            "persian-interest": {
+                "1": "Interest is only the world remembering it lent you something.",
+                "2": "…Yes. I did think of that myself."
+            },
+            "chansey-4b": {
+                "1": "Form 4-B, dear. …You have done Form 4-B. I watched you do it.",
+                "2": "I have the copy right here. I would simply like a second one."
+            },
+            "chansey-renumber": {
+                "1": "Three of you on the roster now — and if you renumber it mid-week, dear, I will know."
+            },
+            "kangaskhan-shelf": {
+                "1": "I keep things safe until they're remembered.",
+                "2": "Yours are on the third shelf. They have always been on the third shelf."
+            },
+            "kangaskhan-alone": {
+                "1": "Travelling alone today.",
+                "2": "…Third shelf, if you change your mind about the spare rope."
+            },
+            "kangaskhan-partner": {
+                "1": "{{partner}} came by yesterday and asked me what a safe was.",
+                "2": "I said it's a promise with a door on it. They wrote that down."
+            },
+            "wobbuffet-job": {
+                "1": "I don't tell you who you are. I ask. That's the whole job.",
+                "2": "Xatu tells them. That isn't the job. That's the end of the job."
+            },
+            "wobbuffet-unasked": {
+                "1": "Nobody has ever asked me who I am.",
+                "2": "…I would answer. I would have to think about it. But I would answer."
+            },
+            "munchlax-tell": {
+                "1": "I do not have a tell. Everyone says I have a tell. I don't.",
+                "2": "…Which table were you going to sit at? No reason."
+            },
+            "manaphy-approach": {
+                "1": "You may approach.",
+                "2": "…You were already approaching. Those are not the same thing."
+            },
+            "pelipper-leaf": {
+                "1": "That is not a stamp. That is a leaf.",
+                "2": "…It is a very good leaf. It is not a stamp."
+            },
+            "marowak-bow": {
+                "1": "Come in, bow. Go out, bow. The middle is negotiable.",
+                "2": "They hand out tickets in the yard for winning. We hand out nothing. Notice the difference."
+            },
+            "whiscash-water": {
+                "1": "Ho ho. The water remembers more than I do, and it never says a word.",
+                "2": "The little one at the spring says I tell it wrong. The little one wasn't there."
+            },
+            "rank-who-are-they": {
+                "1": "Who are they?",
+                "2": "New. They'll be gone by the rains."
+            },
+            "rank-bronze-lot": {
+                "1": "That is {{team}}. The Bronze lot. The ones who did Tiny Woods.",
+                "2": "Everyone does Tiny Woods, dear.",
+                "3": "…Everyone starts Tiny Woods."
+            },
+            "rank-torchic": {
+                "1": "Say what you like about {{team}} — they went back for the Torchic.",
+                "2": "One Torchic. And you will bring it up for a year."
+            },
+            "rank-deference": {
+                "1": "You don't just talk to them, they're—",
+                "2": "I have known that lot since they couldn't hold a stick. I'll talk to them.",
+                "3": "…Can I come?"
+            },
+            "rank-legend": {
+                "1": "…and then they carried Lugia out on their back!",
+                "2": "That is not what happened.",
+                "3": "It is what happened emotionally."
+            },
+            "bidoof-business-partner": {
+                "1": "Hey! Hey, everyone, it's the business partner!",
+                "2": "The what?",
+                "3": "The Bidoof have a partner now. They have a fund. There's a jar and everything."
+            },
+            "bidoof-handed-back": {
+                "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
+                "2": "…Financially, that is a catastrophe.",
+                "3": "I have filed it as a credit. I decided."
+            }
         }
     },
     "species": {
@@ -2481,7 +2816,29 @@
         "sentret": "Sentret",
         "bidoof": "Bidoof",
         "mewtwo": "Mewtwo",
-        "lugia": "Lugia"
+        "lugia": "Lugia",
+        "pikachu": "Pikachu",
+        "eevee": "Eevee",
+        "blastoise": "Blastoise",
+        "venusaur": "Venusaur",
+        "snorlax": "Snorlax",
+        "lapras": "Lapras",
+        "dragonite": "Dragonite",
+        "gengar": "Gengar",
+        "scizor": "Scizor",
+        "heracross": "Heracross",
+        "espeon": "Espeon",
+        "umbreon": "Umbreon",
+        "blaziken": "Blaziken",
+        "gardevoir": "Gardevoir",
+        "aggron": "Aggron",
+        "absol": "Absol",
+        "milotic": "Milotic",
+        "salamence": "Salamence",
+        "metagross": "Metagross",
+        "lucario": "Lucario",
+        "garchomp": "Garchomp",
+        "meowth": "Meowth"
     },
     "touch_controls": {
         "move": "Move",

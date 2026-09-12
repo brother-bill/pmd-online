@@ -36,12 +36,15 @@ import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-l
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
+import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
+import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
+import { DailyCycleService } from '../daily/daily-cycle.service';
+import { TownRecordsService } from '../town-records/town-records.service';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    | 'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party'
-    | 'pond' | 'log' | 'yard' | 'dojo' | 'post' | 'rps',
+    'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond' | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -63,6 +66,8 @@ const HUB_STATION_DIALOGS: Record<
     pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
+    /** Meowth's once-a-day coin toss (doc 21 §4). */
+    coin: { component: CoinFlipDialogComponent },
 };
 
 /**
@@ -91,6 +96,9 @@ export class TestApiService {
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
+    private readonly chatter = inject(HubChatterService);
+    private readonly dailyCycle = inject(DailyCycleService);
+    private readonly townRecords = inject(TownRecordsService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -227,6 +235,19 @@ export class TestApiService {
                     seq: e.seq,
                 })),
 
+            /**
+             * Ambient town chatter (doc 20 §5): what the square has said in
+             * earshot this session, in order. The bubbles are timed canvas
+             * text, so this — like the Team Log page it mirrors — is the
+             * only way to assert on the layer from outside.
+             */
+            hubChatter: () =>
+                this.chatter.overheard().map(line => ({
+                    speaker: line.speaker,
+                    speakerName: line.speakerName,
+                    text: line.text,
+                })),
+
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
             getRoster: () => this.save.getRoster(),
@@ -346,6 +367,27 @@ export class TestApiService {
              * `source: 'local'`) without guessing from pixels.
              */
             homeDirectory: async () => this.homes.directory(),
+            /**
+             * The day as the hub sees it (doc 21 §4): day key, visitor, coin
+             * prize and `source`. A probe asserts the offline face — that
+             * with the API unreachable the SAME visitor still appears, from
+             * the local computation — instead of guessing from the sprite.
+             */
+            dailyCycle: async () => this.dailyCycle.resolve(),
+            /**
+             * Whether today's coin flip is already spent, per the record that
+             * survives a reload. Paired with `dailyCycle()` this is the whole
+             * observable state of the one-shot.
+             */
+            coinFlipState: async () => {
+                const day = await this.dailyCycle.resolve();
+                return {
+                    dayKey: day.dayKey,
+                    source: day.source,
+                    spent: await this.townRecords.coinFlipSpentToday(day.dayKey),
+                    outcome: await this.townRecords.coinFlipOutcome(day.dayKey),
+                };
+            },
             /**
              * Walk into a home. `model:<id>` and `async:<userId>` resolve
              * without a peer; a live visit needs a party, so e2e uses the

@@ -107,6 +107,10 @@ import {
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { HubChatterService } from '../../services/story/hub-chatter.service';
+import type { ChatterPlay } from '../../services/story/hub-chatter.service';
+import { HUB_CAST } from '../../../shared/config/hub-chatter';
+import type { HubCastId } from '../../../shared/config/hub-chatter';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
@@ -136,6 +140,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
+import { DailyCycleService } from '../../services/daily/daily-cycle.service';
+import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
 
 /**
@@ -167,6 +174,8 @@ type StationKey =
     | 'yard-chess'
     | 'yard-gummi'
     | 'yard-memory'
+    | 'coin'
+    | 'visitor'
     | 'rps';
 
 interface HubStation {
@@ -195,6 +204,32 @@ interface HubStation {
 /** Walk-up interaction radius in pixels. */
 const STATION_RADIUS = 56;
 
+/**
+ * How long one ambient line holds the square's single chatter bubble: long
+ * enough to read, capped so a four-line argument doesn't outlast the walk
+ * past it. Same per-character rate as chat, so the two read at one speed.
+ */
+function chatterLineDelay(text: string): number {
+    return Math.min(
+        BALANCE.hubChatterLineMaxMs,
+        BALANCE.hubChatterLineGapMs + text.length * BALANCE.chatBubblePerCharMs,
+    );
+}
+
+/**
+ * Where the day's visitor stands (doc 20 §8) — the north rim of the
+ * crossroads medallion, which is the one spot in the square everybody walks
+ * past on the way to everywhere else.
+ *
+ * Picked off the live map rather than guessed: the hub tilemap's `obstacles`
+ * object layer is the only thing that collides here (`createColliders`), and
+ * this point is >26px clear of every collider in it and >90px from every
+ * other station, so the visitor never overlaps a prop or steals another
+ * station's walk-up prompt. A Tiled "Stations" point named 'visitor'
+ * overrides it, exactly like every hardcoded station coordinate.
+ */
+const VISITOR_POINT = { x: 505, y: 268 } as const;
+
 export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
@@ -204,6 +239,7 @@ export class HubWorldScene extends BaseScene {
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly session = inject(PartySessionService);
     private readonly raidSchedule = inject(RaidScheduleService);
+    private readonly dailyCycle = inject(DailyCycleService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
@@ -220,6 +256,7 @@ export class HubWorldScene extends BaseScene {
     private readonly trans = inject(TranslationService);
     private readonly fishing = inject(FishingService);
     private readonly chat = inject(ChatService);
+    private readonly chatter = inject(HubChatterService);
 
     /** Pokémon Square stations (doc 08) — positions picked on the live map (dev click logger). */
     private readonly stations: HubStation[] = [
@@ -235,6 +272,12 @@ export class HubWorldScene extends BaseScene {
         { key: 'bank', label: 'Persian Bank', x: 653, y: 259, npcId: '0053', npcName: 'Persian' },
         { key: 'board', label: 'Bulletin Board', x: 430, y: 400 },
         { key: 'quiz', label: 'Quiz Tent', x: 652, y: 474, npcId: '0202', npcName: 'Wobbuffet' },
+        // Meowth's coin toss (doc 21 §4): the once-a-day one-shot. He stands
+        // on the east arm of the crossroads, a few steps off the medallion
+        // the day's visitor takes. Coordinates read off the live map's
+        // obstacle layer (clear of every collider, >80px from every other
+        // station); a Tiled "Stations" point named 'coin' overrides them.
+        { key: 'coin', label: "Meowth's Coin Toss", labelKey: 'story.daily.coin.station', x: 575, y: 305, npcId: '0052', npcName: 'Meowth' },
         { key: 'party', label: 'Play Together', x: 388, y: 264, npcId: '0446', npcName: 'Munchlax' },
         { key: 'spring', label: 'Luminous Spring', x: 60, y: 340, npcId: '0490', npcName: 'Manaphy' },
         // Lampkeepers' Guild (doc 15 A1-4) — Ampharos, the Light Pokémon.
@@ -302,6 +345,19 @@ export class HubWorldScene extends BaseScene {
     private pondUnlocked = false;
     private pondSprite?: Phaser.GameObjects.Sprite;
     private pondLabel?: Phaser.GameObjects.Text;
+    /** Every Tiled "Stations" point by name — see applyStationAnchors. */
+    private readonly stationAnchors = new Map<string, { x: number; y: number }>();
+    /**
+     * Bumped on every hub entry. The scene INSTANCE is reused across
+     * transitions (remove: false), so a visit's async tail can still be
+     * awaiting when the next visit starts — anything that stages an object
+     * after an await compares this and bails if the square has moved on.
+     */
+    private hubVisitId = 0;
+    /** Meowth's label, re-read after a flip so "done today" shows in-world. */
+    private coinLabel?: Phaser.GameObjects.Text;
+    /** Today's flip already claimed, per the mirrored record (doc 21 §4). */
+    private coinFlipSpent = false;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
     /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
@@ -326,6 +382,19 @@ export class HubWorldScene extends BaseScene {
     private lastHubPresenceSync = 0;
     /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /**
+     * Ambient town chatter (doc 20 §5) — a SECOND bubble layer, over the
+     * station NPCs. Separate from `chatBubbles` because the two have
+     * different anchors and different lifetimes, and because a teammate's
+     * message must never be evicted by Kecleon having an opinion.
+     */
+    private chatterBubbles?: ChatBubbleManager;
+    /** Wall-clock ms before which the town stays quiet (cooldown + entry grace). */
+    private chatterQuietUntil = 0;
+    /** An exchange is mid-flight — nothing else may start. */
+    private chatterSpeaking = false;
+    /** The one pending next-line timer (exchanges never overlap). */
+    private chatterTimer?: Phaser.Time.TimerEvent;
     background!: GameObjects.Image;
     camera!: Phaser.Cameras.Scene2D.Camera;
     private obstacles!: Phaser.Physics.Arcade.StaticGroup;
@@ -396,6 +465,7 @@ export class HubWorldScene extends BaseScene {
     override onInit() {}
 
     override async onCreate(data?: { from?: string }) {
+        this.hubVisitId++;
         // Bulletin board Expeditions tab → reopen the frozen-run review
         // (resume/abandon). EventBus so BOTH open paths (station walk-up
         // and the e2e test-api hook) reach the scene the same way.
@@ -509,6 +579,14 @@ export class HubWorldScene extends BaseScene {
         this.pondUnlocked = await this.storyState.hasBeat('square.pond');
         await this.createStations();
 
+        // The daily cycle (doc 20 §8 / doc 21 §4). Deliberately NOT awaited:
+        // the visitor is one server round-trip behind the rest of the square
+        // and arriving a moment late is invisible, whereas holding the fade-in
+        // on a network read is exactly the "hub blocked by a fetch" the
+        // offline rule forbids. Both calls self-guard on scene.isActive().
+        void this.createDailyVisitor();
+        void this.refreshCoinStation();
+
         // The west road (doc 22 §2): forgotten sign or open exit to the plot
         await this.createPlotGate();
 
@@ -615,13 +693,45 @@ export class HubWorldScene extends BaseScene {
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
+        // Ambient chatter (doc 20 §5): the town talking without being asked.
+        // Same bubble craft as chat, anchored ABOVE the station sign so the
+        // label stays readable, and glued on postupdate for the same reason
+        // the interact prompt is — update() lags a physics step and the text
+        // visibly shakes. (The NPCs are static today; a wandering cast is
+        // coming, and an anchor that only works for furniture is a trap.)
+        this.chatterBubbles = new ChatBubbleManager(this, text =>
+            createSpeechBubble(this, text, {
+                textSizeWorldPx: 8,
+                resolution: Math.max(
+                    1,
+                    Math.round(HubWorldScene.HUB_ZOOM * 0.5 * (window.devicePixelRatio || 1)),
+                ),
+                depth: 62,
+                maxWidthPx: 130,
+                reducedMotion,
+            }),
+        );
+        this.events.on('postupdate', () =>
+            this.chatterBubbles?.updatePositions(key => this.chatterAnchor(key)),
+        );
+        this.events.on('update', () => this.updateAmbientChatter());
+        // One cooldown of quiet on arrival: the square fades in, story beats
+        // get first refusal, and nobody bickers over a cutscene.
+        this.chatterQuietUntil = Date.now() + BALANCE.hubChatterCooldownMs;
+        void this.chatter.refresh();
+
         // Team management / Luminous Spring can change WHO the leader is or
         // what species they are — when any UI closes, re-check and swap the
         // walking sprite in place (evolution + leader-change sprite bug).
         let uiWasCaptured = false;
         this.events.on('update', () => {
             const captured = this.dialogService.hasOpenDialogs() || this.hubMenu.open();
-            if (uiWasCaptured && !captured) void this.refreshLeaderSprite();
+            if (uiWasCaptured && !captured) {
+                void this.refreshLeaderSprite();
+                // A station visit can change rank, party or a story beat —
+                // all of them gate chatter, so re-snapshot on the way out.
+                void this.chatter.refresh();
+            }
             uiWasCaptured = captured;
         });
 
@@ -1627,6 +1737,12 @@ export class HubWorldScene extends BaseScene {
                 this.westSpawn = { x: Math.round(obj.x), y: Math.round(obj.y) };
                 continue;
             }
+            // Remembered by name as well as applied: the day's visitor is
+            // added to `stations` AFTER create (its species isn't known until
+            // the daily cycle resolves), so by the time it exists the map is
+            // long out of scope. Without this its Tiled point would be the
+            // one anchor in the square that silently did nothing.
+            this.stationAnchors.set(obj.name, { x: Math.round(obj.x), y: Math.round(obj.y) });
             const station = this.stations.find(s => s.key === obj.name);
             if (station) {
                 station.x = Math.round(obj.x);
@@ -1805,17 +1921,24 @@ export class HubWorldScene extends BaseScene {
     }
 
     /**
-     * Station sign — the dojo's changes when nobody is manning it yet.
+     * The words over a station.
      *
-     * `labelKey` wins when a row has one: keyed town content renders in the
-     * player's language, and the `label` literal is only the pre-i18n
-     * fallback (the same rule feature stations follow below). It was
-     * declared on the Play Yard rows and never read, so four signs and
-     * their [E] prompts were hardcoded English.
+     * `labelKey` wins over `label` wherever it is set — the literal is the
+     * pre-i18n fallback, not the shipped string. (It was declared and then
+     * never read, so the Play Yard's four keyed labels were rendering their
+     * English literals in every locale; honouring it here is that fix and
+     * the daily stations' only route to a keyed name.)
+     *
+     * Two stations also state a live condition in words rather than by
+     * colour: the dojo while its doors are shut, and Meowth once today's
+     * flip is spent.
      */
     private stationLabel(station: HubStation): string {
         if (station.key === 'dojo' && !this.dojoUnlocked) {
             return this.storyText('story.square.dojo.label.closed');
+        }
+        if (station.key === 'coin' && this.coinFlipSpent) {
+            return this.storyText('story.daily.coin.station-spent');
         }
         return station.labelKey ? this.storyText(station.labelKey) : station.label;
     }
@@ -1853,6 +1976,7 @@ export class HubWorldScene extends BaseScene {
                 .setDepth(50);
             this.keepLabelOnMap(label);
             if (station.key === 'pond') this.pondLabel = label;
+            if (station.key === 'coin') this.coinLabel = label;
 
             // Forgotten-place prop (doc 19): a sign, grayed out — the label
             // text plus the prop carry the state, never colour alone (the
@@ -1911,6 +2035,176 @@ export class HubWorldScene extends BaseScene {
             .setVisible(false);
     }
 
+    // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
+
+    /**
+     * The Pokémon visiting the square today.
+     *
+     * Who it is comes from `DailyCycleService`: api-time's answer when it can
+     * be had, the identical pure function on the device clock when it cannot
+     * (doc 21 §6 fallback 1). Either way every player on a given UTC day gets
+     * the same visitor, which is the whole promise of the feature — and an
+     * offline player is never told anything is wrong, because from where they
+     * stand nothing is.
+     *
+     * Failures degrade one step at a time and never reach the player as an
+     * error: no persona for the species (a contract ahead of this client) or
+     * no sprite on the CDN means the square is simply empty today, which is
+     * doc 21 §6's third fallback — content that is genuinely optional does
+     * not happen, silently.
+     */
+    private async createDailyVisitor(): Promise<void> {
+        const visitId = this.hubVisitId;
+        // The scene instance is reused across transitions, so last visit's
+        // entry is still in the array — drop it before adding today's, or the
+        // square accumulates visitors one dungeon run at a time.
+        const stale = this.stations.findIndex(s => s.key === 'visitor');
+        if (stale >= 0) this.stations.splice(stale, 1);
+        this.stationNpcSprites.delete('visitor');
+
+        const day = await this.dailyCycle.resolve();
+        // A previous visit's resolve can still be in flight when the next one
+        // starts (a quick dungeon in and out beats the 4s day read), and two
+        // tails both pushing would stage two visitors on one square.
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) {
+            console.warn(
+                `[Daily] no persona for ${day.visitor.species} — no visitor in the square today`,
+            );
+            return;
+        }
+
+        const name = this.storyState.speciesName(day.visitor.species);
+        const anchor = this.stationAnchors.get('visitor') ?? VISITOR_POINT;
+        const station: HubStation = {
+            key: 'visitor',
+            label: name,
+            x: anchor.x,
+            y: anchor.y,
+            npcId: String(day.visitor.dexNo).padStart(4, '0'),
+            npcName: name,
+        };
+        this.stations.push(station);
+
+        const label = this.addHubText(station.x, station.y - 30, name, 12, { color: '#ffffff' })
+            .setOrigin(0.5, 1)
+            .setDepth(50);
+        this.keepLabelOnMap(label);
+
+        try {
+            // A visitor stands and idles like any counter NPC, so it takes the
+            // same narrow set — never a FULL load (see sprite-animation-sets).
+            const manager = await this.pokemonLoader.loadPokemon(this, station.npcId!, name, {
+                shiny: day.visitor.shiny,
+                animations: HUB_NPC_ANIMATIONS,
+            });
+            if (!manager || !this.scene.isActive() || visitId !== this.hubVisitId) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const sprites = driver.initSprites(station.x, station.y);
+            driver.ensureAnimations();
+            driver.setIdle('down');
+            sprites.sprite.setDepth(40);
+            this.stationNpcSprites.set('visitor', sprites);
+        } catch {
+            /* The sprite is flavor — the visitor is still talkable */
+        }
+    }
+
+    /**
+     * Today's visitor, in their own voice: a greeting, one want and one
+     * opinion (doc 20 §8 rule 2). Nothing here is a reward and nothing here
+     * gates anything, so it is identical offline.
+     */
+    private async openVisitorStation(): Promise<void> {
+        const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+        const persona = visitorPersona(day.visitor.species);
+        if (!persona) return;
+        const speaker = {
+            dexNo: day.visitor.dexNo,
+            name: this.storyState.speciesName(day.visitor.species),
+            emotion: 'Normal',
+        };
+        const lines: StoryLine[] = VISITOR_LINE_SUFFIXES.map(suffix => ({
+            text: this.storyText(`${persona.keyBase}.${suffix}`),
+            speaker,
+        }));
+        // The shiny coat is a roughly-once-a-month flourish: SAY it as well
+        // as render it, or a player who can't make out the palette never
+        // learns that today's visitor was the rare one.
+        if (day.visitor.shiny) {
+            lines.unshift({ text: this.storyText('story.visitor.shiny') });
+        }
+        this.dialogBusy = true;
+        try {
+            await this.sayStory(lines);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * Re-read whether today's flip is spent and say so over Meowth's head.
+     *
+     * Local-only and total: the day key comes from the last resolution (or
+     * this device's clock) and the record is in the save, so this answers
+     * with the server down. A read that throws leaves the label alone rather
+     * than inventing an available flip.
+     */
+    private async refreshCoinStation(): Promise<void> {
+        try {
+            const day = this.dailyCycle.current() ?? this.dailyCycle.localDay();
+            this.coinFlipSpent = await this.townRecords.coinFlipSpentToday(day.dayKey);
+        } catch {
+            return;
+        }
+        if (!this.scene.isActive() || !this.coinLabel?.scene) return;
+        const station = this.stations.find(s => s.key === 'coin');
+        if (!station) return;
+        this.coinLabel.setText(this.stationLabel(station));
+        this.keepLabelOnMap(this.coinLabel);
+    }
+
+    /**
+     * Meowth's coin toss (doc 21 §4): one line in his voice, then the panel.
+     *
+     * The refusal path lives in the panel, not here — the toss is offered the
+     * same way whether or not the server can be reached, and the honest "it
+     * needs a connection" is said once the player has actually asked for it.
+     * Anything else would be a station that greys itself out for a player who
+     * is simply offline.
+     */
+    private async openCoinFlipStation(): Promise<void> {
+        const meowth = {
+            dexNo: 52,
+            name: this.storyState.speciesName('Meowth'),
+            emotion: 'Normal',
+        };
+        await this.refreshCoinStation();
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([
+                {
+                    text: this.storyText(
+                        this.coinFlipSpent
+                            ? 'story.daily.coin.greet-spent'
+                            : 'story.daily.coin.greet',
+                    ),
+                    speaker: meowth,
+                },
+            ]);
+        } finally {
+            this.dialogBusy = false;
+        }
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(CoinFlipDialogComponent);
+        ref.closed.subscribe(() => {
+            this.dialogBusy = false;
+            void this.refreshCoinStation();
+        });
+    }
+
     /**
      * Forgotten-pond stand-in (T0's pattern, T3's flag): while locked the
      * elder and his sign wear the graypatch gray (0x9aa0a8 — the same coat
@@ -1964,6 +2258,120 @@ export class HubWorldScene extends BaseScene {
         } else {
             this.interactPrompt.setVisible(false);
         }
+    }
+
+    // ─── Ambient chatter (doc 20 §5) ───
+
+    /** Every cast id the hub knows how to stage a line for. */
+    private static readonly CHATTER_CAST_IDS: ReadonlySet<string> = new Set(
+        HUB_CAST.map(member => member.id),
+    );
+
+    /**
+     * Where an ambient bubble hangs: above the NPC AND above its station
+     * sign (labels sit at y-30 with a 12px box), so a line never covers the
+     * name of the shop it is about.
+     */
+    private chatterAnchor(castId: string): { x: number; y: number } | null {
+        const npc = this.stationNpcSprites.get(castId);
+        if (!npc || !npc.sprite.visible) return null;
+        return { x: npc.sprite.x, y: npc.sprite.y - 46 };
+    }
+
+    /** Cast members whose sprite is standing within earshot of the player. */
+    private castInEarshot(): Set<HubCastId> {
+        const sprite = this.player?.sprite;
+        const present = new Set<HubCastId>();
+        if (!sprite) return present;
+        for (const [key, npc] of this.stationNpcSprites) {
+            if (!HubWorldScene.CHATTER_CAST_IDS.has(key) || !npc.sprite.visible) continue;
+            const distance = Phaser.Math.Distance.Between(
+                sprite.x,
+                sprite.y,
+                npc.sprite.x,
+                npc.sprite.y,
+            );
+            if (distance <= BALANCE.hubChatterRadiusPx) present.add(key as HubCastId);
+        }
+        return present;
+    }
+
+    /**
+     * The ambient poll. Chatter is SCENERY: it yields to every other surface,
+     * never opens a dialog, never touches input, and stays quiet rather than
+     * repeating itself (the service returns null when everything eligible was
+     * said too recently).
+     */
+    private updateAmbientChatter(): void {
+        if (!this.chatterBubbles || this.chatterSpeaking) return;
+        const now = Date.now();
+        if (now < this.chatterQuietUntil) return;
+
+        // Somebody else owns the square — reset the clock and try later.
+        if (
+            this.cutsceneActive ||
+            this.dialogBusy ||
+            this.dialogService.hasOpenDialogs() ||
+            this.hubMenu.open() ||
+            this.chat.panelOpen() ||
+            this.fishing.active()
+        ) {
+            this.chatterQuietUntil = now + BALANCE.hubChatterCooldownMs;
+            return;
+        }
+        if (!this.chatter.ready()) return;
+
+        const present = this.castInEarshot();
+        // Nothing in earshot is not a cooldown — walk up to a counter and the
+        // shopkeeper should have something to say without a 14s penalty.
+        if (present.size === 0) return;
+
+        this.chatterQuietUntil = now + BALANCE.hubChatterCooldownMs;
+        const play = this.chatter.pick(present, now);
+        if (play) this.playChatter(play);
+    }
+
+    /**
+     * Stage one entry: bubbles in turn over their speakers, each replacing
+     * the last so only one ambient line is ever on screen. Input is never
+     * captured and nothing is awaited — the player can walk off mid-argument
+     * and the argument finishes behind them, which is what a town does.
+     */
+    private playChatter(play: ChatterPlay): void {
+        this.chatterSpeaking = true;
+        const showLine = (index: number): void => {
+            const line = play.lines[index];
+            // A cutscene or a dialog opening mid-exchange takes the square:
+            // drop the rest, and the log keeps only what was actually shown.
+            if (
+                !line ||
+                !this.chatterBubbles ||
+                !this.scene.isActive() ||
+                this.cutsceneActive ||
+                this.dialogBusy
+            ) {
+                this.chatterSpeaking = false;
+                return;
+            }
+            if (!this.chatterAnchor(line.speaker)) {
+                this.chatterSpeaking = false;
+                return;
+            }
+            this.chatterBubbles.destroyAll();
+            this.chatterBubbles.show(line.speaker, line.text);
+            this.chatterBubbles.updatePositions(key => this.chatterAnchor(key));
+            this.chatter.noteHeard(line);
+
+            if (index + 1 >= play.lines.length) {
+                this.chatterSpeaking = false;
+                this.chatterQuietUntil = Date.now() + BALANCE.hubChatterCooldownMs;
+                return;
+            }
+            this.chatterTimer = this.time.delayedCall(chatterLineDelay(line.text), () =>
+                showLine(index + 1),
+            );
+        };
+        showLine(0);
     }
 
     private interactWithNearestStation(): void {
@@ -2044,6 +2452,12 @@ export class HubWorldScene extends BaseScene {
                 return;
             case 'pond':
                 await this.openPondStation();
+                return;
+            case 'coin':
+                await this.openCoinFlipStation();
+                return;
+            case 'visitor':
+                await this.openVisitorStation();
                 return;
             case 'plot':
                 await this.openTownStation(key);
@@ -2562,6 +2976,13 @@ export class HubWorldScene extends BaseScene {
         // Bubbles must never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
         this.chatBubbles = undefined;
+        // …and neither may a half-finished argument: the pending line timer
+        // holds a closure over sprites this teardown is about to destroy.
+        this.chatterTimer?.remove(false);
+        this.chatterTimer = undefined;
+        this.chatterSpeaking = false;
+        this.chatterBubbles?.destroyAll();
+        this.chatterBubbles = undefined;
         this.session.onRunStart = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.canOpen = undefined;

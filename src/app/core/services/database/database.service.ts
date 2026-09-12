@@ -15,6 +15,7 @@ import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdStoryRecord } from '@singularity/pmd-contracts';
+import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 
@@ -231,6 +232,12 @@ export interface PmdTownRecords {
     yard?: YardRecords;
     /** Marowak Dojo (dojo-config): belts, clears, tickets. */
     dojo?: PmdDojoRecord;
+    /**
+     * Daily one-shots (doc 21 §4). Today just the coin flip, mirrored from
+     * the server's claim row — the server owns the outcome, this is the copy
+     * that makes "today's flip is spent" survive a reload.
+     */
+    daily?: PmdDailyRecord;
     pendingRegistrations: QueuedRegistration[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
@@ -387,6 +394,11 @@ export class DatabaseService {
                 },
                 pmdTownRecords: {
                     schema: pmdTownRecordsSchema,
+                    // v1 added optional `daily` (the coin flip's mirrored
+                    // claim row). Absent = never flipped, which is exactly
+                    // what a save that predates the daily cycle means, so
+                    // the identity transform IS the migration.
+                    migrationStrategies: { 1: (d: unknown) => d },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
