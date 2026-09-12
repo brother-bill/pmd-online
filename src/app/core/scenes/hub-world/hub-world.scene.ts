@@ -18,6 +18,9 @@ import { TeamManagementDialogComponent } from '../../../shared/components/dialog
 import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
+import type { RpsDialogData } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
+import type { RpsMatchResult } from '../../../shared/lib/minigames/rock-paper-scissors';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
@@ -172,7 +175,8 @@ type StationKey =
     | 'yard-gummi'
     | 'yard-memory'
     | 'coin'
-    | 'visitor';
+    | 'visitor'
+    | 'rps';
 
 interface HubStation {
     key: StationKey;
@@ -297,6 +301,18 @@ export class HubWorldScene extends BaseScene {
         { key: 'yard-chess', label: 'Chess Table', labelKey: 'story.yard.station.chess', x: 508, y: 420, table: true, labelOffsetY: -6 },
         { key: 'yard-gummi', label: 'Gummi Drop Table', labelKey: 'story.yard.station.gummi', x: 572, y: 420, table: true, labelOffsetY: -6 },
         { key: 'yard-memory', label: 'Concentration Table', labelKey: 'story.yard.station.memory', x: 540, y: 446, table: true, labelOffsetY: -6 },
+        // Rock-paper-scissors (doc 21 §4) — Munchlax, hands behind his back,
+        // a little way off from the Play Together post so the two prompts
+        // never overlap. This is the minigame's DEMONSTRATION mount: the set
+        // is played and its result handed back, and nothing is gated on it.
+        // What a win eventually opens (doc 21 §4 says a 5-day streak yields
+        // the Play Yard key) is progression's call and lands with the
+        // streak ledger, not here. First-pass coords, overridden by a Tiled
+        // "Stations" point named 'rps' like every other station.
+        // (Two steps south-east of the spawn point at 300,300 — close enough
+        // to be the first thing a new player can try, far enough that they
+        // do not spawn standing inside his interact radius.)
+        { key: 'rps', label: 'Hand Game', labelKey: 'story.rps.station.label', x: 330, y: 360, npcId: '0446', npcName: 'Munchlax' },
         // Whiscash Pond (doc 27 / T3) — west edge, beside the Luminous
         // Spring (Manaphy next door is the grudge). First-pass coords; a
         // Tiled "Stations" point named 'pond' overrides them. Feature-flag
@@ -2421,6 +2437,9 @@ export class HubWorldScene extends BaseScene {
             case 'yard':
                 await this.openPlayYard();
                 return;
+            case 'rps':
+                await this.openHandGame();
+                return;
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
                 return;
@@ -2542,6 +2561,55 @@ export class HubWorldScene extends BaseScene {
             console.error('[Story] play yard opening failed', error);
         }
         this.openSimpleDialog(TableDialogComponent);
+    }
+
+    /**
+     * Munchlax's hand game (doc 21 §4) — the rock-paper-scissors minigame's
+     * demonstration caller.
+     *
+     * This is deliberately the WHOLE integration: walk up, play a set, take
+     * the result back as a value, and say something about it. The minigame
+     * writes nothing and unlocks nothing; a future caller that wants a
+     * streak ledger or a key reads the same `RpsMatchResult` and does its
+     * own persisting.
+     *
+     * No network on any branch. The set is local (the tell is computed from
+     * the UTC day key, the hands from a locally minted seed), so this
+     * station behaves identically with the server down — and because
+     * nothing is claimed, there is no one-shot reward to protect.
+     */
+    private async openHandGame(): Promise<void> {
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([this.storyText('story.rps.hub.walk-up')]);
+            // `onResult` rather than the close value alone: Escape, the pad's
+            // B button and a scene handoff all close with `undefined`, and a
+            // set the player finished must not evaporate because of how they
+            // shut the panel.
+            let settled: RpsMatchResult | undefined;
+            const ref = this.dialogService.open<RpsDialogComponent, RpsDialogData>(
+                RpsDialogComponent,
+                { data: { onResult: match => (settled = match) } },
+            );
+            const closedWith = (await firstValueFrom(ref.closed)) as unknown as
+                | RpsMatchResult
+                | undefined;
+            const result = closedWith ?? settled;
+            // Walking out mid-set is not a loss — an undecided set has no
+            // result, and he says so rather than claiming one.
+            await this.sayStory([
+                this.storyText(
+                    result === undefined
+                        ? 'story.rps.hub.after-away'
+                        : result.won
+                          ? 'story.rps.hub.after-win'
+                          : 'story.rps.hub.after-loss',
+                ),
+            ]);
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     /** Live position of any station (Play Yard tables included). */

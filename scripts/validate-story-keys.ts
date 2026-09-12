@@ -111,6 +111,26 @@ if (personaBases.length === 0) {
 for (const base of personaBases) referenced.delete(base);
 
 /**
+ * Rock-paper-scissors opponents (doc 21 §4) — same shape, same reason: the
+ * dialog builds every line as `${keyBase}.${suffix}`, so an opponent added
+ * to `rps-opponents.ts` without their voice fails HERE rather than putting
+ * a raw key in an NPC's mouth. The suffix list mirrors RPS_LINE_SUFFIXES.
+ */
+const RPS_FILE = join(SRC, 'app/shared/config/rps-opponents.ts');
+const RPS_SUFFIXES = [
+    'name', 'greet', 'tell', 'taunt',
+    'round-win', 'round-loss', 'round-draw',
+    'set-win', 'set-loss', 'again',
+];
+const rpsBases = [...readFileSync(RPS_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g)].map(
+    match => match[1],
+);
+if (rpsBases.length === 0) {
+    fail('no opponent keyBase values found in rps-opponents.ts — the reader is broken');
+}
+for (const base of rpsBases) referenced.delete(base);
+
+/**
  * Daily hub visitors (doc 20 §8) work the same way: one `keyBase` per pool
  * species, three lines hanging off it. The pool itself lives in
  * @singularity/pmd-contracts (api-time draws from the same table), so the
@@ -179,6 +199,7 @@ const VARIANTS = [
         'marowak-last',
     ].map(v => `story.dojo.bout.${v}.name`),
     ...personaBases.flatMap(base => PERSONA_SUFFIXES.map(suffix => `${base}.${suffix}`)),
+    ...rpsBases.flatMap(base => RPS_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     ...visitorBases.flatMap(base => VISITOR_SUFFIXES.map(suffix => `${base}.${suffix}`)),
     // Home building (doc 22). Listing these by hand is the point: a new
     // furniture piece, placement rule or resident mood cannot ship without
