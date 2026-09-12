@@ -1898,6 +1898,53 @@
                 }
             }
         },
+        "rps": {
+            "title": "Rock-Paper-Scissors",
+            "station": {
+                "label": "Munchlax — Hand Game"
+            },
+            "hub": {
+                "walk-up": "Munchlax has both hands behind his back and is vibrating slightly.",
+                "after-win": "You BEAT me. That means we have to do it again, that's the rule, that's *my* rule. Tomorrow. I'll be right here.",
+                "after-loss": "Come back whenever! I'll play anyone! I like everyone!",
+                "after-away": "Munchlax keeps his hands behind his back, just in case you turn around."
+            },
+            "ui": {
+                "tell-label": "His tell today",
+                "score": "You {{you}} – {{them}} {{opponent}}",
+                "first-to": "First to {{n}} rounds takes the set. Draws don't count.",
+                "threw": "{{who}} threw {{throw}}.",
+                "you": "You",
+                "choose": "Pick your throw",
+                "result-win": "You win the round.",
+                "result-loss": "{{opponent}} wins the round.",
+                "result-draw": "A draw — nobody scores.",
+                "set-win": "You take the set, {{you}}–{{them}}.",
+                "set-loss": "{{opponent}} takes the set, {{them}}–{{you}}.",
+                "again": "Again",
+                "leave": "Walk away",
+                "done": "Done"
+            },
+            "throw": {
+                "rock": "Rock",
+                "paper": "Paper",
+                "scissors": "Scissors"
+            },
+            "opponent": {
+                "munchlax": {
+                    "name": "Munchlax",
+                    "greet": "Okay okay okay — hands behind your back. Best of three. I've thought about it and three is my favourite number of times to win.",
+                    "tell": "I'm doing {{throw}}. …I wasn't supposed to say that, was I. Well. I've said it now. I'm not taking it back.",
+                    "taunt": "Still doing it, by the way. I said I would.",
+                    "round-win": "How did you— you KNEW. …I told you, didn't I. I told you and then I did it anyway.",
+                    "round-loss": "HA! Bidoof! Bidoof, did you see that one?",
+                    "round-draw": "Same! We did the same one! That's basically friendship.",
+                    "set-win": "Aw. Aw, that's— okay. Okay! You beat me. Now I have to beat you back. That's the rule. That's MY rule.",
+                    "set-loss": "I won. I WON. Somebody write down that I won.",
+                    "again": "Right. New set, hands behind your back. I'm doing the same one. I'm being honest with you."
+                }
+            }
+        },
         "home": {
             "closed": {
                 "1": "A grass-grown road runs west out of the square. The town has forgotten where it goes — and it is not telling you yet."

@@ -355,6 +355,54 @@ export const BALANCE = {
      * chess player; the bias is what makes him beatable but not harmless.
      */
     yardMunchlaxCaptureBias: 0.75,
+    // ─── Rock-paper-scissors (doc 21 §4, shared/lib/minigames/rock-paper-scissors.ts) ───
+    /**
+     * Rounds in a set — the "best of N" the whole minigame is shaped around.
+     * Draws don't score, so this is really "first to `ceil(N/2)` wins".
+     *
+     * THREE, for three reasons, in order of weight:
+     * 1. It is the number the opponent himself names. Doc 20 §4 gives
+     *    Munchlax exactly one register line and it is "Best of three? …
+     *    That's the same as best of one but longer. I like longer." A
+     *    tuning value that contradicts the character's own dialogue is a
+     *    bug in the writing, not a free parameter.
+     * 2. One round is a coin toss and reads as one: the tell (below) is only
+     *    an edge across a set, so a best-of-1 throws away the single thing
+     *    that makes this a game of reading a person rather than guessing.
+     * 3. Five is a chore. This is a walk-up hub interaction a player may do
+     *    every day; at ~3-5 rounds it is a thirty-second exchange, and the
+     *    daily-interaction rule (doc 21 §4.1) is that nothing daily may feel
+     *    like a task.
+     *
+     * Odd on purpose — an even N can end level, and "you both won one" is
+     * not an outcome a caller asking `won: boolean` can use.
+     */
+    rpsBestOf: 3,
+    /**
+     * How often the opponent actually plays the throw he announced.
+     *
+     * The tell is the mechanic (doc 21 §4): Munchlax is a terrible liar
+     * (doc 20 §4), so he says which throw he is leaning on today and then
+     * leans on it. At 0.5 he plays the announced throw half the time and
+     * draws uniformly from all three otherwise — an effective 2/3 — so a
+     * player who listens wins a round 2/3 of the time and one who ignores
+     * him is on a coin toss. That gap IS the reward for paying attention to
+     * a character, which is the whole reason this minigame exists.
+     *
+     * Do not raise it to 1: a tell that is a certainty stops being a tell
+     * and becomes a button. Do not drop it below ~0.4: under that, listening
+     * to him costs more attention than it pays and the cast goes back to
+     * being a random number generator with a portrait.
+     */
+    rpsTellBias: 0.5,
+    /**
+     * Reveal beat before the round's result is shown, in ms. Pacing only —
+     * the result is already in the live region's text and the reveal is
+     * decorative, so the app-level reduced-motion opt-out
+     * (`--ui-motion-shift`) removes the movement and this timer still runs
+     * exactly as long. Nothing is gated on it.
+     */
+    rpsRevealMs: 550,
     // ─── Whiscash Pond fishing (fishing.config, fishing lib, T3) ───
     /**
      * Master switch for the pond station. The T3 brief ships fishing gated

@@ -26,6 +26,7 @@ import { PartyDialogComponent } from '../../../shared/components/dialog/party-di
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
@@ -39,7 +40,8 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
-    'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party' | 'pond' | 'log' | 'yard' | 'dojo' | 'post',
+    | 'shop' | 'tmshop' | 'megashop' | 'storage' | 'team' | 'board' | 'bank' | 'party'
+    | 'pond' | 'log' | 'yard' | 'dojo' | 'post' | 'rps',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -55,6 +57,9 @@ const HUB_STATION_DIALOGS: Record<
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the
     // same surface the yard's notice board opens.
     yard: { component: TableDialogComponent },
+    // Munchlax's hand game (doc 21 §4). Opened with no `data`, so it mints
+    // its own seed and reads today's tell — the same set the station opens.
+    rps: { component: RpsDialogComponent },
     pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
