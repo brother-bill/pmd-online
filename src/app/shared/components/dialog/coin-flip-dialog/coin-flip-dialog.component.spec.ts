@@ -10,6 +10,7 @@ import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.s
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import type { CoinFlipOutcome } from '../../../../core/services/daily/daily-cycle.service';
 
 /**
@@ -59,7 +60,10 @@ interface Harness {
 function render(harness: Partial<Harness> = {}) {
     const claim = vi.fn(async () => harness.outcome ?? ({ kind: 'offline' } as CoinFlipOutcome));
     const recordCoinFlip = vi.fn(async () => ({ record: {}, pay: harness.pay ?? true }));
-    const addToBag = vi.fn(async () => true);
+    // The pot rides the grant ledger, not addToBag: `pay` is true exactly
+    // once per winning day, so a full bag used to leave the prize nowhere to
+    // go and a reload mid-credit lost it with the server row already spent.
+    const grant = vi.fn(async () => 'bag' as const);
     const earnMoney = vi.fn(async () => 0);
     const markDirty = vi.fn();
 
@@ -87,14 +91,15 @@ function render(harness: Partial<Harness> = {}) {
                     recordCoinFlip,
                 },
             },
-            { provide: SaveService, useValue: { addToBag, earnMoney } },
+            { provide: SaveService, useValue: { earnMoney } },
+            { provide: ItemGrantService, useValue: { grant } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: TranslationService, useValue: transStub },
         ],
     });
     const fixture = TestBed.createComponent(CoinFlipDialogComponent);
     fixture.detectChanges();
-    return { fixture, claim, recordCoinFlip, addToBag, earnMoney, markDirty };
+    return { fixture, claim, recordCoinFlip, grant, earnMoney, markDirty };
 }
 
 async function flush(fixture: { detectChanges(): void }): Promise<void> {
@@ -141,20 +146,24 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
     });
 
     it('credits a fresh win exactly once, and only when the record says to', async () => {
-        const { fixture, addToBag, earnMoney, markDirty } = render({
+        const { fixture, grant, earnMoney, markDirty } = render({
             outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: false },
         });
         await flush(fixture);
         flipButton(fixture)!.click();
         await flush(fixture);
 
-        expect(addToBag).toHaveBeenCalledWith(PRIZE.itemId, 1);
+        // The day key IS the grant id — the same pay-once bound the server
+        // row is, now durable on this side of the wire too.
+        expect(grant).toHaveBeenCalledWith(
+            expect.objectContaining({ id: `coin:${DAY}`, itemId: PRIZE.itemId }),
+        );
         expect(earnMoney).toHaveBeenCalledWith(PRIZE.money);
         expect(markDirty).toHaveBeenCalled();
     });
 
     it('credits nothing when the record says the prize was already paid', async () => {
-        const { fixture, addToBag, earnMoney } = render({
+        const { fixture, grant, earnMoney } = render({
             outcome: { kind: 'won', dayKey: DAY, prize: PRIZE, alreadyClaimed: true },
             pay: false,
         });
@@ -162,12 +171,12 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         flipButton(fixture)!.click();
         await flush(fixture);
 
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(earnMoney).not.toHaveBeenCalled();
     });
 
     it('records a loss and pays nothing', async () => {
-        const { fixture, recordCoinFlip, addToBag } = render({
+        const { fixture, recordCoinFlip, grant } = render({
             outcome: { kind: 'lost', dayKey: DAY, alreadyClaimed: false },
             pay: false,
         });
@@ -178,7 +187,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         expect(recordCoinFlip).toHaveBeenCalledWith(
             expect.objectContaining({ dayKey: DAY, won: false, itemId: null, money: 0 }),
         );
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(text(fixture, '.outcome')).toBe(lookup('story.daily.coin.lost'));
     });
 
@@ -194,7 +203,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
     });
 
     it('offline: says so in an authored line, spends nothing, credits nothing', async () => {
-        const { fixture, recordCoinFlip, addToBag } = render({
+        const { fixture, recordCoinFlip, grant } = render({
             outcome: { kind: 'offline' },
         });
         await flush(fixture);
@@ -205,7 +214,7 @@ describe('CoinFlipDialogComponent (doc 21 §4)', () => {
         // Nothing rolled locally, nothing written, nothing paid — the flip is
         // still there. That is the whole rule.
         expect(recordCoinFlip).not.toHaveBeenCalled();
-        expect(addToBag).not.toHaveBeenCalled();
+        expect(grant).not.toHaveBeenCalled();
         expect(flipButton(fixture), 'the flip is still offered').not.toBeNull();
         expect(flipButton(fixture)!.disabled).toBe(false);
     });

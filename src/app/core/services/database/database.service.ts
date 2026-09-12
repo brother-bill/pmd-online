@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -136,6 +136,27 @@ export interface PmdBagEntry {
     qty: number;
     /** Storage only (schema v1): over-cap deliveries, withdraw-only. */
     lockedQty?: number;
+}
+
+/** How a settled grant ended (pmdPendingGrants, 2026-09-12). */
+export type PmdGrantOutcome = 'bag' | 'storage' | 'declined';
+
+/**
+ * One owed item grant. Written before the item is credited so a reload
+ * mid-delivery re-offers it instead of losing it; see pmdPendingGrantSchema
+ * for why the ledger leads and the credit follows.
+ */
+export interface PmdPendingGrant {
+    /** Deterministic, caller-minted: `mission:<docId>:reward`, `rank:6:joy_ribbon`. */
+    id: string;
+    itemId: string;
+    qty: number;
+    /** i18n key suffix under `story.grant.source.*` — the "from where" line. */
+    source?: string;
+    status: 'queued' | 'settled';
+    outcome?: PmdGrantOutcome;
+    createdAt: string;
+    settledAt?: string;
 }
 
 export type PmdMissionStatus = 'accepted' | 'completed' | 'claimed';
@@ -282,6 +303,7 @@ interface DatabaseCollections {
     pmdBag: RxCollection<PmdBagEntry>;
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
+    pmdPendingGrants: RxCollection<PmdPendingGrant>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -410,6 +432,12 @@ export class DatabaseService {
                 },
                 pmdMissions: {
                     schema: pmdMissionSchema,
+                },
+                // New collection, version 0 — nothing to migrate. A save
+                // that predates it simply arrives with no owed grants,
+                // which is exactly what it had.
+                pmdPendingGrants: {
+                    schema: pmdPendingGrantSchema,
                 },
                 pmdHome: {
                     schema: pmdHomeSchema,

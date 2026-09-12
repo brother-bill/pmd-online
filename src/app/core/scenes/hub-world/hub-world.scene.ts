@@ -9,6 +9,7 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { DungeonScene } from '../index';
 import { AssetService } from '../../services/asset.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { DungeonSelectDialogComponent } from '../../../shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component';
@@ -234,6 +235,7 @@ export class HubWorldScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
     private readonly dialogService = inject(DialogService);
+    private readonly grants = inject(ItemGrantService);
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
@@ -798,6 +800,19 @@ export class HubWorldScene extends BaseScene {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !this.scene.isActive()) return;
+        // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
+        // a rank-up or an interrupted reload left in `pmdPendingGrants` is
+        // placed silently if it fits, and only stops to ask for room if it
+        // genuinely does not. Deliberately BEFORE the story beats: a beat
+        // that hands over another item should not find the bag still full,
+        // and this is the last point the player has full agency before a
+        // cutscene owns the screen.
+        try {
+            await this.grants.drain({ interactive: true });
+        } catch (error) {
+            console.error('[Hub] owed-grant delivery failed', error);
+        }
+        if (!this.scene.isActive()) return;
         await this.maybePlayStoryCutscenes();
     }
 

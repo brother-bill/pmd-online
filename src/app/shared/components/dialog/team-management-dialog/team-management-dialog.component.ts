@@ -1366,7 +1366,22 @@ export class TeamManagementDialogComponent {
             return;
         }
         if (member.heldItem) {
-            await this.save.addToBag(member.heldItem, 1);
+            // The swapped-out item obeys the rank's stack cap (2026-09-12).
+            // It used to bypass it, which quietly grew the bag past its rank
+            // — and the alternative, dropping it, is not a trade the player
+            // agreed to. So the swap is undone instead: the stack we just
+            // decremented is either still there or has left a free slot, so
+            // putting it back always succeeds.
+            if (!(await this.save.addToBag(member.heldItem, 1, { enforceCap: true }))) {
+                await this.save.addToBag(itemId, 1);
+                this.notice.set(
+                    `No bag slot for the ${this.itemName(member.heldItem)} it is already ` +
+                        'holding — make room first.',
+                );
+                this.givingTo.set(null);
+                await this.refresh();
+                return;
+            }
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
         this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
@@ -1393,7 +1408,17 @@ export class TeamManagementDialogComponent {
 
     protected async take(member: PmdRosterEntry): Promise<void> {
         if (!member.heldItem) return;
-        await this.save.addToBag(member.heldItem, 1);
+        // Cap-checked (2026-09-12) rather than cap-bypassing: refusing is
+        // honest and recoverable — the item stays held — where silently
+        // overfilling the bag was neither. Not a ledger grant: unequipping
+        // repeats, so it has no once-ever id to settle against.
+        if (!(await this.save.addToBag(member.heldItem, 1, { enforceCap: true }))) {
+            this.notice.set(
+                `Your bag has no free slot for the ${this.itemName(member.heldItem)} — ` +
+                    'make room first.',
+            );
+            return;
+        }
         await this.save.updateRosterEntry(member.id, { heldItem: null });
         this.notice.set(`Took the ${this.itemName(member.heldItem)} back.`);
         await this.refresh();

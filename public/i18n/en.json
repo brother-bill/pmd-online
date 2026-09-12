@@ -2806,6 +2806,37 @@
                 "2": "…Financially, that is a catastrophe.",
                 "3": "I have filed it as a credit. I decided."
             }
+        },
+        "grant": {
+            "title": "No room for that",
+            "body": "{{from}} {{item}} ×{{n}} — but your bag and your storage are both full.",
+            "noRoom": "Throw something away to make room, or leave it behind.",
+            "roomNow": "There's room now — the {{item}} is yours if you want it.",
+            "hint": "Hover an item for details.",
+            "bagSection": "Your bag",
+            "storageSection": "Kangaskhan Storage",
+            "emptyBag": "Your bag is empty.",
+            "throwAway": "Throw away ×{{n}}",
+            "confirmYes": "Yes, throw it away",
+            "confirmNo": "Keep it",
+            "discarded": "Threw away {{item}} ×{{n}}.",
+            "discardFailed": "The {{item}} is already gone.",
+            "take": "Take the {{item}}",
+            "decline": "Leave the {{item}}",
+            "from": {
+                "generic": "You are handed a",
+                "rank": "Your rank-up prize is a",
+                "mission": "The mission reward is a",
+                "bonus": "The rescued team left you a",
+                "coin": "Meowth's coin pot is a",
+                "boss": "The boss dropped a",
+                "clear": "Your first clear earned a",
+                "dojo": "The dojo prize is a"
+            },
+            "aria": {
+                "throwAway": "Throw away {{item}}, {{n}} of them",
+                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them"
+            }
         }
     },
     "species": {

@@ -6,6 +6,7 @@ import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.s
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { getItemDef } from '../../../config/item-registry';
 
 /** What the panel is showing right now. */
@@ -140,6 +141,7 @@ export class CoinFlipDialogComponent {
     private readonly town = inject(TownRecordsService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly grants = inject(ItemGrantService);
     private readonly trans = inject(TranslationService);
 
     protected readonly phase = signal<FlipPhase>('loading');
@@ -221,7 +223,18 @@ export class CoinFlipDialogComponent {
             at: new Date().toISOString(),
         });
         if (pay && itemId) {
-            await this.save.addToBag(itemId, 1);
+            // The pot is OWED through the grant ledger, not pushed into the
+            // bag: `pay` comes back true exactly once per winning day, so a
+            // full bag used to leave the prize nowhere to go and a reload
+            // mid-credit lost it with the server row already spent. The
+            // day key is the grant id — the same pay-once bound, now
+            // durable on this side too.
+            await this.grants.grant({
+                id: `coin:${outcome.dayKey}`,
+                itemId,
+                source: 'coin',
+                interactive: true,
+            });
             if (money > 0) await this.save.earnMoney(money);
             this.sync.markDirty();
         }

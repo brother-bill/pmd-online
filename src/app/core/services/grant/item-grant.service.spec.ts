@@ -1,0 +1,383 @@
+import { TestBed } from '@angular/core/testing';
+import { from } from 'rxjs';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DatabaseService } from '../database/database.service';
+import { DialogService } from '../dialog/dialog.service';
+import { SaveService } from '../save/save.service';
+import { PendingGrantStore } from './pending-grant.store';
+import { ItemGrantService } from './item-grant.service';
+import { fakeDatabaseService } from '../database/database.testing';
+import type { PmdPendingGrant } from '../database/database.service';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+
+/**
+ * The full-bag / full-storage dead end (owner playtest, 2026-09-12) and the
+ * exactly-once rule that came with it.
+ *
+ * The dead end: run loot that over-fills storage spills to a withdraw-only
+ * locked bin, but a reward the player CANNOT refuse — a mission prize inside
+ * an unskippable cutscene — had nowhere to go and no way to make room. The
+ * old answer was `addToBag` with the cap suppressed, which traded the dead
+ * end for a bag quietly growing past its rank.
+ *
+ * The exactly-once rule: every pay-once bound in the save is recorded BEFORE
+ * the item is credited (`status: 'claimed'`, the coin-flip row, `markCleared`),
+ * so a reload in the gap lost the reward with the ledger insisting it had been
+ * paid. The grant is now its own durable record, which is what the reload
+ * tests below simulate — a fresh service over the SAME collections is exactly
+ * what a page reload produces.
+ */
+
+/** Rank 1 (0 RP): 16 bag stacks, 64 storage. */
+const TIER1 = rankForRp(0);
+
+function fill(count: number, prefix: string, qty = 1) {
+    return Array.from({ length: count }, (_, i) => ({ itemId: `${prefix}_${i}`, qty }));
+}
+
+/**
+ * What the make-room panel answers, in open order. A thunk runs WHILE the
+ * panel is notionally open, which is how a test spends the player's turn at
+ * it (throwing a stack away) before returning their choice.
+ */
+type Answer = string | undefined | (() => Promise<string | undefined>);
+
+interface Harness {
+    grants: ItemGrantService;
+    save: SaveService;
+    store: PendingGrantStore;
+    collections: ReturnType<typeof fakeDatabaseService>['collections'];
+    opened: { itemId: string; qty: number; source?: string }[];
+    /** Rebuild the services over the same data — a page reload. */
+    reload(): Harness;
+}
+
+function setup(
+    seed: { bag?: { itemId: string; qty: number }[]; storage?: Record<string, unknown>[]; pendingGrants?: Record<string, unknown>[] } = {},
+    answers: Answer[] = [],
+): Harness {
+    const fake = fakeDatabaseService({
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        bag: seed.bag ?? [],
+        storage: seed.storage ?? [],
+        pendingGrants: seed.pendingGrants ?? [],
+    });
+    const opened: Harness['opened'] = [];
+
+    const build = (): Harness => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DatabaseService, useValue: fake.service },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: DialogService,
+                    useValue: {
+                        open: (_component: unknown, config: { data: Harness['opened'][number] }) => {
+                            opened.push(config.data);
+                            const next = answers.shift();
+                            return {
+                                closed: from(
+                                    typeof next === 'function' ? next() : Promise.resolve(next),
+                                ),
+                            };
+                        },
+                    },
+                },
+            ],
+        });
+        return {
+            grants: TestBed.inject(ItemGrantService),
+            save: TestBed.inject(SaveService),
+            store: TestBed.inject(PendingGrantStore),
+            collections: fake.collections,
+            opened,
+            reload: build,
+        };
+    };
+    return build();
+}
+
+const bagOf = (h: Harness) => (h.collections.pmdBag.rows as { itemId: string; qty: number }[]);
+const ledger = (h: Harness) => (h.collections.pmdPendingGrants.rows as unknown as PmdPendingGrant[]);
+
+describe('ItemGrantService — a grant that fits', () => {
+    it('lands in the bag, and settles the ledger row', async () => {
+        const h = setup();
+
+        await expect(h.grants.grant({ id: 'mission:m1:reward', itemId: 'oran_berry' })).resolves.toBe(
+            'bag',
+        );
+
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
+        expect(ledger(h)).toHaveLength(1);
+        expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
+    });
+
+    it('falls through to storage when the bag has no slot for a NEW stack', async () => {
+        const h = setup({ bag: fill(TIER1.bagSlots, 'filler') });
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('storage');
+
+        expect(await h.save.getStorage()).toEqual([
+            { itemId: 'reviver_seed', qty: 1, lockedQty: 0 },
+        ]);
+        // Under the cap, so NOT in the withdraw-only locked bin — the bin is
+        // for run loot the player carried out, and a grant parked there is
+        // unreachable without the bag space that was missing to begin with.
+        expect(await h.save.getStorageUsage()).toMatchObject({ locked: 0 });
+    });
+
+    it('tops up a stack the player already carries even with every slot taken', async () => {
+        const h = setup({ bag: [...fill(TIER1.bagSlots - 1, 'filler'), { itemId: 'oran_berry', qty: 3 }] });
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'oran_berry', qty: 2 })).resolves.toBe('bag');
+
+        expect(bagOf(h).find(e => e.itemId === 'oran_berry')).toEqual({
+            itemId: 'oran_berry',
+            qty: 5,
+        });
+    });
+
+    it('never bypasses the bag cap — a full bag plus full storage does NOT overfill', async () => {
+        const h = setup({
+            bag: fill(TIER1.bagSlots, 'filler'),
+            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+        });
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('pending');
+
+        expect(bagOf(h)).toHaveLength(TIER1.bagSlots);
+        expect(await h.save.getStorageUsage()).toMatchObject({
+            used: TIER1.storageCap,
+            locked: 0,
+        });
+    });
+});
+
+describe('ItemGrantService — the dead end', () => {
+    const full = () => ({
+        bag: fill(TIER1.bagSlots, 'filler'),
+        storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+    });
+
+    it('asks the player to make room, and delivers once they have', async () => {
+        const answers: Answer[] = [];
+        const h = setup(full(), answers);
+        // The player throws a bag stack away, then presses Take.
+        answers.push(async () => {
+            await h.save.removeFromBag('filler_0', 1);
+            return 'take';
+        });
+
+        await expect(
+            h.grants.grant({
+                id: 'mission:m1:reward',
+                itemId: 'reviver_seed',
+                source: 'mission',
+                interactive: true,
+            }),
+        ).resolves.toBe('bag');
+
+        expect(h.opened).toEqual([{ itemId: 'reviver_seed', qty: 1, source: 'mission' }]);
+        expect(bagOf(h).some(e => e.itemId === 'reviver_seed')).toBe(true);
+    });
+
+    it('accepts a discard from STORAGE too, and lands the grant there', async () => {
+        const answers: Answer[] = [];
+        const h = setup(full(), answers);
+        answers.push(async () => {
+            await h.save.consumeFromStorage('stone', 1);
+            return 'take';
+        });
+
+        await expect(
+            h.grants.grant({ id: 'g', itemId: 'reviver_seed', interactive: true }),
+        ).resolves.toBe('storage');
+    });
+
+    it('declining settles the grant out loud — it is not silently dropped', async () => {
+        const h = setup(full(), ['decline']);
+
+        await expect(
+            h.grants.grant({ id: 'g', itemId: 'reviver_seed', interactive: true }),
+        ).resolves.toBe('declined');
+
+        expect(bagOf(h).some(e => e.itemId === 'reviver_seed')).toBe(false);
+        expect(ledger(h)[0]).toMatchObject({ status: 'settled', outcome: 'declined' });
+    });
+
+    it('closing the panel without deciding leaves the item OWED, not lost', async () => {
+        const h = setup(full(), [undefined]);
+
+        await expect(
+            h.grants.grant({ id: 'g', itemId: 'reviver_seed', interactive: true }),
+        ).resolves.toBe('pending');
+
+        expect(ledger(h)[0]).toMatchObject({ status: 'queued' });
+        expect(await h.grants.owedCount()).toBe(1);
+    });
+
+    it('a non-interactive grant never opens a panel — teardowns cannot soft-lock', async () => {
+        const h = setup(full(), ['take']);
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('pending');
+
+        expect(h.opened).toEqual([]);
+        expect(await h.grants.owedCount()).toBe(1);
+    });
+
+    it('pressing Take on a panel that still has no room keeps the grant owed', async () => {
+        const h = setup(full(), ['take']);
+
+        // The player pressed Take without freeing anything (or their discard
+        // did not land). Nothing is credited and nothing is lost.
+        await expect(
+            h.grants.grant({ id: 'g', itemId: 'reviver_seed', interactive: true }),
+        ).resolves.toBe('pending');
+
+        expect(bagOf(h).some(e => e.itemId === 'reviver_seed')).toBe(false);
+        expect(ledger(h)[0]).toMatchObject({ status: 'queued' });
+    });
+});
+
+describe('ItemGrantService — exactly once', () => {
+    it('spamming confirm pays one reward, not five', async () => {
+        const h = setup();
+
+        const results = await Promise.all(
+            Array.from({ length: 5 }, () =>
+                h.grants.grant({ id: 'mission:m1:reward', itemId: 'oran_berry', qty: 2 }),
+            ),
+        );
+
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 2 }]);
+        expect(results.every(r => r === 'bag')).toBe(true);
+        expect(ledger(h)).toHaveLength(1);
+    });
+
+    it('a replayed grant id after delivery is refused, not paid again', async () => {
+        const h = setup();
+
+        await h.grants.grant({ id: 'clear:beach_cave', itemId: 'oran_berry' });
+        // Sequential, so the in-flight map is empty and only the tombstone
+        // can refuse this — which is the point of keeping one.
+        await expect(h.grants.grant({ id: 'clear:beach_cave', itemId: 'oran_berry' })).resolves.toBe(
+            'already-granted',
+        );
+
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
+    });
+
+    it('a reload mid-grant re-offers the reward instead of losing it', async () => {
+        const h = setup({
+            bag: fill(TIER1.bagSlots, 'filler'),
+            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+        });
+
+        // The cutscene handed it over; there was no room and the player
+        // reloaded before answering.
+        await h.grants.grant({ id: 'mission:m1:reward', itemId: 'reviver_seed' });
+        const after = h.reload();
+
+        expect(await after.grants.owedCount()).toBe(1);
+        await after.save.removeFromBag('filler_0', 1);
+        await after.grants.drain();
+
+        expect(bagOf(after).some(e => e.itemId === 'reviver_seed')).toBe(true);
+        expect(await after.grants.owedCount()).toBe(0);
+    });
+
+    it('a reload AFTER delivery does not hand the reward over twice', async () => {
+        const h = setup();
+        await h.grants.grant({ id: 'mission:m1:reward', itemId: 'oran_berry', qty: 3 });
+
+        const after = h.reload();
+        await after.grants.drain();
+        await expect(
+            after.grants.grant({ id: 'mission:m1:reward', itemId: 'oran_berry', qty: 3 }),
+        ).resolves.toBe('already-granted');
+
+        expect(bagOf(after)).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+    });
+});
+
+describe('ItemGrantService — drain', () => {
+    it('delivers everything owed, oldest first', async () => {
+        const h = setup({
+            pendingGrants: [
+                { id: 'b', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:01.000Z' },
+                { id: 'a', itemId: 'oran_berry', qty: 2, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
+            ],
+        });
+
+        await h.grants.drain();
+
+        expect(bagOf(h)).toEqual([
+            { itemId: 'oran_berry', qty: 2 },
+            { itemId: 'reviver_seed', qty: 1 },
+        ]);
+        expect(await h.grants.owedCount()).toBe(0);
+    });
+
+    it('stops at the first grant the player leaves undecided rather than nagging', async () => {
+        const h = setup(
+            {
+                bag: fill(TIER1.bagSlots, 'filler'),
+                storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+                pendingGrants: [
+                    { id: 'a', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
+                    { id: 'b', itemId: 'joy_ribbon', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:01.000Z' },
+                ],
+            },
+            [undefined, 'take'],
+        );
+
+        await h.grants.drain({ interactive: true });
+
+        expect(h.opened).toHaveLength(1);
+        expect(await h.grants.owedCount()).toBe(2);
+    });
+});
+
+describe('SaveService.awardRp — tier prizes ride the ledger', () => {
+    it('queues the crossed tier reward rather than crediting it in the teardown', async () => {
+        const h = setup();
+
+        // 100 RP crosses Bronze, whose prize is 2 Reviver Seeds. awardRp is
+        // called from the dungeon's run-end as well as from the board, so it
+        // owes the prize and lets a safe point deliver it.
+        const { crossed } = await h.save.awardRp(100);
+        expect(crossed.map(t => t.name)).toEqual(['Bronze']);
+        expect(bagOf(h)).toEqual([]);
+        expect(ledger(h)).toMatchObject([{ id: 'rank:2:reviver_seed', status: 'queued', qty: 2 }]);
+
+        await h.grants.drain();
+        expect(bagOf(h)).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+    });
+
+    it('sends the prize to storage when the (now wider) bag still has no slot', async () => {
+        // Bronze widens the bag to 20 stacks, so the fill has to match the
+        // rank the award lands on, not the one it started from.
+        const h = setup({ bag: fill(rankForRp(100).bagSlots, 'filler') });
+
+        await h.save.awardRp(100);
+        await h.grants.drain();
+
+        expect(await h.save.getStorage()).toEqual([
+            { itemId: 'reviver_seed', qty: 2, lockedQty: 0 },
+        ]);
+    });
+
+    it('re-crossing the same tier cannot pay its prize twice', async () => {
+        const h = setup();
+
+        await h.save.awardRp(100);
+        await h.grants.drain();
+        // A second award that recomputes the same crossing (a replayed
+        // payout) finds the tombstone.
+        await h.grants.grant({ id: 'rank:2:reviver_seed', itemId: 'reviver_seed', qty: 2 });
+
+        expect(bagOf(h)).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+    });
+});

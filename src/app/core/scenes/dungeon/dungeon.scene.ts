@@ -101,6 +101,7 @@ import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SaveService } from '../../services/save/save.service';
+import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
@@ -219,6 +220,7 @@ export class DungeonScene extends BaseScene {
     private readonly run = inject(DungeonRunService);
     private readonly progress = inject(ProgressService);
     private readonly saveService = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
     private readonly floorSync = inject(FloorSyncService);
@@ -2777,10 +2779,24 @@ export class DungeonScene extends BaseScene {
                 void this.saveService.earnMoney(results.moneyEarned);
                 // Boss drop (doc 03 §1): EVERY boss defeat pays out a
                 // consumable — repeatable, unlike the first-clear item
+                // Both victory items go through the grant ledger and are
+                // AWAITED (2026-09-12): this is a teardown on its way to the
+                // results dialog, so it is not a place a make-room panel may
+                // open — the rows are written here and delivered at the next
+                // safe point (hub entry). Awaited rather than voided because
+                // the whole value of the ledger is that the row exists
+                // before the scene changes under it.
                 if (!this.run.isPit()) {
                     const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
                     results.bossDrop = bossDrop;
-                    void this.saveService.addToBag(bossDrop.itemId, bossDrop.qty);
+                    // Repeatable, so the run seed is what makes it once-per-run
+                    // rather than once-ever (the boss stands on the last floor).
+                    await this.grants.grant({
+                        id: `boss:${def.id}:${this.run.runSeed()}`,
+                        itemId: bossDrop.itemId,
+                        qty: bossDrop.qty,
+                        source: 'boss',
+                    });
                 }
                 if (!revisit && !isRaid) {
                     results.firstClear = true;
@@ -2790,7 +2806,12 @@ export class DungeonScene extends BaseScene {
                     // …plus the first-clear item (doc 03 §1 victory rewards)
                     const clearReward = firstClearItem(this.run.dl());
                     results.clearItem = clearReward;
-                    void this.saveService.addToBag(clearReward.itemId, clearReward.qty);
+                    await this.grants.grant({
+                        id: `clear:${def.id}`,
+                        itemId: clearReward.itemId,
+                        qty: clearReward.qty,
+                        source: 'clear',
+                    });
                 }
                 if (isRaid) {
                     await this.maybeClaimRaidReward(def);
@@ -5624,10 +5645,16 @@ export class DungeonScene extends BaseScene {
                 results.firstClear = credit.firstClear;
                 if (credit.firstClearItem) {
                     results.firstClearItem = credit.firstClearItem;
-                    await this.saveService.addToBag(
-                        credit.firstClearItem.itemId,
-                        credit.firstClearItem.qty,
-                    );
+                    // Queued, not pushed: the dojo results dialog opens two
+                    // statements below, so this is not a place to interrupt.
+                    // `credit.firstClear` is already the once-ever bound; the
+                    // grant id mirrors it so a re-credit cannot double the prize.
+                    await this.grants.grant({
+                        id: `dojo:${bout.id}:first-clear`,
+                        itemId: credit.firstClearItem.itemId,
+                        qty: credit.firstClearItem.qty,
+                        source: 'dojo',
+                    });
                 }
             } catch (error) {
                 // A records write that fails must not strand the player in

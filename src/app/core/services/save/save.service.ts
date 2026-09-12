@@ -12,6 +12,7 @@ import type {
     PmdTownRecords,
     RosterOrigin,
 } from '../database/database.service';
+import { PendingGrantStore } from '../grant/pending-grant.store';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -105,6 +106,12 @@ type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
 @Injectable({ providedIn: 'root' })
 export class SaveService {
     private readonly db = inject(DatabaseService);
+    /**
+     * The owed-grant ledger. Only the LEDGER half is reachable from here —
+     * placement and the make-room dialog live in ItemGrantService, which
+     * injects this service, so importing it back would close a DI cycle.
+     */
+    private readonly grants = inject(PendingGrantStore);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -1048,6 +1055,32 @@ export class SaveService {
     }
 
     /**
+     * Deliver a granted item straight into storage, UNDER the rank cap —
+     * false (and no write) when it would not fit, which is the signal
+     * ItemGrantService turns into the make-room step.
+     *
+     * Deliberately not `bankToStorage`: the locked over-cap bin is for loot
+     * the player physically carried out of a dungeon, and routing forced
+     * grants into it is what produced the full-bag/full-storage dead end
+     * (owner playtest 2026-09-12) — the item landed somewhere it could only
+     * be withdrawn from, and withdrawing needs the bag space that was the
+     * problem in the first place.
+     */
+    async storeGranted(itemId: string, qty = 1): Promise<boolean> {
+        if (qty <= 0) return true;
+        const { used, cap } = await this.getStorageUsage();
+        if (used + qty > cap) return false;
+        const collections = await this.db.collections();
+        const existing = await collections.pmdStorage.findOne(itemId).exec();
+        if (existing) {
+            await existing.incrementalPatch({ qty: existing.qty + qty });
+        } else {
+            await collections.pmdStorage.insert({ itemId, qty });
+        }
+        return true;
+    }
+
+    /**
      * A successful expedition coming home (2026-07-28): loot goes back into
      * the BAG, which is where the player carried it and where they expect to
      * find it. Only what the rank-capped bag genuinely can't hold spills to
@@ -1200,9 +1233,21 @@ export class SaveService {
                 result: { oldRp, newRp, crossed },
             };
         });
+        // Tier prizes are QUEUED, not credited here (2026-09-12). awardRp is
+        // called from the dungeon's run-end teardown as well as from the
+        // board, so this is not a place a make-room dialog may open — and
+        // the prize must not silently blow past the bag cap either. The
+        // ledger row is durable; ItemGrantService.drain() places it at the
+        // next safe point (hub entry, board claim) and asks the player to
+        // free space only if it genuinely does not fit.
         for (const tier of crossed) {
             for (const reward of tier.rewardItems) {
-                await this.addToBag(reward.itemId, reward.qty);
+                await this.grants.enqueue({
+                    id: `rank:${tier.tier}:${reward.itemId}`,
+                    itemId: reward.itemId,
+                    qty: reward.qty,
+                    source: 'rank',
+                });
             }
         }
         return { oldRp, newRp, crossed };

@@ -220,6 +220,65 @@ export const pmdStorageSchema = {
     required: ['itemId', 'qty'],
 };
 
+/**
+ * Owed item grants, one row per grant (2026-09-12, owner playtest).
+ *
+ * A forced grant — a mission reward, a rank-up prize, a boss drop, the
+ * daily coin pot — is written HERE first and delivered second, so the
+ * delivery survives a reload. That ordering is the whole point: every
+ * other pay-once bound in the save (`status: 'claimed'`, the coin-flip
+ * row, `markCleared`) is recorded BEFORE the item is credited, so a
+ * reload in between used to lose the item outright with the ledger
+ * insisting it had been paid.
+ *
+ * `id` is a caller-minted deterministic grant id (`mission:<docId>:reward`),
+ * which is what makes a confirm-spammer's second press a duplicate insert
+ * rather than a second reward. A settled row stays as a tombstone so a
+ * replayed id is refused after delivery too; ItemGrantService prunes the
+ * settled tail.
+ *
+ * Local-only on purpose: NOT in the sync blob (pmd-contracts would need an
+ * api-time redeploy to carry it), because a pending grant is an in-flight
+ * UI transaction, not durable player property.
+ */
+export const pmdPendingGrantSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        id: {
+            type: 'string',
+            maxLength: 128,
+        },
+        itemId: {
+            type: 'string',
+            maxLength: 64,
+        },
+        qty: {
+            type: 'number',
+        },
+        /** Where it came from, for the "why am I being asked" line. */
+        source: {
+            type: 'string',
+        },
+        /** 'queued' = still owed; 'settled' = paid, declined, or replayed. */
+        status: {
+            type: 'string',
+        },
+        /** How a settled row ended: 'bag' | 'storage' | 'declined'. */
+        outcome: {
+            type: 'string',
+        },
+        createdAt: {
+            type: 'string',
+        },
+        settledAt: {
+            type: 'string',
+        },
+    },
+    required: ['id', 'itemId', 'qty', 'status', 'createdAt'],
+};
+
 /** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
 export const pmdMissionSchema = {
     version: 0,
