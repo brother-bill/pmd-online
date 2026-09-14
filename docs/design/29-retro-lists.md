@@ -13,6 +13,15 @@ with SEVERAL controls are an `@angular/aria` grid, not a cursor list. §6b is
 the register's migration, §7a is the rule the remaining ones follow, and
 there are exactly two roving models — never a third._
 
+_Revised again 2026-09-14 (**the sweep**, §7b): §7a's rule applied to every
+remaining chooser in §1's inventory — twelve surfaces, one commit each. The
+table above is a record rather than a plan now, and each row says which
+pattern it took and why. Two of them turned out to be §7a's THIRD row
+(nothing on the Team Log's Charter page can be pressed; neither can a Belts &
+Prizes row), which is an answer this rule is allowed to give and had not been
+asked for before. One row is outstanding on purpose — the Trade Post's
+Parcels desk, which is the grid case — and §7b says what closing it takes._
+
 **The owner's words:**
 
 > I realize that the browser scrollbars feel out of shape with the rest of
@@ -1057,6 +1066,16 @@ role. It is unverified, not verified-green.
       "doc 29 §1 agrees with the code"
 - [x] `scripts/probe-list-keys.cjs` — the register's keys-only walk,
       generalised over the sweep
+- [x] Gates green from `apps/pmd-online`: `pnpm exec eslint .`,
+      `tsc --noEmit -p tsconfig.app.json`, `pnpm run test` (221 files,
+      2743 tests), `pnpm run validate:story-keys` (1381 keys, 0 warnings)
+- [x] `scripts/probe-list-keys.cjs` green against a real build at 1440x900
+      — 96/96, and it found the Trade Post's unreadable empty state on the
+      way (see §7b)
+- [x] `e2e/tests/hub.spec.ts` green (6/6, `--workers=1`) — the one suite
+      that drives the shop, storage and board dialogs end to end. Run
+      serially: four parallel browsers exhaust the box's threads and every
+      case fails to launch, which looks nothing like a selector break
 - [ ] **The Parcels desk** — §7a's grid case, and the sweep's one
       outstanding row. See the note in §7b for the two real answers.
 
