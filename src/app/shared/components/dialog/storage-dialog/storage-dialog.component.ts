@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
+import { slotsForQty } from '../../../lib/items/item-stacking';
 
 /**
  * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage
@@ -34,12 +36,22 @@ import { describeItem } from '../../../config/item-registry';
             <ul class="rows bag">
                 @for (row of bag(); track row.itemId) {
                 <li class="row inline">
-                    <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
-                    <span class="detail">×{{ row.qty }}</span>
+                    <span class="name" (mouseenter)="hovered.set(row.itemId)">
+                        {{ row.name }}
+                        <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
+                        @if (row.stickyQty > 0) {
+                        <span class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</span>
+                        }
+                    </span>
+                    <span class="detail">
+                        ×{{ row.qty }}
+                        @if (row.stacks > 1) { · {{ row.stacks }} slots }
+                    </span>
                     <button
                         type="button"
                         class="pmd-button action"
-                        [attr.aria-label]="'Deposit one ' + row.name"
+                        [disabled]="row.qty - row.stickyQty <= 0"
+                        [attr.aria-label]="depositLabel(row)"
                         (mouseenter)="hovered.set(row.itemId)"
                         (focus)="hovered.set(row.itemId)"
                         (click)="deposit(row.itemId)">
@@ -57,7 +69,10 @@ import { describeItem } from '../../../config/item-registry';
                 @for (row of storage(); track row.itemId) {
                 <li class="row inline">
                     <span class="name" (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
-                    <span class="detail">×{{ row.qty }}</span>
+                    <span class="detail">
+                        ×{{ row.qty }}
+                        @if (row.stacks > 1) { · {{ row.stacks }} slots }
+                    </span>
                     <button
                         type="button"
                         class="pmd-button action"
@@ -239,6 +254,16 @@ import { describeItem } from '../../../config/item-registry';
                 grid-area: detail;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.6;
+                white-space: nowrap;
+            }
+
+            /* Sticky pile (doc 30 §1.4): the 🔒 and the word carry it — the
+               colour is the third signal, not the only one. */
+            .sticky-mark {
+                margin-left: 6px;
+                color: #ffcc80;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                white-space: nowrap;
             }
 
             /* Two lines reserved, not three, and the reservation YIELDS.
@@ -281,9 +306,20 @@ export class StorageDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
+    private readonly trans = inject(TranslateService);
 
-    protected readonly bag = signal<{ itemId: string; name: string; qty: number }[]>([]);
-    protected readonly storage = signal<{ itemId: string; name: string; qty: number }[]>([]);
+    /**
+     * A row is an item id; `stacks` is how many BAG SLOTS it costs under the
+     * stacking rules (doc 30 §1.4) — 120 Oran Berries are two, three Power
+     * Bands are three. Shown because the bag's cap is counted in slots, so a
+     * row's "×120" alone no longer tells a player what it is costing them.
+     */
+    protected readonly bag = signal<
+        { itemId: string; name: string; qty: number; stacks: number; stickyQty: number }[]
+    >([]);
+    protected readonly storage = signal<
+        { itemId: string; name: string; qty: number; stacks: number }[]
+    >([]);
     protected readonly locked = signal<{ itemId: string; name: string; lockedQty: number }[]>([]);
     protected readonly used = signal(0);
     protected readonly cap = signal(0);
@@ -305,6 +341,13 @@ export class StorageDialogComponent {
     }
 
     protected async deposit(itemId: string): Promise<void> {
+        const row = this.bag().find(r => r.itemId === itemId);
+        // Stuck copies can't be handed over (doc 30 §1.4). Said in Kangaskhan's
+        // own voice rather than with the vault-full line, which would be a lie.
+        if (row && row.qty - row.stickyQty <= 0) {
+            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit'));
+            return;
+        }
         const moved = await this.save.depositToStorage(itemId, 1);
         this.notice.set(
             moved
@@ -313,6 +356,17 @@ export class StorageDialogComponent {
         );
         if (moved) this.sync.markDirty();
         await this.refresh();
+    }
+
+    /** One word for the sticky state, beside the 🔒 marker. */
+    protected stickyMark(): string {
+        return this.trans.instant('story.bag.sticky.marker');
+    }
+
+    protected depositLabel(row: { name: string; qty: number; stickyQty: number }): string {
+        return row.qty - row.stickyQty <= 0
+            ? `${row.name} — ${this.stickyMark()}, cannot be deposited`
+            : `Deposit one ${row.name}`;
     }
 
     protected async withdraw(itemId: string): Promise<void> {
@@ -361,8 +415,19 @@ export class StorageDialogComponent {
             itemId: entry.itemId,
             name: this.itemName(entry.itemId),
             qty: entry.qty,
+            stacks: slotsForQty(entry.itemId, entry.qty),
         });
-        this.bag.set((await this.save.getBag()).map(toRow));
+        this.bag.set(
+            (await this.save.getBag()).map(entry => ({
+                ...toRow(entry),
+                // Sticky and clean copies never share a stack, so the slot
+                // cost is the two halves added, not the whole
+                stacks:
+                    slotsForQty(entry.itemId, entry.qty - entry.stickyQty) +
+                    slotsForQty(entry.itemId, entry.stickyQty),
+                stickyQty: entry.stickyQty,
+            })),
+        );
         const stored = await this.save.getStorage();
         this.storage.set(stored.filter(s => s.qty > 0).map(toRow));
         this.locked.set(

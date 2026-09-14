@@ -225,6 +225,16 @@ export class SheetLoaderService {
     }
 
     /**
+     * This sheet is unknown to the manifest, or its files 404'd — the flag
+     * the asset gallery (doc 30 §4) shows as "broken". Only ever true after
+     * something has tried to load it: a miss is paid for once and remembered,
+     * and until then there is nothing to report.
+     */
+    isMissing(category: SheetCategory, key: string): boolean {
+        return this.missing.has(this.textureKey(category, key));
+    }
+
+    /**
      * Register one animation per row from the sheet's own geometry, with
      * the `<key>_<row:03d>_<col:03d>.png` frame keys the generator emits.
      * Idempotent, and a no-op for an unknown key. Returns the animation

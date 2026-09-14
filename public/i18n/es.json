@@ -1788,7 +1788,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "Reducir el movimiento",
+                "motionHint": "Desactiva las sacudidas y los destellos de pantalla. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
+                "motionOn": "Sí",
+                "motionOff": "No"
             }
         },
         "cast": {
@@ -2025,6 +2029,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "bag": {
+            "sticky": {
+                "marker": "Pegado",
+                "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
+            }
+        },
         "shop": {
             "checkout": {
                 "title": "El mostrador de Kecleon",
@@ -2043,6 +2054,10 @@
             }
         },
         "dungeon": {
+            "floorCard": {
+                "floor": "B{{floor}}F",
+                "announce": "{{dungeon}} — B{{floor}}F"
+            },
             "wind": {
                 "stirring": "Algo se agita…",
                 "approaching": "Algo se acerca…",

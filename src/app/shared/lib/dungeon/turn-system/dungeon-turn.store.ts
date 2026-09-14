@@ -3,14 +3,25 @@ import { isEnemy } from './entity-queries';
 import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
+import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
 
+/**
+ * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
+ * several entries: a stackable overflows into a new stack past
+ * `BALANCE.itemStackCap`, a non-stackable takes a slot per copy, and a
+ * sticky pile never merges with a clean one. Address a slot by INDEX —
+ * `find(i => i.itemKey === k)` now means "the first pile of", which is
+ * usually not what a UI meant.
+ */
 export interface InventoryItem {
     itemKey: string;
     count: number;
     /**
-     * Stuck to the bag by a Sticky Trap (doc 30 §1.2). The flag is produced
-     * here; what it PREVENTS (use, throw, sell, drop) and the Cleanse Orb
-     * that removes it are G5's, which owns sticky items end to end.
+     * Sticky: the pile is glued to the bag. The Sticky Trap sets it (doc 30
+     * §1.2) and this owns what it MEANS (doc 30 §1.4) — the pile cannot be
+     * used, thrown, given, dropped or sold, and a Cleanse Orb is the only
+     * way out. Absent means clean; never write `sticky: false` into a slot,
+     * or two halves of the same clean pile stop merging.
      */
     sticky?: boolean;
 }
@@ -184,6 +195,10 @@ export const DungeonTurnStore = signalStore(
         inventoryCount: computed(() =>
             store.inventory().reduce((sum, item) => sum + item.count, 0),
         ),
+        /** Bag slots in use — one per stack, which is what `bagCap` limits. */
+        inventorySlots: computed(() => slotsUsed(store.inventory())),
+        /** True while any pile is stuck (drives the HUD's bag marker). */
+        hasStickyItems: computed(() => store.inventory().some(i => i.sticky)),
         currentWeather: computed(() => store.weather()?.type ?? null),
     })),
 
@@ -305,33 +320,164 @@ export const DungeonTurnStore = signalStore(
         setAllyTactic(tactic: 'normal' | 'retreat') {
             patchState(store, { allyTactic: tactic });
         },
-        /** False when a NEW item would exceed the bag's slot cap (doc 06 §3.1). */
+        /**
+         * Pick items up under the stacking rules (doc 30 §1.4).
+         *
+         * Partial CLEAN stacks of the same item top up to
+         * `BALANCE.itemStackCap` for free; the rest opens new stacks, and
+         * each of those costs a bag slot. False means not all of it fit —
+         * the caller runs the full-bag swap/leave prompt (doc 06 §3.1)
+         * rather than dropping the remainder on the floor of the function.
+         *
+         * All-or-nothing on purpose: a half-taken pile would leave the tile
+         * holding a count nobody re-rendered, and the swap prompt has no way
+         * to say "you already got 40 of these".
+         */
         addToInventory(itemKey: string, count = 1): boolean {
-            const existing = store.inventory().find(i => i.itemKey === itemKey);
-            if (!existing && store.inventory().length >= store.bagCap()) {
-                return false;
-            }
-            patchState(store, s => {
-                const slot = s.inventory.find(i => i.itemKey === itemKey);
-                if (slot) {
-                    return {
-                        inventory: s.inventory.map(i =>
-                            i.itemKey === itemKey ? { ...i, count: i.count + count } : i,
-                        ),
-                    };
-                }
-                return { inventory: [...s.inventory, { itemKey, count }] };
-            });
+            const result = addStacked(store.inventory(), itemKey, count, store.bagCap());
+            if (result.added < count) return false;
+            patchState(store, { inventory: result.stacks });
             return true;
         },
-        removeFromInventory(itemKey: string, count = 1) {
+        /**
+         * Put a PREPARED stack in the bag — the home bag being carried into
+         * a run, where the sticky flag is already decided (doc 30 §1.4). A
+         * clean stack merges like a pickup; a sticky one always takes its
+         * own slot, because merging it would glue a loose pile down.
+         * False when the slot cap left no room.
+         */
+        addInventoryStack(itemKey: string, count: number, sticky = false): boolean {
+            if (count <= 0) return true;
+            if (!sticky) {
+                const result = addStacked(store.inventory(), itemKey, count, store.bagCap());
+                if (result.added < count) return false;
+                patchState(store, { inventory: result.stacks });
+                return true;
+            }
+            if (slotsUsed(store.inventory()) + 1 > store.bagCap()) return false;
+            patchState(store, s => ({
+                inventory: [...s.inventory, { itemKey, count, sticky: true }],
+            }));
+            return true;
+        },
+        /**
+         * How many of this item are actually SPENDABLE — sticky piles don't
+         * count. Callers that must not half-complete (putting Kecleon's
+         * wares back on the carpet) check this before they commit.
+         */
+        looseCount(itemKey: string): number {
+            return store
+                .inventory()
+                .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
+        },
+        /**
+         * Spend `count` of an item, walking stacks in order. Sticky piles are
+         * skipped — they cannot be used, thrown or given, so a Reviver Seed
+         * stuck to your paws must not quietly satisfy the seed you meant to
+         * spend. Emptied stacks free their slot.
+         *
+         * Returns how many it actually removed, which is less than `count`
+         * when the loose piles ran out. Most callers have already checked
+         * and ignore it; the ones that can't afford to guess don't.
+         */
+        removeFromInventory(itemKey: string, count = 1): number {
+            let removed = 0;
             patchState(store, s => {
-                const updated = s.inventory
-                    .map(i => (i.itemKey === itemKey ? { ...i, count: i.count - count } : i))
-                    .filter(i => i.count > 0);
+                let left = count;
+                const updated: InventoryItem[] = [];
+                for (const slot of s.inventory) {
+                    if (left <= 0 || slot.itemKey !== itemKey || slot.sticky) {
+                        updated.push(slot);
+                        continue;
+                    }
+                    const take = Math.min(slot.count, left);
+                    left -= take;
+                    removed += take;
+                    if (slot.count > take) updated.push({ ...slot, count: slot.count - take });
+                }
                 return { inventory: updated };
             });
+            return removed;
         },
+        /**
+         * Remove from ONE slot by index — the bag UI's own verb, since an
+         * itemKey no longer names a single pile. Sticky slots are refused
+         * here too; `count` defaults to the whole stack (the full-bag swap
+         * trades a stack, not an item).
+         */
+        removeInventorySlot(index: number, count?: number): InventoryItem | null {
+            const slot = store.inventory()[index];
+            if (!slot || slot.sticky) return null;
+            const take = Math.min(slot.count, count ?? slot.count);
+            patchState(store, s => ({
+                inventory: s.inventory
+                    .map((i, idx) => (idx === index ? { ...i, count: i.count - take } : i))
+                    .filter(i => i.count > 0),
+            }));
+            return { ...slot, count: take };
+        },
+        /**
+         * Sticky Trap (doc 30 §1.2): glue one random pile to the bag, and
+         * report what it ruined — null when there was nothing left to ruin.
+         * Picks among CLEAN piles, so a second trap can't "miss" by
+         * re-sticking what is already stuck.
+         *
+         * One SLOT, not every pile of that item (doc 30 §1.4): with a stack
+         * of 99 Oran Berries and an overflow stack of 21, the trap takes one
+         * of them. A stuck pile that shares an item with a clean one stays
+         * its own slot, so the split can push the bag one slot over its cap
+         * — deliberate: the trap is supposed to cost you room.
+         *
+         * `randInt`, not `Math.random` — every gameplay roll rides the
+         * seeded stream (doc 10 §2), and the trap rolls are drained at one
+         * fixed point per round so the stream advances identically on every
+         * peer. An unseeded draw here would desync a party the moment
+         * someone stepped on one.
+         */
+        makeRandomItemSticky(): string | null {
+            const clean = store
+                .inventory()
+                .map((slot, index) => ({ slot, index }))
+                .filter(e => !e.slot.sticky && e.slot.count > 0);
+            if (clean.length === 0) return null;
+            const pick = clean[randInt(clean.length)];
+            patchState(store, s => ({
+                inventory: s.inventory.map((i, idx) =>
+                    idx === pick.index ? { ...i, sticky: true } : i,
+                ),
+            }));
+            return pick.slot.itemKey;
+        },
+        /**
+         * Cleanse Orb: unstick the whole bag and re-merge what the split
+         * left behind, so a cleansed 40+60 Oran pile is one stack again
+         * rather than two slots of dead weight. Returns how many piles came
+         * unstuck (0 = the orb was wasted).
+         */
+        cleanseStickyItems(): number {
+            const stuck = store.inventory().filter(i => i.sticky).length;
+            if (stuck === 0) return 0;
+            patchState(store, s => {
+                const merged: InventoryItem[] = [];
+                for (const slot of s.inventory) {
+                    const cap = stackCapFor(slot.itemKey);
+                    let left = slot.count;
+                    for (const target of merged) {
+                        if (left <= 0) break;
+                        if (target.itemKey !== slot.itemKey) continue;
+                        const room = cap - target.count;
+                        if (room <= 0) continue;
+                        const take = Math.min(room, left);
+                        target.count += take;
+                        left -= take;
+                    }
+                    if (left > 0) merged.push({ itemKey: slot.itemKey, count: left });
+                }
+                return { inventory: merged };
+            });
+            return stuck;
+        },
+
         // ─── Kecleon shop (doc 30 §1.3) ───
 
         /**
@@ -400,11 +546,17 @@ export const DungeonTurnStore = signalStore(
             });
             return { totalDamage };
         },
+        /** Trip trap scatter: one item off a random CLEAN pile — a sticky
+         *  pile cannot be dropped, which is the point of it being sticky. */
         dropRandomItem(): string | null {
-            const inv = store.inventory();
-            if (inv.length === 0) return null;
-            const idx = Math.floor(Math.random() * inv.length);
-            const dropped = inv[idx];
+            const droppable = store
+                .inventory()
+                .map((slot, index) => ({ slot, index }))
+                .filter(e => !e.slot.sticky);
+            if (droppable.length === 0) return null;
+            const { slot: dropped, index: idx } = droppable[
+                Math.floor(Math.random() * droppable.length)
+            ];
             patchState(store, s => {
                 const updated = s.inventory
                     .map((item, i) => (i === idx ? { ...item, count: item.count - 1 } : item))
@@ -418,37 +570,51 @@ export const DungeonTurnStore = signalStore(
          * one unit of `toItemKey`, and report what was spoiled. Seeded RNG,
          * like every other gameplay roll — the bag is the leader's own, but
          * a replayed run must spoil the same Apple.
+         *
+         * Picks a SLOT, not an item id (doc 30 §1.4): with two stacks of
+         * Apples, spoiling "the Apples" used to take one off BOTH.
+         *
+         * A stuck pile is fair game, and what it spoils into is stuck too —
+         * stickiness means you can't get the item OUT of the bag, and
+         * nothing leaves here. Letting Grimy skip stuck piles would make a
+         * Sticky Trap into armour against the next trap.
          */
         convertRandomItem(toItemKey: string): string | null {
-            const inv = store.inventory().filter(i => i.itemKey !== toItemKey && i.count > 0);
-            if (inv.length === 0) return null;
-            const victim = inv[randInt(inv.length)].itemKey;
+            const candidates = store
+                .inventory()
+                .map((slot, index) => ({ slot, index }))
+                .filter(e => e.slot.itemKey !== toItemKey && e.slot.count > 0);
+            if (candidates.length === 0) return null;
+            const victim = candidates[randInt(candidates.length)];
             patchState(store, s => {
                 const updated = s.inventory
-                    .map(i => (i.itemKey === victim ? { ...i, count: i.count - 1 } : i))
+                    .map((i, idx) => (idx === victim.index ? { ...i, count: i.count - 1 } : i))
                     .filter(i => i.count > 0);
-                const slot = updated.find(i => i.itemKey === toItemKey);
+                // Merge into a pile of matching stickiness with room, else
+                // open a new one. Slot-cap-exempt: a trap's consequence must
+                // not be voided by a full bag, and at worst this is +1 slot.
+                const sticky = victim.slot.sticky === true;
+                const cap = stackCapFor(toItemKey);
+                const target = updated.find(
+                    i => i.itemKey === toItemKey && i.sticky === true === sticky && i.count < cap,
+                );
+                if (target) {
+                    return {
+                        inventory: updated.map(i =>
+                            i === target ? { ...i, count: i.count + 1 } : i,
+                        ),
+                    };
+                }
                 return {
-                    inventory: slot
-                        ? updated.map(i =>
-                              i.itemKey === toItemKey ? { ...i, count: i.count + 1 } : i,
-                          )
-                        : [...updated, { itemKey: toItemKey, count: 1 }],
+                    inventory: [
+                        ...updated,
+                        sticky
+                            ? { itemKey: toItemKey, count: 1, sticky: true }
+                            : { itemKey: toItemKey, count: 1 },
+                    ],
                 };
             });
-            return victim;
-        },
-        /** Sticky Trap: stick one random non-sticky stack; reports which. */
-        makeRandomItemSticky(): string | null {
-            const inv = store.inventory().filter(i => !i.sticky && i.count > 0);
-            if (inv.length === 0) return null;
-            const victim = inv[randInt(inv.length)].itemKey;
-            patchState(store, s => ({
-                inventory: s.inventory.map(i =>
-                    i.itemKey === victim ? { ...i, sticky: true } : i,
-                ),
-            }));
-            return victim;
+            return victim.slot.itemKey;
         },
         resetForNewFloor() {
             // A new floor is a new (or no) stall: the ledger and the

@@ -52,6 +52,8 @@ export interface PMDMove {
     // Animation/visual
     animationType: PMDAnimationType;
     particleKey?: string; // key into particle manifest
+    /** Played when `particleKey` has no sheet — type-particle-fallback.ts. */
+    particleFallbackKey?: string;
 
     // Flags
     isLinked: boolean; // part of a linked move combo

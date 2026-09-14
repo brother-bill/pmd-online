@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
 import type { StatusType } from '../../../lib/dungeon/turn-system';
 
@@ -55,7 +56,9 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             <div class="status-effects">
                 @for (status of playerStatuses(); track status.type) {
                 <span class="status-badge"
-                    >{{ statusGlyph(status.type) }} {{ statusLabel(status.type) }}</span
+                    ><span class="status-icon"
+                        ><img [src]="statusIconUrl(status.type)" alt="" /></span
+                    >{{ statusLabel(status.type) }}</span
                 >
                 }
             </div>
@@ -190,17 +193,54 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             }
 
             .status-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
                 background: rgba(128, 0, 128, 0.7);
                 border-radius: 2px;
                 padding: 1px 6px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 text-transform: capitalize;
             }
+
+            /*
+             * Frame 0 of the same icon/ strip the badge above the sprite
+             * plays (doc 30 §3.1) — the chip is the still of the animation,
+             * not a second piece of art.
+             *
+             * Cropping, not a background-position table: every icon sheet is
+             * ONE row of SQUARE frames (locked by status-badge-icons.spec),
+             * so scaling the strip to the chip's height makes each frame a
+             * box of exactly that height, and a square window over the left
+             * edge is frame 0 whatever the strip's length. Nothing here needs
+             * the manifest's geometry, which the HUD has no way to read.
+             *
+             * The panel is in DESIGN space (see ui-scale.config): raw 1920×
+             * 1080 px, --ui-magnification already applied by the wrapper's
+             * transform. The chip tracks its own text rather than the
+             * viewport, which is why the box is sized off --ui-font-scale
+             * like the bars above it.
+             */
+            .status-icon {
+                display: block;
+                flex: none;
+                width: calc(12px * var(--ui-font-scale, 1));
+                height: calc(12px * var(--ui-font-scale, 1));
+                overflow: hidden;
+            }
+
+            .status-icon img {
+                display: block;
+                width: auto;
+                height: 100%;
+                image-rendering: pixelated;
+            }
         `,
     ],
 })
 export class DungeonStatusPanelComponent {
     protected readonly store = inject(DungeonTurnStore);
+    private readonly assets = inject(AssetService);
 
     protected readonly player = this.store.playerEntity;
 
@@ -217,8 +257,13 @@ export class DungeonStatusPanelComponent {
         return Math.round((ally.stats.hp / ally.stats.maxHp) * 100);
     }
 
-    protected statusGlyph(type: StatusType): string {
-        return STATUS_META[type].glyph;
+    /**
+     * The chip's icon strip on the CDN. `alt=""` on the image and a text
+     * label beside it, always — the icon is decoration on a named chip
+     * (WCAG 1.4.1 / 4.1.2), never the only carrier of "you are asleep".
+     */
+    protected statusIconUrl(type: StatusType): string {
+        return this.assets.getAssetUrl(`icon/${STATUS_META[type].icon}.png`);
     }
 
     protected statusLabel(type: StatusType): string {

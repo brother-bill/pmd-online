@@ -68,6 +68,9 @@ function makeStore(itemKeys: string[]): DungeonTurnStore {
             const entry = inventory.find(i => i.itemKey === key);
             if (entry) entry.count -= 1;
         },
+        // Cleanse Orb (doc 30 §1.4). Nothing here is sticky, so the honest
+        // stand-in returns 0 — the orb's "nothing was stuck" branch.
+        cleanseStickyItems: () => 0,
         restoreBelly: () => undefined,
         setEndReason: () => undefined,
         terrainData: () => null,

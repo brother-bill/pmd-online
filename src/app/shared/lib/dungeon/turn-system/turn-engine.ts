@@ -313,30 +313,44 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Full-bag prompt (doc 06 §3.1): the scene asks which bag stack to swap
-     * onto the tile; resolves with its itemKey, or null to leave the item.
+     * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
+     * onto the tile; resolves with its index, or null to leave the item.
+     *
+     * An index and not an itemKey since doc 30 §1.4: one item id can own
+     * several slots (a 99-overflow stack, a sticky pile beside a clean one),
+     * and a key would have swapped away whichever the engine found first.
      */
-    onFullBagPrompt?: (itemKey: string) => Promise<string | null>;
+    onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
 
     /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
-    private async handleFullBag(itemKey: string, pos: GridPosition): Promise<void> {
+    private async handleFullBag(
+        itemKey: string,
+        pos: GridPosition,
+        count = 1,
+    ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
-        const dropKey = (await this.onFullBagPrompt?.(itemKey)) ?? null;
-        const slot = dropKey
-            ? this.store.inventory().find(i => i.itemKey === dropKey)
-            : undefined;
-        if (!dropKey || !slot) {
+        const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        // removeInventorySlot refuses a sticky slot, which is also the
+        // enforcement point for "a sticky item can't be dropped"
+        const slot = index === null ? null : this.store.removeInventorySlot(index);
+        if (!slot) {
             this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
             return;
         }
-        // Trade the tile's item for the dropped stack (classic PMD swap)
-        this.store.removeFromInventory(dropKey, slot.count);
+        // Trade the tile's item for the dropped stack (classic PMD swap).
+        // The freed slot may still not hold the whole pile (a 5-rock tile
+        // into a bag one slot short) — put the stack back and leave it,
+        // rather than pocketing part of a pile the tile no longer has.
+        if (!this.store.addToInventory(itemKey, count)) {
+            this.store.addToInventory(slot.itemKey, slot.count);
+            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            return;
+        }
         this.dungeonState.pickUpItem(pos.x, pos.y);
-        this.store.addToInventory(itemKey);
-        this.dungeonState.setItemAt(pos.x, pos.y, dropKey, slot.count);
-        const dropName = getItemDef(dropKey)?.name ?? dropKey;
+        this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: dropKey });
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: slot.itemKey });
     }
 
     /**
@@ -399,7 +413,11 @@ export class TurnEngine implements TurnEngineContext {
      * sold-then-stolen item is worth what he would have charged for it.
      */
     private async sellItemToShop(itemKey: string): Promise<void> {
-        const slot = this.store.inventory().find(i => i.itemKey === itemKey && i.count > 0);
+        // The LOOSE pile, not the first one (doc 30 §1.4): one item id can
+        // own several stacks, and a stuck 99 sitting ahead of a loose 21
+        // must not refuse a sale the player can legitimately make.
+        const piles = this.store.inventory().filter(i => i.itemKey === itemKey && i.count > 0);
+        const slot = piles.find(i => !i.sticky) ?? piles[0];
         const def = getItemDef(itemKey);
         if (!slot || !def) return;
         const name = def.name;
@@ -784,7 +802,11 @@ export class TurnEngine implements TurnEngineContext {
                 );
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                    await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                    await this.handleFullBag(
+                        tileResult.itemKey,
+                        playerAction.targetPosition,
+                        tileResult.itemCount ?? 1,
+                    );
                 }
 
                 if (tileResult.type === 'shop-checkout') {
@@ -1093,7 +1115,14 @@ export class TurnEngine implements TurnEngineContext {
                 : this.entityGrid.getAllAllies().find(a => a.id === targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
-        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0)) return;
+        // A sticky pile can't be handed over either (doc 30 §1.4) — only a
+        // loose copy counts, and being stuck is worth saying out loud.
+        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {
+            if (this.store.inventory().some(i => i.itemKey === itemKey && i.sticky)) {
+                this.addMessage(`The ${def.name} is stuck to your bag! It won't come loose.`);
+            }
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1515,7 +1544,11 @@ export class TurnEngine implements TurnEngineContext {
                         this,
                     );
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                        await this.handleFullBag(tileResult.itemKey, action.targetPosition);
+                        await this.handleFullBag(
+                            tileResult.itemKey,
+                            action.targetPosition,
+                            tileResult.itemCount ?? 1,
+                        );
                     }
                     if (tileResult.type === 'shop-checkout') {
                         await this.resolveShopCheckout();
@@ -3516,12 +3549,28 @@ export class TurnEngine implements TurnEngineContext {
         attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
+        this.emitCritShake(results);
         const hits = vfxHitsFromResults(results);
         // The local PLAYER's resolved geometry is captured for MP: the
         // attack intent carries it, so every other client replays the
         // same particles with real coordinates (no ghost dependency)
         if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
         emitMoveVfx(hits, attackerDir);
+    }
+
+    /**
+     * A critical hit jolts the camera (doc 30 §1.7) — once per action, not
+     * once per target, and delayed by the projectile's travel like the hit
+     * cue above it, so the shake lands on the impact rather than on the
+     * resolve. The scene applies the reduced-motion veto (screen-shake.ts).
+     */
+    private emitCritShake(results: CombatResult[]): void {
+        const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
+        if (!crit) return;
+        const delayMs = resultImpactDelayMs(crit);
+        const shake = () => EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'crit' });
+        if (delayMs > 0) setTimeout(shake, delayMs);
+        else shake();
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */
