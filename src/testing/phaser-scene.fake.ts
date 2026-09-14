@@ -21,7 +21,7 @@ import type { PokemonManifest } from '../app/shared/lib/dungeon/dungeon-player/p
  */
 
 export interface LoadCall {
-    kind: 'atlas' | 'json' | 'xml';
+    kind: 'atlas' | 'image' | 'json' | 'xml';
     key: string;
     urls: string[];
 }
@@ -322,6 +322,10 @@ export function fakePhaserScene(
     let pendingTextures: string[] = [];
     let completeListeners: (() => void)[] = [];
     let errorListeners: ((file: { key: string }) => void)[] = [];
+    // `on` listeners survive a drain; `once` listeners do not. A caller that
+    // has to tell ITS file's failure from someone else's needs the sticky
+    // kind — one `once('loaderror')` is spent on whichever file fails first.
+    let stickyErrorListeners: ((file: { key: string }) => void)[] = [];
     let deferred = false;
     let starts = 0;
 
@@ -335,7 +339,7 @@ export function fakePhaserScene(
         const onError = errorListeners;
         errorListeners = [];
         for (const key of failed) {
-            for (const listener of onError) listener({ key });
+            for (const listener of [...onError, ...stickyErrorListeners]) listener({ key });
         }
 
         const listeners = completeListeners;
@@ -349,6 +353,10 @@ export function fakePhaserScene(
                 loads.push({ kind: 'atlas', key, urls: [image, json] });
                 pendingTextures.push(key);
             },
+            image: (key: string, url: string) => {
+                loads.push({ kind: 'image', key, urls: [url] });
+                pendingTextures.push(key);
+            },
             json: (key: string, url: string) => {
                 loads.push({ kind: 'json', key, urls: [url] });
                 jsonCache.set(key, {});
@@ -360,6 +368,14 @@ export function fakePhaserScene(
             once: (event: string, cb: (file: { key: string }) => void) => {
                 if (event === 'complete') completeListeners.push(cb as () => void);
                 if (event === 'loaderror') errorListeners.push(cb);
+            },
+            on: (event: string, cb: (file: { key: string }) => void) => {
+                if (event === 'loaderror') stickyErrorListeners.push(cb);
+            },
+            off: (event: string, cb: (file: { key: string }) => void) => {
+                if (event === 'loaderror') {
+                    stickyErrorListeners = stickyErrorListeners.filter(entry => entry !== cb);
+                }
             },
             start: () => {
                 starts++;
