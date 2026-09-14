@@ -1,0 +1,156 @@
+/**
+ * Ally tactics — the seven orders of the EoS party menu (doc 30 §1.5).
+ *
+ * They are ONE overlay on the existing scoring table in `enemy-ai.ts`, not a
+ * second AI: every tactic is expressed as a gate on the decisions that AI
+ * already makes (engage / pursue / retreat / follow / hold), so a Pokemon
+ * under orders still picks its move with the same weights, still respects
+ * corner-cutting, and still runs its IQ overlays.
+ *
+ * A tactic is PLAYER-LOCAL state (doc pmd-two-clocks): it is set on the
+ * personal clock from the ground menu and never crosses the wire — what a
+ * teammate sees is the ally's next action, exactly as before.
+ *
+ * Keyed by ROSTER id, which is also the ally's entity id, so a tactic
+ * survives a floor rebuild and a mid-dungeon leader switch (the old leader
+ * becomes an ally again under the id its tactic was stored against).
+ */
+export type AllyTactic =
+    /** Let's go together — follow the leader, hit what comes adjacent. */
+    | 'together'
+    /** Go after foes — hunt anything in sight, leader be damned. */
+    | 'go-after-foes'
+    /** Avoid the front — fight at range or not at all; never close the gap. */
+    | 'avoid-front'
+    /** Get away from here — break off from every foe seen. */
+    | 'get-away'
+    /** Wait there — hold this tile; swing only at what walks into reach. */
+    | 'wait-there'
+    /** Avoid trouble — no fights at all, just follow. */
+    | 'avoid-trouble'
+    /** Group safety — stay glued to the leader before anything else. */
+    | 'group-safety';
+
+/** The order the ground menu lists them in (EoS order). */
+export const ALLY_TACTICS: readonly AllyTactic[] = [
+    'together',
+    'go-after-foes',
+    'avoid-front',
+    'get-away',
+    'wait-there',
+    'avoid-trouble',
+    'group-safety',
+] as const;
+
+/** What an ally does with no order given — EoS's "Let's go together!". */
+export const DEFAULT_ALLY_TACTIC: AllyTactic = 'together';
+
+export function isAllyTactic(value: unknown): value is AllyTactic {
+    return typeof value === 'string' && (ALLY_TACTICS as readonly string[]).includes(value);
+}
+
+/** i18n key for a tactic's menu label (`story.party.tactics.*`). */
+export function allyTacticLabelKey(tactic: AllyTactic): string {
+    return `story.party.tactics.${tactic}.label`;
+}
+
+/** i18n key for the one-line explanation under the cursor. */
+export function allyTacticHintKey(tactic: AllyTactic): string {
+    return `story.party.tactics.${tactic}.hint`;
+}
+
+/**
+ * The behavioural contract, as flags the AI reads. Everything the tactics
+ * feature does to `EnemyAI.decide` goes through this table — adding a
+ * tactic is adding a row, never a branch in the decision code.
+ *
+ * - `engage`   — may spend a turn attacking a hostile at all.
+ * - `pursue`   — may spend a turn closing the distance to a hostile.
+ * - `leash`    — pursuit is abandoned once it would take the ally further
+ *                than `BALANCE.allyLeashRange` from the leader.
+ * - `flee`     — steps AWAY from a visible hostile before anything else.
+ * - `keepBack` — refuses to stand next to a hostile: attacks from range,
+ *                and backs off when something reaches melee.
+ * - `roam`     — may leave its tile for non-combat reasons (following the
+ *                leader, chasing a memory). False = "Wait there".
+ * - `regroup`  — rejoining the leader outranks fighting.
+ */
+export interface AllyTacticRules {
+    engage: boolean;
+    pursue: boolean;
+    leash: boolean;
+    flee: boolean;
+    keepBack: boolean;
+    roam: boolean;
+    regroup: boolean;
+}
+
+const RULES: Record<AllyTactic, AllyTacticRules> = {
+    together: {
+        engage: true,
+        pursue: true,
+        leash: true,
+        flee: false,
+        keepBack: false,
+        roam: true,
+        regroup: false,
+    },
+    'go-after-foes': {
+        engage: true,
+        pursue: true,
+        leash: false,
+        flee: false,
+        keepBack: false,
+        roam: true,
+        regroup: false,
+    },
+    'avoid-front': {
+        engage: true,
+        pursue: false,
+        leash: true,
+        flee: false,
+        keepBack: true,
+        roam: true,
+        regroup: false,
+    },
+    'get-away': {
+        engage: true, // only when cornered — `flee` is tried first
+        pursue: false,
+        leash: true,
+        flee: true,
+        keepBack: false,
+        roam: true,
+        regroup: false,
+    },
+    'wait-there': {
+        engage: true,
+        pursue: false,
+        leash: true,
+        flee: false,
+        keepBack: false,
+        roam: false,
+        regroup: false,
+    },
+    'avoid-trouble': {
+        engage: false,
+        pursue: false,
+        leash: true,
+        flee: false,
+        keepBack: false,
+        roam: true,
+        regroup: false,
+    },
+    'group-safety': {
+        engage: true,
+        pursue: false,
+        leash: true,
+        flee: false,
+        keepBack: false,
+        roam: true,
+        regroup: true,
+    },
+};
+
+export function allyTacticRules(tactic: AllyTactic | undefined): AllyTacticRules {
+    return RULES[tactic ?? DEFAULT_ALLY_TACTIC] ?? RULES[DEFAULT_ALLY_TACTIC];
+}

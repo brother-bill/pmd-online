@@ -84,3 +84,25 @@ export { TrapEffectHandler } from './trap-effect-handler';
 export { ItemUseHandler } from './item-use-handler';
 export { PPTracker } from './pp-tracker';
 export type { MoveSlot } from './pp-tracker';
+export {
+    ALLY_TACTICS,
+    DEFAULT_ALLY_TACTIC,
+    allyTacticHintKey,
+    allyTacticLabelKey,
+    allyTacticRules,
+    isAllyTactic,
+} from './ally-tactics';
+export type { AllyTactic, AllyTacticRules } from './ally-tactics';
+export {
+    leaderSwitchRefusal,
+    leaderSwitchRefusalKey,
+    repointPartyCarry,
+    switchDungeonLeader,
+} from './leader-switch';
+export type {
+    LeaderSwitchHost,
+    LeaderSwitchRefusal,
+    LeaderSwitchRequest,
+    PartyCarry,
+    SwitchCandidate,
+} from './leader-switch';

@@ -64,7 +64,17 @@ import type {
     StatusType,
     WeatherType,
 } from '../../../shared/lib/dungeon/turn-system';
-import { STATUS_META, isReplicatedEnemyId } from '../../../shared/lib/dungeon/turn-system';
+import {
+    STATUS_META,
+    isReplicatedEnemyId,
+    leaderSwitchRefusalKey,
+    repointPartyCarry,
+    switchDungeonLeader,
+} from '../../../shared/lib/dungeon/turn-system';
+import type {
+    LeaderSwitchHost,
+    SwitchCandidate,
+} from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
@@ -1918,6 +1928,11 @@ export class DungeonScene extends BaseScene {
         }
         this.turnEngine.setEnemies(this.enemies);
 
+        // Seed the leader-switch lock for this floor (pit/dojo copies, an MP
+        // party) so the ground menu greys the entry out before the player
+        // ever opens it, not on the press.
+        this.refreshLeaderSwitchLock();
+
         // The floor's own clock (doc 30 §1.3). A boss arena and a dojo mat
         // get no clock at all: the arena ends by annihilation and has no
         // stairs to run for, and a bout is already bounded by its ruleset's
@@ -3097,6 +3112,18 @@ export class DungeonScene extends BaseScene {
             this.changeScene();
         });
 
+        // Mid-dungeon leader switch (doc 30 §1.5). The guard runs AGAIN here:
+        // the menu greyed the row out on the board as it was when the page
+        // opened, and an enemy can have stepped in beside us since.
+        this.onBus(AppEvents.SWITCH_DUNGEON_LEADER, async ({ allyId }) => {
+            const refusal = await switchDungeonLeader(this.leaderSwitchHost(), allyId);
+            if (refusal) {
+                this.dungeonTurnStore.addMessage(
+                    this.registerText(leaderSwitchRefusalKey(refusal)),
+                );
+            }
+        });
+
         this.onBus(AppEvents.RETURN_TO_HUB, async () => {
             // A dojo bout leaves by its own door: none of the expedition
             // settlement below applies to it (no money, no RP, no clear
@@ -3587,12 +3614,35 @@ export class DungeonScene extends BaseScene {
 
     private async switchPokemon(pokemonId: string): Promise<void> {
         if (pokemonId === this.currentPokemonId) return;
+        await this.rebuildLeaderSprite(pokemonId);
+    }
 
-        // Mid-run swaps (faint cascade, selector) must keep the run: carry the
+    /**
+     * Rebuild the input-driven sprite as `pokemonId` and re-stage the floor
+     * around it. This is the dungeon's counterpart to the hub's
+     * `refreshLeaderSprite`, and the three invariants a leader change has to
+     * leave behind all fall out of it: the new `DungeonPlayer` IS the input
+     * target, `startFollow` re-points the camera at its sprite (the old one
+     * is destroyed), and `initTurnSystem` re-syncs the entity snapshot the
+     * HUD reads.
+     *
+     * `at` moves the rebuilt leader to another tile — a leader SWITCH takes
+     * over where the promoted ally was standing, whereas the debug species
+     * swap stays put.
+     *
+     * `captureCarry` is false when the caller has already snapshotted and
+     * RE-KEYED the party (see `leaderSwitchHost`): re-capturing there would
+     * overwrite the promoted member's carry with the old leader's.
+     */
+    private async rebuildLeaderSprite(
+        pokemonId: string,
+        opts: { at?: GridPosition; captureCarry?: boolean } = {},
+    ): Promise<void> {
+        // Mid-run swaps (leader switch, selector) must keep the run: carry the
         // adapter's live stats/moves and re-init with freshEntry=false, or
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
-        if (midRun) this.captureCarryOver();
+        if (midRun && opts.captureCarry !== false) this.captureCarryOver();
 
         // Same reason the enemies are carried below: the floor did not
         // change, so its clock must not restart (doc 30 §1.3). Without this
@@ -3616,8 +3666,8 @@ export class DungeonScene extends BaseScene {
         // Clean up turn system before switching pokemon
         this.cleanupTurnSystem();
 
-        const startX = this.player?.currentGridPosition.x ?? 0;
-        const startY = this.player?.currentGridPosition.y ?? 0;
+        const startX = opts.at?.x ?? this.player?.currentGridPosition.x ?? 0;
+        const startY = opts.at?.y ?? this.player?.currentGridPosition.y ?? 0;
 
         // 1) try scene cache
         let newManager = this.pokemonManagers.get(pokemonId);
@@ -4318,6 +4368,90 @@ export class DungeonScene extends BaseScene {
         }
         this.allyRoster.set(entry.id, entry);
         return true;
+    }
+
+    // ─── Mid-dungeon leader switch (doc 30 §1.5) ───
+
+    /**
+     * The scene's half of the switch guard, pushed into the store so the
+     * ground menu can grey the entry out on the same facts. Three reasons
+     * only this side knows about:
+     *  - a cutscene (boss intro/outro) owns the floor;
+     *  - pit and dojo entrants are discarded COPIES, so promoting one would
+     *    reorder the real roster on behalf of a Pokemon that isn't there;
+     *  - an MP session with peers: party runs are leader-only (doc 10 §1),
+     *    so the only other party sprites are peer mirrors, never ours.
+     */
+    private refreshLeaderSwitchLock(): void {
+        this.dungeonTurnStore.setLeaderSwitchLocked(
+            this.cutsceneActive ||
+                this.bossIntroActive ||
+                this.run.isPit() ||
+                this.run.isDojo() ||
+                (this.session.isActive() && this.session.peers().length > 0),
+        );
+    }
+
+    /**
+     * The seven steps of a switch, bound to this scene (`leader-switch.ts`
+     * owns the order and the refusals; this owns the machinery).
+     */
+    private leaderSwitchHost(): LeaderSwitchHost {
+        return {
+            request: (allyId: string) => {
+                this.refreshLeaderSwitchLock();
+                const candidates: SwitchCandidate[] = (this.entityGrid?.getAllAllies() ?? [])
+                    // Party members only: an escort is a protected NPC and a
+                    // peer mirror belongs to another client's input.
+                    .filter(ally => !ally.isRemotePeer && this.allyRoster.has(ally.id))
+                    .map(ally => ({
+                        id: ally.id,
+                        speciesName: ally.speciesName,
+                        pokemonId: ally.pokemonId,
+                        tile: { ...ally.position },
+                        fainted: ally.stats.hp <= 0,
+                    }));
+                return {
+                    candidates,
+                    allyId,
+                    dungeonActive: this.dungeonTurnStore.dungeonActive(),
+                    playerTurn: this.dungeonTurnStore.isPlayerTurn(),
+                    canSwitchLeader: this.dungeonTurnStore.canSwitchLeader(),
+                    locked: this.dungeonTurnStore.leaderSwitchLocked(),
+                };
+            },
+            captureParty: () => this.captureCarryOver(),
+            repointCarry: (allyId: string) => {
+                const promoted = repointPartyCarry(
+                    this.carryOver,
+                    this.allyCarry,
+                    allyId,
+                    this.leaderEntry?.id,
+                );
+                if (!promoted) return false;
+                this.carryOver = promoted;
+                return true;
+            },
+            promoteInRoster: async (allyId: string) => {
+                // The roster is what run-end persistence writes through, so
+                // it has to move BEFORE the rebuild: spawnPartyAllies reads
+                // `partySlot > 0`, which is how the old leader comes back as
+                // an ally and the new one stops being spawned as one.
+                await this.saveService.setLeader(allyId);
+                this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+            },
+            rebuildLeader: async (pokemonId: string, at: GridPosition) => {
+                await this.rebuildLeaderSprite(pokemonId, { at, captureCarry: false });
+            },
+            resetTargeting: () => this.player?.resetTargeting(),
+            announce: (candidate: SwitchCandidate) => {
+                this.dungeonTurnStore.addMessage(
+                    this.registerText('story.party.switch.done', {
+                        name: candidate.speciesName,
+                    }),
+                );
+            },
+        };
     }
 
     /** Map an in-dungeon entity id to its roster id: the leader entity is
@@ -5122,7 +5256,15 @@ export class DungeonScene extends BaseScene {
      * which is the wide answer, not a narrow guess.
      */
     private leaderAnimations(): readonly string[] {
-        return animationsForMoves(this.playerAdapter?.moves ?? this.leaderEntry?.moves);
+        // A pending carry is the most current moveset there is: a floor
+        // rebuild — and a leader SWITCH, which repoints the carry at the
+        // promoted member first — has already snapshotted whoever is about
+        // to be drawn, while `playerAdapter` still describes the one being
+        // replaced. Asking the adapter first loaded the OLD leader's
+        // animation set for the new leader's sprite.
+        return animationsForMoves(
+            this.carryOver?.moves ?? this.playerAdapter?.moves ?? this.leaderEntry?.moves,
+        );
     }
 
     /**
@@ -6379,6 +6521,7 @@ export class DungeonScene extends BaseScene {
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         this.bossIntroActive = true;
+        this.refreshLeaderSwitchLock();
         try {
             // Story bosses REPLACE the shared template (never splice into
             // it): A1-9 Surrounded Sea = grieving Lugia finale, A1-7
@@ -6395,6 +6538,7 @@ export class DungeonScene extends BaseScene {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.bossIntroActive = false;
+            this.refreshLeaderSwitchLock();
             for (const standIn of this.bossStandIns) standIn.destroy();
             this.bossStandIns = [];
             this.resyncPlayerGrid(gridFrom);
@@ -6420,6 +6564,7 @@ export class DungeonScene extends BaseScene {
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
+        this.refreshLeaderSwitchLock();
         try {
             // Raids skip the authored guardian outros for the same reason
             // they skip the story beats: the scripted scene is about meeting
@@ -6443,6 +6588,7 @@ export class DungeonScene extends BaseScene {
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
+            this.refreshLeaderSwitchLock();
             this.resyncPlayerGrid(gridFrom);
         }
     }

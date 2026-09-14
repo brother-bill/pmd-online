@@ -610,6 +610,14 @@ export const BALANCE = {
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
     /**
+     * How far from the leader an ally under a LEASHED order ("Let's go
+     * together", doc 30 §1.5) will chase a foe. Deliberately just inside
+     * roomSight: a partner clears the room you are standing in and does not
+     * vanish down the corridor after the one Zubat at the far edge of it.
+     * "Go after foes" ignores this — that order is the opposite choice.
+     */
+    allyLeashRange: 6,
+    /**
      * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
      * scored as a SHARE of the best damaging move's score, so the weights
      * below stay comparable across levels and dungeon tiers. The generic
