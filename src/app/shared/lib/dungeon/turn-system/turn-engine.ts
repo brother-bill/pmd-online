@@ -1,6 +1,7 @@
 import type { Scene } from 'phaser';
 import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit } from './combat-vfx';
+import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
@@ -29,7 +30,13 @@ import type {
     TurnEngineContext,
     TurnPhase,
 } from './entity-types';
-import { StatusEngine, encoredMove, hasStatus, tauntBlocksMove } from './status-engine';
+import {
+    StatusEngine,
+    encoredMove,
+    hasStatus,
+    statusBeamKey,
+    tauntBlocksMove,
+} from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../rng';
 import { getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../pokemon-data';
 import { abilitySpeedBoostInterval } from './ability-engine';
@@ -2807,6 +2814,10 @@ export class TurnEngine implements TurnEngineContext {
             data,
         );
         if (applied) {
+            // Paralysis lands with the GBA bolt on it (doc 30 §3.3, A5).
+            // Here rather than inside StatusEngine because that module has
+            // to stay Phaser-free — see `StatusMeta.beam`.
+            emitStatusBeam(statusBeamKey(status), target.position);
             this.applySynchronize(target, status);
             this.store.syncEntities(this.snapshotEntities());
         }
@@ -2832,7 +2843,9 @@ export class TurnEngine implements TurnEngineContext {
             const foe = this.getEntityAt({ x: source.position.x + dx, y: source.position.y + dy });
             if (!foe || foe.stats.hp <= 0 || foe.isRemotePeer) continue;
             if ((foe.isPlayer || foe.isAlly) === sourceIsTeam) continue; // same side
-            this.statusEngine.apply(foe, status, m => this.addMessage(m));
+            if (this.statusEngine.apply(foe, status, m => this.addMessage(m))) {
+                emitStatusBeam(statusBeamKey(status), foe.position);
+            }
         }
     }
 
@@ -2874,6 +2887,12 @@ export class TurnEngine implements TurnEngineContext {
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         const oldPos = { ...entity.position };
+        // Purple columns at both ends (doc 30 §3.3): a Warp Trap or a Warp
+        // Orb is a teleport nobody watched happen, so the two pillars are
+        // the only thing that connects the tile you vanished from to the
+        // one you reappeared on.
+        emitColumn('warp-departure', { at: oldPos });
+        emitColumn('warp-arrival', { at: pos });
         if (entity === this.playerAdapter) {
             // Warping out of the shop with unpaid wares is theft (doc 30
             // §1.3): a Warp Trap or a Warp Orb is the one exit Kecleon
@@ -3912,6 +3931,10 @@ export class TurnEngine implements TurnEngineContext {
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
             this.addMessage(`${candidate.species} joined the party!`);
+            // A pink column on the tile the new teammate stood up on
+            // (doc 30 §3.3) — the recruit takes the fallen wild's tile, so
+            // this is the same square the KO just played on.
+            emitColumn('recruit-joined', { at: candidate.position });
             const recruit = this.entityGrid.getAt(candidate.position);
             if (recruit)
                 this.ppTracker.initEntity(

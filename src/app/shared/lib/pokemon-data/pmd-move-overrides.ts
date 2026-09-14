@@ -1,4 +1,9 @@
-import type { PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
+import type {
+    PMDMoveRange,
+    PMDMoveTarget,
+    PMDAnimationType,
+    PMDBeamShape,
+} from './pmd-types';
 
 /**
  * PMD-specific move override data — THIS GAME'S tuning knob, applied on top
@@ -16,6 +21,12 @@ export interface PMDMoveOverride {
     isTypeless?: boolean;
     animationType?: PMDAnimationType;
     particleKey?: string;
+    /** `beam/manifest.json` key drawn under the particle (doc 30 §3.3). */
+    beamKey?: string;
+    /** Beam drawn in place of the type BURST when `particleKey` has no sheet. */
+    beamFallbackKey?: string;
+    /** `column` = a strike from above rather than a cast along the line. */
+    beamShape?: PMDBeamShape;
     pmdPower?: number; // override basePower for PMD balance
     pmdAccuracy?: number; // override accuracy for PMD (0 = sure hit)
     pmdPp?: number; // override PP for PMD
@@ -68,17 +79,30 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     hydropump: { particleKey: 'Water_Spout_Up' },
     flamethrower: { particleKey: 'Flamethrower' },
     fireblast: { particleKey: 'Fire_Blast' },
-    thunderbolt: { particleKey: 'Spark' }, // canon: around-1 burst, not a line!
-    thunder: { particleKey: 'Spark' },
-    icebeam: { particleKey: 'Aurora_Beam_Custom' },
+    // Electric's `beamFallbackKey` is the Lightning beam (see the beam block
+    // below) — inert while the authored `Spark` key still resolves.
+    thunderbolt: { particleKey: 'Spark', beamFallbackKey: 'Lightning' }, // canon: around-1 burst, not a line!
+    // Thunder is a strike from ABOVE: `Lightning`'s Body is a 128-tall
+    // vertical bolt, and laying that along the hit line would draw lightning
+    // flat on the floor. `column` drops it onto the target instead.
+    thunder: { particleKey: 'Spark', beamKey: 'Lightning', beamShape: 'column' },
+    icebeam: { particleKey: 'Aurora_Beam_Custom', animationType: 'beam', beamKey: 'Beam' },
     blizzard: { particleKey: 'Ice_Pieces' },
-    hyperbeam: { particleKey: 'Charge_Beam_Shot' },
+    hyperbeam: {
+        particleKey: 'Charge_Beam_Shot',
+        animationType: 'beam',
+        beamKey: 'Beam_2', // the one move every starter treats as a finisher
+    },
     shadowball: { particleKey: 'Shadow_Ball' },
     energyball: { particleKey: 'Energy_Ball' },
     aurasphere: { particleKey: 'Aura_Sphere_Shot' },
     focusblast: { particleKey: 'Focus_Blast_Ball' },
     psychic: { particleKey: 'Wave_Circle_Pink' },
-    darkpulse: { particleKey: 'Dark_Pulse_Ranger' }, // canon: around-1 burst
+    darkpulse: {
+        particleKey: 'Dark_Pulse_Ranger', // canon: around-1 burst
+        animationType: 'beam',
+        beamKey: 'Beam',
+    },
     seedbomb: { particleKey: 'Bullet_Seed_Seed' },
     sludgebomb: { particleKey: 'Poison_Ball_Ranger' },
     airslash: { particleKey: 'Air_Slash_Particle' },
@@ -88,7 +112,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     selfdestruct: { particleKey: 'Explosion' },
     surf: { particleKey: 'Water_Column_Ranger' },
     heatwave: { particleKey: 'Blast_Burn' },
-    discharge: { particleKey: 'Discharge' }, // canon: room-wide, not around-1
+    discharge: { particleKey: 'Discharge', beamFallbackKey: 'Lightning' }, // canon: room-wide, not around-1
     lavaplume: { particleKey: 'Blast_Burn' },
     earthquake: { particleKey: 'Earthquake_Ranger' },
     growl: { particleKey: 'Growl' },
@@ -99,8 +123,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     solarbeam: {
         range: 'front-10',
         cutsCorners: true,
-        animationType: 'projectile',
+        animationType: 'beam',
         particleKey: 'Solar_Beam_Particle',
+        beamKey: 'Beam',
     },
     // Rock Slide isn't in the wiki tables; room-wide matches how our boss
     // fights already use it.
@@ -119,6 +144,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         cutsCorners: true,
         animationType: 'projectile',
         particleKey: 'Wave_Circle_Yellow',
+        // The paralysis bolt, on the target (doc 30 §3.3) — see the beam block
+        beamKey: 'Lightning_RSE',
+        beamShape: 'column',
     },
     willowisp: {
         // Canon is front-tile; kept ranged for parity with thunderwave/toxic
@@ -141,6 +169,50 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         cutsCorners: true,
         animationType: 'projectile',
     },
+
+    // ─── Beams (doc 30 §3.3, A5) ───
+    // `Beam` / `Beam_Pink` / `Beam_2` are the head-body-tail sheets from
+    // `beam/manifest.json`, drawn from the attacker to the FURTHEST tile the
+    // move reached. They sit UNDER whatever the particle resolves to rather
+    // than replacing it — Signal Beam ships both, and the sheet is the
+    // impact while the beam is the shot that carried it there. The four
+    // entries above (Ice Beam, Hyper Beam, Solar Beam, Dark Pulse) are the
+    // same rule, kept next to their existing particle lines.
+    aurorabeam: { animationType: 'beam', beamKey: 'Beam' },
+    signalbeam: { particleKey: 'Signal_Beam', animationType: 'beam', beamKey: 'Beam' },
+    // Pink is the psychic/fairy variant of the same sheet.
+    psybeam: { animationType: 'beam', beamKey: 'Beam_Pink' },
+    flashcannon: { particleKey: 'Flash_Cannon', animationType: 'beam', beamKey: 'Beam' },
+    dragonpulse: { particleKey: 'Dragon_Pulse_Ball', animationType: 'beam', beamKey: 'Beam' },
+    waterpulse: { particleKey: 'Bubbles_Blue', animationType: 'beam', beamKey: 'Beam' },
+    // Kyogre's signature — boss-scale, so the 64px sheet (doc 30 §3.3).
+    originpulse: { animationType: 'beam', beamKey: 'Beam_2' },
+
+    // ─── Electric: `Lightning` instead of a burst (doc 30 §3.3, A5) ───
+    // These seven have NO sheet of their own in the 665-sheet particle dump
+    // (`Thunderbolt`, `Thunder`, `Thunder_Shock`, `Volt_Tackle`, `Zap_Cannon`
+    // are all absent), so without this they lived on the `Spark.None` type
+    // burst — "something electric happened, somewhere". `beamFallbackKey`
+    // fires only when the move's own key resolves to nothing, which is why
+    // Thunderbolt (authored to `Spark` above) keeps its puff and Discharge
+    // keeps `Discharge.None`: the beam is the floor, not an override.
+    thundershock: { beamFallbackKey: 'Lightning' },
+    volttackle: { beamFallbackKey: 'Lightning' },
+    zapcannon: { beamFallbackKey: 'Lightning' },
+    chargebeam: {
+        particleKey: 'Charge_Beam_Shot',
+        animationType: 'beam',
+        beamKey: 'Beam',
+        beamFallbackKey: 'Lightning',
+    },
+
+    // The GBA-style bolt is the paralysis look (doc 30 §3.3) — it has no
+    // Head and no Tail, just a 32² Body, so it reads as a zap ON the target
+    // rather than as a cast. Played under the move's own particle, and by
+    // the status engine wherever paralysis is actually applied.
+    spark: { particleKey: 'Spark', beamKey: 'Lightning_RSE', beamShape: 'column' },
+    charge: { particleKey: 'Charge_Up', beamKey: 'Lightning_RSE', beamShape: 'column' },
+    nuzzle: { beamKey: 'Lightning_RSE', beamShape: 'column' },
 
     // ─── Self-status particles (canon: self) ───
     swordsdance: { particleKey: 'Swords_Dance' },

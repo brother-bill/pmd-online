@@ -1,5 +1,6 @@
 import type { BossCutsceneContext } from './boss-cutscene';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { emitColumn } from '../../../shared/lib/dungeon/sheets/column-vfx';
 import type { StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -36,6 +37,10 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
     void sfx.play('EVT_CH01_Transition');
     await director.fadeToWhite(500);
     const lone = await ctx.spawnLoneBoss(ctx.bossTile);
+    // Mewtwo does not walk in — it is simply there when the white clears
+    // (doc 30 §3.3, A5). The purple column plays UNDER the fade so what the
+    // player sees is the light already fading on an occupied tile.
+    emitColumn('cutscene-mewtwo', { at: ctx.bossTile });
     await director.wait(600);
     await director.fadeFromWhite(500);
     player.face('up');

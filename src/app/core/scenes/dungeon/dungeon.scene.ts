@@ -36,6 +36,11 @@ import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-she
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
+    emitColumn,
+    fadeSpriteForColumn,
+    resolveBeamGeometry,
+} from '../../../shared/lib/dungeon/sheets/column-vfx';
+import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
@@ -3461,6 +3466,11 @@ export class DungeonScene extends BaseScene {
             const rescueJobId = rescueJobIdFrom(data.missionId);
             if (rescueJobId !== null && this.ownsMission(data.missionId)) {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
+                // The rescue column (doc 30 §3.3): yellow, on the rescuer's
+                // own tile, because that is where the fallen team is picked
+                // up from — the client sprite has already warped away above.
+                const at = this.player?.currentGridPosition;
+                if (at) emitColumn('rescue-arrival', { at });
                 void this.rescue.complete(rescueJobId);
             }
         });
@@ -3584,9 +3594,15 @@ export class DungeonScene extends BaseScene {
         // replay — an observer renders a teammate's beam from the event
         // alone, with no dependency on our sprites existing on their client.
         this.onBus(AppEvents.PLAY_BEAM, data => {
-            void this.beamRenderer.play(this, data.from, data.to, data.key, {
+            // Optional geometry (A5): no `to` anchors on our own player, no
+            // `from` means the column shaft above it — resolveBeamGeometry
+            // is the one place those rules live.
+            const geometry = resolveBeamGeometry(data, () => this.player?.currentGridPosition);
+            if (!geometry) return;
+            void this.beamRenderer.play(this, geometry.from, geometry.to, data.key, {
                 fps: data.fps,
                 holdMs: data.holdMs,
+                flashFrame: data.flashFrame,
             });
         });
     }
@@ -5868,12 +5884,44 @@ export class DungeonScene extends BaseScene {
      */
     private announceFloorEntry(): void {
         this.monsterHouseAmbush = false;
+        // The party materialises in a column of white light (doc 30 §3.3).
+        // Here rather than in advanceFloor because this is the ONE beat both
+        // ways onto a floor share — the first entry (create) and every
+        // staircase after it — and a column that only played on advances
+        // would make walking into a dungeon the odd one out.
+        this.playArrivalColumns();
         // A dojo bout is one mat, not a depth — nothing to announce.
         if (this.dojoArena || this.run.dojoBout()) return;
         EventBus.emit(AppEvents.FLOOR_CARD, {
             dungeonName: this.run.dungeon()?.displayName ?? this.currentMapName,
             floor: this.builtFloorNumber,
         });
+    }
+
+    /**
+     * The leader and every ally rise out of a `Column_White` on the tile
+     * they landed on (doc 30 §3.3, A5).
+     *
+     * Only the leader's sprite takes the 0→1 fade: an `EnemyEntity` keeps
+     * its sprite private (allies are EnemyEntities with `isAlly`), and
+     * widening that for a cosmetic would be the wrong trade. The columns
+     * land on their tiles either way, which is the part that says the party
+     * arrived together.
+     *
+     * Remote-peer mirrors are deliberately skipped — `getAllAllies` filters
+     * them — because a teammate materialising is THEIR client's event to
+     * play, and it reaches us on the beam channel like every other peer VFX.
+     */
+    private playArrivalColumns(): void {
+        const leaderTile = this.player?.currentGridPosition;
+        if (leaderTile) {
+            emitColumn('dungeon-entry', { at: leaderTile });
+            fadeSpriteForColumn(this, this.player?.sprite, 'dungeon-entry');
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (ally.isRemotePeer) continue;
+            emitColumn('dungeon-entry', { at: ally.position });
+        }
     }
 
     /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
@@ -6844,6 +6892,9 @@ export class DungeonScene extends BaseScene {
     }
 
     changeScene() {
-        this.transitionToKey(Scenes.HubWorld);
+        // `from` tells the square this is an expedition coming home, which is
+        // what it plays the white arrival column on (doc 30 §3.3, A5) — the
+        // same flag the plot already uses for its own return spawn.
+        this.transitionToKey(Scenes.HubWorld, { from: 'dungeon' });
     }
 }

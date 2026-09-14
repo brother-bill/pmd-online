@@ -4,6 +4,7 @@ export type {
     PMDMoveRange,
     PMDMoveTarget,
     PMDAnimationType,
+    PMDBeamShape,
     PMDStatStages,
     PMDDamageContext,
     PMDDamageResult,

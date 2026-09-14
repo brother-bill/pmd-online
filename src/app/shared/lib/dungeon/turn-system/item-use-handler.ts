@@ -8,6 +8,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
+import { statusBeamKey } from './status-engine';
 import {
     iqHealMultiplier,
     iqSurvivalist,
@@ -16,6 +17,7 @@ import {
     iqGapProber,
 } from './iq-skills';
 import { chance } from '../rng';
+import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { chebyshev, DIRECTION_OFFSETS } from '../grid-util';
 import { BALANCE } from '../../../config/balance.config';
 
@@ -316,7 +318,12 @@ export class ItemUseHandler {
             }
 
             case 'apply-status': {
-                this.statusEngine?.apply(target, effect.status, m => context.addMessage(m));
+                // A Stun Seed paralyses, and paralysis lands with the GBA
+                // bolt on it (doc 30 §3.3, A5) — the same beam the move half
+                // plays, because the status is what the bolt is about.
+                if (this.statusEngine?.apply(target, effect.status, m => context.addMessage(m))) {
+                    emitStatusBeam(statusBeamKey(effect.status), target.position);
+                }
                 return true;
             }
 
@@ -413,6 +420,10 @@ export class ItemUseHandler {
 
             case 'escape':
                 context.addMessage(`${user.speciesName} used the ${name}! Escaping the dungeon...`);
+                // Blue column on the way out (doc 30 §3.3) — the orb's own
+                // exit, told apart from the warp trap's purple and the
+                // staircase's white by colour alone.
+                emitColumn('escape-orb', { at: user.position });
                 this.store.setEndReason('escape');
                 return true;
 

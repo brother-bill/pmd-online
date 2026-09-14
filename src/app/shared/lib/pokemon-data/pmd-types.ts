@@ -29,7 +29,18 @@ export type PMDAnimationType =
     | 'melee' // Attack/Strike/Swing - sprite moves toward target
     | 'projectile' // Shoot - particle travels to target
     | 'special' // Charge/Emit - effect at user then at target
-    | 'status'; // no attack animation, buff/debuff visual
+    | 'status' // no attack animation, buff/debuff visual
+    | 'beam'; // Head/Body/Tail beam down the hit line (doc 30 §3.3)
+
+/**
+ * Which way a move's beam is drawn (doc 30 §3.3).
+ *
+ * `line` is the ordinary attacker→impact cast. `column` drops the shaft
+ * straight down onto the target instead: Thunder's 32×128 bolt is a strike
+ * from ABOVE, and drawing it along the hit line would lay a lightning bolt
+ * flat on the floor.
+ */
+export type PMDBeamShape = 'line' | 'column';
 
 /** A fully resolved PMD move with dungeon-specific properties */
 export interface PMDMove {
@@ -54,6 +65,21 @@ export interface PMDMove {
     particleKey?: string; // key into particle manifest
     /** Played when `particleKey` has no sheet — type-particle-fallback.ts. */
     particleFallbackKey?: string;
+    /**
+     * A `beam/manifest.json` key drawn along the hit line ALWAYS, under
+     * whatever the particle resolves to (doc 30 §3.3). A dedicated sheet and
+     * a beam are not alternatives: Signal Beam has both, and the sheet is
+     * the impact while the beam is the shot that carried it.
+     */
+    beamKey?: string;
+    /**
+     * A beam drawn INSTEAD of `particleFallbackKey`'s type burst when
+     * `particleKey` resolves to no sheet. Electric's whole unauthored half
+     * lives here (`Lightning`).
+     */
+    beamFallbackKey?: string;
+    /** Line cast (default) or a strike from above — Thunder. */
+    beamShape?: PMDBeamShape;
 
     // Flags
     isLinked: boolean; // part of a linked move combo

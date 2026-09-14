@@ -1,5 +1,6 @@
 import type { BossCutsceneContext } from './boss-cutscene';
 import { STORY_BGM } from '../../../shared/config/music-registry';
+import { emitColumn } from '../../../shared/lib/dungeon/sheets/column-vfx';
 
 /** The Lugia beats also need the raw scene (arena tint) — doc 15 A1-9. */
 export interface LugiaCutsceneContext extends BossCutsceneContext {
@@ -43,6 +44,9 @@ export async function playLugiaIntro(ctx: LugiaCutsceneContext): Promise<void> {
     // ─── 2. The song: Lugia is found singing, back to the player ───
     const lone = await ctx.spawnLoneBoss(ctx.bossTile);
     lone?.driver?.setIdle('up');
+    // The Keeper is found, not met (doc 30 §3.3, A5): the tan column marks
+    // the empty water the song was coming from.
+    emitColumn('cutscene-lugia', { at: ctx.bossTile });
     music.play(STORY_BGM.fartherAway, { fadeInMs: 2500 });
     if (lone) {
         void director.emote(lone.sprite, '♪', 900);

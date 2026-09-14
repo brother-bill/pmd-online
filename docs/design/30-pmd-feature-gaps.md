@@ -278,6 +278,34 @@ placeholder). `BeamData.xml` holds only the frame count.
 Composition rule (PMDO): Tail at the source tile, Body tiled/stretched along
 the line, Head at the impact tile; animate all three on the same clock.
 
+_Wired in 2026-09-14 (A5). A fifth `PMDAnimationType`, `beam`, casts ONE
+shaft from the attacker to the furthest tile the range resolver reached and
+holds a Head on every nearer victim — three targets down a corridor is one
+cast, not three — then plays the normal hit feedback on top, so a move with
+both a sheet and a beam (Signal Beam, Flash Cannon) keeps its impact. Beams
+are ADDED under a dedicated sheet, never instead of it; the two knobs are
+`beamKey` (always draws) and `beamFallbackKey` (draws in place of the type
+BURST when the move's own key resolves to nothing), and the second decision
+is made at RENDER time inside `playParticleEvent` because "did this client's
+manifest have that sheet" is a per-client question — the same rule §1.7's
+burst fallback follows. `TYPE_BEAM_FALLBACK` (type-particle-fallback.ts)
+carries the one type-level row: Electric = `Lightning`._
+
+_`Column_*` runs through the same `PLAY_BEAM` channel rather than a second
+event: `from`/`to` are now optional, a missing `to` anchors on the receiving
+scene's own player and a missing `from` is the shaft above it
+(`resolveBeamGeometry`, sheets/column-vfx.ts). `COLUMN_VFX`
+(config/column-vfx.config.ts) is the whole colour vocabulary — thirteen
+events, no site names a `Column_*` key itself — and the sites are the floor
+entry, the staircase, both ends of a warp, the Escape Orb, the rescue,
+the spring's green-then-white, a recruit joining, Lugia and Mewtwo, and the
+hub's plot portal and expedition return. Paralysis lands with `Lightning_RSE`
+on it (`StatusMeta.beam`), emitted by the three callers that apply statuses
+rather than by `StatusEngine` itself — that module must stay free of
+`EventBus`, which drags in a Phaser bundle jsdom cannot boot. Reduced motion
+(SC 2.3.3) shortens a column to one still frame held briefly
+(`BeamOptions.flashFrame`) and snaps the sprite fade to its end state._
+
 ### 3.4 Local test before upload
 
 ```bash
@@ -337,9 +365,9 @@ Asset track (A1 is the seam every other asset ticket needs):
 - ~~**A4** the hub debug gallery.~~ Done 2026-09-14 — see §4. **Left**: the
   `bg/` tab is empty until that manifest is uploaded, and the gallery has no
   stage outside the hub (the panel says so rather than drawing nothing).
-- **A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
+- ~~**A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
   `Lightning*`, `Column_*` on dungeon entry/exit, warp, Escape Orb, rescue,
-  evolution, recruit. Depends A1 and G7.
+  evolution, recruit.~~ Done 2026-09-14 — see §3.3.
 - ~~**A6** animated objects in the hub and plot (flowers, campfire, updraft,
   sea cradle, tile signal, diary) via the furniture registry.~~ Done
   2026-09-14: `ANIMATED_OBJECTS` rates all 21 strips; ten flower rows are
