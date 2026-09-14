@@ -115,6 +115,16 @@ const CHANSEY: ModelHome = {
                 at('bed', 9, 4),
                 at('lamp', 8, 1),
                 at('plant_leafy', 11, 6),
+                // A window box of flowers, three in a row (doc 30 A6): the
+                // model homes are the tutorial for decorating, and animated
+                // decorations are the thing a still catalogue row cannot
+                // show. Three ADJACENT ones on purpose — they are drawn a
+                // few frames apart, so a row of them sways like a row of
+                // flowers instead of one flower drawn three times.
+                at('flowers_town_3', 1, 6),
+                at('flowers_town_3', 2, 6),
+                at('flowers_town_3', 3, 6),
+                at('flowers_tropical_2', 6, 6),
             ]),
             room(EXTERIOR_ID, 8, 4, [
                 at('flowerbed', 0, 0),
