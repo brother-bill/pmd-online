@@ -297,8 +297,8 @@ describe('checkbox keyboard operability', () => {
                         provide: ChatService,
                         useValue: {
                             chatEnabled: true,
-                            teamTalkOptIn: optIn.asReadonly(),
-                            setTeamTalkOptIn: setOptIn,
+                            teamTalkOn: optIn.asReadonly(),
+                            setTeamTalkOn: setOptIn,
                         },
                     },
                 ],
