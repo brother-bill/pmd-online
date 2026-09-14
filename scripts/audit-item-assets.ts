@@ -10,10 +10,10 @@
  * nothing to check.
  *
  * Also covers the sheet registries (doc 30 §3): `icon/manifest.json`,
- * `objects/manifest.json` and `beam/manifest.json`, plus every image and
- * atlas JSON they list. Those manifests are read as DATA at runtime, so
- * unlike the registries above they cannot be scanned from source — the
- * manifest itself is fetched and its own entries are the work list.
+ * `objects/manifest.json`, `bg/manifest.json` and `beam/manifest.json`, plus
+ * every image and atlas JSON they list. Those manifests are read as DATA at
+ * runtime, so unlike the registries above they cannot be scanned from source
+ * — the manifest itself is fetched and its own entries are the work list.
  *
  * The registries are read as TEXT, not imported. `item-registry.ts` now
  * reaches `furniture-registry`/`swatch-registry` through extensionless
@@ -134,11 +134,12 @@ async function checkAll(prefix: string, textures: string[]): Promise<void> {
 /**
  * Sheet registries (design doc 30 §3, ticket A1).
  *
- * `icon/`, `objects/` and `beam/` each ship a `manifest.json` naming one
- * PNG + one atlas JSON per sheet. The manifest is the registry the game
+ * `icon/`, `objects/`, `bg/` and `beam/` each ship a `manifest.json` naming
+ * one PNG + one atlas JSON per sheet. The manifest is the registry the game
  * reads, so checking the PNGs alone would still let a half-finished upload
  * through: `SheetLoaderService` is 404-tolerant by design, which means a
- * missing atlas JSON degrades to a silently absent status badge rather than
+ * missing atlas JSON degrades to a silently absent status badge — or a
+ * dungeon floor with no weather on it (doc 17, ticket A7) — rather than
  * anything anyone would notice. This block is where that gets caught.
  */
 interface SheetManifestShape {
@@ -151,10 +152,10 @@ interface BeamManifestShape {
 }
 
 /** Floors per category — a manifest that shrinks is a broken upload. */
-const SHEET_FLOORS: Record<string, number> = { icon: 100, objects: 80 };
+const SHEET_FLOORS: Record<string, number> = { icon: 100, objects: 80, bg: 20 };
 const BEAM_FLOOR = 15;
 
-async function checkSheetCategory(prefix: 'icon' | 'objects'): Promise<number> {
+async function checkSheetCategory(prefix: 'icon' | 'objects' | 'bg'): Promise<number> {
     const manifest = await fetchJson<SheetManifestShape>(`${ASSET_BASE}/${prefix}/manifest.json`);
     const sheets = manifest?.sheets ?? [];
     if (sheets.length < SHEET_FLOORS[prefix]) {
@@ -173,7 +174,38 @@ async function checkSheetCategory(prefix: 'icon' | 'objects'): Promise<number> {
         prefix,
         sheets.flatMap(sheet => [sheet.image, sheet.json]),
     );
+    if (prefix === 'bg') checkWeatherKeys(sheets.map(sheet => sheet.key));
     return sheets.length;
+}
+
+/**
+ * The one place a sheet key is TYPED rather than listed: `WEATHER_OVERLAYS`
+ * names a `bg/` manifest key per sky (doc 17, ticket A7). The loader is
+ * 404-tolerant, so a key that no longer exists is a floor with no weather on
+ * it and no error anywhere — the HEAD sweep above cannot see it, because the
+ * files it checks are the ones the manifest *does* list.
+ */
+function checkWeatherKeys(manifestKeys: string[]): void {
+    const wanted = [
+        ...new Set(
+            [
+                ...read('weather-overlays.config.ts').matchAll(
+                    /source:\s*'bg',\s*key:\s*'([A-Za-z0-9_.]+)'/g,
+                ),
+            ].map(m => m[1]),
+        ),
+    ];
+    if (wanted.length < 5) {
+        console.error(`✗ only ${wanted.length} bg weather keys found — the scanner is stale`);
+        process.exit(1);
+    }
+    const absent = wanted.filter(key => !manifestKeys.includes(key));
+    if (absent.length > 0) {
+        console.error(`✗ WEATHER_OVERLAYS names ${absent.length} key(s) bg/manifest.json lacks:`);
+        for (const key of absent) console.error(`  - bg/${key}`);
+        process.exit(1);
+    }
+    console.log(`✓ all ${wanted.length} bg weather overlay keys are in bg/manifest.json`);
 }
 
 async function checkBeams(): Promise<number> {
@@ -200,6 +232,7 @@ await checkAll('item', itemTextures);
 await checkAll('objects', propTextures);
 const iconSheets = await checkSheetCategory('icon');
 const objectSheets = await checkSheetCategory('objects');
+const bgSheets = await checkSheetCategory('bg');
 const beamCount = await checkBeams();
 
 if (missing.length > 0) {
@@ -211,5 +244,5 @@ console.log(
     `✓ all ${itemTextures.length} item textures and ${propTextures.length} furniture props present on the CDN`,
 );
 console.log(
-    `✓ sheet registries complete: ${iconSheets} icon, ${objectSheets} object, ${beamCount} beam (image + atlas each)`,
+    `✓ sheet registries complete: ${iconSheets} icon, ${objectSheets} object, ${bgSheets} bg, ${beamCount} beam (image + atlas each)`,
 );

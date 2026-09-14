@@ -778,7 +778,7 @@ export class DungeonScene extends BaseScene {
             reducedMotion,
             ensureTexture: spec =>
                 ensureWeatherTexture(this, spec, {
-                    assetUrl: path => this.assetService.getAssetUrl(path),
+                    sheets: this.sheetLoader,
                     ensureParticle: async key => {
                         try {
                             await this.particleLoader.ensureLoaded(this, key);
