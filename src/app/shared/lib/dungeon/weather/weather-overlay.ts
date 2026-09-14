@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
 import {
     WEATHER_OVERLAYS,
-    weatherOverlayFile,
     weatherTextureKey,
     type WeatherOverlaySpec,
 } from '../../../config/weather-overlays.config';
+import { sheetFrameName } from '../sheets/sheet-manifest';
+import type { SheetLoaderService } from '../sheets/sheet-loader.service';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';
 
 /**
@@ -28,11 +29,11 @@ import type { WeatherType } from '../turn-system/dungeon-turn.store';
  *    meantime bumps a generation counter and the late resolve is dropped.
  */
 
-/** A resolved overlay texture: its key, and the frames to cycle (if any). */
+/** A resolved overlay texture: its key, and the atlas frames to cycle. */
 export interface WeatherTextureRefs {
     key: string;
-    /** Frame ids in play order. Empty = the whole texture, one frame. */
-    frames: (string | number)[];
+    /** Frame names in play order. One entry = a still backdrop. */
+    frames: string[];
 }
 
 export interface WeatherOverlayDeps {
@@ -65,7 +66,7 @@ interface ActiveOverlay {
      */
     textureKey: string;
     spec: WeatherOverlaySpec;
-    frames: (string | number)[];
+    frames: string[];
     frameIndex: number;
     /** ms since the last frame flip. */
     frameElapsed: number;
@@ -296,19 +297,14 @@ function ensureVignetteTexture(scene: Phaser.Scene): boolean {
     }
 }
 
-/** Frame name the sheet generators emit for `row`/`col` of an atlas. */
-function atlasFrameName(key: string, row: number, col: number): string {
-    return `${key}_${row.toString().padStart(3, '0')}_${col.toString().padStart(3, '0')}.png`;
-}
-
 /**
  * Load the art a spec names and hand back its drawable key + frames.
  *
- * `bg/` has no manifest on the CDN, so the PNG is fetched by its documented
- * filename and sliced here: the strips stack horizontally, so a K-frame
- * sheet is K slices of `width / K`. The measurement is taken from the
- * loaded image — the only number typed anywhere is the frame COUNT, which
- * the filename itself declares.
+ * Both prefixes are atlases, loaded by their own loader from their own
+ * manifest — `bg/` through `SheetLoaderService` since A7, `particle/`
+ * through the loader the combat VFX already use. Neither branch knows a
+ * filename, a frame width or (for `bg/`) a frame count: the manifest has
+ * them, and the frames are named by the one scheme both generators emit.
  *
  * Resolves null for anything that 404s: weather is decoration on a floor
  * that is already running, and a missing overlay must never throw into it.
@@ -317,7 +313,8 @@ export async function ensureWeatherTexture(
     scene: Phaser.Scene,
     spec: WeatherOverlaySpec,
     deps: {
-        assetUrl(path: string): string;
+        /** The `bg/` half — 404-tolerant, so a miss is `false`, not a throw. */
+        sheets: Pick<SheetLoaderService, 'ensureLoaded' | 'frameNames'>;
         /** Load a `particle/` atlas (the rain sheet). False when missing. */
         ensureParticle(key: string): Promise<boolean>;
     },
@@ -325,54 +322,16 @@ export async function ensureWeatherTexture(
     const key = weatherTextureKey(spec);
 
     if (spec.source === 'particle') {
-        if (!(await deps.ensureParticle(spec.name))) return null;
-        return {
-            key,
-            frames: Array.from({ length: spec.frames }, (_, i) => atlasFrameName(key, 0, i)),
-        };
+        if (!(await deps.ensureParticle(spec.key))) return null;
+        // The particle manifest is not exposed key-by-key, so this is the
+        // one spec that still declares its own frame count.
+        const frames = Math.max(1, spec.frames ?? 1);
+        return { key, frames: Array.from({ length: frames }, (_, i) => sheetFrameName(key, 0, i)) };
     }
 
-    if (scene.textures.exists(key)) {
-        return { key, frames: frameIdsFor(scene, key, spec.frames) };
-    }
-
-    // Multi-frame strips land under a private key first; the sliced sheet
-    // is registered over the same pixels, so the strip is fetched once.
-    const sourceKey = spec.frames > 1 ? `${key}:src` : key;
-    if (!scene.textures.exists(sourceKey)) {
-        const url = deps.assetUrl(weatherOverlayFile(spec));
-        const ok = await new Promise<boolean>(resolve => {
-            scene.load.image(sourceKey, url);
-            scene.load.once('complete', () => resolve(true));
-            scene.load.once('loaderror', (file?: { key?: string }) => {
-                if (!file?.key || file.key === sourceKey) resolve(false);
-            });
-            scene.load.start();
-        });
-        if (!ok || !scene.textures.exists(sourceKey)) {
-            console.debug(`[Weather] overlay unavailable, skipping "${weatherOverlayFile(spec)}"`);
-            return null;
-        }
-    }
-
-    if (spec.frames > 1) {
-        const image = scene.textures.get(sourceKey).getSourceImage() as HTMLImageElement;
-        const frameWidth = Math.max(1, Math.floor(image.width / spec.frames));
-        scene.textures.addSpriteSheet(key, image, {
-            frameWidth,
-            frameHeight: image.height,
-        });
-        if (!scene.textures.exists(key)) return null;
-    }
-
-    return { key, frames: frameIdsFor(scene, key, spec.frames) };
-}
-
-/** Numeric frame ids for a sliced strip; empty for a plain single image. */
-function frameIdsFor(scene: Phaser.Scene, key: string, frames: number): (string | number)[] {
-    if (frames <= 1) return [];
-    const total = scene.textures.get(key)?.frameTotal ?? frames;
-    // frameTotal counts __BASE — never index past what was actually sliced.
-    const usable = Math.max(1, Math.min(frames, total - 1));
-    return Array.from({ length: usable }, (_, i) => i);
+    // `fps` only keys the animation the loader registers alongside the
+    // atlas; a TileSprite has no animation component and cycles its own
+    // frames in `update()`.
+    if (!(await deps.sheets.ensureLoaded(scene, 'bg', spec.key, spec.fps))) return null;
+    return { key, frames: deps.sheets.frameNames('bg', spec.key) };
 }

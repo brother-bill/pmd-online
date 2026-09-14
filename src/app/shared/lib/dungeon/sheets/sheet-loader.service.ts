@@ -8,6 +8,8 @@ import {
     beamLayerToSheet,
     isBeamManifest,
     isSheetManifest,
+    sheetFrameName,
+    sheetTextureKey,
     type BeamEntry,
     type BeamLayer,
     type BeamLayerName,
@@ -30,11 +32,18 @@ export const DEFAULT_SHEET_FPS = 12;
  * Generalises the `particle/` idiom: a manifest fetched in `preload`, read
  * out of the JSON cache in `create`, then one lazy `load.atlas` per key the
  * first time something asks for it. Everything here is 404-tolerant — a
- * category whose manifest has not been uploaded yet (today: `bg/`) simply
- * has no sheets, and a sheet whose image is missing is paid for once and
- * then remembered in `missing`. Nothing throws: these are cosmetic layers
- * on fire-and-forget paths (a peer's replayed move, a status badge), and a
- * rejection there surfaces as a page error.
+ * category whose manifest has not been uploaded yet simply has no sheets,
+ * and a sheet whose image is missing is paid for once and then remembered in
+ * `missing`. Nothing throws: these are cosmetic layers on fire-and-forget
+ * paths (a peer's replayed move, a status badge, a weather overlay), and a
+ * rejection there surfaces as a page error. The tolerance is kept now that
+ * all four manifests are live: it is what lets an upload land in the
+ * pipeline's own time instead of in lockstep with a deploy.
+ *
+ * `bg/` joined the other three on 2026-09-14 (ticket A7), which retired the
+ * weather overlays' load-by-filename slicer — a K-frame backdrop is a
+ * one-row strip of K frames like any other sheet, and a 1-frame backdrop is
+ * a one-frame atlas the caller just draws.
  *
  * ## Why `ParticleLoaderService` was not folded into this
  *
@@ -69,14 +78,9 @@ export class SheetLoaderService {
         return `sheet_${category}_manifest`;
     }
 
-    /**
-     * Texture key for a sheet. Namespaced on purpose: `objects/` keys like
-     * `Stairs_Down.None` are ALREADY in the texture registry as plain
-     * images queued by the dungeon scene, and loading an atlas over one of
-     * them would swap a working texture for a frame-addressed one.
-     */
+    /** Texture key for a sheet — see `sheetTextureKey` for why it is namespaced. */
     textureKey(category: SheetCategory, key: string): string {
-        return `sheet:${category}:${key}`;
+        return sheetTextureKey(category, key);
     }
 
     /** Animation key. The fps is part of it — the same strip is legitimately
@@ -151,6 +155,24 @@ export class SheetLoaderService {
 
     exists(category: SheetCategory, key: string): boolean {
         return !!this.get(category, key);
+    }
+
+    /**
+     * One row's atlas frame names, in play order — empty for an unknown key.
+     *
+     * For anything that plays through `scene.anims` this is redundant with
+     * `createAnimations`. It exists for the things that cannot: a
+     * `TileSprite` (the weather overlays) has no animation component and
+     * cycles `setFrame` itself, and would otherwise have to re-derive the
+     * frame-name scheme and the frame COUNT — the two numbers the manifest
+     * is there to stop anyone typing.
+     */
+    frameNames(category: SheetCategory, key: string, row = 0): string[] {
+        const sheet = this.get(category, key);
+        if (!sheet) return [];
+        return Array.from({ length: Math.max(1, sheet.frames_per_row) }, (_, col) =>
+            sheetFrameName(sheet.key, row, col),
+        );
     }
 
     /** Every beam in `beam/manifest.json`, layers included. */

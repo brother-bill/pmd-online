@@ -92,7 +92,7 @@ and the scene now queues them from the table rather than a literal list.
 | Weather: 5 types, per-floor roll, chip damage, ability setters | done | `dungeon.scene.ts:2261-2297`; `turn-engine.ts:1150-1180` |
 | Weather in the damage calc | partial | `pmd-damage.ts:79-92`; **fog is unmapped** and has no effect |
 | Weather: Cloudy, Snow | missing | `dungeon-turn.store.ts:17` |
-| **Weather visuals** | **missing** | doc 17; `bg/` is on the CDN and unread |
+| Weather visuals | done | A3 + A7, 2026-09-14: seven skies from `bg/` through `SheetLoaderService`, doc 17 |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | partial | text only: no BGM, flash, camera punch |
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
@@ -179,8 +179,9 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
-   stat arrows and aggro markers all read `icon/`. **Weather visuals** from
-   `bg/` (doc 17) are still unread: five weathers tick invisibly.
+   stat arrows and aggro markers all read `icon/`. ~~**Weather visuals** from
+   `bg/` (doc 17).~~ **Done (A3, 2026-09-14; A7 the same day moved them onto
+   the shared sheet loader once `bg/manifest.json` was published.)**
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)**
@@ -212,13 +213,13 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
 ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
 
-## 3. New asset classes (pipeline done 2026-09-14, upload pending)
+## 3. New asset classes (uploaded 2026-09-14)
 
 Generator: `~/pokemon-assets/scripts/sheet/sheet.py` (reuses `particle.py`'s
 layout rules), wired into `pipeline/bin/ingest.sh` as categories `icon`,
-`objects`, `beam`. Flat PNGs are copied **byte-identical** (the icon and object
-PNGs already on the CDN are unchanged); what is new is one atlas JSON per
-sheet and a `manifest.json` per category. Test locally with
+`objects`, `beam`, `bg`. Flat PNGs are copied **byte-identical** (the icon and
+object PNGs already on the CDN are unchanged); what is new is one atlas JSON
+per sheet and a `manifest.json` per category. Test locally with
 `pipeline/bin/serve-staging.sh` (port 8788, CORS) before `upload.sh --live`.
 
 ### 3.1 `icon/` — 109 strips, all `W % H == 0`, square frames
@@ -306,18 +307,36 @@ rather than by `StatusEngine` itself — that module must stay free of
 (SC 2.3.3) shortens a column to one still frame held briefly
 (`BeamOptions.flashFrame`) and snaps the sprite fade to its end state._
 
-### 3.4 Local test before upload
+### 3.4 `bg/` — 25 weather/backdrop strips, the frame count in the key
+
+Manifest as §3.1 with `category:"bg"`. The suffix a `bg` key carries is its
+**frame count**, not a direction code: `Snow.16`, `Distortion.11`,
+`Inverse.11`, `Psychic.11`, `Pre_Battle.4` are the five multi-frame strips
+(one row, K columns, horizontal); the other 20 are single-frame backdrops.
+Frame keys in the atlas follow the family: `Snow.16_000_007.png`.
+
+_Published and consumed 2026-09-14 (A7). The 25 PNGs had been on the CDN
+since 2026-07-16 with no manifest to hold them, which is why A3's weather
+overlays (doc 17) shipped a second loading path — by filename, slicing the
+strip at load time. That path is deleted: `bg/` is staged by
+`preloadManifests` like the other three, `ensureWeatherTexture` is a call to
+`SheetLoaderService.ensureLoaded` plus one to `frameNames`, and the debug
+gallery's `bg` tab (§4) filled in with no change at all. `frameNames` is the
+one addition the category needed — a `TileSprite` has no animation
+component, so the overlay cycles the row's frames itself._
+
+### 3.5 Local test before upload
 
 ```bash
 cd ~/pokemon-assets
-pipeline/bin/ingest.sh icon objects beam      # staging/ now has PNG + JSON + manifest
+pipeline/bin/ingest.sh icon objects beam bg   # staging/ now has PNG + JSON + manifest
 pipeline/bin/serve-staging.sh                 # http://localhost:8788, CORS *
 # game: append ?assets=http://localhost:8788 (ticket A1 adds this override)
-pipeline/bin/diff-cdn.sh icon objects beam    # MISSING = the JSON/manifests, beam/*
-pipeline/bin/upload.sh icon objects beam      # dry-run; --live to publish
+pipeline/bin/diff-cdn.sh icon objects beam bg # MISSING = the JSON/manifests, beam/*
+pipeline/bin/upload.sh icon objects beam bg   # dry-run; --live to publish
 ```
 
-The live upload for this round is ~1.2 MB: 200 atlas JSON files, three
+The live upload for this round is ~1.2 MB: 225 atlas JSON files, four
 manifests, 45 beam PNGs.
 
 ## 4. The hub debug gallery
@@ -341,9 +360,9 @@ emitting `PLAY_PARTICLE` / `PLAY_BEAM`, which the hub now subscribes to (it
 had neither — `playMoveVfx` called the loader directly), so a preview
 exercises the shipping path; icons, objects, bg and items are drawn by the
 stage, because no event carries them. Counts on the tabs come off the live
-manifests: today 665 / 415 items / 89 / 109 / 15, and **0 for `bg/`, whose
-manifest is still unpublished** — §3's `bg` upload is the remaining
-dependency, and the tab lights up the moment it lands. Verdicts (good /
+manifests: today 665 / 415 items / 89 / 109 / 15, and 25 for `bg/` — that
+tab was empty until `bg/manifest.json` was published and A7 staged the
+category, and it needed no gallery change to light up. Verdicts (good /
 wrong split / unused) persist under `pmd-debug-asset-verdicts` and ride both
 exports. `asset-gallery.spec.ts` (unit) holds the row builders against the
 frozen objects manifest and the verdict store against hand-edited storage;
@@ -360,11 +379,11 @@ Asset track (A1 is the seam every other asset ticket needs):
   along a line) + `audit-item-assets.ts` blocks for the new registries.
 - **A2** status badges, stat-stage popups and aggro markers from `icon/`
   (replaces the emoji text; HUD chips use the same frames). Depends A1.
-- **A3** weather overlays from `bg/` per doc 17, fog mapped in the calc.
-  Depends A1.
+- ~~**A3** weather overlays from `bg/` per doc 17, fog mapped in the calc.~~
+  Done 2026-09-14 — doc 17.
 - ~~**A4** the hub debug gallery.~~ Done 2026-09-14 — see §4. **Left**: the
-  `bg/` tab is empty until that manifest is uploaded, and the gallery has no
-  stage outside the hub (the panel says so rather than drawing nothing).
+  gallery has no stage outside the hub (the panel says so rather than
+  drawing nothing).
 - ~~**A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
   `Lightning*`, `Column_*` on dungeon entry/exit, warp, Escape Orb, rescue,
   evolution, recruit.~~ Done 2026-09-14 — see §3.3.
@@ -380,6 +399,10 @@ Asset track (A1 is the seam every other asset ticket needs):
   has a walk-up interaction yet — `interact` is still a declared verb with no
   handler, so that is a plumbing ticket, not an art one), and `Tile_Signal` /
   `Assembly_Snow`, which are rated but mounted nowhere.
+- ~~**A7** `bg/` becomes a first-class category once its manifest is
+  published: the weather overlays load through `SheetLoaderService` like
+  everything else and A3's filename table + load-time slicer are deleted.~~
+  Done 2026-09-14 — see §3.4 and doc 17.
 
 Gap track (pure code, can run now):
 

@@ -16,7 +16,8 @@ to the CDN, and keep the game's registries in sync.
 | `portraits/` | SpriteCollab `portrait/` | SpriteCollab pulled | `portrait.py`: copies 40×40 PNGs, flattens variant dirs, per-ID manifest with traits |
 | `tilesets/` | PMDODump `RawAsset/TileDtef/` | RawAsset submodule updated | `genAtlasV2.js`: slices 24px tiles, dedupes, 1px extrude, packs `dungeon-atlas.{png,json}` |
 | `particle/` | PMDODump `RawAsset/Particle/` | RawAsset updated | `particle.py`: slices direction-suffixed sheets into Phaser atlases + combined manifest |
-| `item/`, `bg/` | PMDODump `RawAsset/{Item,BG}/` | RawAsset updated | straight copy (no processing) |
+| `item/` | PMDODump `RawAsset/Item/` | RawAsset updated | straight copy (no processing) |
+| `bg/` | PMDODump `RawAsset/BG/` | RawAsset updated | `sheet.py --category bg` (atlas JSON + manifest, 2026-09-14): the 25 weather/backdrop PNGs copied byte-identical + one Phaser atlas JSON per strip + `bg/manifest.json`. The key carries the frame count (`Snow.16`, `Fog.1`); 5 of the 25 are multi-frame. Doc 17 |
 | `icon/` | PMDODump `RawAsset/Icon/` | RawAsset updated | `sheet.py --category icon` (2026-09-14): PNGs copied byte-identical + one Phaser atlas JSON per strip (`W % H == 0` square frames) + `icon/manifest.json`. Shapes in design doc 30 §3.1 |
 | `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | `sheet.py --category object` (2026-09-14): PNGs byte-identical + atlas JSON using the particle suffix rules (`None`/`Flip`/`<int>`) + `objects/manifest.json`; 22 of 89 are animated strips (flowers, portals, updraft, sea cradle). Doc 30 §3.2 |
 | `beam/` | PMDODump `RawAsset/Beam/<Name>/` | RawAsset updated | `sheet.py --category beam` (2026-09-14): `beam/<Name>/{Head,Body,Tail}.png+.json`, each layer split by `BeamData.xml` `<TotalFrames>` along the width (Body is a 1px-tall stretch segment except `Lightning`), + `beam/manifest.json`. Doc 30 §3.3 |
@@ -99,8 +100,9 @@ Notes:
   touch engine/data only, irrelevant to CDN assets.
 - 45 dex numbers remain unsprited upstream (nobody has made them yet) — they
   stay in `MISSING_SPRITE_DEX_NOS` until SpriteCollab grows them.
-- `icon/` (109 files) uploaded 2026-07-16; no game code loads `icon/` or `bg/`
-  yet (assets-in-waiting).
+- `icon/` (109 files) uploaded 2026-07-16 and read by the status badges since
+  2026-09-14 (A2); `bg/` grew its manifest 2026-09-14 (A7) and the weather
+  overlays read it through the same loader.
 - Unused-asset report: `python3 ~/pokemon-assets/pipeline/bin/audit-usage.py`
   (items/icons/bg/particles/tilesets/sound referenced-vs-inventory + broken
   sound reference check).

@@ -2,18 +2,19 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * Weather overlays, end to end (design doc 17, ticket A3).
+ * Weather overlays, end to end (design doc 17, tickets A3 and A7).
  *
  * The unit spec drives `WeatherOverlayLayer` against a scene double, so it
  * proves the mounting rules and nothing about the art. This proves the part
- * a double cannot: that `bg/Fog.1.png` is really on the CDN under the name
- * the config types, that the loader slices and mounts it into a live
- * dungeon, and that changing the sky swaps the layer rather than stacking a
- * second one on top.
+ * a double cannot: that `bg/manifest.json` really lists `Fog.1`, that its
+ * atlas loads and mounts into a live dungeon under the sheet loader's
+ * namespace, and that changing the sky swaps the layer rather than stacking
+ * a second one on top.
  *
- * `bg/` has no manifest (that is why these are loaded by filename), so a
- * typo in a name would 404 and the overlay would silently not appear — the
- * exact failure this catches.
+ * Since A7 the overlays go through `SheetLoaderService` like every other
+ * sheet category, and that loader is 404-tolerant by design: a key the
+ * manifest does not list is a floor with no weather on it and no error
+ * anywhere — the exact failure this catches.
  *
  * No wall-clock assertions: every wait is a poll on state, and the one
  * crossfade window that matters is bounded by its own knob.
@@ -46,7 +47,7 @@ async function waitForTestApi(page: Page): Promise<void> {
 async function assetsReachable(page: Page): Promise<boolean> {
     return page.evaluate(async () => {
         try {
-            const url = (window as any).__pmdTestApi.assetUrl('bg/Fog.1.png');
+            const url = (window as any).__pmdTestApi.assetUrl('bg/manifest.json');
             const res = await fetch(url, { method: 'HEAD' });
             return res.ok;
         } catch {
@@ -136,9 +137,9 @@ test.describe('weather overlays (doc 17)', () => {
             'fog',
         );
 
-        const fog = await expectOverlay(page, 'bg:Fog.1');
+        const fog = await expectOverlay(page, 'sheet:bg:Fog.1');
         expect(fog.visible).toBe(true);
-        expect(fog.name).toBe('weather:bg:Fog.1');
+        expect(fog.name).toBe('weather:sheet:bg:Fog.1');
         expect(fog.depth).toBe(OVERLAY_DEPTH);
         // Camera-sized, not tile-sized: it covers the screen at any zoom.
         expect(fog.w ?? 0).toBeGreaterThan(200);
@@ -158,14 +159,20 @@ test.describe('weather overlays (doc 17)', () => {
         expect(Math.round(vignette[0].w)).toBe(Math.round(fog.w! / 2 / zoom));
 
         // ── A change crossfades to ONE new layer, art and all ──
-        // Snow is the 16-frame strip: it exercises the slice-by-filename
-        // path, which a single-image sky never touches.
+        // Snow is the 16-frame strip: it exercises the atlas-frame path,
+        // which a single-image sky never touches.
         await setWeather(page, 'snow');
-        const snow = await expectOverlay(page, 'bg:Snow.16');
+        const snow = await expectOverlay(page, 'sheet:bg:Snow.16');
         expect(snow.visible).toBe(true);
-        // Sliced into 16 frames — a whole-strip mount would show no frame.
-        expect(Number(snow.frame)).toBeGreaterThanOrEqual(0);
-        expect(Number(snow.frame)).toBeLessThan(16);
+        // An atlas frame from the manifest's own naming — a whole-strip
+        // mount (the pre-A7 failure mode) would report `__BASE` instead.
+        expect(snow.frame).toMatch(/^Snow\.16_000_\d{3}\.png$/);
+        // …and it ADVANCES: the layer cycles the strip off the scene delta,
+        // because a TileSprite has no animation component to do it.
+        await expect(async () => {
+            const now = (await overlays(page)).find(o => o.texture === 'sheet:bg:Snow.16');
+            expect(now?.frame, 'the snow strip never advanced a frame').not.toBe(snow.frame);
+        }).toPass({ timeout: 30_000 });
         // The vignette went with the fog.
         await expect(async () => {
             const left = await page.evaluate(() =>

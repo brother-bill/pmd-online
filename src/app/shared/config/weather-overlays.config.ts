@@ -1,33 +1,35 @@
+import { sheetTextureKey } from '../lib/dungeon/sheets/sheet-manifest';
 import type { WeatherType } from '../lib/dungeon/turn-system/dungeon-turn.store';
 
 /**
  * Which art each sky wears (design doc 17).
  *
- * The `bg/` prefix has **no manifest** on the CDN (checked 2026-09-14:
- * `bg/manifest.json` 404s while every PNG doc 17 lists is a 200), so unlike
- * `icon/objects/beam` these are addressed by their documented filename,
- * `<Name>.<frames>.png` — and the frame count is READ OFF THAT NAME rather
- * than typed next to it, which is the one number a re-cut sheet would
- * change. The strips stack horizontally (`Snow.16` is 512×32 = 16 × 32²,
- * `Distortion.11` 352×32), so the slice width is the image width over
- * `frames` and is measured at load time, never hard-coded here.
+ * `bg/` is a first-class sheet category (ticket A7): the backdrops are
+ * addressed by their MANIFEST KEY and loaded through `SheetLoaderService`
+ * like `icon/objects/beam`, so nothing here knows a filename, a frame count
+ * or a slice width. A bg key carries its frame count as its suffix
+ * (`Snow.16`, `Fog.1`) — the count the atlas JSON then declares for real.
  *
  * Rain is the exception doc 17 already called: `bg/` has no rain art at
  * all. It comes from the `particle/` prefix instead (`Rain.None`, a 5-frame
  * 16×16 cell that tiles), which is the doc's own fallback and keeps all
- * five original weathers visible.
+ * five original weathers visible. That prefix has its own loader, so it is
+ * the one spec that still states a frame count.
  */
 
-/** Where an overlay's texture comes from — the two prefixes differ in how
- *  they are loaded (a bare PNG we slice ourselves vs. an atlas + JSON). */
+/** Which manifest an overlay's key belongs to — two prefixes, two loaders. */
 export type WeatherOverlaySource = 'bg' | 'particle';
 
 export interface WeatherOverlaySpec {
     source: WeatherOverlaySource;
-    /** `bg`: file base name, no suffix. `particle`: the full manifest key. */
-    name: string;
-    /** Frames in the strip, as the filename declares. 1 = a still image. */
-    frames: number;
+    /** The manifest key: `bg/`'s `Snow.16` / `Fog.1`, or `particle/`'s `Rain.None`. */
+    key: string;
+    /**
+     * `particle/` only: frames in the strip. A `bg/` sheet reads its count
+     * out of `bg/manifest.json`, which is the whole point of A7 — a number
+     * typed here would be a second claim about art nobody re-checks.
+     */
+    frames?: number;
     /** Frame-cycle rate for multi-frame strips (the dump carries no timing). */
     fps: number;
     /** Phaser blend mode: light effects SCREEN, weather that dims MULTIPLY. */
@@ -49,8 +51,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // Heat haze rolling sideways over the floor, brightening what it covers.
     sunny: {
         source: 'bg',
-        name: 'Heat_Wave',
-        frames: 1,
+        key: 'Heat_Wave.1',
         fps: 1,
         blend: 'SCREEN',
         scroll: { x: 14, y: 0 },
@@ -59,7 +60,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // No bg art exists — the particle sheet, tiled (doc 17 §"Assets").
     rain: {
         source: 'particle',
-        name: 'Rain.None',
+        key: 'Rain.None',
         frames: 5,
         fps: 14,
         blend: 'NORMAL',
@@ -67,8 +68,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     },
     sandstorm: {
         source: 'bg',
-        name: 'Sandstorm',
-        frames: 1,
+        key: 'Sandstorm.1',
         fps: 1,
         blend: 'NORMAL',
         scroll: { x: 120, y: 6 },
@@ -76,8 +76,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // Blizzard is the dense one; it drives almost straight down.
     hail: {
         source: 'bg',
-        name: 'Blizzard',
-        frames: 1,
+        key: 'Blizzard.1',
         fps: 1,
         blend: 'SCREEN',
         scroll: { x: -20, y: 110 },
@@ -85,8 +84,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // The 16-frame strip: flakes that tumble as well as fall.
     snow: {
         source: 'bg',
-        name: 'Snow',
-        frames: 16,
+        key: 'Snow.16',
         fps: 12,
         blend: 'SCREEN',
         scroll: { x: -8, y: 40 },
@@ -94,8 +92,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // Overcast: a cloud sheet drifting across, multiplied down over the floor.
     cloudy: {
         source: 'bg',
-        name: 'Clouds_Overhead',
-        frames: 1,
+        key: 'Clouds_Overhead.1',
         fps: 1,
         blend: 'MULTIPLY',
         scroll: { x: 10, y: 4 },
@@ -104,8 +101,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     // Fog barely moves, and is the only sky that also eats the screen edges.
     fog: {
         source: 'bg',
-        name: 'Fog',
-        frames: 1,
+        key: 'Fog.1',
         fps: 1,
         blend: 'NORMAL',
         scroll: { x: 6, y: 3 },
@@ -113,18 +109,11 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
     },
 };
 
-/** The `bg/<Name>.<frames>.png` / `particle/<key>` file this spec names. */
-export function weatherOverlayFile(spec: WeatherOverlaySpec): string {
-    return spec.source === 'bg'
-        ? `bg/${spec.name}.${spec.frames}.png`
-        : `particle/${spec.name}.png`;
-}
-
 /**
- * Texture key an overlay is registered under. Namespaced like the sheet
- * loader's keys: `bg/` PNGs are loaded by hand here and must not collide
- * with anything `objects/` already put in the registry under a bare name.
+ * Texture key an overlay is registered under. A `bg/` sheet gets the sheet
+ * loader's namespaced key (`sheet:bg:Fog.1`) like every other category; the
+ * particle loader uses BARE keys and has since long before this feature.
  */
 export function weatherTextureKey(spec: WeatherOverlaySpec): string {
-    return spec.source === 'bg' ? `bg:${spec.name}.${spec.frames}` : spec.name;
+    return spec.source === 'bg' ? sheetTextureKey('bg', spec.key) : spec.key;
 }
