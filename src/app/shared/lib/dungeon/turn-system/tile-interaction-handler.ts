@@ -28,6 +28,8 @@ export interface TileInteractionResult {
     haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
+    /** How many the tile held — the full-bag swap must trade for the PILE. */
+    itemCount?: number;
 }
 
 /**
@@ -92,7 +94,7 @@ export class TileInteractionHandler {
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
             if (!this.store.addToInventory(itemKey, count)) {
                 // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
-                return { type: 'full-bag', itemKey };
+                return { type: 'full-bag', itemKey, itemCount: count };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage(`You picked up a ${itemName}!`);

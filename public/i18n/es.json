@@ -2014,6 +2014,13 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "bag": {
+            "sticky": {
+                "marker": "Pegado",
+                "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
+            }
         }
     },
     "species": {

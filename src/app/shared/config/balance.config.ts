@@ -141,6 +141,15 @@ export const BALANCE = {
     collapseMoneyLossPct: 1.0,
     /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
     collapseItemLossPct: 0.5,
+    /**
+     * Items per stack (doc 30 §1.4, canon EoS): a stackable item fills a bag
+     * slot to this many and the 100th opens a NEW slot. Held items, TMs and
+     * furniture never stack at all (`ItemDef.stackable`), so each copy of one
+     * costs its own slot. Both halves are what makes the rank bag cap mean
+     * anything — before this the bag held one slot per item id and a stack of
+     * 300 Oran Berries was free.
+     */
+    itemStackCap: 99,
     /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */

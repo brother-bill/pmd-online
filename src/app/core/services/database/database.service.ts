@@ -3,7 +3,7 @@ import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedRegistration,
@@ -136,6 +136,14 @@ export interface PmdBagEntry {
     qty: number;
     /** Storage only (schema v1): over-cap deliveries, withdraw-only. */
     lockedQty?: number;
+    /**
+     * Bag only (schema v1, doc 30 §1.4): how many of `qty` are stuck. The
+     * row stays a multiset — the stack layout is derived from (qty,
+     * stickyQty) by `splitIntoStacks`, so no save can hold an over-cap or
+     * otherwise impossible stack. Absent = nothing stuck, which is what
+     * every pre-sticky save means.
+     */
+    stickyQty?: number;
 }
 
 /** How a settled grant ended (pmdPendingGrants, 2026-09-12). */
@@ -221,7 +229,14 @@ export interface PmdRunState {
     runSeed: number;
     floorNumber: number;
     belly: number;
-    inventory: { itemKey: string; count: number }[];
+    /**
+     * The run's bag, one entry per STACK (doc 30 §1.4) — the same layout the
+     * run store holds, parked verbatim so a resumed expedition finds its bag
+     * exactly as it left it, sticky piles and all. The schema declares this
+     * array's items as opaque objects, which is why `sticky` landed without
+     * a version bump; the entries have never been validated field-by-field.
+     */
+    inventory: { itemKey: string; count: number; sticky?: boolean }[];
     party?: PmdRunPartyMember[];
     turnCount?: number;
     status: PmdRunStatus;
@@ -432,6 +447,9 @@ export class DatabaseService {
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
+                    // v1 added optional stickyQty (doc 30 §1.4) — see
+                    // `pmdBagMigrations` for why it is the identity.
+                    migrationStrategies: pmdBagMigrations,
                 },
                 pmdStorage: {
                     schema: pmdStorageSchema,

@@ -41,7 +41,8 @@ import {
 export interface RunResume {
     floor: number;
     belly: number;
-    inventory: { itemKey: string; count: number }[];
+    /** One entry per bag STACK, sticky flag included (doc 30 §1.4). */
+    inventory: { itemKey: string; count: number; sticky?: boolean }[];
     /** Party vitals at the quicksave (doc 09 §1 runState). */
     party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
     turnCount?: number;

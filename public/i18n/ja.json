@@ -2014,6 +2014,13 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "bag": {
+            "sticky": {
+                "marker": "くっついた",
+                "blocked": "{{item}}がバッグにくっついている！ はがれない。",
+                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+            }
         }
     },
     "species": {

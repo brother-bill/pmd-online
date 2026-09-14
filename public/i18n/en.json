@@ -2899,6 +2899,13 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "bag": {
+            "sticky": {
+                "marker": "Stuck",
+                "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
+                "cantDeposit": "Kangaskhan: “That one is stuck fast to your bag, dear! Find a Cleanse Orb.”"
+            }
         }
     },
     "species": {

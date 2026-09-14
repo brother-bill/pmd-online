@@ -920,6 +920,26 @@ export class TestApiService {
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
 
+            // ─── bag stacking + sticky items (doc 30 §1.4) ───
+            /**
+             * Put items straight into the RUN bag, through the real pickup
+             * path — so 120 Oran Berries land as 99 + 21 across two slots,
+             * exactly as walking over them would. Returns what fit.
+             */
+            grantRunItems: (itemKey: string, qty = 1) =>
+                this.store.addToInventory(itemKey, qty),
+            /** The run bag as SLOTS: `[{itemKey, count, sticky?}, …]`. */
+            runBagStacks: () =>
+                this.store.inventory().map(i => ({
+                    itemKey: i.itemKey,
+                    count: i.count,
+                    sticky: i.sticky === true,
+                })),
+            /** Slots in use vs. the rank's slot cap. */
+            runBagSlots: () => ({ used: this.store.inventorySlots(), cap: this.store.bagCap() }),
+            /** Spring a Sticky Trap by hand (G1 wires the real trap). */
+            stickRandomItem: () => this.store.makeRandomItemSticky(),
+
             // ─── run-state quicksave (doc 05 §4) ───
             getRunState: (dungeonId?: string) => this.db.getRunState(dungeonId),
             listRunStates: () => this.db.listRunStates(),
