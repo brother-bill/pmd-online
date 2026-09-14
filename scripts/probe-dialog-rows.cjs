@@ -139,14 +139,41 @@ async function seedItems(page) {
     await closeDialog(page);
 }
 
+/**
+ * The team/register board measures its own list, and a two-Pokémon starter
+ * roster cannot tell "the list is short" from "the list has nowhere to go".
+ * `recruitPartner` is the only roster-add on the test API; it re-points
+ * profile.partnerRosterId each time, which is fine here — every call still
+ * appends a roster row, which is all this needs.
+ */
+async function seedRoster(page) {
+    const count = await page.evaluate(async () => {
+        const species = [
+            'Bulbasaur', 'Squirtle', 'Pikachu', 'Eevee', 'Machop', 'Geodude',
+            'Zubat', 'Gastly', 'Cubone', 'Magnemite', 'Psyduck', 'Poliwag',
+        ];
+        for (const s of species) await window.__pmdTestApi.recruitPartner(s);
+        return (await window.__pmdTestApi.getRoster()).length;
+    });
+    if (count < 12) throw new Error(`roster seed only reached ${count} entries`);
+}
+
 async function closeDialog(page) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
 }
 
-async function measureStation(page, station, lists) {
+/**
+ * `waitFor` is not optional politeness. Every one of these dialogs fills
+ * its list from an async RxDB read, so the frame is on screen — and its
+ * `@empty` row rendered — a beat before the rows are. Measuring on a
+ * timeout alone reports "1 row, 29px" for a twelve-entry roster, and does
+ * it on some viewports and not others depending on how the machine felt.
+ */
+async function measureStation(page, station, lists, waitFor) {
     await page.evaluate(s => window.__pmdTestApi.openHubStation(s), station);
     await page.waitForSelector('app-pmd-dialog-frame', { timeout: 15000 });
+    if (waitFor) await page.waitForSelector(waitFor, { timeout: 15000 });
     await page.waitForTimeout(600);
     const out = await page.evaluate(
         ({ lists }) => ({
@@ -209,6 +236,13 @@ async function measureDungeonGate(page) {
                 ['vault', '.rows.vault'],
             ]);
             res.shop = await measureStation(page, 'shop', [['stock', 'ul.rows']]);
+            await seedRoster(page);
+            res.team = await measureStation(
+                page,
+                'team',
+                [['roster', '.roster-list']],
+                '.roster-list .member:not(.empty)',
+            );
             res.gate = await measureDungeonGate(page);
             // …and again with the pit and the weekly raid open, which pins
             // two more rows above the list. Both unlock on the first clear,
