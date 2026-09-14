@@ -134,6 +134,44 @@ describe('BeamRenderer.play', () => {
         expect(beam.sprites[0].scaleY).toBeCloseTo(Math.hypot(144, 144) / 2 / 128, 12);
     });
 
+    it('holds ONE still frame under reduced motion (A5)', async () => {
+        const { fake, renderer } = setup();
+
+        // What `emitColumn` sends when the player has asked for less motion:
+        // a 14-frame rise becomes a single flash (doc 30 §3.3, SC 2.3.3).
+        const beam = await renderer.play(fake.scene, from, to, 'Column_Blue', {
+            holdMs: 180,
+            flashFrame: 6,
+        });
+
+        expect(beam.sprites.length).toBeGreaterThan(0);
+        for (const sprite of beam.sprites) {
+            // Nothing is playing — that IS the reduced-motion behaviour.
+            expect((sprite as unknown as { played: string[] }).played).toEqual([]);
+            expect((sprite as unknown as { frame: string }).frame).toMatch(/_000_006\.png$/);
+        }
+        // A still frame has no ANIMATION_COMPLETE to wait on, so the timer is
+        // the only thing that can tear it down.
+        expect(fake.timers.map(timer => timer.delay)).toEqual([180]);
+        fake.fireTimers();
+        await beam.whenComplete;
+        expect((beam.sprites as unknown as { destroyed: boolean }[]).every(s => s.destroyed)).toBe(
+            true,
+        );
+    });
+
+    it('clamps a flash frame past the end of the strip', async () => {
+        const { fake, renderer } = setup();
+
+        // `Beam` is two frames; a constant that outlived a re-rip must land
+        // on the last frame, never on a missing-texture box.
+        const beam = await renderer.play(fake.scene, from, to, 'Beam', {
+            holdMs: 50,
+            flashFrame: 99,
+        });
+        expect((beam.sprites[0] as unknown as { frame: string }).frame).toMatch(/_000_001\.png$/);
+    });
+
     it('degrades to nothing for a beam the manifest does not have', async () => {
         const { fake, renderer } = setup();
 

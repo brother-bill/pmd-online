@@ -65,6 +65,12 @@ import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/part
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
+import {
+    emitColumn,
+    fadeSpriteForColumn,
+    resolveBeamGeometry,
+} from '../../../shared/lib/dungeon/sheets/column-vfx';
+import { worldToTile } from '../../../shared/config/dungeon.config';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import {
@@ -668,6 +674,15 @@ export class HubWorldScene extends BaseScene {
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
             this.playGhostEmote(fromPeerId, moveName);
+
+        // Home from an expedition (doc 30 §3.3, A5): the team materialises in
+        // the square the same white column it left the floor in. Emitted
+        // AFTER installVfxChannels — the beam channel is this scene's own
+        // subscription, and a column fired before it exists goes nowhere.
+        if (data?.from === 'dungeon') {
+            emitColumn('hub-dungeon-return');
+            fadeSpriteForColumn(this, this.player.sprite, 'hub-dungeon-return');
+        }
 
         // Everything is staged — reveal the square with a fade from black
         this.cameras.main.setAlpha(1);
@@ -1522,9 +1537,17 @@ export class HubWorldScene extends BaseScene {
             });
         });
         this.onBus(AppEvents.PLAY_BEAM, data => {
-            void this.beamRenderer.play(this, data.from, data.to, data.key, {
+            const geometry = resolveBeamGeometry(data, () => {
+                const sprite = this.player?.sprite;
+                return sprite
+                    ? { x: worldToTile(sprite.x), y: worldToTile(sprite.y) }
+                    : null;
+            });
+            if (!geometry) return;
+            void this.beamRenderer.play(this, geometry.from, geometry.to, data.key, {
                 fps: data.fps,
                 holdMs: data.holdMs,
+                flashFrame: data.flashFrame,
             });
         });
 
@@ -1966,6 +1989,10 @@ export class HubWorldScene extends BaseScene {
         if (!this.player?.isMoving || !this.player.direction.includes('left')) return;
         this.plotDeparting = true;
         this.player.inputLocked = true;
+        // The west road reads as a portal (doc 30 §3.3, A5) — a white column
+        // on the leader, under the fade out.
+        emitColumn('hub-plot-portal');
+        fadeSpriteForColumn(this, this.player.sprite, 'hub-plot-portal');
         this.cameras.main.fadeOut(300, 0, 0, 0);
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
             void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });

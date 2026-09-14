@@ -12,6 +12,8 @@ import {
     evolutionOptionsFor,
 } from '../../../lib/dungeon/progression';
 import type { EvolutionOption } from '../../../lib/dungeon/progression';
+import { emitColumn } from '../../../lib/dungeon/sheets/column-vfx';
+import { COLUMN_HOLD_MS } from '../../../config/column-vfx.config';
 
 interface EvolutionRow {
     member: PmdRosterEntry;
@@ -184,8 +186,13 @@ export class LuminousSpringDialogComponent {
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
 
+    /** The white column chases the green one; cleared if the dialog closes
+     *  first, so a timer cannot fire a beam into a torn-down scene. */
+    private columnTimer?: ReturnType<typeof setTimeout>;
+
     constructor() {
         void this.refresh();
+        this.dialogRef.closed.subscribe(() => clearTimeout(this.columnTimer));
     }
 
     protected async evolve(member: PmdRosterEntry, option: EvolutionOption): Promise<void> {
@@ -203,6 +210,12 @@ export class LuminousSpringDialogComponent {
             }
         }
         const fromSpecies = member.species;
+        // The spring's two columns (doc 30 §3.3, A5): green while the old
+        // form goes, white while the new one arrives. Emitted with no tile,
+        // so the hub anchors them on the leader — the dialog knows the
+        // roster and not the map, and the spring is where the leader stands.
+        emitColumn('evolution-start');
+        this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
         await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
         this.sync.markDirty();
         await this.refresh();

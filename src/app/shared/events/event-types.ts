@@ -66,6 +66,19 @@ export interface EventMap {
         key: string;
         /** Played when `key` resolves to no sheet (doc 30 §1.7). */
         fallbackKey?: string;
+        /**
+         * A BEAM to draw instead of `fallbackKey`'s type burst when `key`
+         * resolves to no sheet (doc 30 §3.3, A5): Electric is a `Lightning`
+         * bolt, not a puff. Carried on the particle event because "did the
+         * manifest have that sheet" is answered per client, at render time —
+         * a peer replaying our move must be free to answer it differently.
+         */
+        beamFallback?: {
+            key: string;
+            from?: { x: number; y: number };
+            to?: { x: number; y: number };
+            column?: boolean;
+        };
         direction?:
             | 'down'
             | 'down-right'
@@ -91,15 +104,29 @@ export interface EventMap {
      * `MoveVfxHit` follows, so the payload is compact on the wire and a
      * peer can replay it without owning any of our sprites. `key` is the
      * manifest beam key (`Lightning`, `Column_Blue`, `Beam_Pink`, …).
+     *
+     * Both tiles are OPTIONAL, and what fills them in is the scene (A5):
+     *  - no `to` → the scene's own player tile, the same anchor rule
+     *    `PLAY_PARTICLE` already follows for a payload with no position.
+     *  - no `from` → straight up from `to` by `COLUMN_LIFT_TILES`, i.e. the
+     *    vertical `Column_*` shaft. `column: true` says that is deliberate.
+     * `resolveBeamGeometry()` (sheets/column-vfx.ts) is the ONE reader of
+     * those rules — scenes call it rather than re-deriving them.
      */
     [AppEvents.PLAY_BEAM]: {
         key: string;
-        from: { x: number; y: number };
-        to: { x: number; y: number };
+        from?: { x: number; y: number };
+        to?: { x: number; y: number };
+        /** Draw straight down onto `to` — an arrival/departure column, or
+         *  Thunder's strike from above (doc 30 §3.3). */
+        column?: boolean;
         /** The sheets carry no timing; omit to take the renderer's rate. */
         fps?: number;
         /** Loop the layers this long before removing (0/absent = one cycle). */
         holdMs?: number;
+        /** Reduced motion: hold THIS frame still for `holdMs` instead of
+         *  animating — a column shortened to a single flash (A5). */
+        flashFrame?: number;
     };
     /** Combat audio cues, mapped to sound/battle/DUN_*.ogg by BattleSfxService. */
     [AppEvents.PLAY_BATTLE_SFX]: {

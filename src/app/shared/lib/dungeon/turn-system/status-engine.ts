@@ -69,6 +69,22 @@ interface StatusMeta {
      * Protect/Reflect/Light Screen/Safeguard states G4a will add.
      */
     icon: string;
+    /**
+     * A `beam/manifest.json` beam played straight down onto the victim as
+     * the status LANDS (doc 30 §3.3, ticket A5). Only paralysis has one so
+     * far — `Lightning_RSE`, the GBA-style bolt, which is the one beam in
+     * the dump that reads as a status rather than as a cast: no Head, no
+     * Tail, a 32² Body and nothing else. The badge above the sprite
+     * (`icon`) says the status is ON; this says it just arrived.
+     *
+     * Read through `statusBeamKey()` by the callers that actually apply a
+     * status, NOT emitted from `apply()` — this file is deliberately free of
+     * `EventBus`, which drags the real Phaser bundle in and cannot boot
+     * under jsdom. Every spec that so much as touches an entity's stats
+     * imports this module transitively, so an import here is a hundred red
+     * spec files, not a design preference.
+     */
+    beam?: string;
     /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
     major: boolean;
     /**
@@ -149,6 +165,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         label: 'Paralysis',
         glyph: '⚡',
         icon: 'Cycle_Yellow.None',
+        beam: 'Lightning_RSE',
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
@@ -369,6 +386,15 @@ const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number
 
 export function getStatuses(entity: DungeonEntity): EntityStatus[] {
     return entity.statuses ?? [];
+}
+
+/**
+ * The beam that plays when this status LANDS, or undefined for the ones
+ * that arrive quietly (doc 30 §3.3, A5). See `StatusMeta.beam` for why the
+ * emission is the caller's job and not this module's.
+ */
+export function statusBeamKey(type: StatusType): string | undefined {
+    return STATUS_META[type]?.beam;
 }
 
 export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
