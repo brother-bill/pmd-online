@@ -77,8 +77,9 @@ this is table work on a working reveal/sprite pipeline.
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing | no category |
 | Boxes, keys | missing | doc 06 §2 defers keys |
-| **Stacking** | **wrong** | `dungeon-turn.store.ts:235-251` stacks everything by id, no 99 cap; `stackable` authored but ignored |
-| **Sticky items** | missing | `pokemon.ts:87` hard-coded `false`; no Sticky Trap, no Cleanse Orb |
+| **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
+| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships; `makeRandomItemSticky()` is the hook the Sticky Trap (G1) needs |
+| Sticky HELD items | still missing | `pokemon.ts:87` `heldItem.sticky` is still hard-coded false at :272 — a stuck item in the BAG is done, a stuck item on a Pokémon is not |
 
 ### 1.5 Character systems
 
@@ -120,7 +121,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
 7. **Secondary terrain generation on** — lights up a finished traversal system.
 8. **Ally tactics menu + mid-dungeon leader switch.**
-9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
+9. ~~**Stacking cap + non-stackable + sticky items**~~ — done (G5, 2026-09-14).
+   Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
+   you cannot spend your way out of. The Sticky **Trap** that sets the flag
+   is G1's row above.
 10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
 
 Cheap polish: screen shake on crits and Monster Houses, floor-entry card,
