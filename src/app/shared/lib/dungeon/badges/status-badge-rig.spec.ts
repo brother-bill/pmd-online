@@ -1,0 +1,380 @@
+import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+// Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`), and the
+// rig reaches for `Phaser.Scenes.Events` / `Phaser.Animations.Events`.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+import { AssetService } from '../../../../core/services/asset.service';
+import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
+import {
+    fakePhaserScene,
+    makeSpriteManifest,
+    type FakePhaserScene,
+    type FakeSprite,
+} from '../../../../../testing/phaser-scene.fake';
+import { BALANCE } from '../../../config/balance.config';
+import { STATUS_META } from '../turn-system/status-engine';
+import type { EntityStatus, StatusType } from '../turn-system/entity-types';
+import { SheetLoaderService } from '../sheets/sheet-loader.service';
+import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
+
+/**
+ * The badge rig (design doc 30 §3.1, ticket A2).
+ *
+ * What is worth pinning here is everything a screenshot of one badge cannot
+ * show. **Row order is the status table's, not arrival order** — two clients
+ * watching the same poisoned, confused Pokémon must draw the same row, and
+ * arrival order is per-client. **The row re-centres** when one of its badges
+ * expires, which is the difference between a row and a list. **A status
+ * cured while its atlas was in flight mounts nothing** — the load is async
+ * and the turn loop is not going to wait for it. And **reduced motion keeps
+ * the badge**: the failure mode of that setting is a player who can no
+ * longer tell they are asleep.
+ *
+ * The manifest is the shipped one (`pnpm run emit:icon-manifest`), so the
+ * frame sizes these scales divide by are the art's own.
+ */
+
+const HEAD_X = 100;
+const HEAD_Y = 200;
+const STEP = BALANCE.statusBadgePx + BALANCE.statusBadgeGapPx;
+
+function setup(): { fake: FakePhaserScene; loader: SheetLoaderService; anchor: BadgeAnchor } {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: AssetService,
+                useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
+            },
+        ],
+    });
+    const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const loader = TestBed.inject(SheetLoaderService);
+    fake.seedJson('sheet_icon_manifest', MANIFEST);
+    loader.initFromCache(fake.scene, ['icon']);
+    const anchor = {
+        x: HEAD_X,
+        y: HEAD_Y,
+        alpha: 1,
+        depth: 10,
+        scene: fake.scene,
+    } as unknown as BadgeAnchor;
+    return { fake, loader, anchor };
+}
+
+function rigFor(
+    fake: FakePhaserScene,
+    loader: SheetLoaderService,
+    anchor: BadgeAnchor,
+    reducedMotion = false,
+): StatusBadgeRig {
+    return new StatusBadgeRig(fake.scene, anchor, { sheets: loader, reducedMotion });
+}
+
+/** Statuses in the shape the engine hands `updateStatusIndicator`. */
+function statuses(...types: StatusType[]): EntityStatus[] {
+    return types.map(type => ({ type, turnsLeft: 3, data: {} }));
+}
+
+/** Drain the rig's in-flight sheet loads (the fake completes them on start). */
+function settle(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/** The badge row, in draw order, ignoring sprites already destroyed. */
+function live(fake: FakePhaserScene): FakeSprite[] {
+    return fake.sprites.filter(sprite => !sprite.destroyed);
+}
+
+function frameSide(key: string): number {
+    return MANIFEST.sheets.find(sheet => sheet.key === key)!.frame_height;
+}
+
+const SLEEP = STATUS_META.sleep.icon;
+const CONFUSE = STATUS_META.confusion.icon;
+
+describe('status badge rig (doc 30 §3.1, A2)', () => {
+    let fake: FakePhaserScene;
+    let loader: SheetLoaderService;
+    let anchor: BadgeAnchor;
+    let rig: StatusBadgeRig;
+
+    beforeEach(() => {
+        ({ fake, loader, anchor } = setup());
+        rig = rigFor(fake, loader, anchor);
+    });
+
+    it('loads a status sheet once, registering the flash and the idle loop', async () => {
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        expect(fake.loads).toEqual([
+            {
+                kind: 'atlas',
+                key: `sheet:icon:${SLEEP}`,
+                urls: [`https://cdn.test/icon/${SLEEP}.png`, `https://cdn.test/icon/${SLEEP}.json`],
+            },
+        ]);
+        // Two registrations of one strip: the arrival one-shot at 12 and the
+        // row's loop at 8. Rate and repeat are both part of the anim key.
+        expect(fake.createdAnims).toEqual([
+            `sheet:icon:${SLEEP}:down@${BALANCE.statusBadgeFlashFps}`,
+            `sheet:icon:${SLEEP}:down@${BALANCE.statusBadgeFps}r-1`,
+        ]);
+    });
+
+    it('flashes at full size over the head, then settles into the row', async () => {
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        const badge = live(fake)[0];
+        expect(badge.played).toEqual([`sheet:icon:${SLEEP}:down@${BALANCE.statusBadgeFlashFps}`]);
+        // Full size = the sheet's own 32², not the 16 the row draws at.
+        expect(badge.scaleX).toBe(1);
+        expect(badge.x).toBe(HEAD_X);
+        expect(badge.y).toBe(HEAD_Y - BALANCE.statusBadgeOffsetY);
+        expect(badge.depth).toBe(anchor.depth + 1);
+
+        badge.emit('animationcomplete');
+
+        expect(badge.played[1]).toBe(`sheet:icon:${SLEEP}:down@${BALANCE.statusBadgeFps}r-1`);
+        expect(badge.scaleX).toBe(BALANCE.statusBadgePx / frameSide(SLEEP));
+        expect(badge.x).toBe(HEAD_X);
+    });
+
+    it('orders the row by the status table, not by arrival', async () => {
+        rig.setStatuses(statuses('confusion'));
+        await settle();
+        rig.setStatuses(statuses('confusion', 'sleep'));
+        await settle();
+
+        // sleep is declared before confusion in STATUS_META; it arrived second.
+        expect(rig.row).toEqual(['sleep', 'confusion']);
+        const [confusion, sleep] = live(fake);
+        expect(confusion.texture).toBe(`sheet:icon:${CONFUSE}`);
+        expect(sleep.texture).toBe(`sheet:icon:${SLEEP}`);
+    });
+
+    it('stacks the row horizontally, centred on the head', async () => {
+        rig.setStatuses(statuses('sleep', 'confusion'));
+        await settle();
+        for (const badge of live(fake)) badge.emit('animationcomplete');
+
+        const xs = live(fake)
+            .map(badge => badge.x)
+            .sort((a, b) => a - b);
+        expect(xs).toEqual([HEAD_X - STEP / 2, HEAD_X + STEP / 2]);
+        // Integer positions: these are pixel-art frames on a 24px grid.
+        for (const x of xs) expect(Number.isInteger(x)).toBe(true);
+    });
+
+    it('rides the sprite every postupdate, alpha included', async () => {
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+        const badge = live(fake)[0];
+        badge.emit('animationcomplete');
+
+        // Mid movement tween: the anchor has moved and faded (a hurt blink).
+        (anchor as { x: number }).x = 148.4;
+        (anchor as { y: number }).y = 96;
+        (anchor as { alpha: number }).alpha = 0.5;
+        fake.fireSceneEvent('postupdate');
+
+        expect(badge.x).toBe(148);
+        expect(badge.y).toBe(96 - BALANCE.statusBadgeOffsetY);
+        expect(badge.alpha).toBe(0.5);
+    });
+
+    it('fades an expired badge out and re-centres what is left', async () => {
+        rig.setStatuses(statuses('sleep', 'confusion'));
+        await settle();
+        for (const badge of live(fake)) badge.emit('animationcomplete');
+        const [sleep, confusion] = fake.sprites;
+
+        rig.setStatuses(statuses('confusion'));
+
+        expect(rig.row).toEqual(['confusion']);
+        // Faded, not blinked out — and then removed.
+        expect(fake.tweenCalls.at(-1)).toMatchObject({
+            alpha: 0,
+            duration: BALANCE.statusBadgeFadeMs,
+        });
+        expect(sleep.destroyed).toBe(true);
+        // The survivor takes the centre it now deserves.
+        expect(confusion.x).toBe(HEAD_X);
+    });
+
+    it('caps the row, leaving the full list to the HUD chips and the log', async () => {
+        rig.setStatuses(
+            statuses('sleep', 'confusion', 'yawn', 'cringe', 'recharging', 'immobilized'),
+        );
+        await settle();
+
+        expect(rig.row.length).toBe(BALANCE.statusBadgeMaxInRow);
+        expect(live(fake).length).toBe(BALANCE.statusBadgeMaxInRow);
+    });
+
+    it('draws nothing when the sheet 404s', async () => {
+        fake.failLoads(`sheet:icon:${SLEEP}`);
+
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        expect(live(fake)).toEqual([]);
+        expect(rig.row).toEqual([]);
+    });
+
+    it('mounts nothing for a status cured while its atlas was in flight', async () => {
+        fake.deferLoads(true);
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        rig.setStatuses([]);
+        fake.flush();
+        await settle();
+
+        expect(live(fake)).toEqual([]);
+        expect(rig.row).toEqual([]);
+    });
+
+    it('keeps the badge and drops the animation under reduced motion', async () => {
+        rig = rigFor(fake, loader, anchor, true);
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+
+        const badge = live(fake)[0];
+        expect(rig.row).toEqual(['sleep']);
+        expect(badge.played).toEqual([]);
+        expect(badge.frame).toBe(`${SLEEP}_000_000.png`);
+        // No flash to settle out of: it is in its row slot from the start.
+        expect(badge.scaleX).toBe(BALANCE.statusBadgePx / frameSide(SLEEP));
+        expect(badge.x).toBe(HEAD_X);
+    });
+
+    it('does not settle a badge that expired mid-flash', async () => {
+        // Cringe lasts one turn — it can be gone before its own arrival has
+        // finished playing, and settling it then would cancel the fade and
+        // start the idle loop on a sprite that is on its way out.
+        rig.setStatuses(statuses('cringe'));
+        await settle();
+        const badge = fake.sprites[0];
+
+        rig.setStatuses([]);
+        badge.emit('animationcomplete');
+
+        expect(badge.destroyed).toBe(true);
+        expect(badge.played.length).toBe(1);
+    });
+
+    describe('stat-stage arrows', () => {
+        it('pops one arrow per stat, coloured per doc 30 §3.1 and stacked', async () => {
+            rig.showStatStageChange({ atk: 2, def: -2 });
+            await settle();
+
+            expect(fake.sprites.map(sprite => sprite.texture)).toEqual([
+                'sheet:icon:Arrow_Up_Red.None',
+                'sheet:icon:Arrow_Down_Blue.None',
+            ]);
+            // Two at once stack like the badge row does.
+            expect(fake.sprites.map(sprite => sprite.x)).toEqual([
+                HEAD_X - STEP / 2,
+                HEAD_X + STEP / 2,
+            ]);
+        });
+
+        it('rises and fades, then removes itself', async () => {
+            rig.showStatStageChange({ spAtk: 2 });
+            await settle();
+
+            expect(fake.tweenCalls.at(-1)).toMatchObject({
+                y: HEAD_Y - BALANCE.statusBadgeOffsetY - BALANCE.statStageArrowRisePx,
+                alpha: 0,
+                duration: BALANCE.statStageArrowMs,
+            });
+            expect(fake.sprites[0].destroyed).toBe(true);
+        });
+
+        it('fades in place under reduced motion', async () => {
+            rig = rigFor(fake, loader, anchor, true);
+            rig.showStatStageChange({ spAtk: 2 });
+            await settle();
+
+            expect(fake.sprites[0].played).toEqual([]);
+            expect(fake.tweenCalls.at(-1)).toMatchObject({
+                y: HEAD_Y - BALANCE.statusBadgeOffsetY,
+                alpha: 0,
+            });
+        });
+
+        it('ignores a stat that did not move, and one with no arrow', async () => {
+            rig.showStatStageChange({ atk: 0, hp: 3 });
+            await settle();
+
+            expect(fake.sprites).toEqual([]);
+        });
+    });
+
+    describe('aggro markers', () => {
+        it('plays the marker once over the head', async () => {
+            rig.showMarker('notice');
+            await settle();
+
+            const mark = live(fake)[0];
+            expect(mark.texture).toBe('sheet:icon:Exclaim_Red.None');
+            expect(mark.played).toEqual([
+                `sheet:icon:Exclaim_Red.None:down@${BALANCE.statusBadgeFlashFps}`,
+            ]);
+            expect(mark.x).toBe(HEAD_X);
+        });
+
+        it('does not re-pop the marker it is already showing', async () => {
+            rig.showMarker('notice');
+            await settle();
+            rig.showMarker('notice');
+            await settle();
+
+            expect(fake.sprites.length).toBe(1);
+        });
+
+        it('replaces the mark when the mood changes, and clears when it ends', async () => {
+            rig.showMarker('notice');
+            await settle();
+            rig.showMarker('lost');
+            await settle();
+
+            const [exclaim, question] = fake.sprites;
+            expect(exclaim.destroyed).toBe(true);
+            expect(question.texture).toBe('sheet:icon:Question_Blue.None');
+
+            question.emit('animationcomplete');
+            expect(question.destroyed).toBe(true);
+        });
+    });
+
+    it('takes its listener and its sprites with it when destroyed', async () => {
+        rig.setStatuses(statuses('sleep'));
+        await settle();
+        const badge = live(fake)[0];
+
+        rig.destroy();
+
+        expect(badge.destroyed).toBe(true);
+        // A dead rig must not keep moving things on a scene that outlives it.
+        (anchor as { x: number }).x = 999;
+        fake.fireSceneEvent('postupdate');
+        expect(badge.x).not.toBe(999);
+    });
+
+    it('is inert when the scene published no loader', async () => {
+        const bare = new StatusBadgeRig(fake.scene, anchor);
+        bare.setStatuses(statuses('burn'));
+        bare.showStatStageChange({ atk: 2 });
+        bare.showMarker('notice');
+        await settle();
+
+        expect(fake.sprites).toEqual([]);
+        expect(bare.row).toEqual([]);
+    });
+});

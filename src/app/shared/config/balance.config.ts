@@ -187,6 +187,41 @@ export const BALANCE = {
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
     pmdStagesPerMainlineStage: 2,
 
+    // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
+    /**
+     * Idle rate of a badge sitting in the row above a head. The `icon/` dump
+     * carries NO timing at all (`frame_ms: null` for every sheet), so every
+     * one of these rates is the game's pick, not the art's — doc 30 §3.1
+     * asks for ~8 on a badge and the A4 gallery is where they get dialled.
+     */
+    statusBadgeFps: 8,
+    /** One-shots — the application flash, stat arrows, aggro markers. */
+    statusBadgeFlashFps: 12,
+    /**
+     * Side of a badge in world px once it is on the 24px tile grid. The icon
+     * families are 16², 32² (Sleep/Freeze/Confuse) and 48² (Yawn); they all
+     * land on this, so the 16s draw native and the rest scale DOWN — never up,
+     * which would show a 32² sheet's interpolation seams at 2×.
+     */
+    statusBadgePx: 16,
+    /** Gap between two badges in the row. */
+    statusBadgeGapPx: 2,
+    /** Badge row above the sprite centre (the emoji text sat at 18 too). */
+    statusBadgeOffsetY: 18,
+    /**
+     * Most badges drawn at once. Majors are mutually exclusive, so the row
+     * only fills up when volatiles pile on (confusion + yawn + cringe + …);
+     * past four the row is wider than three tiles and reads as a smear. NOT
+     * a silent truncation of the state: the HUD chips list every status the
+     * leader has, and the log names each one as it lands.
+     */
+    statusBadgeMaxInRow: 4,
+    /** Expiry fade — the badge leaves, it does not blink out. */
+    statusBadgeFadeMs: 200,
+    /** Stat-stage arrow: rises this far in world px while fading out. */
+    statStageArrowRisePx: 12,
+    statStageArrowMs: 600,
+
     // ─── Status odds (status-engine) ───
     /** Chance a sleeping entity wakes when hit. */
     wakeOnHitChance: 0.5,

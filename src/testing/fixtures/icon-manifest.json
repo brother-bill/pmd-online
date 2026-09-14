@@ -1,0 +1,1970 @@
+{
+    "version": "1.0",
+    "category": "icon",
+    "count": 109,
+    "frame_ms": null,
+    "sheets": [
+        {
+            "key": "Arrow_Down_Blue.None",
+            "name": "Arrow_Down_Blue",
+            "suffix": "None",
+            "image": "Arrow_Down_Blue.None.png",
+            "json": "Arrow_Down_Blue.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Brown.None",
+            "name": "Arrow_Down_Brown",
+            "suffix": "None",
+            "image": "Arrow_Down_Brown.None.png",
+            "json": "Arrow_Down_Brown.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_DarkBlue.None",
+            "name": "Arrow_Down_DarkBlue",
+            "suffix": "None",
+            "image": "Arrow_Down_DarkBlue.None.png",
+            "json": "Arrow_Down_DarkBlue.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Green.None",
+            "name": "Arrow_Down_Green",
+            "suffix": "None",
+            "image": "Arrow_Down_Green.None.png",
+            "json": "Arrow_Down_Green.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Pink.None",
+            "name": "Arrow_Down_Pink",
+            "suffix": "None",
+            "image": "Arrow_Down_Pink.None.png",
+            "json": "Arrow_Down_Pink.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Purple.None",
+            "name": "Arrow_Down_Purple",
+            "suffix": "None",
+            "image": "Arrow_Down_Purple.None.png",
+            "json": "Arrow_Down_Purple.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Red.None",
+            "name": "Arrow_Down_Red",
+            "suffix": "None",
+            "image": "Arrow_Down_Red.None.png",
+            "json": "Arrow_Down_Red.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Tan.None",
+            "name": "Arrow_Down_Tan",
+            "suffix": "None",
+            "image": "Arrow_Down_Tan.None.png",
+            "json": "Arrow_Down_Tan.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_White.None",
+            "name": "Arrow_Down_White",
+            "suffix": "None",
+            "image": "Arrow_Down_White.None.png",
+            "json": "Arrow_Down_White.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Down_Yellow.None",
+            "name": "Arrow_Down_Yellow",
+            "suffix": "None",
+            "image": "Arrow_Down_Yellow.None.png",
+            "json": "Arrow_Down_Yellow.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Blue.None",
+            "name": "Arrow_Up_Blue",
+            "suffix": "None",
+            "image": "Arrow_Up_Blue.None.png",
+            "json": "Arrow_Up_Blue.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Brown.None",
+            "name": "Arrow_Up_Brown",
+            "suffix": "None",
+            "image": "Arrow_Up_Brown.None.png",
+            "json": "Arrow_Up_Brown.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_DarkBlue.None",
+            "name": "Arrow_Up_DarkBlue",
+            "suffix": "None",
+            "image": "Arrow_Up_DarkBlue.None.png",
+            "json": "Arrow_Up_DarkBlue.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Green.None",
+            "name": "Arrow_Up_Green",
+            "suffix": "None",
+            "image": "Arrow_Up_Green.None.png",
+            "json": "Arrow_Up_Green.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Pink.None",
+            "name": "Arrow_Up_Pink",
+            "suffix": "None",
+            "image": "Arrow_Up_Pink.None.png",
+            "json": "Arrow_Up_Pink.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Purple.None",
+            "name": "Arrow_Up_Purple",
+            "suffix": "None",
+            "image": "Arrow_Up_Purple.None.png",
+            "json": "Arrow_Up_Purple.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Red.None",
+            "name": "Arrow_Up_Red",
+            "suffix": "None",
+            "image": "Arrow_Up_Red.None.png",
+            "json": "Arrow_Up_Red.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Tan.None",
+            "name": "Arrow_Up_Tan",
+            "suffix": "None",
+            "image": "Arrow_Up_Tan.None.png",
+            "json": "Arrow_Up_Tan.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_White.None",
+            "name": "Arrow_Up_White",
+            "suffix": "None",
+            "image": "Arrow_Up_White.None.png",
+            "json": "Arrow_Up_White.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Arrow_Up_Yellow.None",
+            "name": "Arrow_Up_Yellow",
+            "suffix": "None",
+            "image": "Arrow_Up_Yellow.None.png",
+            "json": "Arrow_Up_Yellow.None.json",
+            "width": 176,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Blind_Blue.None",
+            "name": "Blind_Blue",
+            "suffix": "None",
+            "image": "Blind_Blue.None.png",
+            "json": "Blind_Blue.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Blind_Brown.None",
+            "name": "Blind_Brown",
+            "suffix": "None",
+            "image": "Blind_Brown.None.png",
+            "json": "Blind_Brown.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Blind_Purple.None",
+            "name": "Blind_Purple",
+            "suffix": "None",
+            "image": "Blind_Purple.None.png",
+            "json": "Blind_Purple.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Blind_Yellow.None",
+            "name": "Blind_Yellow",
+            "suffix": "None",
+            "image": "Blind_Yellow.None.png",
+            "json": "Blind_Yellow.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Burn.None",
+            "name": "Burn",
+            "suffix": "None",
+            "image": "Burn.None.png",
+            "json": "Burn.None.json",
+            "width": 112,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 7,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Confuse.None",
+            "name": "Confuse",
+            "suffix": "None",
+            "image": "Confuse.None.png",
+            "json": "Confuse.None.json",
+            "width": 128,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Blue.None",
+            "name": "Cycle_Blue",
+            "suffix": "None",
+            "image": "Cycle_Blue.None.png",
+            "json": "Cycle_Blue.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_DarkBlue.None",
+            "name": "Cycle_DarkBlue",
+            "suffix": "None",
+            "image": "Cycle_DarkBlue.None.png",
+            "json": "Cycle_DarkBlue.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Green.None",
+            "name": "Cycle_Green",
+            "suffix": "None",
+            "image": "Cycle_Green.None.png",
+            "json": "Cycle_Green.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Pink.None",
+            "name": "Cycle_Pink",
+            "suffix": "None",
+            "image": "Cycle_Pink.None.png",
+            "json": "Cycle_Pink.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Purple.None",
+            "name": "Cycle_Purple",
+            "suffix": "None",
+            "image": "Cycle_Purple.None.png",
+            "json": "Cycle_Purple.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Red.None",
+            "name": "Cycle_Red",
+            "suffix": "None",
+            "image": "Cycle_Red.None.png",
+            "json": "Cycle_Red.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_White.None",
+            "name": "Cycle_White",
+            "suffix": "None",
+            "image": "Cycle_White.None.png",
+            "json": "Cycle_White.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cycle_Yellow.None",
+            "name": "Cycle_Yellow",
+            "suffix": "None",
+            "image": "Cycle_Yellow.None.png",
+            "json": "Cycle_Yellow.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Blue.None",
+            "name": "Exclaim_Blue",
+            "suffix": "None",
+            "image": "Exclaim_Blue.None.png",
+            "json": "Exclaim_Blue.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_DarkBlue.None",
+            "name": "Exclaim_DarkBlue",
+            "suffix": "None",
+            "image": "Exclaim_DarkBlue.None.png",
+            "json": "Exclaim_DarkBlue.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Green.None",
+            "name": "Exclaim_Green",
+            "suffix": "None",
+            "image": "Exclaim_Green.None.png",
+            "json": "Exclaim_Green.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Pink.None",
+            "name": "Exclaim_Pink",
+            "suffix": "None",
+            "image": "Exclaim_Pink.None.png",
+            "json": "Exclaim_Pink.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Purple.None",
+            "name": "Exclaim_Purple",
+            "suffix": "None",
+            "image": "Exclaim_Purple.None.png",
+            "json": "Exclaim_Purple.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Red.None",
+            "name": "Exclaim_Red",
+            "suffix": "None",
+            "image": "Exclaim_Red.None.png",
+            "json": "Exclaim_Red.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_White.None",
+            "name": "Exclaim_White",
+            "suffix": "None",
+            "image": "Exclaim_White.None.png",
+            "json": "Exclaim_White.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exclaim_Yellow.None",
+            "name": "Exclaim_Yellow",
+            "suffix": "None",
+            "image": "Exclaim_Yellow.None.png",
+            "json": "Exclaim_Yellow.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exposed_Blue.None",
+            "name": "Exposed_Blue",
+            "suffix": "None",
+            "image": "Exposed_Blue.None.png",
+            "json": "Exposed_Blue.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exposed_Red.None",
+            "name": "Exposed_Red",
+            "suffix": "None",
+            "image": "Exposed_Red.None.png",
+            "json": "Exposed_Red.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Exposed_Yellow.None",
+            "name": "Exposed_Yellow",
+            "suffix": "None",
+            "image": "Exposed_Yellow.None.png",
+            "json": "Exposed_Yellow.None.json",
+            "width": 112,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 14,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fist_DarkBlue.None",
+            "name": "Fist_DarkBlue",
+            "suffix": "None",
+            "image": "Fist_DarkBlue.None.png",
+            "json": "Fist_DarkBlue.None.json",
+            "width": 128,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fist_Red.None",
+            "name": "Fist_Red",
+            "suffix": "None",
+            "image": "Fist_Red.None.png",
+            "json": "Fist_Red.None.json",
+            "width": 128,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fist_Yellow.None",
+            "name": "Fist_Yellow",
+            "suffix": "None",
+            "image": "Fist_Yellow.None.png",
+            "json": "Fist_Yellow.None.json",
+            "width": 128,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 8,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Freeze.None",
+            "name": "Freeze",
+            "suffix": "None",
+            "image": "Freeze.None.png",
+            "json": "Freeze.None.json",
+            "width": 192,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 6,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Blue.None",
+            "name": "Question_Blue",
+            "suffix": "None",
+            "image": "Question_Blue.None.png",
+            "json": "Question_Blue.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_DarkBlue.None",
+            "name": "Question_DarkBlue",
+            "suffix": "None",
+            "image": "Question_DarkBlue.None.png",
+            "json": "Question_DarkBlue.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Green.None",
+            "name": "Question_Green",
+            "suffix": "None",
+            "image": "Question_Green.None.png",
+            "json": "Question_Green.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Pink.None",
+            "name": "Question_Pink",
+            "suffix": "None",
+            "image": "Question_Pink.None.png",
+            "json": "Question_Pink.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Purple.None",
+            "name": "Question_Purple",
+            "suffix": "None",
+            "image": "Question_Purple.None.png",
+            "json": "Question_Purple.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Red.None",
+            "name": "Question_Red",
+            "suffix": "None",
+            "image": "Question_Red.None.png",
+            "json": "Question_Red.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_White.None",
+            "name": "Question_White",
+            "suffix": "None",
+            "image": "Question_White.None.png",
+            "json": "Question_White.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Question_Yellow.None",
+            "name": "Question_Yellow",
+            "suffix": "None",
+            "image": "Question_Yellow.None.png",
+            "json": "Question_Yellow.None.json",
+            "width": 160,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Blue.None",
+            "name": "Shield_Blue",
+            "suffix": "None",
+            "image": "Shield_Blue.None.png",
+            "json": "Shield_Blue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Brown.None",
+            "name": "Shield_Brown",
+            "suffix": "None",
+            "image": "Shield_Brown.None.png",
+            "json": "Shield_Brown.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_DarkBlue.None",
+            "name": "Shield_DarkBlue",
+            "suffix": "None",
+            "image": "Shield_DarkBlue.None.png",
+            "json": "Shield_DarkBlue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Green.None",
+            "name": "Shield_Green",
+            "suffix": "None",
+            "image": "Shield_Green.None.png",
+            "json": "Shield_Green.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Pink.None",
+            "name": "Shield_Pink",
+            "suffix": "None",
+            "image": "Shield_Pink.None.png",
+            "json": "Shield_Pink.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Purple.None",
+            "name": "Shield_Purple",
+            "suffix": "None",
+            "image": "Shield_Purple.None.png",
+            "json": "Shield_Purple.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Red.None",
+            "name": "Shield_Red",
+            "suffix": "None",
+            "image": "Shield_Red.None.png",
+            "json": "Shield_Red.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Tan.None",
+            "name": "Shield_Tan",
+            "suffix": "None",
+            "image": "Shield_Tan.None.png",
+            "json": "Shield_Tan.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_White.None",
+            "name": "Shield_White",
+            "suffix": "None",
+            "image": "Shield_White.None.png",
+            "json": "Shield_White.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Shield_Yellow.None",
+            "name": "Shield_Yellow",
+            "suffix": "None",
+            "image": "Shield_Yellow.None.png",
+            "json": "Shield_Yellow.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sight_Blue.None",
+            "name": "Sight_Blue",
+            "suffix": "None",
+            "image": "Sight_Blue.None.png",
+            "json": "Sight_Blue.None.json",
+            "width": 96,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 12,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sight_DarkBlue.None",
+            "name": "Sight_DarkBlue",
+            "suffix": "None",
+            "image": "Sight_DarkBlue.None.png",
+            "json": "Sight_DarkBlue.None.json",
+            "width": 96,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 12,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sight_Red.None",
+            "name": "Sight_Red",
+            "suffix": "None",
+            "image": "Sight_Red.None.png",
+            "json": "Sight_Red.None.json",
+            "width": 96,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 12,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sight_Yellow.None",
+            "name": "Sight_Yellow",
+            "suffix": "None",
+            "image": "Sight_Yellow.None.png",
+            "json": "Sight_Yellow.None.json",
+            "width": 96,
+            "height": 8,
+            "rows": 1,
+            "frames_per_row": 12,
+            "frame_width": 8,
+            "frame_height": 8,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Blue.None",
+            "name": "Skull_Blue",
+            "suffix": "None",
+            "image": "Skull_Blue.None.png",
+            "json": "Skull_Blue.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Brown.None",
+            "name": "Skull_Brown",
+            "suffix": "None",
+            "image": "Skull_Brown.None.png",
+            "json": "Skull_Brown.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_DarkBlue.None",
+            "name": "Skull_DarkBlue",
+            "suffix": "None",
+            "image": "Skull_DarkBlue.None.png",
+            "json": "Skull_DarkBlue.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Green.None",
+            "name": "Skull_Green",
+            "suffix": "None",
+            "image": "Skull_Green.None.png",
+            "json": "Skull_Green.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Pink.None",
+            "name": "Skull_Pink",
+            "suffix": "None",
+            "image": "Skull_Pink.None.png",
+            "json": "Skull_Pink.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Purple.None",
+            "name": "Skull_Purple",
+            "suffix": "None",
+            "image": "Skull_Purple.None.png",
+            "json": "Skull_Purple.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Red.None",
+            "name": "Skull_Red",
+            "suffix": "None",
+            "image": "Skull_Red.None.png",
+            "json": "Skull_Red.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Tan.None",
+            "name": "Skull_Tan",
+            "suffix": "None",
+            "image": "Skull_Tan.None.png",
+            "json": "Skull_Tan.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_White.None",
+            "name": "Skull_White",
+            "suffix": "None",
+            "image": "Skull_White.None.png",
+            "json": "Skull_White.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Skull_Yellow.None",
+            "name": "Skull_Yellow",
+            "suffix": "None",
+            "image": "Skull_Yellow.None.png",
+            "json": "Skull_Yellow.None.json",
+            "width": 240,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 15,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sleep.None",
+            "name": "Sleep",
+            "suffix": "None",
+            "image": "Sleep.None.png",
+            "json": "Sleep.None.json",
+            "width": 320,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 10,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Blue.None",
+            "name": "Sword_Blue",
+            "suffix": "None",
+            "image": "Sword_Blue.None.png",
+            "json": "Sword_Blue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Brown.None",
+            "name": "Sword_Brown",
+            "suffix": "None",
+            "image": "Sword_Brown.None.png",
+            "json": "Sword_Brown.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Green.None",
+            "name": "Sword_Green",
+            "suffix": "None",
+            "image": "Sword_Green.None.png",
+            "json": "Sword_Green.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_LightBlue.None",
+            "name": "Sword_LightBlue",
+            "suffix": "None",
+            "image": "Sword_LightBlue.None.png",
+            "json": "Sword_LightBlue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Pink.None",
+            "name": "Sword_Pink",
+            "suffix": "None",
+            "image": "Sword_Pink.None.png",
+            "json": "Sword_Pink.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Purple.None",
+            "name": "Sword_Purple",
+            "suffix": "None",
+            "image": "Sword_Purple.None.png",
+            "json": "Sword_Purple.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Red.None",
+            "name": "Sword_Red",
+            "suffix": "None",
+            "image": "Sword_Red.None.png",
+            "json": "Sword_Red.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Blue.None",
+            "name": "Sword_Shield_Blue",
+            "suffix": "None",
+            "image": "Sword_Shield_Blue.None.png",
+            "json": "Sword_Shield_Blue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Brown.None",
+            "name": "Sword_Shield_Brown",
+            "suffix": "None",
+            "image": "Sword_Shield_Brown.None.png",
+            "json": "Sword_Shield_Brown.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_DarkBlue.None",
+            "name": "Sword_Shield_DarkBlue",
+            "suffix": "None",
+            "image": "Sword_Shield_DarkBlue.None.png",
+            "json": "Sword_Shield_DarkBlue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Green.None",
+            "name": "Sword_Shield_Green",
+            "suffix": "None",
+            "image": "Sword_Shield_Green.None.png",
+            "json": "Sword_Shield_Green.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_LightBlue.None",
+            "name": "Sword_Shield_LightBlue",
+            "suffix": "None",
+            "image": "Sword_Shield_LightBlue.None.png",
+            "json": "Sword_Shield_LightBlue.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Orange.None",
+            "name": "Sword_Shield_Orange",
+            "suffix": "None",
+            "image": "Sword_Shield_Orange.None.png",
+            "json": "Sword_Shield_Orange.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Pink.None",
+            "name": "Sword_Shield_Pink",
+            "suffix": "None",
+            "image": "Sword_Shield_Pink.None.png",
+            "json": "Sword_Shield_Pink.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Purple.None",
+            "name": "Sword_Shield_Purple",
+            "suffix": "None",
+            "image": "Sword_Shield_Purple.None.png",
+            "json": "Sword_Shield_Purple.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Red.None",
+            "name": "Sword_Shield_Red",
+            "suffix": "None",
+            "image": "Sword_Shield_Red.None.png",
+            "json": "Sword_Shield_Red.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Tan.None",
+            "name": "Sword_Shield_Tan",
+            "suffix": "None",
+            "image": "Sword_Shield_Tan.None.png",
+            "json": "Sword_Shield_Tan.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_White.None",
+            "name": "Sword_Shield_White",
+            "suffix": "None",
+            "image": "Sword_Shield_White.None.png",
+            "json": "Sword_Shield_White.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Shield_Yellow.None",
+            "name": "Sword_Shield_Yellow",
+            "suffix": "None",
+            "image": "Sword_Shield_Yellow.None.png",
+            "json": "Sword_Shield_Yellow.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_White.None",
+            "name": "Sword_White",
+            "suffix": "None",
+            "image": "Sword_White.None.png",
+            "json": "Sword_White.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sword_Yellow.None",
+            "name": "Sword_Yellow",
+            "suffix": "None",
+            "image": "Sword_Yellow.None.png",
+            "json": "Sword_Yellow.None.json",
+            "width": 208,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 13,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "X_Brown.None",
+            "name": "X_Brown",
+            "suffix": "None",
+            "image": "X_Brown.None.png",
+            "json": "X_Brown.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "X_Gray.None",
+            "name": "X_Gray",
+            "suffix": "None",
+            "image": "X_Gray.None.png",
+            "json": "X_Gray.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "X_Green.None",
+            "name": "X_Green",
+            "suffix": "None",
+            "image": "X_Green.None.png",
+            "json": "X_Green.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "X_Purple.None",
+            "name": "X_Purple",
+            "suffix": "None",
+            "image": "X_Purple.None.png",
+            "json": "X_Purple.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "X_Red.None",
+            "name": "X_Red",
+            "suffix": "None",
+            "image": "X_Red.None.png",
+            "json": "X_Red.None.json",
+            "width": 144,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 9,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Yawn.None",
+            "name": "Yawn",
+            "suffix": "None",
+            "image": "Yawn.None.png",
+            "json": "Yawn.None.json",
+            "width": 1584,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 33,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        }
+    ]
+}
