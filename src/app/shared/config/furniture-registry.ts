@@ -70,6 +70,14 @@ export type FurnitureCategory =
     | 'floor';
 
 /**
+ * What walking up to this piece and pressing the interact key DOES (doc 31
+ * §2.3). The verbs' names, their visitor rules and the dispatcher live in
+ * `shared/lib/home/home-interact.ts`; the union is here because the row is
+ * where a verb is declared.
+ */
+export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water';
+
+/**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
  *
  * `decor` is the ambient band (doc 30 A6): one-cell ornaments whose point is
@@ -94,6 +102,21 @@ export interface FurnitureDef extends ObjectConfig {
     nameKey: string;
     /** Cells occupied at rot 0. Rotations 1/3 swap w and h. */
     footprint: { w: number; h: number };
+    /**
+     * How big the picture DRAWS, in world pixels — independent of the
+     * footprint (doc 31 §2.3, D2). Absent means `footprint × CELL_PX`, which
+     * is what every row drew before feet-anchoring, so leaving it off is not
+     * a gap. Declare it when the art is TALLER than its base (a statue, a
+     * bookshelf, a bed): the sprite then stands on the footprint's bottom row
+     * and overhangs upward instead of being squashed into the cells.
+     *
+     * NOT the sheet's frame size. The dump's frames carry padding —
+     * `Fence.Flip` is a 48² frame around a one-cell post — so a frame size is
+     * a fact about a PNG and this is a decision about the game. Art may
+     * overhang upward, never sideways (doc 31 §3), which is the one thing
+     * `furniture-registry.spec.ts` holds it to.
+     */
+    art?: { w: number; h: number };
     layer: FurnitureLayer;
     /** How many distinct orientations exist: 1, 2 (h/v) or 4. */
     rotations: 1 | 2 | 4;
@@ -103,8 +126,8 @@ export interface FurnitureDef extends ObjectConfig {
     surfaceSlots?: number;
     /** doc 26 minigame id — this object is a game table (T4 wires behaviour). */
     table?: string;
-    /** Walk-up verb once interiors are interactive. */
-    interact?: 'sit' | 'sleep' | 'read' | 'chest';
+    /** Walk-up verb (doc 31 §2.3, D2 — `home-interact.ts` dispatches it). */
+    interact?: InteractVerb;
     /** May be placed in the exterior yard slots. */
     outdoors?: boolean;
     /**
@@ -339,6 +362,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -352,6 +376,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -365,6 +390,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -378,6 +404,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -391,6 +418,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -404,6 +432,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -417,6 +446,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -430,6 +460,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -443,6 +474,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -456,6 +488,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'water',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -480,8 +513,10 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // for a new sheet. The clamp only ever bites the six biggest squares
     // (64–112px), and it has to: the yard is 8×4 and the smallest room 8×6,
     // so a house at its native seven cells would place nowhere at all.
-    // D2 gives tall art its own `art: {w,h}` and feet-anchoring; until then
-    // the footprint is both the grid box and the draw box.
+    // The footprint is the GRID box. Since D2 the draw box is `art` (doc 31
+    // §2.3), which defaults to the footprint — so a clamped row still draws
+    // at its clamped size until somebody looks at it at game scale and says
+    // otherwise, and a row that overhangs upward says so in one line.
     //
     // `interact` is declared where the verb is obvious even though D2 writes
     // the handlers: the row is where the verb BELONGS, and a chair that
@@ -880,12 +915,15 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Purple.None',
     }),
     // ─── the three statues (doc 31 §1, unwrapped 2026-09-14) ───
-    // 32² art on a 1×1 base, which is the squash doc 31 §2.3 files against
-    // `interior-set.ts` and D2 fixes with feet-anchoring. One cell is the
-    // right GRID box for a statue either way — you walk past it, you do not
-    // walk around a 2×2 plinth — so the footprint is not the thing to bend.
+    // 32² art on a 1×1 base — the squash doc 31 §2.3 filed against
+    // `interior-set.ts`, and the first rows to carry D2's fix. One cell is
+    // the right GRID box for a statue either way (you walk past it, you do
+    // not walk around a 2×2 plinth), so the footprint was never the thing to
+    // bend: `art` is, and these three declare the full 32² the sheet draws,
+    // planted on their cell's bottom edge and overhanging one cell upward.
     prop('statue_guild', 'Statue_Guild.None', {
         footprint: { w: 1, h: 1 },
+        art: { w: 32, h: 32 },
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -898,6 +936,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('statue_dungeon', 'Statue_Dungeon.None', {
         footprint: { w: 1, h: 1 },
+        art: { w: 32, h: 32 },
         layer: 'object',
         rotations: 1,
         outdoors: true,
@@ -910,6 +949,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('statue_friend', 'Statue_Friend.None', {
         footprint: { w: 1, h: 1 },
+        art: { w: 32, h: 32 },
         layer: 'object',
         rotations: 1,
         outdoors: true,

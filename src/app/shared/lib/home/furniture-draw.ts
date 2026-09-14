@@ -1,0 +1,172 @@
+import { rotatedFootprint } from '../../config/furniture-registry';
+import type { FurnitureDef } from '../../config/furniture-registry';
+import type { PlacedItem } from './placement';
+
+/**
+ * Where a placed piece's picture goes (design doc 31 §2.3, ticket D2) — a
+ * PURE module, so the maths that decides whether a statue is a statue or a
+ * squashed statue can be spec'd without a scene, a texture or a browser.
+ *
+ * THE PROBLEM THIS SOLVES. Until D2 the renderer stretched every sprite to
+ * exactly its footprint and anchored it at the centre
+ * (`interior-set.ts:218-234`, doc 31 §1): a 32² statue on a 1×1 base drew at
+ * 16×16, a bookshelf drew as tall as the floor it stood on, and a painting
+ * hung wherever the middle of its cell happened to be. Three ideas fix it,
+ * and they are the whole of this file:
+ *
+ *  1. **`art` is a display size, not a footprint.** A row may declare how big
+ *     its picture DRAWS (`FurnitureDef.art`, world px) independently of how
+ *     many cells it takes. The default is `footprint × CELL_PX`, which is
+ *     what every row drew before, so a row that says nothing is unchanged.
+ *
+ *     `art` is deliberately NOT the sheet's frame size. The dump's object
+ *     frames carry padding — `Fence.Flip` is a 48² frame holding a post the
+ *     size of one cell — so "draw it at its native frame size" would inflate
+ *     half the catalogue. A frame size is a fact about a PNG; `art` is a
+ *     decision about the game, and a human makes it per row.
+ *
+ *  2. **Feet-anchoring.** The sprite's origin is bottom-centre, planted on
+ *     the bottom row of the footprint. Art may overhang UPWARD (that is what
+ *     makes a tall thing read as tall) and never sideways (doc 31 §3's spec
+ *     for a new sheet). A wall item's footprint is the wall row, so the same
+ *     rule puts its bottom on the wall line with no special case.
+ *
+ *  3. **Depth by the BOTTOM cell.** Doc 31 §2.3 says "depth by the
+ *     footprint's bottom cell so a tall bookshelf sorts with the residents
+ *     walking past it". The row term is scaled to a hundredth
+ *     (`ROW_DEPTH_STEP`) rather than added whole, because the layer bands it
+ *     refines are one apart — adding the row outright would put a rug on row
+ *     two above a bookshelf on row one. Same ordering, no band collisions.
+ */
+
+/** World pixels per placement cell — the game's native tile. */
+export const CELL_PX = 16;
+
+/**
+ * How much one cell of "further down the room" is worth in depth.
+ *
+ * A hundredth: room heights are ≤ 12 cells (BALANCE.homeRoomsByTier), so a
+ * whole room's worth of rows moves a sprite by 0.12 and can never reach the
+ * next layer band one unit up.
+ */
+export const ROW_DEPTH_STEP = 0.01;
+
+export interface ArtSize {
+    w: number;
+    h: number;
+}
+
+/** Where and how big one piece's sprite is drawn, in world pixels. */
+export interface PropDrawBox {
+    /** Sprite position — with origin (0.5, 1), i.e. the art's FEET. */
+    x: number;
+    y: number;
+    /** Display size. Never the raw frame size (see the file header). */
+    w: number;
+    h: number;
+    /** Footprint row the piece stands on — the depth key. */
+    bottomRow: number;
+    /** 2- and 4-rotation props reuse one sheet mirrored (interim, doc 22 §8). */
+    flipX: boolean;
+}
+
+/** Room origin in world pixels (top-left of cell 0,0). */
+export interface RoomOrigin {
+    x: number;
+    y: number;
+}
+
+/**
+ * The display size of a piece's art.
+ *
+ * A declared `art` is used AS IS at every rotation: rotating a 2-rotation
+ * prop mirrors one sheet (there are no directional furniture sheets yet), so
+ * the picture's size does not change with `rot`. An undeclared one follows
+ * the rotated footprint, which is exactly what the pre-D2 renderer drew.
+ */
+export function artSize(def: FurnitureDef, rot: number): ArtSize {
+    if (def.art) return { w: def.art.w, h: def.art.h };
+    const footprint = rotatedFootprint(def, rot);
+    return { w: footprint.w * CELL_PX, h: footprint.h * CELL_PX };
+}
+
+/** Where a room cell sits in world pixels. */
+export function cellToWorld(origin: RoomOrigin, x: number, y: number): RoomOrigin {
+    return { x: origin.x + x * CELL_PX, y: origin.y + y * CELL_PX };
+}
+
+/** The inverse — used by touch tap-to-move and by the yard's walk-up. */
+export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number): RoomOrigin {
+    return {
+        x: Math.floor((worldX - origin.x) / CELL_PX),
+        y: Math.floor((worldY - origin.y) / CELL_PX),
+    };
+}
+
+/**
+ * Feet-anchored draw box for one placement (doc 31 §2.3).
+ *
+ * The sprite stands with its bottom edge on the bottom of its LAST footprint
+ * row and its centre on the middle of the footprint's width, so the art grows
+ * upward out of the cells it occupies rather than being squeezed into them.
+ */
+export function propDrawBox(
+    def: FurnitureDef,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    origin: RoomOrigin,
+): PropDrawBox {
+    const footprint = rotatedFootprint(def, item.rot);
+    const art = artSize(def, item.rot);
+    const bottomRow = item.y + footprint.h - 1;
+    return {
+        x: origin.x + (item.x + footprint.w / 2) * CELL_PX,
+        y: origin.y + (bottomRow + 1) * CELL_PX,
+        w: art.w,
+        h: art.h,
+        bottomRow,
+        flipX: item.rot === 1 || item.rot === 2,
+    };
+}
+
+/** A layer band, refined by the row the piece stands on (doc 31 §2.3). */
+export function propDepth(band: number, bottomRow: number): number {
+    return band + bottomRow * ROW_DEPTH_STEP;
+}
+
+/**
+ * The ground shadow under a standing prop (doc 31 §1: "`Shadows.png`: the
+ * drop shadows every placed prop should sit on").
+ *
+ * Sized from the FOOTPRINT, never from the art: the shadow is the piece's
+ * contact with the floor, so a tall shelf's blob is as wide as its base and
+ * not as wide as its picture. Three quarters of the footprint keeps it clear
+ * of the neighbouring cell, and the flat 6px height is the dump's own blob
+ * proportion on a 16px tile.
+ */
+export function shadowBox(
+    def: FurnitureDef,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    origin: RoomOrigin,
+): { x: number; y: number; w: number; h: number } {
+    const box = propDrawBox(def, item, origin);
+    const footprint = rotatedFootprint(def, item.rot);
+    return {
+        x: box.x,
+        // Two pixels up from the cell edge, so the blob reads as being under
+        // the piece rather than under the piece behind it.
+        y: box.y - 2,
+        w: footprint.w * CELL_PX * 0.75,
+        h: CELL_PX * 0.375,
+    };
+}
+
+/**
+ * True when this piece stands on the floor and should cast a blob.
+ *
+ * Rugs, floor decals and hung wall art do not: they ARE the floor (or the
+ * wall), and a shadow under a rug is a smudge. Placeholders do not either —
+ * a labelled rectangle is a diagram, and diagrams do not cast shadows.
+ */
+export function castsShadow(def: FurnitureDef): boolean {
+    return def.layer === 'object' && !def.placeholder;
+}

@@ -495,7 +495,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -539,6 +539,19 @@ export const pmdTownRecordsSchema = {
         },
         /** Daily one-shots (doc 21 §4): the coin flip's mirrored claim row. */
         daily: {
+            type: 'object',
+        },
+        /**
+         * The home on the west-road plot, for the things that are NOT part of
+         * its layout (doc 31 §2.3, D2): `{ sleptDay }`, the local day key the
+         * player last slept through in their own bed.
+         *
+         * Here rather than in `pmdHome` because the layout document is a
+         * picture of a house and this is a fact about the day — and because a
+         * free-form object lets D4's garden tick add its own fields without
+         * another version bump, the way `dojo`/`yard`/`fishing` already do.
+         */
+        home: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */

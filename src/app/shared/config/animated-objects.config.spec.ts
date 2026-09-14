@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
+import { artSize } from '../lib/home/furniture-draw';
 
 /**
  * The animated `objects/` strips, held against the shipped manifest
@@ -124,18 +125,23 @@ describe('animated furniture rows resolve to a real strip', () => {
         }
     });
 
-    it('gives each one a footprint its art actually fits', () => {
-        // The interior set draws a piece at footprint × CELL_PX, so a 40px
-        // flower in one cell is a 2.5× squash. ±50% keeps the art readable
-        // without pinning the grid to the pixel dimensions of the dump.
+    it('gives each one a draw size its art actually fits', () => {
+        // A 40px flower drawn at one cell is a 2.5× squash. ±50% keeps the
+        // art readable without pinning the grid to the pixel dimensions of
+        // the dump.
+        //
+        // The measured size is `artSize()`, not the footprint: since D2 (doc
+        // 31 §2.3) those are two different numbers, and the one that decides
+        // whether a picture is squashed is the one it is DRAWN at. For a row
+        // that declares no `art` they are still the same value, which is why
+        // this reads as the same rule it was before.
         for (const def of animated) {
             const sheet = SHEETS.get(def.baseTexture)!;
-            const drawnW = def.footprint.w * CELL_PX;
-            const drawnH = def.footprint.h * CELL_PX;
-            expect(drawnW / sheet.frame_width, def.id).toBeGreaterThanOrEqual(0.5);
-            expect(drawnW / sheet.frame_width, def.id).toBeLessThanOrEqual(1.5);
-            expect(drawnH / sheet.frame_height, def.id).toBeGreaterThanOrEqual(0.5);
-            expect(drawnH / sheet.frame_height, def.id).toBeLessThanOrEqual(1.5);
+            const art = artSize(def, 0);
+            expect(art.w / sheet.frame_width, def.id).toBeGreaterThanOrEqual(0.5);
+            expect(art.w / sheet.frame_width, def.id).toBeLessThanOrEqual(1.5);
+            expect(art.h / sheet.frame_height, def.id).toBeGreaterThanOrEqual(0.5);
+            expect(art.h / sheet.frame_height, def.id).toBeLessThanOrEqual(1.5);
         }
     });
 });
@@ -181,6 +187,37 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
                 w: cells(sheet!.frame_width, MAX_W),
                 h: cells(sheet!.frame_height, MAX_H),
             });
+        }
+    });
+
+    it('grows declared art UPWARD, and sideways only as far as the dump does', () => {
+        // Upward is the whole point of `art` — a statue is taller than its
+        // base, and there is nothing above it to collide with. Sideways is
+        // width drawn over the cell next to it, which the editor believes is
+        // free and will happily let a player place into.
+        //
+        // The bound is one cell, not zero, and that is the dump's doing: a
+        // PMD object sheet pads its frame around the tile it stands on (a
+        // 32² frame on a 16px base), and `dungeon-object-manager.ts` has
+        // always drawn those frames at native size on a 24px tile. Doc 31
+        // §3's "never sideways" is the spec for art somebody DRAWS; this is
+        // the bound for art that already exists.
+        for (const def of all) {
+            if (!def.art) continue;
+            expect(def.art.w, `${def.id} art is more than a cell wider than its base`)
+                .toBeLessThanOrEqual((def.footprint.w + 1) * CELL_PX);
+            expect(def.art.h, def.id).toBeGreaterThan(0);
+        }
+    });
+
+    it('sizes the statues to the full 32² their sheets draw', () => {
+        // doc 31 §4 D1's stated exception, and D2's fix for it: one cell of
+        // floor, two cells of picture.
+        for (const id of ['statue_guild', 'statue_dungeon', 'statue_friend']) {
+            const def = FURNITURE_REGISTRY[id];
+            const sheet = SHEETS.get(def.baseTexture)!;
+            expect(def.art, id).toEqual({ w: sheet.frame_width, h: sheet.frame_height });
+            expect(def.art!.h, id).toBeGreaterThan(def.footprint.h * CELL_PX);
         }
     });
 });
