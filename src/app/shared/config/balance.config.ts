@@ -345,6 +345,46 @@ export const BALANCE = {
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
 
+    /**
+     * Screen shake (doc 30 §1.7), by preset — `[durationMs, intensity]`,
+     * where intensity is Phaser's fraction of the camera's own size, so the
+     * numbers are resolution-independent. `flashMs: 0` means no flash.
+     *
+     * The ceiling here is deliberately low. `cameras.main.shake` moves the
+     * WHOLE dungeon, and at zoom 5 a 0.01 intensity is already ~10 real
+     * pixels of travel; anything past `monsterHouse` stops reading as impact
+     * and starts reading as a fault. Every preset is skipped outright under
+     * reduced motion (screen-shake.ts) — these are the un-reduced values.
+     */
+    screenShake: {
+        /** A critical hit. Smallest thing that still registers. */
+        crit: { durationMs: 120, intensity: 0.004, flashMs: 0 },
+        /** Selfdestruct / Explosion — the move IS the spectacle. */
+        explosion: { durationMs: 400, intensity: 0.012, flashMs: 90 },
+        /** The floor turning on you: the longest shake in the game. */
+        monsterHouse: { durationMs: 600, intensity: 0.01, flashMs: 140 },
+        /** A boss taking the floor. */
+        bossEntrance: { durationMs: 350, intensity: 0.008, flashMs: 0 },
+    },
+
+    /**
+     * Floor-entry card (doc 30 §1.7): how long "Beach Cave / B3F" holds
+     * before it fades. Sized to the 300ms camera fade-in it covers, with
+     * enough still time after it to actually read the name.
+     */
+    floorCardHoldMs: 1200,
+
+    /**
+     * Monster House ambush (doc 30 §1.7): how far from the leader a live
+     * enemy still counts as "the house is on you", in Chebyshev tiles.
+     *
+     * The ambush BGM ends when the house ROOM is empty AND nothing is this
+     * close — room-emptiness alone would cut the music the moment the pack
+     * chased you into the corridor, which is the least calm point of the
+     * whole encounter.
+     */
+    monsterHouseCalmRadius: 8,
+
     // ─── Traps (trap-table.ts, trap-effect-handler) ───
     /**
      * Dungeon level at which a floor starts drawing from the 'mid' trap

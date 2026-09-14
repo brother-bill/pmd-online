@@ -1788,7 +1788,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "Reducir el movimiento",
+                "motionHint": "Desactiva las sacudidas y los destellos de pantalla. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
+                "motionOn": "Sí",
+                "motionOff": "No"
             }
         },
         "cast": {
@@ -2050,6 +2054,10 @@
             }
         },
         "dungeon": {
+            "floorCard": {
+                "floor": "B{{floor}}F",
+                "announce": "{{dungeon}} — B{{floor}}F"
+            },
             "wind": {
                 "stirring": "Algo se agita…",
                 "approaching": "Algo se acerca…",

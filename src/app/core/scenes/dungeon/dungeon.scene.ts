@@ -92,8 +92,15 @@ import { assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
+    MONSTER_HOUSE_BGM,
     bgmForDungeon,
 } from '../../../shared/config/music-registry';
+import {
+    applyScreenShake,
+    type ScreenShakePreset,
+} from '../../../shared/lib/dungeon/screen-shake';
+import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
+import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
 import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
@@ -269,6 +276,7 @@ export class DungeonScene extends BaseScene {
     private readonly testApi = inject(TestApiService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
@@ -284,6 +292,10 @@ export class DungeonScene extends BaseScene {
     /** This run's report id; also what pairs the start and end reports. */
     private runReportId: string | null = null;
     private readonly chat = inject(ChatService);
+    /** A Monster House is live and owns the BGM (doc 30 §1.7). */
+    private monsterHouseAmbush = false;
+    /** The floor `buildDungeon` last laid out — what the entry card names. */
+    private builtFloorNumber = 1;
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -678,6 +690,8 @@ export class DungeonScene extends BaseScene {
         this.cameras.main.setAlpha(1);
         this.cameras.main.fadeIn(300, 0, 0, 0);
 
+        this.announceFloorEntry();
+
         this.setupEventHandlers();
 
         // Party presence sync + ghost reconciliation (throttled)
@@ -724,6 +738,8 @@ export class DungeonScene extends BaseScene {
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
+            // No-op unless an ambush is live, and O(enemies) when it is
+            this.pollMonsterHouseCleared();
         });
     }
 
@@ -3395,12 +3411,21 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
+            // Presentation runs on EVERY client (doc 30 §1.7) — the flash,
+            // the shake and the ambush track are what the floor turning on
+            // you feels like, and a puppet is just as ambushed as the host.
+            this.beginMonsterHouseAmbush();
             // Host/solo pours the wave; MP puppets receive the spawns via
             // the enemyReinforced replication path instead
             if (!this.session.isActive() || this.floorSync.isHosting()) {
                 void this.springMonsterHouse();
             }
         });
+
+        // The one place a camera shake is applied: the turn system asks for
+        // presets by name (it owns no camera) and the reduced-motion veto
+        // lands here, once, for every caller.
+        this.onBus(AppEvents.SCREEN_SHAKE, data => this.shakeCamera(data.preset));
 
         this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
             // Our attack landed on a teammate mirror (confusion / room-wide
@@ -3459,6 +3484,7 @@ export class DungeonScene extends BaseScene {
             AppEvents.PLAY_PARTICLE,
             async (data: {
                 key: string;
+                fallbackKey?: string;
                 mode?: 'once' | 'for' | 'to';
                 durationMs?: number;
                 distanceTiles?: number;
@@ -3478,21 +3504,16 @@ export class DungeonScene extends BaseScene {
             }) => {
                 if (!this.player?.sprite) return;
 
-                // Resolve all particle layers (multi-part moves like Petal Dance)
-                const allKeys = this.particleLoader.resolveAllParticleKeys(data.key);
-                // Fall back to single-key resolution for simple particles
-                const keys =
-                    allKeys.length > 0
-                        ? allKeys
-                        : (() => {
-                              const k = this.particleLoader.resolveParticleKey(data.key);
-                              return k ? [k] : [];
-                          })();
-
-                if (keys.length === 0) {
-                    console.debug(`[Particle] No manifest match for key "${data.key}", skipping`);
-                    return;
-                }
+                // All layers of a multi-part move (Petal Dance), else the one
+                // sheet — and if the manifest has neither, the move's TYPE
+                // burst, so no swing is invisible (doc 30 §1.7).
+                const { keys, usedFallback } = this.particleLoader.resolveKeysWithFallback(
+                    data.key,
+                    data.fallbackKey,
+                );
+                // Probes assert on what RENDERED, not what was requested
+                this.testApi.noteParticleResolved(data.key, keys, usedFallback);
+                if (keys.length === 0) return;
 
                 const dir = data.direction ?? 'down';
                 const playerCenter = this.player.sprite.getCenter();
@@ -3708,6 +3729,9 @@ export class DungeonScene extends BaseScene {
 
     /** Build or rebuild a dungeon using a given tileset */
     private async buildDungeon(mapName: string, floorNumber = 1) {
+        // What the floor card announces — the store is still on the PREVIOUS
+        // floor at this point (advanceFloor moves it after the rebuild).
+        this.builtFloorNumber = floorNumber;
         // Ensure tileset is loaded
         const loaded = await this.dungeonLoader.load(this, mapName);
         if (!loaded) throw new Error(`Tileset not found: ${mapName}`);
@@ -4819,7 +4843,62 @@ export class DungeonScene extends BaseScene {
         if (!this.dungeonState.isMonsterHouseAt(tileX, tileY)) return;
         this.dungeonState.springMonsterHouse();
         this.dungeonTurnStore.addMessage('It’s a monster house!');
+        this.beginMonsterHouseAmbush();
         if (this.floorSync.isHosting()) void this.springMonsterHouse();
+    }
+
+    /**
+     * The ambush presentation (doc 30 §1.7): flash + shake, and the floor's
+     * looping track crossfades to EoS's Monster House theme.
+     *
+     * The music is `MusicService` (HTMLAudio) and deliberately not a Phaser
+     * sound — `BaseScene.cleanupScene()` calls `sound.stopAll()` on every
+     * transition, which is exactly why BGM lives outside Phaser at all.
+     */
+    private beginMonsterHouseAmbush(): void {
+        if (this.monsterHouseAmbush) return;
+        this.monsterHouseAmbush = true;
+        this.shakeCamera('monsterHouse');
+        this.musicService.play(MONSTER_HOUSE_BGM, { crossfadeMs: 300 });
+    }
+
+    /**
+     * Back to the floor's own track once the house is done with you.
+     *
+     * "Done" is the room being empty AND nothing alive within
+     * `monsterHouseCalmRadius` of the leader: emptiness alone would cut the
+     * music the instant the pack chased you into the corridor. A boss floor
+     * and a Kecleon hunt own the BGM for their own reasons, so neither is
+     * overwritten here.
+     */
+    private endMonsterHouseAmbush(): void {
+        if (!this.monsterHouseAmbush) return;
+        this.monsterHouseAmbush = false;
+        const def = this.run.dungeon();
+        if (!def || this.musicService.current() !== MONSTER_HOUSE_BGM) return;
+        this.musicService.play(bgmForDungeon(def), { crossfadeMs: 600 });
+    }
+
+    /** Per-frame while an ambush is live — cheap, and only then. */
+    private pollMonsterHouseCleared(): void {
+        if (!this.monsterHouseAmbush) return;
+        const leader = this.player?.currentGridPosition;
+        const live = (this.turnEngine?.getAllEnemies() ?? []).filter(e => e.stats.hp > 0);
+        const stillOnUs = live.some(
+            e =>
+                this.dungeonState.isMonsterHouseAt(e.position.x, e.position.y) ||
+                (!!leader && chebyshev(e.position, leader) <= BALANCE.monsterHouseCalmRadius),
+        );
+        if (!stillOnUs) this.endMonsterHouseAmbush();
+    }
+
+    /**
+     * Shake (and maybe flash) the dungeon camera, unless the player has
+     * asked for less motion — WCAG 2.2 SC 2.3.3. The decision itself lives
+     * in screen-shake.ts so it can be tested without a camera.
+     */
+    private shakeCamera(preset: ScreenShakePreset): void {
+        applyScreenShake(this.cameras?.main, preset, this.uiSettings.reduceMotion());
     }
 
     private async springMonsterHouse(): Promise<void> {
@@ -5691,6 +5770,28 @@ export class DungeonScene extends BaseScene {
 
         // New floor fully staged — fade back in
         this.cameras.main.fadeIn(300, 0, 0, 0);
+        this.announceFloorEntry();
+    }
+
+    /**
+     * The floor-entry card (doc 30 §1.7) — "Beach Cave / B3F" over the
+     * fade-in, drawn by the HUD (it is not a dialog and takes no input).
+     *
+     * The floor number comes off `builtFloorNumber`, not the store: a floor
+     * advance builds the layout BEFORE `advanceFloor()` moves the store on,
+     * so reading the store here would card the floor you just left.
+     *
+     * A fresh floor also cannot inherit the last one's ambush, so the
+     * Monster House flag is cleared on the same beat.
+     */
+    private announceFloorEntry(): void {
+        this.monsterHouseAmbush = false;
+        // A dojo bout is one mat, not a depth — nothing to announce.
+        if (this.dojoArena || this.run.dojoBout()) return;
+        EventBus.emit(AppEvents.FLOOR_CARD, {
+            dungeonName: this.run.dungeon()?.displayName ?? this.currentMapName,
+            floor: this.builtFloorNumber,
+        });
     }
 
     /** Awaitable fade-out; the black overlay persists until the next fadeIn. */
@@ -5999,6 +6100,9 @@ export class DungeonScene extends BaseScene {
     private async showBossIntro(): Promise<void> {
         const def = this.run.dungeon();
         if (!def) return;
+
+        // The floor announces the thing standing on it (doc 30 §1.7)
+        this.shakeCamera('bossEntrance');
 
         const count = def.boss.count ?? 1;
         const lines =

@@ -8,6 +8,7 @@ import { DungeonResultOverlayComponent } from './dungeon-result-overlay.componen
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
+import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 
 @Component({
@@ -22,6 +23,7 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
         DungeonDamageTraceComponent,
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
+        DungeonFloorCardComponent,
         DungeonFloorBannerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +48,12 @@ import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
         } @if (!store.dungeonActive() && store.endReason()) {
         <app-dungeon-result-overlay />
         }
+        <!-- Floor-entry card: centred over everything, for ~1.2s. Mounted
+             UNCONDITIONALLY — the scene emits FLOOR_CARD while it stages the
+             first floor, which is before dungeonActive() flips, and a
+             component inside that @if would not exist yet to hear it. It
+             renders nothing until a card is showing. -->
+        <app-dungeon-floor-card />
     `,
     styles: [
         `

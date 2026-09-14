@@ -145,10 +145,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 | Surface | Status | Evidence |
 |---|---|---|
-| Move VFX | partial | 73 authored `particleKey`s; every other move infers `Move_Name` against the 665-sheet manifest and **a miss renders nothing** (`particle-loader.service.ts:151-156`) |
+| Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | partial | emoji |
-| Floor-entry title card, screen shake, Monster House ambush BGM | missing | zero `cameras.main.shake` |
+| Floor-entry title card, screen shake, Monster House ambush BGM | done (G7, 2026-09-14) | `screen-shake.ts` (4 presets, reduced-motion veto), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
 | Weather visuals | missing | doc 17 |
 | Combat log i18n | partial | inline English (CLAUDE.md known gap) |
 
@@ -174,10 +174,14 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
    you cannot spend your way out of — and the Sticky **Trap** that sets the
    flag landed in the same pass (item 2), so the state has a producer and
    teeth on the same day.
-10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
+10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
+    **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
+    beams (the renderer landed in #76; nothing routes moves to it yet), and
+    working the 177 fallback moves down by authoring real `particleKey`s —
+    `pnpm run audit:move-vfx --list` prints the queue, worst type first.
 
-Cheap polish: screen shake on crits and Monster Houses, floor-entry card,
-ambush BGM, draw Trap-Seer reveals, i18n the combat log.
+Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
+ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
 
 ## 3. New asset classes (pipeline done 2026-09-14, upload pending)
 
