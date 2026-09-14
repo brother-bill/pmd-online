@@ -139,3 +139,48 @@ describe('animated furniture rows resolve to a real strip', () => {
         }
     });
 });
+
+describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+
+    /**
+     * The six original props (doc 22 §8) predate the rule below and were
+     * hand-sized — `Chest` is a 40px square in one cell, `Tent` 80px in
+     * 3×2 — so they are named here rather than exempted by a vague
+     * predicate. Do not add to this list: a new prop derives its footprint.
+     */
+    const HAND_SIZED = new Set(['chest', 'sign', 'pot', 'tent', 'fence', 'campfire']);
+
+    /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
+    const MAX_W = 4;
+    const MAX_H = 3;
+
+    /** Frame px → cells: ties round DOWN, so a 24px prop is one cell. */
+    const cells = (px: number, max: number): number =>
+        Math.min(max, Math.max(1, Math.ceil(px / CELL_PX - 0.5)));
+
+    it('derives every D1 still prop footprint from its own frame size', () => {
+        // doc 31 §4 D1's rule, checked rather than trusted: a mistyped
+        // footprint is a prop drawn at the wrong scale forever, and nothing
+        // at runtime complains about it.
+        const derived = all.filter(
+            def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id),
+        );
+        expect(derived.length).toBe(34);
+        for (const def of derived) {
+            const sheet = SHEETS.get(def.baseTexture);
+            expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();
+            // The statues are doc 31 §4 D1's one stated exception: 32² art
+            // on a 1×1 base, because you walk PAST a statue rather than
+            // around a two-cell plinth. D2's feet-anchoring is the fix.
+            if (def.id.startsWith('statue_')) {
+                expect(def.footprint, def.id).toEqual({ w: 1, h: 1 });
+                continue;
+            }
+            expect(def.footprint, def.id).toEqual({
+                w: cells(sheet!.frame_width, MAX_W),
+                h: cells(sheet!.frame_height, MAX_H),
+            });
+        }
+    });
+});

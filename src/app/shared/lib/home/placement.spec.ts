@@ -176,6 +176,14 @@ describe('rule 4/5 — the yard and rotations', () => {
         expect(check(yard, place('bench', 1, 1), 4).ok).toBe(true);
     });
 
+    it('refuses a yard-only piece indoors — and takes it in the yard', () => {
+        // The mirror of the rule above (doc 31 §4 D1): `outdoors` widens,
+        // `yardOnly` narrows, and a house is scenery rather than furniture.
+        expectRefused(check(room(), place('house_normal', 2, 2)), 'yard-only');
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 4, placed: [] };
+        expect(check(yard, place('house_normal', 1, 1), 4).ok).toBe(true);
+    });
+
     it('refuses a rotation the piece does not have', () => {
         const lamp = place('lamp', 2, 2);
         expectRefused(check(room(), { ...lamp, rot: 1 }), 'bad-rotation');

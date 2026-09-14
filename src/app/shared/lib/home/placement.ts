@@ -66,6 +66,7 @@ export type PlacementReason =
     | 'surface-full'
     | 'outdoors-only'
     | 'indoors-only'
+    | 'yard-only'
     | 'bad-rotation'
     | 'slots-full'
     | 'blocks-door';
@@ -231,7 +232,8 @@ export interface PlacementContext {
  *  1. footprint inside the room, cells free on that layer
  *  2. wall pieces on wall cells; non-wall pieces off them
  *  3. surface pieces only over a host with a free slot
- *  4. the yard takes `outdoors` pieces only
+ *  4. the yard takes `outdoors` pieces only, and `yardOnly` pieces take
+ *     the yard only
  *  5. rotation is one the piece actually has
  *  6. the tier's slot cap
  *  7. **the door path stays open** — no sealing yourself out, no sealing a
@@ -252,6 +254,11 @@ export function validatePlacement(
     // is a better thing to announce than "this piece is indoors-only".
     if (exterior && def.layer === 'wall') return no('indoors-only');
     if (exterior && !def.outdoors) return no('outdoors-only');
+    // The mirror of the rule above, for the handful of pieces that are
+    // scenery rather than furniture (doc 31 §4 D1): a whole house belongs in
+    // the yard and nowhere else, which `outdoors` cannot say — it widens
+    // where a piece may go, it never narrows it.
+    if (!exterior && def.yardOnly) return no('yard-only');
 
     const cells = footprintCells(def, candidate);
     for (const cell of cells) {
