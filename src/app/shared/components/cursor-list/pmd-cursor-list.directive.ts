@@ -16,6 +16,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
+import { measureRowFit } from './row-fit';
 
 /** One rendered row: the item, its ABSOLUTE index, and cursor state. */
 export interface PmdCursorSlot<T> {
@@ -316,51 +317,22 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     }
 
     /**
-     * How many rows fit in the box the container gave this list.
+     * How many rows fit in the box the container gave this list. The pixel
+     * traps live in `measureRowFit` (shared with the register's grid
+     * window); what is local here is why the answer cannot spiral.
      *
-     * **Stride, not row height.** Rows carry a bottom margin; the space a
-     * row costs is the distance to the next one, and the LAST row does not
-     * pay its trailing margin — hence the `stride - box` credit. Off by
-     * that one margin and a list that fits four rows exactly reports three.
-     *
-     * **offsetHeight/offsetTop, never getBoundingClientRect.** A dialog
-     * pane is `zoom: --ui-magnification` (ui-scale.config.ts), and the two
-     * families of geometry disagree under zoom: rects come back in real
-     * screen pixels, `clientHeight`/`offsetHeight` in the element's own
-     * layout pixels. Divide one by the other and the answer is off by the
-     * magnification — measured at zoom 3 it reported ONE row for a box that
-     * held five. Everything here is layout px.
-     *
-     * **Why this cannot spiral.** The box comes from `flex: 1 1 0` (the
-     * host binding above), so it is what the container had left, not what
-     * the rows add up to. Rendering fewer rows therefore does not shrink
-     * the box that produced the number, and the measurement has one fixed
-     * point. The consumer's side of that bargain is a container with a
-     * bounded height; give it a content-sized one and the box is zero, the
-     * measurement declines, and the declared fallback stands — wrong, but
-     * visibly and consistently wrong rather than silently ratcheting down
-     * to a single row.
+     * The box comes from `flex: 1 1 0` (the host binding above), so it is
+     * what the container had left, not what the rows add up to. Rendering
+     * fewer rows therefore does not shrink the box that produced the
+     * number, and the measurement has one fixed point. The consumer's side
+     * of that bargain is a container with a bounded height; give it a
+     * content-sized one and the box is zero, the measurement declines, and
+     * the declared fallback stands — wrong, but visibly and consistently
+     * wrong rather than silently ratcheting down to a single row.
      */
     private remeasure(): void {
-        const host = this.host.nativeElement;
-        const avail = host.clientHeight;
-        const first = host.children[0] as HTMLElement | undefined;
-        if (avail <= 0 || !first?.offsetHeight) return;
-
-        const second = host.children[1] as HTMLElement | undefined;
-        const stride = second
-            ? Math.max(first.offsetHeight, second.offsetTop - first.offsetTop)
-            : first.offsetHeight;
-        // Minus one, because the box the list is given and the box its
-        // container actually shows can differ by a fraction of a pixel —
-        // the pane zoom makes every computed height fractional, and the
-        // list rounding a hair taller than the body means the last row is
-        // clipped by two device px. Measured on a landscape phone: the
-        // window said two rows and the second one was cut. A row lost at an
-        // exact fit is cheaper than a row that is there but unreadable.
-        const fits = Math.max(1, Math.floor((avail - 1 + (stride - first.offsetHeight)) / stride));
-        if (!Number.isFinite(fits)) return;
-        if (fits !== this.measuredSize()) this.measuredSize.set(fits);
+        const fits = measureRowFit(this.host.nativeElement);
+        if (fits !== null && fits !== this.measuredSize()) this.measuredSize.set(fits);
     }
 
     // ─── Commands ───

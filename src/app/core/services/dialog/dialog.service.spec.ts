@@ -55,6 +55,29 @@ class CursorListDialogComponent {}
 })
 class PlainListboxDialogComponent {}
 
+/**
+ * The input zoo the walk has to tell apart. Tag name says INPUT for all of
+ * them; only `type` says which ones do something with an arrow.
+ */
+@Component({
+    standalone: true,
+    template: `
+        <button type="button" class="lead">lead</button>
+        <input type="checkbox" class="box" aria-label="box" />
+        <input type="range" class="range" aria-label="range" />
+        <input type="text" class="text" aria-label="text" />
+        <input type="number" class="number" aria-label="number" />
+        <input type="radio" name="r" class="radio" aria-label="radio" />
+        <select class="select" aria-label="select">
+            <option>a</option>
+            <option>b</option>
+        </select>
+        <textarea class="area" aria-label="area"></textarea>
+        <button type="button" class="tail">tail</button>
+    `,
+})
+class InputZooDialogComponent {}
+
 describe('DialogService', () => {
     let service: DialogService;
 
@@ -80,7 +103,36 @@ describe('DialogService', () => {
             return event;
         }
 
+        /**
+         * `focusablesIn` filters on `offsetParent !== null` — the cheap
+         * "is it visible" test — and jsdom pins `offsetParent` to null for
+         * everything, so without this patch the walk finds zero candidates
+         * and focus never moves, in every spec, silently. Assertions on
+         * `defaultPrevented` alone survive that; assertions on where focus
+         * LANDED do not, and where it landed is what the player sees.
+         */
+        let restoreOffsetParent: (() => void) | null = null;
+
+        function makeElementsVisible(): void {
+            const original = Object.getOwnPropertyDescriptor(
+                HTMLElement.prototype,
+                'offsetParent',
+            );
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+                configurable: true,
+                get(this: HTMLElement) {
+                    return this.parentElement;
+                },
+            });
+            restoreOffsetParent = () => {
+                if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
+                else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+            };
+        }
+
         afterEach(() => {
+            restoreOffsetParent?.();
+            restoreOffsetParent = null;
             service.closeAll();
             document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         });
@@ -130,6 +182,49 @@ describe('DialogService', () => {
             const card = document.querySelector('.card-a')!;
             (card as HTMLElement).focus();
             expect(press(card, 'ArrowDown').defaultPrevented).toBe(true);
+        });
+
+        /**
+         * PLAYTEST 2026-09-14: "the arrow keys stop moving along the grid
+         * list when it hits a checkbox". The bail was by TAG NAME, so a
+         * checkbox — which has no native arrow behaviour at all — declined
+         * the key that nobody else was going to handle. Narrowed to the types
+         * that genuinely use arrows; these two tests are the fence, and they
+         * must stay a matched pair or the next "simplification" restores
+         * either the dead walk or a slider you cannot nudge.
+         */
+        it('walks focus off a checkbox — it has no arrow behaviour of its own', () => {
+            makeElementsVisible();
+            service.open(InputZooDialogComponent);
+            const box = document.querySelector<HTMLElement>('.box')!;
+            box.focus();
+            const event = press(box, 'ArrowDown');
+            expect(event.defaultPrevented).toBe(true);
+            // The next control in the roving order, not "somewhere else"
+            expect(document.activeElement).toBe(document.querySelector('.range'));
+            // …and backwards off the box lands on the one before it
+            box.focus();
+            press(box, 'ArrowUp');
+            expect(document.activeElement).toBe(document.querySelector('.lead'));
+        });
+
+        it('leaves arrows to the controls that DO answer them', () => {
+            service.open(InputZooDialogComponent);
+            for (const selector of [
+                '.range',
+                '.text',
+                '.number',
+                '.radio',
+                '.select',
+                '.area',
+            ]) {
+                const control = document.querySelector(selector)!;
+                (control as HTMLElement).focus();
+                expect(
+                    press(control, 'ArrowDown').defaultPrevented,
+                    `${selector} must keep its own arrow keys`,
+                ).toBe(false);
+            }
         });
 
         it('exposes walkFocus as the decline path for an arrow owner', () => {
