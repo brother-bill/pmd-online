@@ -781,6 +781,11 @@ export class PlotScene extends BaseScene {
      */
     debugHomeInteract(): {
         where: 'interior' | 'yard' | 'none';
+        /** Whether a room is on screen at all — the first thing to check. */
+        inside: boolean;
+        /** The room the verbs are being resolved against, or null. */
+        roomId: string | null;
+        cursor: { x: number; y: number };
         verb: string | null;
         furnitureId: string | null;
         adjacent: boolean;
@@ -792,8 +797,12 @@ export class PlotScene extends BaseScene {
         const interaction = this.interiorOpen
             ? this.interiorInteraction()
             : this.yardInteraction;
+        const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
         return {
             where: interaction ? (this.interiorOpen ? 'interior' : 'yard') : 'none',
+            inside: this.interiorOpen,
+            roomId: room?.id ?? null,
+            cursor: { ...this.cursorCell() },
             verb: interaction?.target.verb.verb ?? null,
             furnitureId: interaction?.target.item.furnitureId ?? null,
             adjacent: interaction?.target.adjacent ?? false,
@@ -1181,6 +1190,14 @@ export class PlotScene extends BaseScene {
 
     private async enterInterior(): Promise<void> {
         if (this.interiorOpen) return;
+        // The scene stages asynchronously — the leader's sprite sheet is a
+        // CDN fetch — and `openDebugInterior` can be called the moment the
+        // scene key goes active, which is before there is a walker to hide.
+        // Bail rather than half-enter: entering would throw on the missing
+        // player and leave `dialogBusy` stuck true, which is a plot that
+        // takes no input again until it is reloaded. A caller that gets
+        // `false` retries (doc 11's probes all do).
+        if (!this.player?.sprite) return;
         this.dialogBusy = true;
         this.player.inputLocked = true;
         await this.fadeOut(300);
