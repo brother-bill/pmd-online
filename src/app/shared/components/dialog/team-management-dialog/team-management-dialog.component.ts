@@ -465,7 +465,7 @@ const PAD = {
             <ul
                 class="roster-list"
                 ngGrid
-                appPmdGridWindow
+                [appPmdGridWindow]="rows()"
                 focusMode="roving"
                 rowWrap="nowrap"
                 colWrap="loop"

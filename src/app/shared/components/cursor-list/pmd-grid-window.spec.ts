@@ -23,7 +23,7 @@ import { PmdGridWindowDirective, focusCellInRow } from './pmd-grid-window.direct
         <ul
             class="rows"
             ngGrid
-            appPmdGridWindow
+            [appPmdGridWindow]="rows()"
             focusMode="roving"
             rowWrap="nowrap"
             colWrap="loop"

@@ -4,6 +4,7 @@ import {
     ElementRef,
     afterRenderEffect,
     inject,
+    input,
     output,
     untracked,
 } from '@angular/core';
@@ -95,6 +96,22 @@ export function focusCellInRow(row: HTMLElement | null | undefined, column: numb
     },
 })
 export class PmdGridWindowDirective {
+    /**
+     * The rows currently rendered — the same array the consumer's `@for`
+     * iterates. Not read for its contents: it is the RENDER SIGNAL, and
+     * without one the measurement happens exactly once.
+     *
+     * Measured on the built app, 2026-09-14: the register's first paint is
+     * the `@empty` placeholder (the roster arrives from RxDB a beat later),
+     * so a one-shot `afterRenderEffect` sized the window off "No Pokémon
+     * match this page" and then never looked again — the ResizeObserver
+     * cannot rescue it, because the list's box is `flex: 1 1 0` and does not
+     * change when its contents do. An empty list DECLINES rather than
+     * measuring the placeholder: a window sized off a row that is not a row
+     * is worse than no measurement at all.
+     */
+    readonly rows = input.required<readonly unknown[]>({ alias: 'appPmdGridWindow' });
+
     /** An up/down arrow the grid clamped: page, or hand back to the walk. */
     readonly declined = output<1 | -1>();
     /** How many rows the container can show, whenever that changes. */
@@ -114,18 +131,24 @@ export class PmdGridWindowDirective {
                 : new ResizeObserver(() => this.remeasure());
 
         afterRenderEffect(() => {
-            // No signal is read here on purpose: the box this measures is
-            // the container's, and the renders that change it are other
-            // components'. The ResizeObserver is the real trigger; this run
-            // only takes the first measurement, once the rows exist.
+            // Read the rendered rows, so every render of this list checks the
+            // measurement again — the first one is usually the `@empty`
+            // placeholder and the second is the real thing. Re-running is
+            // safe because the box does not depend on the rows in it: the
+            // emit below is guarded on a change, so a stable measurement
+            // stops the cycle instead of feeding it.
+            const rendered = this.rows().length;
             observer?.observe(this.element);
-            untracked(() => this.remeasure());
+            untracked(() => {
+                if (rendered > 0) this.remeasure();
+            });
         });
 
         inject(DestroyRef).onDestroy(() => observer?.disconnect());
     }
 
     private remeasure(): void {
+        if (this.rows().length === 0) return;
         const fits = measureRowFit(this.element);
         if (fits === null || fits === this.lastFit) return;
         this.lastFit = fits;
