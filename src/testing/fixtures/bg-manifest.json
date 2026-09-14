@@ -1,0 +1,458 @@
+{
+    "version": "1.0",
+    "category": "bg",
+    "count": 25,
+    "frame_ms": null,
+    "sheets": [
+        {
+            "key": "Blizzard.1",
+            "name": "Blizzard",
+            "suffix": "1",
+            "image": "Blizzard.1.png",
+            "json": "Blizzard.1.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Clouds_Overhead.1",
+            "name": "Clouds_Overhead",
+            "suffix": "1",
+            "image": "Clouds_Overhead.1.png",
+            "json": "Clouds_Overhead.1.json",
+            "width": 768,
+            "height": 768,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 768,
+            "frame_height": 768,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cloudy_Sky.1",
+            "name": "Cloudy_Sky",
+            "suffix": "1",
+            "image": "Cloudy_Sky.1.png",
+            "json": "Cloudy_Sky.1.json",
+            "width": 720,
+            "height": 152,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 720,
+            "frame_height": 152,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cosmic_Power.1",
+            "name": "Cosmic_Power",
+            "suffix": "1",
+            "image": "Cosmic_Power.1.png",
+            "json": "Cosmic_Power.1.json",
+            "width": 168,
+            "height": 144,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 168,
+            "frame_height": 144,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Dawn.1",
+            "name": "Dawn",
+            "suffix": "1",
+            "image": "Dawn.1.png",
+            "json": "Dawn.1.json",
+            "width": 320,
+            "height": 240,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 320,
+            "frame_height": 240,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Distortion.11",
+            "name": "Distortion",
+            "suffix": "11",
+            "image": "Distortion.11.png",
+            "json": "Distortion.11.json",
+            "width": 352,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fog.1",
+            "name": "Fog",
+            "suffix": "1",
+            "image": "Fog.1.png",
+            "json": "Fog.1.json",
+            "width": 128,
+            "height": 128,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 128,
+            "frame_height": 128,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Fog_2.1",
+            "name": "Fog_2",
+            "suffix": "1",
+            "image": "Fog_2.1.png",
+            "json": "Fog_2.1.json",
+            "width": 256,
+            "height": 193,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 256,
+            "frame_height": 193,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Haze.1",
+            "name": "Haze",
+            "suffix": "1",
+            "image": "Haze.1.png",
+            "json": "Haze.1.json",
+            "width": 63,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 63,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Heat_Wave.1",
+            "name": "Heat_Wave",
+            "suffix": "1",
+            "image": "Heat_Wave.1.png",
+            "json": "Heat_Wave.1.json",
+            "width": 120,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Inverse.11",
+            "name": "Inverse",
+            "suffix": "11",
+            "image": "Inverse.11.png",
+            "json": "Inverse.11.json",
+            "width": 352,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Leaf_Storm.1",
+            "name": "Leaf_Storm",
+            "suffix": "1",
+            "image": "Leaf_Storm.1.png",
+            "json": "Leaf_Storm.1.json",
+            "width": 256,
+            "height": 144,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 256,
+            "frame_height": 144,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Magic_Room.1",
+            "name": "Magic_Room",
+            "suffix": "1",
+            "image": "Magic_Room.1.png",
+            "json": "Magic_Room.1.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Ominous_Wind.1",
+            "name": "Ominous_Wind",
+            "suffix": "1",
+            "image": "Ominous_Wind.1.png",
+            "json": "Ominous_Wind.1.json",
+            "width": 88,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 88,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Petal_Blizzard.1",
+            "name": "Petal_Blizzard",
+            "suffix": "1",
+            "image": "Petal_Blizzard.1.png",
+            "json": "Petal_Blizzard.1.json",
+            "width": 256,
+            "height": 144,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 256,
+            "frame_height": 144,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Pre_Battle.4",
+            "name": "Pre_Battle",
+            "suffix": "4",
+            "image": "Pre_Battle.4.png",
+            "json": "Pre_Battle.4.json",
+            "width": 1024,
+            "height": 64,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 256,
+            "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Psychic.11",
+            "name": "Psychic",
+            "suffix": "11",
+            "image": "Psychic.11.png",
+            "json": "Psychic.11.json",
+            "width": 352,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 11,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Refresh.1",
+            "name": "Refresh",
+            "suffix": "1",
+            "image": "Refresh.1.png",
+            "json": "Refresh.1.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sandstorm.1",
+            "name": "Sandstorm",
+            "suffix": "1",
+            "image": "Sandstorm.1.png",
+            "json": "Sandstorm.1.json",
+            "width": 120,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 120,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Silver_Wind.1",
+            "name": "Silver_Wind",
+            "suffix": "1",
+            "image": "Silver_Wind.1.png",
+            "json": "Silver_Wind.1.json",
+            "width": 128,
+            "height": 128,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 128,
+            "frame_height": 128,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Sky.1",
+            "name": "Sky",
+            "suffix": "1",
+            "image": "Sky.1.png",
+            "json": "Sky.1.json",
+            "width": 320,
+            "height": 240,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 320,
+            "frame_height": 240,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Snow.16",
+            "name": "Snow",
+            "suffix": "16",
+            "image": "Snow.16.png",
+            "json": "Snow.16.json",
+            "width": 512,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 16,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Trick_Room.1",
+            "name": "Trick_Room",
+            "suffix": "1",
+            "image": "Trick_Room.1.png",
+            "json": "Trick_Room.1.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "White.1",
+            "name": "White",
+            "suffix": "1",
+            "image": "White.1.png",
+            "json": "White.1.json",
+            "width": 1,
+            "height": 1,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 1,
+            "frame_height": 1,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Wonder_Room.1",
+            "name": "Wonder_Room",
+            "suffix": "1",
+            "image": "Wonder_Room.1.png",
+            "json": "Wonder_Room.1.json",
+            "width": 16,
+            "height": 16,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 16,
+            "frame_height": 16,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        }
+    ]
+}

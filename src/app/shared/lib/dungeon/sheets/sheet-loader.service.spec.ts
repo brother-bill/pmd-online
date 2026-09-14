@@ -17,19 +17,25 @@ import {
     beamManifestFixture,
     iconManifestFixture,
 } from '../../../../../testing/sheet-manifest.fixture';
+import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
 
 /**
  * `SheetLoaderService` — the one loader for `icon/`, `objects/`, `bg/` and
- * `beam/` (design doc 30 §3, ticket A1).
+ * `beam/` (design doc 30 §3, tickets A1 and A7).
  *
- * Two properties carry the ticket. **404-tolerance**: `bg/manifest.json` is
- * not on the CDN yet and the beams were uploaded after the icons, so a
- * scene that preloads all four categories has to come up with the ones that
+ * Two properties carry the ticket. **404-tolerance**: the categories are
+ * uploaded one at a time (the beams landed after the icons, `bg/` after
+ * both), so a scene that preloads all four has to come up with the ones that
  * exist and no exception from the ones that do not. **Namespaced texture
  * keys**: `objects/` sheet keys like `Stairs_Down.None` are already in the
  * texture registry as plain `load.image` textures the dungeon queues, so an
  * atlas loaded under the bare key would replace a working texture with a
  * frame-addressed one and the stairs would render as the whole sheet.
+ *
+ * The `bg/` block is A7's: the weather overlays used to fetch backdrops by
+ * filename and slice the strip themselves, and the loader is what replaced
+ * that. `bg-manifest.json` is the real CDN manifest, so the keys asserted
+ * here are the ones `WEATHER_OVERLAYS` names.
  */
 
 function setup(): { fake: FakePhaserScene; loader: SheetLoaderService } {
@@ -53,6 +59,7 @@ function loaded(): { fake: FakePhaserScene; loader: SheetLoaderService } {
     const { fake, loader } = setup();
     fake.seedJson('sheet_icon_manifest', iconManifestFixture());
     fake.seedJson('sheet_beam_manifest', beamManifestFixture());
+    fake.seedJson('sheet_bg_manifest', BG_MANIFEST);
     loader.initFromCache(fake.scene);
     return { fake, loader };
 }
@@ -86,10 +93,11 @@ describe('SheetLoaderService manifests', () => {
             'Arrow_Down_Blue.None',
             'Sleep.Dir2',
         ]);
-        // bg/manifest.json 404s today — no sheets, no throw, no ready flag.
-        expect(loader.isReady('bg')).toBe(false);
-        expect(loader.list('bg')).toEqual([]);
-        expect(loader.exists('bg', 'Weather_Fog.None')).toBe(false);
+        // `objects/manifest.json` was never seeded: a category whose manifest
+        // did not land is empty, not an exception and not a ready flag.
+        expect(loader.isReady('objects')).toBe(false);
+        expect(loader.list('objects')).toEqual([]);
+        expect(loader.exists('objects', 'Stairs_Down.None')).toBe(false);
     });
 
     it('flattens beam layers into sheets, dropping the 1×1 placeholders', () => {
@@ -265,5 +273,63 @@ describe('SheetLoaderService.createAnimations', () => {
     it('does nothing for an unknown key', () => {
         expect(loader.createAnimations(fake.scene, 'icon', 'Nope.None')).toEqual([]);
         expect(fake.createdAnims).toEqual([]);
+    });
+});
+
+/**
+ * `bg/` — the backdrops (design doc 17, ticket A7). Nothing here is special
+ * to the category: that IS the ticket. A bg key's suffix is its frame count
+ * (`Snow.16`), so the two numbers the old weather slicer typed and measured
+ * are both read off the manifest now.
+ */
+describe('SheetLoaderService — bg backdrops', () => {
+    it('stages every sky WEATHER_OVERLAYS names', () => {
+        const { loader } = loaded();
+
+        expect(loader.isReady('bg')).toBe(true);
+        for (const key of [
+            'Heat_Wave.1',
+            'Sandstorm.1',
+            'Blizzard.1',
+            'Snow.16',
+            'Clouds_Overhead.1',
+            'Fog.1',
+        ]) {
+            expect(loader.exists('bg', key), key).toBe(true);
+        }
+    });
+
+    it('loads a K-frame strip as one row of K frames, under the bg namespace', async () => {
+        const { fake, loader } = loaded();
+
+        await expect(loader.ensureLoaded(fake.scene, 'bg', 'Snow.16', 12)).resolves.toBe(true);
+
+        expect(fake.loads).toEqual([
+            {
+                kind: 'atlas',
+                key: 'sheet:bg:Snow.16',
+                urls: ['https://cdn.test/bg/Snow.16.png', 'https://cdn.test/bg/Snow.16.json'],
+            },
+        ]);
+        // 16 frames, 0…15 — the count comes off the manifest, never the name.
+        const frames = loader.frameNames('bg', 'Snow.16');
+        expect(frames).toHaveLength(16);
+        expect(frames[0]).toBe('Snow.16_000_000.png');
+        expect(frames[15]).toBe('Snow.16_000_015.png');
+        expect(fake.createdAnims).toEqual(['sheet:bg:Snow.16:down@12']);
+    });
+
+    it('a single-frame backdrop is one frame, not a whole-strip guess', () => {
+        const { loader } = loaded();
+
+        expect(loader.frameNames('bg', 'Fog.1')).toEqual(['Fog.1_000_000.png']);
+        // The other K-frame skies in the dump, for the same reason.
+        expect(loader.frameNames('bg', 'Distortion.11')).toHaveLength(11);
+        expect(loader.frameNames('bg', 'Pre_Battle.4')).toHaveLength(4);
+    });
+
+    it('has no frames for a key the manifest never listed', () => {
+        const { loader } = loaded();
+        expect(loader.frameNames('bg', 'Weather_Fog.None')).toEqual([]);
     });
 });

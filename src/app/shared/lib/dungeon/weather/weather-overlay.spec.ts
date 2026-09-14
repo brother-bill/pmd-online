@@ -1,13 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+// The loader half reaches `SheetLoaderService`, which imports Phaser for its
+// event names — and real Phaser cannot be imported under jsdom.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
 import { BALANCE } from '../../../config/balance.config';
+import { AssetService } from '../../../../core/services/asset.service';
 import {
     WEATHER_OVERLAYS,
-    weatherOverlayFile,
     weatherTextureKey,
     type WeatherOverlaySpec,
 } from '../../../config/weather-overlays.config';
+import { sheetFrameName } from '../sheets/sheet-manifest';
+import { SheetLoaderService } from '../sheets/sheet-loader.service';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';
 import {
+    ensureWeatherTexture,
     WeatherOverlayLayer,
     WEATHER_OVERLAY_DEPTH,
     type WeatherOverlayDeps,
@@ -23,8 +34,25 @@ import {
  * The scene is a local double rather than `phaser-scene.fake`: that one is
  * shaped for the sprite/animation stack (`add.sprite`, atlases, the loader)
  * and this layer touches a different slice — `add.tileSprite`, the camera,
- * and tweens that must be inspectable mid-flight.
+ * and tweens that must be inspectable mid-flight. The `ensureWeatherTexture`
+ * block at the bottom is the other way round: it drives a REAL
+ * `SheetLoaderService` over the real `bg/manifest.json`, which is the joint
+ * ticket A7 created and the one a double cannot check — a `WEATHER_OVERLAYS`
+ * key that the manifest does not list is a floor with no weather on it.
  */
+
+/**
+ * The frames the loader hands back for a spec, off the real manifests. Not
+ * typed: a bg key's frame count lives in `bg/manifest.json` (A7), and typing
+ * 16 next to `Snow.16` here is exactly the duplication the ticket removed.
+ */
+function framesFor(spec: WeatherOverlaySpec): string[] {
+    const count =
+        spec.source === 'bg'
+            ? (BG_MANIFEST.sheets.find(sheet => sheet.key === spec.key)?.frames_per_row ?? 0)
+            : (spec.frames ?? 1);
+    return Array.from({ length: count }, (_, i) => sheetFrameName(spec.key, 0, i));
+}
 
 interface FakeTileSprite {
     /**
@@ -170,8 +198,7 @@ function makeLayer(
         options.ensureTexture ??
         (async (spec: WeatherOverlaySpec) => ({
             key: weatherTextureKey(spec),
-            frames:
-                spec.frames > 1 ? Array.from({ length: spec.frames }, (_, i) => i) : [],
+            frames: framesFor(spec),
         }));
     const layer = new WeatherOverlayLayer({
         scene: fake.scene,
@@ -206,13 +233,22 @@ describe('every weather has a layer', () => {
         expect(sprite.alpha).toBe(BALANCE.weatherOverlayAlpha[w]);
     });
 
-    it('names a real CDN path for each sky, frame count included', () => {
-        expect(weatherOverlayFile(WEATHER_OVERLAYS.fog)).toBe('bg/Fog.1.png');
-        expect(weatherOverlayFile(WEATHER_OVERLAYS.snow)).toBe('bg/Snow.16.png');
-        expect(WEATHER_OVERLAYS.snow.frames).toBe(16);
-        // Rain has no bg art at all — doc 17's own fallback is the particle sheet.
+    it('names a manifest key for each sky, in the sheet loader namespace', () => {
+        // Every bg sky is a key `bg/manifest.json` really lists (A7) — the
+        // check the old filename table could not make.
+        const bgKeys = BG_MANIFEST.sheets.map(sheet => sheet.key);
+        for (const spec of Object.values(WEATHER_OVERLAYS)) {
+            if (spec.source !== 'bg') continue;
+            expect(bgKeys, spec.key).toContain(spec.key);
+            expect(weatherTextureKey(spec)).toBe(`sheet:bg:${spec.key}`);
+            // The count is the manifest's to state, never the config's.
+            expect(spec.frames).toBeUndefined();
+        }
+        // Rain has no bg art at all — doc 17's own fallback is the particle
+        // sheet, whose loader uses bare keys and needs its frame count told.
         expect(WEATHER_OVERLAYS.rain.source).toBe('particle');
-        expect(weatherOverlayFile(WEATHER_OVERLAYS.rain)).toBe('particle/Rain.None.png');
+        expect(weatherTextureKey(WEATHER_OVERLAYS.rain)).toBe('Rain.None');
+        expect(WEATHER_OVERLAYS.rain.frames).toBe(5);
     });
 
     it('fades in over the crossfade, from fully transparent', async () => {
@@ -269,7 +305,7 @@ describe('changing the sky crossfades', () => {
         const gate = new Promise<void>(resolve => (release = resolve));
         const ensureTexture = vi.fn(async (spec: WeatherOverlaySpec) => {
             if (spec === WEATHER_OVERLAYS.fog) await gate;
-            return { key: weatherTextureKey(spec), frames: [] };
+            return { key: weatherTextureKey(spec), frames: framesFor(spec) };
         });
         const { fake, layer } = makeLayer({ ensureTexture });
 
@@ -300,11 +336,14 @@ describe('drift, frames and reduced motion', () => {
         fake.settleTweens();
         const sprite = live(fake)[0];
 
+        const frames = framesFor(WEATHER_OVERLAYS.snow);
+        expect(frames.length).toBeGreaterThan(1); // the strip, not a still
         layer.update(1000);
         expect(sprite.tilePositionY).not.toBe(0);
         expect(sprite.tilePositionX).not.toBe(0);
-        // 1s at the spec's fps lands on frame (fps % 16) of the strip.
-        expect(sprite.frame).toBe(WEATHER_OVERLAYS.snow.fps % WEATHER_OVERLAYS.snow.frames);
+        // 1s at the spec's fps lands on frame (fps % frames) of the strip,
+        // named the way the atlas names it — not a sliced sheet's index.
+        expect(sprite.frame).toBe(frames[WEATHER_OVERLAYS.snow.fps % frames.length]);
     });
 
     it('a single-frame sky never asks for a frame it does not have', async () => {
@@ -355,5 +394,106 @@ describe('drift, frames and reduced motion', () => {
         expect(live(fake)).toHaveLength(0);
         expect(layer.activeTextureKey()).toBeNull();
         expect(() => layer.update(16)).not.toThrow();
+    });
+});
+
+/**
+ * `ensureWeatherTexture` — the loading half (ticket A7).
+ *
+ * A3 shipped this as a second loading path: fetch `bg/<Name>.<K>.png` by
+ * filename, measure the image, `addSpriteSheet` it into K slices. `bg/` has
+ * a manifest now, so the path is the one every other category uses, and what
+ * is worth asserting changed with it — not "the slicer cut 16 frames" but
+ * "the loader was asked for the key the manifest lists, and the frames that
+ * came back are the atlas's own".
+ */
+describe('ensureWeatherTexture', () => {
+    function setup() {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: AssetService,
+                    useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
+                },
+            ],
+        });
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+        const sheets = TestBed.inject(SheetLoaderService);
+        fake.seedJson('sheet_bg_manifest', BG_MANIFEST);
+        sheets.initFromCache(fake.scene, ['bg']);
+        const ensureParticle = vi.fn(async () => true);
+        return { fake, sheets, ensureParticle };
+    }
+
+    it('loads a bg sky through the sheet loader, atlas frames and all', async () => {
+        const { fake, sheets, ensureParticle } = setup();
+
+        const refs = await ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.snow, {
+            sheets,
+            ensureParticle,
+        });
+
+        expect(refs?.key).toBe('sheet:bg:Snow.16');
+        expect(refs?.frames).toHaveLength(16);
+        expect(refs?.frames[0]).toBe('Snow.16_000_000.png');
+        // The atlas + its JSON, from the bg prefix. One load, no second path.
+        expect(fake.loads).toEqual([
+            {
+                kind: 'atlas',
+                key: 'sheet:bg:Snow.16',
+                urls: ['https://cdn.test/bg/Snow.16.png', 'https://cdn.test/bg/Snow.16.json'],
+            },
+        ]);
+        expect(ensureParticle).not.toHaveBeenCalled();
+    });
+
+    it('a still backdrop is one frame, and is not re-fetched', async () => {
+        const { fake, sheets, ensureParticle } = setup();
+        const deps = { sheets, ensureParticle };
+
+        const first = await ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.fog, deps);
+        expect(first).toEqual({ key: 'sheet:bg:Fog.1', frames: ['Fog.1_000_000.png'] });
+
+        const second = await ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.fog, deps);
+        expect(second).toEqual(first);
+        expect(fake.loads).toHaveLength(1);
+    });
+
+    it('rain still comes from the particle sheet — the dump has no rain backdrop', async () => {
+        const { fake, sheets, ensureParticle } = setup();
+
+        const refs = await ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.rain, {
+            sheets,
+            ensureParticle,
+        });
+
+        expect(ensureParticle).toHaveBeenCalledWith('Rain.None');
+        // Bare key: the particle loader has never namespaced its textures.
+        expect(refs?.key).toBe('Rain.None');
+        expect(refs?.frames).toEqual([
+            'Rain.None_000_000.png',
+            'Rain.None_000_001.png',
+            'Rain.None_000_002.png',
+            'Rain.None_000_003.png',
+            'Rain.None_000_004.png',
+        ]);
+        expect(fake.loads).toEqual([]); // the particle loader does its own
+    });
+
+    it('leaves the floor bare when the art 404s, either side', async () => {
+        const { fake, sheets, ensureParticle } = setup();
+        fake.failLoads('sheet:bg:Fog.1');
+
+        await expect(
+            ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.fog, { sheets, ensureParticle }),
+        ).resolves.toBeNull();
+
+        await expect(
+            ensureWeatherTexture(fake.scene, WEATHER_OVERLAYS.rain, {
+                sheets,
+                ensureParticle: async () => false,
+            }),
+        ).resolves.toBeNull();
     });
 });
