@@ -506,6 +506,32 @@ export class TestApiService {
                 this.homeVisits.end();
                 return true;
             },
+
+            /**
+             * Take the west road to the plot (doc 22 §2) without walking it.
+             * Fires the hub's own transition, so the scene comes up exactly
+             * as it does in play; poll `currentScene()` for 'PlotScene'.
+             */
+            openPlot: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugPlot?: () => void;
+                };
+                if (!scene?.openDebugPlot) return false;
+                scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Step into the house on the plot. Resolves true only when a real
+             * ROOM is on screen — at tier 0 the door opens onto an empty
+             * tent, and a probe asserting on furniture needs to know that.
+             */
+            openPlotHouse: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugInterior?: () => Promise<boolean>;
+                };
+                return (await scene?.openDebugInterior?.()) ?? false;
+            },
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.

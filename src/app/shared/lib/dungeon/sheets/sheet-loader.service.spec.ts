@@ -228,6 +228,28 @@ describe('SheetLoaderService.createAnimations', () => {
         ]);
     });
 
+    it('keys a looping registration apart from a one-shot at the same rate', () => {
+        const create = vi.spyOn(fake.scene.anims, 'create');
+
+        // An ambient prop loops the strip forever (doc 30 §3.2, A6); a badge
+        // plays the same sheet once. Two animations, not one — and the
+        // one-shot key keeps the shape every existing caller already reads.
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8, -1);
+
+        expect(fake.createdAnims).toEqual([
+            'sheet:icon:Arrow_Down_Blue.None:down@8',
+            'sheet:icon:Arrow_Down_Blue.None:down@8r-1',
+        ]);
+        const repeats = create.mock.calls.map(
+            call => (call[0] as unknown as { repeat: number }).repeat,
+        );
+        expect(repeats).toEqual([0, -1]);
+        expect(loader.resolveAnim(fake.scene, 'icon', 'Arrow_Down_Blue.None', 'down', 8, -1)).toBe(
+            'sheet:icon:Arrow_Down_Blue.None:down@8r-1',
+        );
+    });
+
     it('falls back to the row the sheet actually has when asked for another', () => {
         loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
 

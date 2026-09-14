@@ -80,9 +80,18 @@ export class SheetLoaderService {
     }
 
     /** Animation key. The fps is part of it — the same strip is legitimately
-     *  played at different rates (a badge at 8, the gallery at whatever). */
-    animKey(category: SheetCategory, key: string, dir: string, fps: number): string {
-        return `sheet:${category}:${key}:${dir}@${fps}`;
+     *  played at different rates (a badge at 8, the gallery at whatever) —
+     *  and so is `repeat`, because an ambient prop looping a sheet forever
+     *  and a one-shot playing the same sheet at the same rate are two
+     *  registrations, not one. `repeat: 0` keeps the original key shape. */
+    animKey(
+        category: SheetCategory,
+        key: string,
+        dir: string,
+        fps: number,
+        repeat = 0,
+    ): string {
+        return `sheet:${category}:${key}:${dir}@${fps}${repeat ? `r${repeat}` : ''}`;
     }
 
     /** Queue the category manifests. Safe to call from every scene's preload. */
@@ -174,6 +183,7 @@ export class SheetLoaderService {
         category: SheetCategory,
         key: string,
         fps: number = DEFAULT_SHEET_FPS,
+        repeat = 0,
     ): Promise<boolean> {
         const texture = this.textureKey(category, key);
         if (this.missing.has(texture)) return false;
@@ -205,8 +215,13 @@ export class SheetLoaderService {
             this.loaded.add(texture);
         }
 
-        this.createAnimations(scene, category, key, fps);
+        this.createAnimations(scene, category, key, fps, repeat);
         return true;
+    }
+
+    /** True once this sheet's atlas is in the texture registry. */
+    isLoaded(category: SheetCategory, key: string): boolean {
+        return this.loaded.has(this.textureKey(category, key));
     }
 
     /**
@@ -220,6 +235,7 @@ export class SheetLoaderService {
         category: SheetCategory,
         key: string,
         fps: number = DEFAULT_SHEET_FPS,
+        repeat = 0,
     ): string[] {
         const sheet = this.get(category, key);
         if (!sheet) return [];
@@ -228,7 +244,7 @@ export class SheetLoaderService {
 
         for (let row = 0; row < Math.max(1, sheet.rows); row++) {
             const dir = sheet.row_directions[row] ?? `row${row}`;
-            const animKey = this.animKey(category, key, dir, fps);
+            const animKey = this.animKey(category, key, dir, fps, repeat);
             keys.push(animKey);
             if (scene.anims.exists(animKey)) continue;
 
@@ -239,7 +255,7 @@ export class SheetLoaderService {
                 zeroPad: 3,
                 suffix: '.png',
             });
-            scene.anims.create({ key: animKey, frames, frameRate: fps, repeat: 0 });
+            scene.anims.create({ key: animKey, frames, frameRate: fps, repeat });
         }
         return keys;
     }
@@ -255,12 +271,13 @@ export class SheetLoaderService {
         key: string,
         dir: string,
         fps: number = DEFAULT_SHEET_FPS,
+        repeat = 0,
     ): string | null {
-        const exact = this.animKey(category, key, dir, fps);
+        const exact = this.animKey(category, key, dir, fps, repeat);
         if (scene.anims.exists(exact)) return exact;
         const sheet = this.get(category, key);
         for (const rowDir of sheet?.row_directions ?? []) {
-            const candidate = this.animKey(category, key, rowDir, fps);
+            const candidate = this.animKey(category, key, rowDir, fps, repeat);
             if (scene.anims.exists(candidate)) return candidate;
         }
         return null;

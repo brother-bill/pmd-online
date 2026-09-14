@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import MANIFEST from '../../../testing/fixtures/objects-manifest.json';
+import { ANIMATED_OBJECTS } from './animated-objects.config';
+import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
+
+/**
+ * The animated `objects/` strips, held against the shipped manifest
+ * (design doc 30 §3.2, ticket A6).
+ *
+ * Every number about the art — how many frames a strip has, how big one is —
+ * lives on the CDN, and the game reads it at load time rather than carrying a
+ * copy. What the game DOES carry is a set of claims about that art: "this
+ * sheet animates", "this furniture row is a strip", "this ambient prop is a
+ * real key". A claim that goes stale draws nothing, or draws ten frames
+ * squashed into one cell, and neither fails loudly at runtime.
+ *
+ * So this spec is the claim-checker, and it runs both ways: nothing may be
+ * declared animated that is not, and nothing animated may be left undeclared
+ * (`Campfire` is the reason — it reads like it should animate, the dump gives
+ * it a single square, and a hand-written list would have said otherwise).
+ *
+ * The manifest is frozen by `pnpm run emit:objects-manifest`. Re-run it when
+ * the dump is re-cut; if the art changed under the game, this goes red.
+ */
+
+/** Per-cell world size the interior set draws a footprint at. */
+const CELL_PX = 16;
+
+const SHEETS = new Map(MANIFEST.sheets.map(sheet => [sheet.key, sheet]));
+
+describe('objects/ manifest fixture', () => {
+    it('is the shipped object category, not some other dump', () => {
+        expect(MANIFEST.category).toBe('object');
+        expect(MANIFEST.sheets.length).toBe(MANIFEST.count);
+        expect(MANIFEST.sheets.length).toBeGreaterThanOrEqual(89);
+    });
+
+    it('describes every sheet consistently with its own geometry', () => {
+        for (const sheet of MANIFEST.sheets) {
+            // The frame count the game animates on IS width / frame_width.
+            // A sheet whose geometry disagrees would build an animation with
+            // frames that address nothing in the atlas.
+            expect(sheet.frames_per_row, sheet.key).toBe(sheet.width / sheet.frame_width);
+            expect(sheet.rows, sheet.key).toBe(sheet.height / sheet.frame_height);
+            expect(sheet.rows, sheet.key).toBeGreaterThan(0);
+            expect(sheet.row_directions.length, sheet.key).toBe(sheet.rows);
+        }
+    });
+});
+
+describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
+    const animatedInManifest = MANIFEST.sheets.filter(s => s.frames_per_row > 1);
+
+    it('names only sheets that really are multi-frame strips', () => {
+        for (const key of Object.keys(ANIMATED_OBJECTS)) {
+            const sheet = SHEETS.get(key);
+            expect(sheet, `${key} is not in objects/manifest.json`).toBeDefined();
+            expect(sheet!.frames_per_row, `${key} is a single square`).toBeGreaterThan(1);
+        }
+    });
+
+    it('covers every animated strip the dump ships', () => {
+        const declared = new Set(Object.keys(ANIMATED_OBJECTS));
+        const missing = animatedInManifest.map(s => s.key).filter(key => !declared.has(key));
+        expect(missing, 'animated sheets with no rate declared').toEqual([]);
+        expect(declared.size).toBe(animatedInManifest.length);
+    });
+
+    it('states a usable rate for each — the dump carries no timing at all', () => {
+        expect(MANIFEST.frame_ms).toBeNull();
+        for (const [key, spec] of Object.entries(ANIMATED_OBJECTS)) {
+            expect(spec.fps, key).toBeGreaterThan(0);
+            expect(spec.fps, key).toBeLessThanOrEqual(24);
+            expect(typeof spec.loop, key).toBe('boolean');
+        }
+    });
+
+    it('leaves the one-frame Campfire out: it is a still prop, not a fire', () => {
+        expect(SHEETS.get('Campfire.Flip')!.frames_per_row).toBe(1);
+        expect(ANIMATED_OBJECTS['Campfire.Flip']).toBeUndefined();
+    });
+
+    it('plays the diaries once and everything ambient forever', () => {
+        for (const [key, spec] of Object.entries(ANIMATED_OBJECTS)) {
+            expect(spec.loop, key).toBe(!key.startsWith('Diary_'));
+        }
+    });
+});
+
+describe('animated furniture rows resolve to a real strip', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+    const animated = all.filter(def => def.animated);
+
+    it('ships the ten flower decorations', () => {
+        expect(animated.length).toBeGreaterThanOrEqual(10);
+        for (const n of [1, 2, 3, 4, 5]) {
+            expect(FURNITURE_REGISTRY[`flowers_town_${n}`]?.animated).toBe(true);
+            expect(FURNITURE_REGISTRY[`flowers_tropical_${n}`]?.animated).toBe(true);
+        }
+    });
+
+    it('points every animated row at a multi-frame sheet with a rate', () => {
+        for (const def of animated) {
+            const sheet = SHEETS.get(def.baseTexture);
+            expect(sheet, `${def.id} → ${def.baseTexture} is not a manifest key`).toBeDefined();
+            expect(sheet!.frames_per_row, def.id).toBeGreaterThan(1);
+            // The one lookup the loaders use has to agree with the manifest.
+            const spec = furnitureAnimation(def);
+            expect(spec, `${def.id} has no ANIMATED_OBJECTS entry`).toBeDefined();
+            // A strip is played over its whole length: at this rate, one
+            // cycle has to read as motion rather than a flicker or a freeze.
+            const cycleMs = (sheet!.frames_per_row / spec!.fps) * 1000;
+            expect(cycleMs, `${def.id} cycles in ${cycleMs}ms`).toBeGreaterThanOrEqual(400);
+            expect(cycleMs, `${def.id} cycles in ${cycleMs}ms`).toBeLessThanOrEqual(4000);
+        }
+    });
+
+    it('never marks a still prop animated, or an animated prop still', () => {
+        for (const def of all) {
+            if (!def.baseTexture) continue;
+            const sheet = SHEETS.get(def.baseTexture);
+            expect(sheet, `${def.id} → ${def.baseTexture} is not a manifest key`).toBeDefined();
+            expect(!!def.animated, `${def.id}`).toBe(sheet!.frames_per_row > 1);
+        }
+    });
+
+    it('gives each one a footprint its art actually fits', () => {
+        // The interior set draws a piece at footprint × CELL_PX, so a 40px
+        // flower in one cell is a 2.5× squash. ±50% keeps the art readable
+        // without pinning the grid to the pixel dimensions of the dump.
+        for (const def of animated) {
+            const sheet = SHEETS.get(def.baseTexture)!;
+            const drawnW = def.footprint.w * CELL_PX;
+            const drawnH = def.footprint.h * CELL_PX;
+            expect(drawnW / sheet.frame_width, def.id).toBeGreaterThanOrEqual(0.5);
+            expect(drawnW / sheet.frame_width, def.id).toBeLessThanOrEqual(1.5);
+            expect(drawnH / sheet.frame_height, def.id).toBeGreaterThanOrEqual(0.5);
+            expect(drawnH / sheet.frame_height, def.id).toBeLessThanOrEqual(1.5);
+        }
+    });
+});

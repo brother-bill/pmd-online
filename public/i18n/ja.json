@@ -1350,7 +1350,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "きいろいはな",
+                "flowers_town_2": "あかいはな",
+                "flowers_town_3": "はなばたけ",
+                "flowers_town_4": "わかばのしげみ",
+                "flowers_town_5": "つぼみのしげみ",
+                "flowers_tropical_1": "ゆうやけのはな",
+                "flowers_tropical_2": "トロピカルフラワー",
+                "flowers_tropical_3": "うみべのはな",
+                "flowers_tropical_4": "しまのにわ",
+                "flowers_tropical_5": "サンゴのはな"
             },
             "editor": {
                 "title": "Home Editor",
