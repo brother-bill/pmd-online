@@ -63,7 +63,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `bulletin-board-dialog` | `.tab-panel` | chooser | cursor list, variable-height cards — §7 |
 | `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
-| `storage-dialog` | `.bag-scroll` + `.vault-scroll` | chooser ×2 | two disjoint scrollers — §7 |
+| `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row (Deposit / Withdraw), so neither is a grid; the locked bin is the vault list's tail rather than a third rail |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | dev surface, low priority |
 | `home-editor` palette | `.rows` | chooser | cursor list |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
@@ -757,10 +757,15 @@ plus the counter account for all of them", not be relaxed.
 
 **Tier 2, needs a decision first.**
 
-- `storage-dialog` — two disjoint scrollers side by side. Two cursors, or a
-  two-panel redesign where one side is the chooser and the other is detail.
-  Do not ship two lists both claiming L1/R1 without answering §3.3's focus
-  filter first.
+- ~~`storage-dialog`~~ — **SHIPPED 2026-09-14, §7b.** Two cursors, not the
+  two-panel redesign: the rows hold one control each, so both halves are
+  plain cursor lists. The L1/R1 question §3.3 asked was already answered by
+  the directive (refcounted registration + a focus filter); storage is simply
+  the first dialog that needed BOTH at once, and its spec is what fences
+  them. The ratio between the two lists moved up a level — the directive
+  host-binds `flex: 1 1 0` on the list itself, so a `.pane` wrapper carries
+  "two parts vault to one part bag" or every list in a dialog gets an equal
+  slice.
 - `home-residents` — the candidate list is roster-sized. The genuine
   convergence case for §5.1's "data paging underneath, cursor windowing on
   top".
@@ -776,6 +781,29 @@ plus the counter account for all of them", not be relaxed.
 - `trade-post` — **its spec already asserts on a literal `'▲'` at
   `:128`** (a sort-direction marker), which will collide with the new
   chevrons the moment both are in one DOM. Fix the selector, not the glyph.
+
+---
+
+## §7b The sweep (job 584, from 2026-09-14)
+
+§7a wrote the rule down against two adopters; this is the rule applied to
+every chooser left in §1's table, one dialog per commit so a red one does not
+hold the rest. Player traffic decides the order — storage, shop, board first.
+
+Every entry below gets the same five things, and they are not negotiable per
+dialog: `pageSize="auto"` (a declared count clips rows it cannot show, §3.6),
+roving focus (ONE tab stop for the list), a rail with an honest window
+counter, `scroll="none"` on the frame, and the mouse-only `pointerenter` gate
+from §3.4 wherever the dialog previews a row on hover.
+
+| Dialog | Pattern | Why |
+|---|---|---|
+| `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
+
+**The one thing this sweep must not do** is grow a third roving model. If a
+dialog seems to want one, the answer is in §7a's table — and if its row
+genuinely holds two controls, it is a grid, not a cursor list with an
+exception.
 
 ---
 
