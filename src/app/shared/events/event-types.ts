@@ -36,6 +36,8 @@ export const AppEvents = {
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
     SUSPEND_RUN: 'suspend-run',
+    /** Ground menu → Party → Switch: hand the input to a party ally (doc 30 §1.5). */
+    SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
     MISSION_CLIENT_REACHED: 'mission-client-reached',
     /** A chat line landed (doc 23) — scenes float a bubble over the speaker. */
     CHAT_BUBBLE: 'chat-bubble',
@@ -167,6 +169,13 @@ export interface EventMap {
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */
     [AppEvents.SUSPEND_RUN]: Record<string, never>;
+    /**
+     * Mid-dungeon leader switch: `allyId` is the ally's ROSTER id, which is
+     * also its entity id. The scene runs the guard again before acting —
+     * the menu's grey-out and this event can both go stale in the turn it
+     * takes the player to press the button.
+     */
+    [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
     /** Chat bubble over a speaker: 'self' or a peer id (doc 23 §2).
      *  Text is display-ready (filtered/translated); '' = glyph-only line. */
     [AppEvents.CHAT_BUBBLE]: { speakerId: string; text: string };

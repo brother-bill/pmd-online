@@ -1,4 +1,5 @@
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -7,11 +8,24 @@ import {
     HostListener,
     inject,
     signal,
+    untracked,
+    viewChild,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Listbox, Option } from '@angular/aria/listbox';
+import { TranslationService } from '@singularity/ngx-utils';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
-import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
-import type { InventoryItem } from '../../../lib/dungeon/turn-system';
+import {
+    ALLY_TACTICS,
+    allyTacticHintKey,
+    allyTacticLabelKey,
+    DungeonTurnStore,
+    leaderSwitchRefusal,
+    leaderSwitchRefusalKey,
+} from '../../../lib/dungeon/turn-system';
+import type { AllyTactic, InventoryItem } from '../../../lib/dungeon/turn-system';
 import { megaEligibility } from '../../../lib/pokemon-data';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -25,7 +39,20 @@ import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
 
-type MenuState = 'closed' | 'main' | 'moves' | 'items' | 'throw' | 'item-action' | 'give-target' | 'party';
+type MenuState =
+    | 'closed'
+    | 'main'
+    | 'moves'
+    | 'items'
+    | 'throw'
+    | 'item-action'
+    | 'give-target'
+    /** Party roster: one row per ally, showing its standing order. */
+    | 'party'
+    /** One ally: Tactics / Switch to them (doc 30 §1.5). */
+    | 'party-member'
+    /** The seven orders, as a single-select listbox. */
+    | 'tactics';
 
 /**
  * Gamepad actions for the ground menu, registered on LibGamepadService.
@@ -49,6 +76,7 @@ const PAD_ACTIONS = {
     selector: 'app-dungeon-ground-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [Listbox, Option],
     template: `
         @if (menuState() !== 'closed') {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
@@ -118,21 +146,69 @@ const PAD_ACTIONS = {
             </button>
             }
             } @case ('party') {
-            <div class="menu-title">Party Tactics</div>
+            <div class="menu-title">{{ t('story.party.menu.title') }}</div>
+            @for (member of partyMembers(); track member.id; let i = $index) {
+            <button
+                class="menu-item item-entry"
+                [class.selected]="selectedIndex() === i"
+                (mouseenter)="selectIndex(i)"
+                (click)="openMember(member.id)">
+                <span class="item-name">{{ member.name }}</span>
+                <span class="item-count">{{ member.tactic }}</span>
+            </button>
+            } @empty {
+            <div class="menu-info">{{ t('story.party.menu.empty') }}</div>
+            } } @case ('party-member') {
+            <div class="menu-title">{{ selectedMemberName() }}</div>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 0"
                 (mouseenter)="selectIndex(0)"
-                (click)="setTactic('normal')">
-                {{ store.allyTactic() === 'normal' ? '▶ ' : '' }}Fight freely
+                (click)="openTactics()">
+                {{ t('story.party.menu.tactics') }}
             </button>
+            <!-- aria-disabled, never the disabled attribute: the reason a
+                 swap is refused (a foe is next to you) is exactly what the
+                 player needs to read, and a disabled button hides the row
+                 from the screen reader that would have announced it
+                 (doc 29 §3.2, same call). -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 1"
+                [class.refused]="!!switchRefusal()"
+                [attr.aria-disabled]="!!switchRefusal()"
                 (mouseenter)="selectIndex(1)"
-                (click)="setTactic('retreat')">
-                {{ store.allyTactic() === 'retreat' ? '▶ ' : '' }}Fall back (fight if cornered)
+                (click)="doSwitchLeader()">
+                {{ t('story.party.switch.action', { name: selectedMemberName() }) }}
             </button>
+            } @case ('tactics') {
+            <div class="menu-title">{{ t('story.party.tactics.title') }}</div>
+            <!-- @angular/aria Listbox: roving tabindex (ONE tab stop), arrows
+                 + Home/End + typeahead from the library, follow-selection so
+                 the cursor IS the answer — the radio-list read. The pad d-pad
+                 is re-dispatched onto the focused option as a real keydown
+                 (doc 29 §3.3), so pad and keyboard are one code path. -->
+            <div
+                #tacticList
+                ngListbox
+                class="tactic-list"
+                focusMode="roving"
+                selectionMode="follow"
+                orientation="vertical"
+                [values]="tacticValues()"
+                (valuesChange)="onTacticValues($event)"
+                [attr.aria-label]="t('story.party.tactics.aria', { name: selectedMemberName() })">
+                @for (tactic of tactics; track tactic) {
+                <button
+                    ngOption
+                    type="button"
+                    class="menu-item tactic-option"
+                    [value]="tactic"
+                    [label]="t(labelKey(tactic))">
+                    <span class="item-name">{{ t(labelKey(tactic)) }}</span>
+                </button>
+                }
+            </div>
             } @case ('moves') {
             <div class="menu-title">Moves</div>
             @for (slot of moveSlots(); track slot.name; let i = $index) {
@@ -240,6 +316,30 @@ const PAD_ACTIONS = {
                 gap: 16px;
             }
 
+            /* Roving focus marks the CURSOR row; aria-selected marks the
+               standing ORDER. Two different facts, two different cues, and
+               neither is colour alone (WCAG 1.4.1): the order gets a ▶
+               glyph, the cursor the same wash every other menu row uses
+               plus a real focus ring. */
+            .tactic-option[aria-selected='true'] .item-name::before {
+                content: '▶ ';
+            }
+
+            .tactic-option:focus {
+                background: rgba(255, 255, 255, 0.15);
+            }
+
+            .tactic-option:focus-visible {
+                outline: 2px solid var(--pmd-gold);
+                outline-offset: -2px;
+            }
+
+            /* A refused Switch stays focusable and readable (aria-disabled,
+               never disabled) — the info line says why. */
+            .menu-item.refused {
+                opacity: 0.55;
+            }
+
             /* Room-wide moves hit teammates too (canon) — flag it in the
                list, and brighten it when someone is in the blast right now. */
             .ally-warn {
@@ -269,6 +369,15 @@ export class DungeonGroundMenuComponent {
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     private readonly runService = inject(DungeonRunService);
+    private readonly trans = inject(TranslationService);
+    private readonly doc = inject(DOCUMENT);
+
+    protected readonly tactics = ALLY_TACTICS;
+    protected readonly labelKey = allyTacticLabelKey;
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
 
     /** Rest needs a real run to park — free-roam debug has nothing to save. */
     protected readonly canRest = computed(() => this.runService.isActive());
@@ -329,6 +438,17 @@ export class DungeonGroundMenuComponent {
         if (state === 'item-action' || state === 'give-target') {
             return describeItem(this.pendingItemKey());
         }
+        if (state === 'tactics') {
+            return this.t(allyTacticHintKey(this.tacticValues()[0]));
+        }
+        if (state === 'party-member') {
+            const refusal = this.switchRefusal();
+            if (idx === 1 && refusal) return this.t(leaderSwitchRefusalKey(refusal));
+            return this.t('story.party.menu.hint');
+        }
+        if (state === 'party') {
+            return this.t('story.party.menu.hint');
+        }
         return '';
     });
 
@@ -348,11 +468,22 @@ export class DungeonGroundMenuComponent {
         }));
     });
 
+    private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
+
     constructor() {
         // Mirror the menu state into the turn store so the Phaser player
         // (which can't inject anything) pauses gameplay pad/key polling
         // while the menu owns input.
         effect(() => this.store.setGroundMenuOpen(this.menuState() !== 'closed'));
+
+        // Roving tabindex only works once focus is INSIDE the list: the rest
+        // of this menu never takes DOM focus (it draws its own cursor), so
+        // entering the tactics page has to hand focus over explicitly, after
+        // render — the row to focus does not exist when the key is pressed.
+        afterRenderEffect(() => {
+            if (this.menuState() !== 'tactics') return;
+            untracked(() => this.focusTacticCursor());
+        });
 
         this.registerPadActions();
 
@@ -370,6 +501,19 @@ export class DungeonGroundMenuComponent {
                     return;
                 }
                 if (this.menuState() === 'closed') return;
+                // Tactics page: the d-pad is re-dispatched onto the focused
+                // option as a REAL keydown (doc 29 §3.3), so the listbox's
+                // own navigation serves pad and keyboard from one code path
+                // and a pad binding can never drift from its key.
+                if (
+                    this.menuState() === 'tactics' &&
+                    (event.action === PAD_ACTIONS.UP || event.action === PAD_ACTIONS.DOWN)
+                ) {
+                    this.forwardToTacticList(
+                        event.action === PAD_ACTIONS.UP ? 'ArrowUp' : 'ArrowDown',
+                    );
+                    return;
+                }
                 switch (event.action) {
                     case PAD_ACTIONS.UP:
                         this.navigateUp();
@@ -465,6 +609,14 @@ export class DungeonGroundMenuComponent {
 
         if (this.menuState() === 'closed') return;
 
+        // The tactics listbox owns its own axis: ArrowUp/Down, Home/End,
+        // Enter/Space and typeahead are the ngListbox pattern's, and the
+        // menu's own walk must stand down rather than run a second cursor
+        // over the same rows. Left/Backspace/Escape are still ours — the
+        // listbox declines the horizontal axis when it is vertical, which
+        // is what leaves a way out (no 2.1.1 keyboard trap).
+        if (this.menuState() === 'tactics' && this.tacticListOwns(event)) return;
+
         switch (event.key) {
             case 'Escape':
                 event.preventDefault();
@@ -492,6 +644,40 @@ export class DungeonGroundMenuComponent {
         }
     }
 
+    /** Put DOM focus on the tactics row the ally is currently ordered to. */
+    private focusTacticCursor(): void {
+        const host = this.tacticList()?.nativeElement;
+        if (!host || host.contains(this.doc.activeElement)) return;
+        const row =
+            host.querySelector<HTMLElement>('[aria-selected="true"]') ??
+            host.querySelector<HTMLElement>('[ngOption]');
+        row?.focus();
+    }
+
+    /** Re-dispatch a d-pad press as a keydown on the focused option. */
+    private forwardToTacticList(key: 'ArrowUp' | 'ArrowDown'): void {
+        this.focusTacticCursor();
+        const host = this.tacticList()?.nativeElement;
+        const target = host?.contains(this.doc.activeElement)
+            ? (this.doc.activeElement as HTMLElement)
+            : host;
+        target?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+
+    /** Keys the open tactics listbox handles itself (see onGlobalKeydown). */
+    private tacticListOwns(event: KeyboardEvent): boolean {
+        const host = this.tacticList()?.nativeElement;
+        if (!host || !host.contains(this.doc.activeElement)) return false;
+        return (
+            event.key === 'ArrowUp' ||
+            event.key === 'ArrowDown' ||
+            event.key === 'Home' ||
+            event.key === 'End' ||
+            event.key === 'Enter' ||
+            event.key === ' '
+        );
+    }
+
     protected selectIndex(index: number): void {
         this.selectedIndex.set(index);
         this.playSound('menuSelect');
@@ -511,18 +697,102 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
-    /** Audio sliders, reachable mid-run (doc 08: settings shouldn't need a trip home). */
+    // ─── Party: standing orders + the leader switch (doc 30 §1.5) ───
+
+    /** The ally whose submenu is open ('' outside the party branch). */
+    private readonly pendingMemberId = signal('');
+
+    /** Living party allies, with the order each is currently under. */
+    protected readonly partyMembers = computed(() =>
+        this.store.allyEntities().map(ally => ({
+            id: ally.id,
+            name: ally.speciesName,
+            tactic: this.t(allyTacticLabelKey(this.store.allyTacticFor(ally.id))),
+        })),
+    );
+
+    protected readonly selectedMemberName = computed(
+        () => this.partyMembers().find(m => m.id === this.pendingMemberId())?.name ?? '',
+    );
+
+    /**
+     * The listbox's single-select value, mirrored from the store so a
+     * re-entry lands the cursor on the order the ally is already under.
+     */
+    protected readonly tacticValues = computed<AllyTactic[]>(() => [
+        this.store.allyTacticFor(this.pendingMemberId()),
+    ]);
+
+    /**
+     * Why Switch is refused right now, or null. Computed from the SAME
+     * guard the scene runs (`leaderSwitchRefusal`), so the greyed row and
+     * the scene's refusal can never disagree.
+     */
+    protected readonly switchRefusal = computed(() => {
+        const id = this.pendingMemberId();
+        const allies = this.store.allyEntities();
+        return leaderSwitchRefusal({
+            candidates: allies.map(a => ({
+                id: a.id,
+                speciesName: a.speciesName,
+                pokemonId: a.pokemonId,
+                tile: a.position,
+                fainted: a.stats.hp <= 0,
+            })),
+            allyId: id,
+            dungeonActive: this.store.dungeonActive(),
+            playerTurn: this.store.isPlayerTurn(),
+            canSwitchLeader: this.store.canSwitchLeader(),
+            locked: this.store.leaderSwitchLocked(),
+        });
+    });
+
     protected openParty(): void {
         this.pushMenu('party');
     }
 
-    protected setTactic(tactic: 'normal' | 'retreat'): void {
-        this.store.setAllyTactic(tactic);
+    protected openMember(allyId: string): void {
+        this.pendingMemberId.set(allyId);
+        this.pushMenu('party-member');
+    }
+
+    protected openTactics(): void {
+        this.pushMenu('tactics');
+    }
+
+    /**
+     * `selectionMode="follow"`: moving the cursor IS choosing the order, the
+     * radio-list read. Committed straight to the store — the menu stays open
+     * so the player can compare, and Back/B is how you leave.
+     */
+    protected onTacticValues(values: AllyTactic[]): void {
+        const tactic = values[0];
+        const allyId = this.pendingMemberId();
+        if (!tactic || !allyId) return;
+        if (this.store.allyTacticFor(allyId) === tactic) return;
+        this.store.setAllyTactic(allyId, tactic);
         this.store.addMessage(
-            tactic === 'retreat'
-                ? 'The team will fall back from enemies! (They still fight when cornered.)'
-                : 'The team will fight freely!',
+            this.t('story.party.tactics.set', {
+                name: this.selectedMemberName(),
+                tactic: this.t(allyTacticLabelKey(tactic)),
+            }),
         );
+        this.playSound('menuConfirm');
+    }
+
+    /**
+     * Hand the input to this ally. The scene owns the swap (sprite, camera,
+     * HUD, Z-target — `switchDungeonLeader`); this only asks, and says why
+     * when the answer is no.
+     */
+    protected doSwitchLeader(): void {
+        const refusal = this.switchRefusal();
+        if (refusal) {
+            this.store.addMessage(this.t(leaderSwitchRefusalKey(refusal)));
+            this.playSound('menuCancel');
+            return;
+        }
+        EventBus.emit(AppEvents.SWITCH_DUNGEON_LEADER, { allyId: this.pendingMemberId() });
         this.closeMenu();
     }
 
@@ -644,8 +914,19 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 6 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
-            case 'party':
-                this.setTactic(idx === 1 ? 'retreat' : 'normal');
+            case 'party': {
+                const member = this.partyMembers()[idx];
+                if (member) this.openMember(member.id);
+                break;
+            }
+            case 'party-member':
+                if (idx === 0) this.openTactics();
+                else if (idx === 1) this.doSwitchLeader();
+                break;
+            case 'tactics':
+                // The listbox's own Enter/Space already committed the order
+                // (selection follows focus) — confirming means "done here".
+                this.goBack();
                 break;
             case 'moves': {
                 const slots = this.moveSlots();
@@ -710,7 +991,13 @@ export class DungeonGroundMenuComponent {
             case 'item-action':
                 return this.canSell() ? 4 : 3;
             case 'party':
+                return this.partyMembers().length;
+            case 'party-member':
                 return 2;
+            // The ngListbox owns its own cursor — the menu's walk is parked
+            // while it is open, so it has no row count of its own.
+            case 'tactics':
+                return 0;
             case 'give-target':
                 return this.giveTargets().length;
             default:

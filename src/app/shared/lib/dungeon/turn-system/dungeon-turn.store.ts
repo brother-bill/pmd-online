@@ -2,6 +2,8 @@ import { computed } from '@angular/core';
 import { isEnemy } from './entity-queries';
 import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
+import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
+import { chebyshev } from '../grid-util';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 
 export interface InventoryItem {
@@ -70,9 +72,22 @@ export interface DungeonTurnState {
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
-    /** Ally AI tactic (ground menu Party option): fight freely, or fall
-     *  back from enemies (still fighting when cornered). */
-    allyTactic: 'normal' | 'retreat';
+    /**
+     * Per-ally AI orders from the ground-menu Party page (doc 30 §1.5),
+     * keyed by the ally's roster id. Persists for the RUN: a floor rebuild
+     * and a mid-dungeon leader switch both re-spawn allies under the same
+     * ids, so the orders survive both. Missing entry = DEFAULT_ALLY_TACTIC.
+     */
+    allyTactics: Record<string, AllyTactic>;
+    /**
+     * The leader switch is off the table: a boss cutscene owns the floor, or
+     * the run's party members aren't real roster entries (pit/dojo copies),
+     * or an MP session with peers is live (party runs are leader-only, and a
+     * peer mirror is never ours to drive). Set by the dungeon scene, which
+     * is the only thing that knows; the foe-adjacency half of the EoS rule
+     * is computed from the entity snapshot instead (see `canSwitchLeader`).
+     */
+    leaderSwitchLocked: boolean;
     /** True while the Q-hold move wheel is open — same input suppression. */
     moveWheelOpen: boolean;
     /** Accepted missions targeting THIS dungeon — the HUD job tracker. */
@@ -118,7 +133,8 @@ const initialState: DungeonTurnState = {
     damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
-    allyTactic: 'normal' as 'normal' | 'retreat',
+    allyTactics: {} as Record<string, AllyTactic>,
+    leaderSwitchLocked: false,
     moveWheelOpen: false,
     missionObjectives: [],
     runMoney: 0,
@@ -155,6 +171,25 @@ export const DungeonTurnStore = signalStore(
             store.inventory().reduce((sum, item) => sum + item.count, 0),
         ),
         currentWeather: computed(() => store.weather()?.type ?? null),
+        /**
+         * The EoS leader-switch rule, in one place: never while a hostile
+         * stands next to the leader, and never while the scene says the swap
+         * is off the table (cutscene / pit / dojo / MP). The menu greys the
+         * entry out on this and the scene refuses on it, so the two can't
+         * disagree about what the player is allowed to do.
+         */
+        canSwitchLeader: computed(() => {
+            if (store.leaderSwitchLocked() || !store.dungeonActive()) return false;
+            const entities = store.entities();
+            const leader = entities.find(e => e.isPlayer);
+            if (!leader || leader.stats.hp <= 0) return false;
+            return !entities.some(
+                e =>
+                    isEnemy(e) &&
+                    e.stats.hp > 0 &&
+                    chebyshev(e.position, leader.position) <= 1,
+            );
+        }),
     })),
 
     withMethods(store => ({
@@ -186,7 +221,15 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
+                // Orders are RUN-scoped (doc 30 §1.5) — a new expedition
+                // starts everyone back on "Let's go together".
+                allyTactics: {} as Record<string, AllyTactic>,
+                leaderSwitchLocked: false,
             });
+        },
+        /** This ally's standing order, or the default when none was given. */
+        allyTacticFor(allyId: string): AllyTactic {
+            return store.allyTactics()[allyId] ?? DEFAULT_ALLY_TACTIC;
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
             patchState(store, { missionObjectives });
@@ -271,8 +314,15 @@ export const DungeonTurnStore = signalStore(
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
         },
-        setAllyTactic(tactic: 'normal' | 'retreat') {
-            patchState(store, { allyTactic: tactic });
+        /** Give one ally its standing order (ground menu → Party → Tactics). */
+        setAllyTactic(allyId: string, tactic: AllyTactic) {
+            patchState(store, s => ({ allyTactics: { ...s.allyTactics, [allyId]: tactic } }));
+        },
+        /** The dungeon scene's verdict on whether a swap is possible at all. */
+        setLeaderSwitchLocked(locked: boolean) {
+            if (store.leaderSwitchLocked() !== locked) {
+                patchState(store, { leaderSwitchLocked: locked });
+            }
         },
         /** False when a NEW item would exceed the bag's slot cap (doc 06 §3.1). */
         addToInventory(itemKey: string, count = 1): boolean {

@@ -1,0 +1,186 @@
+import type { EntityStats, GridPosition } from './entity-types';
+
+/**
+ * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
+ * how to hand the input over to another party member.
+ *
+ * The hub already does this for the square (`refreshLeaderSprite`: rebuild
+ * the walking sprite, re-attach the collider, re-follow the camera). The
+ * dungeon's version has more to move — the turn engine, the PP tracker, the
+ * carried stats, the roster's own idea of who leads — so it is written as a
+ * script over a host interface rather than as another method buried in the
+ * 6k-line scene. The scene implements the seven steps; the ORDER and the
+ * refusals live here, and are specced here.
+ *
+ * The invariants a switch must leave behind, and the step that owns each:
+ *
+ *  - **input target** — `rebuildLeader` builds a fresh `DungeonPlayer` for
+ *    the promoted member; the keyboard/pad drive that object and nothing else.
+ *  - **camera target** — the same step re-runs `startFollow` on the new
+ *    sprite. The old sprite is destroyed, so a missed re-follow is a camera
+ *    parked on a dead object, not a stale-but-working one.
+ *  - **HUD** — `rebuildLeader` re-runs the turn system, whose first act is
+ *    `syncEntities`; the status panel reads `playerEntity()` and therefore
+ *    follows without knowing a switch happened.
+ *  - **Z-target** — `resetTargeting` drops the rotation lock, which was an
+ *    aim struck from the OLD leader's tile at a foe that may not even be in
+ *    the new one's line of sight.
+ */
+
+/** A party member's live progress, carried across any rebuild of the floor. */
+export interface PartyCarry {
+    stats: EntityStats;
+    moves: string[];
+    /** Remaining PP in slot order (the tracker is rebuilt per floor). */
+    pp?: number[];
+}
+
+/** Why a requested switch was declined. Every one of these is player-visible. */
+export type LeaderSwitchRefusal =
+    /** No live run, or the leader is down (the run is ending, not swapping). */
+    | 'no-run'
+    /** Mid-turn. The swap is free, but it still happens between turns. */
+    | 'not-your-turn'
+    /** Not a party ally we can promote (a peer mirror, an escort, a typo). */
+    | 'unknown-ally'
+    /** Fainted allies sit out the rest of the run — they cannot take point. */
+    | 'ally-down'
+    /** EoS rule: never hand over the reins with something swinging at you. */
+    | 'foe-adjacent'
+    /** Boss cutscene, pit/dojo copies, or an MP session with peers. */
+    | 'locked';
+
+/** What the caller needs to know about one candidate, to decide. */
+export interface SwitchCandidate {
+    id: string;
+    speciesName: string;
+    /** Sprite id (4-digit dex) for the rebuilt leader. */
+    pokemonId: string;
+    tile: GridPosition;
+    fainted: boolean;
+}
+
+export interface LeaderSwitchRequest {
+    candidates: readonly SwitchCandidate[];
+    allyId: string;
+    /** `DungeonTurnStore.dungeonActive()`. */
+    dungeonActive: boolean;
+    /** `DungeonTurnStore.isPlayerTurn()`. */
+    playerTurn: boolean;
+    /**
+     * `DungeonTurnStore.canSwitchLeader()` — the foe-adjacency half of the
+     * EoS rule AND the scene's lock, already folded together.
+     */
+    canSwitchLeader: boolean;
+    /** `DungeonTurnStore.leaderSwitchLocked()` — tells the two halves apart
+     *  so the refusal message can say WHICH rule stopped it. */
+    locked: boolean;
+}
+
+/**
+ * The guard, as one pure function so the ground menu can grey the entry out
+ * on exactly the rule the scene will refuse on.
+ */
+export function leaderSwitchRefusal(req: LeaderSwitchRequest): LeaderSwitchRefusal | null {
+    if (!req.dungeonActive) return 'no-run';
+    if (req.locked) return 'locked';
+    const candidate = req.candidates.find(c => c.id === req.allyId);
+    if (!candidate) return 'unknown-ally';
+    if (candidate.fainted) return 'ally-down';
+    if (!req.playerTurn) return 'not-your-turn';
+    if (!req.canSwitchLeader) return 'foe-adjacent';
+    return null;
+}
+
+/** i18n key for a refusal (`story.party.switch.refuse.*`). */
+export function leaderSwitchRefusalKey(refusal: LeaderSwitchRefusal): string {
+    return `story.party.switch.refuse.${refusal}`;
+}
+
+/**
+ * Re-key the captured party carry around a promotion.
+ *
+ * The floor-rebuild machinery keys progress by ROLE, not by name: one
+ * `carryOver` for whoever the input drives and an `allyCarry` map for
+ * everyone else. A promotion therefore has to trade those two entries over
+ * before the rebuild runs, or the new leader wakes up with the old leader's
+ * HP and the old leader is respawned at full.
+ *
+ * Mutates `allyCarry` in place (the scene owns that map) and returns the
+ * carry the promoted member should lead with, or null when it has none —
+ * a fainted ally, which `leaderSwitchRefusal` has already declined.
+ */
+export function repointPartyCarry(
+    leaderCarry: PartyCarry | undefined,
+    allyCarry: Map<string, PartyCarry>,
+    promotedAllyId: string,
+    oldLeaderRosterId: string | undefined,
+): PartyCarry | null {
+    const promoted = allyCarry.get(promotedAllyId);
+    if (!promoted) return null;
+    allyCarry.delete(promotedAllyId);
+    // A leader with no carry can't happen on a live floor (captureParty runs
+    // first), but an old leader whose roster id we can't name would silently
+    // drop its progress — so this is a guard, not a convenience.
+    if (leaderCarry && oldLeaderRosterId) {
+        allyCarry.set(oldLeaderRosterId, leaderCarry);
+    }
+    return promoted;
+}
+
+/**
+ * Everything the switch script needs from the dungeon scene. Kept narrow on
+ * purpose: each method is one of the seven steps, so the spec asserts the
+ * script, not the scene.
+ */
+export interface LeaderSwitchHost {
+    /** The candidates + store flags for `leaderSwitchRefusal`. */
+    request(allyId: string): LeaderSwitchRequest;
+    /** Snapshot every living party member's stats/moves/PP. */
+    captureParty(): void;
+    /**
+     * Trade the captured leader/ally carry entries (`repointPartyCarry`).
+     * False when there was nothing to promote — abort rather than rebuild.
+     */
+    repointCarry(allyId: string): boolean;
+    /** Promote in the roster, so run-end persistence writes the right entry. */
+    promoteInRoster(allyId: string): Promise<void>;
+    /** Rebuild the input-driven sprite at `at`: camera + HUD follow it. */
+    rebuildLeader(pokemonId: string, at: GridPosition): Promise<void>;
+    /** Drop the rotation lock — it was the old leader's aim. */
+    resetTargeting(): void;
+    /** Combat-log line, already resolved to the player's language. */
+    announce(candidate: SwitchCandidate): void;
+}
+
+/**
+ * Hand the input to `allyId`. Returns the refusal, or null on success.
+ *
+ * Order matters and is the reason this is a script:
+ *   1. refuse early — nothing below is undoable cheaply;
+ *   2. capture the party BEFORE the roster moves, so the snapshot is of the
+ *      board as the player last saw it;
+ *   3. repoint the carry while we still know who the old leader was;
+ *   4. promote in the roster;
+ *   5. rebuild (input + camera + HUD in one step, by construction);
+ *   6. drop the old leader's targeting;
+ *   7. say so.
+ */
+export async function switchDungeonLeader(
+    host: LeaderSwitchHost,
+    allyId: string,
+): Promise<LeaderSwitchRefusal | null> {
+    const request = host.request(allyId);
+    const refusal = leaderSwitchRefusal(request);
+    if (refusal) return refusal;
+
+    const candidate = request.candidates.find(c => c.id === allyId)!;
+
+    host.captureParty();
+    if (!host.repointCarry(allyId)) return 'ally-down';
+    await host.promoteInRoster(allyId);
+    await host.rebuildLeader(candidate.pokemonId, candidate.tile);
+    host.resetTargeting();
+    host.announce(candidate);
+    return null;
+}

@@ -1767,7 +1767,58 @@
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
             "teammates": "tus compañeros",
-            "done": "listo"
+            "done": "listo",
+            "menu": {
+                "title": "Equipo",
+                "empty": "Ahora mismo no te acompaña nadie.",
+                "tactics": "Tácticas",
+                "hint": "Decide cómo lucha un compañero, o cédele el mando."
+            },
+            "tactics": {
+                "title": "Tácticas",
+                "aria": "Tácticas de {{name}}",
+                "set": "{{name}}: {{tactic}}",
+                "together": {
+                    "label": "¡Vamos juntos!",
+                    "hint": "Se queda contigo y golpea lo que se acerque."
+                },
+                "go-after-foes": {
+                    "label": "¡A por los enemigos!",
+                    "hint": "Persigue todo lo que vea, por lejos que esté."
+                },
+                "avoid-front": {
+                    "label": "¡Evita la primera línea!",
+                    "hint": "Ataca a distancia y retrocede ante quien se le acerque."
+                },
+                "get-away": {
+                    "label": "¡Aléjate de aquí!",
+                    "hint": "Huye de todos los enemigos. Solo lucha acorralado."
+                },
+                "wait-there": {
+                    "label": "¡Espera ahí!",
+                    "hint": "No se mueve y golpea a lo que entre a su alcance."
+                },
+                "avoid-trouble": {
+                    "label": "¡Evita los problemas!",
+                    "hint": "No lucha en absoluto: solo te sigue."
+                },
+                "group-safety": {
+                    "label": "¡Seguridad en grupo!",
+                    "hint": "Se queda a tu lado antes que nada."
+                }
+            },
+            "switch": {
+                "action": "Cambiar a {{name}}",
+                "done": "¡{{name}} toma el mando!",
+                "refuse": {
+                    "no-run": "No hay ninguna expedición que liderar.",
+                    "not-your-turn": "¡Espera a que sea tu turno!",
+                    "unknown-ally": "No puedes liderar con ese Pokémon.",
+                    "ally-down": "Está debilitado: no puede tomar el mando.",
+                    "foe-adjacent": "¡No con un enemigo justo a tu lado!",
+                    "locked": "Aquí no puedes cambiar de líder."
+                }
+            }
         },
         "settings": {
             "interface": {

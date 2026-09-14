@@ -67,6 +67,7 @@ import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
+import type { AllyTactic } from './ally-tactics';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
@@ -2465,8 +2466,8 @@ export class TurnEngine implements TurnEngineContext {
      * undefined — the 'fall back' tactic never fired outside speed
      * sub-rounds (2026-07-22 bug).
      */
-    getAllyTactic(): 'normal' | 'retreat' {
-        return this.store.allyTactic();
+    getAllyTactic(entityId: string): AllyTactic {
+        return this.store.allyTacticFor(entityId);
     }
 
     addDamageTrace(trace: DamageTrace): void {
@@ -3280,7 +3281,7 @@ export class TurnEngine implements TurnEngineContext {
             isRunning: () => this.isRunning(),
             getRoomIndex: pos => this.getRoomIndex(pos),
             getDungeonLevel: () => this.getDungeonLevel(),
-            getAllyTactic: () => this.getAllyTactic(),
+            getAllyTactic: (entityId: string) => this.getAllyTactic(entityId),
             addDamageTrace: trace => this.addDamageTrace(trace),
             applyStatusToEntity: (target, status) => this.applyStatusToEntity(target, status),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),

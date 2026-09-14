@@ -18,6 +18,7 @@ import {
     iqDedicatedTraveler,
 } from './iq-skills';
 import { WEATHER_SETTING_MOVES } from './move-support';
+import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
 
 /**
  * PMD-faithful enemy AI.
@@ -99,6 +100,25 @@ export class EnemyAI {
         const inRoom = this.isInRoom(entity.position, isWalkable);
         const sightRange = inRoom ? BALANCE.roomSight : BALANCE.corridorSight;
 
+        // Standing orders (doc 30 §1.5). Enemies carry none, so `orders` is
+        // null for them and every gate below reads exactly as it did before
+        // tactics existed — this is an overlay on the table, not a fork.
+        const orders: AllyTacticRules | null = entity.isAlly
+            ? allyTacticRules(context.getAllyTactic?.(entity.id))
+            : null;
+        const leader = entity.isAlly ? context.getEntitiesById?.('player') : undefined;
+
+        // "Group safety": rejoining the leader outranks everything, foes
+        // included — decided before we even look for a target.
+        if (
+            orders?.regroup &&
+            orders.roam &&
+            leader &&
+            !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)
+        ) {
+            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+        }
+
         // Try to detect the nearest hostile target
         let player = this.findTarget(entity, context, isWalkable, sightRange);
 
@@ -113,10 +133,18 @@ export class EnemyAI {
         // turn (once) instead of pressing the attack. Flag is set in combat.
         if (entity.stats.waryRetreat) {
             entity.stats.waryRetreat = false;
-            if (player && !movementOnly) {
+            if (player && !movementOnly && orders?.roam !== false) {
                 const away = this.retreatStep(entity, player.position, context, moveWalkable);
                 if (away) return away;
             }
+        }
+
+        // "Avoid trouble": the foe is seen and deliberately ignored. Memory
+        // still updates (the ally knows it is there) — it simply never buys
+        // a turn with it.
+        if (player && orders && !orders.engage) {
+            this.updateMemory(entity, player.position, true);
+            return this.holdStation(entity, context, moveWalkable, isWalkable, orders, leader);
         }
 
         if (player) {
@@ -125,22 +153,32 @@ export class EnemyAI {
 
             const dist = chebyshev(entity.position, player.position);
 
-            // Party tactic 'fall back' (ground menu): allies retreat from
-            // visible foes instead of engaging — but a CORNERED ally (no
-            // retreat step available) falls through and fights normally.
-            if (
-                entity.isAlly &&
-                !movementOnly &&
-                context.getAllyTactic?.() === 'retreat'
-            ) {
+            // "Get away from here": break off from every visible foe — but a
+            // CORNERED ally (no retreat step available) falls through and
+            // fights normally.
+            if (orders?.flee && orders.roam && !movementOnly) {
                 const away = this.retreatStep(entity, player.position, context, moveWalkable);
                 if (away) return away;
             }
 
             if (!movementOnly) {
+                // "Avoid the front": fire from where it stands, and refuse to
+                // share a tile edge with anything. Tried BEFORE the ranged
+                // attack so backing off wins over a point-blank shot.
+                if (orders?.keepBack && dist <= 1 && orders.roam) {
+                    const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                    if (away) return away;
+                }
+
                 // Dedicated Traveler [Ally] closes the gap rather than sniping —
-                // it "moves before attacking" when not already adjacent.
-                if (entity.isAlly && dist > 1 && iqDedicatedTraveler(entity)) {
+                // it "moves before attacking" when not already adjacent. Orders
+                // that forbid closing the gap outrank the IQ skill.
+                if (
+                    entity.isAlly &&
+                    dist > 1 &&
+                    iqDedicatedTraveler(entity) &&
+                    orders?.pursue !== false
+                ) {
                     return this.pursueTarget(entity, player.position, context, moveWalkable);
                 }
                 // 1. Try ranged attack
@@ -187,6 +225,18 @@ export class EnemyAI {
                             const c2 = { x: entity.position.x, y: entity.position.y + dy };
                             if (!isWalkable(c1) || !isWalkable(c2)) {
                                 // Can't melee through corner — pursue instead
+                                // (orders that forbid closing the gap hold it
+                                // in place rather than walking it round).
+                                if (orders && !orders.pursue) {
+                                    return this.holdStation(
+                                        entity,
+                                        context,
+                                        moveWalkable,
+                                        isWalkable,
+                                        orders,
+                                        leader,
+                                    );
+                                }
                                 return this.pursueTarget(
                                     entity,
                                     player.position,
@@ -205,7 +255,19 @@ export class EnemyAI {
                 }
             }
 
-            // 3. Pursue — move toward player with diagonal preference
+            // 3. Pursue — move toward player with diagonal preference.
+            // Orders decide whether the gap may be closed at all, and how far
+            // from the leader the chase is allowed to wander.
+            if (orders && !this.mayChase(entity, player.position, orders, leader)) {
+                return this.holdStation(
+                    entity,
+                    context,
+                    moveWalkable,
+                    isWalkable,
+                    orders,
+                    leader,
+                );
+            }
             return this.pursueTarget(entity, player.position, context, moveWalkable);
         }
 
@@ -213,7 +275,7 @@ export class EnemyAI {
         this.updateMemory(entity, undefined, false);
         const mem = this.getMemoryTarget(entity);
 
-        if (mem) {
+        if (mem && (!orders || this.mayChase(entity, mem, orders, leader))) {
             // Move toward last known position
             const atTarget = entity.position.x === mem.x && entity.position.y === mem.y;
             if (atTarget) {
@@ -226,15 +288,64 @@ export class EnemyAI {
 
         // Allies with nothing to fight stay with the leader (PMD follow)
         if (entity.isAlly) {
-            const leader = context.getEntitiesById?.('player');
-            if (leader && !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)) {
-                return this.pursueTarget(entity, leader.position, context, moveWalkable);
-            }
-            return { type: 'wait' };
+            return this.holdStation(
+                entity,
+                context,
+                moveWalkable,
+                isWalkable,
+                orders ?? allyTacticRules(undefined),
+                leader,
+            );
         }
 
         // No target — wander (corridor-aware)
         return this.wander(entity, context, moveWalkable);
+    }
+
+    /**
+     * May this ally spend the turn closing on `target`?
+     *
+     * Two gates, in the order the orders table declares them: `pursue` is the
+     * outright ban ("Avoid the front", "Wait there", "Group safety" — those
+     * fight what comes to them), and `leash` bounds a permitted chase to
+     * `BALANCE.allyLeashRange` of the leader so "Let's go together" stays
+     * *together* instead of drifting off down a corridor after a Zubat.
+     * Leaderless (an escort, or a leader the context can't resolve) means no
+     * leash to measure — the chase is allowed.
+     */
+    private static mayChase(
+        entity: DungeonEntity,
+        target: GridPosition,
+        orders: AllyTacticRules,
+        leader: DungeonEntity | undefined,
+    ): boolean {
+        if (!orders.roam || !orders.pursue) return false;
+        if (!orders.leash || !leader) return true;
+        // Measured from the TARGET, not from the next step: a chase that ends
+        // outside the leash is refused up front rather than one tile at a
+        // time, which is what stops the ally oscillating at the boundary.
+        return chebyshev(target, leader.position) <= BALANCE.allyLeashRange;
+    }
+
+    /**
+     * What an ally does with a turn it refuses to spend fighting: close on
+     * the leader if it has drifted, otherwise stand. "Wait there" does not
+     * even do that — it holds the tile it was left on, which is the whole
+     * point of the order.
+     */
+    private static holdStation(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
+        isWalkable: (pos: GridPosition) => boolean,
+        orders: AllyTacticRules,
+        leader: DungeonEntity | undefined,
+    ): EntityAction {
+        if (!orders.roam) return { type: 'wait' };
+        if (leader && !this.isEffectivelyAdjacent(entity.position, leader.position, isWalkable)) {
+            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+        }
+        return { type: 'wait' };
     }
 
     /**

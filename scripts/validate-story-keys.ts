@@ -29,6 +29,15 @@ const RESIDENT_MOODS = ['settled', 'restless', 'fond'];
 const RESIDENT_LINE_COUNT = 2;
 /** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
 const HOME_VISIBILITIES = ['private', 'friends', 'public'];
+/** doc 30 §1.5 / ally-tactics.ts ALLY_TACTICS — the ground menu's order list. */
+const ALLY_TACTICS = [
+    'together', 'go-after-foes', 'avoid-front', 'get-away',
+    'wait-there', 'avoid-trouble', 'group-safety',
+];
+/** doc 30 §1.5 / leader-switch.ts LeaderSwitchRefusal — why a swap was declined. */
+const LEADER_SWITCH_REFUSALS = [
+    'no-run', 'not-your-turn', 'unknown-ally', 'ally-down', 'foe-adjacent', 'locked',
+];
 
 /**
  * Furniture ids, read out of the registry's own rows.
@@ -220,6 +229,15 @@ const VARIANTS = [
     ...RESIDENT_MOODS.flatMap(mood =>
         Array.from({ length: RESIDENT_LINE_COUNT }, (_, i) => `story.home.resident.${mood}.${i + 1}`),
     ),
+    // Ally tactics + the leader switch (doc 30 §1.5). Both families are
+    // built from their unions (`allyTacticLabelKey`, `leaderSwitchRefusalKey`),
+    // so the scanner sees neither — enumerating them here is what stops a
+    // new tactic or a new refusal shipping without its line.
+    ...ALLY_TACTICS.flatMap(t => [
+        `story.party.tactics.${t}.label`,
+        `story.party.tactics.${t}.hint`,
+    ]),
+    ...LEADER_SWITCH_REFUSALS.map(r => `story.party.switch.refuse.${r}`),
 ];
 
 // Quick Chat (doc 23): keys are built as `story.quickchat.${group}.${id}`

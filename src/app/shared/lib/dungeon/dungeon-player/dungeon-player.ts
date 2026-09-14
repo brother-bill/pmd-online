@@ -704,6 +704,24 @@ export class DungeonPlayer {
     }
 
     /**
+     * Drop every scrap of Z-target state: the held rotation lock, the
+     * cycle position, a swallowed mid-step press, and the overlay.
+     *
+     * Called on a mid-dungeon leader switch (doc 30 §1.5). A switch usually
+     * builds a fresh DungeonPlayer, where all of this is already zero — but
+     * the invariant is "the new leader aims from scratch", and an aim struck
+     * from the old leader's tile at an enemy the new one may not even see is
+     * exactly the thing that must not survive. Stating it here means the
+     * switch does not depend on the rebuild happening to be total.
+     */
+    resetTargeting(): void {
+        this.rotationLocked = false;
+        this.targetCycleIndex = 0;
+        this.queuedFaceEnemy = false;
+        this.clearRotationOverlay();
+    }
+
+    /**
      * Z / gamepad-Y targeting: snap facing to the nearest visible enemy;
      * each press cycles to the next one (nearest first).
      */
