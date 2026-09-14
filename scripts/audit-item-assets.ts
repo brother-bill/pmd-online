@@ -73,7 +73,9 @@ if (itemTextures.length < 50) {
     console.error(`✗ only ${itemTextures.length} item textures found — the scanner is stale`);
     process.exit(1);
 }
-if (propTextures.length < 16) {
+// 50 after doc 31 §4 D1 unlocked the dump's unused stills and the three
+// statues (was 16: the six originals plus A6's ten flower strips).
+if (propTextures.length < 48) {
     console.error(`✗ only ${propTextures.length} furniture props found — the scanner is stale`);
     process.exit(1);
 }

@@ -1,7 +1,9 @@
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { ITEM_REGISTRY } from './item-registry';
 import { BALANCE } from './balance.config';
-import { unlockedSwatches } from './swatch-registry';
+import { getSwatchDef, unlockedSwatches } from './swatch-registry';
+import { getFurnitureDef } from './furniture-registry';
+import type { FurnitureCategory } from './furniture-registry';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
@@ -29,6 +31,52 @@ export interface ShopStockEntry {
     qty: number;
     buyPrice: number;
     sellPrice: number;
+    /**
+     * One-of-a-kind, so a "×1" beside its name is noise. True for swatches
+     * (you own a wallpaper or you do not); the counter reads this rather than
+     * asking which TAB it is on, which is what lets one tab mix a daily-roll
+     * furniture row with the swatch shelf (doc 31 §4 D1, the Floor tab).
+     */
+    unique?: boolean;
+}
+
+/**
+ * The Wares counter's tab strip (doc 31 §4 D1 / §2.3).
+ *
+ * Nine of the ten come off the furniture row's own `category`; `wallpaper` is
+ * the swatch registry's, which is why this union is wider than
+ * `FurnitureCategory` rather than the same type reused.
+ */
+export type WaresCategory = FurnitureCategory | 'wallpaper';
+
+/**
+ * In tab order, which is doc 31 §4 D1's order and not alphabetical: indoor
+ * furnishings first (the shelves you browse), then the surfaces you cover —
+ * rugs, wallpaper, floor — last, because those are the ones you pick once.
+ */
+export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] = [
+    { key: 'seating', label: 'Seating' },
+    { key: 'tables', label: 'Tables' },
+    { key: 'storage', label: 'Storage' },
+    { key: 'wall-art', label: 'Wall art' },
+    { key: 'statues', label: 'Statues' },
+    { key: 'plants', label: 'Plants' },
+    { key: 'outdoor', label: 'Outdoor' },
+    { key: 'rugs', label: 'Rugs' },
+    { key: 'wallpaper', label: 'Wallpaper' },
+    { key: 'floor', label: 'Floor' },
+] as const;
+
+/**
+ * Which shelf an id belongs on, or undefined for anything that is not sold at
+ * the Wares counter. A swatch answers from its SECTION (a wall swatch is a
+ * wallpaper, a floor swatch is a floor); everything else from the furniture
+ * row's `category`.
+ */
+export function waresCategory(itemKey: string): WaresCategory | undefined {
+    const swatch = getSwatchDef(itemKey);
+    if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
+    return getFurnitureDef(itemKey)?.category;
 }
 
 const MIN_STOCK = 6;
@@ -167,6 +215,7 @@ export function swatchShelf(cleared: ReadonlySet<string>): ShopStockEntry[] {
                 qty: 1,
                 buyPrice: pricing?.buyPrice ?? BALANCE.wallpaperPrice,
                 sellPrice: pricing?.sellPrice ?? BALANCE.swatchSellPrice,
+                unique: true,
             };
         })
         .sort((a, b) => a.itemKey.localeCompare(b.itemKey));

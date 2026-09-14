@@ -10,6 +10,7 @@ import {
 import { ITEM_REGISTRY } from './item-registry';
 import { SWATCH_LIST, unlockedSwatches } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { WARES_CATEGORIES, waresCategory } from './shop.config';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -91,6 +92,74 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         const bed = getFurnitureDef('bed')!; // rotations: 4
         expect(allowedRotations(bed)).toEqual([0, 1, 2, 3]);
         expect(nextRotation(bed, 3)).toBe(0);
+    });
+
+    it('unlocks the dump stills and the three statues as real art (doc 31 D1)', () => {
+        const real = all.filter(def => !def.placeholder);
+        expect(real.length).toBe(50);
+        for (const id of [
+            'flowerpot_pink', 'flowerpot_white', 'hedge',
+            'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',
+            'logs_small', 'logs_large', 'logs_stacked', 'trunk_small', 'trunk_large',
+            'tree_town', 'berry_basket_blue', 'berry_basket_red',
+            'block_blank', 'block_guild', 'block_vault', 'chest_open', 'storage_box',
+            'mission_board', 'sign_crossroads', 'tent_plain', 'house_normal',
+            'fairy_ring', 'tile_compass', 'tile_rescue', 'tile_reset', 'tile_shop',
+            'tile_switch', 'tile_wonder',
+            'statue_guild', 'statue_dungeon', 'statue_friend',
+        ]) {
+            const def = getFurnitureDef(id);
+            expect(def, `${id} missing`).toBeDefined();
+            expect(def!.placeholder, id).toBeUndefined();
+            expect(def!.baseTexture, id).not.toBe('');
+            // Still squares, not strips — `prop()`, never `animatedProp()`.
+            expect(def!.animated, id).toBeUndefined();
+        }
+    });
+
+    it('keeps every footprint inside the 4×3 ceiling doc 31 §3 states', () => {
+        // The yard is 8×4 and the smallest room 8×6, so a piece wider than
+        // this places nowhere — which is a catalogue row you can buy and
+        // never put down, the worst failure this table has.
+        for (const def of all) {
+            expect(def.footprint.w, def.id).toBeLessThanOrEqual(4);
+            expect(def.footprint.h, def.id).toBeLessThanOrEqual(4);
+            expect(Math.min(def.footprint.w, def.footprint.h), def.id).toBeLessThanOrEqual(3);
+        }
+    });
+
+    it('files every piece on a Wares shelf, and leaves Wallpaper to the swatches', () => {
+        const shelves = new Set(WARES_CATEGORIES.map(c => c.key));
+        const used = new Set<string>();
+        for (const def of all) {
+            expect(shelves.has(def.category), `${def.id} → ${def.category}`).toBe(true);
+            // `wallpaper` is the swatch registry's shelf; a furniture row on
+            // it would be unreachable behind 198 swatches.
+            expect(def.category, def.id).not.toBe('wallpaper');
+            used.add(def.category);
+        }
+        // Every tab the counter renders has something that can land on it —
+        // an always-empty tab is a promise the shop cannot keep.
+        for (const shelf of shelves) {
+            if (shelf === 'wallpaper') continue;
+            expect(used.has(shelf), `nothing is filed under ${shelf}`).toBe(true);
+        }
+    });
+
+    it('routes swatches to the Wallpaper and Floor shelves by section', () => {
+        for (const swatch of SWATCH_LIST) {
+            expect(waresCategory(swatch.id), swatch.id).toBe(
+                swatch.section === 'wall' ? 'wallpaper' : 'floor',
+            );
+        }
+        expect(waresCategory('oran_berry')).toBeUndefined();
+    });
+
+    it('never lets a yard-only piece be barred from the yard', () => {
+        for (const def of all) {
+            if (def.yardOnly) expect(def.outdoors, def.id).toBe(true);
+        }
+        expect(getFurnitureDef('house_normal')!.yardOnly).toBe(true);
     });
 
     it('only lets surface pieces sit on something and only tables be tables', () => {

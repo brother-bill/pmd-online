@@ -12,10 +12,12 @@ import { BALANCE } from './balance.config';
  * placement data below, which extends the `ObjectConfig` shape dungeons
  * already render objects with.
  *
- * ART (doc 22 §8): sixteen props exist on the CDN under `objects/` today —
- * the original six stills, plus the ten animated flower strips A6 added
- * (doc 30 §3.2), which are drawn from the sheet atlas rather than a plain
- * image and are the only rows whose art MOVES. Every
+ * ART (doc 22 §8, doc 31 §4 D1): fifty props exist on the CDN under
+ * `objects/` today — the original six stills, the ten animated flower strips
+ * A6 added (doc 30 §3.2, the only rows whose art MOVES, drawn from the sheet
+ * atlas rather than a plain image), and the thirty-four D1 unlocked: the
+ * dump's unused stills, which had been sitting on the CDN drawn by nobody,
+ * plus the three statues that until 2026-09-14 only existed packed. Every
  * other launch row ships as a **labelled placeholder primitive** — a first-
  * class state, not a bug: the editor, the rules, the persistence and the
  * visiting all ship and get tested against the real catalogue shape, and a
@@ -37,6 +39,35 @@ export const FURNITURE_LAYERS: readonly FurnitureLayer[] = [
     'wall',
     'surface',
 ] as const;
+
+/**
+ * Shelf a piece sits on at the Kecleon Wares counter (doc 31 §4 D1).
+ *
+ * A SHOP taxonomy, not the layer stack: the flowers are `layer: 'floor'` and
+ * belong under Plants, a cushion is `layer: 'rug'` and belongs under Rugs.
+ * Doc 31 §2.3 sketches twelve tabs; D1 ships the ten it named, so two of that
+ * list fold until there is enough in them to fill a shelf of their own — beds
+ * ride with `seating` (things you rest on) and lighting with `tables` (a lamp
+ * and a candle are what stands on one). The folded rows say so in a comment,
+ * so a later tab split knows exactly what to pull back out.
+ *
+ * `statues` is the sculpture shelf in the broad sense doc 31 §2.3 meant —
+ * statues and the standing ornaments that read like them (a stone lantern, a
+ * bell, an aquarium), not "things carved out of rock".
+ *
+ * `wallpaper` is deliberately absent: it is the SWATCH registry's shelf and
+ * no furniture row may claim it. `shop.config.ts` adds it to the tab strip.
+ */
+export type FurnitureCategory =
+    | 'seating'
+    | 'tables'
+    | 'storage'
+    | 'wall-art'
+    | 'statues'
+    | 'plants'
+    | 'outdoor'
+    | 'rugs'
+    | 'floor';
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
@@ -76,7 +107,17 @@ export interface FurnitureDef extends ObjectConfig {
     interact?: 'sit' | 'sleep' | 'read' | 'chest';
     /** May be placed in the exterior yard slots. */
     outdoors?: boolean;
+    /**
+     * And ONLY there. `outdoors` widens where a piece may go; this narrows
+     * it, which the yard's own rule cannot express — a whole house is not a
+     * thing you stand in the living room (doc 31 §4 D1). Implies `outdoors`;
+     * `furniture-registry.spec.ts` fails a row that sets one without the
+     * other, because "yard only" with no yard permission places nowhere.
+     */
+    yardOnly?: true;
     size: FurnitureSize;
+    /** Which Wares shelf stocks it (doc 31 §4 D1) — a shop tab, not a layer. */
+    category: FurnitureCategory;
     source: FurnitureSource;
     /** Relative chance in the Wares daily rotation; 0 = never stocked. */
     shopWeight: number;
@@ -125,6 +166,29 @@ const LABELS: Record<string, string> = {
     fish_mount: 'Fish Mount', driftwood_table: 'Driftwood Table', bell: 'Bell',
     lantern_paper: 'Paper Lantern', lantern_stone: 'Stone Lantern',
     bidoof_plaque: 'Bidoof Plaque',
+    // The dump's unused stills, unlocked by doc 31 §4 D1. Named for what the
+    // sheet actually draws (each was viewed at game scale, not guessed from
+    // its key): `Stump_Chair` is a sawn stump you perch on, not a chair, and
+    // the `_Indoors` twin is the same stump with its bark sanded off.
+    flowerpot_pink: 'Pink Flowerpot', flowerpot_white: 'White Flowerpot',
+    hedge: 'Hedge', stump_chair: 'Stump Stool',
+    stump_chair_indoors: 'Sanded Stump Stool', stump_table: 'Stump Table',
+    stump_table_indoors: 'Sanded Stump Table', logs_small: 'Small Log Pile',
+    logs_large: 'Large Log Pile', logs_stacked: 'Stacked Logs',
+    trunk_small: 'Small Trunk', trunk_large: 'Large Trunk',
+    tree_town: 'Town Tree', berry_basket_blue: 'Blue Berry Basket',
+    berry_basket_red: 'Red Berry Basket', block_blank: 'Stone Block',
+    block_guild: 'Guild Block', block_vault: 'Vault Block',
+    chest_open: 'Open Chest', storage_box: 'Storage Box',
+    mission_board: 'Mission Board', sign_crossroads: 'Crossroads Sign',
+    tent_plain: 'Plain Tent', house_normal: 'Little House',
+    fairy_ring: 'Fairy Ring', tile_compass: 'Compass Tile',
+    tile_rescue: 'Rescue Tile', tile_reset: 'Reset Tile',
+    tile_shop: 'Shop Tile', tile_switch: 'Switch Tile',
+    tile_wonder: 'Wonder Tile',
+    // The three statues, unwrapped from the packed dump on 2026-09-14.
+    statue_guild: 'Guild Statue', statue_dungeon: 'Dungeon Statue',
+    statue_friend: 'Friendship Statue',
     // Animated decorations (doc 30 A6). Named for what the art actually is —
     // the strips were viewed frame by frame, not guessed from their keys.
     flowers_town_1: 'Yellow Blossoms', flowers_town_2: 'Red Blossoms',
@@ -191,6 +255,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         interact: 'chest',
+        category: 'storage',
         size: 'medium',
         source: 'wares',
         shopWeight: 6,
@@ -203,6 +268,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         outdoors: true,
         interact: 'read',
+        category: 'outdoor',
         size: 'small',
         source: 'wares',
         shopWeight: 5,
@@ -214,6 +280,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         outdoors: true,
+        category: 'plants',
         size: 'small',
         source: 'wares',
         shopWeight: 8,
@@ -226,6 +293,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 2,
         outdoors: true,
         interact: 'sleep',
+        category: 'outdoor',
         size: 'large',
         source: 'wares',
         shopWeight: 1,
@@ -237,6 +305,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         outdoors: true,
+        category: 'outdoor',
         size: 'small',
         source: 'wares',
         shopWeight: 9,
@@ -248,6 +317,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'outdoor',
         size: 'medium',
         source: 'wares',
         shopWeight: 4,
@@ -270,6 +340,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -282,6 +353,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -294,6 +366,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -306,6 +379,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -318,6 +392,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -330,6 +405,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -342,6 +418,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -354,6 +431,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -366,6 +444,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -378,6 +457,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 1,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'decor',
         source: 'wares',
         shopWeight: 3,
@@ -385,12 +465,471 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Seed_DarkBlue.None',
     }),
 
+    // ─── the dump's unused stills, unlocked (doc 31 §4 D1) ───
+    //
+    // Art that was already on the CDN and drawn by nobody: 31 sheets under
+    // `objects/` plus the three statues that only existed packed until
+    // 2026-09-14. Nothing about the editor, the store, the save schema, the
+    // contracts or the scenes changes for a still prop — doc 31 §1's whole
+    // point — so a row, three i18n lines and a market regen IS the ticket.
+    //
+    // FOOTPRINTS ARE NOT GUESSED. Each one is the sheet's own frame size
+    // divided by the 16px cell `interior-set.ts` draws a footprint at, ties
+    // rounded DOWN (a 24px prop is one cell, not two — the same call the
+    // A6 flower rows made), and clamped to the 4×3 ceiling doc 31 §3 states
+    // for a new sheet. The clamp only ever bites the six biggest squares
+    // (64–112px), and it has to: the yard is 8×4 and the smallest room 8×6,
+    // so a house at its native seven cells would place nowhere at all.
+    // D2 gives tall art its own `art: {w,h}` and feet-anchoring; until then
+    // the footprint is both the grid box and the draw box.
+    //
+    // `interact` is declared where the verb is obvious even though D2 writes
+    // the handlers: the row is where the verb BELONGS, and a chair that
+    // says nothing about sitting is a row somebody has to revisit.
+    prop('flowerpot_pink', 'Flowerpot_Pink.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'small',
+        category: 'plants',
+        source: 'wares',
+        shopWeight: 8,
+        tint: 0xe07fa8,
+        itemTexture: 'Seed_Red.None',
+    }),
+    prop('flowerpot_white', 'Flowerpot_White.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'small',
+        category: 'plants',
+        source: 'wares',
+        shopWeight: 8,
+        tint: 0xe8e2d4,
+        itemTexture: 'Seed_White.None',
+    }),
+    prop('hedge', 'Hedge.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'small',
+        category: 'plants',
+        source: 'wares',
+        shopWeight: 9,
+        tint: 0x4f8f4a,
+        itemTexture: 'Seed_Green.None',
+    }),
+    prop('stump_chair', 'Stump_Chair.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        interact: 'sit',
+        outdoors: true,
+        size: 'small',
+        category: 'seating',
+        source: 'wares',
+        shopWeight: 9,
+        tint: 0x9d7040,
+        itemTexture: 'Stick_White.None',
+    }),
+    prop('stump_chair_indoors', 'Stump_Chair_Indoors.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        interact: 'sit',
+        size: 'small',
+        category: 'seating',
+        source: 'wares',
+        shopWeight: 8,
+        tint: 0xb08a55,
+        itemTexture: 'Stick_White.None',
+    }),
+    prop('stump_table', 'Stump_Table.None', {
+        footprint: { w: 3, h: 3 },
+        layer: 'object',
+        rotations: 1,
+        surfaceSlots: 2,
+        outdoors: true,
+        size: 'large',
+        category: 'tables',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x8a6236,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('stump_table_indoors', 'Stump_Table_Indoors.None', {
+        footprint: { w: 3, h: 3 },
+        layer: 'object',
+        rotations: 1,
+        surfaceSlots: 2,
+        size: 'large',
+        category: 'tables',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xa9793f,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('logs_small', 'Logs_Small.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'small',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 9,
+        tint: 0x8a6b45,
+        itemTexture: 'Stick_DarkBlue.None',
+    }),
+    prop('logs_large', 'Logs_Large.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'medium',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0x7c5c3a,
+        itemTexture: 'Stick_DarkBlue.None',
+    }),
+    prop('logs_stacked', 'Logs_Stacked.Flip', {
+        footprint: { w: 3, h: 3 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'large',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x6f5233,
+        itemTexture: 'Stick_DarkBlue.None',
+    }),
+    prop('trunk_small', 'Trunk_Small.None', {
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'medium',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0x8f6f4a,
+        itemTexture: 'Stick_White.None',
+    }),
+    prop('trunk_large', 'Trunk_Large.None', {
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'medium',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0x7f6142,
+        itemTexture: 'Stick_White.None',
+    }),
+    prop('tree_town', 'Tree_Town.Flip', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 2,
+        outdoors: true,
+        size: 'large',
+        category: 'plants',
+        source: 'wares',
+        shopWeight: 2,
+        tint: 0x3f8f3f,
+        itemTexture: 'Seed_Green.None',
+    }),
+    prop('berry_basket_blue', 'Berry_Basket_Blue.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'small',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 8,
+        tint: 0x4f8fc8,
+        itemTexture: 'Berry_Oran.None',
+    }),
+    prop('berry_basket_red', 'Berry_Basket_Red.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'small',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 8,
+        tint: 0xc85a4a,
+        itemTexture: 'Berry_Sitrus.None',
+    }),
+    prop('block_blank', 'Block_Blank.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'small',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 7,
+        tint: 0xb9b2a4,
+        itemTexture: 'Stone_White.None',
+    }),
+    prop('block_guild', 'Block_Guild.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'small',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xa98a5a,
+        itemTexture: 'Stone_Brown.None',
+    }),
+    prop('block_vault', 'Block_Vault.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'small',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0x6f6f78,
+        itemTexture: 'Stone_Black.None',
+    }),
+    prop('chest_open', 'Chest_Open.None', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 1,
+        interact: 'chest',
+        outdoors: true,
+        size: 'large',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 2,
+        tint: 0xd8a24a,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('storage_box', 'Storage.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 2,
+        interact: 'chest',
+        size: 'medium',
+        category: 'storage',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xb2793a,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('mission_board', 'Mission_Board.None', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 1,
+        interact: 'read',
+        outdoors: true,
+        size: 'large',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 2,
+        tint: 0x9a7b4f,
+        itemTexture: 'Disc_Blue.None',
+    }),
+    prop('sign_crossroads', 'Sign_Crossroads.Flip', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 2,
+        interact: 'read',
+        outdoors: true,
+        size: 'large',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x8f7147,
+        itemTexture: 'Stick_White.None',
+    }),
+    prop('tent_plain', 'Tent_Plain.Flip', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 2,
+        interact: 'sleep',
+        outdoors: true,
+        size: 'large',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 2,
+        tint: 0xc9b98a,
+        itemTexture: 'Scarf_Green.None',
+    }),
+    // The one row that needed a new placement rule. A whole house is not a
+    // thing you stand in the living room, and `outdoors` alone cannot say
+    // that — it widens, it does not narrow (see `yardOnly`).
+    prop('house_normal', 'House_Normal.None', {
+        footprint: { w: 4, h: 3 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        yardOnly: true,
+        size: 'large',
+        category: 'outdoor',
+        source: 'wares',
+        shopWeight: 1,
+        tint: 0xc08a5a,
+        itemTexture: 'Stone_Brown.None',
+    }),
+    prop('fairy_ring', 'Fairy_Ring.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'plants',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xc88fd0,
+        itemTexture: 'Seed_Green.None',
+    }),
+    // The six `Tile_*` squares as 1×1 floor decor (doc 31 §4 D1). They are
+    // the dungeon's own tile art and they DO nothing here — a Wonder Tile in
+    // your cabin is a rug with a story, not a trap — so they are walkable
+    // floor rows in the ambient `decor` band, priced to pave a path with.
+    prop('tile_compass', 'Tile_Compass.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0x5f9fd0,
+        itemTexture: 'Orb_Blue.None',
+    }),
+    prop('tile_rescue', 'Tile_Rescue.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xd05f5f,
+        itemTexture: 'Orb_Red.None',
+    }),
+    prop('tile_reset', 'Tile_Reset.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xdad2c0,
+        itemTexture: 'Orb_White.None',
+    }),
+    prop('tile_shop', 'Tile_Shop.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xe8c84a,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('tile_switch', 'Tile_Switch.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0x5fb87f,
+        itemTexture: 'Orb_Green.None',
+    }),
+    prop('tile_wonder', 'Tile_Wonder.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        category: 'floor',
+        source: 'wares',
+        shopWeight: 6,
+        tint: 0xa87fd0,
+        itemTexture: 'Orb_Purple.None',
+    }),
+    // ─── the three statues (doc 31 §1, unwrapped 2026-09-14) ───
+    // 32² art on a 1×1 base, which is the squash doc 31 §2.3 files against
+    // `interior-set.ts` and D2 fixes with feet-anchoring. One cell is the
+    // right GRID box for a statue either way — you walk past it, you do not
+    // walk around a 2×2 plinth — so the footprint is not the thing to bend.
+    prop('statue_guild', 'Statue_Guild.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'medium',
+        category: 'statues',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x9a8a7a,
+        itemTexture: 'Rock_Purple.None',
+    }),
+    prop('statue_dungeon', 'Statue_Dungeon.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'medium',
+        category: 'statues',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x76767e,
+        itemTexture: 'Stone_Black.None',
+    }),
+    prop('statue_friend', 'Statue_Friend.None', {
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        size: 'medium',
+        category: 'statues',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xd0b08a,
+        itemTexture: 'Stone_White.None',
+    }),
+
     // ─── core catalogue: art pending (doc 22 §8, ~24 pieces) ───
+    // doc 31 §2.3's Beds tab folds into `seating` until there is more than
+    // one bed: a tab with a single row in it is a tab nobody presses twice.
     placeholder('bed', {
         footprint: { w: 2, h: 3 },
         layer: 'object',
         rotations: 4,
         interact: 'sleep',
+        category: 'seating',
         size: 'large',
         source: 'wares',
         shopWeight: 3,
@@ -402,6 +941,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
+        category: 'tables',
         size: 'medium',
         source: 'wares',
         shopWeight: 7,
@@ -413,6 +953,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 4,
         interact: 'sit',
+        category: 'seating',
         size: 'small',
         source: 'wares',
         shopWeight: 9,
@@ -424,6 +965,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 4,
         interact: 'sit',
+        category: 'seating',
         size: 'medium',
         source: 'wares',
         shopWeight: 6,
@@ -435,6 +977,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         interact: 'read',
+        category: 'storage',
         size: 'medium',
         source: 'wares',
         shopWeight: 6,
@@ -446,6 +989,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'rug',
         rotations: 1,
         walkable: true,
+        category: 'rugs',
         size: 'small',
         source: 'wares',
         shopWeight: 8,
@@ -457,16 +1001,20 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'rug',
         rotations: 2,
         walkable: true,
+        category: 'rugs',
         size: 'small',
         source: 'wares',
         shopWeight: 7,
         tint: 0x4f8f8f,
         itemTexture: 'Bow_Silver.None',
     }),
+    // Likewise §2.3's Lighting tab, folded into `tables` — a lamp and a
+    // candle are what stands on one, and `candle` is already a surface row.
     placeholder('lamp', {
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
+        category: 'tables',
         size: 'small',
         source: 'wares',
         shopWeight: 9,
@@ -478,6 +1026,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'plants',
         size: 'small',
         source: 'wares',
         shopWeight: 9,
@@ -489,6 +1038,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         outdoors: true,
+        category: 'plants',
         size: 'medium',
         source: 'wares',
         shopWeight: 6,
@@ -500,6 +1050,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'storage',
         size: 'small',
         source: 'loot',
         shopWeight: 8,
@@ -513,6 +1064,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'storage',
         size: 'small',
         source: 'loot',
         shopWeight: 7,
@@ -526,6 +1078,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'rug',
         rotations: 1,
         walkable: true,
+        category: 'rugs',
         size: 'small',
         source: 'loot',
         shopWeight: 9,
@@ -538,6 +1091,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'medium',
         source: 'wares',
         shopWeight: 5,
@@ -548,6 +1102,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'small',
         source: 'wares',
         shopWeight: 7,
@@ -558,6 +1113,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'medium',
         source: 'wares',
         shopWeight: 4,
@@ -568,6 +1124,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'medium',
         source: 'wares',
         shopWeight: 5,
@@ -578,6 +1135,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'small',
         source: 'wares',
         shopWeight: 6,
@@ -588,6 +1146,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
+        category: 'tables',
         size: 'large',
         source: 'wares',
         shopWeight: 3,
@@ -600,6 +1159,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 2,
         interact: 'sit',
         outdoors: true,
+        category: 'seating',
         size: 'medium',
         source: 'wares',
         shopWeight: 6,
@@ -611,6 +1171,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         outdoors: true,
+        category: 'outdoor',
         size: 'small',
         source: 'wares',
         shopWeight: 7,
@@ -622,6 +1183,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'outdoor',
         size: 'large',
         source: 'wares',
         shopWeight: 2,
@@ -632,6 +1194,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
+        category: 'tables',
         size: 'small',
         source: 'wares',
         shopWeight: 8,
@@ -642,6 +1205,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
+        category: 'tables',
         size: 'small',
         source: 'wares',
         shopWeight: 7,
@@ -652,6 +1216,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
+        category: 'tables',
         size: 'small',
         source: 'loot',
         shopWeight: 9,
@@ -665,6 +1230,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        category: 'floor',
         size: 'small',
         source: 'wares',
         shopWeight: 6,
@@ -677,6 +1243,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         rotations: 2,
         walkable: true,
         outdoors: true,
+        category: 'plants',
         size: 'small',
         source: 'wares',
         shopWeight: 7,
@@ -691,6 +1258,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
+        category: 'statues',
         size: 'medium',
         source: 'prize',
         shopWeight: 0,
@@ -702,6 +1270,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         surfaceSlots: 3,
+        category: 'storage',
         size: 'large',
         source: 'prize',
         shopWeight: 0,
@@ -713,6 +1282,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         table: 'chess',
+        category: 'tables',
         size: 'large',
         source: 'prize',
         shopWeight: 0,
@@ -724,6 +1294,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         table: 'cards',
+        category: 'tables',
         size: 'large',
         source: 'prize',
         shopWeight: 0,
@@ -734,6 +1305,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
+        category: 'statues',
         size: 'large',
         source: 'fishing',
         shopWeight: 0,
@@ -744,6 +1316,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'medium',
         source: 'fishing',
         shopWeight: 0,
@@ -755,6 +1328,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 2,
         surfaceSlots: 2,
+        category: 'tables',
         size: 'medium',
         source: 'fishing',
         shopWeight: 0,
@@ -766,6 +1340,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'statues',
         size: 'medium',
         source: 'prize',
         shopWeight: 0,
@@ -777,6 +1352,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'statues',
         size: 'small',
         source: 'prize',
         shopWeight: 0,
@@ -788,6 +1364,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        category: 'statues',
         size: 'medium',
         source: 'prize',
         shopWeight: 0,
@@ -798,6 +1375,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
+        category: 'wall-art',
         size: 'small',
         source: 'prize',
         shopWeight: 0,
