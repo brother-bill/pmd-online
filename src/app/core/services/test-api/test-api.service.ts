@@ -118,15 +118,41 @@ export class TestApiService {
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
     private readonly damageEvents: object[] = [];
+    /** Whether `install()` ran — the gate for push-based log entries. */
+    private logsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /**
+     * What a PLAY_PARTICLE actually RESOLVED to (doc 30 §1.7).
+     *
+     * The emitted payload only says what was asked for; whether the manifest
+     * had that sheet — and so whether the move's type fallback stood in — is
+     * decided in the scene. A probe asserting "this swing was not invisible"
+     * needs the answer, not the question, so the scene reports it here and it
+     * rides the same rolling log under `event: 'particle-resolved'`.
+     */
+    noteParticleResolved(key: string, resolved: string[], usedFallback: boolean): void {
+        // Same gate as every other log here: production without ?debug does
+        // not pay an allocation per rendered particle.
+        if (!this.logsInstalled) return;
+        this.particleEvents.push({
+            at: Date.now(),
+            event: 'particle-resolved',
+            key,
+            resolved,
+            usedFallback,
+        });
+        if (this.particleEvents.length > 100) this.particleEvents.shift();
     }
 
     /** Wire the rolling event logs (EventBus pulls Phaser in — lazy). */
     private async installEventLogs(): Promise<void> {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
+        this.logsInstalled = true;
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
             this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();
@@ -198,6 +224,23 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
             /**
              * The floor's own clock (doc 30 §1.3): turns spent on this floor
              * and the limit in force (0 = none — a boss arena or a dojo mat).

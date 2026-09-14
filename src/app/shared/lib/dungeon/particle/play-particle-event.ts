@@ -40,22 +40,22 @@ export async function playParticleEvent(
     loader: ParticleLoaderService,
     data: PlayParticleEvent,
     anchor: { x: number; y: number },
+    opts: {
+        /**
+         * What actually RENDERED for the requested key — the layers, and
+         * whether the type fallback stood in. The dungeon scene feeds the
+         * test API with it (probes assert on what rendered, not what was
+         * asked for); the hub gallery has no such consumer.
+         */
+        onResolved?: (requested: string, keys: string[], usedFallback: boolean) => void;
+    } = {},
 ): Promise<void> {
-    // Multi-part moves (Petal Dance) are several sheets played together;
-    // simple ones fall back to single-key resolution.
-    const allKeys = loader.resolveAllParticleKeys(data.key);
-    const keys =
-        allKeys.length > 0
-            ? allKeys
-            : (() => {
-                  const one = loader.resolveParticleKey(data.key);
-                  return one ? [one] : [];
-              })();
-
-    if (keys.length === 0) {
-        console.debug(`[Particle] No manifest match for key "${data.key}", skipping`);
-        return;
-    }
+    // All layers of a multi-part move (Petal Dance), else the one sheet — and
+    // if the manifest has neither, the move's TYPE burst, so no swing is
+    // invisible (doc 30 §1.7). One resolution path for every scene.
+    const { keys, usedFallback } = loader.resolveKeysWithFallback(data.key, data.fallbackKey);
+    opts.onResolved?.(data.key, keys, usedFallback);
+    if (keys.length === 0) return;
 
     const dir = data.direction ?? 'down';
     const posX = data.worldX ?? anchor.x;

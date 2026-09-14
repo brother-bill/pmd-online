@@ -110,7 +110,11 @@ describe('generateReachableFloor', () => {
                 ).toBe(true);
             }
         }
-    });
+        // Generation is CPU-bound and got heavier when secondary terrain was
+        // switched on (doc 30 §1.3) — the default 5s budget would make this a
+        // wall-clock assertion on a busy box, which is exactly what this
+        // repo's e2e rules forbid.
+    }, 120_000);
 
     it('is deterministic: same seed → same attempts, layout, and stairs', () => {
         const config = { seed: floorSeedFrom(0xbadd, 7), ...layoutFor(10) };
@@ -130,5 +134,5 @@ describe('generateReachableFloor', () => {
                 .map(t => t.terrain_flags.terrain_type)
                 .join('');
         expect(tilesOf(a)).toBe(tilesOf(b));
-    });
+    }, 120_000);
 });

@@ -45,6 +45,13 @@ export interface WeatherState {
     remainingTurns: number;
 }
 
+/** A stairs marker on the minimap; `hidden` draws the secret-room one. */
+export interface MinimapStair {
+    x: number;
+    y: number;
+    hidden: boolean;
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -59,8 +66,10 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     endReason: DungeonEndReason | null;
     exploredTiles: string[];
-    /** Minimap POIs (engine-synced): stairs + uncollected floor items. */
-    minimapStairs: { x: number; y: number }[];
+    /** Minimap POIs (engine-synced): stairs + uncollected floor items.
+     *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
+     *  reaches this list once the player has actually seen it. */
+    minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
@@ -118,7 +127,7 @@ const initialState: DungeonTurnState = {
     weather: null,
     endReason: null,
     exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
     damageTraces: [],
@@ -184,7 +193,7 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 endReason: null,
                 exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
                 damageTraces: [],
@@ -274,7 +283,7 @@ export const DungeonTurnStore = signalStore(
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
-        setMinimapPois(stairs: { x: number; y: number }[], items: { x: number; y: number }[]) {
+        setMinimapPois(stairs: MinimapStair[], items: { x: number; y: number }[]) {
             patchState(store, { minimapStairs: stairs, minimapItems: items });
         },
         setGroundMenuOpen(open: boolean) {

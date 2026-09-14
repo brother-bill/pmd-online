@@ -26,14 +26,19 @@ line where it helps.
 | Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
 | Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |
 | Mega | done | `entity-types.ts:170`; 47 stones |
-| Protect, Reflect, Light Screen, Safeguard, Mist | **missing** | `move-support.ts:33` blocklist hides the moves from learnsets |
-| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | same blocklist; `move-support.spec.ts:45` |
+| Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
+| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | the blocklist half G4b still owns; `move-support.spec.ts` |
 | Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
 | **Visual indicator** | partial | emoji text above the sprite (`player-entity-adapter.ts:312`, `enemy-entity.ts:350`) + emoji HUD chip; no icon art, nothing on application |
 
-The whole *defensive/utility* half is absent, and `move-support.ts` enforces
-that by making ~100 status moves unlearnable rather than broken. Species that
-are defined by those moves play wrong.
+`move-support.ts` enforces the gaps that remain by making the unmodelled
+status moves unlearnable rather than broken — species defined by those moves
+play wrong until the mechanic lands, at which point the move is unhidden in
+the same change. G4a did that for the five defensive states above (the whole
+Protect family collapses onto one `protect` state, as it does in PMD);
+`defensive-moves-offered.spec.ts` is the guard that they are genuinely back
+in learnsets. The utility half — Leech Seed, Taunt, Encore, Curse,
+Infatuation, Decoy — is still hidden, and is G4b's.
 
 ### 1.2 Traps (20 of ~25, plus the Wonder Tile)
 
@@ -67,14 +72,44 @@ and the scene now queues them from the table rather than a literal list.
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | partial | text only: no BGM, flash, camera punch |
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
-| Hidden stairs, secret bazaar | **missing (disabled)** | `dungeon-generator.ts:135` hard-codes `HIDDEN_STAIRS_NONE`; PIGO supports it |
-| Secondary terrain (water/lava/chasm) generated | **off** | `dungeon-generator.ts:132` `f_secondary_terrain_generation: false`; traversal rules are done and tested (`terrain-traversal.ts`) |
+| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
+| Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
 | Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
 | Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
 | Treasure chests / deposit boxes | missing | chest is home furniture only |
 | Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
+
+#### 1.3.1 What the 2026-09-14 terrain pass did and did not do
+
+**Done.** Rivers and lakes generate again; the terrain kind is derived from
+the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
+than a 105th registry column. Chasm joined the traversal rules as a *hole*:
+airborne only, so a Ghost falls in where it would have swum, and falling is
+not modelled — a chasm is simply impassable. Enemy spawns use the shoreline
+(a secondary tile a walkable tile touches; the rest is out in dead rock), and
+a secondary tile only draws from species that can LIVE on it — water holds
+Water types, fliers and Ghosts, lava holds Fire types and nothing else,
+a chasm holds whatever flies. Hidden stairs spawn on a ~5%/floor seeded roll,
+are invisible until you are adjacent (or Stair Sensor / Map Surveyor senses
+them), and offer a one-floor **secret room** that keeps the floor number, so
+its exit makes the ordinary N → N+1 step.
+
+**Deliberately not done.**
+
+- **The Secret Bazaar.** EoS hidden stairs lead to a bazaar OR a secret room;
+  this ships the room. The bazaar is four features — stall NPCs, a price model
+  per service, an in-dungeon shop dialog, a second money sink to balance —
+  and none of them exist yet. It is pure addition on top of this, and it wants
+  the in-dungeon Kecleon work (§2 item 3) first, which it would share.
+- **Falling into a chasm.** Out of scope by the brief. A chasm is a wall you
+  can see the bottom of.
+- **Weather/terrain interaction** (rain filling chasms, lava cooling) — not
+  in EoS either.
+- **A quicksave taken inside the secret room** resumes onto an ordinary floor
+  N. Nothing is lost but the room; worth a latch in the run state if secret
+  rooms ever become common.
 
 ### 1.4 Items
 
@@ -109,10 +144,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 | Surface | Status | Evidence |
 |---|---|---|
-| Move VFX | partial | 73 authored `particleKey`s; every other move infers `Move_Name` against the 665-sheet manifest and **a miss renders nothing** (`particle-loader.service.ts:151-156`) |
+| Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
 | Status icons | partial | emoji |
-| Floor-entry title card, screen shake, Monster House ambush BGM | missing | zero `cameras.main.shake` |
+| Floor-entry title card, screen shake, Monster House ambush BGM | done (G7, 2026-09-14) | `screen-shake.ts` (4 presets, reduced-motion veto), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
 | Weather visuals | missing | doc 17 |
 | Combat log i18n | partial | inline English (CLAUDE.md known gap) |
 
@@ -121,19 +156,27 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
-4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
+4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)** The
+   **utility half** (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy) is
+   what's left, and is G4b — it also unblocks the Grudge trap in §1.2.
 5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
    the shared floor clock, so a party reaches the wind on the same round with
    nothing replicated but the host's verdict. Quicksave carries it (run-state
    schema v6) — resting at turn 990 no longer buys a fresh thousand.
-6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
-7. **Secondary terrain generation on** — lights up a finished traversal system.
+6. ~~Hidden stairs / secret bazaar.~~ **Done (G2, 2026-09-14)** as hidden
+   stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
+7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
+   traversal system has something to act on in every dungeon now (§1.3.1).
 8. **Ally tactics menu + mid-dungeon leader switch.**
 9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
-10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
+10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
+    **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
+    beams (the renderer landed in #76; nothing routes moves to it yet), and
+    working the 177 fallback moves down by authoring real `particleKey`s —
+    `pnpm run audit:move-vfx --list` prints the queue, worst type first.
 
-Cheap polish: screen shake on crits and Monster Houses, floor-entry card,
-ambush BGM, draw Trap-Seer reveals, i18n the combat log.
+Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
+ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
 
 ## 3. New asset classes (pipeline done 2026-09-14, upload pending)
 

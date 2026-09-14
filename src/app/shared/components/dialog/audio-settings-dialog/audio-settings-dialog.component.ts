@@ -109,6 +109,28 @@ import {
                  d-pad nudge DialogService dispatches, and a touch drag. -->
             <p class="sr-only" role="status" aria-live="polite">{{ scaleAnnouncement() }}</p>
 
+            <div class="row chat-row">
+                <label for="reduce-motion-toggle">
+                    {{ t('story.settings.interface.motionLabel') }}
+                </label>
+                <input
+                    id="reduce-motion-toggle"
+                    type="checkbox"
+                    aria-describedby="reduce-motion-hint"
+                    [checked]="uiSettings.reduceMotion()"
+                    (change)="onReduceMotionToggle($event)" />
+                <span class="pct" aria-hidden="true">
+                    {{
+                        uiSettings.reduceMotion()
+                            ? t('story.settings.interface.motionOn')
+                            : t('story.settings.interface.motionOff')
+                    }}
+                </span>
+            </div>
+            <p id="reduce-motion-hint" class="chat-hint">
+                {{ t('story.settings.interface.motionHint') }}
+            </p>
+
             @if (chat.chatEnabled) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
                 <div class="row chat-row">
@@ -302,6 +324,11 @@ export class AudioSettingsDialogComponent {
 
     protected t(key: string): string {
         return this.trans.instant(key) as string;
+    }
+
+    protected onReduceMotionToggle(event: Event): void {
+        this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
+        this.blip();
     }
 
     protected onTeamTalkToggle(event: Event): void {

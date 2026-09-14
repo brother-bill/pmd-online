@@ -5,6 +5,10 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { pmdGenerations as gens } from './pmd-generations';
+import {
+    DEFAULT_PARTICLE_FALLBACK,
+    fallbackParticleKeyForType,
+} from '../../config/type-particle-fallback';
 
 /** The default fallback move when a move isn't found */
 const TACKLE_DEFAULTS: Pick<
@@ -146,7 +150,9 @@ export function getPMDMove(moveName: string, genNum = 9): PMDMove {
  * Infer a particle key from the move's display name.
  * Converts "Ember" → "Ember", "Air Slash" → "Air_Slash".
  * The particle resolver will try suffixes (.None, .Dir8, etc.)
- * and silently skip if no matching asset exists.
+ * and falls through to `particleFallbackKey` (this move's TYPE burst) if no
+ * matching asset exists — a miss is a wrong-looking effect now, never an
+ * invisible move (doc 30 §1.7).
  */
 function inferParticleKey(move: Move): string {
     return move.name.replace(/ /g, '_');
@@ -171,11 +177,14 @@ function adaptMove(move: Move): PMDMove {
     const target = override?.target ?? inferred.target;
     const cutsCorners = override?.cutsCorners ?? inferred.cutsCorners;
     const animationType = override?.animationType ?? inferAnimationType(move.category, range);
+    // A typeless move is cast AS Normal, so it also looks Normal — the
+    // fallback follows the resolved type, not the dex one.
+    const type = (override?.isTypeless ? 'Normal' : move.type) as TypeName;
 
     return {
         id: move.id,
         name: move.name,
-        type: (override?.isTypeless ? 'Normal' : move.type) as TypeName,
+        type,
         category: move.category,
         basePower: override?.pmdPower ?? move.basePower,
         accuracy: override?.pmdAccuracy ?? (move.accuracy === true ? 100 : move.accuracy),
@@ -190,6 +199,9 @@ function adaptMove(move: Move): PMDMove {
 
         animationType,
         particleKey: override?.particleKey ?? inferParticleKey(move),
+        // Carried even when the key is hand-authored: an authored key can
+        // rot (a renamed sheet) and the cost of the extra string is nil.
+        particleFallbackKey: fallbackParticleKeyForType(type),
 
         isLinked: false,
         isSealable: true,
@@ -212,6 +224,7 @@ function createTackleFallback(moveName: string): PMDMove {
         ginseng: 0,
         ...TACKLE_DEFAULTS,
         particleKey: 'Hit_Neutral',
+        particleFallbackKey: DEFAULT_PARTICLE_FALLBACK,
     };
 }
 
