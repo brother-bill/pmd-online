@@ -2899,6 +2899,32 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "shop": {
+            "checkout": {
+                "title": "Kecleon's counter",
+                "lede": "Kecleon blocks the doorway, tail swishing. “Going somewhere with those, friend?”",
+                "total": "Total {{total}} Poké · you carry {{money}} Poké",
+                "short": "You don't have that much on you.",
+                "pay": "Pay up",
+                "put-back": "Put them back",
+                "steal": "Run for it!"
+            },
+            "sell": {
+                "title": "Kecleon's counter",
+                "offer": "Kecleon turns the {{item}} over twice. “I'll give you {{price}} Poké for it.”",
+                "accept": "Sell it",
+                "decline": "Keep it"
+            }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "Something's stirring…",
+                "approaching": "Something is approaching…",
+                "windy": "It's getting windy…",
+                "blew-out": "The wind blew you out of the dungeon!",
+                "banner-label": "Floor warning"
+            }
         }
     },
     "species": {

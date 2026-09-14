@@ -224,6 +224,12 @@ export interface PmdRunState {
     inventory: { itemKey: string; count: number }[];
     party?: PmdRunPartyMember[];
     turnCount?: number;
+    /**
+     * Turns spent on the SAVED FLOOR (v6, doc 30 §1.3) — the floor turn limit
+     * survives a park. Absent on pre-v6 saves, which resume with a fresh
+     * floor clock; that is a gift, not a bug.
+     */
+    turnsOnFloor?: number;
     status: PmdRunStatus;
     rescueJobId?: number | null;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
@@ -461,13 +467,15 @@ export class DatabaseService {
                     // v2 added optional mode + pitParty (multi-run parking);
                     // v3 added optional lootedTiles (no floor-loot respawn);
                     // v4 added optional rescueRewardItem (SOS thank-you);
-                    // v5 added optional raidWeekKey (weekly raid staleness)
+                    // v5 added optional raidWeekKey (weekly raid staleness);
+                    // v6 added optional turnsOnFloor (floor turn limit, G6)
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
                 },
             });

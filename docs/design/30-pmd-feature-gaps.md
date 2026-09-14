@@ -35,20 +35,26 @@ The whole *defensive/utility* half is absent, and `move-support.ts` enforces
 that by making ~100 status moves unlearnable rather than broken. Species that
 are defined by those moves play wrong.
 
-### 1.2 Traps (5 of ~25, one invented)
+### 1.2 Traps (20 of ~25, plus the Wonder Tile)
+
+_G1 landed 2026-09-14: the rows below are the state AFTER it; the audit it
+replaced read "5 of ~25, one invented"._
 
 | Trap | Status | Evidence |
 |---|---|---|
-| Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts:34-66` |
-| Hunger | done, **non-canon** | EoS has no Hunger Trap (closest: Grimy) |
-| Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Selfdestruct, Explosion, PP-Zero, Chestnut, Pokémon, Spiked/Random, Grudge, Trigger, Sticky | **missing** | `dungeon-state.ts:44` `DEFAULT_TRAP_TYPES` is the five above |
-| Wonder Tile | **missing** | no matches; sprite `objects/Tile_Wonder.None.png` exists |
-| Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts:16-19, 234-250` |
-| Trap-Seer reveal draws the sprite | **bug** | only `TRAP_TRIGGERED` creates a sprite (`dungeon.scene.ts:2704`); a revealed-untriggered trap is invisible and inert |
-| Enemies trigger traps | **missing** | `tile-interaction-handler.ts:47` returns early for non-players |
+| Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts` |
+| Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
+| Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
+| Grudge | still missing | the one canon trap left out: it needs the death/curse bookkeeping G4b brings |
+| Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages |
+| Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
+| Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
+| Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
+| Sticky items | **flag only** | the trap sets `InventoryItem.sticky`; enforcement + Cleanse Orb are G5's |
 
-All 30 `Trap_*.None.png` tiles are already on the CDN under `objects/`, so
-this is table work on a working reveal/sprite pipeline.
+All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
+trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
+and the scene now queues them from the table rather than a literal list.
 
 ### 1.3 Dungeon features
 
@@ -60,11 +66,11 @@ this is table work on a working reveal/sprite pipeline.
 | **Weather visuals** | **missing** | doc 17; `bg/` is on the CDN and unread |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | partial | text only: no BGM, flash, camera punch |
-| Kecleon shop *in* dungeons, thievery | **missing** | generator marks rooms (`kecleon_shop_chance: 20`, `f_in_kecleon_shop`) but runtime never reads the flag; no shopkeeper |
-| Hidden stairs, secret room | **done 2026-09-14** | seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
-| Secondary terrain (water/lava/chasm) generated | **done 2026-09-14** | `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
+| Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
+| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
+| Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
 | Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
-| Floor turn limit + wind | **missing** | `turnsOnFloor` only paces reinforcements (`turn-engine.ts:1205`) |
+| Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
 | Treasure chests / deposit boxes | missing | chest is home furniture only |
@@ -143,14 +149,17 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
-2. **Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.** Table work over a working pipeline; sprites exist.
-3. **In-dungeon Kecleon shops + thievery.** Rooms are already generated; price model exists in `shop.config.ts`.
+2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
+3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
-5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
-6. ~~**Hidden stairs / secret bazaar**~~ — done 2026-09-14 as hidden stairs +
-   secret room; the bazaar itself is still open (§1.3.1).
-7. ~~**Secondary terrain generation on**~~ — done 2026-09-14; the traversal
-   system has something to act on in every dungeon now (§1.3.1).
+5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
+   the shared floor clock, so a party reaches the wind on the same round with
+   nothing replicated but the host's verdict. Quicksave carries it (run-state
+   schema v6) — resting at turn 990 no longer buys a fresh thousand.
+6. ~~Hidden stairs / secret bazaar.~~ **Done (G2, 2026-09-14)** as hidden
+   stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
+7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
+   traversal system has something to act on in every dungeon now (§1.3.1).
 8. **Ally tactics menu + mid-dungeon leader switch.**
 9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
 10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
@@ -262,11 +271,16 @@ Asset track (A1 is the seam every other asset ticket needs):
 
 Gap track (pure code, can run now):
 
-- **G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
-- **G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
-  entity, pay-on-exit, thievery.
+- ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
+  entity, pay-on-exit, thievery.~~ Done 2026-09-14. What it does NOT do yet,
+  deliberately: the posse is floor-scoped (the stairs still lose them, and a
+  robbed dungeon re-stocks on the next floor rather than closing its shops for
+  the run), the wares are the green counter's catalogue only (no TM stall
+  in a dungeon), and a sold ware goes back on the shelf at his asking price
+  rather than being carried off the floor by him.
 - **G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity state;
   unhide those moves. **G4b** Leech Seed, Curse, Taunt, Encore, Infatuation,
   Decoy. G4b after G4a.

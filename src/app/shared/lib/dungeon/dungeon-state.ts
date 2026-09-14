@@ -2,12 +2,19 @@ import type { Tile } from '../dungeon-mystery';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
 import { gameplayRng } from './rng';
 import { BALANCE } from '../../config/balance.config';
+import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../config/trap-table';
 
 export interface TileState {
     hasItem?: {
         itemKey: string;
         count: number;
         pickedUp: boolean;
+        /**
+         * Kecleon's price for this tile's stack (doc 30 §1.3). Present ONLY
+         * on a shop carpet: picking such a tile up holds the item for
+         * purchase instead of owning it (tile-interaction-handler).
+         */
+        shopPrice?: number;
     };
     hasStairs?: {
         direction: 'up' | 'down';
@@ -53,11 +60,12 @@ interface ItemTypeTest {
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
 
 /**
- * Every trap a normal dungeon floor may hold. Restricted modes pass their
- * own pool to `setTrapSalt` — the sprite for each of these is preloaded by
- * the dungeon scene, so a pool may only ever narrow this list.
+ * Every trap a normal dungeon floor may hold, unweighted (doc 30 §1.2).
+ * Restricted modes pass their own pool to `setTrapSalt`, and a normal floor
+ * passes the DL-weighted one (`trapPoolForBand`) — the sprite for every row
+ * of the table is preloaded by the dungeon scene, so any pool is drawable.
  */
-export const DEFAULT_TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'] as const;
+export const DEFAULT_TRAP_TYPES: readonly string[] = TRAP_DEFS.map(def => def.type);
 
 export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
@@ -66,6 +74,11 @@ export class DungeonStateManager {
     /** "x,y" tiles inside this floor's Monster House room (empty = none). */
     private monsterHouseTiles = new Set<string>();
     private monsterHouseSprung = false;
+
+    /** "x,y" carpet tiles of this floor's Kecleon shop (empty = none). */
+    private shopTiles = new Set<string>();
+    /** Walkable room tiles ringing the carpet — where the shopkeeper stands. */
+    private shopDoorTiles: string[] = [];
 
     /**
      * Process dungeon data once and extract all relevant information.
@@ -81,6 +94,8 @@ export class DungeonStateManager {
         this.changes.clear();
         this.monsterHouseTiles.clear();
         this.monsterHouseSprung = false;
+        this.shopTiles.clear();
+        this.shopDoorTiles = [];
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -119,11 +134,16 @@ export class DungeonStateManager {
                     state.hasStairs = { direction: 'down', hidden, seen: !hidden };
                 }
 
-                // Check for traps
+                // Check for traps. The identity is resolved NOW (it is a pure
+                // hash of salt+tile, so resolving early changes nothing about
+                // what a tile turns out to be) because the table holds tiles
+                // as well as traps: a Wonder Tile is permanent scenery and has
+                // to be drawn on floor build, not on the step that finds it.
                 if (tile.spawn_or_visibility_flags.f_trap) {
+                    const trapType = this.trapIdentityAt(x, y);
                     state.hasTrap = {
-                        trapType: 'unknown',
-                        revealed: false,
+                        trapType,
+                        revealed: ALWAYS_VISIBLE_TRAP_TYPES.includes(trapType),
                     };
                 }
 
@@ -135,12 +155,54 @@ export class DungeonStateManager {
                     this.monsterHouseTiles.add(`${x},${y}`);
                 }
 
+                // Kecleon shop carpet (doc 30 §1.3). The generator has
+                // always marked the room (`kecleon_shop_chance: 20`,
+                // dungeon.ts:2202) and the runtime read four flags and not
+                // this one: shops generated, and nothing on the floor knew.
+                if (tile.terrain_flags.f_in_kecleon_shop) {
+                    this.shopTiles.add(`${x},${y}`);
+                }
+
                 // Only store tiles that have features
                 if (Object.keys(state).length > 0) {
                     this.tileStates.set(`${x},${y}`, state);
                 }
             }
         }
+
+        this.mapShopDoors(listTiles);
+    }
+
+    /**
+     * The walkable ring around the carpet: the generator lays the shop on
+     * the room's interior and leaves a one-tile border (dungeon.ts:2192), so
+     * the border IS the doorway the shopkeeper stands in. Scanned over the
+     * carpet's bounding box only — a floor without a shop pays nothing.
+     */
+    private mapShopDoors(listTiles: Tile[][]): void {
+        if (this.shopTiles.size === 0) return;
+        const ring = new Set<string>();
+        for (const key of this.shopTiles) {
+            const [x, y] = key.split(',').map(Number);
+            for (const [dx, dy] of [
+                [0, -1],
+                [1, 0],
+                [0, 1],
+                [-1, 0],
+            ]) {
+                const nx = x + dx;
+                const ny = y + dy;
+                const nKey = `${nx},${ny}`;
+                if (this.shopTiles.has(nKey) || ring.has(nKey)) continue;
+                // Plain floor only: the shopkeeper may not stand in water,
+                // in a wall, or on the stairs.
+                if (listTiles[nx]?.[ny]?.terrain_flags.terrain_type !== 1) continue;
+                if (this.tileStates.get(nKey)?.hasStairs) continue;
+                ring.add(nKey);
+            }
+        }
+        // Sorted so every peer walks the candidates in one order (doc 10 §2).
+        this.shopDoorTiles = [...ring].sort();
     }
     // Floor loot rolls from the weighted registry pool (doc 06 §2).
     // gameplayRng, not Math.random: seeded MP runs must place identical
@@ -183,6 +245,24 @@ export class DungeonStateManager {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasItem = { itemKey, count, pickedUp: false };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * Put stairs on a tile. Debug/test path, like `setTrapAt`: the generator
+     * is the only thing that lays stairs in a real floor, and a probe (or a
+     * spec) needs to be able to put a step-onto-the-stairs moment where it
+     * can reach it.
+     *
+     * `hidden` lays the secret-room staircase instead (doc 30 §1.3) — it
+     * starts unseen, exactly as the generated one does, so a probe can
+     * exercise the reveal as well as the prompt.
+     */
+    setStairsAt(x: number, y: number, direction: 'up' | 'down' = 'down', hidden = false): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasStairs = { direction, hidden, seen: !hidden };
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -239,19 +319,106 @@ export class DungeonStateManager {
         });
     }
 
+    // ─── Kecleon shop (doc 30 §1.3) ───
+
+    hasKecleonShop(): boolean {
+        return this.shopTiles.size > 0;
+    }
+
+    /** Is this tile part of the shop's carpet? (the pay-up boundary) */
+    isShopTileAt(x: number, y: number): boolean {
+        return this.shopTiles.has(`${x},${y}`);
+    }
+
+    /** The carpet, sorted — stock placement is seeded off this order. */
+    getShopTiles(): { x: number; y: number }[] {
+        return [...this.shopTiles].sort().map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        });
+    }
+
+    /** Walkable ring tiles the shopkeeper may stand in, sorted. */
+    getShopDoorTiles(): { x: number; y: number }[] {
+        return this.shopDoorTiles.map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        });
+    }
+
+    /**
+     * Put a priced ware on a carpet tile. `shopPrice` is what marks it as
+     * Kecleon's rather than the floor's — everything downstream (pickup,
+     * checkout, put-back, the sale offer) keys off that one field.
+     */
+    setShopItemAt(x: number, y: number, itemKey: string, count: number, shopPrice: number): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasItem = { itemKey, count, pickedUp: false, shopPrice };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * Clear whatever the generator dropped on the carpet before the wares go
+     * down: floor loot inside a shop is free loot inside a shop. Traps are
+     * left alone — EoS lays them under the carpet too, and the shopkeeper is
+     * not responsible for your footing.
+     */
+    clearShopFloorItems(): void {
+        for (const key of this.shopTiles) {
+            const state = this.tileStates.get(key);
+            if (!state?.hasItem) continue;
+            state.hasItem = undefined;
+            this.changes.add(key);
+        }
+    }
+
+    /**
+     * Mark a rectangle as shop carpet (`__pmdTestApi.forceKecleonShop`, doc
+     * 11): a probe needs a stall on floor 1 rather than 20% of floors. The
+     * door ring is derived the same way the generator's own room is.
+     */
+    markShopRoom(tiles: { x: number; y: number }[], listTiles: Tile[][]): void {
+        this.shopTiles.clear();
+        for (const tile of tiles) this.shopTiles.add(`${tile.x},${tile.y}`);
+        this.mapShopDoors(listTiles);
+    }
+
     /** Per-floor salt for trap identities — set on every floor build. */
     private trapSalt = 0;
     private trapPool: readonly string[] = DEFAULT_TRAP_TYPES;
 
     /**
-     * Arm this floor's trap identities. `pool` restricts which traps the
-     * floor may hold — the Marowak Dojo lays a subset (dojo-config), where
-     * a Hunger trap would be meaningless in a bellyless bout and a Warp
-     * across a 13-wide arena is a coin flip rather than a hazard.
+     * Arm this floor's trap identities. `pool` decides which traps the floor
+     * may hold and how often: a normal floor passes the DL-weighted pool
+     * (`trapPoolForBand`), and the Marowak Dojo passes a deliberate subset
+     * (dojo-config), where a Warp across a 13-wide arena would be a coin flip
+     * rather than a hazard.
+     *
+     * Must be called BEFORE `processGenerationResult` — that pass resolves
+     * every trap tile's identity so the always-visible tiles can be drawn.
      */
     setTrapSalt(salt: number, pool: readonly string[] = DEFAULT_TRAP_TYPES): void {
         this.trapSalt = salt >>> 0;
         this.trapPool = pool.length > 0 ? pool : DEFAULT_TRAP_TYPES;
+    }
+
+    /**
+     * Trap identity is a pure function of (floor salt, tile, pool) —
+     * authority bucket 1 (doc 10 §2.1): every client resolves the SAME trap
+     * with no events needed, and re-resolving is stable. The old Math.random
+     * roll here meant two screens could name the same tile differently.
+     *
+     * The pool is passed expanded (a type repeated once per weight unit), so
+     * the difficulty weighting rides this same hash instead of adding a roll.
+     */
+    private trapIdentityAt(x: number, y: number): string {
+        let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
+        h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
+        h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
+        h ^= h >>> 13;
+        return this.trapPool[h % this.trapPool.length];
     }
 
     revealTrap(x: number, y: number): string | null {
@@ -259,20 +426,24 @@ export class DungeonStateManager {
         const state = this.tileStates.get(key);
         if (!state?.hasTrap) return null;
 
-        // Trap identity is a pure function of (floor salt, tile, pool) —
-        // authority bucket 1 (doc 10 §2.1): every client reveals the SAME
-        // trap with no events needed, and re-revealing is stable. The old
-        // Math.random roll here meant two screens could name the same tile
-        // differently.
-        let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
-        h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
-        h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
-        h ^= h >>> 13;
-        const trapType = this.trapPool[h % this.trapPool.length];
+        const trapType = state.hasTrap.trapType || this.trapIdentityAt(x, y);
         state.hasTrap.trapType = trapType;
         state.hasTrap.revealed = true;
         this.changes.add(key);
         return trapType;
+    }
+
+    /**
+     * Lay a specific trap on a tile (debug/test API, doc 11) — the identity
+     * is written directly rather than hashed, so a probe can put a known trap
+     * under a known foot.
+     */
+    setTrapAt(x: number, y: number, trapType: string, revealed = false): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasTrap = { trapType, revealed };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
     }
 
     /** "x,y" tiles whose item was already taken — the quicksave carries

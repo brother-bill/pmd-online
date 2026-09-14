@@ -271,6 +271,62 @@ export const BALANCE = {
      */
     secondaryTerrainSpawnShare: 0.25,
 
+    // ─── In-dungeon Kecleon shop (doc 30 §1.3, G3) ───
+    /** Distinct wares on a stall's carpet (inclusive, seeded per floor). */
+    dungeonShopStockSize: { min: 4, max: 8 },
+    /**
+     * Price markup per dungeon level over the hub counter's price. Linear:
+     * at 0.03 a DL-30 stall charges ~1.9× the guild price and a DL-60 one
+     * ~2.8×, which is the depth being sold — somebody carried it down there.
+     */
+    dungeonShopDepthMarkup: 0.03,
+    /** What Kecleon PAYS for your item, as a share of his own asking price. */
+    dungeonShopSellShare: 0.35,
+    /**
+     * Thievery (EoS): every Kecleon on the floor turns on the party, and
+     * these are the reinforcements that arrive with them — levels at the
+     * floor's own curve plus `kecleonTheftLevelBonus`, one extra speed stage.
+     */
+    kecleonTheftWave: { min: 3, max: 6 },
+    kecleonTheftLevelBonus: 10,
+    /**
+     * Rank points docked at run end for walking out with unpaid goods, per
+     * 100 Poké of loot stolen (rounded up, and never more than the cap). The
+     * guild hears about it; the shop brothers talk.
+     */
+    kecleonTheftRpPenaltyPer100: 2,
+    kecleonTheftRpPenaltyCap: 60,
+
+    // ─── Traps (trap-table.ts, trap-effect-handler) ───
+    /**
+     * Dungeon level at which a floor starts drawing from the 'mid' trap
+     * weights, and then the 'late' ones (doc 02's difficulty axis is DL).
+     * Below trapBandMidDl a floor lays nuisances; from trapBandLateDl it is
+     * allowed to lay the traps that can end a run.
+     */
+    trapBandMidDl: 10,
+    trapBandLateDl: 30,
+    /** Chestnut Trap: flat damage, EoS-style (never scales with level). */
+    trapChestnutDamage: 10,
+    /**
+     * The two blast traps damage by a share of each victim's OWN max HP, not
+     * a flat number: a flat 25 one-shot a level-5 starter (19 HP) and was
+     * pocket change to a level-60 one. Radius is in tiles — 3×3 is 1, 5×5
+     * is 2 — and the floor keeps a blast from being a tickle at low level.
+     */
+    trapSelfDestructHpFraction: 0.25,
+    trapSelfDestructRadius: 1,
+    trapExplosionHpFraction: 0.5,
+    trapExplosionRadius: 2,
+    trapBlastMinDamage: 5,
+    /** Summon Trap: how many enemies appear around the stepper (inclusive). */
+    trapSummonMin: 1,
+    trapSummonMax: 3,
+    /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
+    trapPokemonMaxSpawns: 3,
+    /** Mud Trap: stages knocked off the one stat it picks. */
+    trapMudStages: 1,
+
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
@@ -297,6 +353,42 @@ export const BALANCE = {
      * corridor of wall-to-wall enemies.
      */
     maxEnemiesAfterReinforcements: 8,
+
+    // ─── The floor has a clock (doc 30 §1.3 — EoS's turn limit + wind) ───
+    /**
+     * Turns a floor will tolerate before the wind blows the team out. EoS's
+     * number for a regular floor, and the reason belly, Escape Orbs and the
+     * stairs matter at all: without it a floor can be farmed forever and
+     * every resource in the run is optional.
+     *
+     * Counted on the SAME per-floor clock the reinforcements use (the shared
+     * half of the world phase), so in a party it advances once per round for
+     * everyone rather than once per step per client.
+     */
+    floorTurnLimit: 1000,
+    /**
+     * The Pit's own limit. The Pit is an endless descent whose whole pressure
+     * is depth per unit of resources, and its floors are small — 500 keeps a
+     * pit floor a sprint without ever cutting a normal exploration short.
+     *
+     * Boss arenas and dojo mats are the other two exceptions and they get no
+     * number at all: the arena ends by annihilation and has no stairs to run
+     * for, and a bout already has `dojoTurnLimitRounds`. Both pass 0 to
+     * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
+     */
+    pitFloorTurnLimit: 500,
+    /**
+     * The three warnings, by turns REMAINING when each prints (EoS prints
+     * them at limit-250 / -150 / -50). Paired with their i18n key here so a
+     * retuned threshold can't drift away from the line that announces it.
+     */
+    floorWindWarnings: [
+        { turnsLeft: 250, key: 'story.dungeon.wind.stirring' },
+        { turnsLeft: 150, key: 'story.dungeon.wind.approaching' },
+        { turnsLeft: 50, key: 'story.dungeon.wind.windy' },
+    ],
+    /** How long a wind warning holds the HUD banner, in ms. */
+    floorWindBannerMs: 2600,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */

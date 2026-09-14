@@ -34,11 +34,22 @@ const GROUNDED: TerrainTraversal = {
     burnsOnLava: true,
 };
 
+/**
+ * Off the ground — Flying type or Levitate. Water/lava crossing reads it, and
+ * so do ground traps: a floater's foot never presses the plate (doc 30 §1.2).
+ */
+export function isAirborne(
+    types: readonly string[] = [],
+    abilities: readonly (string | undefined)[] = [],
+): boolean {
+    return types.includes('Flying') || abilities.includes('Levitate');
+}
+
 export function traversalFor(
     types: readonly string[],
     abilities: readonly (string | undefined)[] = [],
 ): TerrainTraversal {
-    const airborne = types.includes('Flying') || abilities.includes('Levitate');
+    const airborne = isAirborne(types, abilities);
     const ghost = types.includes('Ghost');
     const fire = types.includes('Fire');
     return {

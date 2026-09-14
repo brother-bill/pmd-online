@@ -141,9 +141,9 @@ const PAD_ACTIONS = {
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
                 (click)="selectMove(slot.name)"
-                [disabled]="slot.currentPp <= 0">
+                [disabled]="slot.currentPp <= 0 || slot.sealed">
                 <span class="move-name">
-                    {{ slot.name }}
+                    {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
                         · hits allies
@@ -199,6 +199,18 @@ const PAD_ACTIONS = {
                 (click)="throwItem(pendingItemKey())">
                 Throw
             </button>
+            <!-- Only on a Kecleon shop's carpet (doc 30 §1.3): laying an
+                 item down there IS the sale offer, and there is nobody to
+                 offer it to anywhere else. -->
+            @if (canSell()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 3"
+                (mouseenter)="selectIndex(3)"
+                (click)="sellSelectedItem()">
+                Sell
+            </button>
+            }
             } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
@@ -565,6 +577,17 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
+    /** Standing on a live Kecleon carpet — the only place Sell exists. */
+    protected readonly canSell = computed(
+        () => this.store.onShopCarpet() && !this.store.shopHostile(),
+    );
+
+    protected sellSelectedItem(): void {
+        if (!this.canSell()) return;
+        this.actionService.submitAction({ type: 'sellItem', itemKey: this.pendingItemKey() });
+        this.closeMenu();
+    }
+
     protected openThrow(): void {
         if (this.store.inventory().length === 0) return;
         this.pushMenu('throw');
@@ -649,6 +672,7 @@ export class DungeonGroundMenuComponent {
                 if (idx === 0) this.useSelectedItem();
                 else if (idx === 1) this.openGiveTargets();
                 else if (idx === 2) this.throwItem(this.pendingItemKey());
+                else if (idx === 3 && this.canSell()) this.sellSelectedItem();
                 break;
             case 'give-target': {
                 const targets = this.giveTargets();
@@ -684,7 +708,7 @@ export class DungeonGroundMenuComponent {
             case 'throw':
                 return this.inventoryItems().length;
             case 'item-action':
-                return 3;
+                return this.canSell() ? 4 : 3;
             case 'party':
                 return 2;
             case 'give-target':

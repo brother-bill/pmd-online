@@ -61,10 +61,11 @@ export function highestBelt(held: readonly string[]): DojoBelt | null {
 }
 
 /**
- * Traps the dojo is allowed to lay. Deliberately a SUBSET of the shipped
- * five: Hunger is meaningless in a bagless, bellyless bout, and a Warp trap
- * across a 13-wide arena is not a hazard, it is a coin flip on who gets a
- * free turn. What is left tests footwork.
+ * Traps the dojo is allowed to lay. Deliberately a SUBSET of the table
+ * (doc 30 §1.2): a bagless, bellyless bout has no answer to a Grimy or
+ * Sticky trap, a Pitfall has no floor below to drop to, and a Warp across a
+ * 13-wide arena is not a hazard, it is a coin flip on who gets a free turn.
+ * What is left tests footwork.
  */
 export const DOJO_TRAP_POOL = ['Trip', 'Spin', 'Poison'] as const;
 

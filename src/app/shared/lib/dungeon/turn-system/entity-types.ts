@@ -60,6 +60,8 @@ export type EntityActionType =
     | 'useItem'
     | 'throwItem'
     | 'giveItem'
+    /** Lay a bag item on a Kecleon shop's carpet and take his offer (doc 30 §1.3). */
+    | 'sellItem'
     | 'wait'
     | 'megaEvolve'
     | 'useMove';
@@ -149,6 +151,13 @@ export interface EntityStats {
     practiceSwinger?: { atk: number; spAtk: number; turns: number };
     /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
     waryRetreat?: boolean;
+    /**
+     * Moves a Seal Trap has shut (doc 30 §1.2) — a set by contract, an array
+     * by type: stats cross the MP wire and survive a quicksave, and a `Set`
+     * serialises to `{}`. Cleared with the rest of the floor state on the
+     * stairs. `canEntityUseMove` is the one gate that reads it.
+     */
+    sealedMoves?: string[];
 }
 
 export interface DungeonEntity {
@@ -184,6 +193,13 @@ export interface DungeonEntity {
     statuses?: EntityStatus[];
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
     heldItem?: string | null;
+    /**
+     * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
+     * shopkeeper minding his carpet. Still solid (the grid holds it), still
+     * targetable — hitting one is what makes the brothers hostile, and the
+     * flag comes off the moment it does.
+     */
+    isPassive?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -299,6 +315,8 @@ export interface MoveSlotSnapshot {
      * room flood-fill) so the UI can just confirm before casting.
      */
     alliesInBlast?: number;
+    /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
+    sealed?: boolean;
 }
 
 export interface DungeonEntitySnapshot {
