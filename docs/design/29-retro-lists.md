@@ -55,7 +55,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
 | `kecleon-shop-dialog` | `.rows` | chooser | **cursor list — shipped, §7b.** Name + price + one button, so not a grid; all three tabs share ONE list and the info pane reads its cursor |
 | `hub-menu.component` | `.menu-scroll` | chooser | cursor list |
-| `rescue-reward-dialog` | body region | chooser | cursor list |
+| `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
 | `dojo-dialog` | `.tab-panel` | chooser | cursor list |
 | `team-log-dialog` | `.tab-panel` | chooser | cursor list (never overflows; consistency only) |
 | `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
@@ -751,8 +751,11 @@ recreates, file for file, the conflict that produced that audit.
 did retire the `hovered` signal and the `(mouseenter)`/`(focus)` pair
 repeated on six controls across three tabs, in favour of the list's own
 cursor, and it took the three tabs' three `<ul>`s down to one list over one
-row shape while it was there), `hub-menu`, `rescue-reward`, `dojo`,
-`home-visit`, `home-editor`'s palette. `team-log` never overflows, so it is
+row shape while it was there), `hub-menu`, `dojo`,
+`home-visit`, `home-editor`'s palette, and ~~`rescue-reward`~~ (**SHIPPED
+2026-09-14, §7b** — the first small chooser, and the one that established
+the bounded-`.pane` idiom the rest of the small ones use).
+`team-log` never overflows, so it is
 consistency only — and **its spec asserts a full row count**, which a
 windowed list deliberately violates; the spec has to move to "the window
 plus the counter account for all of them", not be relaxed.
@@ -811,6 +814,7 @@ from §3.4 wherever the dialog previews a row on hover.
 |---|---|---|
 | `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
 | `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
+| `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
 
 **The one thing this sweep must not do** is grow a third roving model. If a
