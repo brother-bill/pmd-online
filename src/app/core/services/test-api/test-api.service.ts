@@ -112,15 +112,41 @@ export class TestApiService {
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
     private readonly damageEvents: object[] = [];
+    /** Whether `install()` ran — the gate for push-based log entries. */
+    private logsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /**
+     * What a PLAY_PARTICLE actually RESOLVED to (doc 30 §1.7).
+     *
+     * The emitted payload only says what was asked for; whether the manifest
+     * had that sheet — and so whether the move's type fallback stood in — is
+     * decided in the scene. A probe asserting "this swing was not invisible"
+     * needs the answer, not the question, so the scene reports it here and it
+     * rides the same rolling log under `event: 'particle-resolved'`.
+     */
+    noteParticleResolved(key: string, resolved: string[], usedFallback: boolean): void {
+        // Same gate as every other log here: production without ?debug does
+        // not pay an allocation per rendered particle.
+        if (!this.logsInstalled) return;
+        this.particleEvents.push({
+            at: Date.now(),
+            event: 'particle-resolved',
+            key,
+            resolved,
+            usedFallback,
+        });
+        if (this.particleEvents.length > 100) this.particleEvents.shift();
     }
 
     /** Wire the rolling event logs (EventBus pulls Phaser in — lazy). */
     private async installEventLogs(): Promise<void> {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
+        this.logsInstalled = true;
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
             this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();

@@ -259,16 +259,20 @@ describe('checkbox keyboard operability', () => {
         });
     });
 
-    describe('Settings — Team Talk opt-in', () => {
+    describe('Settings — Team Talk opt-in and Reduce motion', () => {
         const optIn = signal(false);
+        const reduceMotion = signal(false);
         let setOptIn: ReturnType<typeof vi.fn>;
+        let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
 
         beforeEach(() => {
             optIn.set(false);
+            reduceMotion.set(false);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
             });
+            setReduceMotion = vi.fn((on: boolean) => reduceMotion.set(on));
             const volume = signal(0.5);
             TestBed.configureTestingModule({
                 providers: [
@@ -291,6 +295,8 @@ describe('checkbox keyboard operability', () => {
                         useValue: {
                             scale: signal(1).asReadonly(),
                             setScale: () => undefined,
+                            reduceMotion: reduceMotion.asReadonly(),
+                            setReduceMotion: (on: boolean) => setReduceMotion(on),
                         },
                     },
                     {
@@ -308,21 +314,31 @@ describe('checkbox keyboard operability', () => {
         it('toggles the opt-in on SPACE', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
-            const [box] = boxes();
+            const [box] = boxes('#team-talk-toggle');
             expect(pressSpace(box)).toBe(true);
             expect(setOptIn).toHaveBeenCalledWith(true);
             expect(optIn()).toBe(true);
+        });
+
+        it('toggles Reduce motion on SPACE', async () => {
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#reduce-motion-toggle');
+            expect(pressSpace(box)).toBe(true);
+            expect(setReduceMotion).toHaveBeenCalledWith(true);
+            expect(reduceMotion()).toBe(true);
         });
 
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
-            expect(found.length).toBe(1);
-            expectCheckboxSemantics(found[0]);
+            expect(found.length).toBe(2);
+            for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
+            reduceMotion.set(true);
             tick();
-            expect(found[0].checked).toBe(true);
+            expect(found.every(box => box.checked)).toBe(true);
         });
 
         it('leaves the volume sliders their own arrow keys', async () => {
