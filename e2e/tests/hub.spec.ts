@@ -157,7 +157,9 @@ test.describe('hub stations (doc 08)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Brave', 'Bulbasaur'));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('team'));
-        const team = page.getByRole('dialog', { name: 'Team management' });
+        // The frame's label is the visible title (story.register.title) since #67,
+        // so the dialog is announced by the name the player can read.
+        const team = page.getByRole('dialog', { name: 'Team & Guild Register' });
         await expect(team).toBeVisible();
         await expect(team.getByText('Charmander')).toBeVisible();
         await expect(team.getByText('Bulbasaur')).toBeVisible();
