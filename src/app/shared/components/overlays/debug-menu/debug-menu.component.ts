@@ -6,6 +6,10 @@ import {
     isDevMode,
     signal,
 } from '@angular/core';
+import {
+    ASSET_BASE_OVERRIDE_KEY,
+    AssetService,
+} from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
@@ -32,6 +36,15 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 <div class="debug-title">
                     DEBUG <span class="hint">(F3 to close)</span>
                 </div>
+
+                @if (assetOverride(); as base) {
+                    <div class="debug-override" role="status">
+                        assets → {{ base }}
+                        <button class="debug-link" (click)="clearAssetOverride()">
+                            clear &amp; reload
+                        </button>
+                    </div>
+                }
 
                 <div class="debug-section">Story</div>
                 <button class="debug-btn" (click)="run('Story reset (all)', resetStoryAll)">
@@ -117,6 +130,35 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 color: #8892a8;
             }
 
+            /* The asset-base override is invisible once the URL is gone —
+               and a forgotten one means judging the WRONG assets, so it is
+               stated in the header, not buried in a section. */
+            .debug-override {
+                border: 1px solid #7a6a3a;
+                background: #2a2412;
+                border-radius: 4px;
+                padding: 4px 6px;
+                color: #ffd76a;
+                word-break: break-all;
+            }
+
+            .debug-link {
+                display: block;
+                margin-top: 2px;
+                background: none;
+                border: none;
+                padding: 0;
+                color: #9fc8ff;
+                font: inherit;
+                text-decoration: underline;
+                cursor: pointer;
+            }
+
+            .debug-link:focus {
+                outline: 2px solid var(--pmd-gold);
+                outline-offset: -3px;
+            }
+
             .debug-section {
                 margin-top: 6px;
                 color: #8892a8;
@@ -169,6 +211,7 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
     ],
 })
 export class DebugMenuComponent {
+    private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
@@ -182,6 +225,24 @@ export class DebugMenuComponent {
     protected readonly status = signal<string | null>(null);
     protected readonly wipeArmed = signal(false);
     protected readonly assetMapOpen = signal(false);
+
+    /** The staging base in force (doc 30 §3.4), or null for the real CDN. */
+    protected readonly assetOverride = signal(this.assets.getBaseOverride());
+
+    /**
+     * Drop the override and reload. The base is read once at boot, so
+     * nothing short of a reload can put this client back on the CDN.
+     */
+    protected clearAssetOverride(): void {
+        try {
+            window.localStorage.removeItem(ASSET_BASE_OVERRIDE_KEY);
+        } catch {
+            /* storage disabled — the reload below still drops a ?assets= URL */
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.delete('assets');
+        window.location.replace(url.toString());
+    }
 
     @HostListener('document:keydown.F3', ['$event'])
     onToggle(event: Event): void {

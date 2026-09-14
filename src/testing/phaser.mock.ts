@@ -95,6 +95,28 @@ export class TestScene {
 }
 
 /**
+ * Phaser's event-name constants, verbatim from the bundle.
+ *
+ * Reaching for `Phaser.Loader.Events.COMPLETE` is enough to make a spec
+ * import the REAL package, and importing it under jsdom throws
+ * ("Cannot set properties of null (setting 'fillStyle')") — Phaser probes a
+ * canvas at module scope and there is no `canvas` package installed. So the
+ * loaders and renderers that legitimately use these constants get them from
+ * here instead. They are plain strings and part of Phaser's public API;
+ * if one ever changes, every spec using it fails at once rather than one
+ * quietly asserting the wrong name.
+ */
+export const PHASER_EVENTS = {
+    Loader: { Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' } },
+    Animations: {
+        Events: {
+            ANIMATION_COMPLETE: 'animationcomplete',
+            ANIMATION_REPEAT: 'animationrepeat',
+        },
+    },
+} as const;
+
+/**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
  * Carries both the named and `default` shapes because production code uses
@@ -106,6 +128,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
     const phaser = {
         Scene: TestScene,
         Events: { EventEmitter: TestEventEmitter },
+        ...PHASER_EVENTS,
         ...extra,
     };
     return { ...phaser, default: phaser };

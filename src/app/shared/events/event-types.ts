@@ -6,6 +6,8 @@ export const AppEvents = {
     POKEMON_CHANGED: 'pokemon-changed',
     PLAY_ANIMATION: 'play-animation',
     PLAY_PARTICLE: 'play-particle',
+    /** Head/body/tail beam along a line (doc 30 §3.3) — see PLAY_BEAM below. */
+    PLAY_BEAM: 'play-beam',
     PLAY_BATTLE_SFX: 'play-battle-sfx',
     ENTITY_DAMAGED: 'entity-damaged',
     ENTITY_DEFEATED: 'entity-defeated',
@@ -64,6 +66,24 @@ export interface EventMap {
         worldY?: number;
         targetWorldX?: number;
         targetWorldY?: number;
+    };
+    /**
+     * A beam from one tile to another (`beam/manifest.json`, doc 30 §3.3):
+     * Tail on `from`, Body along the line, Head on `to`.
+     *
+     * Geometry is in GRID TILES and nothing else — the same rule
+     * `MoveVfxHit` follows, so the payload is compact on the wire and a
+     * peer can replay it without owning any of our sprites. `key` is the
+     * manifest beam key (`Lightning`, `Column_Blue`, `Beam_Pink`, …).
+     */
+    [AppEvents.PLAY_BEAM]: {
+        key: string;
+        from: { x: number; y: number };
+        to: { x: number; y: number };
+        /** The sheets carry no timing; omit to take the renderer's rate. */
+        fps?: number;
+        /** Loop the layers this long before removing (0/absent = one cycle). */
+        holdMs?: number;
     };
     /** Combat audio cues, mapped to sound/battle/DUN_*.ogg by BattleSfxService. */
     [AppEvents.PLAY_BATTLE_SFX]: {
