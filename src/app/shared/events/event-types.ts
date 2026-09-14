@@ -20,6 +20,10 @@ export const AppEvents = {
     ITEM_IQ_GAIN: 'item-iq-gain',
     TRAP_TRIGGERED: 'trap-triggered',
     FLOOR_ADVANCED: 'floor-advanced',
+    /** A hidden staircase came into view (doc 30 §1.3) — draw it. */
+    HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
+    /** The player accepted the hidden staircase: detour to the secret room. */
+    HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -127,6 +131,8 @@ export interface EventMap {
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
+    [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
+    [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */

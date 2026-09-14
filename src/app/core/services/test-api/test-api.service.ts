@@ -185,6 +185,23 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),

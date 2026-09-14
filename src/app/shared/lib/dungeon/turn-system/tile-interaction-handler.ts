@@ -24,7 +24,7 @@ export const TRAP_POOL: TrapType[] = [
 ];
 
 export interface TileInteractionResult {
-    type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'none';
+    type: 'stairs' | 'hidden-stairs' | 'item' | 'trap' | 'full-bag' | 'none';
     haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
@@ -70,6 +70,15 @@ export class TileInteractionHandler {
 
         // Priority 1: Stairs
         if (tileState.hasStairs) {
+            // The hidden staircase (doc 30 §1.3) is an OFFER, not an exit:
+            // the engine prompts and only leaves if the player says yes, so
+            // this must not halt the loop or emit FLOOR_ADVANCED itself.
+            // Stepping on it also always reveals it — declining leaves a
+            // visible staircase you can come back to.
+            if (tileState.hasStairs.hidden) {
+                this.dungeonState.revealHiddenStairs(pos.x, pos.y);
+                return { type: 'hidden-stairs' };
+            }
             const floor = this.store.floorNumber() + 1;
             context.addMessage('You found stairs! Moving to the next floor...');
             EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });

@@ -3,19 +3,25 @@
  * - Water tiles: Water types, airborne (Flying type / Levitate), Ghost types
  * - Lava tiles: Fire types, airborne, Ghost types — but crossing lava
  *   without being Fire-type burns
+ * - Chasm tiles: airborne ONLY. A chasm is a hole, not a liquid: there is
+ *   nothing to swim in, nothing to be immune to, and a Ghost is no lighter
+ *   than anyone else — only something that flies crosses it. (Falling in is
+ *   deliberately out of scope; a chasm is simply impassable to the rest.)
  * - Walls: Ghost types phase through
  *
  * Tile types here are DmaType (dungeon-data-manager): 0 wall,
- * 1 secondary (water or lava — which one is a per-dungeon property),
- * 2 floor.
+ * 1 secondary (water, lava or chasm — which one is a per-dungeon property,
+ * see secondary-terrain.config.ts), 2 floor.
  */
 
-export type SecondaryTerrainKind = 'water' | 'lava';
+export type SecondaryTerrainKind = 'water' | 'lava' | 'chasm';
 
 export interface TerrainTraversal {
     walls: boolean;
     water: boolean;
     lava: boolean;
+    /** Airborne only — see the chasm note above. */
+    chasm: boolean;
     /** True when standing on lava should burn (non-Fire crossers). */
     burnsOnLava: boolean;
 }
@@ -24,6 +30,7 @@ const GROUNDED: TerrainTraversal = {
     walls: false,
     water: false,
     lava: false,
+    chasm: false,
     burnsOnLava: true,
 };
 
@@ -38,6 +45,7 @@ export function traversalFor(
         walls: ghost,
         water: types.includes('Water') || airborne || ghost,
         lava: fire || airborne || ghost,
+        chasm: airborne,
         burnsOnLava: !fire,
     };
 }
@@ -66,7 +74,7 @@ export function canEnterTile(
     secondary: SecondaryTerrainKind,
 ): boolean {
     if (tileType === 0) return traversal.walls;
-    if (tileType === 1) return secondary === 'water' ? traversal.water : traversal.lava;
+    if (tileType === 1) return traversal[secondary];
     return true;
 }
 

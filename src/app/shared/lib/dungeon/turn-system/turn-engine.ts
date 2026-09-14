@@ -194,6 +194,13 @@ export class TurnEngine implements TurnEngineContext {
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
+     * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
+     * true to take the secret-room detour. Unset = the offer is declined,
+     * so a scene that never wires it simply has an inert extra staircase
+     * rather than a run that walks into an unbuilt floor.
+     */
+    onHiddenStairs?: () => Promise<boolean>;
+    /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
      * host-ordered enemyActed/enemyHpSet events are replayed instead. A
@@ -605,6 +612,12 @@ export class TurnEngine implements TurnEngineContext {
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                     await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                }
+
+                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                    this.running = false;
+                    this.store.syncEntities(this.snapshotEntities());
+                    break;
                 }
 
                 if (tileResult.haltTurnLoop) {
@@ -1338,7 +1351,10 @@ export class TurnEngine implements TurnEngineContext {
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                         await this.handleFullBag(tileResult.itemKey, action.targetPosition);
                     }
-                    if (tileResult.haltTurnLoop) {
+                    if (
+                        tileResult.haltTurnLoop ||
+                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                    ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
                         return;
@@ -1939,6 +1955,33 @@ export class TurnEngine implements TurnEngineContext {
 
     setSecondaryTerrain(kind: SecondaryTerrainKind): void {
         this.secondaryTerrain = kind;
+    }
+
+    /**
+     * What a tile IS and whether the leader may stand on it — the e2e read
+     * behind `__pmdTestApi.tileAt()` (doc 30 §1.3). A probe that only looks
+     * at the sprite cannot tell water from a blue floor variant, and one
+     * that recomputes traversal itself is asserting against its own copy of
+     * the rule rather than the engine's.
+     */
+    describeTile(pos: GridPosition): {
+        x: number;
+        y: number;
+        /** DmaType: 0 wall, 1 secondary, 2 floor. */
+        type: number;
+        /** 'water' | 'lava' | 'chasm' when `type` is 1, else null. */
+        terrain: SecondaryTerrainKind | null;
+        walkableForLeader: boolean;
+    } | null {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return null;
+        return {
+            x: pos.x,
+            y: pos.y,
+            type: tile.type,
+            terrain: tile.type === 1 ? this.secondaryTerrain : null,
+            walkableForLeader: this.isWalkableFor(this.playerAdapter, pos),
+        };
     }
 
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
@@ -2698,15 +2741,66 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.markExplored(explored);
+        this.revealAdjacentHiddenStairs(pos);
         this.syncMinimapPois();
     }
 
-    /** Stairs + live floor items for the minimap (cheap; runs per step). */
+    /**
+     * Stairs + live floor items for the minimap (cheap; runs per step).
+     * A hidden staircase joins the map the moment it has been SEEN and
+     * stays there — the PMD promise that the minimap never forgets.
+     */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
-            this.dungeonState.getStairLocations().filter(s => !s.hidden),
+            this.dungeonState
+                .getStairLocations()
+                .filter(s => !s.hidden || s.seen)
+                .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
         );
+    }
+
+    /**
+     * A hidden staircase is invisible until the leader is standing next to
+     * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
+     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     */
+    private revealAdjacentHiddenStairs(pos: GridPosition): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (!stair.hidden || stair.seen) continue;
+            const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
+            if (cheb > 1) continue;
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('A staircase you have never seen before is here…');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    /**
+     * Ask the player whether to take the hidden staircase. Returns true when
+     * they accepted and the floor is being left — the caller stops the turn
+     * loop exactly as it does for the real stairs. Declining costs nothing
+     * and leaves them standing on a now-visible staircase.
+     */
+    /** Stair Sensor / Map Surveyor: the hidden staircase is on the map too. */
+    private revealAllHiddenStairs(): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('…and a staircase that should not be there.');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    private async offerHiddenStairs(): Promise<boolean> {
+        if (!this.onHiddenStairs) return false;
+        if (!(await this.onHiddenStairs())) {
+            this.addMessage('You left the hidden staircase alone.');
+            return false;
+        }
+        EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
     }
 
     /**
@@ -2736,6 +2830,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
                 this.addMessage('You sense the way to the stairs!');
             }
+        }
+        // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
+        // Sensor by name, Map Surveyor because it subsumes it. Run outside
+        // the if/else so the reveal doesn't depend on which one fired.
+        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+            this.revealAllHiddenStairs();
+            this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
             const count = this.dungeonState.getItemLocations().length;
