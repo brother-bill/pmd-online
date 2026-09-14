@@ -32,6 +32,8 @@ import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     EntityGrid,
@@ -624,6 +626,10 @@ export class DungeonScene extends BaseScene {
         }
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
+        // Entities build their own badge rigs (doc 30 §3.1, A2) and are
+        // constructed in a dozen places that have no injector — this is the
+        // one scene-scoped handoff of the loader they all read.
+        provideBadgeSheets(this, this.sheetLoader);
 
         // Spawn player at the generated spawn — in MP, offset by party rank
         // so teammates never stack on one tile (they're solid to each other,
@@ -701,9 +707,7 @@ export class DungeonScene extends BaseScene {
         // Chat bubbles (doc 23 §2): over our own sprite and same-floor
         // ghosts. postupdate glue keeps them on the 160ms glide tweens;
         // cleanupTurnSystem destroys them (floor advance AND shutdown).
-        const reducedMotion =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reducedMotion = prefersReducedMotion();
         this.chatBubbles = new ChatBubbleManager(this, text =>
             createSpeechBubble(this, text, {
                 textSizeWorldPx: 8,

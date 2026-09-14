@@ -11,8 +11,29 @@ type AddMessage = (msg: string) => void;
 interface StatusMeta {
     /** Display label for messages and HUD chips. */
     label: string;
-    /** Glyph shown above the sprite / in HUD chips. */
+    /**
+     * Emoji for the message log and the AT name — NOT the sprite indicator
+     * any more (that is `icon`, drawn from `icon/` since A2). It stays
+     * because a log line and a screen-reader label still want one character.
+     */
     glyph: string;
+    /**
+     * `icon/` sheet key for the badge above the sprite and the HUD chip
+     * (design doc 30 §3.1). Every family in that table is animated, one row,
+     * square frames — `status-badge-icons.spec.ts` holds each of these keys
+     * against the shipped manifest, so a typo here is a red test, not a
+     * silently missing badge.
+     *
+     * Where doc 30 §3.1 names the family, this follows it: Sleep/Burn/
+     * Freeze/Confuse/Yawn are their own sheets, and poison/bad poison are
+     * `Skull_Green`/`Skull_Purple`. The rest are picks, because the dump has
+     * no art for them: paralysis has no sheet at all (`Cycle_Yellow` is the
+     * nearest thing to an electric jitter), cringe and immobilized are X's
+     * over a spent turn, and petrified takes `Shield_Tan` for the stone
+     * shell — which leaves Shield_Blue/Green/Yellow/Pink free for the
+     * Protect/Reflect/Light Screen/Safeguard states G4a will add.
+     */
+    icon: string;
     /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
     major: boolean;
     /**
@@ -38,6 +59,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     sleep: {
         label: 'Sleep',
         glyph: '💤',
+        icon: 'Sleep.None',
         major: true,
         duration: [3, 6],
         immuneTypes: [],
@@ -48,6 +70,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     poison: {
         label: 'Poison',
         glyph: '🟣',
+        icon: 'Skull_Green.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -57,6 +80,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     badPoison: {
         label: 'Bad Poison',
         glyph: '☠️',
+        icon: 'Skull_Purple.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -66,6 +90,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     burn: {
         label: 'Burn',
         glyph: '🔥',
+        icon: 'Burn.None',
         major: true,
         duration: null,
         immuneTypes: ['Fire'],
@@ -75,6 +100,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     paralysis: {
         label: 'Paralysis',
         glyph: '⚡',
+        icon: 'Cycle_Yellow.None',
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
@@ -84,6 +110,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     freeze: {
         label: 'Freeze',
         glyph: '❄️',
+        icon: 'Freeze.None',
         major: true,
         duration: [3, 5],
         immuneTypes: ['Ice'],
@@ -94,6 +121,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     confusion: {
         label: 'Confusion',
         glyph: '💫',
+        icon: 'Confuse.None',
         major: false,
         duration: [4, 7],
         immuneTypes: [],
@@ -103,6 +131,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     yawn: {
         label: 'Yawn',
         glyph: '🥱',
+        icon: 'Yawn.None',
         major: false,
         duration: [3, 3],
         immuneTypes: [],
@@ -113,6 +142,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     cringe: {
         label: 'Cringe',
         glyph: '😖',
+        icon: 'X_Gray.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -122,6 +152,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     recharging: {
         label: 'Recharging',
         glyph: '😮‍💨',
+        icon: 'Cycle_White.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -131,6 +162,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     petrified: {
         label: 'Petrified',
         glyph: '🗿',
+        icon: 'Shield_Tan.None',
         major: true,
         duration: [10, 10],
         immuneTypes: [],
@@ -141,6 +173,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     immobilized: {
         label: 'Immobilized',
         glyph: '🕸️',
+        icon: 'X_Green.None',
         major: false,
         duration: [2, 4],
         immuneTypes: [],
@@ -156,6 +189,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     protect: {
         label: 'Protect',
         glyph: '🛡️',
+        icon: 'Shield_Green.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
@@ -167,6 +201,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     reflect: {
         label: 'Reflect',
         glyph: '🔷',
+        icon: 'Shield_Blue.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
@@ -178,6 +213,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     lightScreen: {
         label: 'Light Screen',
         glyph: '🔶',
+        icon: 'Shield_Purple.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
@@ -189,6 +225,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     safeguard: {
         label: 'Safeguard',
         glyph: '🔰',
+        icon: 'Sword_Shield_White.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
@@ -200,6 +237,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     mist: {
         label: 'Mist',
         glyph: '🌫️',
+        icon: 'Shield_White.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.mistTurns, BALANCE.mistTurns],
