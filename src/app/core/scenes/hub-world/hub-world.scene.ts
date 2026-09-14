@@ -161,6 +161,7 @@ import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
 /**
  * Slow path to the Marowak Dojo (doc 19 §3.1 row 5): Silver rank, for a
@@ -701,9 +702,7 @@ export class HubWorldScene extends BaseScene {
 
         // Chat bubbles (doc 23 §2): one per speaker, above where the ghost
         // name label sits, glued on postupdate like the interact prompt.
-        const reducedMotion =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reducedMotion = prefersReducedMotion();
         this.chatBubbles = new ChatBubbleManager(this, text =>
             createSpeechBubble(this, text, {
                 // Hub text rule (addHubText): size 8 → HUB_ZOOM × 8/16 integer
@@ -2134,9 +2133,7 @@ export class HubWorldScene extends BaseScene {
      */
     private async createAmbientProps(): Promise<void> {
         const visitId = this.hubVisitId;
-        const reducedMotion =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reducedMotion = prefersReducedMotion();
 
         for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
             const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);

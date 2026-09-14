@@ -29,7 +29,7 @@ line where it helps.
 | Protect, Reflect, Light Screen, Safeguard, Mist | **missing** | `move-support.ts:33` blocklist hides the moves from learnsets |
 | Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | same blocklist; `move-support.spec.ts:45` |
 | Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
-| **Visual indicator** | partial | emoji text above the sprite (`player-entity-adapter.ts:312`, `enemy-entity.ts:350`) + emoji HUD chip; no icon art, nothing on application |
+| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts` |
 
 The whole *defensive/utility* half is absent, and `move-support.ts` enforces
 that by making ~100 status moves unlearnable rather than broken. Species that
@@ -111,14 +111,16 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 |---|---|---|
 | Move VFX | partial | 73 authored `particleKey`s; every other move infers `Move_Name` against the 665-sheet manifest and **a miss renders nothing** (`particle-loader.service.ts:151-156`) |
 | Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
-| Status icons | partial | emoji |
+| Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
 | Floor-entry title card, screen shake, Monster House ambush BGM | missing | zero `cameras.main.shake` |
 | Weather visuals | missing | doc 17 |
 | Combat log i18n | partial | inline English (CLAUDE.md known gap) |
 
 ## 2. Priority — by "feels like PMD" restored per hour
 
-1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
+1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
+   stat arrows and aggro markers all read `icon/`. **Weather visuals** from
+   `bg/` (doc 17) are still unread: five weathers tick invisibly.
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.

@@ -61,6 +61,7 @@ export interface FakeSprite {
         ignoreIfPlaying?: boolean,
     ): FakeSprite;
     setFrame(frame: string): FakeSprite;
+    setPosition(x: number, y: number): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
     setOrigin(): FakeSprite;
@@ -86,6 +87,13 @@ export interface FakePhaserScene {
     readonly sprites: FakeSprite[];
     /** Timers queued through `time.addEvent`, in order. */
     readonly timers: { delay: number; callback: () => void }[];
+    /**
+     * Every `tweens.add` config, in order. The fake applies a tween's end
+     * state and completes it inline, so this is the only place a spec can
+     * read what was ASKED for — "fades out over 200ms" and "jumps to alpha 0"
+     * are otherwise the same observation.
+     */
+    readonly tweenCalls: Record<string, unknown>[];
     /** Number of times `load.start()` ran. */
     startCount(): number;
     /** Hold loads in flight until `flush()` (default: complete on start). */
@@ -106,6 +114,12 @@ export interface FakePhaserScene {
     failLoads(...keys: string[]): void;
     /** Run every queued `time.addEvent` callback, in order. */
     fireTimers(): void;
+    /**
+     * Fire a scene-level event (`update`, `postupdate`) at whatever
+     * registered through `scene.events.on`. The glue that keeps a badge row
+     * or a chat bubble on a moving sprite lives in one of those listeners.
+     */
+    fireSceneEvent(event: string): void;
     /** Complete everything queued, firing every `complete` listener. */
     flush(): void;
     /** Animation names whose Anim atlas has finished loading. */
@@ -235,6 +249,11 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
             sprite.frame = frame;
             return sprite;
         },
+        setPosition(x, y) {
+            sprite.x = x;
+            sprite.y = y;
+            return sprite;
+        },
         setDepth(depth) {
             sprite.depth = depth;
             return sprite;
@@ -291,6 +310,8 @@ export function fakePhaserScene(
     const createdAnims: string[] = [];
     const sprites: FakeSprite[] = [];
     const timers: { delay: number; callback: () => void }[] = [];
+    const tweenCalls: Record<string, unknown>[] = [];
+    const sceneEvents = new Map<string, (() => void)[]>();
     const textures = new Set<string>();
     const anims = new Set<string>();
     const jsonCache = new Map<string, unknown>();
@@ -402,8 +423,20 @@ export function fakePhaserScene(
                 return sprite;
             },
         },
+        events: {
+            on: (event: string, fn: () => void) => {
+                sceneEvents.set(event, [...(sceneEvents.get(event) ?? []), fn]);
+            },
+            off: (event: string, fn: () => void) => {
+                sceneEvents.set(
+                    event,
+                    (sceneEvents.get(event) ?? []).filter(entry => entry !== fn),
+                );
+            },
+        },
         tweens: {
             add: (config: Record<string, unknown> & { onComplete?: () => void }) => {
+                tweenCalls.push(config);
                 const targets = ([] as unknown[]).concat(config['targets'] ?? []);
                 for (const target of targets) {
                     for (const prop of ['x', 'y', 'alpha', 'scale'] as const) {
@@ -444,6 +477,7 @@ export function fakePhaserScene(
         createdAnims,
         sprites,
         timers,
+        tweenCalls,
         startCount: () => starts,
         deferLoads: (defer: boolean) => {
             deferred = defer;
@@ -456,6 +490,9 @@ export function fakePhaserScene(
         },
         fireTimers: () => {
             for (const timer of [...timers]) timer.callback();
+        },
+        fireSceneEvent: (event: string) => {
+            for (const listener of [...(sceneEvents.get(event) ?? [])]) listener();
         },
         flush: drain,
         loadedAnimNames: () =>

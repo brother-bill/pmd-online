@@ -211,8 +211,15 @@ export interface DungeonEntity {
     getAttackHitDelayMs?(): number;
     /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
     returnToIdle?(): void;
-    /** Refresh the floating status glyph shown above the sprite. */
+    /** Refresh the row of status badges shown above the sprite. */
     updateStatusIndicator?(statuses: EntityStatus[]): void;
+    /**
+     * Pop one rising arrow per stat stage that just moved (doc 30 §3.1).
+     * Keyed like `stats.statStages` plus `'speed'` for the travel level, and
+     * valued with the APPLIED delta — a stage that clamped contributes
+     * nothing, so a "won't go lower!" never draws an arrow.
+     */
+    showStatStageChange?(changes: Record<string, number>): void;
     destroy(): void;
 }
 
