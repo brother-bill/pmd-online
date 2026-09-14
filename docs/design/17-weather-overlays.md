@@ -101,6 +101,13 @@ Details worth keeping:
   per-tile dimming remains the parked darkness work.
 - A load that lands after the sky moved on is dropped (generation counter);
   art that 404s leaves the floor bare and never throws into a running turn.
+- **A `TileSprite` is not findable by texture key.** Phaser gives every one
+  of them its own canvas texture under a fresh UUID and keeps the art on
+  `displayTexture`, so `sceneSprites('bg:')` came back empty over a screen
+  that plainly had fog on it. The layer therefore names itself
+  (`weather:<key>`), and the scene census (`__pmdTestApi.sceneSprites` /
+  `sceneTextures`) now matches texture key OR `displayTexture` OR name, and
+  reports the art rather than the UUID.
 - Multiplayer: weather is peer-consistent seeded state; the overlay is pure
   presentation, no protocol changes.
 
@@ -161,4 +168,15 @@ dungeon scene's `preload`.
 ### Debug
 
 `__pmdTestApi.setWeather('fog')` / `clearWeather()` in a live run, then
-`__pmdTestApi.sceneSprites('bg:')` for the layer's render state.
+`__pmdTestApi.sceneSprites('weather:')` for the layer's render state (by
+NAME — see the TileSprite note above; `sceneSprites('bg:Fog.1')` also works
+now that the census reads `displayTexture`).
+
+### One thing this ticket fixed on the way past
+
+`DungeonLoaderService.load` rejected on the shared Phaser loader's FIRST
+`loaderror`, whoever it belonged to. `bg/manifest.json` is a permanent 404
+(A1 preloads all four sheet categories; there is no bg manifest), and when
+it drained in the same batch as the tileset the dungeon threw "Tileset not
+found: TinyWoods" and the floor stayed black. It now only fails on its own
+two files — the idiom `SheetLoaderService` already used.

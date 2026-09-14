@@ -57,6 +57,13 @@ const VIGNETTE_SIZE = 256;
 
 interface ActiveOverlay {
     sprite: Phaser.GameObjects.TileSprite;
+    /**
+     * The key of the ART, kept here rather than read back off the sprite:
+     * a `TileSprite` renders through a canvas texture it makes for itself,
+     * so `sprite.texture.key` is a UUID and the source is on
+     * `displayTexture`. Tracking it is clearer than knowing that.
+     */
+    textureKey: string;
     spec: WeatherOverlaySpec;
     frames: (string | number)[];
     frameIndex: number;
@@ -79,9 +86,9 @@ export class WeatherOverlayLayer {
         return this.weather;
     }
 
-    /** The live overlay's texture key — what the e2e probe reads. */
+    /** The live overlay's art key — what the e2e probe reads. */
     activeTextureKey(): string | null {
-        return this.active?.sprite.texture?.key ?? null;
+        return this.active?.textureKey ?? null;
     }
 
     /**
@@ -170,11 +177,15 @@ export class WeatherOverlayLayer {
             .setScrollFactor(0)
             .setDepth(depth)
             .setBlendMode(spec.blend)
-            .setAlpha(0);
+            .setAlpha(0)
+            // A TileSprite's own texture key is a UUID, so the display-list
+            // census (`__pmdTestApi.sceneSprites`) finds this by name.
+            .setName(`weather:${texture.key}`);
         if (spec.tint !== undefined) sprite.setTint(spec.tint);
 
         this.active = {
             sprite,
+            textureKey: texture.key,
             spec,
             frames: texture.frames,
             frameIndex: 0,
@@ -201,11 +212,18 @@ export class WeatherOverlayLayer {
         const scene = this.deps.scene;
         if (!ensureVignetteTexture(scene)) return;
         const camera = scene.cameras.main;
+        const zoom = camera?.zoom || 1;
         this.vignette = scene.add
             .image(camera.width / 2, camera.height / 2, VIGNETTE_TEXTURE)
             .setScrollFactor(0)
             .setDepth(depth)
-            .setAlpha(0);
+            .setAlpha(0)
+            .setName(`weather:${VIGNETTE_TEXTURE}`);
+        // Fitted HERE, not left to `trackZoom`: the zoom has not changed
+        // since the overlay mounted, so the tracker would skip it and the
+        // gradient would render at its own 256px size in the middle of the
+        // screen instead of framing it.
+        this.vignette.setDisplaySize(camera.width / zoom, camera.height / zoom);
         scene.tweens.add({
             targets: this.vignette,
             alpha: BALANCE.fogVignetteAlpha,

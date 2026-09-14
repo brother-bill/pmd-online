@@ -91,8 +91,23 @@ export class DungeonLoaderService {
 
         try {
             await new Promise<void>((res, rej) => {
-                scene.load.once('complete', res);
-                scene.load.once('loaderror', rej);
+                const onError = (file?: { key?: string }) => {
+                    // The Phaser loader is SHARED and drains one batch: this
+                    // load rides along with whatever else the scene queued,
+                    // and `bg/manifest.json` is a permanent 404 (there is no
+                    // bg manifest on the CDN — doc 17). Rejecting on any
+                    // file's error made that 404 fail the TILESET, which
+                    // threw "Tileset not found" and left the floor black.
+                    // Only our own two files are ours to fail on.
+                    if (!file?.key || file.key === atlasKey || file.key === imageKey) {
+                        rej(new Error(`load error: ${file?.key ?? mapName}`));
+                    }
+                };
+                scene.load.once('complete', () => {
+                    scene.load.off('loaderror', onError);
+                    res();
+                });
+                scene.load.on('loaderror', onError);
                 scene.load.start();
             });
             this.update(mapName, {

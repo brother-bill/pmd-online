@@ -27,7 +27,16 @@ import {
  */
 
 interface FakeTileSprite {
+    /**
+     * Phaser's own shape, and the trap this spec exists to keep sprung: a
+     * TileSprite renders through a canvas texture it creates for ITSELF, so
+     * `texture.key` is a UUID and the art it was built from is
+     * `displayTexture.key`. A double that put the art in `texture` let a
+     * green spec ship a layer no display-list probe could find.
+     */
     texture: { key: string };
+    displayTexture: { key: string };
+    name: string;
     frame: string | number | undefined;
     alpha: number;
     depth: number;
@@ -47,6 +56,7 @@ interface FakeTileSprite {
     setAlpha(v: number): FakeTileSprite;
     setTint(v: number): FakeTileSprite;
     setTileScale(x: number, y: number): FakeTileSprite;
+    setName(name: string): FakeTileSprite;
     setFrame(frame: string | number): FakeTileSprite;
     setDisplaySize(w: number, h: number): FakeTileSprite;
     destroy(): void;
@@ -74,9 +84,17 @@ function fakeScene(): FakeScene {
     const tweens: PendingTween[] = [];
     const camera = { width: 800, height: 450, zoom: 5 };
 
-    const makeObject = (key: string, frame?: string | number): FakeTileSprite => {
+    let uuid = 0;
+    const makeObject = (
+        key: string,
+        frame: string | number | undefined,
+        tiled: boolean,
+    ): FakeTileSprite => {
         const object: FakeTileSprite = {
-            texture: { key },
+            // Images keep their key; tile sprites get Phaser's UUID canvas.
+            texture: { key: tiled ? `tilesprite-uuid-${++uuid}` : key },
+            displayTexture: { key },
+            name: '',
             frame,
             alpha: 1,
             depth: 0,
@@ -94,6 +112,7 @@ function fakeScene(): FakeScene {
             setAlpha: v => ((object.alpha = v), object),
             setTint: v => ((object.tint = v), object),
             setTileScale: x => ((object.tileScaleX = x), object),
+            setName: n => ((object.name = n), object),
             setFrame: f => ((object.frame = f), object.frameSets.push(f), object),
             setDisplaySize: () => object,
             destroy: () => void (object.destroyed = true),
@@ -112,8 +131,8 @@ function fakeScene(): FakeScene {
                 _h: number,
                 key: string,
                 frame?: string | number,
-            ) => makeObject(key, frame),
-            image: (_x: number, _y: number, key: string) => makeObject(key),
+            ) => makeObject(key, frame, true),
+            image: (_x: number, _y: number, key: string) => makeObject(key, undefined, false),
         },
         tweens: {
             add: (config: PendingTween) => (tweens.push(config), config),
@@ -177,8 +196,10 @@ describe('every weather has a layer', () => {
 
         const sprite = live(fake)[0];
         expect(sprite).toBeDefined();
-        expect(sprite.texture.key).toBe(weatherTextureKey(WEATHER_OVERLAYS[w]));
-        expect(layer.activeTextureKey()).toBe(sprite.texture.key);
+        expect(sprite.displayTexture.key).toBe(weatherTextureKey(WEATHER_OVERLAYS[w]));
+        expect(layer.activeTextureKey()).toBe(sprite.displayTexture.key);
+        // Named, because a probe cannot find a tile sprite by texture key.
+        expect(sprite.name).toBe(`weather:${weatherTextureKey(WEATHER_OVERLAYS[w])}`);
         expect(sprite.scrollFactor).toBe(0);
         expect(sprite.depth).toBe(WEATHER_OVERLAY_DEPTH);
         expect(sprite.blend).toBe(WEATHER_OVERLAYS[w].blend);
@@ -259,7 +280,7 @@ describe('changing the sky crossfades', () => {
         fake.settleTweens();
 
         expect(layer.current()).toBe('sunny');
-        expect(live(fake).map(o => o.texture.key)).toEqual([
+        expect(live(fake).map(o => o.displayTexture.key)).toEqual([
             weatherTextureKey(WEATHER_OVERLAYS.sunny),
         ]);
     });

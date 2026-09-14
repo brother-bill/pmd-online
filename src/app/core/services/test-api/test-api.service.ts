@@ -47,6 +47,28 @@ import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 
+/**
+ * Every name a display object can be found by in the scene census.
+ *
+ * `texture.key` is the obvious one and is what a Sprite or an Image
+ * answers. A **TileSprite does not**: it renders through a canvas texture
+ * it creates for itself, so its `texture.key` is a fresh UUID and the art
+ * it was built from is on `displayTexture` (Phaser's `TileSprite#setFrame`
+ * reads the same field). A weather overlay is a TileSprite, which is why
+ * the plain key lookup could not see one. `name` is the last resort, for
+ * objects a probe labels deliberately.
+ */
+function sceneObjectKeys(object: unknown): string[] {
+    const o = object as {
+        texture?: { key?: string };
+        displayTexture?: { key?: string };
+        name?: string;
+    };
+    return [o.texture?.key, o.displayTexture?.key, o.name].filter(
+        (k): k is string => typeof k === 'string' && k.length > 0,
+    );
+}
+
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
     'bank' | 'board' | 'coin' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond' | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'yard',
@@ -855,29 +877,32 @@ export class TestApiService {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 return scene.children.list
-                    .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
+                    .map(o => sceneObjectKeys(o).find(k => k.includes(substr)) ?? '')
                     .filter(k => k.includes(substr));
             },
 
             /**
              * Full render state of live display objects whose texture key
-             * matches `substr` — "the event fired and a sprite exists" is not
-             * the same as "the player saw it": this exposes the properties
-             * that make a particle invisible (alpha/visible/scale/depth,
-             * off-camera position, an animation with no frames playing).
+             * (or `displayTexture`, or `name`) matches `substr` — "the event
+             * fired and a sprite exists" is not the same as "the player saw
+             * it": this exposes the properties that make a particle
+             * invisible (alpha/visible/scale/depth, off-camera position, an
+             * animation with no frames playing).
              */
             sceneSprites: (substr: string) => {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 const cam = scene.cameras?.main;
                 return scene.children.list
-                    .filter(o =>
-                        ((o as { texture?: { key?: string } }).texture?.key ?? '').includes(substr),
-                    )
+                    .filter(o => sceneObjectKeys(o).some(k => k.includes(substr)))
                     .map(o => {
                         const s = o as unknown as {
                             texture?: { key?: string };
                             frame?: { name?: string };
+                            /** TileSprite: the SOURCE art (see sceneObjectKeys). */
+                            displayTexture?: { key?: string };
+                            displayFrame?: { name?: string };
+                            name?: string;
                             x: number;
                             y: number;
                             alpha?: number;
@@ -893,8 +918,13 @@ export class TestApiService {
                             };
                         };
                         return {
-                            texture: s.texture?.key,
-                            frame: s.frame?.name,
+                            // A TileSprite renders through its own canvas
+                            // texture, so `texture` there is a UUID and
+                            // `displayTexture` is the art — report both, and
+                            // let the caller match on whichever it meant.
+                            texture: s.displayTexture?.key ?? s.texture?.key,
+                            frame: s.displayFrame?.name ?? s.frame?.name,
+                            name: s.name || undefined,
                             x: Math.round(s.x),
                             y: Math.round(s.y),
                             alpha: s.alpha,
