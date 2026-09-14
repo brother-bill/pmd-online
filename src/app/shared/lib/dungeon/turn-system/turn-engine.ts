@@ -2508,6 +2508,28 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Take every wild Pokemon off the floor (`__pmdTestApi.clearEnemies`,
+     * doc 11) — `placeDebugTrap`'s opposite number.
+     *
+     * For the probes whose subject is the PARTY: an ally left on its tile by
+     * "Wait there" is alone with whatever the generator rolled, and a Pansage
+     * wandering into it is not a variable those probes measure — it is the
+     * reason the measurement gets thrown away (the partner faints, or spends
+     * the turns it was supposed to walk swinging at something). A floor with
+     * nothing hostile on it is the only way to ask "did the ally follow?" and
+     * get an answer about the ally.
+     *
+     * Goes through `removeEntity`, so it is the kill path's own teardown —
+     * grid, PP tracking and sprite — and not a second one that could drift.
+     * Returns how many it removed.
+     */
+    debugClearEnemies(): number {
+        const live = [...this.enemies];
+        for (const enemy of live) this.removeEntity(enemy);
+        return live.length;
+    }
+
+    /**
      * Fire the boss annihilation-victory once the last enemy leaves the board.
      * Called from removeEntity AND the enemy-phase dead-sweep, so EVERY kill
      * path ends the run — not just the combat/thrown-item ones that route
