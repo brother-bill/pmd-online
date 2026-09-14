@@ -15,8 +15,14 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
-import { SHOP_PRICING, dailyShopStock, swatchShelf } from '../../../config/shop.config';
-import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
+import {
+    SHOP_PRICING,
+    WARES_CATEGORIES,
+    dailyShopStock,
+    swatchShelf,
+    waresCategory,
+} from '../../../config/shop.config';
+import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { ITEM_REGISTRY, describeItem, getItemDef } from '../../../config/item-registry';
@@ -65,6 +71,13 @@ export interface KecleonShopDialogData {
 }
 
 /**
+ * A tab on some counter: the two every counter has, plus the Wares shelves.
+ * `'buy'` means "everything for sale here" and only the non-Wares counters
+ * use it — the Wares counter's buy side is its ten shelves.
+ */
+type ShopTab = 'buy' | 'sell' | WaresCategory;
+
+/**
  * Kecleon Shop (doc 08 §3): seeded daily rotation — same stock for every
  * player — with buy/sell at registry prices against the profile's money.
  * The counter is split like the original game: green Kecleon trades in
@@ -88,6 +101,20 @@ export interface KecleonShopDialogData {
  * where it was: the offset would otherwise survive into a shorter list and
  * show page two's rows under a counter reading "Page 1" — §3.1's bug,
  * arrived at from the other end.
+ *
+ * ## The Wares counter browses by shelf (doc 31 §4 D1)
+ *
+ * Three counters have two tabs; the fourth has eleven, because a catalogue
+ * that grew from six real props to fifty is one you browse rather than
+ * scroll. Its Buy tab became the ten `WARES_CATEGORIES` shelves, and the old
+ * Swatches tab became two of them — a swatch's section IS a category, so
+ * Wallpaper and Floor need no case of their own. That is the whole change:
+ * one more filter on the one list, no second cursor, no second source.
+ *
+ * A tab is a filter over `buyable()` and nothing else, which is what keeps
+ * the Floor shelf able to mix a daily-roll floor prop with the swatch shelf
+ * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
+ * "which tab am I on" would have got that row wrong.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
@@ -100,39 +127,21 @@ export interface KecleonShopDialogData {
         PmdCursorRailComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" scroll="none">
+        <app-pmd-dialog-frame [label]="title" [class.wares]="kind === 'wares'" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
-            <div class="tabs" role="tablist" pmdDialogHeader>
+            <div class="tabs" [class.shelves]="kind === 'wares'" role="tablist" pmdDialogHeader>
+                @for (t of tabs; track t.key) {
                 <button
                     type="button"
                     role="tab"
-                    [attr.aria-selected]="tab() === 'buy'"
+                    [attr.aria-selected]="tab() === t.key"
                     class="tab"
-                    [class.active]="tab() === 'buy'"
-                    (click)="switchTab('buy')">
-                    Buy
-                </button>
-                @if (kind === 'wares') {
-                <button
-                    type="button"
-                    role="tab"
-                    [attr.aria-selected]="tab() === 'swatches'"
-                    class="tab"
-                    [class.active]="tab() === 'swatches'"
-                    (click)="switchTab('swatches')">
-                    Swatches
+                    [class.active]="tab() === t.key"
+                    (click)="switchTab(t.key)">
+                    {{ t.label }}
                 </button>
                 }
-                <button
-                    type="button"
-                    role="tab"
-                    [attr.aria-selected]="tab() === 'sell'"
-                    class="tab"
-                    [class.active]="tab() === 'sell'"
-                    (click)="switchTab('sell')">
-                    Sell
-                </button>
             </div>
 
             <ul
@@ -203,6 +212,17 @@ export interface KecleonShopDialogData {
                 height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* The Wares counter carries ten shelves plus Sell (doc 31 §4 D1)
+               where the other three counters carry two or three. Eleven tabs
+               do not fit 420px on one line, and flex: 1 would squeeze them
+               there anyway and clip the labels — so the strip WRAPS, and the
+               panel is wide enough that it wraps to two lines rather than
+               four. pageSize="auto" measures whatever is left, so the cost
+               of the second line is paid in rows, honestly, not in a clip. */
+            app-pmd-dialog-frame.wares {
+                width: 560px;
+            }
+
             .title {
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
@@ -233,6 +253,24 @@ export interface KecleonShopDialogData {
                 font: inherit;
                 padding: 6px;
                 cursor: pointer;
+            }
+
+            .tabs.shelves {
+                flex-wrap: wrap;
+            }
+
+            /* 1 0 auto, not 1: a shelf tab must never shrink below its
+               label, because shrinking is what stops a wrap from happening. */
+            .tabs.shelves .tab {
+                flex: 1 0 auto;
+                /* 5px, not 4: the frame paints its focus ring 5px in from
+                   the border edge, so anything tighter puts the ring on the
+                   label (dialog-focus-indicator.spec.ts). */
+                padding: 5px 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                /* Screen space re-resolves and re-rounds 'normal' at every
+                   used size (ui-scale.config.ts); state the box. */
+                line-height: 1.2;
             }
 
             .tab.active {
@@ -380,7 +418,25 @@ export class KecleonShopDialogComponent {
                 ? 'Kecleon Wares'
                 : 'Kecleon Shop';
 
-    protected readonly tab = signal<'buy' | 'sell' | 'swatches'>('buy');
+    /**
+     * Which tabs this counter has. Three of them are Buy / Sell; the Wares
+     * counter is the one that browses by SHELF (doc 31 §4 D1) — its "Buy" is
+     * ten category tabs, and the old Swatches tab is two of them (Wallpaper
+     * and Floor) because a swatch's section is a category like any other.
+     *
+     * A shelf with nothing on it today is still a tab, and still works: it
+     * says so. Hiding it would make the strip a different shape every day,
+     * and a strip whose tabs move is one nobody learns.
+     */
+    protected readonly tabs: readonly { key: ShopTab; label: string }[] =
+        this.kind === 'wares'
+            ? [...WARES_CATEGORIES, { key: 'sell' as const, label: 'Sell' }]
+            : [
+                  { key: 'buy' as const, label: 'Buy' },
+                  { key: 'sell' as const, label: 'Sell' },
+              ];
+
+    protected readonly tab = signal<ShopTab>(this.tabs[0].key);
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
@@ -414,6 +470,17 @@ export class KecleonShopDialogComponent {
         })),
     );
 
+    /**
+     * Everything this counter will sell today, before the tab filter: the
+     * daily roll plus — at the Wares counter — the swatch shelf, which is not
+     * a roll at all. One list, so a tab is a FILTER rather than a third
+     * source, and `act()` has one place to look a row's id up.
+     */
+    protected readonly buyable = computed<ShopStockEntry[]>(() => [
+        ...this.pricedStock(),
+        ...this.swatches(),
+    ]);
+
     /** The current tab's rows, in the one shape the cursor list renders. */
     protected readonly rows = computed<ShopRow[]>(() => {
         if (this.tab() === 'sell') {
@@ -429,13 +496,18 @@ export class KecleonShopDialogComponent {
                 actionAria: `Sell ${row.name} for ${row.sellPrice}`,
             }));
         }
-        const buyable = this.tab() === 'swatches' ? this.swatches() : this.pricedStock();
+        const tab = this.tab();
+        const buyable = this.buyable().filter(
+            entry => tab === 'buy' || waresCategory(entry.itemKey) === tab,
+        );
         return buyable.map(entry => ({
             key: entry.itemKey,
             name: entry.name,
             qty: entry.qty,
-            // A swatch is one-of-a-kind; "×1" on every row is noise.
-            showQty: this.tab() !== 'swatches',
+            // A swatch is one-of-a-kind; "×1" on every row is noise. The
+            // ENTRY says so, not the tab: the Floor shelf mixes floor
+            // swatches with the day's floor-decor rows (doc 31 §4 D1).
+            showQty: !entry.unique,
             price: entry.buyPrice,
             stickyQty: 0,
             disabled: entry.qty === 0,
@@ -444,17 +516,35 @@ export class KecleonShopDialogComponent {
         }));
     });
 
+    /** The tab's own label, for the two places that name the list out loud. */
+    private readonly tabLabel = computed(
+        () => this.tabs.find(t => t.key === this.tab())?.label ?? 'Stock',
+    );
+
     protected readonly listLabel = computed(() =>
-        this.tab() === 'sell' ? 'Items you can sell' : `${this.title} stock`,
+        this.tab() === 'sell'
+            ? 'Items you can sell'
+            : this.kind === 'wares'
+              ? `${this.tabLabel()} shelf`
+              : `${this.title} stock`,
     );
 
     protected readonly emptyMessage = computed(() => {
-        if (this.tab() === 'sell') return this.emptyBagMessage;
-        if (this.tab() === 'swatches') {
-            return (
-                'Kecleon: “Swatches? Clear a dungeon and bring me the memory of ' +
-                'it — that’s how a wallpaper gets made.”'
-            );
+        const tab = this.tab();
+        if (tab === 'sell') return this.emptyBagMessage;
+        // The swatch shelves say WHY they are empty — it is not the roll,
+        // it is that you have not cleared anywhere yet (doc 22 §5.3).
+        if (tab === 'wallpaper' || tab === 'floor') {
+            const shelf =
+                tab === 'wallpaper'
+                    ? 'Kecleon: “Wallpaper? Clear a dungeon and bring me the memory of ' +
+                      'it — that’s how a wallpaper gets made.”'
+                    : 'Kecleon: “Nothing for the floor today. Clear a dungeon and bring ' +
+                      'me the memory of it — that’s how a floor gets made.”';
+            return shelf;
+        }
+        if (this.kind === 'wares') {
+            return `Kecleon: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
         }
         return 'Sold out for today — come back tomorrow!';
     });
@@ -499,7 +589,7 @@ export class KecleonShopDialogComponent {
      * `toEdge` is the move that pulls the window with it; `pointTo` would
      * move only the cursor.
      */
-    protected switchTab(tab: 'buy' | 'sell' | 'swatches'): void {
+    protected switchTab(tab: ShopTab): void {
         if (this.tab() === tab) return;
         this.tab.set(tab);
         this.list()?.toEdge(-1);
@@ -523,8 +613,7 @@ export class KecleonShopDialogComponent {
             if (bagRow) await this.sell(bagRow);
             return;
         }
-        const source = this.tab() === 'swatches' ? this.swatches() : this.pricedStock();
-        const entry = source.find(e => e.itemKey === row.key);
+        const entry = this.buyable().find(e => e.itemKey === row.key);
         if (entry) await this.buy(entry);
     }
 

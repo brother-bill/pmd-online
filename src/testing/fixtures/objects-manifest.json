@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 89,
+    "count": 92,
     "frame_ms": null,
     "sheets": [
         {
@@ -1600,6 +1600,60 @@
             "frames_per_row": 25,
             "frame_width": 64,
             "frame_height": 64,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Statue_Dungeon.None",
+            "name": "Statue_Dungeon",
+            "suffix": "None",
+            "image": "Statue_Dungeon.None.png",
+            "json": "Statue_Dungeon.None.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Statue_Friend.None",
+            "name": "Statue_Friend",
+            "suffix": "None",
+            "image": "Statue_Friend.None.png",
+            "json": "Statue_Friend.None.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Statue_Guild.None",
+            "name": "Statue_Guild",
+            "suffix": "None",
+            "image": "Statue_Guild.None.png",
+            "json": "Statue_Guild.None.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
             "row_directions": [
                 "down"
             ],

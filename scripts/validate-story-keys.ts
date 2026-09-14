@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 const PLACEMENT_REASONS = [
     'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
     'not-a-wall-cell', 'needs-surface', 'surface-full', 'outdoors-only',
-    'indoors-only', 'bad-rotation', 'slots-full', 'blocks-door',
+    'indoors-only', 'yard-only', 'bad-rotation', 'slots-full', 'blocks-door',
 ];
 const RESIDENT_REFUSALS = [
     'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',
