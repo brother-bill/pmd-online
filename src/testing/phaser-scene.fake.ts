@@ -39,6 +39,14 @@ export interface FakeSprite {
     texture: string;
     /** Atlas frame — `add.sprite`'s 4th argument, then `setFrame`. */
     frame: string;
+    /**
+     * The scene that made it, cleared on `destroy()` — real Phaser does both.
+     * Production code tests `sprite.scene` to mean "still alive and mounted"
+     * (the badge rig will not build against a sprite without one), so a fake
+     * that left it undefined made every such guard silently take the bail-out
+     * branch and the spec pass while asserting nothing.
+     */
+    scene?: Scene;
     destroyed: boolean;
     /** Every animation key handed to `play()`, in order. */
     readonly played: string[];
@@ -291,6 +299,7 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
         },
         destroy() {
             sprite.destroyed = true;
+            sprite.scene = undefined;
         },
     };
     return sprite;
@@ -435,6 +444,7 @@ export function fakePhaserScene(
         add: {
             sprite: (x: number, y: number, texture?: string, frame?: string) => {
                 const sprite = makeSprite(x, y, texture, frame);
+                sprite.scene = scene;
                 sprites.push(sprite);
                 return sprite;
             },
