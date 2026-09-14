@@ -127,3 +127,61 @@ describe('wall-phased targets are invisible to the AI', () => {
         expect(action.type).not.toBe('attack');
     });
 });
+
+/**
+ * Fog halves the MOBS' sight (doc 17). Asserted through the AI's own
+ * memory write rather than the step it takes: `lastKnownPlayerPos` is set
+ * exactly when a target was seen this turn, while a pursuit step and a
+ * wander step are both `type: 'move'` and tell the two apart only by luck.
+ */
+describe('EnemyAI — fog sight radius', () => {
+    /** Open floor, leader six tiles east — inside roomSight (8), outside a
+     *  fogged 4. */
+    function makeSighting(weather: string | null) {
+        const enemy = {
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            pokemonId: '019',
+            position: { x: 0, y: 0 },
+            direction: 'right',
+            isPlayer: false,
+            isAlly: false,
+            moves: ['Tackle'],
+            stats: { hp: 20, maxHp: 20, level: 5, types: ['Normal'] },
+        } as unknown as DungeonEntity;
+        const target = {
+            id: 'player',
+            speciesName: 'Piplup',
+            position: { x: 6, y: 0 },
+            isPlayer: true,
+            isAlly: false,
+            stats: { hp: 30, maxHp: 30, level: 5, types: ['Water'] },
+        } as unknown as DungeonEntity;
+        const ctx = {
+            isWalkable: () => true,
+            isWalkableFor: () => true,
+            getEntityAt: (p: { x: number; y: number }) =>
+                p.x === target.position.x && p.y === target.position.y ? target : undefined,
+            getEntitiesById: () => undefined,
+            canMoveTo: () => true,
+            getWeather: () => weather,
+        } as unknown as TurnEngineContext;
+        EnemyAI.decide(enemy, ctx);
+        return (enemy as unknown as { lastKnownPlayerPos?: { x: number; y: number } })
+            .lastKnownPlayerPos;
+    }
+
+    it('spots a leader 6 tiles away on a clear floor', () => {
+        expect(makeSighting(null)).toEqual({ x: 6, y: 0 });
+    });
+
+    it('walks straight past the same leader in fog', () => {
+        expect(makeSighting('fog')).toBeUndefined();
+    });
+
+    it('only fog blinds it — the other skies leave sight alone', () => {
+        for (const weather of ['sunny', 'rain', 'hail', 'snow', 'cloudy', 'sandstorm']) {
+            expect(makeSighting(weather)).toEqual({ x: 6, y: 0 });
+        }
+    });
+});

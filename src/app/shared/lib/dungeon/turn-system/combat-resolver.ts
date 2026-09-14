@@ -741,24 +741,31 @@ export class CombatResolver {
         deltas: Record<string, number>,
         messages: string[],
     ): void {
+        const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
             // Speed replicates as a LEVEL step, not a 0–20 stage (see
             // stepTravelSpeed) — the old stage write here was exactly the
             // "slows work on my screen only" MP bug.
             if (key === 'speed') {
-                this.stepTravelSpeed(target, delta < 0 ? -1 : 1, messages);
+                const step = this.stepTravelSpeed(target, delta < 0 ? -1 : 1, messages);
+                if (step !== 0) applied['speed'] = step;
                 continue;
             }
             const stageKey = key as keyof DungeonEntity['stats']['statStages'];
             const oldStage = target.stats.statStages[stageKey];
             if (oldStage === undefined) continue;
-            target.stats.statStages[stageKey] = Math.max(0, Math.min(20, oldStage + delta));
+            const newStage = Math.max(0, Math.min(20, oldStage + delta));
+            target.stats.statStages[stageKey] = newStage;
+            if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
             messages.push(
                 delta > 0
                     ? `${target.speciesName}'s ${key} rose!`
                     : `${target.speciesName}'s ${key} fell!`,
             );
         }
+        // A replicated change is still a change the player should SEE — the
+        // arrows pop on a peer's screen too (doc 30 §3.1).
+        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
     }
 
     /**
@@ -1622,6 +1629,10 @@ export class CombatResolver {
                 );
             }
         }
+        // One rising arrow per stage that actually moved (doc 30 §3.1) — the
+        // clamped "won't go higher!" cases are in `messages`, not in `applied`,
+        // so they say so without drawing anything.
+        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
         return applied;
     }
 

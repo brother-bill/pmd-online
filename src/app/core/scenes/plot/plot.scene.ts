@@ -47,6 +47,7 @@ import {
     worldToCell,
 } from './interior-set';
 import type { InteriorSet } from './interior-set';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type {
     StoryTextData,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -1278,11 +1279,7 @@ export class PlotScene extends BaseScene {
 
     /** The app-level reduced-motion opt-out (doc 22 §10). */
     private get prefersReducedMotion(): boolean {
-        return (
-            typeof window !== 'undefined' &&
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        );
+        return prefersReducedMotion();
     }
 
     // ─── the way home ───

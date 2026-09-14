@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculatePMDDamage } from './pmd-damage';
+import { calculatePMDDamage, pmdWeatherScalar } from './pmd-damage';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -202,12 +202,73 @@ describe('weather damage modifiers', () => {
         expect(rain.damage[1]).toBeGreaterThan(clear.damage[1]);
     });
 
-    it('fog (unmapped) leaves damage unchanged', () => {
-        const clear = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', { ...base });
-        const fog = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', {
+    /**
+     * The two EoS-only skies (doc 17). `@smogon/calc` has no Field for
+     * either, so `pmdWeatherScalar` is their single application — and both
+     * key off the MOVE's type, not the attacker's.
+     */
+    it('fog halves Electric moves and leaves every other type alone', () => {
+        const clearZap = calculatePMDDamage('Pikachu', 'Rattata', 'Thunder Shock', { ...base });
+        const foggyZap = calculatePMDDamage('Pikachu', 'Rattata', 'Thunder Shock', {
             ...base,
             weather: 'fog',
         });
-        expect(fog.damage).toEqual(clear.damage);
+        expect(foggyZap.damage[1]).toBe(Math.max(1, Math.floor(clearZap.damage[1] * 0.5)));
+
+        const clearWater = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', { ...base });
+        const foggyWater = calculatePMDDamage('Piplup', 'Zubat', 'Bubble', {
+            ...base,
+            weather: 'fog',
+        });
+        expect(foggyWater.damage).toEqual(clearWater.damage);
+    });
+
+    it('cloudy weakens every non-Normal move by a quarter, Normal untouched', () => {
+        const clearZap = calculatePMDDamage('Pikachu', 'Rattata', 'Thunder Shock', { ...base });
+        const cloudyZap = calculatePMDDamage('Pikachu', 'Rattata', 'Thunder Shock', {
+            ...base,
+            weather: 'cloudy',
+        });
+        expect(cloudyZap.damage[1]).toBe(Math.max(1, Math.floor(clearZap.damage[1] * 0.75)));
+
+        const clearTackle = calculatePMDDamage('Rattata', 'Zubat', 'Tackle', { ...base });
+        const cloudyTackle = calculatePMDDamage('Rattata', 'Zubat', 'Tackle', {
+            ...base,
+            weather: 'cloudy',
+        });
+        expect(cloudyTackle.damage).toEqual(clearTackle.damage);
+    });
+
+    /**
+     * EoS snow is the chip + visibility sky, not a damage one — and the
+     * calc's gen-9 'Snow' (which hands Ice defenders +50% Def) is expressly
+     * NOT what it maps to.
+     */
+    it('snow changes no damage at all', () => {
+        const clear = calculatePMDDamage('Piplup', 'Snorunt', 'Bubble', { ...base });
+        const snow = calculatePMDDamage('Piplup', 'Snorunt', 'Bubble', {
+            ...base,
+            weather: 'snow',
+        });
+        expect(snow.damage).toEqual(clear.damage);
+    });
+});
+
+/** The pure scalar behind the two EoS-only weathers (doc 17). */
+describe('pmdWeatherScalar', () => {
+    it('is exactly 1 for every weather with a mainline equivalent', () => {
+        for (const weather of ['sunny', 'rain', 'sandstorm', 'hail', 'snow', null, undefined]) {
+            expect(pmdWeatherScalar(weather, 'Electric')).toBe(1);
+            expect(pmdWeatherScalar(weather, 'Normal')).toBe(1);
+        }
+    });
+
+    it('fog halves Electric only; cloudy spares Normal only', () => {
+        expect(pmdWeatherScalar('fog', 'Electric')).toBe(0.5);
+        expect(pmdWeatherScalar('fog', 'Normal')).toBe(1);
+        expect(pmdWeatherScalar('fog', 'Water')).toBe(1);
+        expect(pmdWeatherScalar('cloudy', 'Normal')).toBe(1);
+        expect(pmdWeatherScalar('cloudy', 'Electric')).toBe(0.75);
+        expect(pmdWeatherScalar('cloudy', 'Water')).toBe(0.75);
     });
 });

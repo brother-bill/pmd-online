@@ -31,6 +31,7 @@ import {
 } from './move-support';
 import { hasAfflictingStatus, hasStatus, mapDexStatus } from './status-engine';
 import { isOppositeGender } from './gender';
+import { weatherSightRange } from './weather-rules';
 
 /**
  * PMD-faithful enemy AI.
@@ -275,7 +276,14 @@ export class EnemyAI {
             ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
             : isWalkable;
         const inRoom = this.isInRoom(entity.position, isWalkable);
-        const sightRange = inRoom ? BALANCE.roomSight : BALANCE.corridorSight;
+        // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
+        // range, so a foggy floor is one the player can sneak through rather
+        // than one where their own party goes blind too.
+        const sightRange = weatherSightRange(
+            inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
+            context.getWeather?.(),
+            isEnemy(entity),
+        );
 
         // Try to detect the nearest hostile target
         let player = this.findTarget(entity, context, isWalkable, sightRange);

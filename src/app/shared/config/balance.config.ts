@@ -161,6 +161,39 @@ export const BALANCE = {
      */
     damagingWeatherTickEvery: 3,
     /**
+     * EoS weather modifiers the mainline calc has no field for (doc 17).
+     * Fog weakens Electric; Cloudy weakens everything that is not Normal.
+     * Both are applied once, in `calculatePMDDamage`.
+     */
+    fogElectricScalar: 0.5,
+    cloudyNonNormalScalar: 0.75,
+    /**
+     * Fog also blinds the mobs: an enemy's sight radius (room OR corridor)
+     * is scaled by this before it looks for a target. Allies keep their
+     * full range — halving theirs would quietly nerf the player's own
+     * party for a floor flavour they did not choose.
+     */
+    fogSightScalar: 0.5,
+    /**
+     * Weather overlay (doc 17): per-weather opacity of the full-screen
+     * bg/ layer, how long a change crossfades, and how fast the tile
+     * scrolls (px/sec of tilePosition drift, x/y). Alpha is the knob that
+     * decides whether the floor is still readable THROUGH the weather —
+     * fog is the heaviest and still sits well under half.
+     */
+    weatherOverlayAlpha: {
+        sunny: 0.22,
+        rain: 0.5,
+        sandstorm: 0.35,
+        hail: 0.4,
+        snow: 0.4,
+        cloudy: 0.3,
+        fog: 0.45,
+    },
+    /** Extra darkening at the screen edges while fog is up (0 = none). */
+    fogVignetteAlpha: 0.55,
+    weatherCrossfadeMs: 800,
+    /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
      * damaging weather the entity isn't immune to, and attack turns.
@@ -186,6 +219,41 @@ export const BALANCE = {
     burnPhysicalScalar: 0.75,
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
     pmdStagesPerMainlineStage: 2,
+
+    // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
+    /**
+     * Idle rate of a badge sitting in the row above a head. The `icon/` dump
+     * carries NO timing at all (`frame_ms: null` for every sheet), so every
+     * one of these rates is the game's pick, not the art's — doc 30 §3.1
+     * asks for ~8 on a badge and the A4 gallery is where they get dialled.
+     */
+    statusBadgeFps: 8,
+    /** One-shots — the application flash, stat arrows, aggro markers. */
+    statusBadgeFlashFps: 12,
+    /**
+     * Side of a badge in world px once it is on the 24px tile grid. The icon
+     * families are 16², 32² (Sleep/Freeze/Confuse) and 48² (Yawn); they all
+     * land on this, so the 16s draw native and the rest scale DOWN — never up,
+     * which would show a 32² sheet's interpolation seams at 2×.
+     */
+    statusBadgePx: 16,
+    /** Gap between two badges in the row. */
+    statusBadgeGapPx: 2,
+    /** Badge row above the sprite centre (the emoji text sat at 18 too). */
+    statusBadgeOffsetY: 18,
+    /**
+     * Most badges drawn at once. Majors are mutually exclusive, so the row
+     * only fills up when volatiles pile on (confusion + yawn + cringe + …);
+     * past four the row is wider than three tiles and reads as a smear. NOT
+     * a silent truncation of the state: the HUD chips list every status the
+     * leader has, and the log names each one as it lands.
+     */
+    statusBadgeMaxInRow: 4,
+    /** Expiry fade — the badge leaves, it does not blink out. */
+    statusBadgeFadeMs: 200,
+    /** Stat-stage arrow: rises this far in world px while fading out. */
+    statStageArrowRisePx: 12,
+    statStageArrowMs: 600,
 
     // ─── Status odds (status-engine) ───
     /** Chance a sleeping entity wakes when hit. */
