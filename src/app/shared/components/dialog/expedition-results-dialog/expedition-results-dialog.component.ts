@@ -44,6 +44,12 @@ export interface ExpeditionResultsData {
     lootOwed?: { itemId: string; qty: number }[];
     /** Total item count lost to the collapse penalty. */
     lootLostQty: number;
+    /**
+     * Thievery (doc 30 §1.3): Poké value walked off with from a dungeon
+     * Kecleon shop, and the rank points the guild docked for it.
+     */
+    stolenValue?: number;
+    rpLost?: number;
     /** Player-rescue completions get their own credit line. */
     rescuesCompleted: number;
     /** Labels of missions completed this run (rewards wait at the board). */
@@ -94,6 +100,13 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.lootLostQty > 0) {
                 <li class="loss">📦 Lost {{ data.lootLostQty }} carried item(s)</li>
+                }
+                @if ((data.stolenValue ?? 0) > 0) {
+                <li class="loss">
+                    🦎 Walked out with {{ data.stolenValue }} Poké of Kecleon's wares@if
+                    ((data.rpLost ?? 0) > 0) { — the guild docked {{ data.rpLost }} Rescue
+                    Points }
+                </li>
                 }
                 @if (data.lootBanked.length > 0) {
                 <li>
@@ -249,7 +262,7 @@ export interface ExpeditionResultsData {
                 color: var(--pmd-gold-bright);
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px 12px;
+                padding: 6px 12px;
                 cursor: pointer;
                 align-self: flex-end;
                 display: block;

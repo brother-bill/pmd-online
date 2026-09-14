@@ -170,6 +170,17 @@ window.__reg = {
     rowHeights: () => [...new Set(
         window.__reg.rows().map(r => Math.round(r.getBoundingClientRect().height)),
     )],
+    /**
+     * Rows whose CONTENT does not fit the row — doc 29 §6.1's bug, which a
+     * unit suite cannot see and the clip-chain check above does not catch:
+     * the row is fully visible and its bottom line is eaten anyway. Counts
+     * the row box and every cell in it, since a cell is a control now and
+     * carries the ring clearance.
+     */
+    overflowing: () => window.__reg.rows().filter(r =>
+        [r, ...r.querySelectorAll('[role="gridcell"], .lines')]
+            .some(el => el.scrollHeight > el.clientHeight + 1),
+    ).length,
 };
 `;
 
@@ -433,6 +444,7 @@ async function run() {
         counter: window.__reg.counter(),
         rowcount: window.__reg.list().getAttribute('aria-rowcount'),
         heights: window.__reg.rowHeights(),
+        overflowing: window.__reg.overflowing(),
         scrollable:
             window.__reg.list().scrollHeight > window.__reg.list().clientHeight + 1,
         bodyOverflow: getComputedStyle(
@@ -457,6 +469,11 @@ async function run() {
         'rows are pixel-uniform, which is what lets one stride speak for all',
         window0.heights.length === 1,
         `heights=${JSON.stringify(window0.heights)}`,
+    );
+    check(
+        'no row clips its own content (doc 29 §6.1 — uniform by arithmetic)',
+        window0.overflowing === 0,
+        `${window0.overflowing} of ${window0.rendered} rows overflow`,
     );
     check('nothing in the list scrolls', !window0.scrollable);
     check(

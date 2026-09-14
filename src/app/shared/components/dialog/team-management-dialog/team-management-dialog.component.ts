@@ -757,7 +757,7 @@ const PAD = {
 
             .tab {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
                 opacity: 0.7;
             }
 
@@ -863,7 +863,7 @@ const PAD = {
                 color: white;
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: 3px;
-                padding: 2px 4px;
+                padding: 6px;
             }
 
             .roster-list {
@@ -899,18 +899,46 @@ const PAD = {
                Not UI_FONT_LINE_HEIGHT (0.625): these lines carry "✨ · ×",
                glyphs Pokemon-MD does not have, so the taller fallback face
                lays them out and the game font's own box would collapse them.
-               1.3 × (13 + 10 + 10) = 43.9 inside 46px of content box. */
+
+               MIN-height, not height, per §6.1 — and that section is about
+               exactly this row. A fixed height plus "overflow: hidden" buys
+               uniformity with a clip, and the gate's clip came due the same
+               day: a glyph outside the game font took a line over its budget
+               and the bottom one was eaten. Uniformity here is arithmetic
+               instead, and the arithmetic has to include the ring clearance,
+               because a gridcell IS a control (roving tabindex) and picks up
+               "--pmd-ring-clearance" from styles.scss:
+
+                   lines   1.3 × (13 + 10 + 10) = 42.9
+                   .who's own clearance         + 12
+                   .member border               +  2
+                                                = 56.9 → 58
+
+               The row states NO vertical padding, and that is the one place
+               a row of list was bought back rather than lost. Every cell is
+               a control (roving tabindex) and already carries
+               --pmd-ring-clearance on all four sides; a row padding on top
+               of that is the same 6px paid twice, for nothing the cursor
+               needs. Measured: 68px rows showed TWO on a 1440x900 desktop,
+               58px shows three. §6.1's table is the warning this answers —
+               every windowed list pays ~6px a row for the clearance, and
+               the register pays it once.
+
+               If a new line ever breaks that sum the rows GROW; they do not
+               silently lose content. ".act" is the shorter column
+               (11 × 1.3 + 6px padding ×2 + 1px border ×2 = 28.3), so the
+               ".who" column is what sets the row. */
             .member {
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr) repeat(5, auto);
                 gap: 0 6px;
                 align-items: center;
                 box-sizing: border-box;
-                height: calc(58px * var(--ui-font-scale, 1));
+                min-height: calc(58px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 5px 8px;
+                padding: 0 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -960,12 +988,18 @@ const PAD = {
                 min-width: 0;
             }
 
-            /* One line each, clipped rather than wrapped: a wrap here would
-               make this row taller than the one below it, which is exactly
-               what the fixed height exists to prevent. */
+            /* One line each, ellipsised rather than wrapped — a wrapped line
+               is a taller row, and one taller row desynchronises the measured
+               window from the rows it measured (§6.1). Each states its own
+               box: the unitless 1.3 inherits as a FACTOR, so every line is
+               1.3 × its own font size and the sum above is font-metric-free.
+               Restated here rather than left to inheritance because that sum
+               is what the window rests on, and a reader checking it should
+               not have to find the factor two rules away. */
             .name,
             .stats,
             .moves {
+                line-height: 1.3;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -1092,11 +1126,22 @@ const PAD = {
 
             /* 24px minimum box (2.5.8 Target Size), which the row now has
                room for: the details panel left the row, so the row's height
-               is spent on the row. */
+               is spent on the row.
+
+               The 6px padding is #70's target-size pass, kept as it landed.
+               The explicit line-height is this dialog's own requirement and
+               is NOT redundant with it: a dialog is screen space, where
+               line-height: normal is re-resolved and re-rounded to whole
+               device pixels at every used font size (see CLAUDE.md), so a
+               button in a measured row has to state its box or the row
+               stops being uniform — and a uniform row is what the window
+               rests on (doc 29 §6.1). min-height states the 24px floor in
+               its own right, so a later padding change cannot drop under
+               it unnoticed. */
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-                padding: 4px 10px;
+                padding: 6px 10px;
                 min-height: calc(24px * var(--ui-font-scale, 1));
             }
 
@@ -1131,7 +1176,7 @@ const PAD = {
 
             .close {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .notice {

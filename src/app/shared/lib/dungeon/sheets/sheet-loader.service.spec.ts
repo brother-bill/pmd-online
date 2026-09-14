@@ -1,0 +1,269 @@
+import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+// Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`), and the
+// loader reaches for `Phaser.Loader.Events` — mock the module, event names
+// included.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+import { AssetService } from '../../../../core/services/asset.service';
+import { SheetLoaderService } from './sheet-loader.service';
+import {
+    fakePhaserScene,
+    makeSpriteManifest,
+    type FakePhaserScene,
+} from '../../../../../testing/phaser-scene.fake';
+import {
+    beamManifestFixture,
+    iconManifestFixture,
+} from '../../../../../testing/sheet-manifest.fixture';
+
+/**
+ * `SheetLoaderService` — the one loader for `icon/`, `objects/`, `bg/` and
+ * `beam/` (design doc 30 §3, ticket A1).
+ *
+ * Two properties carry the ticket. **404-tolerance**: `bg/manifest.json` is
+ * not on the CDN yet and the beams were uploaded after the icons, so a
+ * scene that preloads all four categories has to come up with the ones that
+ * exist and no exception from the ones that do not. **Namespaced texture
+ * keys**: `objects/` sheet keys like `Stairs_Down.None` are already in the
+ * texture registry as plain `load.image` textures the dungeon queues, so an
+ * atlas loaded under the bare key would replace a working texture with a
+ * frame-addressed one and the stairs would render as the whole sheet.
+ */
+
+function setup(): { fake: FakePhaserScene; loader: SheetLoaderService } {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: AssetService,
+                useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
+            },
+        ],
+    });
+    return {
+        fake: fakePhaserScene(makeSpriteManifest(['Idle'])),
+        loader: TestBed.inject(SheetLoaderService),
+    };
+}
+
+/** Preload + init with the fixture manifests in the JSON cache. */
+function loaded(): { fake: FakePhaserScene; loader: SheetLoaderService } {
+    const { fake, loader } = setup();
+    fake.seedJson('sheet_icon_manifest', iconManifestFixture());
+    fake.seedJson('sheet_beam_manifest', beamManifestFixture());
+    loader.initFromCache(fake.scene);
+    return { fake, loader };
+}
+
+describe('SheetLoaderService manifests', () => {
+    it('queues one manifest per category, under a per-category cache key', () => {
+        const { fake, loader } = setup();
+        loader.preloadManifests(fake.scene);
+
+        expect(fake.loads.map(call => [call.key, call.urls[0]])).toEqual([
+            ['sheet_icon_manifest', 'https://cdn.test/icon/manifest.json'],
+            ['sheet_objects_manifest', 'https://cdn.test/objects/manifest.json'],
+            ['sheet_bg_manifest', 'https://cdn.test/bg/manifest.json'],
+            ['sheet_beam_manifest', 'https://cdn.test/beam/manifest.json'],
+        ]);
+    });
+
+    it('does not re-queue a manifest already in the cache', () => {
+        const { fake, loader } = setup();
+        fake.seedJson('sheet_icon_manifest', iconManifestFixture());
+        loader.preloadManifests(fake.scene, ['icon', 'bg']);
+
+        expect(fake.loads.map(call => call.key)).toEqual(['sheet_bg_manifest']);
+    });
+
+    it('comes up with the categories that exist and stays empty for the rest', () => {
+        const { loader } = loaded();
+
+        expect(loader.isReady('icon')).toBe(true);
+        expect(loader.list('icon').map(sheet => sheet.key)).toEqual([
+            'Arrow_Down_Blue.None',
+            'Sleep.Dir2',
+        ]);
+        // bg/manifest.json 404s today — no sheets, no throw, no ready flag.
+        expect(loader.isReady('bg')).toBe(false);
+        expect(loader.list('bg')).toEqual([]);
+        expect(loader.exists('bg', 'Weather_Fog.None')).toBe(false);
+    });
+
+    it('flattens beam layers into sheets, dropping the 1×1 placeholders', () => {
+        const { loader } = loaded();
+
+        expect(loader.beams().map(beam => beam.key)).toEqual(['Beam', 'Lightning', 'Column_Blue']);
+        // Lightning and Column_Blue declare a 1×1 tail: that is the dump's
+        // way of saying "no tail", not a one-pixel sprite to draw.
+        expect(loader.beamLayers('Lightning').map(layer => layer.name)).toEqual(['Body', 'Head']);
+        expect(loader.beamLayers('Beam').map(layer => layer.name)).toEqual([
+            'Tail',
+            'Body',
+            'Head',
+        ]);
+        // A 32×1 stretch body is NOT a placeholder — only 1×1 is.
+        expect(loader.beamLayers('Column_Blue').map(layer => layer.name)).toEqual(['Body', 'Head']);
+        expect(loader.list('beam').map(sheet => sheet.key)).toContain('Lightning.Body.None');
+        expect(loader.list('beam').map(sheet => sheet.key)).not.toContain('Lightning.Tail.None');
+    });
+
+    it('reports an unknown beam as having no layers', () => {
+        const { loader } = loaded();
+        expect(loader.beamLayers('Not_A_Beam')).toEqual([]);
+        expect(loader.beam('Not_A_Beam')).toBeUndefined();
+    });
+});
+
+describe('SheetLoaderService.ensureLoaded', () => {
+    it('loads the atlas under a namespaced key, from the category prefix', async () => {
+        const { fake, loader } = loaded();
+
+        await expect(
+            loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8),
+        ).resolves.toBe(true);
+
+        expect(fake.loads).toEqual([
+            {
+                kind: 'atlas',
+                key: 'sheet:icon:Arrow_Down_Blue.None',
+                urls: [
+                    'https://cdn.test/icon/Arrow_Down_Blue.None.png',
+                    'https://cdn.test/icon/Arrow_Down_Blue.None.json',
+                ],
+            },
+        ]);
+    });
+
+    it('loads each atlas once, however many times it is asked for', async () => {
+        const { fake, loader } = loaded();
+
+        await loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+        await loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+
+        expect(fake.loads).toHaveLength(1);
+    });
+
+    it('resolves false for a sheet the manifest does not list', async () => {
+        const { fake, loader } = loaded();
+
+        await expect(loader.ensureLoaded(fake.scene, 'icon', 'Nope.None')).resolves.toBe(false);
+        expect(fake.loads).toEqual([]);
+    });
+
+    it('resolves false on a 404 and never asks for it again', async () => {
+        const { fake, loader } = loaded();
+        fake.failLoads('sheet:icon:Sleep.Dir2');
+
+        await expect(loader.ensureLoaded(fake.scene, 'icon', 'Sleep.Dir2')).resolves.toBe(false);
+        expect(fake.loads).toHaveLength(1);
+
+        // Remembered: a missing sheet costs one request for the whole session.
+        await expect(loader.ensureLoaded(fake.scene, 'icon', 'Sleep.Dir2')).resolves.toBe(false);
+        expect(fake.loads).toHaveLength(1);
+    });
+
+    it('ignores another key failing on the shared loader', async () => {
+        const { fake, loader } = loaded();
+        fake.failLoads('some-other-scene-asset');
+        fake.scene.load.atlas('some-other-scene-asset', 'a.png', 'a.json');
+
+        await expect(loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None')).resolves.toBe(
+            true,
+        );
+    });
+});
+
+describe('SheetLoaderService.createAnimations', () => {
+    let fake: FakePhaserScene;
+    let loader: SheetLoaderService;
+
+    beforeEach(() => {
+        ({ fake, loader } = loaded());
+    });
+
+    it('builds <key>_<row>_<col>.png frames from the sheet geometry', () => {
+        const create = vi.spyOn(fake.scene.anims, 'create');
+
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+
+        const config = create.mock.calls[0][0] as unknown as {
+            key: string;
+            frameRate: number;
+            frames: { key: string; frame: string }[];
+        };
+        expect(config.key).toBe('sheet:icon:Arrow_Down_Blue.None:down@8');
+        expect(config.frameRate).toBe(8);
+        expect(config.frames).toHaveLength(11);
+        expect(config.frames[0]).toEqual({
+            key: 'sheet:icon:Arrow_Down_Blue.None',
+            frame: 'Arrow_Down_Blue.None_000_000.png',
+        });
+        expect(config.frames[10].frame).toBe('Arrow_Down_Blue.None_000_010.png');
+    });
+
+    it('splits a multi-row sheet one animation per row direction', () => {
+        const create = vi.spyOn(fake.scene.anims, 'create');
+
+        expect(loader.createAnimations(fake.scene, 'icon', 'Sleep.Dir2', 12)).toEqual([
+            'sheet:icon:Sleep.Dir2:down@12',
+            'sheet:icon:Sleep.Dir2:up@12',
+        ]);
+        const rows = create.mock.calls.map(
+            call => (call[0] as unknown as { frames: { frame: string }[] }).frames[0].frame,
+        );
+        expect(rows).toEqual(['Sleep.Dir2_000_000.png', 'Sleep.Dir2_001_000.png']);
+    });
+
+    it('keys animations by fps — the same strip plays at different rates', () => {
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 24);
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+
+        expect(fake.createdAnims).toEqual([
+            'sheet:icon:Arrow_Down_Blue.None:down@8',
+            'sheet:icon:Arrow_Down_Blue.None:down@24',
+        ]);
+    });
+
+    it('keys a looping registration apart from a one-shot at the same rate', () => {
+        const create = vi.spyOn(fake.scene.anims, 'create');
+
+        // An ambient prop loops the strip forever (doc 30 §3.2, A6); a badge
+        // plays the same sheet once. Two animations, not one — and the
+        // one-shot key keeps the shape every existing caller already reads.
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8, -1);
+
+        expect(fake.createdAnims).toEqual([
+            'sheet:icon:Arrow_Down_Blue.None:down@8',
+            'sheet:icon:Arrow_Down_Blue.None:down@8r-1',
+        ]);
+        const repeats = create.mock.calls.map(
+            call => (call[0] as unknown as { repeat: number }).repeat,
+        );
+        expect(repeats).toEqual([0, -1]);
+        expect(loader.resolveAnim(fake.scene, 'icon', 'Arrow_Down_Blue.None', 'down', 8, -1)).toBe(
+            'sheet:icon:Arrow_Down_Blue.None:down@8r-1',
+        );
+    });
+
+    it('falls back to the row the sheet actually has when asked for another', () => {
+        loader.createAnimations(fake.scene, 'icon', 'Arrow_Down_Blue.None', 8);
+
+        expect(loader.resolveAnim(fake.scene, 'icon', 'Arrow_Down_Blue.None', 'up', 8)).toBe(
+            'sheet:icon:Arrow_Down_Blue.None:down@8',
+        );
+        // Nothing registered at this rate — better null than a Phaser warning.
+        expect(
+            loader.resolveAnim(fake.scene, 'icon', 'Arrow_Down_Blue.None', 'down', 30),
+        ).toBeNull();
+    });
+
+    it('does nothing for an unknown key', () => {
+        expect(loader.createAnimations(fake.scene, 'icon', 'Nope.None')).toEqual([]);
+        expect(fake.createdAnims).toEqual([]);
+    });
+});

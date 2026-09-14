@@ -1,0 +1,351 @@
+# 30 — PMD mechanics still missing, and the assets that unlock them
+
+_Audited 2026-09-14 against the code, not the docs. Supersedes the "Current
+state (verified 2026-07-04)" block in [README.md](README.md), which had gone
+stale: statuses (12), items (~110 defs), IQ skills (54/63), recruitment,
+evolution, mega, raids and the dojo all shipped after it was written. Traps
+and weather are genuinely still at 5 each. Doc 17 (weather overlays) is the
+only doc that is accurate about its own subject: "NOT IMPLEMENTED"._
+
+This doc is the ledger for the **dungeon-fidelity** pass that runs before the
+story/decorating/base-building work deepens. Each row names the evidence so
+the next audit can diff against it rather than re-read the tree.
+
+## 1. Audit
+
+Status key: **done** · **partial** · **missing**. Evidence is a file, and a
+line where it helps.
+
+### 1.1 Status conditions (12 of ~35)
+
+| Condition | Status | Evidence |
+|---|---|---|
+| Sleep, Yawning, Burn, Poison, Bad Poison, Paralysis, Frozen, Confusion, Cringe, Petrified, Recharging | done | `turn-system/status-engine.ts:31-148`; `entity-types.ts:12-25` |
+| Wrap / Bound (`immobilized`) | partial | generic bind, no per-turn constriction damage, no free-on-move |
+| Counter / Mirror Coat | done | `entity-types.ts:141` `lastDamageTaken`; resolver 2× |
+| Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
+| Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |
+| Mega | done | `entity-types.ts:170`; 47 stones |
+| Protect, Reflect, Light Screen, Safeguard, Mist | done | G4a, 2026-09-14: `STATUS_META` rows + `DEFENSIVE_STATUS_MOVES` (`move-support.ts`) as the one source of truth; guard/halving hooks in `combat-resolver.ts`, Safeguard gate in `StatusEngine.apply`, Mist in `applyStatStages`; boss caps + `beneficial` flag; `defensive-statuses.spec.ts` |
+| Leech Seed, Ingrain, Curse, Infatuation, Decoy/Substitute, Taunt, Encore, Perish Song | **missing** | the blocklist half G4b still owns; `move-support.spec.ts` |
+| Nightmare, Napping, Blinker, Cross-Eyed, Terrified, Invisible, Exposed, Muzzled, Magnet Rise, Transformed | **missing** | not in `StatusType` |
+| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts` |
+
+`move-support.ts` enforces the gaps that remain by making the unmodelled
+status moves unlearnable rather than broken — species defined by those moves
+play wrong until the mechanic lands, at which point the move is unhidden in
+the same change. G4a did that for the five defensive states above (the whole
+Protect family collapses onto one `protect` state, as it does in PMD);
+`defensive-moves-offered.spec.ts` is the guard that they are genuinely back
+in learnsets. The utility half — Leech Seed, Taunt, Encore, Curse,
+Infatuation, Decoy — is still hidden, and is G4b's.
+
+### 1.2 Traps (20 of ~25, plus the Wonder Tile)
+
+_G1 landed 2026-09-14: the rows below are the state AFTER it; the audit it
+replaced read "5 of ~25, one invented"._
+
+| Trap | Status | Evidence |
+|---|---|---|
+| Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts` |
+| Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
+| Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
+| Grudge | still missing | the one canon trap left out: it needs the death/curse bookkeeping G4b brings |
+| Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages |
+| Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
+| Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
+| Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
+| Sticky items | done | the trap sets `InventoryItem.sticky` on ONE bag slot (seeded `randInt`); G5 owns what the flag means and enforces it — see §1.4 |
+
+All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
+trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
+and the scene now queues them from the table rather than a literal list.
+
+### 1.3 Dungeon features
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Weather: 5 types, per-floor roll, chip damage, ability setters | done | `dungeon.scene.ts:2261-2297`; `turn-engine.ts:1150-1180` |
+| Weather in the damage calc | partial | `pmd-damage.ts:79-92`; **fog is unmapped** and has no effect |
+| Weather: Cloudy, Snow | missing | `dungeon-turn.store.ts:17` |
+| **Weather visuals** | **missing** | doc 17; `bg/` is on the CDN and unread |
+| Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
+| Monster House presentation | partial | text only: no BGM, flash, camera punch |
+| Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
+| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
+| Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
+| Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
+| Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
+| Reinforcements every 55 turns | done | `balance.config.ts:246` |
+| Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
+| Treasure chests / deposit boxes | missing | chest is home furniture only |
+| Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
+
+#### 1.3.1 What the 2026-09-14 terrain pass did and did not do
+
+**Done.** Rivers and lakes generate again; the terrain kind is derived from
+the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
+than a 105th registry column. Chasm joined the traversal rules as a *hole*:
+airborne only, so a Ghost falls in where it would have swum, and falling is
+not modelled — a chasm is simply impassable. Enemy spawns use the shoreline
+(a secondary tile a walkable tile touches; the rest is out in dead rock), and
+a secondary tile only draws from species that can LIVE on it — water holds
+Water types, fliers and Ghosts, lava holds Fire types and nothing else,
+a chasm holds whatever flies. Hidden stairs spawn on a ~5%/floor seeded roll,
+are invisible until you are adjacent (or Stair Sensor / Map Surveyor senses
+them), and offer a one-floor **secret room** that keeps the floor number, so
+its exit makes the ordinary N → N+1 step.
+
+**Deliberately not done.**
+
+- **The Secret Bazaar.** EoS hidden stairs lead to a bazaar OR a secret room;
+  this ships the room. The bazaar is four features — stall NPCs, a price model
+  per service, an in-dungeon shop dialog, a second money sink to balance —
+  and none of them exist yet. It is pure addition on top of this, and it wants
+  the in-dungeon Kecleon work (§2 item 3) first, which it would share.
+- **Falling into a chasm.** Out of scope by the brief. A chasm is a wall you
+  can see the bottom of.
+- **Weather/terrain interaction** (rain filling chasms, lava cooling) — not
+  in EoS either.
+- **A quicksave taken inside the secret room** resumes onto an ordinary floor
+  N. Nothing is lost but the room; worth a latch in the run state if secret
+  rooms ever become common.
+
+### 1.4 Items
+
+| Category | Status | Evidence |
+|---|---|---|
+| Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
+| Wands / Wonder Orbs family | missing | no category |
+| Boxes, keys | missing | doc 06 §2 defers keys |
+| **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
+| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: `makeRandomItemSticky()` sticks one SLOT off the seeded stream. A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
+| Sticky HELD items | still missing | `pokemon.ts:87` `heldItem.sticky` is still hard-coded false at :272 — a stuck item in the BAG is done, a stuck item on a Pokémon is not |
+
+### 1.5 Character systems
+
+| System | Status | Evidence |
+|---|---|---|
+| IQ skills | partial 54/63 | `iq-skills.ts:20-50`; "No-Charger — no charge system" note is stale, charge moves shipped |
+| Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
+| Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
+| Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
+| Ally tactics | partial 2 of ~6 | `'normal' \| 'retreat'` (`dungeon-turn.store.ts:51`) |
+| Leader switch mid-dungeon | missing | hub dialog only |
+| Wonder Mail / rescue codes | missing | doc 16 tier 3 |
+
+### 1.6 Combat
+
+Done and tested: accuracy/evasion, crits, PMD type chart, STAB, damage
+formula (doc 01), min damage, ranges with corner-cutting, friendly fire,
+multi-hit, charge/recharge, self-destruct, drain/recoil, dex secondaries,
+PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
+
+### 1.7 Presentation
+
+| Surface | Status | Evidence |
+|---|---|---|
+| Move VFX | partial | 71 authored `particleKey`s; the rest infer `Move_Name` against the 665-sheet manifest. A miss no longer renders nothing — it renders the move's TYPE burst (`type-particle-fallback.ts`, G7). Measured by `pnpm run audit:move-vfx`: **69 authored / 219 inferred / 177 fallback / 0 invisible** of the 465 EoS moves, i.e. 38% are still an approximation and the override table is where they get fixed |
+| Hit feedback, damage numbers, SFX by effectiveness | done | `dungeon.scene.ts:2313-2330` |
+| Status icons | done | A2: `icon/` badges + arrows + aggro markers (see §1.1) |
+| Floor-entry title card, screen shake, Monster House ambush BGM | done (G7, 2026-09-14) | `screen-shake.ts` (4 presets, reduced-motion veto), `dungeon-floor-card.component.ts`, `MONSTER_HOUSE_BGM` |
+| Weather visuals | missing | doc 17 |
+| Combat log i18n | partial | inline English (CLAUDE.md known gap) |
+
+## 2. Priority — by "feels like PMD" restored per hour
+
+1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
+   stat arrows and aggro markers all read `icon/`. **Weather visuals** from
+   `bg/` (doc 17) are still unread: five weathers tick invisibly.
+2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
+3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
+4. ~~Protect, the screens, Safeguard, Mist.~~ **Done (G4a, 2026-09-14.)** The
+   **utility half** (Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy) is
+   what's left, and is G4b — it also unblocks the Grudge trap in §1.2.
+5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
+   the shared floor clock, so a party reaches the wind on the same round with
+   nothing replicated but the host's verdict. Quicksave carries it (run-state
+   schema v6) — resting at turn 990 no longer buys a fresh thousand.
+6. ~~Hidden stairs / secret bazaar.~~ **Done (G2, 2026-09-14)** as hidden
+   stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
+7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
+   traversal system has something to act on in every dungeon now (§1.3.1).
+8. **Ally tactics menu + mid-dungeon leader switch.**
+9. ~~**Stacking cap + non-stackable + sticky items**~~ — done (G5, 2026-09-14).
+   Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
+   you cannot spend your way out of — and the Sticky **Trap** that sets the
+   flag landed in the same pass (item 2), so the state has a producer and
+   teeth on the same day.
+10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
+    **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
+    beams (the renderer landed in #76; nothing routes moves to it yet), and
+    working the 177 fallback moves down by authoring real `particleKey`s —
+    `pnpm run audit:move-vfx --list` prints the queue, worst type first.
+
+Cheap polish: ~~screen shake on crits and Monster Houses, floor-entry card,
+ambush BGM~~ (G7), ~~draw Trap-Seer reveals~~ (G1), i18n the combat log.
+
+## 3. New asset classes (pipeline done 2026-09-14, upload pending)
+
+Generator: `~/pokemon-assets/scripts/sheet/sheet.py` (reuses `particle.py`'s
+layout rules), wired into `pipeline/bin/ingest.sh` as categories `icon`,
+`objects`, `beam`. Flat PNGs are copied **byte-identical** (the icon and object
+PNGs already on the CDN are unchanged); what is new is one atlas JSON per
+sheet and a `manifest.json` per category. Test locally with
+`pipeline/bin/serve-staging.sh` (port 8788, CORS) before `upload.sh --live`.
+
+### 3.1 `icon/` — 109 strips, all `W % H == 0`, square frames
+
+`icon/manifest.json` → `{version, category:"icon", count, frame_ms:null,
+sheets:[{key:"Sleep.None", name, image, json, width, height, rows:1,
+frames_per_row, frame_width, frame_height, row_directions:["down"], flip_hint,
+notes}]}`. Frame keys in the atlas: `Sleep.None_000_007.png`. **No timing
+exists in the dump**; the game picks a rate per use (badges ~8 fps).
+
+| Family | Frames | Use |
+|---|---|---|
+| `Sleep` 32² ×10, `Burn` 16² ×7, `Freeze` 32² ×6, `Confuse` 32² ×4, `Yawn` 48² ×33 | animated | status badges above the afflicted sprite; stack horizontally |
+| `Skull_<Color>` 16² ×15 | animated | Bad Poison (purple), Poison (green), Curse (dark) |
+| `Arrow_Up_<Color>` / `Arrow_Down_<Color>` 16² ×11 | animated | stat-stage popups (Atk red, Def blue, SpA purple, SpD green, Spe yellow, Acc/Eva white) |
+| `Shield_<Color>`, `Sword_<Color>`, `Sword_Shield_<Color>` 16² ×13 | animated | Protect / Reflect / Light Screen / Safeguard once implemented |
+| `Exclaim_<Color>` ×9, `Question_<Color>` ×10, `Cycle_<Color>` ×9 | animated | aggro / noticed / confused-AI markers (doc 17 §"Status icons") |
+| `Blind_<Color>` 8² ×14, `Sight_<Color>` 8² ×12, `Exposed_<Color>` 8² ×14 | animated | Blinker / Exposed / Trap-Seer once implemented |
+| `Fist_<Color>` ×8, `X_<Color>` ×9 | animated | Taunt / sealed move / "no PP" |
+
+### 3.2 `objects/` — 89 sheets, same rules as particles
+
+Manifest as above with `category:"objects"`. **21** are animated strips
+(`Flowers_Town_1..5` — 32² ×10 for 1–2, 24² ×4 for 3, 16² ×4 for 4–5 —
+`Flowers_Tropical_1..5` ×4 at 24²/32²/40², `Portal.6` 64×96 ×6,
+`Portal_Small` 64² ×6, `Sea_Cradle` 64² ×6, `Updraft` 64² ×25, `Tile_Signal`
+24² ×8, `Assembly` / `Assembly_Snow` 32² ×4, four `Diary_*` 24² ×4). The rest
+are single squares: the 30 traps, six `Tile_*`, stairs, furniture. The runtime
+today hand-queues `Stairs_Down`, `Portal_Small` and five traps
+(`dungeon.scene.ts:415-434`); the manifest replaces that with data.
+
+_This section read "22" until A6 counted them against the shipped manifest:
+the list above was always 21, and `Campfire` — which reads like it must
+animate — is a single 32² square in the dump, so it stays a still prop.
+`ANIMATED_OBJECTS` (`shared/config/animated-objects.config.ts`) now carries a
+rate for each of the 21 and nothing else, and `animated-objects.config.spec.ts`
+holds it against a frozen copy of the manifest
+(`pnpm run emit:objects-manifest`) in both directions._
+
+### 3.3 `beam/` — 15 beams, `Head` / `Body` / `Tail` split by `TotalFrames`
+
+`beam/manifest.json` → `{version, category:"beam", count, frame_ms:null,
+beams:[{key:"Lightning", total_frames, layers:{Head:{image:"Lightning/Head.png",
+json, width, height, frames, frame_width, frame_height, frame_prefix:
+"Lightning.Head.None_000_", stretch:false}, Body:{…, stretch:true when 1px
+tall}, Tail:{…}}}]}`. A 1×1 layer means "absent" (the dump uses a 1px
+placeholder). `BeamData.xml` holds only the frame count.
+
+| Beam | Frames | Head / Body / Tail | Intended use |
+|---|---|---|---|
+| `Beam`, `Beam_Pink` | 2 | 32² / 32×1 stretch / 42² | Hyper Beam, Solar Beam, Ice Beam, Aurora Beam, Signal Beam, Psybeam, Flash Cannon, Dragon Pulse (any `-beam`/pulse move without its own sheet) |
+| `Beam_2` | 2 | 64² / 64×1 / 64² | boss-scale beams (Kyogre Origin Pulse, raid finishers) |
+| `Column_<10 colors>` | 14 | 32² / 32×1 / – | **arrival / departure columns**: entering a dungeon, leaving on the stairs, warp trap, Escape Orb, rescue arrival, evolution flash, recruit joining, Lugia/Mewtwo cutscene entrances. Colour by type or by event |
+| `Lightning` | 6 | 32² / 32×128 / – | Thunderbolt, Thunder, Thunder Shock, Discharge, Volt Tackle when no sheet matches; Body is a 128-tall vertical bolt, so it also works as a **strike from above** (Thunder) |
+| `Lightning_RSE` | 5 | – / 32² / – | the GBA-style bolt: Thunder Wave, Spark, Charge, paralysis application |
+
+Composition rule (PMDO): Tail at the source tile, Body tiled/stretched along
+the line, Head at the impact tile; animate all three on the same clock.
+
+### 3.4 Local test before upload
+
+```bash
+cd ~/pokemon-assets
+pipeline/bin/ingest.sh icon objects beam      # staging/ now has PNG + JSON + manifest
+pipeline/bin/serve-staging.sh                 # http://localhost:8788, CORS *
+# game: append ?assets=http://localhost:8788 (ticket A1 adds this override)
+pipeline/bin/diff-cdn.sh icon objects beam    # MISSING = the JSON/manifests, beam/*
+pipeline/bin/upload.sh icon objects beam      # dry-run; --live to publish
+```
+
+The live upload for this round is ~1.2 MB: 200 atlas JSON files, three
+manifests, 45 beam PNGs.
+
+## 4. The hub debug gallery
+
+F3 → "Asset map" is a DOM table of `<img>` and cannot animate. The gallery
+that lets the owner judge assets before wiring them is a **Phaser-backed
+panel in the hub scene** (ticket A4): tabs for particles (665), items (287),
+objects (89, animated ones playing), icons (109, playing at the chosen fps),
+beams (15, composed head/body/tail along a 6-tile line with a fps slider),
+bg overlays (25). Every entry shows its key, frame geometry, and a broken
+flag on 404, plays on select, and can be pointed at any sprite in the hub so
+badges and beams are judged at game scale. `__pmdTestApi` exposes
+`gallery.play(kind, key)` so e2e can assert it painted.
+
+_Shipped 2026-09-14 (A4). The panel is Angular — a `PmdDialogFrame` in the
+F3 column, cursor lists per doc 29 so 665 particles get no scrollbar — over a
+Phaser stage in the hub: a cleared patch two tiles right of the leader, a
+Substitute dummy on its source tile, and the 6-tile beam line drawn faintly
+so a Body's tiling can be judged against it. Particles and beams play by
+emitting `PLAY_PARTICLE` / `PLAY_BEAM`, which the hub now subscribes to (it
+had neither — `playMoveVfx` called the loader directly), so a preview
+exercises the shipping path; icons, objects, bg and items are drawn by the
+stage, because no event carries them. Counts on the tabs come off the live
+manifests: today 665 / 415 items / 89 / 109 / 15, and **0 for `bg/`, whose
+manifest is still unpublished** — §3's `bg` upload is the remaining
+dependency, and the tab lights up the moment it lands. Verdicts (good /
+wrong split / unused) persist under `pmd-debug-asset-verdicts` and ride both
+exports. `asset-gallery.spec.ts` (unit) holds the row builders against the
+frozen objects manifest and the verdict store against hand-edited storage;
+`e2e/tests/asset-gallery.spec.ts` plays `Sleep.None` and `Lightning` and
+asserts the frame index ADVANCES between two reads of the display list._
+
+## 5. Ticket map
+
+Asset track (A1 is the seam every other asset ticket needs):
+
+- **A1** asset-base runtime override (`?assets=` / localStorage) + one
+  `SheetLoaderService` for `icon/`, `objects/`, `bg/`, `beam/` manifests
+  (particle loader idiom, 404-tolerant) + `BeamRenderer` (head/body/tail
+  along a line) + `audit-item-assets.ts` blocks for the new registries.
+- **A2** status badges, stat-stage popups and aggro markers from `icon/`
+  (replaces the emoji text; HUD chips use the same frames). Depends A1.
+- **A3** weather overlays from `bg/` per doc 17, fog mapped in the calc.
+  Depends A1.
+- ~~**A4** the hub debug gallery.~~ Done 2026-09-14 — see §4. **Left**: the
+  `bg/` tab is empty until that manifest is uploaded, and the gallery has no
+  stage outside the hub (the panel says so rather than drawing nothing).
+- **A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
+  `Lightning*`, `Column_*` on dungeon entry/exit, warp, Escape Orb, rescue,
+  evolution, recruit. Depends A1 and G7.
+- ~~**A6** animated objects in the hub and plot (flowers, campfire, updraft,
+  sea cradle, tile signal, diary) via the furniture registry.~~ Done
+  2026-09-14: `ANIMATED_OBJECTS` rates all 21 strips; ten flower rows are
+  buyable `decor`-band decorations that draw from the sheet atlas with a
+  per-instance phase offset (`interior-set.ts` `drawPiece`); the square gets
+  eleven flower beds, the pond's `Sea_Cradle`, the gate's `Updraft` and the
+  `Assembly` post (`hub-ambient-props.ts`, geometry held to the obstacle
+  fixture by its spec). Campfire stays static — the dump gives it one frame.
+  **Left**: the `Diary_*` journal prop that opens the Team Log (no furniture
+  has a walk-up interaction yet — `interact` is still a declared verb with no
+  handler, so that is a plumbing ticket, not an art one), and `Tile_Signal` /
+  `Assembly_Snow`, which are rated but mounted nowhere.
+
+Gap track (pure code, can run now):
+
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
+- **G2** hidden stairs on + secondary terrain generation on (with the dojo's
+  water-placement guard rails).
+- ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
+  entity, pay-on-exit, thievery.~~ Done 2026-09-14. What it does NOT do yet,
+  deliberately: the posse is floor-scoped (the stairs still lose them, and a
+  robbed dungeon re-stocks on the next floor rather than closing its shops for
+  the run), the wares are the green counter's catalogue only (no TM stall
+  in a dungeon), and a sold ware goes back on the shelf at his asking price
+  rather than being carried off the floor by him.
+- **G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity state;
+  unhide those moves. **G4b** Leech Seed, Curse, Taunt, Encore, Infatuation,
+  Decoy. G4b after G4a.
+- **G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.
+- **G6** floor turn limit with the three wind warnings and the eject.
+- **G7** VFX fallback burst by type, screen shake, floor-entry card, Monster
+  House ambush BGM.
+- **G8** ally tactics menu (~6) + mid-dungeon leader switch.
+
+Parked with the owner: Wonder Mail codes (doc 16 tier 3), darkness radius,
+link moves, wands, chests/keys, egg moves/relearner.

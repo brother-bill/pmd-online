@@ -6,12 +6,18 @@ import {
     isDevMode,
     signal,
 } from '@angular/core';
+import {
+    ASSET_BASE_OVERRIDE_KEY,
+    AssetService,
+} from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { getDungeonByIndex } from '../../../config/dungeon-registry';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
+import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -24,7 +30,7 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent],
+    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
@@ -32,6 +38,15 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 <div class="debug-title">
                     DEBUG <span class="hint">(F3 to close)</span>
                 </div>
+
+                @if (assetOverride(); as base) {
+                    <div class="debug-override" role="status">
+                        assets → {{ base }}
+                        <button class="debug-link" (click)="clearAssetOverride()">
+                            clear &amp; reload
+                        </button>
+                    </div>
+                }
 
                 <div class="debug-section">Story</div>
                 <button class="debug-btn" (click)="run('Story reset (all)', resetStoryAll)">
@@ -58,8 +73,13 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
                 </button>
 
                 <div class="debug-section">Assets</div>
-                <button class="debug-btn" (click)="assetMapOpen.set(!assetMapOpen())">
+                <button class="debug-btn" (click)="toggleAssetMap()">
                     {{ assetMapOpen() ? 'Close asset map' : 'Asset map (items / music / …)' }}
+                </button>
+                <!-- The map's moving half (doc 30 §4): every sheet PLAYED in
+                     the hub at game scale, which a table of <img> cannot do. -->
+                <button class="debug-btn" (click)="toggleGallery()">
+                    {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
 
                 <div class="debug-section">Session</div>
@@ -77,6 +97,15 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
             @if (assetMapOpen()) {
                 <app-debug-asset-map (closed)="assetMapOpen.set(false)" />
             }
+        }
+        <!-- OUTSIDE the F3 block on purpose. The gallery gates the square's
+             own input while it is up (the walker must not run off while the
+             owner types in the filter box), so it has to be closed by its own
+             Close button — tucking it inside @if (open()) would let F3 hide
+             it with the gate still on. It is also the one panel worth keeping
+             open with the menu dismissed. -->
+        @if (enabled && gallery.open()) {
+            <app-debug-asset-gallery />
         }
     `,
     styles: [
@@ -115,6 +144,35 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
             .hint {
                 font-weight: normal;
                 color: #8892a8;
+            }
+
+            /* The asset-base override is invisible once the URL is gone —
+               and a forgotten one means judging the WRONG assets, so it is
+               stated in the header, not buried in a section. */
+            .debug-override {
+                border: 1px solid #7a6a3a;
+                background: #2a2412;
+                border-radius: 4px;
+                padding: 4px 6px;
+                color: #ffd76a;
+                word-break: break-all;
+            }
+
+            .debug-link {
+                display: block;
+                margin-top: 2px;
+                background: none;
+                border: none;
+                padding: 0;
+                color: #9fc8ff;
+                font: inherit;
+                text-decoration: underline;
+                cursor: pointer;
+            }
+
+            .debug-link:focus {
+                outline: 2px solid var(--pmd-gold);
+                outline-offset: -3px;
             }
 
             .debug-section {
@@ -169,19 +227,56 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
     ],
 })
 export class DebugMenuComponent {
+    private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly db = inject(DatabaseService);
+    protected readonly gallery = inject(AssetGalleryService);
 
     /** Same opt-in gate as __pmdTestApi / the floor-skip hotkeys. */
-    private readonly enabled =
+    protected readonly enabled =
         isDevMode() || new URLSearchParams(window.location.search).has('debug');
 
     protected readonly open = signal(false);
     protected readonly status = signal<string | null>(null);
     protected readonly wipeArmed = signal(false);
     protected readonly assetMapOpen = signal(false);
+
+    /** The staging base in force (doc 30 §3.4), or null for the real CDN. */
+    protected readonly assetOverride = signal(this.assets.getBaseOverride());
+
+    /**
+     * The two asset panels share the column to the right of this menu, so
+     * only one of them is up at a time — two overlapping fixed panels is
+     * the bug, not a layout to solve.
+     */
+    protected toggleAssetMap(): void {
+        const next = !this.assetMapOpen();
+        this.assetMapOpen.set(next);
+        if (next) this.gallery.setOpen(false);
+    }
+
+    protected toggleGallery(): void {
+        const next = !this.gallery.open();
+        this.gallery.setOpen(next);
+        if (next) this.assetMapOpen.set(false);
+    }
+
+    /**
+     * Drop the override and reload. The base is read once at boot, so
+     * nothing short of a reload can put this client back on the CDN.
+     */
+    protected clearAssetOverride(): void {
+        try {
+            window.localStorage.removeItem(ASSET_BASE_OVERRIDE_KEY);
+        } catch {
+            /* storage disabled — the reload below still drops a ?assets= URL */
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.delete('assets');
+        window.location.replace(url.toString());
+    }
 
     @HostListener('document:keydown.F3', ['$event'])
     onToggle(event: Event): void {

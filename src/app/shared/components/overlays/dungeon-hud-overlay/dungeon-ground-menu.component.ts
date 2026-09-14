@@ -9,6 +9,7 @@ import {
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateService } from '@ngx-translate/core';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import type { InventoryItem } from '../../../lib/dungeon/turn-system';
@@ -141,9 +142,9 @@ const PAD_ACTIONS = {
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
                 (click)="selectMove(slot.name)"
-                [disabled]="slot.currentPp <= 0">
+                [disabled]="slot.currentPp <= 0 || slot.sealed">
                 <span class="move-name">
-                    {{ slot.name }}
+                    {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
                         · hits allies
@@ -156,24 +157,41 @@ const PAD_ACTIONS = {
             </button>
             } } @case ('items') {
             <div class="menu-title">Items</div>
-            @for (item of inventoryItems(); track item.itemKey; let i = $index) {
+            @for (item of inventoryItems(); track i; let i = $index) {
             <button
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
+                [class.stuck]="item.sticky"
+                [attr.aria-disabled]="item.sticky ? 'true' : null"
+                [attr.aria-label]="itemAriaLabel(item)"
                 (mouseenter)="selectIndex(i)"
-                (click)="selectItem(item.itemKey)">
-                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
+                (click)="selectItem(i)">
+                <span class="item-name">
+                    {{ getItemName(item.itemKey) }}
+                    <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
+                    @if (item.sticky) {
+                    <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
+                    }
+                </span>
                 <span class="item-count">x{{ item.count }}</span>
             </button>
             } } @case ('throw') {
             <div class="menu-title">Throw</div>
-            @for (item of inventoryItems(); track item.itemKey; let i = $index) {
+            @for (item of inventoryItems(); track i; let i = $index) {
             <button
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
+                [class.stuck]="item.sticky"
+                [attr.aria-disabled]="item.sticky ? 'true' : null"
+                [attr.aria-label]="itemAriaLabel(item)"
                 (mouseenter)="selectIndex(i)"
-                (click)="throwItem(item.itemKey)">
-                <span class="item-name">{{ getItemName(item.itemKey) }}</span>
+                (click)="throwSlot(i)">
+                <span class="item-name">
+                    {{ getItemName(item.itemKey) }}
+                    @if (item.sticky) {
+                    <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
+                    }
+                </span>
                 <span class="item-count">x{{ item.count }}</span>
             </button>
             } } @case ('item-action') {
@@ -196,9 +214,21 @@ const PAD_ACTIONS = {
                 class="menu-item"
                 [class.selected]="selectedIndex() === 2"
                 (mouseenter)="selectIndex(2)"
-                (click)="throwItem(pendingItemKey())">
+                (click)="throwPending()">
                 Throw
             </button>
+            <!-- Only on a Kecleon shop's carpet (doc 30 §1.3): laying an
+                 item down there IS the sale offer, and there is nobody to
+                 offer it to anywhere else. -->
+            @if (canSell()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 3"
+                (mouseenter)="selectIndex(3)"
+                (click)="sellSelectedItem()">
+                Sell
+            </button>
+            }
             } @case ('give-target') {
             <div class="menu-title">Give to…</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
@@ -248,6 +278,20 @@ const PAD_ACTIONS = {
                 color: #f44336;
                 opacity: 1;
             }
+
+            /* Sticky pile (doc 30 §1.4). The dim is the SECOND signal — the
+               row already says "🔒 Stuck" in words, so a player who can't
+               tell these greys apart still knows why Use does nothing. */
+            .item-entry.stuck {
+                opacity: 0.65;
+            }
+
+            .sticky-mark {
+                margin-left: 6px;
+                color: #ffcc80;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
         `,
     ],
 })
@@ -275,6 +319,13 @@ export class DungeonGroundMenuComponent {
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
+    /**
+     * The sticky copy is keyed (`story.bag.sticky.*`) because it is UI text
+     * a player reads in three languages. The combat-log lines around it are
+     * still inline English — that is the documented gap (CLAUDE.md), not a
+     * new one: a keyed line here does not make `addMessage` callers keyed.
+     */
+    private readonly trans = inject(TranslateService);
 
     /** ?debug reserves ESC for the dungeon-generator dialog (scene hotkey). */
     private readonly debugMode = new URLSearchParams(window.location.search).has('debug');
@@ -541,9 +592,20 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
-    /** Picking a bag item opens its Use / Give / Throw submenu. */
-    protected selectItem(itemKey: string): void {
-        this.pendingItemKey.set(itemKey);
+    /**
+     * Picking a bag item opens its Use / Give / Throw submenu — by SLOT
+     * index, since one item id can own several stacks now (doc 30 §1.4).
+     * A stuck slot opens nothing and says why in the message log, which is
+     * the same channel the engine refuses on.
+     */
+    protected selectItem(index: number): void {
+        const item = this.inventoryItems()[index];
+        if (!item) return;
+        if (item.sticky) {
+            this.store.addMessage(this.stickyRefusal(item.itemKey));
+            return;
+        }
+        this.pendingItemKey.set(item.itemKey);
         this.pushMenu('item-action');
     }
 
@@ -565,14 +627,58 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
+    /** Standing on a live Kecleon carpet — the only place Sell exists. */
+    protected readonly canSell = computed(
+        () => this.store.onShopCarpet() && !this.store.shopHostile(),
+    );
+
+    protected sellSelectedItem(): void {
+        if (!this.canSell()) return;
+        this.actionService.submitAction({ type: 'sellItem', itemKey: this.pendingItemKey() });
+        this.closeMenu();
+    }
+
     protected openThrow(): void {
         if (this.store.inventory().length === 0) return;
         this.pushMenu('throw');
     }
 
-    protected throwItem(itemKey: string): void {
+    /** Throw the stack at a bag slot (the Throw list). */
+    protected throwSlot(index: number): void {
+        const item = this.inventoryItems()[index];
+        if (!item) return;
+        if (item.sticky) {
+            this.store.addMessage(this.stickyRefusal(item.itemKey));
+            return;
+        }
+        this.throwItem(item.itemKey);
+    }
+
+    /** Throw whatever the item-action submenu is open on. */
+    protected throwPending(): void {
+        this.throwItem(this.pendingItemKey());
+    }
+
+    private throwItem(itemKey: string): void {
         this.actionService.submitAction({ type: 'throwItem', itemKey });
         this.closeMenu();
+    }
+
+    /** Screen-reader label: the name, the count, and whether it's stuck. */
+    protected itemAriaLabel(item: InventoryItem): string {
+        const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
+        return item.sticky ? `${base}, ${this.stickyMark()}` : base;
+    }
+
+    /** One word for the sticky state, shown beside the 🔒 marker. */
+    protected stickyMark(): string {
+        return this.trans.instant('story.bag.sticky.marker');
+    }
+
+    private stickyRefusal(itemKey: string): string {
+        return this.trans.instant('story.bag.sticky.blocked', {
+            item: this.getItemName(itemKey),
+        });
     }
 
     /** In-battle mega evolution (2026-07-16): costs the turn, transforms live. */
@@ -631,24 +737,17 @@ export class DungeonGroundMenuComponent {
                 }
                 break;
             }
-            case 'items': {
-                const items = this.inventoryItems();
-                if (items[idx]) {
-                    this.selectItem(items[idx].itemKey);
-                }
+            case 'items':
+                this.selectItem(idx);
                 break;
-            }
-            case 'throw': {
-                const throwItems = this.inventoryItems();
-                if (throwItems[idx]) {
-                    this.throwItem(throwItems[idx].itemKey);
-                }
+            case 'throw':
+                this.throwSlot(idx);
                 break;
-            }
             case 'item-action':
                 if (idx === 0) this.useSelectedItem();
                 else if (idx === 1) this.openGiveTargets();
-                else if (idx === 2) this.throwItem(this.pendingItemKey());
+                else if (idx === 2) this.throwPending();
+                else if (idx === 3 && this.canSell()) this.sellSelectedItem();
                 break;
             case 'give-target': {
                 const targets = this.giveTargets();
@@ -684,7 +783,7 @@ export class DungeonGroundMenuComponent {
             case 'throw':
                 return this.inventoryItems().length;
             case 'item-action':
-                return 3;
+                return this.canSell() ? 4 : 3;
             case 'party':
                 return 2;
             case 'give-target':

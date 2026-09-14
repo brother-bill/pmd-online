@@ -1,4 +1,5 @@
 import type { DungeonGenerationResult } from '../types/dungeon-generation';
+import type { ScreenShakePreset } from '../lib/dungeon/screen-shake';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',
@@ -6,11 +7,16 @@ export const AppEvents = {
     POKEMON_CHANGED: 'pokemon-changed',
     PLAY_ANIMATION: 'play-animation',
     PLAY_PARTICLE: 'play-particle',
+    /** Head/body/tail beam along a line (doc 30 §3.3) — see PLAY_BEAM below. */
+    PLAY_BEAM: 'play-beam',
     PLAY_BATTLE_SFX: 'play-battle-sfx',
     ENTITY_DAMAGED: 'entity-damaged',
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
     MONSTER_HOUSE_TRIGGERED: 'monster-house-triggered',
+    /** Unpaid goods left the shop (doc 30 §1.3): the scene pours the Kecleon
+     *  wave in, swaps to the boss track, and MP tells the host. */
+    KECLEON_THEFT: 'kecleon-theft',
     ITEM_THROWN: 'item-thrown',
     PEER_ITEM_HIT: 'peer-item-hit',
     PEER_ATTACK_HIT: 'peer-attack-hit',
@@ -19,7 +25,22 @@ export const AppEvents = {
     ITEM_STAT_BOOST: 'item-stat-boost',
     ITEM_IQ_GAIN: 'item-iq-gain',
     TRAP_TRIGGERED: 'trap-triggered',
+    /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
+     *  floater) — the scene draws it exactly like a triggered one. */
+    TRAP_REVEALED: 'trap-revealed',
+    /** Floor items were destroyed by something that is NOT a pick-up (the
+     *  Pokémon trap turning them into enemies) — re-render, and in a party
+     *  claim the tiles so they vanish for everyone. */
+    FLOOR_ITEMS_CONSUMED: 'floor-items-consumed',
     FLOOR_ADVANCED: 'floor-advanced',
+    /** A floor is staged and fading in — the HUD's title card (doc 30 §1.7). */
+    FLOOR_CARD: 'floor-card',
+    /** Impact feedback: the HUD-free camera shake presets (doc 30 §1.7). */
+    SCREEN_SHAKE: 'screen-shake',
+    /** A hidden staircase came into view (doc 30 §1.3) — draw it. */
+    HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
+    /** The player accepted the hidden staircase: detour to the secret room. */
+    HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -41,6 +62,8 @@ export interface EventMap {
     [AppEvents.PLAY_ANIMATION]: { animationName: string; direction: string };
     [AppEvents.PLAY_PARTICLE]: {
         key: string;
+        /** Played when `key` resolves to no sheet (doc 30 §1.7). */
+        fallbackKey?: string;
         direction?:
             | 'down'
             | 'down-right'
@@ -57,6 +80,24 @@ export interface EventMap {
         worldY?: number;
         targetWorldX?: number;
         targetWorldY?: number;
+    };
+    /**
+     * A beam from one tile to another (`beam/manifest.json`, doc 30 §3.3):
+     * Tail on `from`, Body along the line, Head on `to`.
+     *
+     * Geometry is in GRID TILES and nothing else — the same rule
+     * `MoveVfxHit` follows, so the payload is compact on the wire and a
+     * peer can replay it without owning any of our sprites. `key` is the
+     * manifest beam key (`Lightning`, `Column_Blue`, `Beam_Pink`, …).
+     */
+    [AppEvents.PLAY_BEAM]: {
+        key: string;
+        from: { x: number; y: number };
+        to: { x: number; y: number };
+        /** The sheets carry no timing; omit to take the renderer's rate. */
+        fps?: number;
+        /** Loop the layers this long before removing (0/absent = one cycle). */
+        holdMs?: number;
     };
     /** Combat audio cues, mapped to sound/battle/DUN_*.ogg by BattleSfxService. */
     [AppEvents.PLAY_BATTLE_SFX]: {
@@ -79,6 +120,8 @@ export interface EventMap {
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string; count: number };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
+    /** Poké value of the goods walked off with (the run-end penalty rides it). */
+    [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
     [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
     /**
@@ -126,7 +169,22 @@ export interface EventMap {
      *  type-derived IQ gain to the eater's roster entry. */
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
+    [AppEvents.TRAP_REVEALED]: { x: number; y: number; trapType: string };
+    [AppEvents.FLOOR_ITEMS_CONSUMED]: {
+        tiles: { x: number; y: number; itemKey: string; count: number }[];
+    };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
+    /** Arrival on a floor: the name and depth the card announces. */
+    [AppEvents.FLOOR_CARD]: { dungeonName: string; floor: number };
+    /**
+     * Shake (and optionally flash) the dungeon camera. An event rather than
+     * a direct `cameras.main.shake` call so that the turn system — which
+     * owns no camera and must stay Phaser-free — can ask for one, and so
+     * that the reduced-motion veto is applied in exactly one place.
+     */
+    [AppEvents.SCREEN_SHAKE]: { preset: ScreenShakePreset };
+    [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
+    [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */

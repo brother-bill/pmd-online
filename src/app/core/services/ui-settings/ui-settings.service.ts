@@ -4,6 +4,7 @@ import {
     UI_SCALE_PREF_STEPS,
     clampUiScalePref,
 } from '../../../shared/config/ui-scale.config';
+import { systemPrefersReducedMotion } from '../../../shared/lib/dungeon/screen-shake';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -11,6 +12,8 @@ const SETTINGS_VERSION = 1;
 interface StoredSettings {
     v?: number;
     scale: number;
+    /** Absent until the player touches the toggle — see `reduceMotion`. */
+    reduceMotion?: boolean;
 }
 
 /**
@@ -20,7 +23,10 @@ interface StoredSettings {
  * a try/catch that keeps defaults rather than a broken UI when storage is
  * corrupt or blocked.
  *
- * Today it owns one setting, `scale` — the player's magnification
+ * It owns two settings. `reduceMotion` is the plain one: a boolean the
+ * dungeon reads before shaking the camera, defaulted from the OS.
+ *
+ * The other is `scale` — the player's magnification
  * preference (WCAG 2.2 SC 1.4.4). It is NOT a second scaling model:
  * `BaseUiOverlayComponent` hands it to `computeUiScaleVars()`, which folds
  * it into `--ui-magnification` before the custom properties are published,
@@ -31,9 +37,23 @@ interface StoredSettings {
 @Injectable({ providedIn: 'root' })
 export class UiSettingsService {
     private readonly _scale = signal(UI_SCALE_PREF_DEFAULT);
+    private readonly _reduceMotion = signal(systemPrefersReducedMotion());
+    /** Whether the stored blob carried an explicit choice (persist it back). */
+    private motionChosen = false;
 
     /** The player's magnification multiplier, always on the step grid. */
     readonly scale = this._scale.asReadonly();
+
+    /**
+     * Suppress screen shake and full-screen flashes (WCAG 2.2 SC 2.3.3).
+     *
+     * Defaults to the OS preference and only stops following it once the
+     * player answers the in-game toggle — the browser-level answer is a
+     * real answer, so honouring it needs no interaction, and a player who
+     * wants shake back in an OS-reduced environment (or gone without
+     * changing their OS) can still say so here.
+     */
+    readonly reduceMotion = this._reduceMotion.asReadonly();
 
     /** The selectable values, low to high — the control renders these. */
     readonly scaleSteps = UI_SCALE_PREF_STEPS;
@@ -46,6 +66,10 @@ export class UiSettingsService {
                 if (typeof stored.scale === 'number') {
                     this._scale.set(clampUiScalePref(stored.scale));
                 }
+                if (typeof stored.reduceMotion === 'boolean') {
+                    this._reduceMotion.set(stored.reduceMotion);
+                    this.motionChosen = true;
+                }
             }
         } catch {
             /* corrupted storage — keep defaults */
@@ -54,6 +78,12 @@ export class UiSettingsService {
 
     setScale(value: number): void {
         this._scale.set(clampUiScalePref(value));
+        this.persist();
+    }
+
+    setReduceMotion(value: boolean): void {
+        this._reduceMotion.set(value);
+        this.motionChosen = true;
         this.persist();
     }
 
@@ -69,6 +99,10 @@ export class UiSettingsService {
                 JSON.stringify({
                     v: SETTINGS_VERSION,
                     scale: this._scale(),
+                    // Written only once chosen, so an untouched install keeps
+                    // tracking the OS preference across sessions instead of
+                    // freezing today's answer into storage.
+                    ...(this.motionChosen ? { reduceMotion: this._reduceMotion() } : {}),
                 } satisfies StoredSettings),
             );
         } catch {

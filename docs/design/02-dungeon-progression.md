@@ -80,6 +80,18 @@ with normal mission play, keeps the party within ±3 of `recommendedLevel`.
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 (doc 01) keeps their damage in PMD pacing regardless of species.
 
+**The under-level warning is the level range itself** (2026-09-14). A gate
+row shows `Lv. min–max · Boss Lv. boss` from the functions above, and that
+is the whole of it. The row used to add a derived chip — "In range" /
+"Under-levelled", the party's average against `enemyLevel(1)` minus a
+`BALANCE.underLevelWarningMargin` — which was display-only (nothing gated,
+sorted or filtered on it), cost a third stacked line in a row that could not
+hold three, and carried an `aria-label` that replaced the button's visible
+text in its computed name. Chip, margin and the four `dungeon_select.*` keys
+are gone; the numbers say the same thing in the space of one line. If a
+readiness signal ever comes back, it belongs next to the party (which knows
+its own levels) rather than on every row of a 104-entry list.
+
 Display grouping: dungeons are badged by team-rank bands (doc 04) —
 1–10 Normal, 11–25 Bronze, 26–40 Silver, 41–55 Gold, 56–70 Diamond,
 71–85 Super, 86–95 Ultra, 96–104 Master — purely cosmetic labels that make

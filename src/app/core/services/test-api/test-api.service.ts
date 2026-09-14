@@ -45,6 +45,11 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { AssetGalleryService } from '../gallery/asset-gallery.service';
+import type {
+    GalleryKind,
+    GalleryVerdict,
+} from '../../../shared/lib/gallery/asset-gallery';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -105,6 +110,7 @@ export class TestApiService {
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly gallery = inject(AssetGalleryService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -112,17 +118,50 @@ export class TestApiService {
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
     private readonly damageEvents: object[] = [];
+    /** Whether `install()` ran — the gate for push-based log entries. */
+    private logsInstalled = false;
 
     registerTurnEngine(engine: TurnEngine | undefined): void {
         this.turnEngine = engine;
+    }
+
+    /**
+     * What a PLAY_PARTICLE actually RESOLVED to (doc 30 §1.7).
+     *
+     * The emitted payload only says what was asked for; whether the manifest
+     * had that sheet — and so whether the move's type fallback stood in — is
+     * decided in the scene. A probe asserting "this swing was not invisible"
+     * needs the answer, not the question, so the scene reports it here and it
+     * rides the same rolling log under `event: 'particle-resolved'`.
+     */
+    noteParticleResolved(key: string, resolved: string[], usedFallback: boolean): void {
+        // Same gate as every other log here: production without ?debug does
+        // not pay an allocation per rendered particle.
+        if (!this.logsInstalled) return;
+        this.particleEvents.push({
+            at: Date.now(),
+            event: 'particle-resolved',
+            key,
+            resolved,
+            usedFallback,
+        });
+        if (this.particleEvents.length > 100) this.particleEvents.shift();
     }
 
     /** Wire the rolling event logs (EventBus pulls Phaser in — lazy). */
     private async installEventLogs(): Promise<void> {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
+        this.logsInstalled = true;
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
-            this.particleEvents.push({ at: Date.now(), ...data });
+            this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
+            if (this.particleEvents.length > 100) this.particleEvents.shift();
+        });
+        // Beams share the particle log: probes assert "this client rendered
+        // the VFX", and which registry the art came from is not the point.
+        // `event` tells the two apart for a probe that does care.
+        EventBus.on(AppEvents.PLAY_BEAM, data => {
+            this.particleEvents.push({ at: Date.now(), event: 'beam', ...data });
             if (this.particleEvents.length > 100) this.particleEvents.shift();
         });
         EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
@@ -185,6 +224,37 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
+            /**
+             * The floor's own clock (doc 30 §1.3): turns spent on this floor
+             * and the limit in force (0 = none — a boss arena or a dojo mat).
+             * `setTurnsOnFloor` winds it forward so a probe can reach the
+             * wind in one step instead of a thousand. Null outside a run.
+             */
+            floorClock: () =>
+                this.turnEngine
+                    ? {
+                          turnsOnFloor: this.turnEngine.getTurnsOnFloor(),
+                          limit: this.turnEngine.getFloorTurnLimit(),
+                      }
+                    : null,
+            setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -264,6 +334,20 @@ export class TestApiService {
                     ts: e.ts,
                     seq: e.seq,
                 })),
+            /**
+             * How many chat bubbles the active scene is currently floating
+             * over its sprites (doc 23: a sent line bubbles over your own
+             * Pokemon, hub-world.scene.ts's CHAT_BUBBLE handler). Timed
+             * canvas text, so — exactly like `hubChatter` above — this is the
+             * only way to assert on the layer from outside. null when the
+             * scene has no bubble manager (pre-game scenes).
+             */
+            chatBubbleCount: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    chatBubbles?: { count(): number };
+                } | null;
+                return scene?.chatBubbles?.count() ?? null;
+            },
 
             /**
              * Ambient town chatter (doc 20 §5): what the square has said in
@@ -471,6 +555,32 @@ export class TestApiService {
                 this.homeVisits.end();
                 return true;
             },
+
+            /**
+             * Take the west road to the plot (doc 22 §2) without walking it.
+             * Fires the hub's own transition, so the scene comes up exactly
+             * as it does in play; poll `currentScene()` for 'PlotScene'.
+             */
+            openPlot: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugPlot?: () => void;
+                };
+                if (!scene?.openDebugPlot) return false;
+                scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Step into the house on the plot. Resolves true only when a real
+             * ROOM is on screen — at tier 0 the door opens onto an empty
+             * tent, and a probe asserting on furniture needs to know that.
+             */
+            openPlotHouse: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugInterior?: () => Promise<boolean>;
+                };
+                return (await scene?.openDebugInterior?.()) ?? false;
+            },
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.
@@ -482,6 +592,59 @@ export class TestApiService {
                 if (!engine || !playerId) return false;
                 const player = engine.getEntitiesById(playerId);
                 return player ? engine.applyStatusToEntity(player, status) : false;
+            },
+
+            /**
+             * Lay a known trap relative to the leader (doc 30 §1.2) and
+             * report the tile. `dx`/`dy` default to the leader's own tile;
+             * pass a neighbour to walk onto it. Hidden, so stepping on it
+             * springs it for real through the tile handler.
+             */
+            placeTrap: (trapType: string, dx = 0, dy = 0) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    placeDebugTrap?: (
+                        type: string,
+                        dx: number,
+                        dy: number,
+                    ) => { x: number; y: number } | null;
+                };
+                return scene?.placeDebugTrap?.(trapType, dx, dy) ?? null;
+            },
+
+            /**
+             * Force a Kecleon shop around the leader (doc 30 §1.3) instead
+             * of waiting for the generator's 20% roll: marks a carpet, lays
+             * the seeded stock on it, draws it, and stands the shopkeeper in
+             * the doorway. Returns the carpet tiles and what is on them, so
+             * a probe can walk onto a priced ware it can name.
+             */
+            forceKecleonShop: async (radius = 1) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    forceKecleonShop?: (radius: number) => Promise<{
+                        tiles: { x: number; y: number }[];
+                        wares: { x: number; y: number; itemKey: string; price: number }[];
+                        keeper: { x: number; y: number } | null;
+                    } | null>;
+                };
+                return (await scene?.forceKecleonShop?.(radius)) ?? null;
+            },
+
+            /** Shop ledger: what is held, what it costs, who is angry. */
+            shopState: () => ({
+                unpaid: this.store.unpaidItems(),
+                debt: this.store.shopDebt(),
+                hostile: this.store.shopHostile(),
+                onCarpet: this.store.onShopCarpet(),
+                stolenValue: this.store.shopTheftValue(),
+                runMoney: this.store.runMoney(),
+            }),
+
+            /** Is a trap sprite drawn on that tile? (the reveal/draw assert). */
+            trapSpriteAt: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    trapSpriteAt?: (x: number, y: number) => boolean;
+                };
+                return scene?.trapSpriteAt?.(x, y) ?? false;
             },
 
             /**
@@ -676,9 +839,10 @@ export class TestApiService {
                 this.store.addToInventory(itemKey, count),
 
             /**
-             * Rolling log of PLAY_PARTICLE payloads this client received —
-             * MP VFX-parity probes assert an OBSERVER really renders a
-             * teammate's move effects (not just the attacker's own client).
+             * Rolling log of PLAY_PARTICLE / PLAY_BEAM payloads this client
+             * received (tagged `event: 'particle' | 'beam'`) — MP VFX-parity
+             * probes assert an OBSERVER really renders a teammate's move
+             * effects (not just the attacker's own client).
              */
             particleLog: () => [...this.particleEvents],
             clearParticleLog: () => void (this.particleEvents.length = 0),
@@ -716,6 +880,44 @@ export class TestApiService {
                 return scene.children.list
                     .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
                     .filter(k => k.includes(substr));
+            },
+
+            /**
+             * The F3 asset gallery (doc 30 §4, ticket A4). `list(kind)` is
+             * the tab's rows built from the live manifests; `play(kind, key)`
+             * drives the hub's preview stage and resolves false when the key
+             * is unknown, its files 404, or no scene has registered a stage.
+             * `open`/`close` drive the panel itself so a probe can assert the
+             * DOM as well as the canvas.
+             *
+             *   await __pmdTestApi.gallery.open('beams')
+             *   await __pmdTestApi.gallery.play('beams', 'Lightning')
+             *   __pmdTestApi.sceneSprites('sheet:beam:')  // frames advancing
+             */
+            gallery: {
+                list: (kind: string) =>
+                    this.gallery.rows(kind as GalleryKind).map(row => ({ ...row })),
+                play: (kind: string, key: string) => this.gallery.play(kind as GalleryKind, key),
+                open: (kind?: string) => {
+                    if (kind) this.gallery.kind.set(kind as GalleryKind);
+                    this.gallery.setOpen(true);
+                },
+                close: () => this.gallery.setOpen(false),
+                state: () => ({
+                    open: this.gallery.open(),
+                    kind: this.gallery.kind(),
+                    selectedKey: this.gallery.selectedKey(),
+                    fps: this.gallery.fps(),
+                    loop: this.gallery.loop(),
+                    hasStage: this.gallery.hasStage(),
+                }),
+                verdicts: () => ({ ...this.gallery.allVerdicts() }),
+                setVerdict: (kind: string, key: string, verdict: string | null) =>
+                    this.gallery.setVerdict(
+                        kind as GalleryKind,
+                        key,
+                        verdict as GalleryVerdict | null,
+                    ),
             },
 
             /**
@@ -905,6 +1107,26 @@ export class TestApiService {
 
             /** Asset reachability probe — canvas e2e skips when the CDN is down. */
             assetUrl: (path: string) => this.assets.getAssetUrl(path),
+
+            // ─── bag stacking + sticky items (doc 30 §1.4) ───
+            /**
+             * Put items straight into the RUN bag, through the real pickup
+             * path — so 120 Oran Berries land as 99 + 21 across two slots,
+             * exactly as walking over them would. Returns what fit.
+             */
+            grantRunItems: (itemKey: string, qty = 1) =>
+                this.store.addToInventory(itemKey, qty),
+            /** The run bag as SLOTS: `[{itemKey, count, sticky?}, …]`. */
+            runBagStacks: () =>
+                this.store.inventory().map(i => ({
+                    itemKey: i.itemKey,
+                    count: i.count,
+                    sticky: i.sticky === true,
+                })),
+            /** Slots in use vs. the rank's slot cap. */
+            runBagSlots: () => ({ used: this.store.inventorySlots(), cap: this.store.bagCap() }),
+            /** Spring a Sticky Trap by hand (G1 wires the real trap). */
+            stickRandomItem: () => this.store.makeRandomItemSticky(),
 
             // ─── run-state quicksave (doc 05 §4) ───
             getRunState: (dungeonId?: string) => this.db.getRunState(dungeonId),

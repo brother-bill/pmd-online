@@ -9,6 +9,12 @@
  * the labelled placeholders (doc 22 §8): a first-class state, and correctly
  * nothing to check.
  *
+ * Also covers the sheet registries (doc 30 §3): `icon/manifest.json`,
+ * `objects/manifest.json` and `beam/manifest.json`, plus every image and
+ * atlas JSON they list. Those manifests are read as DATA at runtime, so
+ * unlike the registries above they cannot be scanned from source — the
+ * manifest itself is fetched and its own entries are the work list.
+ *
  * The registries are read as TEXT, not imported. `item-registry.ts` now
  * reaches `furniture-registry`/`swatch-registry` through extensionless
  * specifiers, which `node --experimental-strip-types` cannot resolve — and
@@ -46,12 +52,17 @@ const itemTextures = [
     ].map(m => m[1])),
 ];
 
-/** Furniture props name their art `<Name>.None` or `<Name>.Flip` under objects/. */
+/**
+ * Furniture props name their art `<Name>.None` or `<Name>.Flip` under
+ * objects/. Both builders count: `animatedProp()` rows (doc 30 A6) point at
+ * a multi-frame strip rather than a still square, but the file on the CDN is
+ * one PNG either way, and a typo in one is as invisible as in the other.
+ */
 const propTextures = [
     ...new Set(
         [
             ...read('furniture-registry.ts').matchAll(
-                /\bprop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
+                /\b(?:animated)?[Pp]rop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
             ),
         ].map(m => m[1]),
     ),
@@ -62,7 +73,7 @@ if (itemTextures.length < 50) {
     console.error(`✗ only ${itemTextures.length} item textures found — the scanner is stale`);
     process.exit(1);
 }
-if (propTextures.length < 6) {
+if (propTextures.length < 16) {
     console.error(`✗ only ${propTextures.length} furniture props found — the scanner is stale`);
     process.exit(1);
 }
@@ -84,28 +95,121 @@ async function headOk(url: string): Promise<boolean> {
     return false;
 }
 
+/** GET with the same retry policy — a manifest is one request, not a HEAD. */
+async function fetchJson<T>(url: string): Promise<T | null> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
+        try {
+            const res = await fetch(url);
+            if (res.ok) return (await res.json()) as T;
+        } catch {
+            // network throw → retry
+        }
+    }
+    return null;
+}
+
 const CONCURRENCY = 10;
 
-async function checkAll(prefix: string, textures: string[]): Promise<void> {
-    for (let i = 0; i < textures.length; i += CONCURRENCY) {
+/** HEAD every path under `prefix/`, verbatim (paths carry their extension). */
+async function checkPaths(prefix: string, paths: string[]): Promise<void> {
+    for (let i = 0; i < paths.length; i += CONCURRENCY) {
         await Promise.all(
-            textures.slice(i, i + CONCURRENCY).map(async texture => {
-                if (!(await headOk(`${ASSET_BASE}/${prefix}/${texture}.png`))) {
-                    missing.push(`${prefix}/${texture}`);
+            paths.slice(i, i + CONCURRENCY).map(async path => {
+                if (!(await headOk(`${ASSET_BASE}/${prefix}/${path}`))) {
+                    missing.push(`${prefix}/${path}`);
                 }
             }),
         );
     }
 }
 
+async function checkAll(prefix: string, textures: string[]): Promise<void> {
+    await checkPaths(
+        prefix,
+        textures.map(texture => `${texture}.png`),
+    );
+}
+
+/**
+ * Sheet registries (design doc 30 §3, ticket A1).
+ *
+ * `icon/`, `objects/` and `beam/` each ship a `manifest.json` naming one
+ * PNG + one atlas JSON per sheet. The manifest is the registry the game
+ * reads, so checking the PNGs alone would still let a half-finished upload
+ * through: `SheetLoaderService` is 404-tolerant by design, which means a
+ * missing atlas JSON degrades to a silently absent status badge rather than
+ * anything anyone would notice. This block is where that gets caught.
+ */
+interface SheetManifestShape {
+    count?: number;
+    sheets?: { key: string; image: string; json: string }[];
+}
+interface BeamManifestShape {
+    count?: number;
+    beams?: { key: string; layers?: Record<string, { image: string; json: string }> }[];
+}
+
+/** Floors per category — a manifest that shrinks is a broken upload. */
+const SHEET_FLOORS: Record<string, number> = { icon: 100, objects: 80 };
+const BEAM_FLOOR = 15;
+
+async function checkSheetCategory(prefix: 'icon' | 'objects'): Promise<number> {
+    const manifest = await fetchJson<SheetManifestShape>(`${ASSET_BASE}/${prefix}/manifest.json`);
+    const sheets = manifest?.sheets ?? [];
+    if (sheets.length < SHEET_FLOORS[prefix]) {
+        console.error(
+            `✗ ${prefix}/manifest.json lists ${sheets.length} sheet(s), expected at least ${SHEET_FLOORS[prefix]}`,
+        );
+        process.exit(1);
+    }
+    if (manifest?.count !== undefined && manifest.count !== sheets.length) {
+        console.error(
+            `✗ ${prefix}/manifest.json says count=${manifest.count} but lists ${sheets.length} sheets`,
+        );
+        process.exit(1);
+    }
+    await checkPaths(
+        prefix,
+        sheets.flatMap(sheet => [sheet.image, sheet.json]),
+    );
+    return sheets.length;
+}
+
+async function checkBeams(): Promise<number> {
+    const manifest = await fetchJson<BeamManifestShape>(`${ASSET_BASE}/beam/manifest.json`);
+    const beams = manifest?.beams ?? [];
+    if (beams.length < BEAM_FLOOR) {
+        console.error(
+            `✗ beam/manifest.json lists ${beams.length} beam(s), expected at least ${BEAM_FLOOR}`,
+        );
+        process.exit(1);
+    }
+    // Every declared layer, INCLUDING the 1×1 "absent" placeholders: the
+    // manifest names them, so a 404 there is still a broken upload.
+    await checkPaths(
+        'beam',
+        beams.flatMap(beam =>
+            Object.values(beam.layers ?? {}).flatMap(layer => [layer.image, layer.json]),
+        ),
+    );
+    return beams.length;
+}
+
 await checkAll('item', itemTextures);
 await checkAll('objects', propTextures);
+const iconSheets = await checkSheetCategory('icon');
+const objectSheets = await checkSheetCategory('objects');
+const beamCount = await checkBeams();
 
 if (missing.length > 0) {
-    console.error(`✗ ${missing.length} texture(s) missing on the CDN:`);
-    for (const texture of missing) console.error(`  - ${texture}.png`);
+    console.error(`✗ ${missing.length} asset(s) missing on the CDN:`);
+    for (const path of missing) console.error(`  - ${path}`);
     process.exit(1);
 }
 console.log(
     `✓ all ${itemTextures.length} item textures and ${propTextures.length} furniture props present on the CDN`,
+);
+console.log(
+    `✓ sheet registries complete: ${iconSheets} icon, ${objectSheets} object, ${beamCount} beam (image + atlas each)`,
 );

@@ -140,11 +140,18 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                             (focus)="highlightRow(i)"
                             (click)="selectRow(row.furnitureId)">
                             @if (row.def.baseTexture && !isBroken(row.furnitureId)) {
-                            <img
-                                class="thumb"
-                                alt=""
-                                [src]="propUrl(row.def.baseTexture)"
-                                (error)="onBrokenAsset(row.furnitureId)" />
+                            <!-- An animated row's PNG is the whole strip —
+                                 up to ten frames side by side (doc 30 §3.2).
+                                 The span clips it to its own height, which
+                                 IS frame 0, because every strip's frames are
+                                 square. Still an <img>, so a 404 falls back
+                                 to the placeholder like every other row. -->
+                            <span class="thumb" [class.strip]="row.def.animated">
+                                <img
+                                    alt=""
+                                    [src]="propUrl(row.def.baseTexture)"
+                                    (error)="onBrokenAsset(row.furnitureId)" />
+                            </span>
                             } @else {
                             <!-- No art yet: a labelled swatch, never a broken
                                  image (doc 22 §8 — the placeholder is a
@@ -449,6 +456,26 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 flex: 0 0 auto;
                 image-rendering: pixelated;
                 object-fit: contain;
+            }
+
+            .thumb img {
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
+                object-fit: contain;
+            }
+
+            /* An animated strip: show frame 0 and nothing else. The image is
+               scaled by HEIGHT (one frame tall) and the box clips the rest of
+               the strip off to the right. */
+            .thumb.strip {
+                overflow: hidden;
+            }
+
+            .thumb.strip img {
+                width: auto;
+                max-width: none;
+                height: 100%;
             }
 
             .thumb.placeholder {

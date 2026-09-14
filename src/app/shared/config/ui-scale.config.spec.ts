@@ -473,6 +473,30 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         ).toEqual([]);
     });
 
+    it('magnifies the screen-space chat widget from --ui-magnification itself', () => {
+        // The overlay's siblings are the one context with no geometric scale,
+        // so --ui-font-scale resolves to the :root 1 for them and the usual
+        // `calc(13px * var(--ui-font-scale, 1))` idiom draws a plain 13px.
+        // app-chat-widget shipped with that and rendered a 10-13px log on a
+        // 1440p monitor (playtest 2026-09-14). It now reads the model's own
+        // number, on ONE length, with everything else in `em` off it.
+        const widget = read(
+            'src/app/shared/components/overlays/chat/chat-widget.component.ts',
+        );
+        expect(widget).toMatch(
+            /font-size:\s*max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/,
+        );
+        // The inert hook must not come back on a declaration. (The file
+        // still NAMES it, in the comment explaining why it cannot work out
+        // here, so this looks at declarations rather than at mentions.)
+        expect(widget).not.toMatch(/font-size:[^;\n]*--ui-font-scale/);
+        // ...and it must not reach for a pane's mechanism either: `zoom`
+        // multiplies env() as well as vw/vh, and this widget docks its touch
+        // layouts off safe-area insets, which are physical device lengths.
+        expect(widget).not.toMatch(/^\s*zoom:/m);
+        expect(widget).toMatch(/env\(safe-area-inset/);
+    });
+
     it('leaves no second magnification chain behind', () => {
         // --ui-dialog-zoom was the old restatement of --ui-magnification, set
         // from a second floor. Nothing should read or write it again; the

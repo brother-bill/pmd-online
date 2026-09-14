@@ -1,10 +1,6 @@
 {
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
-        "in_range": "Nivel adecuado",
-        "under_leveled": "Nivel insuficiente",
-        "readiness_ready": "El nivel medio de tu equipo ({{avg}}) es adecuado para esta mazmorra",
-        "readiness_under": "Aviso: el nivel medio de tu equipo ({{avg}}) está muy por debajo de los enemigos de nivel {{min}}",
         "list": "Dungeons, {{total}} in all"
     },
     "story": {
@@ -1366,7 +1362,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "Flores amarillas",
+                "flowers_town_2": "Flores rojas",
+                "flowers_town_3": "Macizo de flores",
+                "flowers_town_4": "Mata de brotes",
+                "flowers_town_5": "Mata de capullos",
+                "flowers_tropical_1": "Flores del ocaso",
+                "flowers_tropical_2": "Ramo tropical",
+                "flowers_tropical_3": "Flores costeras",
+                "flowers_tropical_4": "Jardín isleño",
+                "flowers_tropical_5": "Flores de coral"
             },
             "editor": {
                 "title": "Home Editor",
@@ -1754,7 +1760,9 @@
             "hint": "Press Y (or SELECT on a gamepad) to open chat.",
             "hintTouch": "Tap the chat bubble any time.",
             "noParty": "No chat yet — chat reaches the party you are in.",
-            "noPartyHint": "Play Together to make a party or join a friend's code, then talk here.",
+            "needsParty": "Team Talk needs a party.",
+            "openNoParty": "Open chat — Team Talk needs a party",
+            "noPartyHint": "Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "startParty": "Play Together…"
         },
         "party": {
@@ -1792,7 +1800,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "Reducir el movimiento",
+                "motionHint": "Desactiva las sacudidas y los destellos de pantalla. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
+                "motionOn": "Sí",
+                "motionOff": "No"
             }
         },
         "cast": {
@@ -2027,6 +2039,43 @@
                 "throwAway": "Throw away {{item}}, {{n}} of them",
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
+            }
+        },
+        "bag": {
+            "sticky": {
+                "marker": "Pegado",
+                "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
+            }
+        },
+        "shop": {
+            "checkout": {
+                "title": "El mostrador de Kecleon",
+                "lede": "Kecleon te corta la salida moviendo la cola. «¿Adónde vas con eso, amigo?»",
+                "total": "Total {{total}} Poké · llevas {{money}} Poké",
+                "short": "No llevas tanto encima.",
+                "pay": "Pagar",
+                "put-back": "Devolverlo",
+                "steal": "¡Salir corriendo!"
+            },
+            "sell": {
+                "title": "El mostrador de Kecleon",
+                "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
+                "accept": "Venderlo",
+                "decline": "Quedárselo"
+            }
+        },
+        "dungeon": {
+            "floorCard": {
+                "floor": "B{{floor}}F",
+                "announce": "{{dungeon}} — B{{floor}}F"
+            },
+            "wind": {
+                "stirring": "Algo se agita…",
+                "approaching": "Algo se acerca…",
+                "windy": "Empieza a soplar el viento…",
+                "blew-out": "¡El viento te echó fuera de la mazmorra!",
+                "banner-label": "Aviso del piso"
             }
         }
     },

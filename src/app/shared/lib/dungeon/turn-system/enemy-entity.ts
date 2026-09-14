@@ -12,7 +12,8 @@ import type {
     GridPosition,
     TurnEngineContext,
 } from './entity-types';
-import { STATUS_META } from './status-engine';
+import { hasStatus } from './status-engine';
+import { StatusBadgeRig } from '../badges/status-badge-rig';
 
 const MOVE_DURATION_MS = 200;
 const MOVE_DURATION_FAST_MS = 50;
@@ -23,8 +24,6 @@ const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
 const BLINK_COUNT = 3;
 const BLINK_INTERVAL_MS = 60;
-/** Pixels above the sprite center where the status glyph floats. */
-const STATUS_GLYPH_OFFSET_Y = 18;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
@@ -40,6 +39,8 @@ export class EnemyEntity implements DungeonEntity {
     /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */
     isRaidBoss = false;
     isShiny = false;
+    /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
+    isPassive = false;
     /** Mega forme suffix when an ally mega-evolves via a held stone. */
     megaForme?: string;
 
@@ -51,8 +52,10 @@ export class EnemyEntity implements DungeonEntity {
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private pendingIdleListener?: () => void;
-    private statusGlyph?: Phaser.GameObjects.Text;
-    private statusGlyphFollow?: () => void;
+    /** Status badges, stat arrows and aggro markers (doc 30 §3.1, A2). */
+    private badges?: StatusBadgeRig;
+    /** True while the confusion marker for THIS bout of confusion is spent. */
+    private markedConfused = false;
 
     constructor(
         public readonly id: string,
@@ -77,7 +80,36 @@ export class EnemyEntity implements DungeonEntity {
     }
 
     async waitForAction(engine: TurnEngineContext, movementOnly = false): Promise<EntityAction> {
-        return EnemyAI.decide(this, engine, movementOnly);
+        const hadTarget = !!this.lastKnownPlayerPos;
+        const action = EnemyAI.decide(this, engine, movementOnly);
+        this.showAggroMarker(hadTarget);
+        return action;
+    }
+
+    /**
+     * Aggro markers (doc 30 §3.1), read off the memory the AI keeps for its
+     * own pathing — this decides nothing and changes nothing. `decide()` has
+     * just refreshed `lastKnownPlayerPos`, so the edges are:
+     *
+     *  - it had no target and now has one → it noticed you ("!")
+     *  - it had one and the memory ran out → it lost you ("?")
+     *
+     * Confusion outranks both: an entity about to stagger somewhere it did
+     * not choose is not tracking anything. Marked once per bout rather than
+     * once per turn, so four confused turns are one "?" spin, not four.
+     */
+    private showAggroMarker(hadTarget: boolean): void {
+        if (hasStatus(this, 'confusion')) {
+            if (!this.markedConfused) {
+                this.markedConfused = true;
+                this.rig()?.showMarker('confused');
+            }
+            return;
+        }
+        this.markedConfused = false;
+        const hasTarget = !!this.lastKnownPlayerPos;
+        if (hasTarget && !hadTarget) this.rig()?.showMarker('notice');
+        else if (!hasTarget && hadTarget) this.rig()?.showMarker('lost');
     }
 
     async executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void> {
@@ -346,45 +378,27 @@ export class EnemyEntity implements DungeonEntity {
         return cam.contains(worldX, worldY) || cam.contains(this.sprite.x, this.sprite.y);
     }
 
-    /** Floating status glyph above the sprite (doc 07 §4 entity indicator). */
+    /** Status badges above the sprite (doc 07 §4 entity indicator). */
     updateStatusIndicator(statuses: EntityStatus[]): void {
-        const text = statuses.map(s => STATUS_META[s.type].glyph).join('');
-        if (!text) {
-            this.destroyStatusGlyph();
-            return;
-        }
-
-        if (this.statusGlyph) {
-            this.statusGlyph.setText(text);
-            return;
-        }
-
-        this.statusGlyph = this.scene.add
-            .text(this.sprite.x, this.sprite.y - STATUS_GLYPH_OFFSET_Y, text, {
-                fontSize: '12px',
-            })
-            .setOrigin(0.5, 1)
-            .setDepth(this.sprite.depth + 1);
-        // Follow the sprite every frame so the glyph tracks movement tweens
-        this.statusGlyphFollow = () => {
-            this.statusGlyph?.setPosition(this.sprite.x, this.sprite.y - STATUS_GLYPH_OFFSET_Y);
-            this.statusGlyph?.setAlpha(this.sprite.alpha);
-        };
-        this.scene.events.on('update', this.statusGlyphFollow);
+        this.rig()?.setStatuses(statuses);
     }
 
-    private destroyStatusGlyph(): void {
-        if (this.statusGlyphFollow) {
-            this.scene.events.off('update', this.statusGlyphFollow);
-            this.statusGlyphFollow = undefined;
-        }
-        if (this.statusGlyph?.scene) this.statusGlyph.destroy();
-        this.statusGlyph = undefined;
+    /** Rising arrows for a stage change the resolver just applied. */
+    showStatStageChange(changes: Record<string, number>): void {
+        this.rig()?.showStatStageChange(changes);
+    }
+
+    /** Built on first use: most enemies never take a status or a stage hit. */
+    private rig(): StatusBadgeRig | null {
+        if (!this.sprite?.scene) return null;
+        this.badges ??= new StatusBadgeRig(this.scene, this.sprite);
+        return this.badges;
     }
 
     destroy(): void {
         this.clearPendingIdle();
-        this.destroyStatusGlyph();
+        this.badges?.destroy();
+        this.badges = undefined;
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

@@ -315,6 +315,16 @@ export class FloorHost {
                 ];
             }
 
+            case 'kecleonTheft':
+                // Theft (doc 30 §1.3): what was stolen is the thief's own
+                // bag, which is client-authoritative like every other bag —
+                // so there is nothing here to validate except that the
+                // sender is in this floor's roster. Costs no action (the
+                // step that carried them out already spent one), and the
+                // ordered event is what makes the hostility unanimous.
+                if (!state.peers[from]) return [];
+                return [this.emit({ kind: 'shopTurnedHostile', byPeerId: from })];
+
             case 'reviveTeammate':
                 // In-session co-op revive (doc 10 §5): the reviver consumed
                 // their own Reviver Seed locally — inventories are
@@ -521,6 +531,14 @@ export class FloorHost {
             }),
         );
         return events;
+    }
+
+    /**
+     * The host's floor clock ran out (doc 30 §1.3) — the whole party is
+     * blown out of the dungeon together.
+     */
+    windEject(): FloorEvent {
+        return this.emit({ kind: 'windEjected' });
     }
 
     /** The host's sim spawned a reinforcement — every peer replicates it. */

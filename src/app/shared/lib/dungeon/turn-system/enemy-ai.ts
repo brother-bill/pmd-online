@@ -4,7 +4,13 @@ import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config
 import { chance, gameplayRng, randInt } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
 import { areHostile, isEnemy } from './entity-queries';
-import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
+import type {
+    DungeonEntity,
+    EntityAction,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
 import {
@@ -17,7 +23,8 @@ import {
     iqHouseAvoider,
     iqDedicatedTraveler,
 } from './iq-skills';
-import { WEATHER_SETTING_MOVES } from './move-support';
+import { DEFENSIVE_STATUS_MOVES, WEATHER_SETTING_MOVES } from './move-support';
+import { hasAfflictingStatus, hasStatus } from './status-engine';
 
 /**
  * PMD-faithful enemy AI.
@@ -41,6 +48,79 @@ const ALL_DIRS: Direction8[] = [
     'left',
     'down-left',
 ];
+
+/** What the AI is looking at when it scores a status move. */
+interface StatusMoveSituation {
+    /** The foes being scored against. */
+    targets: DungeonEntity[];
+    /** Chebyshev distance to the nearest of them (Infinity if none). */
+    nearest: number;
+}
+
+function situationFor(user: DungeonEntity, targets: DungeonEntity[]): StatusMoveSituation {
+    return {
+        targets,
+        nearest: targets.reduce(
+            (min, t) => Math.min(min, chebyshev(user.position, t.position)),
+            Infinity,
+        ),
+    };
+}
+
+/**
+ * Situational weights for the defensive states (doc 30 §1.1, G4a), as a share
+ * of the best damaging move's score — the same currency every other status
+ * move is scored in. A row that answers 0 is simply not a candidate this turn.
+ *
+ * This is the scoring table, not a special case: a new defensive state gets a
+ * row here and inherits the "already up → never recast" rule below for free.
+ */
+const DEFENSIVE_MOVE_SCORING: Record<StatusType, ((s: StatusMoveSituation) => number) | undefined> =
+    {
+        // A guard is a read on an incoming hit: worth a turn only with
+        // somebody actually next to you, near-worthless across the room.
+        protect: s =>
+            s.nearest <= 1 ? BALANCE.aiProtectScoreAdjacent : BALANCE.aiProtectScoreDistant,
+        // Screens are worth a turn only against a foe of the matching
+        // category — Reflect against a Machop, Light Screen against a Gastly.
+        reflect: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        lightScreen: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        safeguard: () => BALANCE.aiDefensiveUtilityScore,
+        mist: () => BALANCE.aiDefensiveUtilityScore,
+
+        // The affliction half is scored by the generic heuristic, not here.
+        sleep: undefined,
+        poison: undefined,
+        badPoison: undefined,
+        burn: undefined,
+        paralysis: undefined,
+        freeze: undefined,
+        confusion: undefined,
+        yawn: undefined,
+        cringe: undefined,
+        recharging: undefined,
+        petrified: undefined,
+        immobilized: undefined,
+    };
+
+/** Does any of these entities carry a move of the given damage category? */
+function hasMoveOfCategory(entities: DungeonEntity[], category: 'Physical' | 'Special'): boolean {
+    return entities.some(e =>
+        e.moves?.some(name => {
+            try {
+                return getPMDMove(name).category === category;
+            } catch {
+                return false;
+            }
+        }),
+    );
+}
 
 function directionFromOffset(dx: number, dy: number): Direction8 {
     if (dy < 0) {
@@ -76,7 +156,8 @@ export class EnemyAI {
      * retargeted at hostile entities).
      *
      * Priority order (matching PMD):
-     * 1. If a hostile is visible → try ranged attack → try melee → pursue
+     * 1. If a hostile is visible → try ranged attack → put a defensive state
+     *    up while the gap closes → try melee → pursue
      * 2. If a hostile was recently seen (memory) → move toward last position
      * 3. Allies: follow the leader; enemies: wander (corridor-aware)
      */
@@ -162,7 +243,14 @@ export class EnemyAI {
                     return rangedAttack;
                 }
 
-                // 2. Try melee attack (adjacent)
+                // 2. A foe is visible but nothing reaches it yet — this is
+                // the turn PMD spends putting a screen up.
+                if (dist > 1) {
+                    const guard = this.tryDefensiveState(entity, [player], context);
+                    if (guard) return guard;
+                }
+
+                // 3. Try melee attack (adjacent)
                 if (dist === 1) {
                     const dx = player.position.x - entity.position.x;
                     const dy = player.position.y - entity.position.y;
@@ -205,7 +293,7 @@ export class EnemyAI {
                 }
             }
 
-            // 3. Pursue — move toward player with diagonal preference
+            // 4. Pursue — move toward player with diagonal preference
             return this.pursueTarget(entity, player.position, context, moveWalkable);
         }
 
@@ -413,6 +501,38 @@ export class EnemyAI {
         return hitsOwnSide;
     }
 
+    /**
+     * Spend the turn putting one of the G4a defensive states up, or don't.
+     *
+     * This is the one place Protect's "near-worthless across the room" weight
+     * is actually consulted — the melee picker only ever scores it with
+     * somebody already adjacent — so the table's two branches are both live.
+     * The share a row returns IS the odds of spending the turn: a screen is
+     * worth ~0.6 of a full attacking turn against the matching category, a
+     * distant Protect is worth ~0.05 of one, and 0 never rolls at all.
+     *
+     * Gated on "carries one of these and doesn't already have it up", so an
+     * enemy without them draws NO RNG here and every existing replay — the
+     * combat golden included — steps through the identical stream.
+     */
+    private static tryDefensiveState(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        const situation = situationFor(entity, targets);
+        for (const moveName of entity.moves) {
+            const state = DEFENSIVE_STATUS_MOVES[moveName];
+            if (!state || hasStatus(entity, state)) continue;
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            const share = DEFENSIVE_MOVE_SCORING[state]?.(situation) ?? 0;
+            if (share > 0 && chance(share)) {
+                return { type: 'attack', direction: entity.direction, moveName };
+            }
+        }
+        return null;
+    }
+
     private static tryRangedAttack(
         entity: DungeonEntity,
         player: DungeonEntity,
@@ -553,8 +673,16 @@ export class EnemyAI {
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
                 if (setsWeather && context?.getWeather?.() === setsWeather) continue;
-                // Scored after damaging moves — needs the best damage score
-                if (move.range !== 'self') statusMoves.push(moveName);
+                // A defensive state already up is never worth recasting —
+                // StatusEngine.apply would just refuse the duplicate.
+                const defensive = DEFENSIVE_STATUS_MOVES[moveName];
+                if (defensive && hasStatus(entity, defensive)) continue;
+                // Self-range status moves used to be dropped here, which is
+                // what kept Protect and the screens out of the AI's hands
+                // even once they worked: they are cast ON the user, so 'self'
+                // is exactly the range they have. Only the no-op self moves
+                // (range 'self' with nothing to grant) are still skipped.
+                if (move.range !== 'self' || defensive) statusMoves.push(moveName);
                 continue;
             }
             if (
@@ -599,11 +727,23 @@ export class EnemyAI {
 
         const bestDamageScore = candidates.reduce((max, c) => Math.max(max, c.score), 0);
 
-        // Status moves are only worth using on un-statused targets
-        const anyTargetUnstatused = targets.some(t => (t.statuses?.length ?? 0) === 0);
-        if (bestDamageScore > 0 && anyTargetUnstatused) {
+        // Status moves are scored as a share of the best damaging move.
+        // Afflicting ones are only worth using on a target that isn't
+        // already suffering something (`hasAfflictingStatus`, not
+        // `statuses.length` — a foe behind a Reflect is still a fair target
+        // for a Thunder Wave); the defensive states read the situation
+        // through DEFENSIVE_MOVE_SCORING instead.
+        if (bestDamageScore > 0 && statusMoves.length > 0) {
+            const situation = situationFor(entity, targets);
+            const anyTargetUnafflicted = targets.some(t => !hasAfflictingStatus(t));
             for (const name of statusMoves) {
-                candidates.push({ name, score: bestDamageScore * 0.5 });
+                const defensive = DEFENSIVE_STATUS_MOVES[name];
+                const share = defensive
+                    ? (DEFENSIVE_MOVE_SCORING[defensive]?.(situation) ?? 0)
+                    : anyTargetUnafflicted
+                      ? BALANCE.aiStatusMoveScore
+                      : 0;
+                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
             }
         }
 

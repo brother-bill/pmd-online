@@ -1,10 +1,6 @@
 {
     "dungeon_select": {
         "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
-        "in_range": "適正レベル",
-        "under_leveled": "レベル不足",
-        "readiness_ready": "パーティの平均レベル{{avg}}はこのダンジョンに適しています",
-        "readiness_under": "警告：パーティの平均レベル{{avg}}は敵のレベル{{min}}を大きく下回っています",
         "list": "Dungeons, {{total}} in all"
     },
     "story": {
@@ -1366,7 +1362,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "きいろいはな",
+                "flowers_town_2": "あかいはな",
+                "flowers_town_3": "はなばたけ",
+                "flowers_town_4": "わかばのしげみ",
+                "flowers_town_5": "つぼみのしげみ",
+                "flowers_tropical_1": "ゆうやけのはな",
+                "flowers_tropical_2": "トロピカルフラワー",
+                "flowers_tropical_3": "うみべのはな",
+                "flowers_tropical_4": "しまのにわ",
+                "flowers_tropical_5": "サンゴのはな"
             },
             "editor": {
                 "title": "Home Editor",
@@ -1754,7 +1760,9 @@
             "hint": "Press Y (or SELECT on a gamepad) to open chat.",
             "hintTouch": "Tap the chat bubble any time.",
             "noParty": "No chat yet — chat reaches the party you are in.",
-            "noPartyHint": "Play Together to make a party or join a friend's code, then talk here.",
+            "needsParty": "Team Talk needs a party.",
+            "openNoParty": "Open chat — Team Talk needs a party",
+            "noPartyHint": "Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "startParty": "Play Together…"
         },
         "party": {
@@ -1792,7 +1800,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "画面の動きをおさえる",
+                "motionHint": "画面のゆれとフラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
+                "motionOn": "オン",
+                "motionOff": "オフ"
             }
         },
         "cast": {
@@ -2027,6 +2039,43 @@
                 "throwAway": "Throw away {{item}}, {{n}} of them",
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
+            }
+        },
+        "bag": {
+            "sticky": {
+                "marker": "くっついた",
+                "blocked": "{{item}}がバッグにくっついている！ はがれない。",
+                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+            }
+        },
+        "shop": {
+            "checkout": {
+                "title": "カクレオンの みせ",
+                "lede": "カクレオンが しっぽを ふりながら 出口を ふさぐ。「それを もって どこへ いくのかな?」",
+                "total": "ごうけい {{total}}ポケ · てもち {{money}}ポケ",
+                "short": "そんなに もっていない。",
+                "pay": "はらう",
+                "put-back": "もとに もどす",
+                "steal": "にげる!"
+            },
+            "sell": {
+                "title": "カクレオンの みせ",
+                "offer": "カクレオンが {{item}} を ひっくりかえして みる。「{{price}}ポケで かいとろう。」",
+                "accept": "うる",
+                "decline": "やめる"
+            }
+        },
+        "dungeon": {
+            "floorCard": {
+                "floor": "地下{{floor}}階",
+                "announce": "{{dungeon}} 地下{{floor}}階"
+            },
+            "wind": {
+                "stirring": "なにかが　うごめいている…",
+                "approaching": "なにかが　ちかづいてくる…",
+                "windy": "かぜが　つよくなってきた…",
+                "blew-out": "かぜに　ダンジョンの　そとへ　ふきとばされた！",
+                "banner-label": "フロアの　けいこく"
             }
         }
     },

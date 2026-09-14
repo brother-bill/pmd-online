@@ -133,6 +133,14 @@ async function setup(scene: string = Scenes.HubWorld) {
         pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
         panel: () => root.querySelector<HTMLElement>('.chat-panel'),
         input: () => root.querySelector<HTMLInputElement>('.talk-input'),
+        startParty: () => root.querySelector<HTMLButtonElement>('.start-party'),
+        /** The element the disabled field points `aria-describedby` at. */
+        inputReason: () => {
+            const id = root
+                .querySelector<HTMLInputElement>('.talk-input')
+                ?.getAttribute('aria-describedby');
+            return id ? root.querySelector<HTMLElement>(`#${id}`) : null;
+        },
         buttonLabels: () =>
             Array.from(root.querySelectorAll<HTMLButtonElement>('.chat-panel button')).map(b =>
                 (b.textContent ?? '').trim(),
@@ -159,7 +167,8 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         const ui = await setup();
         expect(ui.session.isActive()).toBe(false);
         expect(ui.pill()).not.toBeNull();
-        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
+        // ...and the name says what it needs while it is still shut.
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
     });
 
     it('names the pill in words, not in an emoji alone', async () => {
@@ -179,13 +188,8 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         ui.detect();
         expect(ui.panel()).not.toBeNull();
         expect(ui.buttonLabels()).toContain('story.chat.startParty');
-        // No party means no send path — offering an input would be a lie
-        expect(ui.input()).toBeNull();
 
-        const root = ui.fixture.nativeElement as HTMLElement;
-        const start = Array.from(
-            root.querySelectorAll<HTMLButtonElement>('.chat-panel button'),
-        ).find(b => (b.textContent ?? '').includes('story.chat.startParty'));
+        const start = ui.startParty();
         start?.click();
         // The dialog component is imported lazily (it drags the spar lobby
         // in), so the open lands once that chunk resolves — poll, don't
@@ -218,6 +222,79 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         ui.pill()?.click();
         ui.detect();
         expect(ui.panel()?.textContent).toContain('story.chat.hint');
+    });
+});
+
+/**
+ * The 2026-09-14 playtest asked "how do i even chat to my team? no input
+ * box ... do i need to have someone else in my lobby?" — and the answer was
+ * yes, by design (doc 23 §party room only). The defect was that the widget
+ * only communicated the rule by leaving the field OUT, which reads as broken
+ * rather than as a rule. So the solo state renders the field it cannot
+ * offer, disabled and carrying its own reason.
+ */
+describe('ChatWidgetComponent — solo says what it needs, where you are looking', () => {
+    it('renders the Team Talk field DISABLED with the reason on it', async () => {
+        const ui = await setup();
+        ui.pill()?.click();
+        ui.detect();
+
+        const input = ui.input();
+        expect(input, 'an absent input reads as broken').not.toBeNull();
+        // Native disabled, so Tab walks past it to the button that fixes the
+        // state; aria-disabled so the state is explicit to AT (4.1.2).
+        expect(input?.disabled).toBe(true);
+        expect(input?.getAttribute('aria-disabled')).toBe('true');
+        expect(input?.getAttribute('placeholder')).toBe('story.chat.needsParty');
+        expect(input?.getAttribute('aria-label')).toBe('story.chat.teamtalk.label');
+        // ...and the WHY resolves to a real element, not a dangling id.
+        expect(ui.inputReason()?.textContent).toContain('story.chat.noPartyHint');
+    });
+
+    it('puts Start Party directly beneath the field, and leaves it reachable', async () => {
+        const ui = await setup();
+        ui.pill()?.click();
+        ui.detect();
+
+        const start = ui.startParty();
+        expect(start).not.toBeNull();
+        expect(start?.disabled).toBe(false);
+        // "Directly beneath" is document order, which is also tab order: the
+        // disabled field is skipped and the next stop is the way out.
+        expect(
+            ui.input()!.compareDocumentPosition(start!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('carries the same one-liner on the pill, before it is opened at all', async () => {
+        const ui = await setup();
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
+        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.needsParty');
+    });
+
+    it('sends `/` to Start Party rather than to a field that cannot take focus', async () => {
+        const ui = await setup();
+        ui.press('/');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.startParty());
+    });
+
+    it('hands back a live field — and drops the solo scaffolding — in a party', async () => {
+        const ui = await setup();
+        ui.session.join('QK7PW3');
+        ui.detect();
+        ui.pill()?.click();
+        ui.detect();
+
+        const input = ui.input();
+        expect(input?.disabled).toBe(false);
+        expect(input?.getAttribute('aria-disabled')).toBeNull();
+        expect(input?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(ui.startParty()).toBeNull();
+        expect(ui.pill()).toBeNull(); // panel is open; check the label on close
+        ui.press('Escape');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
     });
 });
 

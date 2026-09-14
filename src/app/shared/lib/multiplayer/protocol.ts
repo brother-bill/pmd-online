@@ -164,6 +164,15 @@ export type FloorIntent =
      * tile and could never pick it up.
      */
     | { kind: 'dropItem'; at: GridPos; itemKey: string }
+    /**
+     * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
+     * §1.3). Costs no action — it is a consequence of a step already spent —
+     * and carries NO item or money: what was taken is the thief's own
+     * owner-authoritative business (doc 19 §1: a peer never names an item
+     * into anyone else's bag). All the floor needs to agree on is that the
+     * brothers are hostile now, and the host orders that for everyone.
+     */
+    | { kind: 'kecleonTheft' }
     | { kind: 'wait'; spd?: number };
 
 export interface IntentEnvelope {
@@ -274,6 +283,17 @@ export type FloorEventBody =
      * position forever and drifted from every other screen.
      */
     | { kind: 'moveRejected'; peerId: string; at: GridPos; reason: 'occupied' | 'allowance' }
+    /** Somebody robbed the floor's shop: every client turns its Kecleons
+     *  hostile, and the host pours the wave in via enemyReinforced. */
+    | { kind: 'shopTurnedHostile'; byPeerId: string }
+    /**
+     * The floor's turn limit ran out (doc 30 §1.3). Carries nothing: the
+     * counter is the shared floor clock and every client already has the
+     * same number — what the party needs the host for is the DECISION that
+     * the run is over now, ordered once, so two clients a round apart don't
+     * settle two different collapses.
+     */
+    | { kind: 'windEjected' }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };

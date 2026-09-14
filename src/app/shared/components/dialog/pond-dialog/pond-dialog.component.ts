@@ -220,7 +220,7 @@ interface LogRow {
                 color: inherit;
                 font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 4px;
+                padding: 6px;
                 cursor: pointer;
             }
             .tab.active {
@@ -344,7 +344,7 @@ interface LogRow {
             }
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
             }
         `,
     ],

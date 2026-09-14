@@ -89,10 +89,32 @@ export class DungeonLoaderService {
         // Optional: a plain image entry if your tileset class references it
         scene.load.image(imageKey, pngUrl);
 
+        // The loader is SHARED, so another key's failure is not ours — the
+        // same filter `SheetLoaderService.ensureLoaded` keeps. Without it the
+        // 404 on `bg/manifest.json` (a category the CDN has not been given
+        // yet, queued by every scene through `preloadManifests`) rejected
+        // THIS promise, and dungeon entry died on "Tileset not found" with
+        // the tileset itself sitting there perfectly fine. A tileset that is
+        // genuinely missing is still caught — `exists()` HEADs both of its
+        // files above, before anything is queued.
+        let ourFileFailed = false;
+        const onError = (file?: { key?: string }) => {
+            if (!file?.key || file.key === atlasKey || file.key === imageKey) {
+                ourFileFailed = true;
+            }
+        };
+
         try {
-            await new Promise<void>((res, rej) => {
-                scene.load.once('complete', res);
-                scene.load.once('loaderror', rej);
+            await new Promise<void>((resolve, reject) => {
+                // Decided on `complete`, not on the error itself: Phaser
+                // finishes the batch either way, and a `loaderror` for one of
+                // ours is the thing that turns that completion into a failure.
+                scene.load.once('complete', () =>
+                    ourFileFailed
+                        ? reject(new Error(`Failed to fetch the ${mapName} tileset`))
+                        : resolve(),
+                );
+                scene.load.on('loaderror', onError);
                 scene.load.start();
             });
             this.update(mapName, {
@@ -111,6 +133,8 @@ export class DungeonLoaderService {
                 error: String(e),
             });
             return undefined;
+        } finally {
+            scene.load.off('loaderror', onError);
         }
     }
 

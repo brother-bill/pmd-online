@@ -11,10 +11,38 @@ type AddMessage = (msg: string) => void;
 interface StatusMeta {
     /** Display label for messages and HUD chips. */
     label: string;
-    /** Glyph shown above the sprite / in HUD chips. */
+    /**
+     * Emoji for the message log and the AT name — NOT the sprite indicator
+     * any more (that is `icon`, drawn from `icon/` since A2). It stays
+     * because a log line and a screen-reader label still want one character.
+     */
     glyph: string;
+    /**
+     * `icon/` sheet key for the badge above the sprite and the HUD chip
+     * (design doc 30 §3.1). Every family in that table is animated, one row,
+     * square frames — `status-badge-icons.spec.ts` holds each of these keys
+     * against the shipped manifest, so a typo here is a red test, not a
+     * silently missing badge.
+     *
+     * Where doc 30 §3.1 names the family, this follows it: Sleep/Burn/
+     * Freeze/Confuse/Yawn are their own sheets, and poison/bad poison are
+     * `Skull_Green`/`Skull_Purple`. The rest are picks, because the dump has
+     * no art for them: paralysis has no sheet at all (`Cycle_Yellow` is the
+     * nearest thing to an electric jitter), cringe and immobilized are X's
+     * over a spent turn, and petrified takes `Shield_Tan` for the stone
+     * shell — which leaves Shield_Blue/Green/Yellow/Pink free for the
+     * Protect/Reflect/Light Screen/Safeguard states G4a will add.
+     */
+    icon: string;
     /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
     major: boolean;
+    /**
+     * A state the holder put on ITSELF (the G4a defensive half). Everything
+     * that asks "is this Pokémon statused?" — the enemy AI's status-move
+     * heuristic, any future debuff read — means the afflictions, so it asks
+     * `hasAfflictingStatus` rather than `statuses.length`.
+     */
+    beneficial?: boolean;
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
     /** Types that can never receive this status. */
@@ -31,6 +59,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     sleep: {
         label: 'Sleep',
         glyph: '💤',
+        icon: 'Sleep.None',
         major: true,
         duration: [3, 6],
         immuneTypes: [],
@@ -41,6 +70,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     poison: {
         label: 'Poison',
         glyph: '🟣',
+        icon: 'Skull_Green.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -50,6 +80,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     badPoison: {
         label: 'Bad Poison',
         glyph: '☠️',
+        icon: 'Skull_Purple.None',
         major: true,
         duration: null,
         immuneTypes: ['Poison', 'Steel'],
@@ -59,6 +90,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     burn: {
         label: 'Burn',
         glyph: '🔥',
+        icon: 'Burn.None',
         major: true,
         duration: null,
         immuneTypes: ['Fire'],
@@ -68,6 +100,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     paralysis: {
         label: 'Paralysis',
         glyph: '⚡',
+        icon: 'Cycle_Yellow.None',
         major: true,
         duration: [4, 7],
         immuneTypes: ['Electric'],
@@ -77,6 +110,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     freeze: {
         label: 'Freeze',
         glyph: '❄️',
+        icon: 'Freeze.None',
         major: true,
         duration: [3, 5],
         immuneTypes: ['Ice'],
@@ -87,6 +121,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     confusion: {
         label: 'Confusion',
         glyph: '💫',
+        icon: 'Confuse.None',
         major: false,
         duration: [4, 7],
         immuneTypes: [],
@@ -96,6 +131,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     yawn: {
         label: 'Yawn',
         glyph: '🥱',
+        icon: 'Yawn.None',
         major: false,
         duration: [3, 3],
         immuneTypes: [],
@@ -106,6 +142,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     cringe: {
         label: 'Cringe',
         glyph: '😖',
+        icon: 'X_Gray.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -115,6 +152,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     recharging: {
         label: 'Recharging',
         glyph: '😮‍💨',
+        icon: 'Cycle_White.None',
         major: false,
         duration: [1, 1],
         immuneTypes: [],
@@ -124,6 +162,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     petrified: {
         label: 'Petrified',
         glyph: '🗿',
+        icon: 'Shield_Tan.None',
         major: true,
         duration: [10, 10],
         immuneTypes: [],
@@ -134,12 +173,78 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     immobilized: {
         label: 'Immobilized',
         glyph: '🕸️',
+        icon: 'X_Green.None',
         major: false,
         duration: [2, 4],
         immuneTypes: [],
         bossBlocked: true,
         applyMsg: n => `${n} was immobilized!`,
         expireMsg: n => `${n} broke free!`,
+    },
+
+    // ─── The defensive half (doc 30 §1.1, G4a) ───
+    // Self-applied, never "an affliction": beneficial rows are excluded from
+    // hasAfflictingStatus, and the boss caps below exist so a guardian that
+    // carries one of these can't stand behind it indefinitely.
+    protect: {
+        label: 'Protect',
+        glyph: '🛡️',
+        icon: 'Shield_Green.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: n => `${n} protected itself!`,
+        expireMsg: n => `${n}'s protection wore off!`,
+    },
+    reflect: {
+        label: 'Reflect',
+        glyph: '🔷',
+        icon: 'Shield_Blue.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against physical moves!`,
+        expireMsg: n => `${n}'s Reflect faded.`,
+    },
+    lightScreen: {
+        label: 'Light Screen',
+        glyph: '🔶',
+        icon: 'Shield_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against special moves!`,
+        expireMsg: n => `${n}'s Light Screen faded.`,
+    },
+    safeguard: {
+        label: 'Safeguard',
+        glyph: '🔰',
+        icon: 'Sword_Shield_White.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is covered by a veil!`,
+        expireMsg: n => `${n}'s Safeguard wore off!`,
+    },
+    mist: {
+        label: 'Mist',
+        glyph: '🌫️',
+        icon: 'Shield_White.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.mistTurns, BALANCE.mistTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} became shrouded in mist!`,
+        expireMsg: n => `${n}'s Mist lifted.`,
     },
 };
 
@@ -161,6 +266,48 @@ export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
 
 export function hasAnyStatus(entity: DungeonEntity): boolean {
     return getStatuses(entity).length > 0;
+}
+
+/**
+ * Is anything actually WRONG with this entity? The defensive half (Protect,
+ * the screens, Safeguard, Mist) lives in the same array, so a plain
+ * `statuses.length` reads a Reflect as an affliction — which is how a
+ * screened-up foe would have gone from "worth a Thunder Wave" to "already
+ * statused, don't bother" for the AI.
+ */
+export function hasAfflictingStatus(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(s => !STATUS_META[s.type].beneficial);
+}
+
+/**
+ * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
+ * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
+ * weather and the belly clock all still reach it — PMD only ever guarded
+ * against moves.
+ */
+export function isMoveProof(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'protect');
+}
+
+/**
+ * Damage multiplier the target's screens let through for a move of this
+ * category. Reflect covers Physical (the regular attack included — it is
+ * cast with Tackle's Physical category), Light Screen covers Special.
+ */
+export function screenScalarFor(entity: DungeonEntity, category?: string): number {
+    if (category === 'Physical' && hasStatus(entity, 'reflect')) return BALANCE.screenDamageScalar;
+    if (category === 'Special' && hasStatus(entity, 'lightScreen')) {
+        return BALANCE.screenDamageScalar;
+    }
+    return 1;
+}
+
+/**
+ * Mist: a FOE cannot lower the holder's stat stages. Self-inflicted drops
+ * (Overheat's own Sp. Atk fall) still land, same rule as Clear Body.
+ */
+export function mistBlocksStatDrop(target: DungeonEntity, source?: DungeonEntity): boolean {
+    return !!source && source.id !== target.id && hasStatus(target, 'mist');
 }
 
 /**
@@ -202,6 +349,13 @@ export class StatusEngine {
         // IQ-skill status immunity (Nonsleeper → sleep/yawn).
         if (iqBlocksStatus(entity, type)) {
             addMessage?.(`${entity.speciesName}'s IQ shrugged off the ${STATUS_META[type].label}!`);
+            return false;
+        }
+        // Safeguard (doc 30 §1.1): no NEW major status while the veil is up.
+        // Deliberately major-only — Yawn still lands, and the sleep it turns
+        // into is what Safeguard actually refuses, exactly as in EoS.
+        if (meta.major && hasStatus(entity, 'safeguard')) {
+            addMessage?.(`${entity.speciesName} is protected by Safeguard!`);
             return false;
         }
 

@@ -4,6 +4,14 @@ import type { MoveVfxHit } from './combat-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
+import {
+    checkoutSheet,
+    commitShopTheft,
+    payShopDebt,
+    putBackShopItems,
+} from '../kecleon-shop';
+import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
+import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
@@ -194,6 +202,13 @@ export class TurnEngine implements TurnEngineContext {
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
+     * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
+     * true to take the secret-room detour. Unset = the offer is declined,
+     * so a scene that never wires it simply has an inert extra staircase
+     * rather than a run that walks into an unbuilt floor.
+     */
+    onHiddenStairs?: () => Promise<boolean>;
+    /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
      * host-ordered enemyActed/enemyHpSet events are replayed instead. A
@@ -297,30 +312,175 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Full-bag prompt (doc 06 §3.1): the scene asks which bag stack to swap
-     * onto the tile; resolves with its itemKey, or null to leave the item.
+     * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
+     * onto the tile; resolves with its index, or null to leave the item.
+     *
+     * An index and not an itemKey since doc 30 §1.4: one item id can own
+     * several slots (a 99-overflow stack, a sticky pile beside a clean one),
+     * and a key would have swapped away whichever the engine found first.
      */
-    onFullBagPrompt?: (itemKey: string) => Promise<string | null>;
+    onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
 
     /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
-    private async handleFullBag(itemKey: string, pos: GridPosition): Promise<void> {
+    private async handleFullBag(
+        itemKey: string,
+        pos: GridPosition,
+        count = 1,
+    ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
-        const dropKey = (await this.onFullBagPrompt?.(itemKey)) ?? null;
-        const slot = dropKey
-            ? this.store.inventory().find(i => i.itemKey === dropKey)
-            : undefined;
-        if (!dropKey || !slot) {
+        const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        // removeInventorySlot refuses a sticky slot, which is also the
+        // enforcement point for "a sticky item can't be dropped"
+        const slot = index === null ? null : this.store.removeInventorySlot(index);
+        if (!slot) {
             this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
             return;
         }
-        // Trade the tile's item for the dropped stack (classic PMD swap)
-        this.store.removeFromInventory(dropKey, slot.count);
+        // Trade the tile's item for the dropped stack (classic PMD swap).
+        // The freed slot may still not hold the whole pile (a 5-rock tile
+        // into a bag one slot short) — put the stack back and leave it,
+        // rather than pocketing part of a pile the tile no longer has.
+        if (!this.store.addToInventory(itemKey, count)) {
+            this.store.addToInventory(slot.itemKey, slot.count);
+            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            return;
+        }
         this.dungeonState.pickUpItem(pos.x, pos.y);
-        this.store.addToInventory(itemKey);
-        this.dungeonState.setItemAt(pos.x, pos.y, dropKey, slot.count);
-        const dropName = getItemDef(dropKey)?.name ?? dropKey;
+        this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: dropKey });
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: slot.itemKey });
+    }
+
+    /**
+     * Kecleon's pay-up sheet (doc 30 §1.3): the scene shows what is held and
+     * comes back with pay / put-back / walk. Absent (specs, a scene that
+     * never wired it) resolves as a put-back — never as a free theft.
+     */
+    onShopCheckoutPrompt?: (sheet: ShopCheckoutSheet) => Promise<ShopCheckoutChoice>;
+
+    /**
+     * Kecleon's sale offer (doc 30 §1.3): he quotes a price for a bag item
+     * laid on the carpet, and the scene comes back with accept/decline.
+     */
+    onShopSellPrompt?: (offer: { itemKey: string; name: string; price: number }) => Promise<boolean>;
+
+    /**
+     * Stepped off the carpet holding unpaid wares. The turn is already spent
+     * (you walked), so this resolves the sheet and nothing else — the
+     * shopkeeper does not stop the round.
+     */
+    private async resolveShopCheckout(): Promise<void> {
+        const sheet = checkoutSheet(this.store);
+        if (sheet.lines.length === 0) return;
+        const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
+        this.addMessage(
+            `Kecleon: “Leaving with the ${names.join(', ')}? That'll be ${sheet.total} Poké!”`,
+        );
+        const choice = (await this.onShopCheckoutPrompt?.(sheet)) ?? 'put-back';
+
+        if (choice === 'pay' && payShopDebt(this.store)) {
+            this.addMessage(`Paid ${sheet.total} Poké. Kecleon: “Thank you kindly!”`);
+            return;
+        }
+        if (choice === 'steal') {
+            commitShopTheft(this.store, m => this.addMessage(m));
+            return;
+        }
+        if (choice === 'pay') {
+            // Asked to pay and came up short — the wares go back rather than
+            // the debt being written off (the sheet's canPay says so too).
+            this.addMessage("Kecleon: “You're a little short on Poké, friend!”");
+        }
+        const returned = putBackShopItems(this.store, this.dungeonState);
+        for (const entry of returned) {
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: entry.from.x,
+                y: entry.from.y,
+                itemKey: entry.itemKey,
+            });
+        }
+        if (returned.length > 0) {
+            this.addMessage('You put the wares back on the carpet.');
+        }
+    }
+
+    /**
+     * Lay a bag item on the carpet and take Kecleon's offer for it (doc 30
+     * §1.3 — the selling half). The item leaves the bag, the Poké lands in
+     * run money, and the ware joins the shelf at his own asking price, so a
+     * sold-then-stolen item is worth what he would have charged for it.
+     */
+    private async sellItemToShop(itemKey: string): Promise<void> {
+        // The LOOSE pile, not the first one (doc 30 §1.4): one item id can
+        // own several stacks, and a stuck 99 sitting ahead of a loose 21
+        // must not refuse a sale the player can legitimately make.
+        const piles = this.store.inventory().filter(i => i.itemKey === itemKey && i.count > 0);
+        const slot = piles.find(i => !i.sticky) ?? piles[0];
+        const def = getItemDef(itemKey);
+        if (!slot || !def) return;
+        const name = def.name;
+        if (!this.dungeonState.isShopTileAt(this.playerAdapter.position.x, this.playerAdapter.position.y)) {
+            this.addMessage(`There is nobody here to buy the ${name}.`);
+            return;
+        }
+        if (this.store.shopHostile()) {
+            this.addMessage('Kecleon: “I don’t deal with thieves!”');
+            return;
+        }
+        // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
+        if (slot.sticky) {
+            this.addMessage(`The ${name} is stuck to your bag!`);
+            return;
+        }
+        const dungeonLevel = this.shopDungeonLevel();
+        const price = dungeonSellPrice(def.sellPrice, dungeonLevel);
+        const accepted = (await this.onShopSellPrompt?.({ itemKey, name, price })) ?? false;
+        if (!accepted) {
+            this.addMessage(`You kept the ${name}.`);
+            return;
+        }
+        this.store.removeFromInventory(itemKey, 1);
+        this.store.earnRunMoney(price);
+        this.addMessage(`Sold the ${name} for ${price} Poké.`);
+        const tile = this.freeShopTileNear(this.playerAdapter.position);
+        if (tile) {
+            this.dungeonState.setShopItemAt(
+                tile.x,
+                tile.y,
+                itemKey,
+                1,
+                dungeonBuyPrice(def.buyPrice, dungeonLevel),
+            );
+            EventBus.emit(AppEvents.ITEM_DROPPED, { x: tile.x, y: tile.y, itemKey });
+        }
+    }
+
+    /** DL for shop pricing; the scene sets it on every floor build. */
+    private shopLevel = 1;
+
+    setShopDungeonLevel(dungeonLevel: number): void {
+        this.shopLevel = Math.max(1, dungeonLevel);
+    }
+
+    private shopDungeonLevel(): number {
+        return this.shopLevel;
+    }
+
+    /** The carpet tile a sold ware lands on: under your feet, else nearest free. */
+    private freeShopTileNear(from: GridPosition): GridPosition | null {
+        const candidates: GridPosition[] = [
+            from,
+            ...ALL_OFFSETS.map(o => ({ x: from.x + o.x, y: from.y + o.y })),
+            ...this.dungeonState.getShopTiles(),
+        ];
+        for (const pos of candidates) {
+            if (!this.dungeonState.isShopTileAt(pos.x, pos.y)) continue;
+            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+            if (existing && !existing.pickedUp) continue;
+            return { x: pos.x, y: pos.y };
+        }
+        return null;
     }
 
     /**
@@ -360,8 +520,28 @@ export class TurnEngine implements TurnEngineContext {
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
+    /**
+     * i18n resolver, installed by the scene (`shared/` stays Angular-free).
+     * Only the floor-clock lines go through it today — the rest of the combat
+     * log is still inline English (CLAUDE.md known gap), and this is the hook
+     * that closes it when someone gets to it. Unset (specs) resolves a key to
+     * itself, which is also what makes the wind specs assert on keys.
+     */
+    translate?: (key: string) => string;
+
+    /**
+     * The wind blew the team out (doc 30 §1.3) and we are the authority for
+     * this floor — tell the party before we settle it locally. MP only; solo
+     * runs leave it unset.
+     */
+    onFloorWindEject?: () => void;
+
     // Reinforcement spawning context
-    /** Turns elapsed on the CURRENT floor — drives reinforcement cadence. */
+    /**
+     * Turns elapsed on the CURRENT floor — drives the reinforcement cadence
+     * AND the floor's turn limit (doc 30 §1.3). Ticked once per shared world
+     * phase, which in a party is once per round for every client.
+     */
     private turnsOnFloor = 0;
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
@@ -378,7 +558,7 @@ export class TurnEngine implements TurnEngineContext {
     ) {
         this.ppTracker = new PPTracker();
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
-        this.trapHandler = new TrapEffectHandler(store, this.statusEngine);
+        this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
     }
 
@@ -464,6 +644,13 @@ export class TurnEngine implements TurnEngineContext {
         // Confusion has to reach the leader's input layer: its step and swing
         // animate off the keypress, so the roll happens there, not here.
         this.playerAdapter.setConfusionRedirect(this.playerConfusionRedirect);
+
+        // A Seal Trap holds for the floor it was sprung on (EoS) — the stairs
+        // are the cure, and this is the one place every floor passes through.
+        this.playerAdapter.stats.sealedMoves = undefined;
+        for (const ally of this.entityGrid.getAllAllies()) {
+            ally.stats.sealedMoves = undefined;
+        }
 
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
         this.ppTracker.initEntity(
@@ -556,6 +743,10 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
+                    // Escaping the dungeon with unpaid wares is theft, and
+                    // the brothers get their word in before the run settles
+                    // (doc 30 §1.3) — the run-end penalty reads the ledger.
+                    commitShopTheft(this.store, m => this.addMessage(m));
                     this.stop();
                     break;
                 }
@@ -578,6 +769,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
+            } else if (playerAction.type === 'sellItem' && playerAction.itemKey) {
+                // Laying a ware on the carpet is the sale offer (doc 30 §1.3);
+                // like using an item, it costs the turn whether or not the
+                // price is accepted.
+                await this.sellItemToShop(playerAction.itemKey);
+                this.store.syncEntities(this.snapshotEntities());
             } else if (playerAction.type === 'megaEvolve') {
                 // In-battle mega evolution (2026-07-16): the scene owns the
                 // transform (stats/type/ability/sprite); it costs the turn
@@ -604,7 +801,21 @@ export class TurnEngine implements TurnEngineContext {
                 );
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                    await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                    await this.handleFullBag(
+                        tileResult.itemKey,
+                        playerAction.targetPosition,
+                        tileResult.itemCount ?? 1,
+                    );
+                }
+
+                if (tileResult.type === 'shop-checkout') {
+                    await this.resolveShopCheckout();
+                }
+
+                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                    this.running = false;
+                    this.store.syncEntities(this.snapshotEntities());
+                    break;
                 }
 
                 if (tileResult.haltTurnLoop) {
@@ -614,37 +825,15 @@ export class TurnEngine implements TurnEngineContext {
                 }
 
                 if (tileResult.type === 'trap' && tileResult.trapType) {
-                    const trapResult = this.trapHandler.applyTrapEffect(
-                        tileResult.trapType,
+                    const halt = await this.resolveTrap(
                         this.playerAdapter,
-                        this,
+                        tileResult.trapType,
+                        playerAction.targetPosition,
                     );
-
-                    // Trip trap: the knocked-out stack lands on the floor.
-                    // Nothing consumed `droppedItemKey` before 2026-07-27, so
-                    // the item was announced and then deleted outright.
-                    if (trapResult.droppedItemKey) {
-                        this.scatterItem(
-                            trapResult.droppedItemKey,
-                            this.playerAdapter.position,
-                        );
-                    }
-
-                    if (trapResult.warp) {
-                        const warpPos = this.findRandomWalkableTile(this.playerAdapter);
-                        if (warpPos) {
-                            const oldWarpPos = { ...this.playerAdapter.position };
-                            // warpTo, not position=: the sprite/camera must
-                            // snap with the grid or the board silently desyncs
-                            this.playerAdapter.warpTo(warpPos);
-                            this.entityGrid.moveEntity(this.playerAdapter, oldWarpPos, warpPos);
-                            this.markTilesAroundPlayer(warpPos);
-                            this.store.syncEntities(this.snapshotEntities());
-                        }
-                    }
-
-                    if (trapResult.skipTurn) {
+                    if (halt) {
+                        this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
+                        break;
                     }
                 }
             } else if (playerAction.type === 'attack') {
@@ -737,6 +926,9 @@ export class TurnEngine implements TurnEngineContext {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
             const turnNum = this.store.turnNumber();
             const activeEnemies = enemies.filter(e => {
+                // A shopkeeper minds his stall: passive entities take no turn
+                // at all until something makes them hostile (doc 30 §1.3).
+                if (e.isPassive) return false;
                 const speed = e.stats.travelSpeed ?? 1;
                 if (speed < 1 && turnNum % 2 !== 0) return false;
                 return true;
@@ -760,6 +952,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (action.type === 'move' && action.targetPosition) {
                     this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                     this.applyTerrainHazard(enemy, action.targetPosition);
+                    this.queueTrapStep(enemy, action.targetPosition);
                     this.onEnemyActed?.(enemy, action);
                 }
             }
@@ -800,6 +993,11 @@ export class TurnEngine implements TurnEngineContext {
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises), 'movement-batch');
             }
+
+            // Traps spring AFTER the walk batch: a trap can fell or remove
+            // the stepper, and doing that mid-tween would run an action on a
+            // destroyed entity.
+            await this.drainTrapSteps();
 
             // Ally attacks land BEFORE enemy strikes (your team acts with
             // you) — an ally kill cancels that enemy's queued attack via the
@@ -916,7 +1114,14 @@ export class TurnEngine implements TurnEngineContext {
                 : this.entityGrid.getAllAllies().find(a => a.id === targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
-        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0)) return;
+        // A sticky pile can't be handed over either (doc 30 §1.4) — only a
+        // loose copy counts, and being stuck is worth saying out loud.
+        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {
+            if (this.store.inventory().some(i => i.itemKey === itemKey && i.sticky)) {
+                this.addMessage(`The ${def.name} is stuck to your bag! It won't come loose.`);
+            }
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1203,6 +1408,12 @@ export class TurnEngine implements TurnEngineContext {
         // what made reinforcements feel immediate instead of earned. PMD
         // gives each floor its own timer, so this does too.
         this.turnsOnFloor++;
+
+        // The floor's turn limit rides the same clock (doc 30 §1.3), and is
+        // checked BEFORE the restock: the wind blowing you out on the same
+        // tick something else wandered in would be two endings to one turn.
+        if (!this.checkFloorClock()) return false;
+
         if (
             !this.suppressReinforcements &&
             !this.isPuppet() &&
@@ -1308,7 +1519,7 @@ export class TurnEngine implements TurnEngineContext {
 
             const playerSpeed = this.playerAdapter.stats.travelSpeed ?? 1;
             const fastEnemies = this.enemies.filter(
-                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0,
+                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0 && !e.isPassive,
             );
 
             // Skip if nobody qualifies for this sub-round
@@ -1336,12 +1547,30 @@ export class TurnEngine implements TurnEngineContext {
                         this,
                     );
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                        await this.handleFullBag(tileResult.itemKey, action.targetPosition);
+                        await this.handleFullBag(
+                            tileResult.itemKey,
+                            action.targetPosition,
+                            tileResult.itemCount ?? 1,
+                        );
                     }
-                    if (tileResult.haltTurnLoop) {
+                    if (tileResult.type === 'shop-checkout') {
+                        await this.resolveShopCheckout();
+                    }
+                    if (
+                        tileResult.haltTurnLoop ||
+                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                    ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
                         return;
+                    }
+                    // A doubled-speed step onto a trap sprang it in the log
+                    // and nowhere else — the sub-round never applied the
+                    // effect (the only trap path that didn't).
+                    if (tileResult.type === 'trap' && tileResult.trapType) {
+                        this.queueTrapStep(this.playerAdapter, action.targetPosition, {
+                            trapType: tileResult.trapType,
+                        });
                     }
 
                     movementPromises.push(this.playerAdapter.executeAction(action, this));
@@ -1369,6 +1598,7 @@ export class TurnEngine implements TurnEngineContext {
                     if (action.type === 'move' && action.targetPosition) {
                         this.entityGrid.moveEntity(ally, { ...ally.position }, action.targetPosition);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        this.queueTrapStep(ally, action.targetPosition);
                         movementPromises.push(ally.executeAction(action, this));
                     } else {
                         claimed.add(ownKey);
@@ -1396,6 +1626,7 @@ export class TurnEngine implements TurnEngineContext {
                         const oldPos = { ...enemy.position };
                         this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        this.queueTrapStep(enemy, action.targetPosition);
                         this.onEnemyActed?.(enemy, action);
                         movementPromises.push(enemy.executeAction(action, this));
                     } else {
@@ -1408,6 +1639,9 @@ export class TurnEngine implements TurnEngineContext {
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');
             }
+
+            // Same rule as the main round: traps spring after the tweens
+            await this.drainTrapSteps();
 
             this.store.syncEntities(this.snapshotEntities());
         }
@@ -1457,7 +1691,9 @@ export class TurnEngine implements TurnEngineContext {
             await this.handleDefeatedEntities(results, this.playerAdapter);
         } else {
             const moveName = playerAction.moveName!;
-            if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+            if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
+                this.addMessage(`${moveName} is sealed and can't be used!`);
+            } else if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
                 this.addMessage(
                     `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
                 );
@@ -1756,12 +1992,14 @@ export class TurnEngine implements TurnEngineContext {
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
             this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
                 this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+                await this.checkEntityTrap(entity, action.targetPosition);
             }
         }
         this.store.syncEntities(this.snapshotEntities());
@@ -1941,6 +2179,33 @@ export class TurnEngine implements TurnEngineContext {
         this.secondaryTerrain = kind;
     }
 
+    /**
+     * What a tile IS and whether the leader may stand on it — the e2e read
+     * behind `__pmdTestApi.tileAt()` (doc 30 §1.3). A probe that only looks
+     * at the sprite cannot tell water from a blue floor variant, and one
+     * that recomputes traversal itself is asserting against its own copy of
+     * the rule rather than the engine's.
+     */
+    describeTile(pos: GridPosition): {
+        x: number;
+        y: number;
+        /** DmaType: 0 wall, 1 secondary, 2 floor. */
+        type: number;
+        /** 'water' | 'lava' | 'chasm' when `type` is 1, else null. */
+        terrain: SecondaryTerrainKind | null;
+        walkableForLeader: boolean;
+    } | null {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return null;
+        return {
+            x: pos.x,
+            y: pos.y,
+            type: tile.type,
+            terrain: tile.type === 1 ? this.secondaryTerrain : null,
+            walkableForLeader: this.isWalkableFor(this.playerAdapter, pos),
+        };
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
@@ -1955,6 +2220,251 @@ export class TurnEngine implements TurnEngineContext {
     isLavaAt(pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         return !!tile && isLavaTile(tile.type, this.secondaryTerrain);
+    }
+
+    // ─── Traps (doc 30 §1.2) ───
+
+    /**
+     * Run a sprung trap's effect and carry out the parts of it that need the
+     * board (blasts, summons, the floor below). Returns true when the run has
+     * to stop right here — the leader fell through a Pitfall, or was felled.
+     *
+     * This is the ONE trap resolution path: the leader's step, the leader's
+     * speed sub-round step, and every enemy/ally step all come through here,
+     * so a trap can never mean two different things depending on who stood
+     * on it.
+     */
+    private async resolveTrap(
+        entity: DungeonEntity,
+        trapType: string,
+        pos: GridPosition,
+    ): Promise<boolean> {
+        const result = this.trapHandler.applyTrapEffect(trapType, entity, this);
+
+        // Trip trap: the knocked-out stack lands on the floor. Nothing
+        // consumed `droppedItemKey` before 2026-07-27, so the item was
+        // announced and then deleted outright.
+        if (result.droppedItemKey) this.scatterItem(result.droppedItemKey, entity.position);
+        if (result.warp) this.warpEntity(entity);
+        if (result.damage) {
+            if (await this.applyTrapDamage(entity, result.damage)) return true;
+        }
+        if (result.blast && (await this.applyTrapBlast(pos, result.blast))) return true;
+        if (result.alarm) await this.ringTrapAlarm(pos);
+        if (result.summon) await this.summonFromTrap(pos, result.summon);
+        if (result.pitfall && this.applyPitfall(entity)) return true;
+
+        this.store.syncEntities(this.snapshotEntities());
+        return false;
+    }
+
+    /**
+     * Trap damage on one entity. Returns true when the LEADER went down and
+     * the run is over — the same contract handlePlayerDown has everywhere.
+     * Enemy HP reconciles to the MP host through the usual ENTITY_DAMAGED /
+     * ENTITY_DEFEATED reports, so a trap kill replicates like any other.
+     */
+    private async applyTrapDamage(target: DungeonEntity, amount: number): Promise<boolean> {
+        if (target.stats.hp <= 0 || target.isRemotePeer) return false;
+        const damage = Math.max(1, Math.round(amount));
+        target.stats.hp = Math.max(0, target.stats.hp - damage);
+        this.addMessage(`${target.speciesName} took ${damage} damage!`);
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: target.stats.hp,
+        });
+        await target.playDamageFlash?.();
+        if (target.stats.hp > 0) return false;
+
+        if (target.isPlayer) return !(await this.handlePlayerDown());
+        this.addMessage(`${target.speciesName} fainted!`);
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
+        if (target.playFaint) await target.playFaint();
+        this.removeEntity(target);
+        return false;
+    }
+
+    /** Self-Destruct / Explosion: everything standing in the blast square. */
+    private async applyTrapBlast(
+        center: GridPosition,
+        blast: { radius: number; fraction: number; min: number },
+    ): Promise<boolean> {
+        const caught: DungeonEntity[] = [];
+        for (let dx = -blast.radius; dx <= blast.radius; dx++) {
+            for (let dy = -blast.radius; dy <= blast.radius; dy++) {
+                const victim = this.getEntityAt({ x: center.x + dx, y: center.y + dy });
+                if (victim && victim.stats.hp > 0 && !caught.includes(victim)) {
+                    caught.push(victim);
+                }
+            }
+        }
+        for (const victim of caught) {
+            // A share of the victim's OWN max HP: the same blast has to mean
+            // something to a level-5 starter and to a level-60 one.
+            const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            if (await this.applyTrapDamage(victim, damage)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Trigger trap: it rings the floor. An armed Monster House springs (the
+     * scene pours the wave in, host/solo); with no house to spring, the noise
+     * draws a summon instead, so the trap is never a dud.
+     */
+    private async ringTrapAlarm(pos: GridPosition): Promise<void> {
+        if (this.dungeonState.monsterHouseArmed()) {
+            this.dungeonState.springMonsterHouse();
+            this.addMessage('It’s a monster house!');
+            EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
+            return;
+        }
+        await this.summonFromTrap(pos, { count: 1 });
+    }
+
+    /**
+     * Summon / Pokémon traps: put new enemies on the board around `pos`.
+     * `fromItems` consumes the nearest floor items and spawns ON their tiles
+     * (the item "turns into" the Pokémon); otherwise they crowd in around the
+     * victim. Host-only, and announced like a reinforcement so a party's
+     * puppets receive the same mobs (doc 10 §2).
+     */
+    private async summonFromTrap(
+        pos: GridPosition,
+        summon: { count: number; fromItems?: boolean },
+    ): Promise<void> {
+        if (this.isPuppet()) return;
+        const scene = this.spawnerScene;
+        const tiles = this.spawnerTiles;
+        const loader = this.spawnerLoader;
+        const pool = this.spawnerPool;
+        if (!scene || !tiles || !loader || !pool?.length) return;
+
+        const itemTiles = summon.fromItems
+            ? this.dungeonState
+                  .getItemLocations()
+                  .sort((a, b) => manhattan(a, pos) - manhattan(b, pos))
+                  .slice(0, summon.count)
+            : [];
+        // radius 0 = spawn ON the item's tile; 2 = crowd in around the victim
+        const targets = summon.fromItems
+            ? itemTiles.map(tile => ({ at: { x: tile.x, y: tile.y }, radius: 0, item: tile }))
+            : Array.from({ length: summon.count }, () => ({
+                  at: pos,
+                  radius: 2,
+                  item: undefined,
+              }));
+
+        let spawned = 0;
+        const consumed: { x: number; y: number; itemKey: string; count: number }[] = [];
+        for (const target of targets) {
+            if (this.enemies.length >= BALANCE.maxEnemiesAfterReinforcements) break;
+            const enemy = await EnemySpawner.spawnEnemyNear(
+                scene,
+                tiles,
+                this.entityGrid,
+                loader,
+                pool,
+                target.at,
+                target.radius,
+                this.enemies.length,
+                this.spawnerOptions,
+            );
+            if (!enemy || !this.addEnemy(enemy)) continue;
+            spawned++;
+            // The item is consumed by the Pokémon it became. NOT reported as
+            // a pick-up: that path credits missions ("that looks like the
+            // requested item"), and nobody picked anything up.
+            if (target.item) {
+                this.dungeonState.pickUpItem(target.item.x, target.item.y);
+                consumed.push(target.item);
+            }
+            this.onReinforcementSpawned?.(enemy);
+        }
+        if (consumed.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: consumed });
+        }
+        if (spawned === 0) this.addMessage('…but nothing appeared.');
+    }
+
+    /**
+     * Pitfall trap: the leader (and the party with them) drops to the next
+     * floor. A plain mob falls out of this floor entirely; anything with a
+     * story job on it — a boss, an outlaw, an escort, an ally — scrambles
+     * back out, because dropping one down a hole would silently fail the
+     * mission it belongs to. Returns true when the turn loop must stop.
+     */
+    private applyPitfall(entity: DungeonEntity): boolean {
+        if (entity.isPlayer) {
+            const floor = this.store.floorNumber() + 1;
+            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+            return true;
+        }
+        if (!entity.id.startsWith('enemy-')) {
+            this.addMessage(`${entity.speciesName} scrambled back out of the hole!`);
+            return false;
+        }
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: entity.id, defeatedBy: 'trap' });
+        this.removeEntity(entity);
+        return false;
+    }
+
+    /**
+     * Trap roll for an entity that just finished a step. Enemies and allies
+     * go through the SAME tile handler the leader does — until 2026-09-14 it
+     * returned early for anything that wasn't the player, so a floor's traps
+     * were a hazard to exactly one of its occupants (doc 30 §1.2).
+     */
+    private async checkEntityTrap(entity: DungeonEntity, pos: GridPosition): Promise<void> {
+        const tileResult = this.tileHandler.checkTile(entity, pos, this);
+        if (tileResult.type !== 'trap' || !tileResult.trapType) return;
+        await this.resolveTrap(entity, tileResult.trapType, pos);
+    }
+
+    /**
+     * Steps taken this batch that landed on a trap tile, resolved once the
+     * walk tweens are done (see drainTrapSteps). Queued at grid-commit time
+     * and drained in order at one fixed point in the round, so every trap
+     * roll draws from the seeded stream in the same sequence on every peer
+     * (doc 10 §2) — the combat golden depends on nothing else moving.
+     */
+    private readonly pendingTrapSteps: {
+        entity: DungeonEntity;
+        pos: GridPosition;
+        trapType?: string;
+    }[] = [];
+
+    private queueTrapStep(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        opts?: { trapType: string },
+    ): void {
+        // Cheap gate: the overwhelming majority of steps are onto bare floor
+        if (!opts && !this.hasTrapAt(pos)) return;
+        this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
+    }
+
+    /** Spring every queued trap, skipping steppers that have since left. */
+    private async drainTrapSteps(): Promise<void> {
+        while (this.pendingTrapSteps.length > 0) {
+            const step = this.pendingTrapSteps.shift()!;
+            if (!this.running) continue;
+            if (step.entity.stats.hp <= 0) continue;
+            // Felled, warped or removed between the commit and here
+            if (
+                step.entity !== this.playerAdapter &&
+                this.entityGrid.getAt(step.pos) !== step.entity
+            ) {
+                continue;
+            }
+            if (step.trapType) {
+                const halt = await this.resolveTrap(step.entity, step.trapType, step.pos);
+                if (halt) this.running = false;
+                continue;
+            }
+            await this.checkEntityTrap(step.entity, step.pos);
+        }
     }
 
     /** Landing on lava burns non-Fire crossers (PMD rule). */
@@ -2006,7 +2516,14 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canEntityUseMove(entityId: string, moveName: string): boolean {
+        if (this.isMoveSealed(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
+    }
+
+    /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
+    private isMoveSealed(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        return entity?.stats.sealedMoves?.includes(moveName) === true;
     }
 
     getWeather(): string | null {
@@ -2032,6 +2549,89 @@ export class TurnEngine implements TurnEngineContext {
 
     setBellyDisabled(disabled: boolean): void {
         this.bellyDisabled = disabled;
+    }
+
+    /**
+     * Turns this floor will tolerate before the wind ejects the team
+     * (doc 30 §1.3). 0 — or anything ≤ 0 — means the floor has no clock:
+     * that is the boss arena (it ends by annihilation and has no stairs to
+     * run for) and the dojo mat (a bout already has `dojoTurnLimitRounds`,
+     * and two limits on one fight is two ways to lose it).
+     */
+    private floorTurnLimit: number = BALANCE.floorTurnLimit;
+
+    setFloorTurnLimit(limit: number): void {
+        this.floorTurnLimit = limit;
+    }
+
+    getFloorTurnLimit(): number {
+        return this.floorTurnLimit;
+    }
+
+    /** Turns spent on this floor — quicksaved, and carried across rebuilds. */
+    getTurnsOnFloor(): number {
+        return this.turnsOnFloor;
+    }
+
+    /**
+     * Restore the floor clock (doc 30 §1.3). Two callers, both of them cases
+     * where the engine is rebuilt but the FLOOR is not: a mid-floor leader
+     * swap, and a quicksave resume. A floor advance never calls it — the new
+     * engine starts at zero, which is the reset.
+     */
+    setTurnsOnFloor(turns: number): void {
+        this.turnsOnFloor = Math.max(0, Math.floor(turns));
+    }
+
+    /** Resolve an i18n key, or hand back the key when nothing is installed. */
+    private tr(key: string): string {
+        return this.translate?.(key) ?? key;
+    }
+
+    /**
+     * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
+     * then the wind, which ends the run as a COLLAPSE — the same ending a
+     * leader faint produces, so the money/item cut, `settleCollapse` and SOS
+     * eligibility all apply unchanged. Returns false when the run ended.
+     *
+     * Thresholds are tested for EQUALITY, not `<=`: the clock moves by
+     * exactly one per shared world phase, so each warning is crossed exactly
+     * once per floor with no "already warned" flag to reset — which is what
+     * lets a mid-floor engine rebuild and a resume restore the counter and
+     * nothing else.
+     */
+    private checkFloorClock(): boolean {
+        if (this.floorTurnLimit <= 0) return true;
+        const remaining = this.floorTurnLimit - this.turnsOnFloor;
+        const warning = BALANCE.floorWindWarnings.find(w => w.turnsLeft === remaining);
+        if (warning) this.announceFloorClock(warning.key);
+        if (remaining > 0) return true;
+        // The eject is the host's to order (doc 10 §2). A puppet's clock says
+        // the same thing at the same round, but only one client gets to end
+        // the run — the rest follow the host's `windEjected` into
+        // applyWindEject().
+        if (this.isPuppet()) return true;
+        this.onFloorWindEject?.();
+        this.applyWindEject();
+        return false;
+    }
+
+    /** Log line + the brief HUD banner, from one i18n key. */
+    private announceFloorClock(key: string): void {
+        this.addMessage(this.tr(key));
+        this.store.showFloorBanner(key);
+    }
+
+    /**
+     * Settle the wind eject. Public because in a party the HOST decides and
+     * every peer applies it here, off the replicated `windEjected` event.
+     * Idempotent: a duplicate event on a stopped engine is a no-op.
+     */
+    applyWindEject(): void {
+        if (!this.running) return;
+        this.announceFloorClock('story.dungeon.wind.blew-out');
+        this.store.setEndReason('defeat');
+        this.stop();
     }
 
     /** TurnEngineContext: also read by the combat resolver's Joy Ribbon path. */
@@ -2129,6 +2729,16 @@ export class TurnEngine implements TurnEngineContext {
         if (!pos) return false;
         const oldPos = { ...entity.position };
         if (entity === this.playerAdapter) {
+            // Warping out of the shop with unpaid wares is theft (doc 30
+            // §1.3): a Warp Trap or a Warp Orb is the one exit Kecleon
+            // cannot stop you at, which is exactly why it counts.
+            if (
+                this.dungeonState.isShopTileAt(oldPos.x, oldPos.y) &&
+                !this.dungeonState.isShopTileAt(pos.x, pos.y)
+            ) {
+                commitShopTheft(this.store, m => this.addMessage(m));
+            }
+            this.store.setOnShopCarpet(this.dungeonState.isShopTileAt(pos.x, pos.y));
             // The player's sprite/camera must snap with the grid position
             this.playerAdapter.warpTo(pos);
             this.markTilesAroundPlayer(pos);
@@ -2314,7 +2924,9 @@ export class TurnEngine implements TurnEngineContext {
      * your own side, so a normal moveset costs nothing per sync.
      */
     private annotateFriendlyFire(slots?: MoveSlotSnapshot[]): MoveSlotSnapshot[] | undefined {
+        const sealed = this.playerAdapter.stats.sealedMoves ?? [];
         return slots?.map(slot => {
+            if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             if (!hitsAllySide(slot.name)) return slot;
             let move;
             try {
@@ -2698,15 +3310,71 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.markExplored(explored);
+        this.revealAdjacentHiddenStairs(pos);
         this.syncMinimapPois();
     }
 
-    /** Stairs + live floor items for the minimap (cheap; runs per step). */
+    /**
+     * Stairs + live floor items for the minimap (cheap; runs per step).
+     * A hidden staircase joins the map the moment it has been SEEN and
+     * stays there — the PMD promise that the minimap never forgets.
+     */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
-            this.dungeonState.getStairLocations().filter(s => !s.hidden),
+            this.dungeonState
+                .getStairLocations()
+                .filter(s => !s.hidden || s.seen)
+                .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
         );
+    }
+
+    /**
+     * A hidden staircase is invisible until the leader is standing next to
+     * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
+     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     */
+    private revealAdjacentHiddenStairs(pos: GridPosition): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (!stair.hidden || stair.seen) continue;
+            const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
+            if (cheb > 1) continue;
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('A staircase you have never seen before is here…');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    /**
+     * Ask the player whether to take the hidden staircase. Returns true when
+     * they accepted and the floor is being left — the caller stops the turn
+     * loop exactly as it does for the real stairs. Declining costs nothing
+     * and leaves them standing on a now-visible staircase.
+     */
+    /** Stair Sensor / Map Surveyor: the hidden staircase is on the map too. */
+    private revealAllHiddenStairs(): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('…and a staircase that should not be there.');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    private async offerHiddenStairs(): Promise<boolean> {
+        if (!this.onHiddenStairs) return false;
+        if (!(await this.onHiddenStairs())) {
+            this.addMessage('You left the hidden staircase alone.');
+            return false;
+        }
+        // Leaving by the hidden staircase is still leaving with the goods.
+        // Committed HERE rather than in the tile handler (where the real
+        // stairs commit it) because the offer can be declined, and a
+        // staircase you said no to is not a floor you left.
+        commitShopTheft(this.store, m => this.addMessage(m));
+        EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
     }
 
     /**
@@ -2736,6 +3404,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
                 this.addMessage('You sense the way to the stairs!');
             }
+        }
+        // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
+        // Sensor by name, Map Surveyor because it subsumes it. Run outside
+        // the if/else so the reveal doesn't depend on which one fired.
+        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+            this.revealAllHiddenStairs();
+            this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
             const count = this.dungeonState.getItemLocations().length;
@@ -2881,12 +3556,28 @@ export class TurnEngine implements TurnEngineContext {
         attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
+        this.emitCritShake(results);
         const hits = vfxHitsFromResults(results);
         // The local PLAYER's resolved geometry is captured for MP: the
         // attack intent carries it, so every other client replays the
         // same particles with real coordinates (no ghost dependency)
         if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
         emitMoveVfx(hits, attackerDir);
+    }
+
+    /**
+     * A critical hit jolts the camera (doc 30 §1.7) — once per action, not
+     * once per target, and delayed by the projectile's travel like the hit
+     * cue above it, so the shake lands on the impact rather than on the
+     * resolve. The scene applies the reduced-motion veto (screen-shake.ts).
+     */
+    private emitCritShake(results: CombatResult[]): void {
+        const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
+        if (!crit) return;
+        const delayMs = resultImpactDelayMs(crit);
+        const shake = () => EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'crit' });
+        if (delayMs > 0) setTimeout(shake, delayMs);
+        else shake();
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */

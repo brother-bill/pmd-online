@@ -38,6 +38,11 @@ import {
     rollGender,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
+import {
+    slotsUsed,
+    splitIntoStacks,
+    stackCapFor,
+} from '../../../shared/lib/items/item-stacking';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
@@ -64,6 +69,25 @@ export type VaultWithdrawalOutcome =
     | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
     | { applied: true; kind: 'pokemon'; rosterId: string }
     | { applied: true; kind: 'poke'; amount: number; bankMoney: number };
+/**
+ * A saved bag row (doc 30 §1.4): how many you own, and how many of those are
+ * stuck. Deliberately NOT a stack — see `pmdBagSchema`'s note and
+ * `shared/lib/items/item-stacking.ts`: the layout is derived, so the save
+ * cannot hold an impossible one.
+ */
+export interface BagRow {
+    itemId: string;
+    qty: number;
+    stickyQty: number;
+}
+
+/** What a writer must supply — `stickyQty` defaults to "nothing stuck". */
+export interface BagRowInput {
+    itemId: string;
+    qty: number;
+    stickyQty?: number;
+}
+
 /** Why a Set-free was refused — the UI turns this into the keyed line. */
 export type ReleaseRefusal = 'hero' | 'partner' | 'missing';
 
@@ -877,10 +901,10 @@ export class SaveService {
 
     // ─── bag ───
 
-    async getBag(): Promise<{ itemId: string; qty: number }[]> {
+    async getBag(): Promise<BagRow[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
-        return docs.map(d => ({ itemId: d.itemId, qty: d.qty }));
+        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
     }
 
     /** Distinct-stack cap from the current rank tier (doc 04). */
@@ -889,53 +913,128 @@ export class SaveService {
         return rankForRp(profile.rankPoints).bagSlots;
     }
 
+    /**
+     * Bag slots the saved rows occupy (doc 30 §1.4). NOT `bag.length` any
+     * more: 120 Oran Berries are two slots, three Power Bands are three, and
+     * a sticky pile never shares a slot with its clean twin.
+     */
+    private bagSlotsUsed(bag: readonly BagRow[]): number {
+        return bag.reduce(
+            (sum, row) => sum + slotsUsed(splitIntoStacks(row.itemId, row.qty, row.stickyQty)),
+            0,
+        );
+    }
+
     /** Whether one more of this item fits under the rank's slot cap. */
     async canAddToBag(itemId: string): Promise<boolean> {
-        const bag = await this.getBag();
-        if (bag.some(e => e.itemId === itemId)) return true;
-        return bag.length < (await this.getBagCap());
+        const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
+        return this.bagFits(bag, itemId, 1, cap);
     }
 
     /**
-     * Add to the bag. With `enforceCap` (hub shop buys, doc 04 DoD) a NEW
-     * stack that would exceed the rank's slot cap is refused; reward grants
-     * bypass the cap so earned items are never silently lost.
+     * Whether `qty` more of an item fits: a partial CLEAN stack absorbs some
+     * for free, and whatever is left needs new slots under the cap. Sticky
+     * copies are excluded from the topping-up — a purchase does not merge
+     * into a pile you can't spend.
+     */
+    private bagFits(bag: readonly BagRow[], itemId: string, qty: number, cap: number): boolean {
+        const row = bag.find(e => e.itemId === itemId);
+        const clean = row ? Math.max(0, row.qty - row.stickyQty) : 0;
+        const stackCap = stackCapFor(itemId);
+        const roomInPartial = clean % stackCap === 0 ? 0 : stackCap - (clean % stackCap);
+        const needsNew = Math.max(0, qty - roomInPartial);
+        const newSlots = Math.ceil(needsNew / stackCap);
+        return this.bagSlotsUsed(bag) + newSlots <= cap;
+    }
+
+    /**
+     * Add to the bag. With `enforceCap` (hub shop buys, doc 04 DoD) items
+     * that would need a slot the rank cap doesn't have are refused; reward
+     * grants bypass the cap so earned items are never silently lost.
+     *
+     * All-or-nothing: a partial add would leave the caller believing the
+     * purchase failed while some of it landed.
      */
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
+        if (opts.enforceCap) {
+            const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
+            if (!this.bagFits(bag, itemId, qty, cap)) return false;
+        }
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
         if (existing) {
             await existing.incrementalPatch({ qty: existing.qty + qty });
             return true;
         }
-        if (opts.enforceCap) {
-            const [stacks, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-            if (stacks.length >= cap) return false;
-        }
         await collections.pmdBag.insert({ itemId, qty });
         return true;
     }
 
-    async removeFromBag(itemId: string, qty = 1): Promise<boolean> {
+    /**
+     * Spend from the bag. Sticky copies are NOT spendable (doc 30 §1.4), so
+     * a bag of 3 where 3 are stuck refuses a sale the same way the dungeon
+     * refuses the throw — otherwise the Kecleon counter would be the
+     * loophole that made the trap free.
+     */
+    async removeFromBag(
+        itemId: string,
+        qty = 1,
+        opts: { includeSticky?: boolean } = {},
+    ): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
-        if (!existing || existing.qty < qty) return false;
+        if (!existing) return false;
+        const sticky = existing.stickyQty ?? 0;
+        // `includeSticky` is for the ONE caller that moves the bag rather
+        // than spending from it: entering a dungeon carries the whole bag
+        // into the run, stuck piles included (they come back stuck).
+        const spendable = opts.includeSticky ? existing.qty : existing.qty - sticky;
+        if (spendable < qty) return false;
         if (existing.qty === qty) {
             await existing.remove();
         } else {
-            await existing.incrementalPatch({ qty: existing.qty - qty });
+            const remaining = existing.qty - qty;
+            // Spending takes loose copies only, so the stuck count survives.
+            // A carry takes stuck copies FIRST (splitIntoStacks orders them
+            // that way), so the row keeps only what the run left behind.
+            await existing.incrementalPatch({
+                qty: remaining,
+                stickyQty: opts.includeSticky
+                    ? Math.max(0, sticky - qty)
+                    : Math.min(sticky, remaining),
+            });
         }
         return true;
     }
 
     /** Replace the whole bag (run end writes the carried inventory back). */
-    async setBag(entries: { itemId: string; qty: number }[]): Promise<void> {
+    async setBag(entries: BagRowInput[]): Promise<void> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
         await Promise.all(docs.map(d => d.remove()));
         for (const entry of entries.filter(e => e.qty > 0)) {
-            await collections.pmdBag.insert({ itemId: entry.itemId, qty: entry.qty });
+            await collections.pmdBag.insert({
+                itemId: entry.itemId,
+                qty: entry.qty,
+                stickyQty: Math.min(entry.stickyQty ?? 0, entry.qty),
+            });
         }
+    }
+
+    /**
+     * Mark `qty` more saved copies of an item as stuck (doc 30 §1.4). The
+     * run store owns stickiness DURING a run; this is how it survives the
+     * trip home. Additive rather than a setter: a haul coming home must not
+     * un-stick what was already stuck in the hub bag.
+     */
+    async markBagSticky(itemId: string, qty: number): Promise<void> {
+        if (qty <= 0) return;
+        const collections = await this.db.collections();
+        const existing = await collections.pmdBag.findOne(itemId).exec();
+        if (!existing) return;
+        await existing.incrementalPatch({
+            stickyQty: Math.min((existing.stickyQty ?? 0) + Math.floor(qty), existing.qty),
+        });
     }
 
     // ─── Kangaskhan storage (doc 08 §4 / doc 09 §1) ───
@@ -964,6 +1063,14 @@ export class SaveService {
      * - used < cap while locked items wait: promote them into the free
      *   space — freeing room "unlocks" deliveries without extra ceremony.
      * Deterministic order (itemId) so repeated runs settle identically.
+     *
+     * It cannot produce an over-cap STACK (doc 30 §1.4), and not by being
+     * careful: a storage row is a bin holding a count, and the 99-item stack
+     * boundaries are derived from that count by `splitIntoStacks` wherever
+     * the row is shown or withdrawn. There is no stack field here to get
+     * wrong. What the promotion CAN do is grow a bin past what the bag could
+     * carry in one go, which is why `withdrawFromStorage` runs the withdrawn
+     * amount through the bag's slot math rather than trusting the row.
      */
     async normalizeStorageOverflow(): Promise<void> {
         const collections = await this.db.collections();
@@ -1010,7 +1117,16 @@ export class SaveService {
         }
     }
 
-    /** Move items bag → storage; false when the storage cap would overflow. */
+    /**
+     * Move items bag → storage; false when the storage cap would overflow,
+     * when the bag hasn't got them, or when the copies are STUCK.
+     *
+     * Sticky items refuse here for the same reason they refuse everywhere
+     * else (doc 30 §1.4): handing the bag to Kangaskhan is exactly the kind
+     * of "drop it somewhere else" the trap exists to prevent. `removeFromBag`
+     * is the single enforcement point — it counts only the loose copies —
+     * so nothing here needs to re-derive it.
+     */
     async depositToStorage(itemId: string, qty = 1): Promise<boolean> {
         const { used, cap } = await this.getStorageUsage();
         if (used + qty > cap) return false;
@@ -1109,7 +1225,7 @@ export class SaveService {
      * Returns the split so the results screen can report it honestly.
      */
     async returnLootToBag(
-        inventory: { itemId: string; qty: number }[],
+        inventory: BagRowInput[],
         runKey = 'run',
     ): Promise<{
         toBag: { itemId: string; qty: number }[];
@@ -1119,7 +1235,20 @@ export class SaveService {
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
         const owed: { itemId: string; qty: number }[] = [];
-        for (const entry of inventory) {
+        for (const row of inventory) {
+            if (row.qty <= 0) continue;
+            // Stuck copies (doc 30 §1.4) skip the three-bucket split: they
+            // can't be stored (Kangaskhan can't take what won't come off the
+            // bag) and they can't be owed (a grant is claimed into the bag,
+            // and it would arrive unstuck). They come home to the bag,
+            // cap-exempt, still stuck — the Cleanse Orb is the way out.
+            const stuck = Math.min(row.stickyQty ?? 0, row.qty);
+            if (stuck > 0) {
+                await this.addToBag(row.itemId, stuck);
+                await this.markBagSticky(row.itemId, stuck);
+                toBag.push({ itemId: row.itemId, qty: stuck });
+            }
+            const entry = { itemId: row.itemId, qty: row.qty - stuck };
             if (entry.qty <= 0) continue;
             if (await this.addToBag(entry.itemId, entry.qty, { enforceCap: true })) {
                 toBag.push(entry);
@@ -1276,6 +1405,25 @@ export class SaveService {
             }
         }
         return { oldRp, newRp, crossed };
+    }
+
+    /**
+     * Dock rank points (doc 30 §1.3 thievery). Deliberately NOT `awardRp`
+     * with a negative — that path pays tier rewards on the way up and its
+     * `Math.max(0, amount)` ignores negatives outright. A penalty only ever
+     * subtracts, clamps at zero, and never un-earns a tier's prizes: the
+     * guild's opinion of you drops, your badge does not get taken away.
+     *
+     * Returns the points actually lost (0 when the team had none).
+     */
+    async penalizeRp(amount: number): Promise<number> {
+        if (amount <= 0) return 0;
+        return this.mutateProfile(current => {
+            const lost = Math.min(current.rankPoints, Math.floor(amount));
+            return lost > 0
+                ? { patch: { rankPoints: current.rankPoints - lost }, result: lost }
+                : { patch: {}, result: 0 };
+        });
     }
 
     // ─── snapshot sync extras (doc 21 §3.6) ───

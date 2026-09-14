@@ -18,6 +18,11 @@ function aheadOf(from: { x: number; y: number }, dir: Direction8): { x: number; 
  */
 export interface MoveVfxHit {
     particleKey?: string;
+    /** The move's TYPE burst, played if `particleKey` has no sheet
+     *  (doc 30 §1.7). On the wire for the same reason the key is: a peer
+     *  resolves the miss against ITS manifest, so the decision cannot be
+     *  made once on the attacker's client. */
+    fallbackKey?: string;
     animationType?: string;
     attacker?: { x: number; y: number };
     target?: { x: number; y: number };
@@ -29,6 +34,7 @@ export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
         .filter(r => r.particleKey)
         .map(r => ({
             particleKey: r.particleKey,
+            fallbackKey: r.particleFallbackKey,
             animationType: r.animationType,
             attacker: r.attackerPosition ? { ...r.attackerPosition } : undefined,
             target: r.targetPosition ? { ...r.targetPosition } : undefined,
@@ -60,6 +66,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 if (!pos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
+                    fallbackKey: hit.fallbackKey,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -76,6 +83,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     if (!attackerDir) break;
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: hit.particleKey,
+                        fallbackKey: hit.fallbackKey,
                         mode: 'to' as const,
                         worldX: tileToWorld(atkPos.x),
                         worldY: tileToWorld(atkPos.y),
@@ -87,6 +95,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 // Travel from attacker to target
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
+                    fallbackKey: hit.fallbackKey,
                     mode: 'to' as const,
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
@@ -101,6 +110,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 if (!atkPos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
+                    fallbackKey: hit.fallbackKey,
                     mode: 'once' as const,
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
@@ -114,6 +124,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 if (!pos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
+                    fallbackKey: hit.fallbackKey,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -129,6 +140,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 if (!pos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
+                    fallbackKey: hit.fallbackKey,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),

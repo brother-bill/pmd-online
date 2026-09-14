@@ -124,13 +124,6 @@ export const BALANCE = {
      */
     dojoArenaMaxAttempts: 8,
     /**
-     * Dungeon-select readiness marker: how far the party's average level may
-     * sit below a dungeon's opening enemy level before the list flags the
-     * run as under-levelled. Display-only — nothing gates on it; whether the
-     * raid wall itself should move is the separate balance ticket.
-     */
-    underLevelWarningMargin: 5,
-    /**
      * Absolute floor for a real enemy → player/ally hit — 1, so a weak /
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
      * The variance is restored by rounding (not flooring) the scalar in
@@ -148,6 +141,15 @@ export const BALANCE = {
     collapseMoneyLossPct: 1.0,
     /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
     collapseItemLossPct: 0.5,
+    /**
+     * Items per stack (doc 30 §1.4, canon EoS): a stackable item fills a bag
+     * slot to this many and the 100th opens a NEW slot. Held items, TMs and
+     * furniture never stack at all (`ItemDef.stackable`), so each copy of one
+     * costs its own slot. Both halves are what makes the rank bag cap mean
+     * anything — before this the bag held one slot per item id and a stack of
+     * 300 Oran Berries was free.
+     */
+    itemStackCap: 99,
     /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */
@@ -185,6 +187,41 @@ export const BALANCE = {
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */
     pmdStagesPerMainlineStage: 2,
 
+    // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
+    /**
+     * Idle rate of a badge sitting in the row above a head. The `icon/` dump
+     * carries NO timing at all (`frame_ms: null` for every sheet), so every
+     * one of these rates is the game's pick, not the art's — doc 30 §3.1
+     * asks for ~8 on a badge and the A4 gallery is where they get dialled.
+     */
+    statusBadgeFps: 8,
+    /** One-shots — the application flash, stat arrows, aggro markers. */
+    statusBadgeFlashFps: 12,
+    /**
+     * Side of a badge in world px once it is on the 24px tile grid. The icon
+     * families are 16², 32² (Sleep/Freeze/Confuse) and 48² (Yawn); they all
+     * land on this, so the 16s draw native and the rest scale DOWN — never up,
+     * which would show a 32² sheet's interpolation seams at 2×.
+     */
+    statusBadgePx: 16,
+    /** Gap between two badges in the row. */
+    statusBadgeGapPx: 2,
+    /** Badge row above the sprite centre (the emoji text sat at 18 too). */
+    statusBadgeOffsetY: 18,
+    /**
+     * Most badges drawn at once. Majors are mutually exclusive, so the row
+     * only fills up when volatiles pile on (confusion + yawn + cringe + …);
+     * past four the row is wider than three tiles and reads as a smear. NOT
+     * a silent truncation of the state: the HUD chips list every status the
+     * leader has, and the log names each one as it lands.
+     */
+    statusBadgeMaxInRow: 4,
+    /** Expiry fade — the badge leaves, it does not blink out. */
+    statusBadgeFadeMs: 200,
+    /** Stat-stage arrow: rises this far in world px while fading out. */
+    statStageArrowRisePx: 12,
+    statStageArrowMs: 600,
+
     // ─── Status odds (status-engine) ───
     /** Chance a sleeping entity wakes when hit. */
     wakeOnHitChance: 0.5,
@@ -192,6 +229,45 @@ export const BALANCE = {
     paralysisSkipChance: 0.5,
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
+
+    // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
+    /**
+     * Protect / Detect / King's Shield / Spiky Shield / Baneful Bunker all
+     * grant the same PMD `protect` state: no damage, no move-inflicted
+     * status. EoS keeps it short so it is a read, not a wall.
+     */
+    protectTurns: { min: 1, max: 2 },
+    /**
+     * EoS consecutive-use decay: the first Protect in a streak is free, each
+     * immediate repeat multiplies the success chance by this. A failed guard
+     * resets the streak (mainline rule), so spam self-corrects in two turns.
+     */
+    protectConsecutiveDecay: 0.5,
+    /** Turns of not attempting Protect after which the streak is forgotten. */
+    protectStreakResetTurns: 2,
+    /**
+     * Reflect (physical) / Light Screen (special) duration. EoS runs these
+     * around 8 turns; both are PER-ENTITY states in PMD, not side conditions.
+     */
+    screenTurns: 8,
+    /**
+     * Damage a screen lets through. Applied AFTER the enemy tuning layer and
+     * floored, with a 1-damage minimum — halving must never zero a hit, or a
+     * screen would read as an immunity.
+     */
+    screenDamageScalar: 0.5,
+    /** Safeguard: no NEW major status may land while it is up. */
+    safeguardTurns: 8,
+    /** Mist: foes cannot lower the holder's stat stages. */
+    mistTurns: 8,
+    /**
+     * Hard cap on every defensive state a BOSS puts up, applied after the
+     * usual halved-duration rule. Without it a boss with Protect in its kit
+     * can stand untouchable for as long as it keeps recasting.
+     */
+    defensiveStatusBossMaxTurns: 2,
+    /** Boss cap for Protect specifically — one turn, never a lock. */
+    protectBossMaxTurns: 1,
 
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
@@ -225,6 +301,155 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
+    /**
+     * Generator `secondary_terrain_density` by dungeon level — the number of
+     * standalone-lake passes made after the 1–3 rivers. Each pass carves a
+     * blob of up to ~64 tiles, and it only ever converts WALL tiles
+     * (`SetSecondaryTerrainOnWall`), so density buys "how much of the rock
+     * between the rooms is water" and can never flood a room or a corridor.
+     *
+     * The generator's own default was 50, which is a swamp. Depth scales it
+     * instead: a starter dungeon gets a stream, the endgame gets a network,
+     * and the traversal advantage of a Water-type leader grows with the
+     * dungeons that are worth bringing one to.
+     *
+     * Density 0 does NOT mean "no water" — the 1–3 rivers run regardless,
+     * and on a DL-3 small floor they alone put ~10 shoreline tiles in front
+     * of the player. It means "a brook, no lakes", which is the right first
+     * impression of the mechanic. Measured shoreline tiles (secondary tiles
+     * a walkable tile actually touches, 12 seeds each): DL 3 → 10, DL 10 at
+     * density 2 → 42, DL 20 at density 4 → 46, DL 60 at density 6 → 64,
+     * against ~160/310/360/400 walkable tiles respectively.
+     */
+    secondaryTerrainDensityByDL: [
+        { maxDL: 5, density: 0 },
+        { maxDL: 14, density: 2 },
+        { maxDL: 30, density: 4 },
+        { maxDL: 100, density: 6 },
+    ],
+    /**
+     * Per-floor chance a hidden staircase spawns alongside the real one.
+     * EoS sits in the low single digits and the whole point is that most
+     * runs never see one — at 0.05 a 20-floor expedition finds roughly one.
+     * Rolled from the floor seed (never per-client), so a party either all
+     * has one on the floor or none of them does.
+     */
+    hiddenStairsChance: 0.05,
+    /** Secret room footprint (the one-floor treasure detour). */
+    secretRoomWidth: 13,
+    secretRoomHeight: 9,
+    /**
+     * Items strewn across the secret room. Generous on purpose — this is
+     * the entire reward for a ~1-in-20-floors find, and unlike a Monster
+     * House it costs the player nothing to clear.
+     */
+    secretRoomItems: 8,
+    /**
+     * Share of a floor's enemies placed ON its secondary terrain rather than
+     * on plain ground, when the terrain can hold anyone at all (water: Water
+     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * enough that the river reads as inhabited without the floor's roster
+     * collapsing into whatever happens to swim.
+     */
+    secondaryTerrainSpawnShare: 0.25,
+
+    // ─── In-dungeon Kecleon shop (doc 30 §1.3, G3) ───
+    /** Distinct wares on a stall's carpet (inclusive, seeded per floor). */
+    dungeonShopStockSize: { min: 4, max: 8 },
+    /**
+     * Price markup per dungeon level over the hub counter's price. Linear:
+     * at 0.03 a DL-30 stall charges ~1.9× the guild price and a DL-60 one
+     * ~2.8×, which is the depth being sold — somebody carried it down there.
+     */
+    dungeonShopDepthMarkup: 0.03,
+    /** What Kecleon PAYS for your item, as a share of his own asking price. */
+    dungeonShopSellShare: 0.35,
+    /**
+     * Thievery (EoS): every Kecleon on the floor turns on the party, and
+     * these are the reinforcements that arrive with them — levels at the
+     * floor's own curve plus `kecleonTheftLevelBonus`, one extra speed stage.
+     */
+    kecleonTheftWave: { min: 3, max: 6 },
+    kecleonTheftLevelBonus: 10,
+    /**
+     * Rank points docked at run end for walking out with unpaid goods, per
+     * 100 Poké of loot stolen (rounded up, and never more than the cap). The
+     * guild hears about it; the shop brothers talk.
+     */
+    kecleonTheftRpPenaltyPer100: 2,
+    kecleonTheftRpPenaltyCap: 60,
+
+    /**
+     * Screen shake (doc 30 §1.7), by preset — `[durationMs, intensity]`,
+     * where intensity is Phaser's fraction of the camera's own size, so the
+     * numbers are resolution-independent. `flashMs: 0` means no flash.
+     *
+     * The ceiling here is deliberately low. `cameras.main.shake` moves the
+     * WHOLE dungeon, and at zoom 5 a 0.01 intensity is already ~10 real
+     * pixels of travel; anything past `monsterHouse` stops reading as impact
+     * and starts reading as a fault. Every preset is skipped outright under
+     * reduced motion (screen-shake.ts) — these are the un-reduced values.
+     */
+    screenShake: {
+        /** A critical hit. Smallest thing that still registers. */
+        crit: { durationMs: 120, intensity: 0.004, flashMs: 0 },
+        /** Selfdestruct / Explosion — the move IS the spectacle. */
+        explosion: { durationMs: 400, intensity: 0.012, flashMs: 90 },
+        /** The floor turning on you: the longest shake in the game. */
+        monsterHouse: { durationMs: 600, intensity: 0.01, flashMs: 140 },
+        /** A boss taking the floor. */
+        bossEntrance: { durationMs: 350, intensity: 0.008, flashMs: 0 },
+    },
+
+    /**
+     * Floor-entry card (doc 30 §1.7): how long "Beach Cave / B3F" holds
+     * before it fades. Sized to the 300ms camera fade-in it covers, with
+     * enough still time after it to actually read the name.
+     */
+    floorCardHoldMs: 1200,
+
+    /**
+     * Monster House ambush (doc 30 §1.7): how far from the leader a live
+     * enemy still counts as "the house is on you", in Chebyshev tiles.
+     *
+     * The ambush BGM ends when the house ROOM is empty AND nothing is this
+     * close — room-emptiness alone would cut the music the moment the pack
+     * chased you into the corridor, which is the least calm point of the
+     * whole encounter.
+     */
+    monsterHouseCalmRadius: 8,
+
+    // ─── Traps (trap-table.ts, trap-effect-handler) ───
+    /**
+     * Dungeon level at which a floor starts drawing from the 'mid' trap
+     * weights, and then the 'late' ones (doc 02's difficulty axis is DL).
+     * Below trapBandMidDl a floor lays nuisances; from trapBandLateDl it is
+     * allowed to lay the traps that can end a run.
+     */
+    trapBandMidDl: 10,
+    trapBandLateDl: 30,
+    /** Chestnut Trap: flat damage, EoS-style (never scales with level). */
+    trapChestnutDamage: 10,
+    /**
+     * The two blast traps damage by a share of each victim's OWN max HP, not
+     * a flat number: a flat 25 one-shot a level-5 starter (19 HP) and was
+     * pocket change to a level-60 one. Radius is in tiles — 3×3 is 1, 5×5
+     * is 2 — and the floor keeps a blast from being a tickle at low level.
+     */
+    trapSelfDestructHpFraction: 0.25,
+    trapSelfDestructRadius: 1,
+    trapExplosionHpFraction: 0.5,
+    trapExplosionRadius: 2,
+    trapBlastMinDamage: 5,
+    /** Summon Trap: how many enemies appear around the stepper (inclusive). */
+    trapSummonMin: 1,
+    trapSummonMax: 3,
+    /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
+    trapPokemonMaxSpawns: 3,
+    /** Mud Trap: stages knocked off the one stat it picks. */
+    trapMudStages: 1,
+
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,
@@ -251,6 +476,42 @@ export const BALANCE = {
      * corridor of wall-to-wall enemies.
      */
     maxEnemiesAfterReinforcements: 8,
+
+    // ─── The floor has a clock (doc 30 §1.3 — EoS's turn limit + wind) ───
+    /**
+     * Turns a floor will tolerate before the wind blows the team out. EoS's
+     * number for a regular floor, and the reason belly, Escape Orbs and the
+     * stairs matter at all: without it a floor can be farmed forever and
+     * every resource in the run is optional.
+     *
+     * Counted on the SAME per-floor clock the reinforcements use (the shared
+     * half of the world phase), so in a party it advances once per round for
+     * everyone rather than once per step per client.
+     */
+    floorTurnLimit: 1000,
+    /**
+     * The Pit's own limit. The Pit is an endless descent whose whole pressure
+     * is depth per unit of resources, and its floors are small — 500 keeps a
+     * pit floor a sprint without ever cutting a normal exploration short.
+     *
+     * Boss arenas and dojo mats are the other two exceptions and they get no
+     * number at all: the arena ends by annihilation and has no stairs to run
+     * for, and a bout already has `dojoTurnLimitRounds`. Both pass 0 to
+     * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
+     */
+    pitFloorTurnLimit: 500,
+    /**
+     * The three warnings, by turns REMAINING when each prints (EoS prints
+     * them at limit-250 / -150 / -50). Paired with their i18n key here so a
+     * retuned threshold can't drift away from the line that announces it.
+     */
+    floorWindWarnings: [
+        { turnsLeft: 250, key: 'story.dungeon.wind.stirring' },
+        { turnsLeft: 150, key: 'story.dungeon.wind.approaching' },
+        { turnsLeft: 50, key: 'story.dungeon.wind.windy' },
+    ],
+    /** How long a wind warning holds the HUD banner, in ms. */
+    floorWindBannerMs: 2600,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */
@@ -268,6 +529,22 @@ export const BALANCE = {
     zTargetSight: 6,
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
+    /**
+     * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
+     * scored as a SHARE of the best damaging move's score, so the weights
+     * below stay comparable across levels and dungeon tiers. The generic
+     * share is the launch heuristic (doc 07 §3); the rest are the G4a
+     * defensive states, which are only worth a turn in the right situation.
+     */
+    aiStatusMoveScore: 0.5,
+    /** Protect is a read, not an opener: near-worthless with nobody adjacent. */
+    aiProtectScoreAdjacent: 0.6,
+    aiProtectScoreDistant: 0.05,
+    /** A screen is worth a turn only against a foe of the matching category. */
+    aiScreenScoreMatched: 0.6,
+    aiScreenScoreUnmatched: 0,
+    /** Safeguard / Mist: steady utility, never a priority. */
+    aiDefensiveUtilityScore: 0.3,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
@@ -585,6 +862,13 @@ export const BALANCE = {
      * registry's usual ~1/4 ratio, applied in the furniture registry.
      */
     furniturePriceBand: {
+        /**
+         * Ambient decorations (doc 30 A6): the animated flowers. A bed is a
+         * dozen of them, so this band is a fifth of `small` — buying enough
+         * to fill a yard has to cost less than the cabin deed, or nobody
+         * plants the second one.
+         */
+        decor: { buy: 50, sell: 12 },
         small: { buy: 260, sell: 65 },
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
@@ -751,6 +1035,15 @@ export function getFloorItemDensity(dungeonLevel: number): number {
         if (dungeonLevel <= entry.maxDL) return entry.density;
     }
     return BALANCE.floorItemDensityByDL[BALANCE.floorItemDensityByDL.length - 1].density;
+}
+
+/** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */
+export function getSecondaryTerrainDensity(dungeonLevel: number): number {
+    for (const entry of BALANCE.secondaryTerrainDensityByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.density;
+    }
+    return BALANCE.secondaryTerrainDensityByDL[BALANCE.secondaryTerrainDensityByDL.length - 1]
+        .density;
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */

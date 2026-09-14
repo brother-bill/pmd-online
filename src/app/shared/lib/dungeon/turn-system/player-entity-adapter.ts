@@ -12,11 +12,8 @@ import type {
 } from './entity-types';
 import type { EntityGrid } from './entity-grid';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
-import { STATUS_META } from './status-engine';
+import { StatusBadgeRig } from '../badges/status-badge-rig';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
-
-/** Pixels above the sprite center where the status glyph floats. */
-const STATUS_GLYPH_OFFSET_Y = 18;
 
 export class PlayerEntityAdapter implements DungeonEntity {
     readonly id = 'player';
@@ -27,8 +24,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     heldItem?: string | null;
     /** Mega forme suffix when mega-evolved via a held stone (2026-07-16). */
     megaForme?: string;
-    private statusGlyph?: Phaser.GameObjects.Text;
-    private statusGlyphFollow?: () => void;
+    /** Status badges / stat arrows above the leader (doc 30 §3.1, A2). */
+    private badges?: StatusBadgeRig;
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;
@@ -308,40 +305,31 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.animationCompletePromise = undefined;
     }
 
-    /** Floating status glyph above the leader's sprite (doc 07 §4 entity indicator). */
+    /** Status badges above the leader's sprite (doc 07 §4 entity indicator). */
     updateStatusIndicator(statuses: EntityStatus[]): void {
-        const sprite = this.player.sprite;
-        if (!sprite?.scene) return;
-
-        const text = statuses.map(s => STATUS_META[s.type].glyph).join('');
-        if (!text) {
-            this.destroyStatusGlyph();
-            return;
-        }
-        if (this.statusGlyph) {
-            this.statusGlyph.setText(text);
-            return;
-        }
-
-        this.statusGlyph = sprite.scene.add
-            .text(sprite.x, sprite.y - STATUS_GLYPH_OFFSET_Y, text, { fontSize: '12px' })
-            .setOrigin(0.5, 1)
-            .setDepth(sprite.depth + 1);
-        // Follow the sprite every frame so the glyph tracks movement tweens
-        this.statusGlyphFollow = () => {
-            this.statusGlyph?.setPosition(sprite.x, sprite.y - STATUS_GLYPH_OFFSET_Y);
-            this.statusGlyph?.setAlpha(sprite.alpha);
-        };
-        sprite.scene.events.on('update', this.statusGlyphFollow);
+        this.rig()?.setStatuses(statuses);
     }
 
-    private destroyStatusGlyph(): void {
-        if (this.statusGlyphFollow) {
-            this.player.sprite?.scene?.events.off('update', this.statusGlyphFollow);
-            this.statusGlyphFollow = undefined;
+    /** Rising arrows for a stage change the resolver just applied. */
+    showStatStageChange(changes: Record<string, number>): void {
+        this.rig()?.showStatStageChange(changes);
+    }
+
+    /**
+     * The rig, built on first use — the leader's sprite does not exist when
+     * the adapter is constructed, and it is REPLACED on a mega evolution, so
+     * a rig glued to the previous sprite has to be dropped rather than left
+     * tracking a destroyed object.
+     */
+    private rig(): StatusBadgeRig | null {
+        const sprite = this.player.sprite;
+        if (!sprite?.scene) return null;
+        if (this.badges && this.badges.anchor !== sprite) {
+            this.badges.destroy();
+            this.badges = undefined;
         }
-        if (this.statusGlyph?.scene) this.statusGlyph.destroy();
-        this.statusGlyph = undefined;
+        this.badges ??= new StatusBadgeRig(sprite.scene, sprite);
+        return this.badges;
     }
 
     /** Lock all player input and clear pending action callbacks */
@@ -365,7 +353,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
     destroy(): void {
         this.lockInput();
-        this.destroyStatusGlyph();
+        this.badges?.destroy();
+        this.badges = undefined;
         this.player.tileOccupiedCheck = undefined;
     }
 }
