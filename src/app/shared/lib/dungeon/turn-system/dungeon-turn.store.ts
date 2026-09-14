@@ -95,6 +95,13 @@ export interface DungeonTurnState {
      * theft happened on, because the rank penalty is settled at run end.
      */
     shopTheftValue: number;
+    /**
+     * Transient HUD banner (doc 30 §1.3 wind warnings): the i18n KEY, not
+     * prose — the overlay owns the lookup, so the banner speaks the player's
+     * language while the message log keeps the engine's own copy. `seq`
+     * bumps on every push so two identical warnings still re-show.
+     */
+    floorBanner: { key: string; seq: number } | null;
 }
 
 const initialState: DungeonTurnState = {
@@ -126,6 +133,7 @@ const initialState: DungeonTurnState = {
     shopHostile: false,
     onShopCarpet: false,
     shopTheftValue: 0,
+    floorBanner: null,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -186,6 +194,7 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
+                floorBanner: null,
             });
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
@@ -433,7 +442,19 @@ export const DungeonTurnStore = signalStore(
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
+                // The new floor's clock starts at zero, so the old floor's
+                // last wind warning must not still be on screen
+                floorBanner: null,
             });
+        },
+        /**
+         * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
+         * warnings). The overlay translates it and clears itself.
+         */
+        showFloorBanner(key: string) {
+            patchState(store, s => ({
+                floorBanner: { key, seq: (s.floorBanner?.seq ?? 0) + 1 },
+            }));
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });
