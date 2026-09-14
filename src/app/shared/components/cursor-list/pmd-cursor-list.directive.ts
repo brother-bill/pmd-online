@@ -101,7 +101,9 @@ const padHolders = new WeakMap<LibGamepadService, number>();
  *   held key is audio spam.
  * - **Left/Right are declined** back to the dialog's walk. If the cursor
  *   clamps AND the list ate all four arrows, a pad user could never reach
- *   the tab strip or the Leave button — a 2.1.1 keyboard trap.
+ *   the tab strip or the Leave button — a 2.1.1 keyboard trap. A list
+ *   outside a dialog says `arrowsOut="pass"` instead and the event is left
+ *   alone for its own overlay to handle.
  *
  * Keyboard and pad are ONE code path: `data-pmd-arrow-owner` tells
  * `DialogService` to stop consuming the arrows, and its `forwardToArrowOwner`
@@ -165,6 +167,29 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      */
     readonly pageSize = input<number | 'auto'>(BALANCE.cursorListWindow);
     readonly ariaLabel = input('');
+    /**
+     * What happens to Left/Right, which this list never uses (it is
+     * one-dimensional).
+     *
+     * `'walk'` — the default and the dialog answer: hand the direction to
+     * `DialogService.walkFocus`, so a pad (which has no Tab) can always
+     * leave the list. A cursor list that CLAMPS and eats all four arrows is
+     * a 2.1.1 keyboard trap, which is why this is the default rather than
+     * an opt-in.
+     *
+     * `'pass'` — for a list that is not in a dialog at all. The home editor's
+     * palette lives in an overlay over the Phaser canvas and steers the
+     * placement cursor with Left/Right; there is no dialog walk to hand them
+     * to, and consuming them would take a control away rather than give one
+     * back. So the event is left entirely alone — not prevented, not
+     * stopped — and reaches the overlay's own `document:keydown`.
+     *
+     * This is the same seam `PmdGridWindowDirective` spends its `(declined)`
+     * output on. Stated as a mode rather than an output because there is no
+     * honest way to ask an Angular output whether anybody is listening, and
+     * "declined into the void" is precisely the keyboard trap above.
+     */
+    readonly arrowsOut = input<'walk' | 'pass'>('walk');
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
@@ -184,6 +209,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /** Bumped by key/pad moves only, so first paint never steals focus. */
     private readonly focusRequest = signal(0);
     private readonly rows = new Set<PmdCursorRowLike>();
+
+    /** The list element — a consumer asks it "is focus still inside me?". */
+    readonly element = this.host.nativeElement;
 
     /** Set by the rail, which renders the description it points at. */
     readonly describedBy = signal('');
@@ -359,6 +387,21 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.blip();
     }
 
+    /**
+     * Jump the cursor to an absolute index, pulling the window with it.
+     *
+     * Not `pointTo`, which moves the cursor and leaves the OFFSET where it
+     * was — that is how a list ends up showing page two's rows under a
+     * counter reading "Page 1" (doc 29 §3.1). Silent, because the callers
+     * are state restorations ("land on the piece already in hand") rather
+     * than moves the player made.
+     */
+    moveTo(index: number): void {
+        const target = Math.min(Math.max(0, index), Math.max(0, this.total() - 1));
+        if (target === this.cursor()) return;
+        this.setCursor(target);
+    }
+
     /** Home / End. */
     toEdge(edge: -1 | 1): void {
         if (this.total() === 0) return;
@@ -376,6 +419,25 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     pointTo(index: number): void {
         if (index === this.cursor()) return;
         this.rawCursor.set(index);
+    }
+
+    /** True while DOM focus is on one of this list's rows. */
+    holdsFocus(): boolean {
+        return this.element.contains(this.documentRef.activeElement);
+    }
+
+    /**
+     * Put DOM focus on the cursor row from OUTSIDE the list.
+     *
+     * The internal moves never need this — they only pull focus when it was
+     * already inside (a chevron tap must not yank it off the ▼). A consumer
+     * that drives the list from a document-level key or pad handler does: the
+     * home editor opens by destroying the button that had focus, so its first
+     * arrow press arrives with focus on `<body>` and has to ENTER the list at
+     * the cursor rather than step past it.
+     */
+    focusCursor(): void {
+        this.focusCursorRow();
     }
 
     // ─── Row registry (how the list finds the node to focus) ───
@@ -412,9 +474,13 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
                 break;
             case 'ArrowLeft':
             case 'ArrowRight':
-                // DECLINED. DialogService listens in the capture phase and
-                // has already bailed for this element, so the list cannot
-                // fall through on its own — it hands the direction back.
+                // DECLINED, one of two ways (see `arrowsOut`). In a dialog,
+                // DialogService listens in the capture phase and has already
+                // bailed for this element, so the list cannot fall through on
+                // its own — it hands the direction back. Outside one there is
+                // no walk to hand it to, and the right answer is to touch the
+                // event at all: leave it to bubble.
+                if (this.arrowsOut() === 'pass') return;
                 this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
                 break;
             default:

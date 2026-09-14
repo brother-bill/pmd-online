@@ -7,9 +7,10 @@ import {
     effect,
     inject,
     signal,
-    viewChildren,
+    afterNextRender,
+    viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
+import { Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadInputDevice } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -25,6 +26,9 @@ import {
 } from '../../../config/input-bindings.config';
 import type { InputAction } from '../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeResidentsDialogComponent } from '../../dialog/home-residents-dialog/home-residents-dialog.component';
 
 type Pane = 'cursor' | 'palette' | 'swatches';
@@ -69,7 +73,12 @@ type Pane = 'cursor' | 'palette' | 'swatches';
     selector: 'app-home-editor',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
         <!-- Standing in the house with the editor closed: the two verbs a
              touch device cannot press F or G for (doc 22 §5.5) -->
@@ -92,7 +101,7 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 class="palette-frame"
                 role="region"
                 [attr.aria-label]="t('story.home.editor.title')"
-                scroll="child">
+                [scroll]="activePane() === 'cursor' ? 'body' : 'none'">
                 <div pmdDialogHeader>
                     <h2 class="title">{{ t('story.home.editor.title') }}</h2>
                     <p class="status">
@@ -124,20 +133,29 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                      own an interactive descendant, and the row has to stay a
                      real button so Enter/Space/click are the browser's. The
                      roving tabindex is what makes it one tab stop. -->
-                <ul class="rows" role="list" [attr.aria-label]="t('story.home.editor.tab.palette')">
-                    @for (row of store.catalogue(); track row.furnitureId; let i = $index) {
+                <div class="pane">
+                <ul
+                    class="rows"
+                    [appPmdCursorList]="store.catalogue()"
+                    pageSize="auto"
+                    arrowsOut="pass"
+                    #list="appPmdCursorList"
+                    [ariaLabel]="t('story.home.editor.tab.palette')">
+                    @for (slot of list.window(); track slot.item.furnitureId) {
+                    @let row = slot.item;
                     <li
                         class="row"
+                        [appPmdCursorRow]="slot"
                         [class.selected]="row.furnitureId === store.heldFurnitureId()"
-                        [class.highlight]="i === highlight()">
+                        [class.highlight]="slot.active">
                         <button
-                            #rowButton
                             type="button"
                             class="row-button"
-                            [attr.tabindex]="i === highlight() ? 0 : -1"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.aria-pressed]="row.furnitureId === store.heldFurnitureId()"
                             [attr.aria-label]="rowLabel(row.def.nameKey, row.def.layer, row.owned)"
-                            (focus)="highlightRow(i)"
+                            (focus)="list.pointTo(slot.index)"
                             (click)="selectRow(row.furnitureId)">
                             @if (row.def.baseTexture && !isBroken(row.furnitureId)) {
                             <!-- An animated row's PNG is the whole strip —
@@ -174,17 +192,26 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                     <li class="row empty">{{ t('story.home.editor.palette-empty') }}</li>
                     }
                 </ul>
+                <app-pmd-cursor-rail [list]="list" />
+                </div>
                 } @case ('swatches') {
-                <ul class="rows" role="list" [attr.aria-label]="t('story.home.editor.tab.swatches')">
-                    @for (row of store.swatches(); track row.swatchId; let i = $index) {
-                    <li class="row" [class.highlight]="i === highlight()">
+                <div class="pane">
+                <ul
+                    class="rows"
+                    [appPmdCursorList]="store.swatches()"
+                    pageSize="auto"
+                    arrowsOut="pass"
+                    #list="appPmdCursorList"
+                    [ariaLabel]="t('story.home.editor.tab.swatches')">
+                    @for (slot of list.window(); track slot.item.swatchId) { @let row = slot.item;
+                    <li class="row" [appPmdCursorRow]="slot" [class.highlight]="slot.active">
                         <button
-                            #rowButton
                             type="button"
                             class="row-button"
-                            [attr.tabindex]="i === highlight() ? 0 : -1"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.aria-label]="swatchLabel(row.def.themeName, row.def.section)"
-                            (focus)="highlightRow(i)"
+                            (focus)="list.pointTo(slot.index)"
                             (click)="applySwatch(row.swatchId)">
                             <span class="row-name">{{ row.def.themeName }}</span>
                             <span class="row-layer">
@@ -196,6 +223,8 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                     <li class="row empty">{{ t('story.home.editor.swatches-empty') }}</li>
                     }
                 </ul>
+                <app-pmd-cursor-rail [list]="list" />
+                </div>
                 } @default {
                 <div class="rows cursor-pane">
                     <p class="held">
@@ -391,14 +420,24 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 background: rgba(255, 255, 255, 0.25);
             }
 
+            /* The list's box, and it has to be DEFINITE: pageSize="auto"
+               measures what the container gave the list, and a box derived
+               from the list's own rows is circular and settles on one row
+               (doc 29 §3.6). Design space, so the share is of --ui-box-h —
+               the design box — never dvh. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(var(--ui-box-h, 1080px) * 0.42);
+            }
+
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                flex: 1;
-                min-height: 0;
-                max-height: calc(var(--ui-box-h, 1080px) * 0.42);
-                overflow-y: auto;
+                /* No scroller and no flex of its own: the directive
+                   host-binds overflow: hidden plus flex: 1 1 0 and renders
+                   exactly the rows that fit. */
             }
 
             .row {
@@ -616,8 +655,15 @@ export class HomeEditorComponent {
     protected readonly activePane = signal<Pane>('palette');
     protected readonly isTouch = this.touch.isTouchDevice;
 
-    /** The rows of whichever list pane is showing — one tab stop between them. */
-    private readonly rowButtons = viewChildren<ElementRef<HTMLButtonElement>>('rowButton');
+    /**
+     * The list pane that is showing, if either is. It owns the cursor, the
+     * window and the page counter; this overlay owns the INPUT, because it
+     * sits over the Phaser canvas rather than in a CDK dialog (doc 29 §7b —
+     * the same split the hub menu makes). One roving model, not two.
+     */
+    private readonly list = viewChild(PmdCursorListDirective);
+    /** For the one afterNextRender this component needs (see cyclePane). */
+    private readonly injector = inject(Injector);
 
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
@@ -634,17 +680,15 @@ export class HomeEditorComponent {
         }
     });
 
-    private readonly wantedHighlight = signal(0);
-
     /**
-     * The row the arrows/d-pad are on. Clamped rather than stored raw: the
-     * catalogue shrinks under the player (the last copy of a piece is spent
-     * by placing it), and an index left dangling past the end would take the
-     * whole list out of the tab order.
+     * The row the arrows/d-pad are on — the cursor list's own, so the
+     * highlight, the rendered window and the rail's counter cannot disagree.
+     * It was a local `wantedHighlight` signal clamped against `rowCount()`;
+     * the directive clamps for the same reason (the catalogue shrinks under
+     * the player when the last copy of a piece is placed) and additionally
+     * moves the WINDOW, which is what this pane gained.
      */
-    protected readonly highlight = computed(() =>
-        Math.min(this.wantedHighlight(), Math.max(0, this.rowCount() - 1)),
-    );
+    protected readonly highlight = computed(() => this.list()?.cursor() ?? 0);
 
     protected readonly announcement = computed(() => {
         const next = this.store.announcement();
@@ -894,10 +938,7 @@ export class HomeEditorComponent {
         this.store.select(furnitureId);
     }
 
-    /** Focus and highlight are the same thing — a Tab into the list moves it. */
-    protected highlightRow(index: number): void {
-        this.wantedHighlight.set(index);
-    }
+
 
     /**
      * Up/down: the rows on a list pane, the cursor on the cursor pane. The
@@ -911,19 +952,31 @@ export class HomeEditorComponent {
         this.moveHighlight(step);
     }
 
-    /** Wraps, like the hub menu's list. Focus follows, so AT reads the row. */
+    /**
+     * One row, through the cursor list — which CLAMPS where this used to
+     * wrap. A windowed list must not wrap: it would teleport the window with
+     * no visual continuity and make "▲ is hidden" and "Up goes to the
+     * bottom" true at the same time (doc 29 §3.2).
+     *
+     * The keyboard usually does not come through here at all. The directive
+     * handles Up/Down itself when a row has focus and stops the event, so
+     * this is the PAD's route (and the keyboard's while focus is still on
+     * <body>, which is where opening the editor leaves it — the dock button
+     * that had focus was destroyed by the open).
+     */
     private moveHighlight(step: number): void {
-        const count = this.rowCount();
-        if (count === 0) return;
-        const buttons = this.rowButtons();
-        const current = this.highlight();
+        const list = this.list();
+        if (!list) return;
         // Opening the editor destroys the dock button that had focus, so the
-        // first arrow press usually arrives with focus on <body>. It should
-        // ENTER the list at the highlighted row, not skip past it.
-        const inside = buttons.some(row => row.nativeElement === document.activeElement);
-        const next = inside ? (current + step + count) % count : current;
-        this.wantedHighlight.set(next);
-        buttons[next]?.nativeElement.focus();
+        // first press usually arrives with focus on <body>. It should ENTER
+        // the list at the cursor row, not skip past it — and the list only
+        // pulls focus on its own when focus was already inside (a rail
+        // chevron tap must not yank it off the ▼).
+        if (!list.holdsFocus()) {
+            list.focusCursor();
+            return;
+        }
+        list.moveCursor(step < 0 ? -1 : 1);
     }
 
     /** Enter / pad A: what the active pane does with "yes". */
@@ -949,9 +1002,15 @@ export class HomeEditorComponent {
         const count = this.panes.length;
         this.activePane.set(this.panes[(index + step + count) % count]);
         // Land on the piece in hand rather than back at the top of the list.
+        // After render, not now: each pane owns its own cursor list, so the
+        // one to place the cursor in does not exist yet. `moveTo` rather than
+        // `pointTo` because the window has to come along — a cursor on row 40
+        // over an offset of 0 is the "Page 1 while showing page two" bug from
+        // the other end (doc 29 §3.1).
         const held = this.store.heldFurnitureId();
         const at = this.store.catalogue().findIndex(r => r.furnitureId === held);
-        this.wantedHighlight.set(this.activePane() === 'palette' && at >= 0 ? at : 0);
+        const target = this.activePane() === 'palette' && at >= 0 ? at : 0;
+        afterNextRender(() => this.list()?.moveTo(target), { injector: this.injector });
     }
 
     // ─── presentation helpers ───

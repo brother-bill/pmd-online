@@ -65,7 +65,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row (Deposit / Withdraw), so neither is a grid; the locked bin is the vault list's tail rather than a third rail |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | dev surface, low priority |
-| `home-editor` palette | `.rows` | chooser | cursor list |
+| `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
 | `dungeon-message-log` | `.message-preview` | **transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.chat-log` | **transcript** | **keeps its scrollbar — §8** |
@@ -421,7 +421,7 @@ does not sweep up a rail component that has no scroller.
 
 | File | Owns |
 |---|---|
-| `pmd-cursor-list.directive.ts` | `[appPmdCursorList]`, `exportAs: 'appPmdCursorList'` — items, cursor, window offset, page math, container ARIA, keydown, pad paging, SFX, focus |
+| `pmd-cursor-list.directive.ts` | `[appPmdCursorList]`, `exportAs: 'appPmdCursorList'` — items, cursor, window offset, page math, container ARIA, keydown, pad paging, SFX, focus. Three members exist for consumers that drive it from OUTSIDE (the two non-dialog adopters in §7b): `arrowsOut="pass"` leaves Left/Right entirely alone where there is no dialog walk to decline them to, `holdsFocus()`/`focusCursor()` let a document-level key handler ENTER the list at the cursor instead of stepping past it, and `moveTo(i)` jumps the cursor AND the window (`pointTo` moves only the cursor and is for `(focus)`/hover) |
 | `pmd-cursor-row.directive.ts` | `[appPmdCursorRow]` — `aria-posinset`/`aria-setsize`, cursor class, self-registration, `focus()` |
 | `pmd-cursor-rail.component.ts` | `<app-pmd-cursor-rail [list]="…">` — ▲ / `Page 1 / 18` / ▼, the live region, the `describedby` text |
 
@@ -754,7 +754,7 @@ cursor, and it took the three tabs' three `<ul>`s down to one list over one
 row shape while it was there), ~~`hub-menu`~~ (**SHIPPED 2026-09-14, §7b** — the first non-dialog one),
 ~~`dojo`~~ (**SHIPPED 2026-09-14, §7b** — and it is where "only the chooser
 tabs" got written down), ~~`home-visit`~~ (**SHIPPED 2026-09-14, §7b**),
-`home-editor`'s palette, and ~~`rescue-reward`~~ (**SHIPPED
+~~`home-editor`'s palette~~ (**SHIPPED 2026-09-14, §7b**), and ~~`rescue-reward`~~ (**SHIPPED
 2026-09-14, §7b** — the first small chooser, and the one that established
 the bounded-`.pane` idiom the rest of the small ones use).
 ~~`team-log`~~ — **ANSWERED 2026-09-14, §7b, and the answer was "no".**
@@ -824,6 +824,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
+| `home-editor` palette | cursor list ×2 (one live at a time) | The second non-dialog adopter, and the one that needed a new seam. It steers the PLACEMENT cursor with Left/Right, and the directive's default is to hand those to `DialogService.walkFocus` — outside a dialog that would take a control away rather than give one back. `arrowsOut="pass"` leaves the event entirely alone instead. Its roving index becomes the list's cursor, so the highlight, the window and the counter cannot disagree; the palette CLAMPS where it used to wrap |
 | `hub-menu.component` | cursor list ×1, browse pages only | The first NON-dialog adopter, and the one that tests §7a's "no third roving model" rule from the awkward side. It sits over a Phaser canvas, not in a CDK pane, so it cannot hand DOM focus around and keeps its own `document:keydown` + pad handling (gated on `hasOpenDialogs()` and its own open state, exactly as §3.3 anticipated). The split is INPUT here, CURSOR in the directive: `navigate()` calls `moveCursor()` rather than keeping an index, so there is one cursor and one window. The five-entry main page is not windowed and still wraps; the browse pages clamp, because they have chevrons that would otherwise contradict themselves |
 | `home-residents-dialog` | cursor list ×2 | One control a row, and the same two-list shape storage established (refcounted L1/R1 + a focus filter, §3.3). The candidate side is the roster-sized one §5.1 predicted would converge: what is windowed here is the VIEWPORT over an array already in hand, and paging the DATA underneath changes nothing about it — which is the whole point of keeping the two mechanisms apart. A full house switches the Move-in buttons to `aria-disabled` instead of `disabled`, so the rows stay in the cursor's walk and pressing one says WHY |
 | `home-visit-dialog` | cursor list ×1, three tabs | One button a card. The Directory tab's two lists (live peers, public homes) became ONE with the live rows pinned first — two rails for a section that is empty unless a teammate happens to be on the road is a price storage pays because both of its lists always have contents. Rows are uniform WITHIN a tab, which is all a window needs, and `blurb` is `string | null` rather than optional so a tab cannot end up with one short row among tall ones |
