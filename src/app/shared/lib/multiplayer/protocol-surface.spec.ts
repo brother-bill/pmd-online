@@ -33,6 +33,13 @@ const PROTOCOL_KINDS = [
     // any other. Pinned here deliberately — the guard is against ACCIDENTAL
     // growth, and each of these was added by the sparring ticket on purpose.
     'faint', 'forfeit', 'matchEnded', 'matchRestarted', 'peerFainted', 'peerForfeited',
+    // In-dungeon Kecleon shop (G3, doc 30 §1.3): one intent and one event,
+    // and deliberately no more. Stock, prices and placement all derive from
+    // the floor seed (authority bucket 1), purchases and sales move only the
+    // buyer's OWN run money and bag, and the theft intent carries no item and
+    // no amount — the single fact the floor has to agree on is that the
+    // brothers are hostile now, which the host orders for everyone.
+    'kecleonTheft', 'shopTurnedHostile',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {

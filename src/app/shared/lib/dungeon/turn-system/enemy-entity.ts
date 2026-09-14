@@ -40,6 +40,8 @@ export class EnemyEntity implements DungeonEntity {
     /** Weekly raid boss: steeper damage scalar plus a low-HP enrage phase. */
     isRaidBoss = false;
     isShiny = false;
+    /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
+    isPassive = false;
     /** Mega forme suffix when an ally mega-evolves via a held stone. */
     megaForme?: string;
 

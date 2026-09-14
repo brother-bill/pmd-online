@@ -4,6 +4,14 @@ import type { MoveVfxHit } from './combat-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { DungeonStateManager } from '../dungeon-state';
+import {
+    checkoutSheet,
+    commitShopTheft,
+    payShopDebt,
+    putBackShopItems,
+} from '../kecleon-shop';
+import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
+import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { ALL_OFFSETS, deltaToDir, DIRECTION_OFFSETS, manhattan } from '../grid-util';
@@ -324,6 +332,133 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Kecleon's pay-up sheet (doc 30 §1.3): the scene shows what is held and
+     * comes back with pay / put-back / walk. Absent (specs, a scene that
+     * never wired it) resolves as a put-back — never as a free theft.
+     */
+    onShopCheckoutPrompt?: (sheet: ShopCheckoutSheet) => Promise<ShopCheckoutChoice>;
+
+    /**
+     * Kecleon's sale offer (doc 30 §1.3): he quotes a price for a bag item
+     * laid on the carpet, and the scene comes back with accept/decline.
+     */
+    onShopSellPrompt?: (offer: { itemKey: string; name: string; price: number }) => Promise<boolean>;
+
+    /**
+     * Stepped off the carpet holding unpaid wares. The turn is already spent
+     * (you walked), so this resolves the sheet and nothing else — the
+     * shopkeeper does not stop the round.
+     */
+    private async resolveShopCheckout(): Promise<void> {
+        const sheet = checkoutSheet(this.store);
+        if (sheet.lines.length === 0) return;
+        const names = sheet.lines.map(l => `${l.name}${l.count > 1 ? ` ×${l.count}` : ''}`);
+        this.addMessage(
+            `Kecleon: “Leaving with the ${names.join(', ')}? That'll be ${sheet.total} Poké!”`,
+        );
+        const choice = (await this.onShopCheckoutPrompt?.(sheet)) ?? 'put-back';
+
+        if (choice === 'pay' && payShopDebt(this.store)) {
+            this.addMessage(`Paid ${sheet.total} Poké. Kecleon: “Thank you kindly!”`);
+            return;
+        }
+        if (choice === 'steal') {
+            commitShopTheft(this.store, m => this.addMessage(m));
+            return;
+        }
+        if (choice === 'pay') {
+            // Asked to pay and came up short — the wares go back rather than
+            // the debt being written off (the sheet's canPay says so too).
+            this.addMessage("Kecleon: “You're a little short on Poké, friend!”");
+        }
+        const returned = putBackShopItems(this.store, this.dungeonState);
+        for (const entry of returned) {
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: entry.from.x,
+                y: entry.from.y,
+                itemKey: entry.itemKey,
+            });
+        }
+        if (returned.length > 0) {
+            this.addMessage('You put the wares back on the carpet.');
+        }
+    }
+
+    /**
+     * Lay a bag item on the carpet and take Kecleon's offer for it (doc 30
+     * §1.3 — the selling half). The item leaves the bag, the Poké lands in
+     * run money, and the ware joins the shelf at his own asking price, so a
+     * sold-then-stolen item is worth what he would have charged for it.
+     */
+    private async sellItemToShop(itemKey: string): Promise<void> {
+        const slot = this.store.inventory().find(i => i.itemKey === itemKey && i.count > 0);
+        const def = getItemDef(itemKey);
+        if (!slot || !def) return;
+        const name = def.name;
+        if (!this.dungeonState.isShopTileAt(this.playerAdapter.position.x, this.playerAdapter.position.y)) {
+            this.addMessage(`There is nobody here to buy the ${name}.`);
+            return;
+        }
+        if (this.store.shopHostile()) {
+            this.addMessage('Kecleon: “I don’t deal with thieves!”');
+            return;
+        }
+        // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
+        if (slot.sticky) {
+            this.addMessage(`The ${name} is stuck to your bag!`);
+            return;
+        }
+        const dungeonLevel = this.shopDungeonLevel();
+        const price = dungeonSellPrice(def.sellPrice, dungeonLevel);
+        const accepted = (await this.onShopSellPrompt?.({ itemKey, name, price })) ?? false;
+        if (!accepted) {
+            this.addMessage(`You kept the ${name}.`);
+            return;
+        }
+        this.store.removeFromInventory(itemKey, 1);
+        this.store.earnRunMoney(price);
+        this.addMessage(`Sold the ${name} for ${price} Poké.`);
+        const tile = this.freeShopTileNear(this.playerAdapter.position);
+        if (tile) {
+            this.dungeonState.setShopItemAt(
+                tile.x,
+                tile.y,
+                itemKey,
+                1,
+                dungeonBuyPrice(def.buyPrice, dungeonLevel),
+            );
+            EventBus.emit(AppEvents.ITEM_DROPPED, { x: tile.x, y: tile.y, itemKey });
+        }
+    }
+
+    /** DL for shop pricing; the scene sets it on every floor build. */
+    private shopLevel = 1;
+
+    setShopDungeonLevel(dungeonLevel: number): void {
+        this.shopLevel = Math.max(1, dungeonLevel);
+    }
+
+    private shopDungeonLevel(): number {
+        return this.shopLevel;
+    }
+
+    /** The carpet tile a sold ware lands on: under your feet, else nearest free. */
+    private freeShopTileNear(from: GridPosition): GridPosition | null {
+        const candidates: GridPosition[] = [
+            from,
+            ...ALL_OFFSETS.map(o => ({ x: from.x + o.x, y: from.y + o.y })),
+            ...this.dungeonState.getShopTiles(),
+        ];
+        for (const pos of candidates) {
+            if (!this.dungeonState.isShopTileAt(pos.x, pos.y)) continue;
+            const existing = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+            if (existing && !existing.pickedUp) continue;
+            return { x: pos.x, y: pos.y };
+        }
+        return null;
+    }
+
+    /**
      * Put an item from our bag onto a floor tile — the ONE path for bag→floor
      * scatter (Trip trap today). Walks outward for a free tile so a drop onto
      * an occupied tile isn't silently swallowed, and emits ITEM_DROPPED, which
@@ -563,6 +698,10 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
+                    // Escaping the dungeon with unpaid wares is theft, and
+                    // the brothers get their word in before the run settles
+                    // (doc 30 §1.3) — the run-end penalty reads the ledger.
+                    commitShopTheft(this.store, m => this.addMessage(m));
                     this.stop();
                     break;
                 }
@@ -585,6 +724,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
+            } else if (playerAction.type === 'sellItem' && playerAction.itemKey) {
+                // Laying a ware on the carpet is the sale offer (doc 30 §1.3);
+                // like using an item, it costs the turn whether or not the
+                // price is accepted.
+                await this.sellItemToShop(playerAction.itemKey);
+                this.store.syncEntities(this.snapshotEntities());
             } else if (playerAction.type === 'megaEvolve') {
                 // In-battle mega evolution (2026-07-16): the scene owns the
                 // transform (stats/type/ability/sprite); it costs the turn
@@ -612,6 +757,10 @@ export class TurnEngine implements TurnEngineContext {
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                     await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                }
+
+                if (tileResult.type === 'shop-checkout') {
+                    await this.resolveShopCheckout();
                 }
 
                 if (tileResult.haltTurnLoop) {
@@ -722,6 +871,9 @@ export class TurnEngine implements TurnEngineContext {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
             const turnNum = this.store.turnNumber();
             const activeEnemies = enemies.filter(e => {
+                // A shopkeeper minds his stall: passive entities take no turn
+                // at all until something makes them hostile (doc 30 §1.3).
+                if (e.isPassive) return false;
                 const speed = e.stats.travelSpeed ?? 1;
                 if (speed < 1 && turnNum % 2 !== 0) return false;
                 return true;
@@ -1299,7 +1451,7 @@ export class TurnEngine implements TurnEngineContext {
 
             const playerSpeed = this.playerAdapter.stats.travelSpeed ?? 1;
             const fastEnemies = this.enemies.filter(
-                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0,
+                e => (e.stats.travelSpeed ?? 1) >= threshold && e.stats.hp > 0 && !e.isPassive,
             );
 
             // Skip if nobody qualifies for this sub-round
@@ -1328,6 +1480,9 @@ export class TurnEngine implements TurnEngineContext {
                     );
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                         await this.handleFullBag(tileResult.itemKey, action.targetPosition);
+                    }
+                    if (tileResult.type === 'shop-checkout') {
+                        await this.resolveShopCheckout();
                     }
                     if (tileResult.haltTurnLoop) {
                         this.running = false;
@@ -2389,6 +2544,16 @@ export class TurnEngine implements TurnEngineContext {
         if (!pos) return false;
         const oldPos = { ...entity.position };
         if (entity === this.playerAdapter) {
+            // Warping out of the shop with unpaid wares is theft (doc 30
+            // §1.3): a Warp Trap or a Warp Orb is the one exit Kecleon
+            // cannot stop you at, which is exactly why it counts.
+            if (
+                this.dungeonState.isShopTileAt(oldPos.x, oldPos.y) &&
+                !this.dungeonState.isShopTileAt(pos.x, pos.y)
+            ) {
+                commitShopTheft(this.store, m => this.addMessage(m));
+            }
+            this.store.setOnShopCarpet(this.dungeonState.isShopTileAt(pos.x, pos.y));
             // The player's sprite/camera must snap with the grid position
             this.playerAdapter.warpTo(pos);
             this.markTilesAroundPlayer(pos);

@@ -60,6 +60,8 @@ export type EntityActionType =
     | 'useItem'
     | 'throwItem'
     | 'giveItem'
+    /** Lay a bag item on a Kecleon shop's carpet and take his offer (doc 30 §1.3). */
+    | 'sellItem'
     | 'wait'
     | 'megaEvolve'
     | 'useMove';
@@ -191,6 +193,13 @@ export interface DungeonEntity {
     statuses?: EntityStatus[];
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */
     heldItem?: string | null;
+    /**
+     * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
+     * shopkeeper minding his carpet. Still solid (the grid holds it), still
+     * targetable — hitting one is what makes the brothers hostile, and the
+     * flag comes off the moment it does.
+     */
+    isPassive?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;

@@ -13,6 +13,9 @@ export const AppEvents = {
     ENTITY_DEFEATED: 'entity-defeated',
     ITEM_PICKED_UP: 'item-picked-up',
     MONSTER_HOUSE_TRIGGERED: 'monster-house-triggered',
+    /** Unpaid goods left the shop (doc 30 §1.3): the scene pours the Kecleon
+     *  wave in, swaps to the boss track, and MP tells the host. */
+    KECLEON_THEFT: 'kecleon-theft',
     ITEM_THROWN: 'item-thrown',
     PEER_ITEM_HIT: 'peer-item-hit',
     PEER_ATTACK_HIT: 'peer-attack-hit',
@@ -106,6 +109,8 @@ export interface EventMap {
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
     [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string; count: number };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
+    /** Poké value of the goods walked off with (the run-end penalty rides it). */
+    [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
     [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
     /**

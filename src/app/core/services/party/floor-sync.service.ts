@@ -154,6 +154,12 @@ export class FloorSyncService {
     onPeerStepped?: (peerId: string, to: GridPos) => void;
     /** A teammate's item hit the floor — put it on our tile state too. */
     onPeerItemDropped?: (at: GridPos, itemKey: string) => void;
+    /**
+     * Somebody (maybe us) robbed this floor's Kecleon shop (doc 30 §1.3) —
+     * every client turns its shopkeeper hostile off this ordered event, and
+     * the host is the one that pours the wave in.
+     */
+    onShopTurnedHostile?: (byPeerId: string) => void;
     /** The host spawned a reinforcement — replicate it locally (non-hosts). */
     onEnemyReinforced?: (spawn: {
         enemyId: string;
@@ -568,6 +574,15 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey });
     }
 
+    /**
+     * We walked off with Kecleon's wares (doc 30 §1.3). Carries nothing but
+     * the fact — what was taken stays in our own client-authoritative bag —
+     * and the host's ordered `shopTurnedHostile` is what the floor agrees on.
+     */
+    reportKecleonTheft(): void {
+        this.submitIntent({ kind: 'kecleonTheft' });
+    }
+
     // ─── host duties ───
 
     /** The host's sim spawned a reinforcement — announce it to every peer. */
@@ -770,6 +785,10 @@ export class FloorSyncService {
 
         if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
             this.onRevived?.(event.body.byPeerId);
+        }
+
+        if (event.body.kind === 'shopTurnedHostile') {
+            this.onShopTurnedHostile?.(event.body.byPeerId);
         }
 
         if (event.body.kind === 'peerItemApplied') {

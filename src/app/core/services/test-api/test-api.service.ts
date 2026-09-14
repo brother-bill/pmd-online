@@ -522,6 +522,34 @@ export class TestApiService {
                 return scene?.placeDebugTrap?.(trapType, dx, dy) ?? null;
             },
 
+            /**
+             * Force a Kecleon shop around the leader (doc 30 §1.3) instead
+             * of waiting for the generator's 20% roll: marks a carpet, lays
+             * the seeded stock on it, draws it, and stands the shopkeeper in
+             * the doorway. Returns the carpet tiles and what is on them, so
+             * a probe can walk onto a priced ware it can name.
+             */
+            forceKecleonShop: async (radius = 1) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    forceKecleonShop?: (radius: number) => Promise<{
+                        tiles: { x: number; y: number }[];
+                        wares: { x: number; y: number; itemKey: string; price: number }[];
+                        keeper: { x: number; y: number } | null;
+                    } | null>;
+                };
+                return (await scene?.forceKecleonShop?.(radius)) ?? null;
+            },
+
+            /** Shop ledger: what is held, what it costs, who is angry. */
+            shopState: () => ({
+                unpaid: this.store.unpaidItems(),
+                debt: this.store.shopDebt(),
+                hostile: this.store.shopHostile(),
+                onCarpet: this.store.onShopCarpet(),
+                stolenValue: this.store.shopTheftValue(),
+                runMoney: this.store.runMoney(),
+            }),
+
             /** Is a trap sprite drawn on that tile? (the reveal/draw assert). */
             trapSpriteAt: (x: number, y: number) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
