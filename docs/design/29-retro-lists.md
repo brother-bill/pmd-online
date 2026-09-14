@@ -58,7 +58,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
 | `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
 | `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
-| `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
+| `home-residents-dialog` | `.lists` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row; the candidate side is §5.1's convergence case, and windowing the viewport is deliberately separable from paging the data |
 | `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
@@ -776,9 +776,12 @@ instead, and the spec gained an assertion rather than losing one.
   host-binds `flex: 1 1 0` on the list itself, so a `.pane` wrapper carries
   "two parts vault to one part bag" or every list in a dialog gets an equal
   slice.
-- `home-residents` — the candidate list is roster-sized. The genuine
-  convergence case for §5.1's "data paging underneath, cursor windowing on
-  top".
+- ~~`home-residents`~~ — **SHIPPED 2026-09-14, §7b.** Two cursor lists, the
+  storage shape. It is still §5.1's convergence case and the convergence did
+  NOT have to happen to ship it: the list windows the viewport over an array
+  already in hand, and a future `RosterQueryStore` underneath would change
+  the rail's numbers and nothing else. That separability is the argument for
+  keeping the two mechanisms apart rather than growing one into the other.
 - ~~`team-management`~~ — **SHIPPED 2026-09-14, §6b.** It turned out to be
   the Aria-grid case rather than the cursor-list one (§7a), so it kept its
   own `pmdRosterPagePrev/Next` L1/R1 registrations: those are the dialog's,
@@ -821,6 +824,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
+| `home-residents-dialog` | cursor list ×2 | One control a row, and the same two-list shape storage established (refcounted L1/R1 + a focus filter, §3.3). The candidate side is the roster-sized one §5.1 predicted would converge: what is windowed here is the VIEWPORT over an array already in hand, and paging the DATA underneath changes nothing about it — which is the whole point of keeping the two mechanisms apart. A full house switches the Move-in buttons to `aria-disabled` instead of `disabled`, so the rows stay in the cursor's walk and pressing one says WHY |
 | `home-visit-dialog` | cursor list ×1, three tabs | One button a card. The Directory tab's two lists (live peers, public homes) became ONE with the live rows pinned first — two rails for a section that is empty unless a teammate happens to be on the road is a price storage pays because both of its lists always have contents. Rows are uniform WITHIN a tab, which is all a window needs, and `blurb` is `string | null` rather than optional so a tab cannot end up with one short row among tall ones |
 | `dojo-dialog` | cursor list on ONE tab | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
 | `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
