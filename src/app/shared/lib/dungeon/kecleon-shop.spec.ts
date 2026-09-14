@@ -99,11 +99,30 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
             else inventory.push({ itemKey, count });
             return true;
         },
+        /** Sticky Trap: glue the first clean pile (deterministic here). */
+        makeRandomItemSticky() {
+            const slot = inventory.find(i => !i.sticky && i.count > 0);
+            if (!slot) return null;
+            slot.sticky = true;
+            return slot.itemKey;
+        },
+        /** Spendable copies — a sticky pile is not one (doc 30 §1.4). */
+        looseCount(itemKey: string) {
+            return inventory.reduce(
+                (n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n),
+                0,
+            );
+        },
         removeFromInventory(itemKey: string, count = 1) {
-            const slot = inventory.find(i => i.itemKey === itemKey);
-            if (!slot) return;
-            slot.count -= count;
+            // Skips sticky piles and reports what it actually took, like the
+            // real store — a stand-in that lied here would hide exactly the
+            // stuck-ware case `putBackShopItems` now guards.
+            const slot = inventory.find(i => i.itemKey === itemKey && !i.sticky);
+            if (!slot) return 0;
+            const took = Math.min(slot.count, count);
+            slot.count -= took;
             if (slot.count <= 0) inventory.splice(inventory.indexOf(slot), 1);
+            return took;
         },
         runMoney: () => money,
         earnRunMoney(amount: number) {
@@ -338,6 +357,42 @@ describe('kecleon shop — paying, putting back, and not', () => {
         expect(store.unpaidItems()).toHaveLength(0);
         const tile = state.getTileStateAt(2, 2)?.hasItem;
         expect(tile).toEqual({ itemKey: ORAN, count: 1, pickedUp: false, shopPrice: 120 });
+    });
+
+    /**
+     * Where the Sticky Trap (doc 30 §1.2) meets sticky items (§1.4): a ware
+     * glued to the bag cannot go back on the carpet. It has to STAY owed —
+     * clearing the ledger blind would turn "step on a Sticky Trap next to a
+     * shop" into a way to keep Kecleon's stock for free.
+     */
+    it('a ware a Sticky Trap glued down stays in the bag AND on the ledger', () => {
+        const { store, state } = held();
+        expect(store.makeRandomItemSticky()).toBe(ORAN);
+
+        const returned = putBackShopItems(store as unknown as DungeonTurnStore, state);
+
+        expect(returned).toEqual([]);
+        // Still carried, still owed, and the carpet tile stays empty
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1, sticky: true }]);
+        expect(store.unpaidItems()).toHaveLength(1);
+        expect(state.getTileStateAt(2, 2)?.hasItem?.pickedUp).toBe(true);
+    });
+
+    it('puts back the loose wares and keeps only the stuck one owed', () => {
+        const state = makeState();
+        const store = fakeStore();
+        // Two different wares held; one of them gets stuck
+        store.addToInventory(ORAN, 1);
+        store.addToInventory('apple_red', 1);
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        store.holdForPurchase({ itemKey: 'apple_red', count: 1, price: 60, from: { x: 3, y: 3 } });
+        store.inventory()[0].sticky = true;
+
+        const returned = putBackShopItems(store as unknown as DungeonTurnStore, state);
+
+        expect(returned.map(e => e.itemKey)).toEqual(['apple_red']);
+        expect(store.unpaidItems().map(e => e.itemKey)).toEqual([ORAN]);
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1, sticky: true }]);
     });
 });
 

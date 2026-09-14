@@ -165,7 +165,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
                 toBag: 2,
                 toStorage: 0,
             });
-            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2, stickyQty: 0 }]);
         });
 
         it('spills to the locked storage bin when the bag has no stack slots left', async () => {
@@ -260,7 +260,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
             const replay = await save.applyVaultWithdrawal(itemWithdrawal());
             expect(replay).toEqual({ applied: false, reason: 'duplicate' });
-            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 2, stickyQty: 0 }]);
         });
 
         it('applies a Pokémon ack exactly once, with no second roster row', async () => {
@@ -274,7 +274,7 @@ describe('vault withdrawal (doc 24 §5)', () => {
             await save.applyVaultWithdrawal(itemWithdrawal());
             const second = await save.applyVaultWithdrawal(itemWithdrawal({ id: 4 }));
             expect(second).toMatchObject({ applied: true, toBag: 2 });
-            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 4 }]);
+            expect(await save.getBag()).toEqual([{ itemId: 'reviver_seed', qty: 4, stickyQty: 0 }]);
         });
 
         it('records the ack id in the town-records ledger', async () => {

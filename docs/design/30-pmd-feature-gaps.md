@@ -55,7 +55,7 @@ replaced read "5 of ~25, one invented"._
 | Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
 | Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
 | Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
-| Sticky items | **flag only** | the trap sets `InventoryItem.sticky`; enforcement + Cleanse Orb are G5's |
+| Sticky items | done | the trap sets `InventoryItem.sticky` on ONE bag slot (seeded `randInt`); G5 owns what the flag means and enforces it — see §1.4 |
 
 All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
 trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
@@ -118,8 +118,9 @@ its exit makes the ordinary N → N+1 step.
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing | no category |
 | Boxes, keys | missing | doc 06 §2 defers keys |
-| **Stacking** | **wrong** | `dungeon-turn.store.ts:235-251` stacks everything by id, no 99 cap; `stackable` authored but ignored |
-| **Sticky items** | missing | `pokemon.ts:87` hard-coded `false`; no Sticky Trap, no Cleanse Orb |
+| **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
+| **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: `makeRandomItemSticky()` sticks one SLOT off the seeded stream. A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
+| Sticky HELD items | still missing | `pokemon.ts:87` `heldItem.sticky` is still hard-coded false at :272 — a stuck item in the BAG is done, a stuck item on a Pokémon is not |
 
 ### 1.5 Character systems
 
@@ -168,7 +169,11 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
    traversal system has something to act on in every dungeon now (§1.3.1).
 8. **Ally tactics menu + mid-dungeon leader switch.**
-9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
+9. ~~**Stacking cap + non-stackable + sticky items**~~ — done (G5, 2026-09-14).
+   Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
+   you cannot spend your way out of — and the Sticky **Trap** that sets the
+   flag landed in the same pass (item 2), so the state has a producer and
+   teeth on the same day.
 10. ~~**Move-VFX fallback** (type burst) so no swing is ever invisible.~~
     **Done (G7, 2026-09-14.)** Still open: **beams** for the moves that are
     beams (the renderer landed in #76; nothing routes moves to it yet), and

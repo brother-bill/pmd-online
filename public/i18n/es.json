@@ -1779,12 +1779,6 @@
             "teammates": "tus compañeros",
             "done": "listo"
         },
-        "dungeon": {
-            "floorCard": {
-                "floor": "B{{floor}}F",
-                "announce": "{{dungeon}} — B{{floor}}F"
-            }
-        },
         "settings": {
             "interface": {
                 "title": "Interface",
@@ -2035,6 +2029,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "bag": {
+            "sticky": {
+                "marker": "Pegado",
+                "blocked": "¡La {{item}} está pegada a tu bolsa! No se despega.",
+                "cantDeposit": "Kangaskhan: «¡Ese está bien pegado a tu bolsa, cielo! Busca un Orbe Limpieza.»"
+            }
+        },
         "shop": {
             "checkout": {
                 "title": "El mostrador de Kecleon",
@@ -2053,6 +2054,10 @@
             }
         },
         "dungeon": {
+            "floorCard": {
+                "floor": "B{{floor}}F",
+                "announce": "{{dungeon}} — B{{floor}}F"
+            },
             "wind": {
                 "stirring": "Algo se agita…",
                 "approaching": "Algo se acerca…",

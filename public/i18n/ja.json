@@ -1779,12 +1779,6 @@
             "teammates": "なかまたち",
             "done": "かんりょう"
         },
-        "dungeon": {
-            "floorCard": {
-                "floor": "地下{{floor}}階",
-                "announce": "{{dungeon}} 地下{{floor}}階"
-            }
-        },
         "settings": {
             "interface": {
                 "title": "Interface",
@@ -2035,6 +2029,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "bag": {
+            "sticky": {
+                "marker": "くっついた",
+                "blocked": "{{item}}がバッグにくっついている！ はがれない。",
+                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+            }
+        },
         "shop": {
             "checkout": {
                 "title": "カクレオンの みせ",
@@ -2053,6 +2054,10 @@
             }
         },
         "dungeon": {
+            "floorCard": {
+                "floor": "地下{{floor}}階",
+                "announce": "{{dungeon}} 地下{{floor}}階"
+            },
             "wind": {
                 "stirring": "なにかが　うごめいている…",
                 "approaching": "なにかが　ちかづいてくる…",

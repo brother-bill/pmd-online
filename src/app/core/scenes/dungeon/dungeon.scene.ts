@@ -69,6 +69,7 @@ import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
@@ -1522,7 +1523,13 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.resumeRunState(
                     resume.floor,
                     resume.belly,
-                    resume.inventory.map(i => ({ itemKey: i.itemKey, count: i.count })),
+                    resume.inventory.map(i => ({
+                        itemKey: i.itemKey,
+                        count: i.count,
+                        // `sticky: false` would stop clean stacks merging —
+                        // the flag is absent-or-true by contract
+                        ...(i.sticky ? { sticky: true as const } : {}),
+                    })),
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
                 );
@@ -1571,7 +1578,17 @@ export class DungeonScene extends BaseScene {
                         // both directions.
                         try {
                             for (const entry of await this.saveService.getBag()) {
-                                this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty);
+                                for (const stack of splitIntoStacks(
+                                    entry.itemId,
+                                    entry.qty,
+                                    entry.stickyQty,
+                                )) {
+                                    this.dungeonTurnStore.addInventoryStack(
+                                        stack.itemKey,
+                                        stack.count,
+                                        stack.sticky,
+                                    );
+                                }
                             }
                         } catch {
                             /* no bag yet */
@@ -1585,15 +1602,39 @@ export class DungeonScene extends BaseScene {
                     }
                 } else {
                     try {
+                        // Stack by stack (doc 30 §1.4): a saved row can be
+                        // several slots, and the run bag may run out of room
+                        // part-way through one — what LANDED is what leaves
+                        // the home bag, so nothing is duplicated or lost.
                         const carried: { itemId: string; qty: number }[] = [];
                         for (const entry of await this.saveService.getBag()) {
-                            if (this.dungeonTurnStore.addToInventory(entry.itemId, entry.qty)) {
-                                carried.push(entry);
+                            let taken = 0;
+                            for (const stack of splitIntoStacks(
+                                entry.itemId,
+                                entry.qty,
+                                entry.stickyQty,
+                            )) {
+                                if (
+                                    !this.dungeonTurnStore.addInventoryStack(
+                                        stack.itemKey,
+                                        stack.count,
+                                        stack.sticky,
+                                    )
+                                ) {
+                                    break;
+                                }
+                                taken += stack.count;
                             }
+                            if (taken > 0) carried.push({ itemId: entry.itemId, qty: taken });
                         }
                         if (this.run.isActive()) {
                             for (const entry of carried) {
-                                await this.saveService.removeFromBag(entry.itemId, entry.qty);
+                                // includeSticky: the stuck pile MOVES into
+                                // the run with the rest of the bag — it is
+                                // stuck to the bag, not to the hub
+                                await this.saveService.removeFromBag(entry.itemId, entry.qty, {
+                                    includeSticky: true,
+                                });
                             }
                         }
                     } catch {
@@ -2069,11 +2110,19 @@ export class DungeonScene extends BaseScene {
 
         // Full-bag swap/leave prompt (doc 06 §3.1)
         this.turnEngine.onFullBagPrompt = async itemKey => {
-            const bag = this.dungeonTurnStore.inventory().map(i => ({
-                itemKey: i.itemKey,
-                name: ITEM_CONFIGS[i.itemKey]?.name ?? i.itemKey,
-                count: i.count,
-            }));
+            // Sticky stacks can't be traded away (doc 30 §1.4), so they
+            // never reach the prompt — but the index carried alongside is
+            // the stack's real position in the bag, not its position here.
+            const bag = this.dungeonTurnStore
+                .inventory()
+                .map((i, index) => ({
+                    index,
+                    itemKey: i.itemKey,
+                    name: ITEM_CONFIGS[i.itemKey]?.name ?? i.itemKey,
+                    count: i.count,
+                    sticky: i.sticky === true,
+                }))
+                .filter(row => !row.sticky);
             const ref = this.dialogService.open<ItemSwapDialogComponent, ItemSwapData>(
                 ItemSwapDialogComponent,
                 {
@@ -2087,7 +2136,7 @@ export class DungeonScene extends BaseScene {
                 },
             );
             const swapped = (await firstValueFrom(ref.closed)) as unknown as
-                | string
+                | number
                 | null
                 | undefined;
             return swapped ?? null;
@@ -3008,9 +3057,10 @@ export class DungeonScene extends BaseScene {
             void this.persistLeader();
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
-            let inventory = this.dungeonTurnStore
-                .inventory()
-                .map(i => ({ itemId: i.itemKey, qty: i.count }));
+            // Stacks fold back into saved rows here (doc 30 §1.4): the bag
+            // that walked out as slots is stored as "how many, how many of
+            // them stuck".
+            let inventory = collapseStacks(this.dungeonTurnStore.inventory());
             let runFrozen = false;
             // End-of-run credits, filled by the branches below and shown
             // BEFORE the hub transition so it never races the hub's own
@@ -3103,10 +3153,24 @@ export class DungeonScene extends BaseScene {
                     // Collapse loses a fraction of carried items (doc 03 §4)
                     const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
                     inventory = inventory
-                        .map(entry => ({
-                            ...entry,
-                            qty: Math.floor(entry.qty * (1 - BALANCE.collapseItemLossPct)),
-                        }))
+                        .map(entry => {
+                            const qty = Math.floor(
+                                entry.qty * (1 - BALANCE.collapseItemLossPct),
+                            );
+                            return {
+                                ...entry,
+                                qty,
+                                // A collapse KEEPS stickiness (doc 30 §1.4) —
+                                // losing half the bag is not a cleanse. The
+                                // stuck share shrinks with the rest.
+                                stickyQty: Math.min(
+                                    qty,
+                                    Math.floor(
+                                        entry.stickyQty * (1 - BALANCE.collapseItemLossPct),
+                                    ),
+                                ),
+                            };
+                        })
                         .filter(entry => entry.qty > 0);
                     results.lootLostQty =
                         carriedQty - inventory.reduce((sum, e) => sum + e.qty, 0);
@@ -3189,9 +3253,20 @@ export class DungeonScene extends BaseScene {
             } else {
                 if (endReason === 'defeat') {
                     // A collapse doesn't hand the haul back: what survived the
-                    // loss cut is banked, not carried (anti-duplication rule)
+                    // loss cut is banked, not carried (anti-duplication rule).
+                    //
+                    // Except the STUCK share (doc 30 §1.4). Kangaskhan can't
+                    // take an item that won't come off your bag, and a
+                    // collapse keeps stickiness — so those copies come home
+                    // to the bag, still stuck, cap-exempt because a forced
+                    // return is not a player choice.
                     for (const entry of inventory) {
-                        await this.saveService.bankToStorage(entry.itemId, entry.qty);
+                        const loose = entry.qty - entry.stickyQty;
+                        if (loose > 0) await this.saveService.bankToStorage(entry.itemId, loose);
+                        if (entry.stickyQty > 0) {
+                            await this.saveService.addToBag(entry.itemId, entry.stickyQty);
+                            await this.saveService.markBagSticky(entry.itemId, entry.stickyQty);
+                        }
                     }
                     results.lootBanked = inventory;
                 } else {
@@ -4791,7 +4866,7 @@ export class DungeonScene extends BaseScene {
             belly: this.dungeonTurnStore.belly(),
             inventory: this.dungeonTurnStore
                 .inventory()
-                .map(i => ({ itemKey: i.itemKey, count: i.count })),
+                .map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
             // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
@@ -4921,7 +4996,8 @@ export class DungeonScene extends BaseScene {
     private async pickRescueReward(): Promise<RescueRewardResult> {
         const runItems: RescueRewardOption[] = this.dungeonTurnStore
             .inventory()
-            .filter(i => i.count > 0)
+            // A stuck pile can't be given away either (doc 30 §1.4)
+            .filter(i => i.count > 0 && !i.sticky)
             .map(i => ({
                 itemKey: i.itemKey,
                 name: getItemDef(i.itemKey)?.name ?? i.itemKey,

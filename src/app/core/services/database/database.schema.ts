@@ -177,9 +177,18 @@ export const pmdRosterSchema = {
     ],
 };
 
-/** Bag inventory entries (doc 09 §1). */
+/**
+ * Bag inventory entries (doc 09 §1).
+ *
+ * One row per item id — a MULTISET, not a stack layout. How many bag slots
+ * the row costs, and where the 99-item stack boundaries fall, is derived by
+ * `shared/lib/items/item-stacking.ts` (doc 30 §1.4). Keeping the derivation
+ * out of the save is what makes an over-cap stack unrepresentable rather
+ * than merely unwritten, and it is why the stacking rules landed as an
+ * identity migration instead of a rewrite of every save on disk.
+ */
 export const pmdBagSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'itemId',
     type: 'object',
     properties: {
@@ -190,8 +199,31 @@ export const pmdBagSchema = {
         qty: {
             type: 'number',
         },
+        /**
+         * v1 (2026-09-14): how many of `qty` are sticky (Sticky Trap, doc 30
+         * §1.4) — stuck items can't be used, thrown, given, dropped or sold
+         * until a Cleanse Orb frees them, and that has to survive a save.
+         * Absent means none, which is exactly what a pre-v1 bag held.
+         */
+        stickyQty: {
+            type: 'number',
+        },
     },
     required: ['itemId', 'qty'],
+};
+
+/**
+ * pmdBag migrations, exported so a spec can run a real pre-v1 document
+ * through the exact function the database registers (rather than a copy of
+ * it that can drift).
+ *
+ * v1 (2026-09-14, doc 30 §1.4) added optional `stickyQty`. Identity: a
+ * saved row has always been "how many of this item you own", and the stack
+ * layout is derived from it — so a v0 bag needs no reshaping. It simply
+ * arrives with nothing stuck, which is what it was.
+ */
+export const pmdBagMigrations = {
+    1: (doc: unknown) => doc,
 };
 
 /** Kangaskhan storage inventory (doc 09 §1) — same shape as the bag. */

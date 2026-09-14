@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -18,6 +19,8 @@ interface BagRow {
     name: string;
     qty: number;
     sellPrice: number;
+    /** Stuck copies (doc 30 §1.4) — Kecleon won't buy those. */
+    stickyQty: number;
 }
 
 export interface KecleonShopDialogData {
@@ -132,11 +135,16 @@ export interface KecleonShopDialogData {
                         class="name"
                         (mouseenter)="hovered.set(row.itemId)"
                         (focus)="hovered.set(row.itemId)">
-                        {{ row.name }} <small>×{{ row.qty }}</small></span>
+                        {{ row.name }} <small>×{{ row.qty }}</small>
+                        <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
+                        @if (row.stickyQty > 0) {
+                        <small class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</small>
+                        }</span>
                     <span class="price">{{ row.sellPrice }}P</span>
                     <button
                         type="button"
                         class="pmd-button action"
+                        [disabled]="row.qty - row.stickyQty <= 0"
                         [attr.aria-label]="'Sell ' + row.name + ' for ' + row.sellPrice"
                         (mouseenter)="hovered.set(row.itemId)"
                         (focus)="hovered.set(row.itemId)"
@@ -258,6 +266,14 @@ export interface KecleonShopDialogData {
                 cursor: pointer;
             }
 
+            /* Sticky pile (doc 30 §1.4): the 🔒 and the word carry it — the
+               colour is the third signal, not the only one. */
+            .sticky-mark {
+                margin-left: 6px;
+                color: #ffcc80;
+                white-space: nowrap;
+            }
+
             .price {
                 color: var(--pmd-gold-bright);
             }
@@ -312,6 +328,7 @@ export class KecleonShopDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly progress = inject(ProgressService);
+    private readonly trans = inject(TranslateService);
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     protected readonly title =
@@ -441,7 +458,19 @@ export class KecleonShopDialogComponent {
         return item?.category !== 'tm' && item?.category !== 'furniture' && !item?.megaStone;
     }
 
+    /** One word for the sticky state, beside the 🔒 marker. */
+    protected stickyMark(): string {
+        return this.trans.instant('story.bag.sticky.marker');
+    }
+
     protected async sell(row: BagRow): Promise<void> {
+        // A stuck pile can't be sold either (doc 30 §1.4). `removeFromBag`
+        // already refuses it — this is so the refusal is SAID, instead of
+        // the Sell button appearing broken.
+        if (row.qty - row.stickyQty <= 0) {
+            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit'));
+            return;
+        }
         const removed = await this.save.removeFromBag(row.itemId, 1);
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
@@ -464,6 +493,7 @@ export class KecleonShopDialogComponent {
                     name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
                     qty: entry.qty,
                     sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                    stickyQty: entry.stickyQty,
                 })),
         );
     }
