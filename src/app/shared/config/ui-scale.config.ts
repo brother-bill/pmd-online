@@ -41,12 +41,28 @@
  * box's height stops tracking the viewport unless the line box is stated as
  * a ratio.
  *
- * Note the third context, deliberately outside this model: screen-space
- * siblings of the overlay that are NOT in a pane (`app-chat-widget`,
- * `app-dungeon-move-wheel` in phaser-game.component.html). They have no
- * geometric scale at all and size themselves with viewport-relative clamps
- * instead. `--ui-font-scale` resolves to the `:root` 1 there, which is
- * correct for them: they are authored in real pixels.
+ * The third context is the overlay's screen-space SIBLINGS — the ones that
+ * are not in a pane either (`app-chat-widget`, `app-dungeon-move-wheel` in
+ * phaser-game.component.html). They have no geometric scale at all, so
+ * `--ui-font-scale` resolves to the `:root` 1 for them and writing
+ * `calc(13px * var(--ui-font-scale, 1))` out there draws a plain 13px: the
+ * hook is inert, not a fallback. `app-chat-widget` shipped with exactly that
+ * mistake and rendered a 10-13px chat log on a 1440p monitor where every
+ * other surface was at ~36px (playtest 2026-09-14).
+ *
+ * The fix, and the pattern for anything else mounted out here: read
+ * `--ui-magnification` itself. The chat widget magnifies ONE length —
+ * `:host { font-size: max(12px, calc(12px * var(--ui-magnification, 3))) }`
+ * — and authors every other length in `em` off it, so the whole widget
+ * tracks the player's setting through the same number the panes use. It is
+ * deliberately not `zoom: var(--ui-magnification)`: `zoom` multiplies
+ * `vw`/`vh` (which `--ui-dialog-zoom-inv` undoes for a pane) but also
+ * `env()`, which nothing undoes — and that widget's touch docking is
+ * authored in `calc(100vw / var(--pmd-game-aspect))` and
+ * `env(safe-area-inset-*)`, a physical device length that must never be
+ * scaled. `em` off one magnified font size leaves both in real screen px.
+ * `app-dungeon-move-wheel` is still the unconverted case: it sizes itself
+ * with `vmin` clamps, which track the viewport but not the preference.
  *
  * ## The floor
  *
