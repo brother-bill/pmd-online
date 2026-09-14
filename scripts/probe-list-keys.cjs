@@ -70,15 +70,16 @@ function check(name, pass, detail) {
  * dialog whose FIRST tab is not a chooser (the Trade Post opens on its
  * sortable table) is still covered.
  *
- * Kangaskhan storage walks its VAULT list rather than the bag: the two are
- * the same directive and the vault is the one a seeded save actually fills.
+ * Kangaskhan storage walks its BAG list: the two lists are the same
+ * directive, and the bag is the one a save can be seeded into from here
+ * (nothing in `__pmdTestApi` deposits to the vault).
  * Two surfaces are absent because `__pmdTestApi` has no hook that opens them
  * — the home editor's palette (reached from inside the house) and Form 9-C
  * (reached from the palette) — so their coverage stays with the unit specs
  * plus a manual pass.
  */
 const STATIONS = [
-    { key: 'storage', list: '.rows.vault', seed: seedItems },
+    { key: 'storage', list: '.rows.bag', seed: seedItems },
     { key: 'shop', list: '.rows' },
     { key: 'board', list: '.missions' },
     { key: 'dojo', list: '.rows.ladder' },
@@ -89,9 +90,13 @@ const STATIONS = [
 /** A bag with enough distinct items that a window has to leave some out. */
 async function seedItems(page) {
     await page.evaluate(async () => {
+        // Six, not ten: the bag's rank cap is small at Normal rank, and an
+        // overflowing grant opens the make-room panel OVER the station this
+        // is about to walk (measured — the probe then reported the storage
+        // list as unreachable, which was true and was about the seeding).
         const ids = [
             'oran-berry', 'apple', 'reviver-seed', 'blast-seed', 'sleep-seed',
-            'stun-seed', 'max-elixir', 'gravelerock', 'geo-pebble', 'cheri-berry',
+            'stun-seed',
         ];
         // (grantId, itemId, qty, interactive) — non-interactive, or the
         // make-room panel opens over the station this is about to walk.
@@ -279,11 +284,22 @@ async function walk(page, station) {
     const shot = await page.evaluate(() => window.__list.snapshot());
     say(`  ${name}: ${JSON.stringify(shot)}`);
 
+    // An `@empty` placeholder is NOT a row: it carries no `appPmdCursorRow`,
+    // so no set position and no tab stop, and there is nothing to walk. Say
+    // so and check only what is still meaningful, rather than reporting five
+    // failures that all mean "this save has no listings". The layout checks
+    // below the fold still run — an empty message the player cannot read is
+    // a real finding, and this is where it was found (the Trade Post's).
+    const empty = shot.setsize === null;
+    if (empty) say(`  ${name}: the list is EMPTY on this save — walking what still applies`);
+
     add('the container carries list semantics and a name (1.3.1, 4.1.2)',
         shot.role === 'list' && !!shot.label, `role=${shot.role} label=${shot.label}`);
     add('the rail describes the window to AT (aria-describedby)', shot.describedBy);
-    add('rows are numbered against the WHOLE list, not the slice',
-        Number(shot.setsize) >= shot.rendered, `setsize=${shot.setsize}`);
+    if (!empty) {
+        add('rows are numbered against the WHOLE list, not the slice',
+            Number(shot.setsize) >= shot.rendered, `setsize=${shot.setsize}`);
+    }
     add('every rendered row is actually visible (nothing clipped away)',
         shot.rendered > 0 && shot.rendered === shot.visible,
         `${shot.visible}/${shot.rendered} visible`);
@@ -300,7 +316,8 @@ async function walk(page, station) {
     add('the counter says which page the cursor is on',
         /\d+\s*\/\s*\d+/.test(shot.counter), shot.counter);
     add('the list is ONE tab stop, not one per row',
-        shot.stops === 1, `${shot.stops} stops over ${shot.rendered} rows`);
+        shot.stops === (empty ? 0 : 1), `${shot.stops} stops over ${shot.rendered} rows`);
+    if (empty) return;
 
     const entered = await focusIntoList(page);
     const at0 = await page.evaluate(() => window.__list.where());
@@ -384,7 +401,11 @@ async function run() {
         say(`\n── ${station.key} ──`);
         try {
             await clearDialogs(page);
-            if (station.seed) await station.seed(page);
+            if (station.seed) {
+                await station.seed(page);
+                // Again AFTER seeding: a grant can queue a panel of its own.
+                await clearDialogs(page);
+            }
             await openStation(page, station);
             await walk(page, station);
         } catch (err) {

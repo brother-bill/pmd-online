@@ -849,6 +849,25 @@ register's keys-only walk generalised over the whole sweep: jsdom has no
 layout, so the measured window, the clip chain, the real tab order and
 §6.1's row-clips-its-own-content bug exist only there.
 
+**Measured, 2026-09-14, 1440x900, on the built app** (`scripts/probe-list-keys.cjs`,
+96/96): Kecleon's stock windows to 4 rows / "Page 1 / 2"; the board to 2 /
+"Page 1 / 6"; the dojo ladder to 2 / "Page 1 / 4"; Kangaskhan's bag to 1 /
+"Page 1 / 4". Every rendered row is inside its clip chain, every list is
+pixel-uniform, no row clips its own content, nothing scrolls, and each list
+is exactly one tab stop that Tab leaves in one press. The bag's single
+visible row is the cost §6.1's table already priced — a row you can read with
+the cursor on it, against a row of list — and the difference now is that the
+other three are a page number away rather than gone.
+
+The probe also found one real defect, which is the argument for running it:
+the Trade Post's Stall counter put TWO railed lists and a heading inside a
+52dvh panel, leaving about 40 authored px of list each. One row fits that; a
+three-line "nothing listed yet" does not, and the probe reported a rendered
+row with nothing visible. The panel is 70dvh now, a `.pane` states a floor
+that holds one row AND its rail, and the `@empty` placeholder — which is not
+a windowed row and nothing measures — wraps freely instead of being squeezed
+into a box built for one line.
+
 **Outstanding: the Parcels desk.** It is the one row in §1's table this
 sweep did not settle, and it is left undone on purpose rather than by
 running out of road. Its rows carry Accept **and** Decline, which §7a sends
@@ -1007,6 +1026,39 @@ role. It is unverified, not verified-green.
       ROW instead. Run serially: four parallel browsers exhaust the box's
       threads and every case fails to launch, which looks nothing like a
       selector break and wastes a full run.
+
+### The sweep — twelve surfaces (2026-09-14, §7b)
+
+- [x] `storage-dialog` — two cursor lists, the locked bin folded into the
+      vault list's tail; first consumer of §3.3's refcount AND focus filter
+      together
+- [x] `kecleon-shop-dialog` — three tabs, ONE list; the `hovered` signal
+      retired in favour of the list's cursor
+- [x] `bulletin-board-dialog` — five tabs, ONE list; the cards stopped being
+      variable-height (the action column moved beside the text), and the
+      pinned notes stayed prose outside it
+- [x] `rescue-reward-dialog` — the bounded-`.pane` idiom, so a small pick
+      does not get a 92dvh panel
+- [x] `dojo-dialog` — the ladder windows, Belts & Prizes keeps the body
+      scroll; `[scroll]` bound per tab
+- [x] `team-log-dialog` — §7a's THIRD row: not a chooser, hands the scroll
+      back to the body
+- [x] `home-visit-dialog` — three tabs, ONE list, live peers pinned first
+- [x] `home-residents-dialog` — two cursor lists; §5.1's convergence case
+      shipped WITHOUT the convergence, which is the argument for the split
+- [x] `hub-menu` — the first non-dialog adopter: this overlay owns the input,
+      the directive owns the cursor
+- [x] `home-editor` palette + swatches — the second, and the one that needed
+      `arrowsOut="pass"`, `holdsFocus()`/`focusCursor()` and `moveTo()`
+- [x] `pokemon-selector-dialog` — a windowed chooser beside a kept prose pane
+- [x] `trade-post-dialog` — three counters of five; the Market's sortable
+      table and the Parcels desk keep the body scroll
+- [x] `retro-list-sweep.spec.ts` — the source audit over all of them, plus
+      "doc 29 §1 agrees with the code"
+- [x] `scripts/probe-list-keys.cjs` — the register's keys-only walk,
+      generalised over the sweep
+- [ ] **The Parcels desk** — §7a's grid case, and the sweep's one
+      outstanding row. See the note in §7b for the two real answers.
 
 ## Ticket decomposition
 

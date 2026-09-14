@@ -677,11 +677,19 @@ function resolveItemId(text: string): string {
                come from the rows in it (doc 29 §3.6 — a content-sized panel
                is circular and settles on one row). The two tabs that keep
                the body scroll get their scrolling from the frame, not from
-               here: one scroll owner per dialog, always. */
+               here: one scroll owner per dialog, always.
+
+               70dvh rather than the 52 this used to cap at. Measured on the
+               built app at 1440x900 (scripts/probe-list-keys.cjs): 52dvh is
+               ~208 authored px, and the Stall counter puts TWO railed lists
+               and a heading in it — about 40px of list each, which one row
+               fits and a three-line "nothing listed yet" does not. The probe
+               reported that as a rendered row with nothing visible, which is
+               exactly the clip doc 29 §3.6 exists to prevent. */
             .tab-panel {
                 display: flex;
                 flex-direction: column;
-                height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 min-height: 0;
             }
 
@@ -695,7 +703,10 @@ function resolveItemId(text: string): string {
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 0;
-                min-height: calc(76px * var(--ui-font-scale, 1));
+                /* One row (39) + the rail's 44px target box + its 4px margin,
+                   rounded up: a pane that cannot hold one row and its rail is
+                   a pane whose contents are unreachable. */
+                min-height: calc(92px * var(--ui-font-scale, 1));
             }
 
             .controls {
@@ -785,6 +796,17 @@ function resolveItemId(text: string): string {
                 flex-wrap: nowrap;
                 box-sizing: border-box;
                 min-height: calc(39px * var(--ui-font-scale, 1));
+            }
+
+            /* The empty placeholder is not a windowed row — it carries no
+               cursor and nothing measures it — so it wraps its sentence and
+               is as tall as it needs to be, rather than being squeezed into a
+               row box built for one line. */
+            .pane .row.empty-row {
+                flex-wrap: wrap;
+                min-height: 0;
+                justify-content: flex-start;
+                opacity: 0.75;
             }
 
             .pane .row.pmd-cursor-active {
