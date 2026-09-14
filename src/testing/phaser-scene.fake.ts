@@ -37,9 +37,16 @@ export interface FakeSprite {
     scaleY: number;
     /** Texture key passed to `add.sprite` (beams namespace theirs). */
     texture: string;
+    /** Atlas frame — `add.sprite`'s 4th argument, then `setFrame`. */
+    frame: string;
     destroyed: boolean;
     /** Every animation key handed to `play()`, in order. */
     readonly played: string[];
+    /**
+     * The last config `play()` was given, verbatim. An ambient prop's phase
+     * offset lives in `delay`, which the key alone cannot show.
+     */
+    playConfig: { key: string; delay?: number; startFrame?: number } | null;
     anims: {
         currentAnim: { key: string } | null;
         isPlaying: boolean;
@@ -49,7 +56,11 @@ export interface FakeSprite {
         stop(): void;
         play(config: string | { key: string; repeat?: number; frameRate?: number }): FakeSprite;
     };
-    play(config: string | { key: string }, ignoreIfPlaying?: boolean): FakeSprite;
+    play(
+        config: string | { key: string; delay?: number; startFrame?: number },
+        ignoreIfPlaying?: boolean,
+    ): FakeSprite;
+    setFrame(frame: string): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
     setOrigin(): FakeSprite;
@@ -179,7 +190,7 @@ export function makeAnimDataXml(animNames: readonly string[]): Document {
     );
 }
 
-function makeSprite(x: number, y: number, texture = ''): FakeSprite {
+function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite {
     const listeners = new Map<string, (() => void)[]>();
     const sprite: FakeSprite = {
         x,
@@ -191,8 +202,10 @@ function makeSprite(x: number, y: number, texture = ''): FakeSprite {
         scaleX: 1,
         scaleY: 1,
         texture,
+        frame,
         destroyed: false,
         played: [],
+        playConfig: null,
         anims: {
             currentAnim: null,
             isPlaying: false,
@@ -213,8 +226,13 @@ function makeSprite(x: number, y: number, texture = ''): FakeSprite {
         play(config) {
             const key = typeof config === 'string' ? config : config.key;
             sprite.played.push(key);
+            sprite.playConfig = typeof config === 'string' ? { key } : { ...config };
             sprite.anims.currentAnim = { key };
             sprite.anims.isPlaying = true;
+            return sprite;
+        },
+        setFrame(frame) {
+            sprite.frame = frame;
             return sprite;
         },
         setDepth(depth) {
@@ -378,8 +396,8 @@ export function fakePhaserScene(
                 })),
         },
         add: {
-            sprite: (x: number, y: number, texture?: string) => {
-                const sprite = makeSprite(x, y, texture);
+            sprite: (x: number, y: number, texture?: string, frame?: string) => {
+                const sprite = makeSprite(x, y, texture, frame);
                 sprites.push(sprite);
                 return sprite;
             },

@@ -202,6 +202,13 @@ export class TurnEngine implements TurnEngineContext {
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
+     * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
+     * true to take the secret-room detour. Unset = the offer is declined,
+     * so a scene that never wires it simply has an inert extra staircase
+     * rather than a run that walks into an unbuilt floor.
+     */
+    onHiddenStairs?: () => Promise<boolean>;
+    /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
      * host-ordered enemyActed/enemyHpSet events are replayed instead. A
@@ -495,8 +502,28 @@ export class TurnEngine implements TurnEngineContext {
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
+    /**
+     * i18n resolver, installed by the scene (`shared/` stays Angular-free).
+     * Only the floor-clock lines go through it today — the rest of the combat
+     * log is still inline English (CLAUDE.md known gap), and this is the hook
+     * that closes it when someone gets to it. Unset (specs) resolves a key to
+     * itself, which is also what makes the wind specs assert on keys.
+     */
+    translate?: (key: string) => string;
+
+    /**
+     * The wind blew the team out (doc 30 §1.3) and we are the authority for
+     * this floor — tell the party before we settle it locally. MP only; solo
+     * runs leave it unset.
+     */
+    onFloorWindEject?: () => void;
+
     // Reinforcement spawning context
-    /** Turns elapsed on the CURRENT floor — drives reinforcement cadence. */
+    /**
+     * Turns elapsed on the CURRENT floor — drives the reinforcement cadence
+     * AND the floor's turn limit (doc 30 §1.3). Ticked once per shared world
+     * phase, which in a party is once per round for every client.
+     */
     private turnsOnFloor = 0;
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
@@ -761,6 +788,12 @@ export class TurnEngine implements TurnEngineContext {
 
                 if (tileResult.type === 'shop-checkout') {
                     await this.resolveShopCheckout();
+                }
+
+                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                    this.running = false;
+                    this.store.syncEntities(this.snapshotEntities());
+                    break;
                 }
 
                 if (tileResult.haltTurnLoop) {
@@ -1346,6 +1379,12 @@ export class TurnEngine implements TurnEngineContext {
         // what made reinforcements feel immediate instead of earned. PMD
         // gives each floor its own timer, so this does too.
         this.turnsOnFloor++;
+
+        // The floor's turn limit rides the same clock (doc 30 §1.3), and is
+        // checked BEFORE the restock: the wind blowing you out on the same
+        // tick something else wandered in would be two endings to one turn.
+        if (!this.checkFloorClock()) return false;
+
         if (
             !this.suppressReinforcements &&
             !this.isPuppet() &&
@@ -1484,7 +1523,10 @@ export class TurnEngine implements TurnEngineContext {
                     if (tileResult.type === 'shop-checkout') {
                         await this.resolveShopCheckout();
                     }
-                    if (tileResult.haltTurnLoop) {
+                    if (
+                        tileResult.haltTurnLoop ||
+                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                    ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
                         return;
@@ -2104,6 +2146,33 @@ export class TurnEngine implements TurnEngineContext {
         this.secondaryTerrain = kind;
     }
 
+    /**
+     * What a tile IS and whether the leader may stand on it — the e2e read
+     * behind `__pmdTestApi.tileAt()` (doc 30 §1.3). A probe that only looks
+     * at the sprite cannot tell water from a blue floor variant, and one
+     * that recomputes traversal itself is asserting against its own copy of
+     * the rule rather than the engine's.
+     */
+    describeTile(pos: GridPosition): {
+        x: number;
+        y: number;
+        /** DmaType: 0 wall, 1 secondary, 2 floor. */
+        type: number;
+        /** 'water' | 'lava' | 'chasm' when `type` is 1, else null. */
+        terrain: SecondaryTerrainKind | null;
+        walkableForLeader: boolean;
+    } | null {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return null;
+        return {
+            x: pos.x,
+            y: pos.y,
+            type: tile.type,
+            terrain: tile.type === 1 ? this.secondaryTerrain : null,
+            walkableForLeader: this.isWalkableFor(this.playerAdapter, pos),
+        };
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
@@ -2447,6 +2516,89 @@ export class TurnEngine implements TurnEngineContext {
 
     setBellyDisabled(disabled: boolean): void {
         this.bellyDisabled = disabled;
+    }
+
+    /**
+     * Turns this floor will tolerate before the wind ejects the team
+     * (doc 30 §1.3). 0 — or anything ≤ 0 — means the floor has no clock:
+     * that is the boss arena (it ends by annihilation and has no stairs to
+     * run for) and the dojo mat (a bout already has `dojoTurnLimitRounds`,
+     * and two limits on one fight is two ways to lose it).
+     */
+    private floorTurnLimit: number = BALANCE.floorTurnLimit;
+
+    setFloorTurnLimit(limit: number): void {
+        this.floorTurnLimit = limit;
+    }
+
+    getFloorTurnLimit(): number {
+        return this.floorTurnLimit;
+    }
+
+    /** Turns spent on this floor — quicksaved, and carried across rebuilds. */
+    getTurnsOnFloor(): number {
+        return this.turnsOnFloor;
+    }
+
+    /**
+     * Restore the floor clock (doc 30 §1.3). Two callers, both of them cases
+     * where the engine is rebuilt but the FLOOR is not: a mid-floor leader
+     * swap, and a quicksave resume. A floor advance never calls it — the new
+     * engine starts at zero, which is the reset.
+     */
+    setTurnsOnFloor(turns: number): void {
+        this.turnsOnFloor = Math.max(0, Math.floor(turns));
+    }
+
+    /** Resolve an i18n key, or hand back the key when nothing is installed. */
+    private tr(key: string): string {
+        return this.translate?.(key) ?? key;
+    }
+
+    /**
+     * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
+     * then the wind, which ends the run as a COLLAPSE — the same ending a
+     * leader faint produces, so the money/item cut, `settleCollapse` and SOS
+     * eligibility all apply unchanged. Returns false when the run ended.
+     *
+     * Thresholds are tested for EQUALITY, not `<=`: the clock moves by
+     * exactly one per shared world phase, so each warning is crossed exactly
+     * once per floor with no "already warned" flag to reset — which is what
+     * lets a mid-floor engine rebuild and a resume restore the counter and
+     * nothing else.
+     */
+    private checkFloorClock(): boolean {
+        if (this.floorTurnLimit <= 0) return true;
+        const remaining = this.floorTurnLimit - this.turnsOnFloor;
+        const warning = BALANCE.floorWindWarnings.find(w => w.turnsLeft === remaining);
+        if (warning) this.announceFloorClock(warning.key);
+        if (remaining > 0) return true;
+        // The eject is the host's to order (doc 10 §2). A puppet's clock says
+        // the same thing at the same round, but only one client gets to end
+        // the run — the rest follow the host's `windEjected` into
+        // applyWindEject().
+        if (this.isPuppet()) return true;
+        this.onFloorWindEject?.();
+        this.applyWindEject();
+        return false;
+    }
+
+    /** Log line + the brief HUD banner, from one i18n key. */
+    private announceFloorClock(key: string): void {
+        this.addMessage(this.tr(key));
+        this.store.showFloorBanner(key);
+    }
+
+    /**
+     * Settle the wind eject. Public because in a party the HOST decides and
+     * every peer applies it here, off the replicated `windEjected` event.
+     * Idempotent: a duplicate event on a stopped engine is a no-op.
+     */
+    applyWindEject(): void {
+        if (!this.running) return;
+        this.announceFloorClock('story.dungeon.wind.blew-out');
+        this.store.setEndReason('defeat');
+        this.stop();
     }
 
     /** TurnEngineContext: also read by the combat resolver's Joy Ribbon path. */
@@ -3125,15 +3277,71 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.markExplored(explored);
+        this.revealAdjacentHiddenStairs(pos);
         this.syncMinimapPois();
     }
 
-    /** Stairs + live floor items for the minimap (cheap; runs per step). */
+    /**
+     * Stairs + live floor items for the minimap (cheap; runs per step).
+     * A hidden staircase joins the map the moment it has been SEEN and
+     * stays there — the PMD promise that the minimap never forgets.
+     */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
-            this.dungeonState.getStairLocations().filter(s => !s.hidden),
+            this.dungeonState
+                .getStairLocations()
+                .filter(s => !s.hidden || s.seen)
+                .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
         );
+    }
+
+    /**
+     * A hidden staircase is invisible until the leader is standing next to
+     * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
+     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     */
+    private revealAdjacentHiddenStairs(pos: GridPosition): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (!stair.hidden || stair.seen) continue;
+            const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
+            if (cheb > 1) continue;
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('A staircase you have never seen before is here…');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    /**
+     * Ask the player whether to take the hidden staircase. Returns true when
+     * they accepted and the floor is being left — the caller stops the turn
+     * loop exactly as it does for the real stairs. Declining costs nothing
+     * and leaves them standing on a now-visible staircase.
+     */
+    /** Stair Sensor / Map Surveyor: the hidden staircase is on the map too. */
+    private revealAllHiddenStairs(): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('…and a staircase that should not be there.');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    private async offerHiddenStairs(): Promise<boolean> {
+        if (!this.onHiddenStairs) return false;
+        if (!(await this.onHiddenStairs())) {
+            this.addMessage('You left the hidden staircase alone.');
+            return false;
+        }
+        // Leaving by the hidden staircase is still leaving with the goods.
+        // Committed HERE rather than in the tile handler (where the real
+        // stairs commit it) because the offer can be declined, and a
+        // staircase you said no to is not a floor you left.
+        commitShopTheft(this.store, m => this.addMessage(m));
+        EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
     }
 
     /**
@@ -3163,6 +3371,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
                 this.addMessage('You sense the way to the stairs!');
             }
+        }
+        // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
+        // Sensor by name, Map Surveyor because it subsumes it. Run outside
+        // the if/else so the reveal doesn't depend on which one fired.
+        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+            this.revealAllHiddenStairs();
+            this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
             const count = this.dungeonState.getItemLocations().length;

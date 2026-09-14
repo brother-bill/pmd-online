@@ -18,7 +18,15 @@ export interface TileState {
     };
     hasStairs?: {
         direction: 'up' | 'down';
+        /** The secret-room staircase (doc 30 §1.3), not the floor's exit. */
         hidden: boolean;
+        /**
+         * The player has laid eyes on it. Always true for the real stairs;
+         * a hidden staircase starts false and flips when the leader steps
+         * next to it (or Stair Sensor senses it) — that is what gates the
+         * sprite and the minimap marker.
+         */
+        seen: boolean;
     };
     hasTrap?: {
         trapType: string;
@@ -34,6 +42,14 @@ export interface TileState {
     };
     // Add other tile features as needed
 }
+export interface StairLocation {
+    x: number;
+    y: number;
+    direction: 'up' | 'down';
+    hidden: boolean;
+    seen: boolean;
+}
+
 interface ItemTypeTest {
     x: number;
     y: number;
@@ -64,8 +80,16 @@ export class DungeonStateManager {
     /** Walkable room tiles ringing the carpet — where the shopkeeper stands. */
     private shopDoorTiles: string[] = [];
 
-    // Process dungeon data once and extract all relevant information
-    processGenerationResult(listTiles: Tile[][]) {
+    /**
+     * Process dungeon data once and extract all relevant information.
+     *
+     * `hiddenStairsAt` is the generator's `hidden_stairs_spawn_x/y` (doc 30
+     * §1.3). It has to be passed in rather than read off the tile: PIGO's
+     * `ResolveInvalidSpawns` sets `terrain_flags.f_stairs` on BOTH
+     * staircases, so the tile itself cannot tell them apart — only the
+     * generation info can.
+     */
+    processGenerationResult(listTiles: Tile[][], hiddenStairsAt?: { x: number; y: number }) {
         this.tileStates.clear();
         this.changes.clear();
         this.monsterHouseTiles.clear();
@@ -105,10 +129,9 @@ export class DungeonStateManager {
 
                 // Check for stairs
                 if (tile.spawn_or_visibility_flags.f_stairs) {
-                    state.hasStairs = {
-                        direction: 'down',
-                        hidden: !tile.terrain_flags.f_stairs,
-                    };
+                    const hidden =
+                        !!hiddenStairsAt && hiddenStairsAt.x === x && hiddenStairsAt.y === y;
+                    state.hasStairs = { direction: 'down', hidden, seen: !hidden };
                 }
 
                 // Check for traps. The identity is resolved NOW (it is a pure
@@ -231,11 +254,15 @@ export class DungeonStateManager {
      * is the only thing that lays stairs in a real floor, and a probe (or a
      * spec) needs to be able to put a step-onto-the-stairs moment where it
      * can reach it.
+     *
+     * `hidden` lays the secret-room staircase instead (doc 30 §1.3) — it
+     * starts unseen, exactly as the generated one does, so a probe can
+     * exercise the reveal as well as the prompt.
      */
-    setStairsAt(x: number, y: number, direction: 'up' | 'down' = 'down'): void {
+    setStairsAt(x: number, y: number, direction: 'up' | 'down' = 'down', hidden = false): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
-        state.hasStairs = { direction, hidden: false };
+        state.hasStairs = { direction, hidden, seen: !hidden };
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -469,18 +496,8 @@ export class DungeonStateManager {
     }
 
     // Stair-related methods
-    getStairLocations(): {
-        x: number;
-        y: number;
-        direction: 'up' | 'down';
-        hidden: boolean;
-    }[] {
-        const locations: {
-            x: number;
-            y: number;
-            direction: 'up' | 'down';
-            hidden: boolean;
-        }[] = [];
+    getStairLocations(): StairLocation[] {
+        const locations: StairLocation[] = [];
         this.tileStates.forEach((state, key) => {
             if (state.hasStairs) {
                 const [x, y] = key.split(',').map(Number);
@@ -489,10 +506,25 @@ export class DungeonStateManager {
                     y,
                     direction: state.hasStairs.direction,
                     hidden: state.hasStairs.hidden,
+                    seen: state.hasStairs.seen,
                 });
             }
         });
         return locations;
+    }
+
+    /**
+     * Mark a hidden staircase as spotted (doc 30 §1.3). Returns true only
+     * on the transition, so the caller can announce it once — the turn
+     * engine calls this every step the leader spends beside it.
+     */
+    revealHiddenStairs(x: number, y: number): boolean {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key);
+        if (!state?.hasStairs || !state.hasStairs.hidden || state.hasStairs.seen) return false;
+        state.hasStairs.seen = true;
+        this.changes.add(key);
+        return true;
     }
 
     // Trap-related methods

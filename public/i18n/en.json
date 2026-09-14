@@ -2235,7 +2235,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "Yellow Blossoms",
+                "flowers_town_2": "Red Blossoms",
+                "flowers_town_3": "Flower Patch",
+                "flowers_town_4": "Sprout Tuft",
+                "flowers_town_5": "Bud Tuft",
+                "flowers_tropical_1": "Sunset Blooms",
+                "flowers_tropical_2": "Tropical Cluster",
+                "flowers_tropical_3": "Seaside Blooms",
+                "flowers_tropical_4": "Island Garden",
+                "flowers_tropical_5": "Coral Blooms"
             },
             "editor": {
                 "title": "Home Editor",
@@ -2915,6 +2925,15 @@
                 "offer": "Kecleon turns the {{item}} over twice. “I'll give you {{price}} Poké for it.”",
                 "accept": "Sell it",
                 "decline": "Keep it"
+            }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "Something's stirring…",
+                "approaching": "Something is approaching…",
+                "windy": "It's getting windy…",
+                "blew-out": "The wind blew you out of the dungeon!",
+                "banner-label": "Floor warning"
             }
         }
     },

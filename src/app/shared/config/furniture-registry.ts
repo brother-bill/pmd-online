@@ -1,5 +1,6 @@
 import { ObjectFrameType } from '../types/dungeon-object-types';
 import type { ObjectConfig } from '../types/dungeon-object-types';
+import { animatedObject, type AnimatedObject } from './animated-objects.config';
 import { BALANCE } from './balance.config';
 
 /**
@@ -11,7 +12,10 @@ import { BALANCE } from './balance.config';
  * placement data below, which extends the `ObjectConfig` shape dungeons
  * already render objects with.
  *
- * ART (doc 22 §8): six props exist on the CDN under `objects/` today. Every
+ * ART (doc 22 §8): sixteen props exist on the CDN under `objects/` today —
+ * the original six stills, plus the ten animated flower strips A6 added
+ * (doc 30 §3.2), which are drawn from the sheet atlas rather than a plain
+ * image and are the only rows whose art MOVES. Every
  * other launch row ships as a **labelled placeholder primitive** — a first-
  * class state, not a bug: the editor, the rules, the persistence and the
  * visiting all ship and get tested against the real catalogue shape, and a
@@ -34,8 +38,14 @@ export const FURNITURE_LAYERS: readonly FurnitureLayer[] = [
     'surface',
 ] as const;
 
-/** Price band (doc 22 §9) — the numbers themselves live in BALANCE. */
-export type FurnitureSize = 'small' | 'medium' | 'large';
+/**
+ * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
+ *
+ * `decor` is the ambient band (doc 30 A6): one-cell ornaments whose point is
+ * that you buy a dozen of them and plant a bed. Pricing a flower like a clay
+ * pot would make a flowerbed cost more than the cabin it stands beside.
+ */
+export type FurnitureSize = 'decor' | 'small' | 'medium' | 'large';
 
 /** Where a piece can be obtained. Prize/fishing sources are later tickets. */
 export type FurnitureSource = 'wares' | 'loot' | 'prize' | 'fishing';
@@ -80,6 +90,18 @@ export interface FurnitureDef extends ObjectConfig {
     lootWeight?: number;
     /** No art yet: render a labelled footprint primitive in this colour. */
     placeholder?: boolean;
+    /**
+     * This piece's art is an animated STRIP in `objects/manifest.json`, not a
+     * still PNG (doc 30 §3.2, A6) — so it is drawn from the sheet atlas
+     * through `SheetLoaderService`, never queued as a plain `load.image`
+     * (which would paint all ten frames side by side into one cell).
+     *
+     * Only the flag is here. The rate lives in `ANIMATED_OBJECTS` and the
+     * frame count in the manifest, so nothing about the art is typed twice
+     * and a re-cut sheet cannot disagree with this table.
+     * `furnitureAnimation()` is the one lookup.
+     */
+    animated?: true;
     /** Placeholder fill (also the palette swatch); ignored once art lands. */
     tint: number;
     /** Bag icon — an existing CDN `item/` sprite until furniture icons land. */
@@ -103,11 +125,25 @@ const LABELS: Record<string, string> = {
     fish_mount: 'Fish Mount', driftwood_table: 'Driftwood Table', bell: 'Bell',
     lantern_paper: 'Paper Lantern', lantern_stone: 'Stone Lantern',
     bidoof_plaque: 'Bidoof Plaque',
+    // Animated decorations (doc 30 A6). Named for what the art actually is —
+    // the strips were viewed frame by frame, not guessed from their keys.
+    flowers_town_1: 'Yellow Blossoms', flowers_town_2: 'Red Blossoms',
+    flowers_town_3: 'Flower Patch', flowers_town_4: 'Sprout Tuft',
+    flowers_town_5: 'Bud Tuft', flowers_tropical_1: 'Sunset Blooms',
+    flowers_tropical_2: 'Tropical Cluster', flowers_tropical_3: 'Seaside Blooms',
+    flowers_tropical_4: 'Island Garden', flowers_tropical_5: 'Coral Blooms',
 };
 
 type FurnitureRow = Omit<
     FurnitureDef,
-    'id' | 'name' | 'label' | 'nameKey' | 'frameType' | 'baseTexture' | 'placeholder'
+    | 'id'
+    | 'name'
+    | 'label'
+    | 'nameKey'
+    | 'frameType'
+    | 'baseTexture'
+    | 'placeholder'
+    | 'animated'
 >;
 
 /** Real CDN props (`objects/<Name>.<Flip|None>.png`), live-checked doc 22 §8. */
@@ -121,6 +157,15 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         baseTexture,
         ...rest,
     };
+}
+
+/**
+ * A prop whose CDN art is an ANIMATED strip (doc 30 §3.2). Identical to
+ * `prop()` except for the flag the loaders key off; `baseTexture` is the
+ * manifest key, which is what makes one lookup enough.
+ */
+function animatedProp(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef {
+    return { ...prop(id, baseTexture, rest), animated: true };
 }
 
 /** A catalogue row whose art has not been drawn yet (doc 22 §8). */
@@ -208,6 +253,136 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 4,
         tint: 0xe07a34,
         itemTexture: 'Stone_Red.None',
+    }),
+
+    // ─── animated decorations (doc 30 §3.2, A6) ───
+    // Real art, and the first rows whose art MOVES: ten flower strips that
+    // sway. They are the cheap band on purpose (`size: 'decor'`) — the point
+    // of a flower is a bed of them, and the plot gives every instance its own
+    // starting frame so a bed does not sway in lockstep.
+    //
+    // Footprints are chosen against the sheet's own frame size (16–40px on a
+    // 16px cell), not guessed: `animated-objects.config.spec.ts` fails a row
+    // whose cells would stretch its art past ±50%.
+    animatedProp('flowers_town_1', 'Flowers_Town_1.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xe8d24a,
+        itemTexture: 'Seed_Green.None',
+    }),
+    animatedProp('flowers_town_2', 'Flowers_Town_2.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xd0563a,
+        itemTexture: 'Seed_Red.None',
+    }),
+    animatedProp('flowers_town_3', 'Flowers_Town_3.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xe07fa8,
+        itemTexture: 'Seed_DarkBlue.None',
+    }),
+    animatedProp('flowers_town_4', 'Flowers_Town_4.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x7fb84f,
+        itemTexture: 'Seed_Green.None',
+    }),
+    animatedProp('flowers_town_5', 'Flowers_Town_5.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x6fa84a,
+        itemTexture: 'Seed_Green.None',
+    }),
+    animatedProp('flowers_tropical_1', 'Flowers_Tropical_1.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xe0862f,
+        itemTexture: 'Seed_Red.None',
+    }),
+    animatedProp('flowers_tropical_2', 'Flowers_Tropical_2.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x4fb0c8,
+        itemTexture: 'Seed_DarkBlue.None',
+    }),
+    animatedProp('flowers_tropical_3', 'Flowers_Tropical_3.Flip', {
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xe8d86a,
+        itemTexture: 'Seed_Green.None',
+    }),
+    animatedProp('flowers_tropical_4', 'Flowers_Tropical_4.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xd868a8,
+        itemTexture: 'Seed_Red.None',
+    }),
+    animatedProp('flowers_tropical_5', 'Flowers_Tropical_5.Flip', {
+        footprint: { w: 2, h: 2 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xd8813a,
+        itemTexture: 'Seed_DarkBlue.None',
     }),
 
     // ─── core catalogue: art pending (doc 22 §8, ~24 pieces) ───
@@ -637,6 +812,21 @@ export const FURNITURE_REGISTRY: Record<string, FurnitureDef> = Object.fromEntri
 
 export function getFurnitureDef(id: string): FurnitureDef | undefined {
     return FURNITURE_REGISTRY[id];
+}
+
+/**
+ * How this piece's strip plays, or undefined for the still props (doc 30
+ * §3.2). The `baseTexture` IS the manifest key, so one lookup answers both
+ * "is this animated" and "at what rate" — there is no second table to keep
+ * in step, and the frame count still comes from the manifest at load time.
+ */
+export function furnitureAnimation(def: FurnitureDef): AnimatedObject | undefined {
+    return def.animated ? animatedObject(def.baseTexture) : undefined;
+}
+
+/** Every piece drawn from an animated strip — what a scene has to preload. */
+export function animatedFurniture(): FurnitureDef[] {
+    return Object.values(FURNITURE_REGISTRY).filter(def => def.animated);
 }
 
 /** Buy/sell price for a piece, from its size band (doc 22 §9). */

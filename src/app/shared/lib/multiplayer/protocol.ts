@@ -286,6 +286,14 @@ export type FloorEventBody =
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string }
+    /**
+     * The floor's turn limit ran out (doc 30 §1.3). Carries nothing: the
+     * counter is the shared floor clock and every client already has the
+     * same number — what the party needs the host for is the DECISION that
+     * the run is over now, ordered once, so two clients a round apart don't
+     * settle two different collapses.
+     */
+    | { kind: 'windEjected' }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };

@@ -37,6 +37,21 @@ describe('terrain-traversal', () => {
         expect(canEnterTile(1, t, 'lava')).toBe(true);
     });
 
+    it('a chasm is a hole, not a liquid: airborne only', () => {
+        // Doc 30 §1.3. Swimming, fire-walking and phasing are all irrelevant
+        // to a gap in the floor — only flight crosses it, and falling in is
+        // deliberately not modelled, so it is simply impassable to the rest.
+        expect(canEnterTile(1, traversalFor(['Normal', 'Flying']), 'chasm')).toBe(true);
+        expect(canEnterTile(1, traversalFor(['Psychic'], ['Levitate']), 'chasm')).toBe(true);
+        expect(canEnterTile(1, traversalFor(['Water']), 'chasm')).toBe(false);
+        expect(canEnterTile(1, traversalFor(['Fire']), 'chasm')).toBe(false);
+        expect(canEnterTile(1, traversalFor(['Ghost']), 'chasm')).toBe(false);
+        // …a Ghost still phases through the WALL beside the chasm
+        expect(canEnterTile(0, traversalFor(['Ghost']), 'chasm')).toBe(true);
+        // Nothing burns on one
+        expect(burnsOnTile(1, traversalFor(['Normal', 'Flying']), 'chasm')).toBe(false);
+    });
+
     it('grounded mons only walk plain floor', () => {
         const t = traversalFor(['Normal']);
         expect(canEnterTile(0, t, 'water')).toBe(false);
@@ -73,5 +88,12 @@ describe('terrain-traversal', () => {
         expect(createEntityStats('Bidoof', 5).traversal?.water).toBe(false);
         // Levitate in a non-primary slot still counts
         expect(createEntityStats('Gengar', 5).traversal?.walls).toBe(true);
+        // Chasm rides the same derivation: flight only
+        expect(createEntityStats('Pidgey', 5).traversal?.chasm).toBe(true);
+        expect(createEntityStats('Bronzor', 5).traversal?.chasm).toBe(true); // Levitate
+        // Gastly LEVITATES, so it crosses a chasm; a Ghost without it doesn't
+        expect(createEntityStats('Gastly', 5).traversal?.chasm).toBe(true);
+        expect(createEntityStats('Shuppet', 5).traversal?.chasm).toBe(false);
+        expect(createEntityStats('Piplup', 5).traversal?.chasm).toBe(false);
     });
 });

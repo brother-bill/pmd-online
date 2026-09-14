@@ -17,7 +17,11 @@ import type {
 } from '../../../types/dungeon-generation';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
 import { floorSeedFrom } from '../rng';
-import { getFloorItemDensity } from '../../../config/balance.config';
+import {
+    BALANCE,
+    getFloorItemDensity,
+    getSecondaryTerrainDensity,
+} from '../../../config/balance.config';
 
 /** How many fresh layouts to try before repairing the last one by carving. */
 const MAX_REACHABILITY_ATTEMPTS = 12;
@@ -42,6 +46,8 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
     // pour out the same 4–7 items per floor as the endgame (see
     // BALANCE.floorItemDensityByDL).
     const item_density = getFloorItemDensity(dl);
+    // Rivers and lakes thicken with depth too (BALANCE.secondaryTerrainDensityByDL).
+    const secondary_terrain_density = getSecondaryTerrainDensity(dl);
     if (dl <= 5) {
         return {
             layout: FloorLayout.LAYOUT_SMALL,
@@ -49,6 +55,7 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
             floor_connectivity: 10,
             num_extra_hallways: 4,
             item_density,
+            secondary_terrain_density,
         };
     }
     if (dl <= 14) {
@@ -57,9 +64,33 @@ export function floorGenerationProps(dl: number): Partial<FloorProperties> {
             room_density: 5,
             num_extra_hallways: 6,
             item_density,
+            secondary_terrain_density,
         };
     }
-    return { item_density }; // otherwise full-size LAYOUT_LARGE defaults
+    // otherwise full-size LAYOUT_LARGE defaults
+    return { item_density, secondary_terrain_density };
+}
+
+/**
+ * Does THIS floor carry a hidden staircase? (doc 30 §1.3)
+ *
+ * A pure function of the floor seed, so it is authority bucket 1 (doc 10
+ * §2.1): every peer in a party derives the same answer with no wire traffic
+ * and no roll, and a quicksave resume rebuilds the same floor later. It
+ * deliberately does NOT draw from the gameplay rng stream — that stream is
+ * consumed by item/trap/spawn rolls whose order would shift if a roll were
+ * added ahead of them, which would re-roll every seeded floor in the game.
+ *
+ * Free-roam (seed `undefined`) never rolls one: an unseeded floor has no
+ * run to detour from.
+ */
+export function floorHasHiddenStairs(seed: number | undefined): boolean {
+    if (seed === undefined) return false;
+    let h = (seed ^ 0x4a1d357b) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+    h = (h ^ (h >>> 16)) >>> 0;
+    return h / 0x100000000 < BALANCE.hiddenStairsChance;
 }
 
 export class DungeonGenerator {
@@ -130,12 +161,23 @@ export class DungeonGenerator {
             secondary_structures_budget: 2,
             room_flags: {
                 f_room_imperfections: true,
-                f_secondary_terrain_generation: false,
+                // Rivers and lakes ON (doc 30 §1.3). The pass only converts
+                // WALL tiles (`SetSecondaryTerrainOnWall`) and is reverted
+                // on stairs / shop / Monster House tiles, so it can never
+                // flood a room, a corridor or the way out — it opens
+                // shortcuts through the rock for whoever can cross them.
+                f_secondary_terrain_generation: true,
             },
-            hidden_stairs_type: HiddenStairsType.HIDDEN_STAIRS_NONE,
+            // The secret-room detour (doc 30 §1.3): a hidden staircase in
+            // ADDITION to the real one, on floors the caller rolled one for.
+            hidden_stairs_type: config.hiddenStairs
+                ? HiddenStairsType.HIDDEN_STAIRS_SECRET_ROOM
+                : HiddenStairsType.HIDDEN_STAIRS_NONE,
             floor_number: 0,
             fixed_room_id: 1,
-            secondary_terrain_density: 50,
+            // Free-roam/debug default: the mid-game full-size figure. A
+            // registry run overrides it per DL (floorGenerationProps).
+            secondary_terrain_density: getSecondaryTerrainDensity(20),
             hidden_stairs_spawn_chance: 100,
             // Caller overrides (e.g. small early-dungeon layouts) win
             ...overrides,

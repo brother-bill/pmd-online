@@ -7,6 +7,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import type { MinimapStair } from '../../../lib/dungeon/turn-system';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 
 const PIXELS_PER_TILE = 6;
@@ -88,7 +89,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         entities: { position: { x: number; y: number }; isPlayer: boolean; isAlly: boolean }[],
         exploredTiles: string[],
         terrainData: number[][] | null,
-        stairs: { x: number; y: number }[],
+        stairs: MinimapStair[],
         items: { x: number; y: number }[],
         blink: boolean,
     ): void {
@@ -150,10 +151,11 @@ export class DungeonMinimapComponent implements OnDestroy {
             dot(item.x, item.y, '#3aa0ff');
         }
 
-        // Stairs: hollow cyan square
+        // Stairs: hollow cyan square — gold for the hidden staircase, which
+        // only reaches this list once it has been seen (doc 30 §1.3)
         for (const stair of stairs) {
             if (!exploredSet.has(`${stair.x},${stair.y}`)) continue;
-            ctx.strokeStyle = '#33ffee';
+            ctx.strokeStyle = stair.hidden ? '#ffcc33' : '#33ffee';
             ctx.lineWidth = 2;
             ctx.strokeRect(
                 stair.x * PIXELS_PER_TILE + 1,
