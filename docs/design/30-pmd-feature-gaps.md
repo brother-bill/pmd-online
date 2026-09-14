@@ -94,8 +94,8 @@ and the scene now queues them from the table rather than a literal list.
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
 | Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
-| Ally tactics | partial 2 of ~6 | `'normal' \| 'retreat'` (`dungeon-turn.store.ts:51`) |
-| Leader switch mid-dungeon | missing | hub dialog only |
+| Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
+| Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
 | Wonder Mail / rescue codes | missing | doc 16 tier 3 |
 
 ### 1.6 Combat
@@ -125,7 +125,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
 6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
 7. **Secondary terrain generation on** — lights up a finished traversal system.
-8. **Ally tactics menu + mid-dungeon leader switch.**
+8. ~~Ally tactics menu + mid-dungeon leader switch.~~ **Done (G8, 2026-09-14.)**
 9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
 10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
 
