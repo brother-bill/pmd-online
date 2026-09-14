@@ -14,6 +14,12 @@ export interface DungeonGenerationConfig {
     seed?: number;
     /** Per-dungeon overrides merged over the generator's defaults. */
     floorProperties?: Partial<FloorProperties>;
+    /**
+     * Spawn a hidden staircase alongside the real one (doc 30 §1.3). The
+     * caller decides — `floorHasHiddenStairs(floorSeed)` is the seeded roll
+     * every peer agrees on.
+     */
+    hiddenStairs?: boolean;
     advancedSettings?: AdvancedGenerationSettings;
     generationConstants?: GenerationConstants;
     dungeonData?: Dungeon;
