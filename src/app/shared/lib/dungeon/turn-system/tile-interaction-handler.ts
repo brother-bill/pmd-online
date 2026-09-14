@@ -2,6 +2,7 @@ import { EventBus, AppEvents } from '../../../events';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID } from '../../../config/item-registry';
 import type { DungeonStateManager } from '../dungeon-state';
+import { commitShopTheft } from '../kecleon-shop';
 import { chance } from '../rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
@@ -17,7 +18,7 @@ export { TrapType };
 export const TRAP_POOL: TrapType[] = TRAP_DEFS.map(def => def.type);
 
 export interface TileInteractionResult {
-    type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'none';
+    type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'shop-checkout' | 'none';
     haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
@@ -69,11 +70,30 @@ export class TileInteractionHandler {
         // so this runs even when the player's tile carries no state at all
         this.checkAdjacentMissionClients(pos, context);
 
+        // Kecleon's counter (doc 30 §1.3): stepping OFF the carpet with wares
+        // you haven't paid for is what opens the pay-up sheet. Checked before
+        // the tile's own contents — and before the carpet's own tiles below —
+        // because it is the SHOPKEEPER stopping you, not the tile.
+        //
+        // (`?.` on the store's own methods, like the `stats?` tolerance
+        // above: spec harnesses hand this handler partial store stubs, and a
+        // shop-less floor must not be the thing that makes them throw.)
+        const onCarpet = this.dungeonState.isShopTileAt(pos.x, pos.y);
+        this.store.setOnShopCarpet?.(onCarpet);
+        const unpaid = this.store.unpaidItems?.() ?? [];
+        if (!onCarpet && unpaid.length > 0 && !this.store.shopHostile?.()) {
+            return { type: 'shop-checkout' };
+        }
+
         const tileState = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (!tileState) return { type: 'none' };
 
         // Priority 1: Stairs
         if (tileState.hasStairs) {
+            // Down the stairs with unpaid goods IS the theft (no sheet — the
+            // shop is behind you). Committed BEFORE the floor advances, so
+            // the ledger is settled while the floor it belongs to still exists.
+            commitShopTheft(this.store, m => context.addMessage(m));
             const floor = this.store.floorNumber() + 1;
             context.addMessage('You found stairs! Moving to the next floor...');
             EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
@@ -84,6 +104,12 @@ export class TileInteractionHandler {
         if (tileState.hasItem && !tileState.hasItem.pickedUp) {
             const itemKey = tileState.hasItem.itemKey;
             const count = tileState.hasItem.count ?? 1;
+            // A ware on the carpet is held for purchase, not owned. Once the
+            // brothers are hostile the shelf is just floor loot — there is
+            // nobody left behind the counter to charge you.
+            if (tileState.hasItem.shopPrice !== undefined && !this.store.shopHostile?.()) {
+                return this.holdShopItem(pos, itemKey, count, tileState.hasItem.shopPrice, context);
+            }
             // Poké piles bypass the bag entirely: the whole pile lands in
             // run-locked money (banked on a successful exit, doc 03)
             if (itemKey === POKE_MONEY_ITEM_ID) {
@@ -107,6 +133,37 @@ export class TileInteractionHandler {
 
         // Priority 3: Trap
         return this.checkTrapTile(entity, pos, context);
+    }
+
+    /**
+     * Pick a ware up off Kecleon's carpet (doc 30 §1.3). It enters the bag —
+     * that is how you carry it to the counter — and the unpaid ledger, which
+     * is what makes it still his.
+     *
+     * No full-bag SWAP here, unlike floor loot: trading one of your stacks
+     * onto a shop tile would either gift Kecleon an item or mint one out of
+     * his shelf, depending on which way the price went. A full bag simply
+     * cannot pick the ware up.
+     */
+    private holdShopItem(
+        pos: GridPosition,
+        itemKey: string,
+        count: number,
+        price: number,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        if (!this.store.addToInventory(itemKey, count)) {
+            context.addMessage('Kecleon: “Your bag is full, friend! Make some room first.”');
+            return { type: 'none' };
+        }
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        this.store.holdForPurchase({ itemKey, count, price, from: { x: pos.x, y: pos.y } });
+        context.addMessage(`You picked up the ${itemName}. Kecleon wants ${price} Poké for it.`);
+        // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
+        // rejected claim rolls the hold back with the item (scene handler).
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        return { type: 'item', itemKey };
     }
 
     /**

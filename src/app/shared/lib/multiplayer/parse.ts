@@ -350,6 +350,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'forfeit':
             return { kind: 'forfeit' };
+        // Theft (doc 30 §1.3) carries no payload at all — no item, no
+        // amount. There is nothing here a hostile peer could inflate.
+        case 'kecleonTheft':
+            return { kind: 'kecleonTheft' };
         case 'defeatEnemy': {
             const enemyId = id(raw['enemyId']);
             if (!enemyId) return null;
@@ -627,6 +631,11 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const reason = oneOf(raw['reason'], ['occupied', 'allowance'] as const);
             if (!peerId || !at || !reason) return null;
             return { kind: 'moveRejected', peerId, at, reason };
+        }
+        case 'shopTurnedHostile': {
+            const byPeerId = id(raw['byPeerId']);
+            if (!byPeerId) return null;
+            return { kind: 'shopTurnedHostile', byPeerId };
         }
         case 'peerLeftFloor': {
             const peerId = id(raw['peerId']);

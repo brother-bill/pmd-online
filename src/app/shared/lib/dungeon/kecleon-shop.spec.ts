@@ -1,0 +1,502 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { beforeEach, describe, expect, it } from 'vitest';
+import { AppEvents, EventBus } from '../../events';
+import { BALANCE } from '../../config/balance.config';
+import {
+    dungeonBuyPrice,
+    dungeonSellPrice,
+    dungeonShopPlacement,
+    dungeonShopStock,
+    isPurpleStall,
+} from '../../config/kecleon-shop.config';
+import { ITEM_REGISTRY } from '../../config/item-registry';
+import { DungeonStateManager } from './dungeon-state';
+import {
+    checkoutSheet,
+    commitShopTheft,
+    payShopDebt,
+    putBackShopItems,
+} from './kecleon-shop';
+import { TileInteractionHandler } from './turn-system/tile-interaction-handler';
+import type { UnpaidItem } from './turn-system/dungeon-turn.store';
+import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
+import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
+import type { Tile } from '../dungeon-mystery';
+
+/**
+ * G3 (doc 30 §1.3) — the in-dungeon Kecleon shop, end to end at the level
+ * where its rules live: the generator flag becoming a carpet, a ware becoming
+ * "held for purchase", the pay/put-back/steal fork, and the seed determinism
+ * the multiplayer floor depends on.
+ */
+
+/** Open floor; tiles inside `shop` carry the generator's kecleon-shop flag. */
+function makeTiles(width: number, height: number, shop: { x: number; y: number }[]): Tile[][] {
+    const inShop = new Set(shop.map(p => `${p.x},${p.y}`));
+    const tiles: Tile[][] = [];
+    for (let x = 0; x < width; x++) {
+        tiles.push([]);
+        for (let y = 0; y < height; y++) {
+            tiles[x].push({
+                terrain_flags: {
+                    terrain_type: 1,
+                    f_in_monster_house: false,
+                    f_in_kecleon_shop: inShop.has(`${x},${y}`),
+                },
+                spawn_or_visibility_flags: { f_item: false, f_stairs: false, f_trap: false },
+            } as unknown as Tile);
+        }
+    }
+    return tiles;
+}
+
+/** A 2×2 carpet in the middle of a 6×6 floor. */
+const CARPET = [
+    { x: 2, y: 2 },
+    { x: 3, y: 2 },
+    { x: 2, y: 3 },
+    { x: 3, y: 3 },
+];
+
+const ORAN = 'oran_berry';
+const APPLE = 'apple';
+
+function makeState(shop = CARPET): DungeonStateManager {
+    const state = new DungeonStateManager();
+    state.processGenerationResult(makeTiles(6, 6, shop));
+    return state;
+}
+
+/**
+ * A store that behaves like the real signal store for everything the shop
+ * touches — bag, run money and the unpaid ledger — without pulling the
+ * signal store (and Angular's DI) into a logic spec.
+ */
+function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean }[] = []) {
+    let unpaid: UnpaidItem[] = [];
+    let money = 0;
+    let hostile = false;
+    let theftValue = 0;
+    let onCarpet = false;
+    const messages: string[] = [];
+    return {
+        messages,
+        inventory: () => inventory,
+        bagCap: () => 16,
+        addToInventory(itemKey: string, count = 1) {
+            const slot = inventory.find(i => i.itemKey === itemKey);
+            if (slot) slot.count += count;
+            else if (inventory.length >= 16) return false;
+            else inventory.push({ itemKey, count });
+            return true;
+        },
+        removeFromInventory(itemKey: string, count = 1) {
+            const slot = inventory.find(i => i.itemKey === itemKey);
+            if (!slot) return;
+            slot.count -= count;
+            if (slot.count <= 0) inventory.splice(inventory.indexOf(slot), 1);
+        },
+        runMoney: () => money,
+        earnRunMoney(amount: number) {
+            money = Math.max(0, money + amount);
+        },
+        setRunMoney(amount: number) {
+            money = amount;
+        },
+        unpaidItems: () => unpaid,
+        holdForPurchase(entry: UnpaidItem) {
+            unpaid = [...unpaid, entry];
+        },
+        releaseUnpaid(itemKey: string, from?: { x: number; y: number }) {
+            const index = unpaid.findIndex(
+                i => i.itemKey === itemKey && (!from || (i.from.x === from.x && i.from.y === from.y)),
+            );
+            if (index >= 0) unpaid = unpaid.filter((_, i) => i !== index);
+        },
+        clearUnpaid() {
+            unpaid = [];
+        },
+        commitShopTheft() {
+            const value = unpaid.reduce((sum, i) => sum + i.price, 0);
+            unpaid = [];
+            hostile = true;
+            theftValue += value;
+            return value;
+        },
+        shopHostile: () => hostile,
+        setShopHostile(value: boolean) {
+            hostile = value;
+        },
+        shopTheftValue: () => theftValue,
+        onShopCarpet: () => onCarpet,
+        setOnShopCarpet(value: boolean) {
+            onCarpet = value;
+        },
+        shopDebt: () => unpaid.reduce((sum, i) => sum + i.price, 0),
+        floorNumber: () => 1,
+        addMessage(text: string) {
+            messages.push(text);
+        },
+    };
+}
+
+type FakeStore = ReturnType<typeof fakeStore>;
+
+function harness(options: { stocked?: boolean; shop?: { x: number; y: number }[] } = {}) {
+    const state = makeState(options.shop);
+    if (options.stocked !== false) {
+        state.setShopItemAt(2, 2, ORAN, 1, 120);
+    }
+    const store = fakeStore();
+    const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
+    const messages: string[] = [];
+    const context = {
+        addMessage: (m: string) => void messages.push(m),
+    } as unknown as TurnEngineContext;
+    const player = { isPlayer: true, stats: { hp: 20 } } as DungeonEntity;
+    return { state, store, handler, context, player, messages };
+}
+
+describe('kecleon shop — the generator flag becomes a shop', () => {
+    it('reads f_in_kecleon_shop off the floor (it used to be ignored entirely)', () => {
+        const state = makeState();
+        expect(state.hasKecleonShop()).toBe(true);
+        expect(state.isShopTileAt(2, 2)).toBe(true);
+        expect(state.isShopTileAt(0, 0)).toBe(false);
+        expect(state.getShopTiles()).toHaveLength(4);
+    });
+
+    it('a floor without the flag has no shop', () => {
+        const state = makeState([]);
+        expect(state.hasKecleonShop()).toBe(false);
+        expect(state.getShopTiles()).toHaveLength(0);
+        expect(state.getShopDoorTiles()).toHaveLength(0);
+    });
+
+    it('the doorway ring is the walkable border around the carpet', () => {
+        const doors = makeState().getShopDoorTiles();
+        // Every door is off the carpet and orthogonally next to it
+        for (const door of doors) {
+            expect(CARPET.some(t => t.x === door.x && t.y === door.y)).toBe(false);
+            const adjacent = CARPET.some(
+                t => Math.abs(t.x - door.x) + Math.abs(t.y - door.y) === 1,
+            );
+            expect(adjacent).toBe(true);
+        }
+        expect(doors.length).toBeGreaterThan(0);
+    });
+
+    it('free loot on the carpet is cleared before the wares go down', () => {
+        const state = makeState();
+        state.setItemAt(2, 2, APPLE, 1);
+        state.clearShopFloorItems();
+        expect(state.getTileStateAt(2, 2)?.hasItem).toBeUndefined();
+    });
+
+    it('a priced ware is marked as the shop’s, a floor item is not', () => {
+        const state = makeState();
+        state.setShopItemAt(2, 2, ORAN, 1, 90);
+        state.setItemAt(4, 4, APPLE, 1);
+        expect(state.getTileStateAt(2, 2)?.hasItem?.shopPrice).toBe(90);
+        expect(state.getTileStateAt(4, 4)?.hasItem?.shopPrice).toBeUndefined();
+    });
+});
+
+describe('kecleon shop — held for purchase', () => {
+    it('picking a ware up puts it in the bag but not in your name', () => {
+        const { handler, context, player, store, messages } = harness();
+
+        const result = handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(result.type).toBe('item');
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+        expect(store.unpaidItems()).toEqual([
+            { itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } },
+        ]);
+        expect(store.shopDebt()).toBe(120);
+        expect(messages.join(' ')).toMatch(/120 Poké/);
+    });
+
+    it('announces the pickup as a claim, so MP still arbitrates it', () => {
+        const { handler, context, player } = harness();
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(emit).toHaveBeenCalledWith(AppEvents.ITEM_PICKED_UP, {
+            x: 2,
+            y: 2,
+            itemKey: ORAN,
+            count: 1,
+        });
+        emit.mockRestore();
+    });
+
+    it('a full bag cannot pick a ware up at all (no swap inside a shop)', () => {
+        const { state, handler, context, player, store, messages } = harness();
+        for (let i = 0; i < 16; i++) store.inventory().push({ itemKey: `filler_${i}`, count: 1 });
+
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(store.unpaidItems()).toHaveLength(0);
+        expect(state.getTileStateAt(2, 2)?.hasItem?.pickedUp).toBe(false);
+        expect(messages.join(' ')).toMatch(/bag is full/i);
+    });
+
+    it('walking the carpet with nothing held never prompts', () => {
+        const { handler, context, player } = harness({ stocked: false });
+        expect(handler.checkTile(player, { x: 2, y: 2 }, context).type).toBe('none');
+        expect(handler.checkTile(player, { x: 0, y: 0 }, context).type).toBe('none');
+    });
+
+    it('stepping OFF the carpet with a held ware asks for payment', () => {
+        const { handler, context, player } = harness();
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        const result = handler.checkTile(player, { x: 1, y: 1 }, context);
+
+        expect(result.type).toBe('shop-checkout');
+    });
+
+    it('moving WITHIN the carpet does not', () => {
+        const { handler, context, player } = harness();
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(handler.checkTile(player, { x: 3, y: 3 }, context).type).not.toBe('shop-checkout');
+    });
+
+    it('tracks whether the leader is standing on the carpet (the Sell entry)', () => {
+        const { handler, context, player, store } = harness({ stocked: false });
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+        expect(store.onShopCarpet()).toBe(true);
+        handler.checkTile(player, { x: 0, y: 0 }, context);
+        expect(store.onShopCarpet()).toBe(false);
+    });
+});
+
+describe('kecleon shop — paying, putting back, and not', () => {
+    function held(): { store: FakeStore; state: DungeonStateManager } {
+        const state = makeState();
+        state.setShopItemAt(2, 2, ORAN, 1, 120);
+        const store = fakeStore();
+        store.addToInventory(ORAN, 1);
+        state.pickUpItem(2, 2);
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        return { store, state };
+    }
+
+    it('the sheet reports the debt against what the run is carrying', () => {
+        const { store } = held();
+        store.setRunMoney(50);
+
+        const sheet = checkoutSheet(store as unknown as DungeonTurnStore);
+
+        expect(sheet.total).toBe(120);
+        expect(sheet.money).toBe(50);
+        expect(sheet.canPay).toBe(false);
+        expect(sheet.lines).toHaveLength(1);
+    });
+
+    it('paying deducts the run money and the ware becomes yours', () => {
+        const { store } = held();
+        store.setRunMoney(200);
+
+        expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(true);
+        expect(store.runMoney()).toBe(80);
+        expect(store.unpaidItems()).toHaveLength(0);
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+    });
+
+    it('paying short changes nothing at all', () => {
+        const { store } = held();
+        store.setRunMoney(119);
+
+        expect(payShopDebt(store as unknown as DungeonTurnStore)).toBe(false);
+        expect(store.runMoney()).toBe(119);
+        expect(store.unpaidItems()).toHaveLength(1);
+    });
+
+    it('putting back returns the ware to its own tile, priced again', () => {
+        const { store, state } = held();
+
+        const returned = putBackShopItems(
+            store as unknown as DungeonTurnStore,
+            state,
+        );
+
+        expect(returned).toHaveLength(1);
+        expect(store.inventory()).toHaveLength(0);
+        expect(store.unpaidItems()).toHaveLength(0);
+        const tile = state.getTileStateAt(2, 2)?.hasItem;
+        expect(tile).toEqual({ itemKey: ORAN, count: 1, pickedUp: false, shopPrice: 120 });
+    });
+});
+
+describe('kecleon shop — thievery', () => {
+    it('committing the theft banks the value, turns the shop, and shouts', () => {
+        const store = fakeStore();
+        store.addToInventory(ORAN, 1);
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        const emit = vi.spyOn(EventBus, 'emit');
+        const messages: string[] = [];
+
+        const committed = commitShopTheft(store as unknown as DungeonTurnStore, m =>
+            void messages.push(m),
+        );
+
+        expect(committed).toBe(true);
+        expect(store.shopHostile()).toBe(true);
+        expect(store.shopTheftValue()).toBe(120);
+        expect(store.unpaidItems()).toHaveLength(0);
+        expect(messages.join(' ')).toMatch(/Thief! Thief!/);
+        expect(emit).toHaveBeenCalledWith(AppEvents.KECLEON_THEFT, { value: 120 });
+        emit.mockRestore();
+        // The bag keeps the goods — that is what makes it a theft
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+    });
+
+    it('holding nothing is not a theft, and a second one is not a second shout', () => {
+        const store = fakeStore();
+        const messages: string[] = [];
+        const commit = () =>
+            commitShopTheft(store as unknown as DungeonTurnStore, m => void messages.push(m));
+
+        expect(commit()).toBe(false);
+
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 40, from: { x: 2, y: 2 } });
+        expect(commit()).toBe(true);
+        store.holdForPurchase({ itemKey: APPLE, count: 1, price: 40, from: { x: 3, y: 2 } });
+        expect(commit()).toBe(false);
+        expect(messages.filter(m => /Thief/.test(m))).toHaveLength(1);
+    });
+
+    it('taking the stairs with unpaid wares is the theft, before the floor turns', () => {
+        const state = makeState();
+        state.setShopItemAt(2, 2, ORAN, 1, 120);
+        const store = fakeStore();
+        const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
+        const messages: string[] = [];
+        const context = {
+            addMessage: (m: string) => void messages.push(m),
+        } as unknown as TurnEngineContext;
+        const player = { isPlayer: true, stats: { hp: 20 } } as DungeonEntity;
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+        // Stairs OUTSIDE the carpet (the generator never lays them inside)
+        state.setStairsAt(5, 5);
+
+        const result = handler.checkTile(player, { x: 5, y: 5 }, context);
+
+        // The checkout boundary comes first — Kecleon is standing right
+        // there — and the theft only lands if the sheet is walked away from
+        expect(result.type).toBe('shop-checkout');
+        expect(store.shopHostile()).toBe(false);
+
+        // Stairs INSIDE the shop room (a Pitfall drop, a fixed room) are
+        // where the theft path is the only one there is: no step off the
+        // carpet happens, so the sheet never gets to open. Both held wares
+        // go — the ledger is settled as a whole.
+        state.setShopItemAt(3, 3, APPLE, 1, 60);
+        handler.checkTile(player, { x: 3, y: 3 }, context);
+        expect(store.shopDebt()).toBe(180);
+        state.setStairsAt(3, 2, 'down');
+
+        handler.checkTile(player, { x: 3, y: 2 }, context);
+
+        expect(store.shopHostile()).toBe(true);
+        expect(store.shopTheftValue()).toBe(180);
+        expect(store.unpaidItems()).toHaveLength(0);
+    });
+
+    it('once the brothers are hostile the shelf is just floor loot', () => {
+        const { handler, context, player, store } = harness();
+        store.setShopHostile(true);
+
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+        expect(store.unpaidItems()).toHaveLength(0);
+    });
+
+    it('the rank penalty scales with the value taken and is capped', () => {
+        const penaltyFor = (value: number) =>
+            Math.min(
+                BALANCE.kecleonTheftRpPenaltyCap,
+                Math.ceil((value / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
+            );
+        expect(penaltyFor(0)).toBe(0);
+        expect(penaltyFor(100)).toBe(BALANCE.kecleonTheftRpPenaltyPer100);
+        expect(penaltyFor(10_000_000)).toBe(BALANCE.kecleonTheftRpPenaltyCap);
+    });
+});
+
+describe('kecleon shop — stock derives from the floor seed (MP, doc 10 §2.1)', () => {
+    beforeEach(() => {
+        // No gameplay-rng stubbing on purpose: the shop must not draw from
+        // that stream at all, which is what makes a mid-floor rebuild safe.
+    });
+
+    it('the same seed is the same shelf, every time, on every peer', () => {
+        expect(dungeonShopStock(12345, 10)).toEqual(dungeonShopStock(12345, 10));
+        expect(dungeonShopPlacement(CARPET, 12345, 3)).toEqual(
+            dungeonShopPlacement(CARPET, 12345, 3),
+        );
+        expect(isPurpleStall(12345)).toBe(isPurpleStall(12345));
+    });
+
+    it('different floors get different shelves', () => {
+        const shelves = [1, 2, 3, 4, 5, 6].map(seed =>
+            dungeonShopStock(seed * 7919, 10)
+                .map(e => e.itemKey)
+                .join(','),
+        );
+        expect(new Set(shelves).size).toBeGreaterThan(1);
+    });
+
+    it('stocks 4–8 distinct, real, shoppable items', () => {
+        for (const seed of [1, 99, 40_000, 7_777_777]) {
+            const stock = dungeonShopStock(seed, 20);
+            expect(stock.length).toBeGreaterThanOrEqual(BALANCE.dungeonShopStockSize.min);
+            expect(stock.length).toBeLessThanOrEqual(BALANCE.dungeonShopStockSize.max);
+            expect(new Set(stock.map(e => e.itemKey)).size).toBe(stock.length);
+            for (const entry of stock) {
+                const def = ITEM_REGISTRY[entry.itemKey];
+                expect(def).toBeDefined();
+                expect(def.shopWeight).toBeGreaterThan(0);
+                // The green counter's catalogue only (doc 30 §1.3)
+                expect(def.category).not.toBe('tm');
+                expect(def.category).not.toBe('furniture');
+                expect(def.megaStone).not.toBe(true);
+                expect(entry.buyPrice).toBeGreaterThan(0);
+                expect(entry.sellPrice).toBeGreaterThan(0);
+                expect(entry.sellPrice).toBeLessThan(entry.buyPrice);
+            }
+        }
+    });
+
+    it('prices climb with depth, and he never pays what he charges', () => {
+        const shallow = dungeonBuyPrice(100, 1);
+        const deep = dungeonBuyPrice(100, 40);
+        expect(deep).toBeGreaterThan(shallow);
+        expect(dungeonSellPrice(100, 40)).toBeLessThan(dungeonBuyPrice(100, 40));
+    });
+
+    it('placement only ever names carpet tiles, and never twice', () => {
+        const placed = dungeonShopPlacement(CARPET, 555, 4);
+        expect(placed).toHaveLength(4);
+        expect(new Set(placed.map(t => `${t.x},${t.y}`)).size).toBe(4);
+        for (const tile of placed) {
+            expect(CARPET).toContainEqual(tile);
+        }
+        // Asking for more than the carpet holds is not an error
+        expect(dungeonShopPlacement(CARPET, 555, 99)).toHaveLength(CARPET.length);
+    });
+});

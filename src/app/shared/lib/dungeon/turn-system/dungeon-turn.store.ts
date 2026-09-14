@@ -15,6 +15,21 @@ export interface InventoryItem {
     sticky?: boolean;
 }
 
+/**
+ * A ware carried off Kecleon's carpet but not yet paid for (doc 30 §1.3).
+ * It IS in the bag — that is how you carry it to the counter — but it is not
+ * yours: stepping off the carpet with one opens the pay-up sheet, and
+ * leaving the floor with one makes every Kecleon on it hostile.
+ */
+export interface UnpaidItem {
+    itemKey: string;
+    count: number;
+    /** Kecleon's price for this whole stack. */
+    price: number;
+    /** The carpet tile it came off, so a put-back goes back where it was. */
+    from: { x: number; y: number };
+}
+
 export interface StatusEffect {
     type: 'poison';
     remainingTurns: number;
@@ -69,6 +84,17 @@ export interface DungeonTurnState {
      * lost with the collapse.
      */
     runMoney: number;
+    /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
+    unpaidItems: UnpaidItem[];
+    /** The shop brothers have turned on the party (theft, this floor). */
+    shopHostile: boolean;
+    /** The leader is standing on shop carpet — the ground menu's Sell entry. */
+    onShopCarpet: boolean;
+    /**
+     * Total Poké value of goods stolen THIS RUN. Survives the floor the
+     * theft happened on, because the rank penalty is settled at run end.
+     */
+    shopTheftValue: number;
 }
 
 const initialState: DungeonTurnState = {
@@ -96,6 +122,10 @@ const initialState: DungeonTurnState = {
     moveWheelOpen: false,
     missionObjectives: [],
     runMoney: 0,
+    unpaidItems: [],
+    shopHostile: false,
+    onShopCarpet: false,
+    shopTheftValue: 0,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -117,6 +147,8 @@ export const DungeonTurnStore = signalStore(
                 (store.entities().find(e => e.isPlayer)?.stats.hp ?? 1) > 0,
         ),
         latestMessages: computed(() => store.messages().slice(-5)),
+        /** What the party owes Kecleon right now (0 = nothing held). */
+        shopDebt: computed(() => store.unpaidItems().reduce((sum, i) => sum + i.price, 0)),
         isBellyEmpty: computed(() => store.belly() <= 0),
         bellyPercent: computed(() => Math.round((store.belly() / store.maxBelly()) * 100)),
         inventoryCount: computed(() =>
@@ -150,6 +182,10 @@ export const DungeonTurnStore = signalStore(
                 damageTraces: [],
                 missionObjectives: [],
                 runMoney: 0,
+                unpaidItems: [],
+                shopHostile: false,
+                onShopCarpet: false,
+                shopTheftValue: 0,
             });
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
@@ -265,6 +301,54 @@ export const DungeonTurnStore = signalStore(
                 return { inventory: updated };
             });
         },
+        // ─── Kecleon shop (doc 30 §1.3) ───
+
+        /**
+         * Carry a ware off the carpet without owning it. The item is already
+         * in the bag (the caller added it) — this is the ledger that says it
+         * still belongs to Kecleon.
+         */
+        holdForPurchase(entry: UnpaidItem) {
+            patchState(store, s => ({ unpaidItems: [...s.unpaidItems, entry] }));
+        },
+        /** Drop one held ware from the ledger (paid, put back, or rolled back). */
+        releaseUnpaid(itemKey: string, from?: { x: number; y: number }) {
+            patchState(store, s => {
+                const index = s.unpaidItems.findIndex(
+                    i =>
+                        i.itemKey === itemKey &&
+                        (!from || (i.from.x === from.x && i.from.y === from.y)),
+                );
+                if (index < 0) return {};
+                return { unpaidItems: s.unpaidItems.filter((_, i) => i !== index) };
+            });
+        },
+        /** Settle up (paid in full, or the wares went back on the carpet). */
+        clearUnpaid() {
+            patchState(store, { unpaidItems: [] });
+        },
+        /**
+         * The theft is committed: the ledger empties, its value is remembered
+         * for the run-end rank penalty, and the brothers turn hostile. Idempotent
+         * in the sense that a second theft on the same floor just adds value.
+         */
+        commitShopTheft(): number {
+            const value = store.unpaidItems().reduce((sum, i) => sum + i.price, 0);
+            patchState(store, s => ({
+                unpaidItems: [],
+                shopHostile: true,
+                shopTheftValue: s.shopTheftValue + value,
+            }));
+            return value;
+        },
+        /** Mark the shop hostile without a theft (a peer's theft, a struck shopkeeper). */
+        setShopHostile(hostile: boolean) {
+            patchState(store, { shopHostile: hostile });
+        },
+        /** Leader stepped onto (or off) the carpet — drives the Sell entry. */
+        setOnShopCarpet(on: boolean) {
+            if (store.onShopCarpet() !== on) patchState(store, { onShopCarpet: on });
+        },
         addStatusEffect(effect: StatusEffect) {
             patchState(store, s => ({
                 statusEffects: [...s.statusEffects, effect],
@@ -336,7 +420,20 @@ export const DungeonTurnStore = signalStore(
             return victim;
         },
         resetForNewFloor() {
-            patchState(store, { statusEffects: [], weather: null, exploredTiles: [] });
+            // A new floor is a new (or no) stall: the ledger and the
+            // brothers' mood are floor-scoped. `shopTheftValue` is NOT —
+            // the rank penalty is settled once, at run end. Every path that
+            // leaves a floor commits the theft BEFORE this runs (the stairs
+            // branch in tile-interaction-handler, the escape/warp paths in
+            // the engine), so this can never launder unpaid goods.
+            patchState(store, {
+                statusEffects: [],
+                weather: null,
+                exploredTiles: [],
+                unpaidItems: [],
+                shopHostile: false,
+                onShopCarpet: false,
+            });
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });

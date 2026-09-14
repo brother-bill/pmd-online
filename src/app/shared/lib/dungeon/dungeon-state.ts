@@ -9,6 +9,12 @@ export interface TileState {
         itemKey: string;
         count: number;
         pickedUp: boolean;
+        /**
+         * Kecleon's price for this tile's stack (doc 30 §1.3). Present ONLY
+         * on a shop carpet: picking such a tile up holds the item for
+         * purchase instead of owning it (tile-interaction-handler).
+         */
+        shopPrice?: number;
     };
     hasStairs?: {
         direction: 'up' | 'down';
@@ -53,12 +59,19 @@ export class DungeonStateManager {
     private monsterHouseTiles = new Set<string>();
     private monsterHouseSprung = false;
 
+    /** "x,y" carpet tiles of this floor's Kecleon shop (empty = none). */
+    private shopTiles = new Set<string>();
+    /** Walkable room tiles ringing the carpet — where the shopkeeper stands. */
+    private shopDoorTiles: string[] = [];
+
     // Process dungeon data once and extract all relevant information
     processGenerationResult(listTiles: Tile[][]) {
         this.tileStates.clear();
         this.changes.clear();
         this.monsterHouseTiles.clear();
         this.monsterHouseSprung = false;
+        this.shopTiles.clear();
+        this.shopDoorTiles = [];
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -119,12 +132,54 @@ export class DungeonStateManager {
                     this.monsterHouseTiles.add(`${x},${y}`);
                 }
 
+                // Kecleon shop carpet (doc 30 §1.3). The generator has
+                // always marked the room (`kecleon_shop_chance: 20`,
+                // dungeon.ts:2202) and the runtime read four flags and not
+                // this one: shops generated, and nothing on the floor knew.
+                if (tile.terrain_flags.f_in_kecleon_shop) {
+                    this.shopTiles.add(`${x},${y}`);
+                }
+
                 // Only store tiles that have features
                 if (Object.keys(state).length > 0) {
                     this.tileStates.set(`${x},${y}`, state);
                 }
             }
         }
+
+        this.mapShopDoors(listTiles);
+    }
+
+    /**
+     * The walkable ring around the carpet: the generator lays the shop on
+     * the room's interior and leaves a one-tile border (dungeon.ts:2192), so
+     * the border IS the doorway the shopkeeper stands in. Scanned over the
+     * carpet's bounding box only — a floor without a shop pays nothing.
+     */
+    private mapShopDoors(listTiles: Tile[][]): void {
+        if (this.shopTiles.size === 0) return;
+        const ring = new Set<string>();
+        for (const key of this.shopTiles) {
+            const [x, y] = key.split(',').map(Number);
+            for (const [dx, dy] of [
+                [0, -1],
+                [1, 0],
+                [0, 1],
+                [-1, 0],
+            ]) {
+                const nx = x + dx;
+                const ny = y + dy;
+                const nKey = `${nx},${ny}`;
+                if (this.shopTiles.has(nKey) || ring.has(nKey)) continue;
+                // Plain floor only: the shopkeeper may not stand in water,
+                // in a wall, or on the stairs.
+                if (listTiles[nx]?.[ny]?.terrain_flags.terrain_type !== 1) continue;
+                if (this.tileStates.get(nKey)?.hasStairs) continue;
+                ring.add(nKey);
+            }
+        }
+        // Sorted so every peer walks the candidates in one order (doc 10 §2).
+        this.shopDoorTiles = [...ring].sort();
     }
     // Floor loot rolls from the weighted registry pool (doc 06 §2).
     // gameplayRng, not Math.random: seeded MP runs must place identical
@@ -167,6 +222,20 @@ export class DungeonStateManager {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
         state.hasItem = { itemKey, count, pickedUp: false };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * Put stairs on a tile. Debug/test path, like `setTrapAt`: the generator
+     * is the only thing that lays stairs in a real floor, and a probe (or a
+     * spec) needs to be able to put a step-onto-the-stairs moment where it
+     * can reach it.
+     */
+    setStairsAt(x: number, y: number, direction: 'up' | 'down' = 'down'): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasStairs = { direction, hidden: false };
         this.tileStates.set(key, state);
         this.changes.add(key);
     }
@@ -221,6 +290,72 @@ export class DungeonStateManager {
             const [x, y] = key.split(',').map(Number);
             return { x, y };
         });
+    }
+
+    // ─── Kecleon shop (doc 30 §1.3) ───
+
+    hasKecleonShop(): boolean {
+        return this.shopTiles.size > 0;
+    }
+
+    /** Is this tile part of the shop's carpet? (the pay-up boundary) */
+    isShopTileAt(x: number, y: number): boolean {
+        return this.shopTiles.has(`${x},${y}`);
+    }
+
+    /** The carpet, sorted — stock placement is seeded off this order. */
+    getShopTiles(): { x: number; y: number }[] {
+        return [...this.shopTiles].sort().map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        });
+    }
+
+    /** Walkable ring tiles the shopkeeper may stand in, sorted. */
+    getShopDoorTiles(): { x: number; y: number }[] {
+        return this.shopDoorTiles.map(key => {
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        });
+    }
+
+    /**
+     * Put a priced ware on a carpet tile. `shopPrice` is what marks it as
+     * Kecleon's rather than the floor's — everything downstream (pickup,
+     * checkout, put-back, the sale offer) keys off that one field.
+     */
+    setShopItemAt(x: number, y: number, itemKey: string, count: number, shopPrice: number): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasItem = { itemKey, count, pickedUp: false, shopPrice };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
+    }
+
+    /**
+     * Clear whatever the generator dropped on the carpet before the wares go
+     * down: floor loot inside a shop is free loot inside a shop. Traps are
+     * left alone — EoS lays them under the carpet too, and the shopkeeper is
+     * not responsible for your footing.
+     */
+    clearShopFloorItems(): void {
+        for (const key of this.shopTiles) {
+            const state = this.tileStates.get(key);
+            if (!state?.hasItem) continue;
+            state.hasItem = undefined;
+            this.changes.add(key);
+        }
+    }
+
+    /**
+     * Mark a rectangle as shop carpet (`__pmdTestApi.forceKecleonShop`, doc
+     * 11): a probe needs a stall on floor 1 rather than 20% of floors. The
+     * door ring is derived the same way the generator's own room is.
+     */
+    markShopRoom(tiles: { x: number; y: number }[], listTiles: Tile[][]): void {
+        this.shopTiles.clear();
+        for (const tile of tiles) this.shopTiles.add(`${tile.x},${tile.y}`);
+        this.mapShopDoors(listTiles);
     }
 
     /** Per-floor salt for trap identities — set on every floor build. */
