@@ -16,8 +16,10 @@ to the CDN, and keep the game's registries in sync.
 | `portraits/` | SpriteCollab `portrait/` | SpriteCollab pulled | `portrait.py`: copies 40×40 PNGs, flattens variant dirs, per-ID manifest with traits |
 | `tilesets/` | PMDODump `RawAsset/TileDtef/` | RawAsset submodule updated | `genAtlasV2.js`: slices 24px tiles, dedupes, 1px extrude, packs `dungeon-atlas.{png,json}` |
 | `particle/` | PMDODump `RawAsset/Particle/` | RawAsset updated | `particle.py`: slices direction-suffixed sheets into Phaser atlases + combined manifest |
-| `item/`, `icon/`, `bg/` | PMDODump `RawAsset/{Item,Icon,BG}/` | RawAsset updated | straight copy (no processing) |
-| `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | straight copy (89 PNGs; was mistakenly thought manual — the PNGs had been locally git-deleted, restored 2026-07-17) |
+| `item/`, `bg/` | PMDODump `RawAsset/{Item,BG}/` | RawAsset updated | straight copy (no processing) |
+| `icon/` | PMDODump `RawAsset/Icon/` | RawAsset updated | `sheet.py --category icon` (2026-09-14): PNGs copied byte-identical + one Phaser atlas JSON per strip (`W % H == 0` square frames) + `icon/manifest.json`. Shapes in design doc 30 §3.1 |
+| `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | `sheet.py --category object` (2026-09-14): PNGs byte-identical + atlas JSON using the particle suffix rules (`None`/`Flip`/`<int>`) + `objects/manifest.json`; 22 of 89 are animated strips (flowers, portals, updraft, sea cradle). Doc 30 §3.2 |
+| `beam/` | PMDODump `RawAsset/Beam/<Name>/` | RawAsset updated | `sheet.py --category beam` (2026-09-14): `beam/<Name>/{Head,Body,Tail}.png+.json`, each layer split by `BeamData.xml` `<TotalFrames>` along the width (Body is a 1px-tall stretch segment except `Lightning`), + `beam/manifest.json`. Doc 30 §3.3 |
 | `sound/` | `local-assets/sound/` (this repo) | — | managed by hand + `sound/manifest.json` |
 | `feature/`, `ui/` | hand-made art | — | managed by hand |
 
