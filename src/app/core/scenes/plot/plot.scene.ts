@@ -883,6 +883,20 @@ export class PlotScene extends BaseScene {
     }
 
     /**
+     * Step through the door without the walk (`__pmdTestApi.openPlotHouse`,
+     * doc 11) — the plot's `placeDebugTrap`. Runs the REAL `enterInterior`,
+     * fade and all, so what a probe then reads is the room a player sees.
+     *
+     * Returns true only when a real ROOM is on screen: at tier 0 the door
+     * opens onto a tent, which has no furniture in it and would make an
+     * assertion about a placed piece fail for the wrong reason.
+     */
+    async openDebugInterior(): Promise<boolean> {
+        await this.enterInterior();
+        return this.houseOpen;
+    }
+
+    /**
      * Fetch the sheet atlas for every animated piece standing in this room
      * (doc 30 §3.2, A6) and report whether any of them were NEW.
      *

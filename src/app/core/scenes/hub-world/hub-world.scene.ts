@@ -1914,6 +1914,18 @@ export class HubWorldScene extends BaseScene {
         });
     }
 
+    /**
+     * Take the west road without walking it (`__pmdTestApi.openPlot`, doc 11).
+     *
+     * The plot is the one scene an e2e cannot otherwise reach: getting there
+     * means pressing left against an exit zone for as long as the fade takes,
+     * on a canvas, at whatever frame rate the runner manages. This is the
+     * same transition the exit fires — `openHubStation`'s sibling.
+     */
+    openDebugPlot(): void {
+        void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
+    }
+
     /** Persian's grant just played — the road opens without a scene reload. */
     private openPlotRoad(): void {
         this.plotRemembered = true;
