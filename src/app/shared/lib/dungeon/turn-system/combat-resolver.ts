@@ -82,6 +82,25 @@ export function resultImpactDelayMs(result: {
  */
 export const REGULAR_ATTACK_MOVE = 'Tackle';
 
+/**
+ * The three VFX fields every CombatResult carries off its move, in one
+ * place — they travel together (a key is useless to the renderer without
+ * its fallback and its animation shape) and are spread at nine sites.
+ */
+function moveVfx(
+    move?: {
+        particleKey?: string;
+        particleFallbackKey?: string;
+        animationType?: string;
+    } | null,
+): Pick<CombatResult, 'particleKey' | 'particleFallbackKey' | 'animationType'> {
+    return {
+        particleKey: move?.particleKey,
+        particleFallbackKey: move?.particleFallbackKey,
+        animationType: move?.animationType,
+    };
+}
+
 export interface CombatResult {
     hit: boolean;
     damage: number;
@@ -89,6 +108,10 @@ export interface CombatResult {
     targetDefeated: boolean;
     targetId?: string;
     particleKey?: string;
+    /** Played when `particleKey` has no sheet (doc 30 §1.7) — the move's
+     *  TYPE burst, so a move the manifest never shipped still reads as an
+     *  attack of the right element instead of rendering nothing. */
+    particleFallbackKey?: string;
     animationType?: string;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
@@ -185,8 +208,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    particleKey: moveData?.particleKey,
-                    animationType: moveData?.animationType,
+                    ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -229,8 +251,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    particleKey: moveData?.particleKey,
-                    animationType: moveData?.animationType,
+                    ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -276,6 +297,9 @@ export class CombatResolver {
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
         // handlePlayerDown pick it up from 0 HP)
         if (dexEarly?.selfdestruct === 'always' && attacker.stats.hp > 0) {
+            // The move IS the spectacle (doc 30 §1.7) — shake before the
+            // faint bookkeeping, so the blast and the camera land together.
+            EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'explosion' });
             attacker.stats.hp = 0;
             context.addMessage(`${attacker.speciesName} blew itself up!`);
             context.addMessage(`${attacker.speciesName} fainted!`);
@@ -330,8 +354,7 @@ export class CombatResolver {
             messages: [],
             targetDefeated: false,
             targetId: target?.id,
-            particleKey: move?.particleKey,
-            animationType: move?.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: target ? { ...target.position } : undefined,
         };
@@ -603,8 +626,7 @@ export class CombatResolver {
                 messages: [missMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -631,8 +653,7 @@ export class CombatResolver {
                 messages: [blockMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -779,8 +800,7 @@ export class CombatResolver {
                 messages,
                 targetDefeated: false,
                 targetId: target.id,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
                 boostDeltas,
@@ -804,8 +824,7 @@ export class CombatResolver {
                 damage: 0,
                 messages,
                 targetDefeated: false,
-                particleKey: move?.particleKey,
-                animationType: move?.animationType,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -1024,8 +1043,7 @@ export class CombatResolver {
             messages,
             targetDefeated,
             targetId: target.id,
-            particleKey: move?.particleKey,
-            animationType: move?.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             isCritical: damageResult.isCritical,
@@ -1112,8 +1130,7 @@ export class CombatResolver {
             messages,
             targetDefeated: false,
             targetId: target.id,
-            particleKey: move.particleKey,
-            animationType: move.animationType,
+            ...moveVfx(move),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             statusApplied,

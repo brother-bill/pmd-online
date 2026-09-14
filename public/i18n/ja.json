@@ -1769,6 +1769,12 @@
             "teammates": "なかまたち",
             "done": "かんりょう"
         },
+        "dungeon": {
+            "floorCard": {
+                "floor": "地下{{floor}}階",
+                "announce": "{{dungeon}} 地下{{floor}}階"
+            }
+        },
         "settings": {
             "interface": {
                 "title": "Interface",
@@ -1778,7 +1784,11 @@
                 "scaleValueDefault": "{{pct}}% (default)",
                 "scaleAnnounce": "UI size {{pct}} percent",
                 "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default"
+                "scaleReset": "Reset to default",
+                "motionLabel": "画面の動きをおさえる",
+                "motionHint": "画面のゆれとフラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
+                "motionOn": "オン",
+                "motionOff": "オフ"
             }
         },
         "cast": {

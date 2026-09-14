@@ -3308,12 +3308,28 @@ export class TurnEngine implements TurnEngineContext {
         attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
+        this.emitCritShake(results);
         const hits = vfxHitsFromResults(results);
         // The local PLAYER's resolved geometry is captured for MP: the
         // attack intent carries it, so every other client replays the
         // same particles with real coordinates (no ghost dependency)
         if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
         emitMoveVfx(hits, attackerDir);
+    }
+
+    /**
+     * A critical hit jolts the camera (doc 30 §1.7) — once per action, not
+     * once per target, and delayed by the projectile's travel like the hit
+     * cue above it, so the shake lands on the impact rather than on the
+     * resolve. The scene applies the reduced-motion veto (screen-shake.ts).
+     */
+    private emitCritShake(results: CombatResult[]): void {
+        const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
+        if (!crit) return;
+        const delayMs = resultImpactDelayMs(crit);
+        const shake = () => EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'crit' });
+        if (delayMs > 0) setTimeout(shake, delayMs);
+        else shake();
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */
