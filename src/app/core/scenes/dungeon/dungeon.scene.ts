@@ -135,6 +135,12 @@ import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
+    TRAP_TEXTURE_LOADS,
+    trapBandForDl,
+    trapObjectKey,
+    trapPoolForBand,
+} from '../../../shared/config/trap-table';
+import {
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
     animationsForMoves,
@@ -425,11 +431,19 @@ export class DungeonScene extends BaseScene {
             },
         );
 
-        // Trap textures
-        const trapTypes = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'];
-        for (const trap of trapTypes) {
-            const key = `Trap_${trap}.None`;
-            this.load.image(key, this.assetService.getAssetUrl(`objects/${key}.png`));
+        // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
+        // never a literal list again: the five hand-written names here were
+        // exactly why a sixth trap could not be laid.
+        for (const load of TRAP_TEXTURE_LOADS) {
+            const url = this.assetService.getAssetUrl(load.file);
+            if (load.sheet) {
+                this.load.spritesheet(load.key, url, {
+                    frameWidth: load.sheet.frameWidth,
+                    frameHeight: load.sheet.frameHeight,
+                });
+            } else {
+                this.load.image(load.key, url);
+            }
         }
 
         // 2) queue pokemon manifests (optional – also fine to load here).
@@ -2702,8 +2716,26 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.TRAP_TRIGGERED, data => {
-            const trapKey = `trap_${data.trapType.toLowerCase()}`;
-            this.objectManager?.createObjectFromConfig(data.x, data.y, trapKey);
+            this.drawTrap(data.x, data.y, data.trapType);
+        });
+
+        // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater)
+        // draws exactly like a sprung one. Until 2026-09-14 only the sprung
+        // ones drew, so the skill revealed an invisible, inert tile.
+        this.onBus(AppEvents.TRAP_REVEALED, data => {
+            this.drawTrap(data.x, data.y, data.trapType);
+        });
+
+        // Floor items eaten by the Pokémon trap: re-render, and in a party
+        // claim the tiles so the stack vanishes for everyone (doc 10 §2).
+        this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
+            this.itemManager?.clear();
+            this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            if (this.session.isActive()) {
+                for (const tile of data.tiles) {
+                    this.floorSync.claimItem({ x: tile.x, y: tile.y }, tile.itemKey, tile.count);
+                }
+            }
         });
 
         this.onBus(AppEvents.FLOOR_ADVANCED, async () => {
@@ -3352,9 +3384,20 @@ export class DungeonScene extends BaseScene {
             resetGameplayRng();
         }
         // Trap identities derive from (salt, tile) so every client reveals
-        // identical traps; unseeded free-roam keeps them unpredictable
+        // identical traps; unseeded free-roam keeps them unpredictable. The
+        // pool is weighted by dungeon level (doc 30 §1.2 / doc 02): early
+        // floors lay nuisances, deep ones lay the traps that end runs. Boss
+        // arenas and the Pit are untouched by this — the arena builder never
+        // sets a salt, and the Pit rides its own DL like any other run.
         this.dungeonState.setTrapSalt(
             floorSeed ?? Math.floor(Math.random() * 0x7fffffff),
+            trapPoolForBand(
+                trapBandForDl(
+                    this.run.isActive() ? this.run.dl() : 1,
+                    BALANCE.trapBandMidDl,
+                    BALANCE.trapBandLateDl,
+                ),
+            ),
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
@@ -3411,11 +3454,50 @@ export class DungeonScene extends BaseScene {
             this.dungeonState
                 .getStairLocations()
                 .forEach(s => this.objectManager.placeStairs(s.x, s.y, s.direction));
+            this.drawVisibleTraps();
         }
 
         this.currentMapName = mapName;
         // Optionally free memory from other tilesets
         this.dungeonLoader.unloadAllExcept(this, this.currentMapName);
+    }
+
+    /**
+     * Lay a known trap relative to the leader (`__pmdTestApi.placeTrap`,
+     * doc 11) so a probe can walk onto a trap of its choosing instead of
+     * wandering a floor hoping to find one. Returns the tile it landed on.
+     */
+    placeDebugTrap(trapType: string, dx = 0, dy = 0): { x: number; y: number } | null {
+        const at = this.player?.currentGridPosition;
+        if (!at) return null;
+        const pos = { x: at.x + dx, y: at.y + dy };
+        this.dungeonState.setTrapAt(pos.x, pos.y, trapType);
+        return pos;
+    }
+
+    /** Is a trap/object sprite drawn on this tile? (probe assert). */
+    trapSpriteAt(x: number, y: number): boolean {
+        return this.objectManager?.hasObjectAt(x, y) ?? false;
+    }
+
+    /**
+     * Draw one trap/tile sprite. The ONE place a trap becomes visible —
+     * sprung, sensed, or laid as permanent scenery (a Wonder Tile).
+     */
+    private drawTrap(x: number, y: number, trapType: string): void {
+        this.objectManager?.createObjectFromConfig(x, y, trapObjectKey(trapType));
+    }
+
+    /**
+     * Tiles that are visible from the moment the floor is built: the Wonder
+     * Tile is scenery, not an ambush, and a resumed floor also re-draws the
+     * traps this run already found.
+     */
+    private drawVisibleTraps(): void {
+        for (const trap of this.dungeonState.getTrapLocations()) {
+            if (!trap.revealed) continue;
+            this.drawTrap(trap.x, trap.y, trap.trapType);
+        }
     }
 
     /**

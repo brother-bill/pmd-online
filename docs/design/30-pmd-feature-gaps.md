@@ -35,20 +35,26 @@ The whole *defensive/utility* half is absent, and `move-support.ts` enforces
 that by making ~100 status moves unlearnable rather than broken. Species that
 are defined by those moves play wrong.
 
-### 1.2 Traps (5 of ~25, one invented)
+### 1.2 Traps (20 of ~25, plus the Wonder Tile)
+
+_G1 landed 2026-09-14: the rows below are the state AFTER it; the audit it
+replaced read "5 of ~25, one invented"._
 
 | Trap | Status | Evidence |
 |---|---|---|
-| Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts:34-66` |
-| Hunger | done, **non-canon** | EoS has no Hunger Trap (closest: Grimy) |
-| Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Selfdestruct, Explosion, PP-Zero, Chestnut, Pokémon, Spiked/Random, Grudge, Trigger, Sticky | **missing** | `dungeon-state.ts:44` `DEFAULT_TRAP_TYPES` is the five above |
-| Wonder Tile | **missing** | no matches; sprite `objects/Tile_Wonder.None.png` exists |
-| Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts:16-19, 234-250` |
-| Trap-Seer reveal draws the sprite | **bug** | only `TRAP_TRIGGERED` creates a sprite (`dungeon.scene.ts:2704`); a revealed-untriggered trap is invisible and inert |
-| Enemies trigger traps | **missing** | `tile-interaction-handler.ts:47` returns early for non-players |
+| Trip, Warp, Spin, Poison | done | `trap-effect-handler.ts` |
+| Hunger | **removed** (non-canon) | replaced by Grimy, per EoS |
+| Mud, Grimy, Summon, Pitfall, Gust, Slumber, Slow, Seal, Self-Destruct, Explosion, PP-Zero, Chestnut, Pokémon, Random, Trigger, Sticky | done | `trap-table.ts` (20 traps + the tile); effects in `trap-effect-handler.ts`, damage/count knobs in `balance.config.ts` |
+| Grudge | still missing | the one canon trap left out: it needs the death/curse bookkeeping G4b brings |
+| Wonder Tile | done | `kind: 'tile'` in the table — always visible, never consumed, wipes stat stages |
+| Hidden until stepped on; salted deterministic identity (MP-safe) | done | `dungeon-state.ts` `trapIdentityAt`; the pool is now DL-weighted by repetition, so the hash stays the only roll |
+| Trap-Seer reveal draws the sprite | done | `TRAP_REVEALED` → `dungeon.scene.ts` `drawTrap` |
+| Enemies trigger traps | done | `tile-interaction-handler.ts` `checkTrapTile` runs for every stepper; airborne skip ground traps, Trap Avoider/Seer reveal instead |
+| Sticky items | **flag only** | the trap sets `InventoryItem.sticky`; enforcement + Cleanse Orb are G5's |
 
-All 30 `Trap_*.None.png` tiles are already on the CDN under `objects/`, so
-this is table work on a working reveal/sprite pipeline.
+All 30 `Trap_*.None.png` tiles are on the CDN under `objects/` (the Trigger
+trap borrows `Tile_Signal.None`, the one name the dump has no `Trap_` for),
+and the scene now queues them from the table rather than a literal list.
 
 ### 1.3 Dungeon features
 
@@ -113,7 +119,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
-2. **Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.** Table work over a working pipeline; sprites exist.
+2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. **In-dungeon Kecleon shops + thievery.** Rooms are already generated; price model exists in `shop.config.ts`.
 4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
 5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
@@ -230,7 +236,7 @@ Asset track (A1 is the seam every other asset ticket needs):
 
 Gap track (pure code, can run now):
 
-- **G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.
+- ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
 - **G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper

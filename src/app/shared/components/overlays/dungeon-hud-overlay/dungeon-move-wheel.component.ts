@@ -72,7 +72,9 @@ const PAD = {
                     (pointerdown)="onSpoke($event, spoke.dir)">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
                     @if (spoke.slot; as slot) {
-                    <span class="move" [class.no-pp]="slot.currentPp <= 0">{{ slot.name }}</span>
+                    <span class="move" [class.no-pp]="slot.currentPp <= 0 || slot.sealed">
+                        {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
+                    </span>
                     <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
@@ -398,7 +400,8 @@ export class DungeonMoveWheelComponent {
         if (this.casted()) return;
         const slot = this.moveSlots()[DIR_TO_SLOT[dir]];
         if (!slot) return;
-        if (slot.currentPp <= 0) {
+        // A Seal Trap shuts the slot as surely as an empty PP bar does
+        if (slot.currentPp <= 0 || slot.sealed) {
             this.playSound('menuCancel');
             return;
         }

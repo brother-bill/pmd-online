@@ -343,6 +343,58 @@ export class EnemySpawner {
     }
 
     /**
+     * Spawn one enemy ON or NEXT TO a tile — the Summon and Pokémon traps
+     * (doc 30 §1.2), which put their mobs where the victim is standing
+     * rather than across the floor like a reinforcement.
+     *
+     * `radius` 0 means that exact tile (the Pokémon trap turns the item on
+     * it into the Pokémon); larger rings out from it, nearest tiles first,
+     * so a summon crowds the stepper the way EoS does.
+     */
+    static async spawnEnemyNear(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        center: GridPosition,
+        radius: number,
+        existingEnemyCount: number,
+        options?: SpawnOptions,
+    ): Promise<EnemyEntity | null> {
+        const species = pickSpecies(enemyPool);
+        if (!species) return null;
+
+        const candidates: GridPosition[] = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                const pos = { x: center.x + dx, y: center.y + dy };
+                const tile = listTiles[pos.x]?.[pos.y];
+                // Plain floor only (raw TERRAIN_NORMAL=1), same rule the
+                // reinforcement path uses — no stranding on water or lava.
+                if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
+                if (entityGrid.getAt(pos)) continue;
+                candidates.push(pos);
+            }
+        }
+        candidates.sort(
+            (a, b) => manhattan(a, center) - manhattan(b, center),
+        );
+        for (const pos of candidates) {
+            const enemy = await this.buildEnemy(
+                scene,
+                species,
+                pos,
+                pokemonLoader,
+                existingEnemyCount,
+                options,
+            );
+            if (enemy) return enemy;
+        }
+        return null;
+    }
+
+    /**
      * Spawn a single reinforcement enemy at a random walkable tile far from the player.
      */
     static async spawnSingleEnemy(
@@ -379,50 +431,75 @@ export class EnemySpawner {
             // Must not be occupied
             if (entityGrid.getAt(pos)) continue;
 
-            try {
-                // Host-only path in MP (reinforcements are announced) — the
-                // shiny flag rides the enemyReinforced event to the party
-                const shiny = chance(BALANCE.shinySpawnChance);
-                // Both seeded draws for this attempt (shiny, then level) are
-                // taken here, BEFORE the sprite load, so the stream advances
-                // by the same amount whether or not the CDN hands back a
-                // manager — the level is also what picks the moveset, and
-                // the moveset is what picks the animation set.
-                const level = rollLevel(options);
-                const moves = await getDefaultMoveset(species.name, level);
-                const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
-                    shiny,
-                    animations: animationsForMoves(moves),
-                });
-                if (!manager) continue;
-
-                const stats = createEntityStats(species.name, level);
-
-                const driver = new PMDAnimationDriver(scene, manager);
-                const enemy = new EnemyEntity(
-                    `enemy-r${existingEnemyCount}-${Date.now()}`,
-                    species.name,
-                    species.id.padStart(4, '0'),
-                    { ...pos },
-                    scene,
-                    driver,
-                    stats,
-                    moves,
-                );
-                enemy.isShiny = shiny;
-
-                console.debug(
-                    `[Spawn] Reinforcement: ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
-                        pos.y
-                    }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
-                );
-
-                return enemy;
-            } catch {
-                continue;
-            }
+            const enemy = await this.buildEnemy(
+                scene,
+                species,
+                pos,
+                pokemonLoader,
+                existingEnemyCount,
+                options,
+            );
+            if (enemy) return enemy;
         }
 
         return null;
+    }
+
+    /**
+     * Roll and build one mid-floor enemy on a tile already chosen as free.
+     * Shared by the reinforcement path and the trap summons so both draw the
+     * same values in the same order (shiny, then level) — the stream must
+     * advance identically on every peer (doc 10 §2).
+     */
+    private static async buildEnemy(
+        scene: Scene,
+        species: PokemonConfig,
+        pos: GridPosition,
+        pokemonLoader: PokemonLoaderService,
+        existingEnemyCount: number,
+        options?: SpawnOptions,
+    ): Promise<EnemyEntity | null> {
+        try {
+            // Host-only path in MP (spawns are announced) — the shiny flag
+            // rides the enemyReinforced event to the party
+            const shiny = chance(BALANCE.shinySpawnChance);
+            // Both seeded draws (shiny, then level) are taken here, BEFORE
+            // the sprite load, so the stream advances by the same amount
+            // whether or not the CDN hands back a manager — the level is
+            // also what picks the moveset, and the moveset is what picks
+            // the animation set.
+            const level = rollLevel(options);
+            const moves = await getDefaultMoveset(species.name, level);
+            const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
+                shiny,
+                animations: animationsForMoves(moves),
+            });
+            if (!manager) return null;
+
+            const stats = createEntityStats(species.name, level);
+
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-r${existingEnemyCount}-${Date.now()}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { ...pos },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+            enemy.isShiny = shiny;
+
+            console.debug(
+                `[Spawn] Reinforcement: ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
+                    pos.y
+                }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+            );
+
+            return enemy;
+        } catch {
+            return null;
+        }
     }
 }

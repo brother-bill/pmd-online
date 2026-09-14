@@ -5,23 +5,16 @@ import type { DungeonStateManager } from '../dungeon-state';
 import { chance } from '../rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
-import { iqTrapSeer, iqTrapBuster, TRAP_BUSTER_CHANCE } from './iq-skills';
+import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
+import { isAirborne } from './terrain-traversal';
+import { TRAP_DEFS, TrapType, trapDef, trapDisplayName } from '../../../config/trap-table';
 
-export enum TrapType {
-    Warp = 'Warp',
-    Spin = 'Spin',
-    Poison = 'Poison',
-    Trip = 'Trip',
-    Hunger = 'Hunger',
-}
+// The enum moved to the trap table (doc 30 §1.2) — it is the table's key, and
+// the table is the one place a trap is declared. Re-exported here because
+// "TrapType from the tile handler" is how the turn system already imports it.
+export { TrapType };
 
-export const TRAP_POOL: TrapType[] = [
-    TrapType.Warp,
-    TrapType.Spin,
-    TrapType.Poison,
-    TrapType.Trip,
-    TrapType.Hunger,
-];
+export const TRAP_POOL: TrapType[] = TRAP_DEFS.map(def => def.type);
 
 export interface TileInteractionResult {
     type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'none';
@@ -45,8 +38,19 @@ export class TileInteractionHandler {
         pos: GridPosition,
         context: TurnEngineContext,
     ): TileInteractionResult {
-        // Only player triggers tile interactions
-        if (!entity.isPlayer) return { type: 'none' };
+        // A remote teammate's mirror is a grid marker: its owner's client
+        // runs its steps, and running them here too would trip the same trap
+        // twice (doc 10 §2).
+        // (`stats?` — AI probe stubs and spec harnesses hand in stat-less
+        // entities, the same tolerance traversalOf keeps.)
+        if (entity.isRemotePeer || (entity.stats?.hp ?? 1) <= 0) return { type: 'none' };
+
+        // Stairs, pickups and mission clients are the LEADER's business;
+        // traps are everyone's (doc 30 §1.2 — enemies trip them too, which
+        // this handler used to make impossible by returning here).
+        if (!entity.isPlayer) {
+            return this.checkTrapTile(entity, pos, context);
+        }
 
         // Monster House ambush (doc 02): entering the marked room springs
         // it once. Independent of the tile result below — house rooms also
@@ -102,29 +106,80 @@ export class TileInteractionHandler {
 
 
         // Priority 3: Trap
-        if (tileState.hasTrap && !tileState.hasTrap.revealed) {
-            // Trap Seer IQ: sense the hidden trap and step over it — reveal it
-            // (so it stays visible) without setting it off.
-            if (iqTrapSeer(entity)) {
-                this.dungeonState.revealTrap(pos.x, pos.y);
-                context.addMessage(`${entity.speciesName} sensed a hidden trap and avoided it!`);
-                return { type: 'none' };
-            }
-            const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
-            if (trapType) {
-                // Trap Buster IQ: a chance to smash the trap before it fires. The
-                // roll is gated behind the skill so non-holders draw no RNG.
-                if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
-                    context.addMessage(`${entity.speciesName} smashed the ${trapType} Trap!`);
-                    return { type: 'none' };
-                }
-                context.addMessage(`Oh no! It's a ${trapType} Trap!`);
-                EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
-                return { type: 'trap', trapType };
-            }
+        return this.checkTrapTile(entity, pos, context);
+    }
+
+    /**
+     * What the tile under `entity` does to it. Runs for EVERY entity that
+     * finishes a step (doc 30 §1.2), with the EoS exceptions:
+     *
+     *  - a tile (Wonder Tile) is permanent scenery: always visible, never
+     *    consumed, and it fires for whoever stands on it, every time;
+     *  - anything airborne floats over ground traps (and notices them);
+     *  - Trap Seer and Trap Avoider reveal instead of trigger;
+     *  - Trap Buster gets its roll to smash the trap before it fires.
+     *
+     * Every roll here comes from the seeded gameplay stream, so an enemy
+     * tripping a trap replays identically on every peer (doc 10 §2).
+     */
+    private checkTrapTile(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        if (!trap) return { type: 'none' };
+        const def = trapDef(trap.trapType);
+
+        if (def?.kind === 'tile') {
+            // No TRAP_TRIGGERED: the sprite was drawn when the floor was
+            // built, and a second create would orphan the first.
+            return { type: 'trap', trapType: trap.trapType };
         }
 
-        return { type: 'none' };
+        // A trap already seen is inert — you step around it, not on it.
+        if (trap.revealed) return { type: 'none' };
+
+        if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
+            this.revealUntriggered(pos);
+            context.addMessage(
+                `${entity.speciesName} floated over a ${trapDisplayName(trap.trapType)}!`,
+            );
+            return { type: 'none' };
+        }
+
+        // Trap Seer / Trap Avoider IQ: sense the hidden trap and step over it —
+        // reveal it (so it stays visible) without setting it off.
+        if (iqTrapSeer(entity) || iqTrapAvoider(entity)) {
+            this.revealUntriggered(pos);
+            context.addMessage(`${entity.speciesName} sensed a hidden trap and avoided it!`);
+            return { type: 'none' };
+        }
+
+        const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
+        if (!trapType) return { type: 'none' };
+
+        // Trap Buster IQ: a chance to smash the trap before it fires. The
+        // roll is gated behind the skill so non-holders draw no RNG.
+        if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
+            context.addMessage(`${entity.speciesName} smashed the ${trapDisplayName(trapType)}!`);
+            return { type: 'none' };
+        }
+        context.addMessage(`Oh no! It's a ${trapDisplayName(trapType)}!`);
+        EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
+        return { type: 'trap', trapType };
+    }
+
+    /**
+     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater) and
+     * ask the scene to DRAW it. Until 2026-09-14 the reveal was state-only:
+     * the tile was remembered as seen and stayed invisible and inert, which
+     * made the skill read as "nothing happened" (doc 30 §1.2).
+     */
+    private revealUntriggered(pos: GridPosition): void {
+        const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
+        if (!trapType) return;
+        EventBus.emit(AppEvents.TRAP_REVEALED, { x: pos.x, y: pos.y, trapType });
     }
 
     /** Deliver clients already prompted while the player stands next to them. */
