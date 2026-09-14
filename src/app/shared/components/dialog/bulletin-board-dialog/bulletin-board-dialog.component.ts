@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -34,19 +41,77 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../events';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+
+/**
+ * One posting on the board, whichever tab pinned it up.
+ *
+ * Five tabs used to render five `<ul>`s of five nearly-identical cards, each
+ * with its own action column. One shape for all of them is what lets the
+ * board hold ONE cursor list (doc 29 §7b) — and, more importantly, what makes
+ * every row the same HEIGHT, which is the precondition a measured window has
+ * and the reason §7 filed this dialog as the hard one ("5 tabs,
+ * variable-height cards, async content").
+ */
+interface BoardRow {
+    id: string;
+    title: string;
+    detail: string;
+    /** The reward item chip, gold, appended after the detail line. */
+    bonus: string;
+    /** The row's ONE control. Never empty — see `disabled`. */
+    action: string;
+    actionAria: string;
+    /** Turn-in rows paint their button gold. */
+    claim: boolean;
+    /**
+     * Stated with `aria-disabled`, never `disabled` (doc 29 §3.2): a row
+     * that cannot take focus breaks "cursor index n is row n", and a row
+     * already accepted is exactly what a planning player wants to read.
+     */
+    disabled: boolean;
+    /** What the press does. Guarded on `disabled` by the handler. */
+    run: () => void | Promise<void>;
+}
 
 /**
  * Bulletin board (doc 08 §2). The daily tab renders the seeded shared
  * board (same rotation for every player); accepting missions and rescue
  * jobs arrive with M6/M8.
+ *
+ * ## One windowed list, five tabs (doc 29 §7a / §7b)
+ *
+ * A posting is a title, a detail line and ONE button, so this is an
+ * `appPmdCursorList` rather than an Aria grid. The five tabs share that one
+ * list over one row shape, the window is measured (`pageSize="auto"`), an
+ * `app-pmd-cursor-rail` says which page it is, and the frame declares
+ * `scroll="none"`.
+ *
+ * Doc 29 §7 flagged this as the migration where §3.5's ceiling hurts most,
+ * and it was right about the reason: a window measures ONE row's stride and
+ * applies it to all of them, so cards whose height depends on their own
+ * contents make the measurement a lie. Two changes fix that rather than
+ * paper over it — the action column moved BESIDE the text instead of under
+ * it (a row is two stated lines against one button, not three stacked
+ * blocks), and every line ellipses instead of wrapping. The pinned notes
+ * above the list are prose and stay prose; they sit outside the list, yield
+ * their space to it, and the list keeps a one-row floor through its `.pane`
+ * wrapper so a board full of notices cannot squeeze it to nothing.
  */
 @Component({
     selector: 'app-bulletin-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame label="Bulletin board" scroll="child">
+        <app-pmd-dialog-frame label="Bulletin board" scroll="none">
             <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (t of tabs; track t.key) {
@@ -56,196 +121,89 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                     class="tab"
                     [attr.aria-selected]="tab() === t.key"
                     [class.active]="tab() === t.key"
-                    (click)="tab.set(t.key)">
+                    (click)="switchTab(t.key)">
                     {{ t.label }}
                 </button>
                 }
             </div>
-            <!-- Fixed-height panel: switching tabs must not resize the frame -->
-            <div class="tab-panel">
+            <!-- The pinned notes are PROSE and stay prose: they are not
+                 choosable, they wrap, and they sit outside the list so the
+                 window never has to measure one of them. They yield their
+                 space to the list (flex: 0 1 auto) and the list keeps a
+                 one-row floor, so a board full of announcements cannot
+                 squeeze the postings to nothing. -->
             @if (tab() === 'daily') {
-            <!-- Trade Post opening notice (doc 24 §5): the town learns about
-                 the counter from the board, and regulation 7-C is stated where
-                 everyone reads it. -->
-            <div class="post-notice" role="note">
-                <span class="pin" aria-hidden="true">📮</span>
-                <span class="note-body">{{ postNotice }}</span>
-            </div>
-            @if (wrongnessNote(); as note) {
-            <div class="wrongness-note" role="note">
-                <span class="pin" aria-hidden="true">📌</span>
-                <span class="note-body">{{ note }}</span>
+            <div class="notes">
+                <!-- Trade Post opening notice (doc 24 §5): the town learns about
+                     the counter from the board, and regulation 7-C is stated where
+                     everyone reads it. -->
+                <div class="post-notice" role="note">
+                    <span class="pin" aria-hidden="true">📮</span>
+                    <span class="note-body">{{ postNotice }}</span>
+                </div>
+                @if (wrongnessNote(); as note) {
+                <div class="wrongness-note" role="note">
+                    <span class="pin" aria-hidden="true">📌</span>
+                    <span class="note-body">{{ note }}</span>
+                </div>
+                }
+                <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
+                     never an acceptable mission — town-feature announcements
+                     ride here (board-notices.ts). -->
+                @for (note of boardNotices(); track note.id) {
+                <div class="wrongness-note" role="note">
+                    <span class="pin" aria-hidden="true">📌</span>
+                    <span class="note-body">{{ note.text }}</span>
+                </div>
+                }
             </div>
             }
-            <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
-                 never an acceptable mission — town-feature announcements
-                 ride here (board-notices.ts). -->
-            @for (note of boardNotices(); track note.id) {
-            <div class="wrongness-note" role="note">
-                <span class="pin" aria-hidden="true">📌</span>
-                <span class="note-body">{{ note.text }}</span>
-            </div>
-            }
-            <ul class="missions">
-                @for (mission of missions(); track mission.id) {
-                <li class="mission">
-                    <span class="mission-title">
-                        {{ missionTitle(mission) }}
-                    </span>
-                    <span class="mission-detail">
-                        {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
-                        {{ '★'.repeat(mission.difficulty) }} · {{ mission.reward.money }}P +
-                        {{ mission.reward.rp }} RP
-                        <!-- The item a notice pays is rolled per notice
-                             (board-rewards.ts) — it is half of what makes one
-                             row worth taking over another, so it is ON the row. -->
-                        @if (mission.reward.item) {
-                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
-                        }
-                    </span>
-                    <span class="mission-actions">
-                        @if (acceptedIds().has(mission.id)) {
-                        <span class="taken">Accepted</span>
-                        } @else {
+            <!-- ONE list for all five tabs. A posting is two stated lines and
+                 one button, so this is a cursor list and not a grid (doc 29
+                 §7a); the rows are uniform by arithmetic, which is what the
+                 measured window divides by. -->
+            <div class="pane">
+                <ul
+                    class="missions"
+                    [appPmdCursorList]="rows()"
+                    pageSize="auto"
+                    #list="appPmdCursorList"
+                    [ariaLabel]="listLabel()">
+                    @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
+                    <li class="mission" [appPmdCursorRow]="slot">
+                        <span class="lines">
+                            <span class="mission-title">{{ row.title }}</span>
+                            <span class="mission-detail">
+                                {{ row.detail }}
+                                <!-- The item a posting pays is rolled per posting
+                                     (board-rewards.ts) — it is half of what makes
+                                     one row worth taking over another, so it is
+                                     ON the row. -->
+                                @if (row.bonus) {
+                                <span class="bonus">{{ row.bonus }}</span>
+                                }
+                            </span>
+                        </span>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-label]="'Accept mission ' + missionTitle(mission)"
-                            (click)="accept(mission)">
-                            Accept
+                            [class.claim]="row.claim"
+                            [class.taken]="row.disabled"
+                            [attr.aria-disabled]="row.disabled ? 'true' : null"
+                            [attr.aria-label]="row.actionAria"
+                            [attr.aria-current]="slot.active ? 'true' : null"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            (pointerenter)="hoverRow($event, slot.index)"
+                            (focus)="list.pointTo(slot.index)"
+                            (click)="press(row)">
+                            {{ row.action }}
                         </button>
-                        }
-                    </span>
-                </li>
-                }
-            </ul>
-            } @else if (tab() === 'story') {
-            <ul class="missions">
-                @for (quest of storyQuests(); track quest.id) {
-                <li class="mission">
-                    <span class="mission-title">📜 {{ quest.title }}</span>
-                    <span class="mission-detail">
-                        {{ dungeonName(quest.mission.dungeonId) }} · B{{ quest.mission.targetFloor }}F ·
-                        {{ quest.reward.money }}P + {{ quest.reward.rp }} RP
-                        @if (quest.reward.item) {
-                        <span class="bonus">+ 🎁 {{ itemLabel(quest.reward.item) }}</span>
-                        }
-                    </span>
-                    <span class="mission-actions">
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="'Accept quest ' + quest.title"
-                            (click)="acceptStory(quest)">
-                            Accept
-                        </button>
-                    </span>
-                </li>
-                } @empty {
-                <li class="mission">
-                    No story leads right now — clear more dungeons and check back.
-                </li>
-                }
-            </ul>
-            } @else if (tab() === 'accepted') {
-            <ul class="missions">
-                @for (doc of accepted(); track doc.id) { @let mission = asMission(doc);
-                <li class="mission">
-                    <span class="mission-title">{{ missionTitle(mission) }}</span>
-                    <span class="mission-detail">
-                        {{ dungeonName(mission.dungeonId) }} · B{{ mission.targetFloor }}F ·
-                        {{ mission.reward.money }}P + {{ mission.reward.rp }} RP
-                        @if (mission.reward.item) {
-                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.item) }}</span>
-                        }
-                        @if (mission.reward.bonusItem) {
-                        <span class="bonus">+ 🎁 {{ itemLabel(mission.reward.bonusItem) }}</span>
-                        }
-                    </span>
-                    <span class="mission-actions">
-                        @if (doc.status === 'completed') {
-                        <button
-                            type="button"
-                            class="pmd-button action claim"
-                            [attr.aria-label]="'Claim reward for ' + missionTitle(mission)"
-                            (click)="claim(doc)">
-                            Claim
-                        </button>
-                        } @else {
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="'Abandon ' + missionTitle(mission)"
-                            (click)="abandon(doc)">
-                            Abandon
-                        </button>
-                        }
-                    </span>
-                </li>
-                } @empty {
-                <li class="mission">You haven't accepted any missions.</li>
-                }
-            </ul>
-            } @else if (tab() === 'expeditions') {
-            <ul class="missions">
-                @for (state of runStates(); track state.id) {
-                <li class="mission">
-                    <span class="mission-title">
-                        {{ state.status === 'awaiting-rescue' ? '🆘' : '⛺' }}
-                        {{ expeditionName(state) }}
-                    </span>
-                    <span class="mission-detail">
-                        B{{ state.floorNumber }}F · Belly {{ state.belly }} ·
-                        {{ state.money ?? 0 }}P carried ·
-                        {{ state.status === 'awaiting-rescue' ? 'awaiting rescue' : 'resting (parked)' }}
-                    </span>
-                    <span class="mission-actions">
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="'Review expedition in ' + expeditionName(state)"
-                            (click)="reviewExpeditions()">
-                            Resume / review
-                        </button>
-                    </span>
-                </li>
-                } @empty {
-                <li class="mission">No expeditions in progress.</li>
-                }
-            </ul>
-            } @else { @if (!signedIn()) {
-            <p class="empty">Sign in from the main menu to see live rescue jobs.</p>
-            } @else {
-            <ul class="missions">
-                @for (job of rescueJobs(); track job.id) {
-                <li class="mission">
-                    <span class="mission-title">
-                        🆘 {{ job.teamName }} ({{ job.leaderSpecies }})
-                    </span>
-                    <span class="mission-detail">
-                        Fell in {{ dungeonName(job.dungeonId) }} · B{{ job.floor }}F · same-seed
-                        run · {{ rescueRp }} RP
-                        @if (job.rewardItemId) {
-                        <span class="bonus">+ 🎁 {{ itemLabel(job.rewardItemId) }}</span>
-                        }
-                    </span>
-                    <span class="mission-actions">
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="'Claim rescue for ' + job.teamName"
-                            (click)="claimRescue(job)">
-                            Claim
-                        </button>
-                    </span>
-                </li>
-                } @empty {
-                <li class="mission">
-                    No open rescue jobs right now — fallen teams will appear here.
-                </li>
-                }
-            </ul>
-            } }
+                    </li>
+                    } @empty {
+                    <li class="mission empty">{{ emptyMessage() }}</li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="list" />
             </div>
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
@@ -257,8 +215,17 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
     `,
     styles: [
         `
+            /* A DEFINITE height, not a max-height, and load-bearing rather
+               than cosmetic: pageSize="auto" measures the box the frame body
+               hands the list, so that box has to come from the PANEL and not
+               from the rows in it. A content-sized panel is circular and
+               settles on whatever the first paint measured — in practice one
+               row. It also gives the old "constant frame across tabs" for
+               free: a short tab leaves empty space rather than resizing the
+               dialog. */
             app-pmd-dialog-frame {
                 width: 420px;
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -288,15 +255,31 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 background: rgba(255, 255, 255, 0.25);
             }
 
-            /* Constant frame across tabs (short lists leave empty space
-               instead of shrinking the dialog); long lists scroll inside.
-               The panel is the scroll owner (scroll="child" on the frame);
-               min-height 0 lets it shrink — still scrolling — when the
-               frame is viewport-clamped, instead of overflowing the body. */
-            .tab-panel {
-                height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            /* The pinned notes YIELD to the list. They are the one part of
+               this dialog that is genuinely prose — they wrap, they vary in
+               length, and nobody chooses them — so they keep their natural
+               height while there is room and give it back when there is not.
+               They are deliberately NOT in the list: a wrapped note among
+               windowed rows is precisely the variable-height row that makes
+               one measured stride a lie. */
+            .notes {
+                flex: 0 1 auto;
                 min-height: 0;
-                overflow-y: auto;
+                overflow: hidden;
+            }
+
+            /* The list's container, and the reason it is here rather than on
+               the <ul>: PmdCursorListDirective host-binds flex: 1 1 0 and
+               min-height: 0 on the list itself (an inline style, which beats
+               anything stated in this sheet) so that the measured box is
+               "what the container had left". The one-row floor therefore has
+               to live one level up, or a daily tab full of notices could
+               squeeze the postings to a list with nothing in it. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-height: calc(92px * var(--ui-font-scale, 1));
             }
 
             /* Trade Post notice: a pinned card, same paper family as the
@@ -335,16 +318,67 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 list-style: none;
                 margin: 0;
                 padding: 0;
+                /* No scroller and no flex of its own — see .pane above. */
             }
 
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1). The
+               action column moved BESIDE the text rather than under it,
+               which is what took a card from three stacked blocks to two
+               stated lines against one button:
+
+                 text    title 12 x 1 + detail 10 x 1       = 22
+                 button  10 x 1 + 12 padding + 2 border     = 24
+                 row     max(22, 24) + 12 padding + 2 border = 38
+                 stride  38 + 4 margin                       = 42
+
+               min-height rather than height, and nothing clips: if a future
+               line breaks the arithmetic the rows grow instead of silently
+               eating their own text. */
             .mission {
                 display: flex;
-                flex-direction: column;
+                align-items: center;
+                gap: 8px;
+                box-sizing: border-box;
+                min-height: calc(38px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
                 padding: 6px 8px;
                 margin-bottom: 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            /* The cursor's row, so the window's position reads without
+               waiting for the focus ring on the button inside it. */
+            .mission.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.18);
+                border-color: rgba(128, 216, 255, 0.5);
+            }
+
+            .lines {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                /* A flex item's automatic minimum is min-content — wide
+                   enough to hold the whole unbroken title — so the ellipsis
+                   below never engages without this. */
+                min-width: 0;
+            }
+
+            /* One line each, ellipsed. A wrapped line is a taller row, and
+               one taller row desynchronises the measured window from the rows
+               it measured. Both state their box rather than leaving 'normal'
+               to a font size the pane zoom varies: a posting carries ★ 🎁 🆘
+               ⛺ 📜, none of which Pokemon-MD has. */
+            .mission-title,
+            .mission-detail {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1;
+            }
+
+            .mission-title {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
@@ -357,22 +391,14 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 color: var(--pmd-gold-bright);
             }
 
-            .mission-actions {
-                margin-top: 4px;
-                display: flex;
-                gap: 6px;
-                align-items: center;
-            }
-
-            .taken {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #a5d6a7;
-            }
-
             .action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                /* Stated: screen space re-resolves AND re-rounds 'normal' at
+                   every used font size, and a button whose box varies with
+                   the pane zoom desynchronises the measured window. */
+                line-height: 1;
                 padding: 6px 10px;
-                align-self: flex-start;
+                white-space: nowrap;
             }
 
             .action.claim {
@@ -380,18 +406,27 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 color: var(--pmd-gold-bright);
             }
 
+            /* aria-disabled, not [disabled]: an accepted posting stays
+               focusable so cursor index n is always row n, and press()
+               guards the activation. The state is in the button's own word
+               ("Accepted"), not in the colour (1.4.1). */
+            .action.taken {
+                color: #a5d6a7;
+                opacity: 0.7;
+                cursor: default;
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
                 color: #80d8ff;
             }
 
-            .empty {
-                min-height: 80px;
-                margin: 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+            .mission.empty {
+                justify-content: flex-start;
                 opacity: 0.75;
-                line-height: 1.5;
+                white-space: normal;
             }
 
             .action.close {
@@ -422,6 +457,9 @@ export class BulletinBoardDialogComponent {
         'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
     >('daily');
 
+    /** The one cursor list; the tabs take turns filling it. */
+    private readonly list = viewChild(PmdCursorListDirective);
+
     /** Parked/frozen runs (doc 05 §4) — visible again after hub entry. */
     protected readonly runStates = signal<PmdRunState[]>([]);
     /** Same seeded board the server generates (doc 05 §2 offline fallback). */
@@ -445,6 +483,168 @@ export class BulletinBoardDialogComponent {
     /** Display name for the SOS thank-you item on rescue rows. */
     protected itemLabel(itemId: string): string {
         return getItemDef(itemId)?.name ?? itemId;
+    }
+
+    // ─── The one row shape, per tab (doc 29 §7b) ───
+
+    /** `+ 🎁 Oran Berry + 🎁 Reviver Seed`, or '' when a posting pays none. */
+    private bonusLabel(...itemIds: (string | null | undefined)[]): string {
+        const names = itemIds.filter((id): id is string => !!id).map(id => this.itemLabel(id));
+        return names.length ? names.map(name => `+ 🎁 ${name}`).join(' ') : '';
+    }
+
+    /**
+     * Every tab, in the one shape the cursor list renders. Rows always carry
+     * a control — an already-accepted posting gets an `aria-disabled` button
+     * saying "Accepted" rather than an inert `<span>`, because a row that
+     * cannot take focus breaks the cursor's "index n is row n" invariant
+     * (doc 29 §3.2, the same call the dungeon gate makes for a locked row).
+     */
+    protected readonly rows = computed<BoardRow[]>(() => {
+        switch (this.tab()) {
+            case 'daily':
+                return this.missions().map(mission => {
+                    const title = this.missionTitle(mission);
+                    const taken = this.acceptedIds().has(mission.id);
+                    return {
+                        id: mission.id,
+                        title,
+                        detail:
+                            `${this.dungeonName(mission.dungeonId)} · B${mission.targetFloor}F · ` +
+                            `${'★'.repeat(mission.difficulty)} · ${mission.reward.money}P + ` +
+                            `${mission.reward.rp} RP`,
+                        bonus: this.bonusLabel(mission.reward.item),
+                        action: taken ? 'Accepted' : 'Accept',
+                        actionAria: taken
+                            ? `${title} — already accepted`
+                            : `Accept mission ${title}`,
+                        claim: false,
+                        disabled: taken,
+                        run: () => this.accept(mission),
+                    };
+                });
+            case 'story':
+                return this.storyQuests().map(quest => ({
+                    id: quest.id,
+                    title: `📜 ${quest.title}`,
+                    detail:
+                        `${this.dungeonName(quest.mission.dungeonId)} · ` +
+                        `B${quest.mission.targetFloor}F · ${quest.reward.money}P + ` +
+                        `${quest.reward.rp} RP`,
+                    bonus: this.bonusLabel(quest.reward.item),
+                    action: 'Accept',
+                    actionAria: `Accept quest ${quest.title}`,
+                    claim: false,
+                    disabled: false,
+                    run: () => this.acceptStory(quest),
+                }));
+            case 'accepted':
+                return this.accepted().map(doc => {
+                    const mission = this.asMission(doc);
+                    const title = this.missionTitle(mission);
+                    const done = doc.status === 'completed';
+                    return {
+                        id: doc.id,
+                        title,
+                        detail:
+                            `${this.dungeonName(mission.dungeonId)} · B${mission.targetFloor}F · ` +
+                            `${mission.reward.money}P + ${mission.reward.rp} RP`,
+                        bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
+                        action: done ? 'Claim' : 'Abandon',
+                        actionAria: done ? `Claim reward for ${title}` : `Abandon ${title}`,
+                        claim: done,
+                        disabled: false,
+                        run: () => (done ? this.claim(doc) : this.abandon(doc)),
+                    };
+                });
+            case 'expeditions':
+                return this.runStates().map(state => {
+                    const name = this.expeditionName(state);
+                    const lost = state.status === 'awaiting-rescue';
+                    return {
+                        id: state.id,
+                        title: `${lost ? '🆘' : '⛺'} ${name}`,
+                        detail:
+                            `B${state.floorNumber}F · Belly ${state.belly} · ` +
+                            `${state.money ?? 0}P carried · ` +
+                            `${lost ? 'awaiting rescue' : 'resting (parked)'}`,
+                        bonus: '',
+                        action: 'Resume / review',
+                        actionAria: `Review expedition in ${name}`,
+                        claim: false,
+                        disabled: false,
+                        run: () => this.reviewExpeditions(),
+                    };
+                });
+            default:
+                // Signed out, the rescue board has nothing to show and the
+                // reason is the empty message — not a separate branch that
+                // would have taken the list out of the DOM under a viewChild.
+                if (!this.signedIn()) return [];
+                return this.rescueJobs().map(job => ({
+                    id: String(job.id),
+                    title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
+                    detail:
+                        `Fell in ${this.dungeonName(job.dungeonId)} · B${job.floor}F · ` +
+                        `same-seed run · ${this.rescueRp} RP`,
+                    bonus: this.bonusLabel(job.rewardItemId),
+                    action: 'Claim',
+                    actionAria: `Claim rescue for ${job.teamName}`,
+                    claim: true,
+                    disabled: false,
+                    run: () => this.claimRescue(job),
+                }));
+        }
+    });
+
+    protected readonly listLabel = computed(
+        () => `${this.tabs.find(t => t.key === this.tab())?.label ?? 'Board'} postings`,
+    );
+
+    protected readonly emptyMessage = computed(() => {
+        switch (this.tab()) {
+            case 'daily':
+                return 'The board is bare today — come back tomorrow.';
+            case 'story':
+                return 'No story leads right now — clear more dungeons and check back.';
+            case 'accepted':
+                return "You haven't accepted any missions.";
+            case 'expeditions':
+                return 'No expeditions in progress.';
+            default:
+                return this.signedIn()
+                    ? 'No open rescue jobs right now — fallen teams will appear here.'
+                    : 'Sign in from the main menu to see live rescue jobs.';
+        }
+    });
+
+    /**
+     * Tabs share one list, so the cursor comes home with them: left where it
+     * was, a stale OFFSET survives into a shorter tab and the window shows
+     * page two's rows under a counter reading "Page 1" (doc 29 §3.1).
+     * `toEdge` is the move that pulls the window; `pointTo` moves only the
+     * cursor.
+     */
+    protected switchTab(tab: BulletinBoardDialogComponent['tabs'][number]['key']): void {
+        if (this.tab() === tab) return;
+        this.tab.set(tab);
+        this.list()?.toEdge(-1);
+    }
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4).
+     * `pointerenter` fires for touch too, and a phantom cursor move before
+     * the tap's own activation is the double-fire that gate exists to stop.
+     */
+    protected hoverRow(event: PointerEvent, index: number): void {
+        if (event.pointerType !== 'mouse') return;
+        this.list()?.pointTo(index);
+    }
+
+    /** One posting's button. `aria-disabled` rows stay focusable and inert. */
+    protected press(row: BoardRow): void {
+        if (row.disabled) return;
+        void row.run();
     }
 
     private readonly storyState = inject(StoryStateService);

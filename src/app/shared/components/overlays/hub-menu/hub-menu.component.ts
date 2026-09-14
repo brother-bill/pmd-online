@@ -7,6 +7,7 @@ import {
     effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
@@ -22,6 +23,17 @@ import { describeItem } from '../../../config/item-registry';
 import { describeMove } from '../../../lib/pokemon-data';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+
+/** One browsable entry — a bag item or a leader move (doc 29 §7b). */
+interface MenuEntry {
+    key: string;
+    label: string;
+    /** The right-hand column: a stack count, or '' for a move. */
+    aside: string;
+}
 
 type MenuState = 'closed' | 'main' | 'items' | 'moves';
 
@@ -42,11 +54,41 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs. Team and Options route to
  * the existing dialogs (rank card lives in Team Management).
+ *
+ * ## The browse pages window their rows (doc 29 §7b)
+ *
+ * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
+ * else on it — rendering the slice that fits (`pageSize="auto"`) under an
+ * `app-pmd-cursor-rail`. The main page is five fixed entries and is left
+ * alone: there is nothing to window.
+ *
+ * **This overlay keeps its own keyboard and pad handling, and that is not a
+ * third roving model** (doc 29 §7a's rule). The directive owns the CURSOR,
+ * the window and the page counter; this component owns the INPUT, because it
+ * sits over a Phaser canvas rather than inside a CDK dialog — it is gated on
+ * `DialogService.hasOpenDialogs()` and on its own open state (doc 29 §3.3's
+ * note about exactly this component), and it must not move DOM focus off the
+ * canvas. So `navigate()` calls `moveCursor()` instead of keeping an index
+ * of its own, and `selectedIndex` now only means anything on the main page.
+ *
+ * Two consequences of the directive owning the cursor:
+ * - **The browse pages CLAMP where the main page wraps.** Wrapping would
+ *   teleport the window with no visual continuity and make "▲ is hidden" and
+ *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
+ *   five rows, no window, and no chevrons to contradict, so it still wraps.
+ * - **The nav blip comes from the directive**, so `navigate()` must not play
+ *   one too — two sounds for one press is how a fix for silence overshoots.
+ *
+ * This panel is DESIGN space (`.overlay-wrapper`, not a CDK pane): raw
+ * 1920x1080 px, font sizes multiplied by `--ui-font-scale`, and heights
+ * expressed as a share of `--ui-box-h` — never `dvh`, which is what the old
+ * `.menu-scroll` cap reached for.
  */
 @Component({
     selector: 'app-hub-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
     template: `
         @if (menuState() !== 'closed') {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
@@ -95,28 +137,41 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
             </button>
             } @case ('items') {
             <div class="menu-title">Bag</div>
-            <div class="menu-scroll">
-                @for (item of bag(); track item.itemId; let i = $index) {
-                <button
-                    class="menu-item item-entry"
-                    [class.selected]="selectedIndex() === i"
-                    (mouseenter)="selectIndex(i)">
-                    <span class="item-name">{{ getItemName(item.itemId) }}</span>
-                    <span class="item-count">x{{ item.qty }}</span>
-                </button>
-                }
-            </div>
             } @case ('moves') {
             <div class="menu-title">Moves</div>
-            @for (move of moves(); track move; let i = $index) {
-            <button
-                class="menu-item"
-                [class.selected]="selectedIndex() === i"
-                (mouseenter)="selectIndex(i)"
-                (click)="useMove(move)">
-                {{ move }}
-            </button>
-            } } }
+            } }
+            <!-- ONE windowed list for both browse pages. It lives outside the
+                 switch so Bag and Moves share a directive instance — and
+                 outside 'main', so stepping back to the main page destroys
+                 it and the next entry starts on row 1 with no reset call. -->
+            @if (menuState() !== 'main') {
+            <div class="pane" [class.short]="menuState() === 'moves'">
+                <ul
+                    class="menu-scroll"
+                    [appPmdCursorList]="entries()"
+                    pageSize="auto"
+                    #list="appPmdCursorList"
+                    [ariaLabel]="menuState() === 'items' ? 'Bag' : 'Moves'">
+                    @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
+                    <li [appPmdCursorRow]="slot">
+                        <button
+                            class="menu-item item-entry"
+                            [class.selected]="slot.active"
+                            [attr.aria-current]="slot.active ? 'true' : null"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            (pointerenter)="hoverRow($event, list, slot.index)"
+                            (click)="activate(entry)">
+                            <span class="item-name">{{ entry.label }}</span>
+                            @if (entry.aside) {
+                            <span class="item-count">{{ entry.aside }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="list" />
+            </div>
+            }
             @if (menuState() !== 'main') {
             <!-- Fixed-height slot: hover swaps the text without resizing the
                  menu (a growing info line shifted rows under the cursor and
@@ -142,9 +197,60 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Team', 'Team Log', 'Options'] as const;
                 color: var(--pmd-gold-bright);
             }
 
+            /* The list's box, and it has to be DEFINITE: pageSize="auto"
+               measures what the container gave the list, and a box derived
+               from the list's own rows is circular and settles on one row
+               (doc 29 §3.6).
+
+               DESIGN space, so the share is of --ui-box-h — the design box —
+               and never dvh. The dvh + --ui-dialog-zoom-inv this replaces was
+               the screen-space idiom used at the wrong mount point: inside
+               .overlay-wrapper the transform has already applied the scale,
+               so a viewport unit here is scaled twice (CLAUDE.md, "UI
+               magnification"). */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(var(--ui-box-h, 1080px) * 0.4);
+            }
+
+            /* A moveset is four entries by the game's own rule, so the Moves
+               page states a smaller box. The measurement needs a DEFINITE
+               height, not a big one — and 40% of the design box holding four
+               rows is a panel mostly made of nothing. */
+            .pane.short {
+                height: calc(var(--ui-box-h, 1080px) * 0.18);
+            }
+
             .menu-scroll {
-                max-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                overflow-y: auto;
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                /* No scroller and no flex of its own: the directive
+                   host-binds overflow: hidden plus flex: 1 1 0 and renders
+                   exactly the rows that fit. */
+            }
+
+            /* Uniform by arithmetic (doc 29 §6.1): 14 x 1 + 12 padding = 26,
+               and the row states its line box because a move name can carry
+               a glyph Pokemon-MD does not have. Nothing wraps — one taller
+               row desynchronises the measured window from what it measured. */
+            .menu-scroll .menu-item {
+                box-sizing: border-box;
+                min-height: calc(26px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .item-name {
+                min-width: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* The rail sits inside the panel's own padding, not the list's. */
+            app-pmd-cursor-rail {
+                padding: 0 16px;
             }
         `,
     ],
@@ -164,19 +270,41 @@ export class HubMenuComponent {
     protected readonly bag = signal<{ itemId: string; qty: number }[]>([]);
     protected readonly moves = signal<string[]>([]);
 
-    /** Live info line for the highlighted bag item or move (doc 08). */
+    /**
+     * The browse pages' cursor list. It owns the cursor, the window and the
+     * counter; this component owns the INPUT (see the class docblock), so
+     * these two are one roving model and not two.
+     */
+    private readonly list = viewChild(PmdCursorListDirective);
+
+    /** Bag or moves, in the one row shape the windowed list renders. */
+    protected readonly entries = computed<MenuEntry[]>(() => {
+        if (this.menuState() === 'items') {
+            return this.bag().map(item => ({
+                key: item.itemId,
+                label: this.getItemName(item.itemId),
+                aside: `x${item.qty}`,
+            }));
+        }
+        if (this.menuState() === 'moves') {
+            return this.moves().map(move => ({ key: move, label: move, aside: '' }));
+        }
+        return [];
+    });
+
+    /**
+     * Live info line for the row under the CURSOR (doc 08). The cursor is
+     * the list's, so this follows a d-pad press exactly as it follows the
+     * mouse — it used to read a `selectedIndex` the browse pages no longer
+     * keep.
+     */
     protected readonly infoText = computed(() => {
         const state = this.menuState();
-        const idx = this.selectedIndex();
-        if (state === 'items') {
-            const item = this.bag()[idx];
-            return item ? describeItem(item.itemId) : '';
-        }
-        if (state === 'moves') {
-            const move = this.moves()[idx];
-            return move ? describeMove(move) : '';
-        }
-        return '';
+        if (state === 'main') return '';
+        const entries = this.entries();
+        if (entries.length === 0) return '';
+        const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
+        return state === 'items' ? describeItem(entry.key) : describeMove(entry.key);
     });
 
     constructor() {
@@ -362,32 +490,63 @@ export class HubMenuComponent {
         return ITEM_CONFIGS[itemId]?.name ?? itemId;
     }
 
+    /**
+     * Up/Down, from either input world.
+     *
+     * The browse pages hand the move to the cursor list, which CLAMPS where
+     * the main page wraps — a wrap would teleport the window with no visual
+     * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
+     * the same time (doc 29 §3.2). The main page is five rows with no window
+     * and no chevrons to contradict, so it keeps the wrap it always had.
+     *
+     * No `playSound` on the list path: the directive plays the same nav blip
+     * itself, and two sounds for one press is how a fix for silence
+     * overshoots.
+     */
     private navigate(delta: number): void {
-        const max = this.getItemCount();
-        if (max === 0) return;
+        if (this.menuState() !== 'main') {
+            this.list()?.moveCursor(delta < 0 ? -1 : 1);
+            return;
+        }
+        const max = MAIN_ENTRIES.length;
         this.selectedIndex.set((this.selectedIndex() + delta + max) % max);
         this.playSound('menuSelect');
     }
 
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4). The old
+     * `(mouseenter)` fired on touch too, which previewed an item before the
+     * tap's own activation.
+     */
+    protected hoverRow(
+        event: PointerEvent,
+        list: { pointTo(index: number): void },
+        index: number,
+    ): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
+    /** A row press: moves are usable, bag entries are view-only (doc 08). */
+    protected activate(entry: MenuEntry): void {
+        if (this.menuState() === 'moves') this.useMove(entry.key);
+    }
+
     private confirmSelection(): void {
-        const idx = this.selectedIndex();
-        switch (this.menuState()) {
-            case 'main':
-                if (idx === 0) this.openItems();
-                else if (idx === 1) this.openMoves();
-                else if (idx === 2) this.openTeam();
-                else if (idx === 3) this.openTeamLog();
-                else if (idx === 4) this.openAudioSettings();
-                break;
-            case 'moves': {
-                const move = this.moves()[idx];
-                if (move) this.useMove(move);
-                break;
-            }
-            case 'items':
-                // View-only: the info panel already shows the highlighted item
-                break;
+        if (this.menuState() === 'main') {
+            const idx = this.selectedIndex();
+            if (idx === 0) this.openItems();
+            else if (idx === 1) this.openMoves();
+            else if (idx === 2) this.openTeam();
+            else if (idx === 3) this.openTeamLog();
+            else if (idx === 4) this.openAudioSettings();
+            return;
         }
+        // Items are view-only — the info panel already describes the row the
+        // cursor is on, which is the whole of that page.
+        const entries = this.entries();
+        const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
+        if (entry) this.activate(entry);
     }
 
     private goBack(): void {
@@ -397,19 +556,6 @@ export class HubMenuComponent {
             this.playSound('menuCancel');
         } else {
             this.closeMenu();
-        }
-    }
-
-    private getItemCount(): number {
-        switch (this.menuState()) {
-            case 'main':
-                return MAIN_ENTRIES.length;
-            case 'items':
-                return this.bag().length;
-            case 'moves':
-                return this.moves().length;
-            default:
-                return 0;
         }
     }
 

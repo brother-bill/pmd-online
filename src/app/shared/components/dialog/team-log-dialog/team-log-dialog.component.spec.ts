@@ -133,4 +133,25 @@ describe('TeamLogDialogComponent', () => {
         const row = el.querySelector('.feature-row');
         expect(row?.tagName).toBe('BUTTON');
     });
+
+    /**
+     * Doc 29 §7 predicted this spec would have to be rewritten — "its spec
+     * asserts a full row count, which a windowed list deliberately violates".
+     * It does not, because this page is not a chooser (§7a's third row) and
+     * was not windowed: nothing on a Charter row can be pressed, eight fixed
+     * rows cannot overflow, and a 210-character hint cannot be clamped into
+     * a uniform row without losing text no page can reach. What IS asserted
+     * is the conclusion — no rail, no windowing directive, and no scroller of
+     * this dialog's own, so the frame body keeps the scroll.
+     */
+    it('is not a windowed list: no rail, and the body keeps the scroll', async () => {
+        const { el } = await render([]);
+        expect(el.querySelector('app-pmd-cursor-rail')).toBeNull();
+        expect(el.querySelector('[data-pmd-arrow-owner]')).toBeNull();
+        // Every Charter row is rendered — the whole registry, not a window.
+        expect(el.querySelectorAll('.feature-row').length).toBe(TOWN_FEATURES.length);
+        const frame = el.querySelector('app-pmd-dialog-frame')!;
+        expect(frame.classList.contains('scroll-child')).toBe(false);
+        expect(frame.classList.contains('scroll-none')).toBe(false);
+    });
 });

@@ -20,6 +20,9 @@ import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portr
 import type { CdkDragEnd } from '@angular/cdk/drag-drop';
 import { CdkDrag, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { AssetService } from '../../../../core/services/asset.service';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
@@ -49,7 +52,15 @@ interface PokemonDisplay {
     selector: 'app-dialog-pokemon-selector',
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: true,
-    imports: [CommonModule, FormsModule, CdkDrag, CdkDragHandle],
+    imports: [
+        CommonModule,
+        FormsModule,
+        CdkDrag,
+        CdkDragHandle,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
         <div
             class="pokemon-selector-dialog"
@@ -108,21 +119,37 @@ interface PokemonDisplay {
                 <div class="pokemon-grid">
                     <div class="pokemon-list">
                         <h3>Available Pokemon</h3>
-                        <div class="pokemon-items">
-                            <button
-                                *ngFor="let pokemon of availablePokemon"
-                                class="pokemon-item"
-                                [class.selected]="selectedPokemon?.id === pokemon.id"
-                                (click)="selectPokemon(pokemon)">
-                                <!-- inside .pokemon-item button -->
-                                <span class="pokemon-id">#{{ pokemon.id }}</span>
-                                <span class="pokemon-name">{{ pokemon.name }}</span>
-                                <span
-                                    *ngIf="pokemon.isLoading"
-                                    class="mini-spinner"
-                                    aria-label="Loading…"></span>
-                            </button>
-                        </div>
+                        <!-- The chooser half is a cursor list (doc 29 §7a):
+                             one control a row, so a window and a rail rather
+                             than a scrollbar. The details pane beside it is
+                             PROSE and keeps scrolling — §8's rule, and the
+                             reason this dialog ends up with one of each. -->
+                        <ul
+                            class="pokemon-items"
+                            [appPmdCursorList]="availablePokemon"
+                            pageSize="auto"
+                            #list="appPmdCursorList"
+                            ariaLabel="Available Pokemon">
+                            @for (slot of list.window(); track slot.item.id) {
+                            <li [appPmdCursorRow]="slot">
+                                <button
+                                    class="pokemon-item"
+                                    [class.selected]="selectedPokemon?.id === slot.item.id"
+                                    [attr.aria-current]="slot.active ? 'true' : null"
+                                    [attr.tabindex]="slot.active ? 0 : -1"
+                                    (focus)="list.pointTo(slot.index)"
+                                    (click)="selectPokemon(slot.item)">
+                                    <span class="pokemon-id">#{{ slot.item.id }}</span>
+                                    <span class="pokemon-name">{{ slot.item.name }}</span>
+                                    <span
+                                        *ngIf="slot.item.isLoading"
+                                        class="mini-spinner"
+                                        aria-label="Loading…"></span>
+                                </button>
+                            </li>
+                            }
+                        </ul>
+                        <app-pmd-cursor-rail [list]="list" />
                     </div>
 
                     <div class="pokemon-details" *ngIf="selectedPokemon">
@@ -531,26 +558,50 @@ interface PokemonDisplay {
                 color: #b8b0c8;
             }
 
+            /* No scroller: the cursor list host-binds overflow: hidden plus
+               flex: 1 1 0 and renders exactly the rows that fit
+               (pageSize="auto"). The box it measures is .pokemon-list's
+               height: 100%, which is definite and does not come from these
+               rows — the one thing the measurement needs (doc 29 §3.6). */
             .pokemon-items {
-                flex: 1;
-                /* Without this, min-height:auto keeps the list at content
-                   height and the scrollbar lands on .pokemon-list instead */
-                min-height: 0;
-                overflow-y: auto;
+                list-style: none;
+                margin: 0;
                 background: #1e1829;
                 border-radius: 6px;
                 padding: 8px;
             }
 
+            /* Uniform by arithmetic (doc 29 §6.1): 14 x 1 + 16 padding = 30,
+               plus the 4px margin gives a 34px stride. Nothing wraps — one
+               taller row desynchronises the measured window from what it
+               measured. */
             .pokemon-item {
                 display: flex;
                 align-items: center;
+                width: 100%;
+                box-sizing: border-box;
+                min-height: 30px;
                 padding: 8px 12px;
                 margin-bottom: 4px;
                 background: #2a2438;
+                border: 0;
                 border-radius: 4px;
                 cursor: pointer;
+                text-align: left;
                 transition: all 0.2s;
+            }
+
+            .pokemon-item.pmd-cursor-active,
+            li.pmd-cursor-active .pokemon-item {
+                background: #4a4060;
+            }
+
+            .pokemon-id,
+            .pokemon-name {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1;
             }
 
             .pokemon-item:hover {

@@ -13,6 +13,15 @@ with SEVERAL controls are an `@angular/aria` grid, not a cursor list. §6b is
 the register's migration, §7a is the rule the remaining ones follow, and
 there are exactly two roving models — never a third._
 
+_Revised again 2026-09-14 (**the sweep**, §7b): §7a's rule applied to every
+remaining chooser in §1's inventory — twelve surfaces, one commit each. The
+table above is a record rather than a plan now, and each row says which
+pattern it took and why. Two of them turned out to be §7a's THIRD row
+(nothing on the Team Log's Charter page can be pressed; neither can a Belts &
+Prizes row), which is an answer this rule is allowed to give and had not been
+asked for before. One row is outstanding on purpose — the Trade Post's
+Parcels desk, which is the grid case — and §7b says what closing it takes._
+
 **The owner's words:**
 
 > I realize that the browser scrollbars feel out of shape with the rest of
@@ -53,19 +62,19 @@ scrolling, and paging it would be worse than the scrollbar.
 | Surface | Scroller | Kind | Answer |
 |---|---|---|---|
 | `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
-| `kecleon-shop-dialog` | `.rows` | chooser | cursor list (adopter #2) |
-| `hub-menu.component` | `.menu-scroll` | chooser | cursor list |
-| `rescue-reward-dialog` | body region | chooser | cursor list |
-| `dojo-dialog` | `.tab-panel` | chooser | cursor list |
-| `team-log-dialog` | `.tab-panel` | chooser | cursor list (never overflows; consistency only) |
-| `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
-| `home-visit-dialog` | `.tab-panel` | chooser | cursor list |
-| `bulletin-board-dialog` | `.tab-panel` | chooser | cursor list, variable-height cards — §7 |
-| `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
+| `kecleon-shop-dialog` | `.rows` | chooser | **cursor list — shipped, §7b.** Name + price + one button, so not a grid; all three tabs share ONE list and the info pane reads its cursor |
+| `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
+| `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
+| `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
+| `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
+| `home-residents-dialog` | `.lists` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row; the candidate side is §5.1's convergence case, and windowing the viewport is deliberately separable from paging the data |
+| `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
+| `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
+| `trade-post-dialog` | `.tab-panel` | chooser ×3 of 5 tabs | **cursor lists — shipped, §7b.** Stall / Vault / Imports window; the Market is a sortable data table with its OWN keyset pager and Parcels has two-control rows (§7a's grid case) — both keep the body scroll |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
-| `storage-dialog` | `.bag-scroll` + `.vault-scroll` | chooser ×2 | two disjoint scrollers — §7 |
-| `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | dev surface, low priority |
-| `home-editor` palette | `.rows` | chooser | cursor list |
+| `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row (Deposit / Withdraw), so neither is a grid; the locked bin is the vault list's tail rather than a third rail |
+| `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | **cursor list + a kept scrollbar — shipped, §7b.** The chooser windows; the details pane beside it is prose and keeps scrolling (§8) |
+| `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
 | `dungeon-message-log` | `.message-preview` | **transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.chat-log` | **transcript** | **keeps its scrollbar — §8** |
@@ -421,7 +430,7 @@ does not sweep up a rail component that has no scroller.
 
 | File | Owns |
 |---|---|
-| `pmd-cursor-list.directive.ts` | `[appPmdCursorList]`, `exportAs: 'appPmdCursorList'` — items, cursor, window offset, page math, container ARIA, keydown, pad paging, SFX, focus |
+| `pmd-cursor-list.directive.ts` | `[appPmdCursorList]`, `exportAs: 'appPmdCursorList'` — items, cursor, window offset, page math, container ARIA, keydown, pad paging, SFX, focus. Three members exist for consumers that drive it from OUTSIDE (the two non-dialog adopters in §7b): `arrowsOut="pass"` leaves Left/Right entirely alone where there is no dialog walk to decline them to, `holdsFocus()`/`focusCursor()` let a document-level key handler ENTER the list at the cursor instead of stepping past it, and `moveTo(i)` jumps the cursor AND the window (`pointTo` moves only the cursor and is for `(focus)`/hover) |
 | `pmd-cursor-row.directive.ts` | `[appPmdCursorRow]` — `aria-posinset`/`aria-setsize`, cursor class, self-registration, `focus()` |
 | `pmd-cursor-rail.component.ts` | `<app-pmd-cursor-rail [list]="…">` — ▲ / `Page 1 / 18` / ▼, the live region, the `describedby` text |
 
@@ -747,23 +756,41 @@ claimed by the UI-chrome audit's serialized block
 (`docs/audit/2026-09-11-ui-chrome.md:788-806`) — running both concurrently
 recreates, file for file, the conflict that produced that audit.
 
-**Tier 1, mechanical.** `kecleon-shop` (adopter #2; retires the
-`hovered` signal and the `(mouseenter)`/`(focus)` pair repeated on six
-controls across three tabs, in favour of the list's own cursor), `hub-menu`, `rescue-reward`, `dojo`,
-`home-visit`, `home-editor`'s palette. `team-log` never overflows, so it is
-consistency only — and **its spec asserts a full row count**, which a
-windowed list deliberately violates; the spec has to move to "the window
-plus the counter account for all of them", not be relaxed.
+**Tier 1, mechanical.** ~~`kecleon-shop`~~ (**SHIPPED 2026-09-14, §7b** — it
+did retire the `hovered` signal and the `(mouseenter)`/`(focus)` pair
+repeated on six controls across three tabs, in favour of the list's own
+cursor, and it took the three tabs' three `<ul>`s down to one list over one
+row shape while it was there), ~~`hub-menu`~~ (**SHIPPED 2026-09-14, §7b** — the first non-dialog one),
+~~`dojo`~~ (**SHIPPED 2026-09-14, §7b** — and it is where "only the chooser
+tabs" got written down), ~~`home-visit`~~ (**SHIPPED 2026-09-14, §7b**),
+~~`home-editor`'s palette~~ (**SHIPPED 2026-09-14, §7b**), and ~~`rescue-reward`~~ (**SHIPPED
+2026-09-14, §7b** — the first small chooser, and the one that established
+the bounded-`.pane` idiom the rest of the small ones use).
+~~`team-log`~~ — **ANSWERED 2026-09-14, §7b, and the answer was "no".**
+The prediction here was that its full-row-count spec would have to be
+rewritten, "not relaxed". It did not have to be: §7a's rule is about what a
+row lets you DO, and nothing on a Charter row can be pressed. Windowing
+eight fixed rows of 210-character prose would have added a rail to a list
+that fits and clamped text no page could reach. It went to §7a's third row
+instead, and the spec gained an assertion rather than losing one.
 
 **Tier 2, needs a decision first.**
 
-- `storage-dialog` — two disjoint scrollers side by side. Two cursors, or a
-  two-panel redesign where one side is the chooser and the other is detail.
-  Do not ship two lists both claiming L1/R1 without answering §3.3's focus
-  filter first.
-- `home-residents` — the candidate list is roster-sized. The genuine
-  convergence case for §5.1's "data paging underneath, cursor windowing on
-  top".
+- ~~`storage-dialog`~~ — **SHIPPED 2026-09-14, §7b.** Two cursors, not the
+  two-panel redesign: the rows hold one control each, so both halves are
+  plain cursor lists. The L1/R1 question §3.3 asked was already answered by
+  the directive (refcounted registration + a focus filter); storage is simply
+  the first dialog that needed BOTH at once, and its spec is what fences
+  them. The ratio between the two lists moved up a level — the directive
+  host-binds `flex: 1 1 0` on the list itself, so a `.pane` wrapper carries
+  "two parts vault to one part bag" or every list in a dialog gets an equal
+  slice.
+- ~~`home-residents`~~ — **SHIPPED 2026-09-14, §7b.** Two cursor lists, the
+  storage shape. It is still §5.1's convergence case and the convergence did
+  NOT have to happen to ship it: the list windows the viewport over an array
+  already in hand, and a future `RosterQueryStore` underneath would change
+  the rail's numbers and nothing else. That separability is the argument for
+  keeping the two mechanisms apart rather than growing one into the other.
 - ~~`team-management`~~ — **SHIPPED 2026-09-14, §6b.** It turned out to be
   the Aria-grid case rather than the cursor-list one (§7a), so it kept its
   own `pmdRosterPagePrev/Next` L1/R1 registrations: those are the dialog's,
@@ -771,11 +798,103 @@ plus the counter account for all of them", not be relaxed.
   collide with. It is still the convergence §5.1 predicted — data paging
   underneath, a measured window on top, ONE page counter — just with the
   grid rather than the cursor list doing the windowing.
-- `bulletin-board` — 5 tabs, variable-height cards, async content. A fixed
-  `pageSize` over variable-height rows is where §3.5's ceiling hurts most.
-- `trade-post` — **its spec already asserts on a literal `'▲'` at
-  `:128`** (a sort-direction marker), which will collide with the new
-  chevrons the moment both are in one DOM. Fix the selector, not the glyph.
+- ~~`bulletin-board`~~ — **SHIPPED 2026-09-14, §7b.** The warning was right
+  and the answer was not a cleverer window: the cards STOPPED being
+  variable-height. A posting is two stated, ellipsed lines against one
+  button rather than three stacked blocks, which is uniform by arithmetic
+  (§6.1) and ~40% shorter besides. The genuinely prose part — the pinned
+  Trade Post / wrongness / town notices — is the one thing that did not go
+  into the list: a wrapped note among windowed rows IS the variable-height
+  row that makes one measured stride a lie. They sit above it, yield their
+  space to it (`flex: 0 1 auto`), and the list keeps a one-row floor through
+  its `.pane` wrapper so a board full of announcements cannot squeeze the
+  postings to nothing.
+- ~~`trade-post`~~ — **SHIPPED 2026-09-14, §7b, three tabs of five.** The
+  `'▲'` collision this ticket was written around never fired: the assertion
+  is scoped to `th[aria-sort]`, which the rail's chevrons are not, so the
+  selector was already right. What the migration actually turned on was
+  reading §7a per TAB. The Parcels desk is the remainder — see the note in
+  §7b.
+
+---
+
+## §7b The sweep (job 584, from 2026-09-14)
+
+§7a wrote the rule down against two adopters; this is the rule applied to
+every chooser left in §1's table, one dialog per commit so a red one does not
+hold the rest. Player traffic decides the order — storage, shop, board first.
+
+Every entry below gets the same five things, and they are not negotiable per
+dialog: `pageSize="auto"` (a declared count clips rows it cannot show, §3.6),
+roving focus (ONE tab stop for the list), a rail with an honest window
+counter, `scroll="none"` on the frame, and the mouse-only `pointerenter` gate
+from §3.4 wherever the dialog previews a row on hover.
+
+| Dialog | Pattern | Why |
+|---|---|---|
+| `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
+| `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
+| `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
+| `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
+| `trade-post-dialog` | cursor list ×5 across three of five tabs | The dialog where §7a's table has to be read per TAB rather than per dialog. Stall, Vault and Imports are name + detail + one button, so they window. The Market counter is a sortable `<table>` with a keyset pager — it already answers this document's complaint, because its page is a place you are told you are on, and its aria-sorted headers are semantics a `role="list"` cannot carry. The Parcels desk has rows with Accept **and** Decline, which §7a sends to the Aria grid, not here. So `[scroll]` is bound, and the two that are not choosers keep the frame's body scroll. The wallet folded into the Vault list's first row: a second 44px rail for one line of Poké is the trade §2 makes once. **Parcels is the one outstanding row of this sweep — see §7b's note below.** |
+| `pokemon-selector-dialog` | cursor list ×1, beside kept prose | The only dialog in the sweep with one of each, side by side — which is §8's chooser/transcript split in one component, the same shape the chat widget already ships. The species list is a chooser and windows; the details pane is running text about one Pokémon and keeps its bar. It uses no `app-pmd-dialog-frame` (a `?debug` surface with its own chrome), so there is no `scroll` mode to declare and the ownership audit does not cover it |
+| `home-editor` palette | cursor list ×2 (one live at a time) | The second non-dialog adopter, and the one that needed a new seam. It steers the PLACEMENT cursor with Left/Right, and the directive's default is to hand those to `DialogService.walkFocus` — outside a dialog that would take a control away rather than give one back. `arrowsOut="pass"` leaves the event entirely alone instead. Its roving index becomes the list's cursor, so the highlight, the window and the counter cannot disagree; the palette CLAMPS where it used to wrap |
+| `hub-menu.component` | cursor list ×1, browse pages only | The first NON-dialog adopter, and the one that tests §7a's "no third roving model" rule from the awkward side. It sits over a Phaser canvas, not in a CDK pane, so it cannot hand DOM focus around and keeps its own `document:keydown` + pad handling (gated on `hasOpenDialogs()` and its own open state, exactly as §3.3 anticipated). The split is INPUT here, CURSOR in the directive: `navigate()` calls `moveCursor()` rather than keeping an index, so there is one cursor and one window. The five-entry main page is not windowed and still wraps; the browse pages clamp, because they have chevrons that would otherwise contradict themselves |
+| `home-residents-dialog` | cursor list ×2 | One control a row, and the same two-list shape storage established (refcounted L1/R1 + a focus filter, §3.3). The candidate side is the roster-sized one §5.1 predicted would converge: what is windowed here is the VIEWPORT over an array already in hand, and paging the DATA underneath changes nothing about it — which is the whole point of keeping the two mechanisms apart. A full house switches the Move-in buttons to `aria-disabled` instead of `disabled`, so the rows stay in the cursor's walk and pressing one says WHY |
+| `home-visit-dialog` | cursor list ×1, three tabs | One button a card. The Directory tab's two lists (live peers, public homes) became ONE with the live rows pinned first — two rails for a section that is empty unless a teammate happens to be on the road is a price storage pays because both of its lists always have contents. Rows are uniform WITHIN a tab, which is all a window needs, and `blurb` is `string | null` rather than optional so a tab cannot end up with one short row among tall ones |
+| `dojo-dialog` | cursor list on ONE tab | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
+| `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
+
+**How the sweep is fenced.** Three things, and the split between them is the
+point: `retro-list-sweep.spec.ts` audits the SOURCE of every surface in §1's
+table at once (a rail exists, every cursor list says `pageSize="auto"`, no
+scroller was left behind, the rows are numbered absolutely) and additionally
+reads this document's own inventory table and insists it agrees with the
+code — a row claiming "shipped" for a dialog that windows nothing is a lie
+neither a reader nor a source audit can catch alone. The per-dialog specs
+cover behaviour, in jsdom, where the mechanism is index arithmetic and every
+observable is a DOM attribute. And `scripts/probe-list-keys.cjs` is the
+register's keys-only walk generalised over the whole sweep: jsdom has no
+layout, so the measured window, the clip chain, the real tab order and
+§6.1's row-clips-its-own-content bug exist only there.
+
+**Measured, 2026-09-14, 1440x900, on the built app** (`scripts/probe-list-keys.cjs`,
+96/96): Kecleon's stock windows to 4 rows / "Page 1 / 2"; the board to 2 /
+"Page 1 / 6"; the dojo ladder to 2 / "Page 1 / 4"; Kangaskhan's bag to 1 /
+"Page 1 / 4". Every rendered row is inside its clip chain, every list is
+pixel-uniform, no row clips its own content, nothing scrolls, and each list
+is exactly one tab stop that Tab leaves in one press. The bag's single
+visible row is the cost §6.1's table already priced — a row you can read with
+the cursor on it, against a row of list — and the difference now is that the
+other three are a page number away rather than gone.
+
+The probe also found one real defect, which is the argument for running it:
+the Trade Post's Stall counter put TWO railed lists and a heading inside a
+52dvh panel, leaving about 40 authored px of list each. One row fits that; a
+three-line "nothing listed yet" does not, and the probe reported a rendered
+row with nothing visible. The panel is 70dvh now, a `.pane` states a floor
+that holds one row AND its rail, and the `@empty` placeholder — which is not
+a windowed row and nothing measures — wraps freely instead of being squeezed
+into a box built for one line.
+
+**Outstanding: the Parcels desk.** It is the one row in §1's table this
+sweep did not settle, and it is left undone on purpose rather than by
+running out of road. Its rows carry Accept **and** Decline, which §7a sends
+to `ngGrid` + `appPmdGridWindow` — and that directive reports a `(rowFit)`
+for the consumer to feed to a data pager, which is what the register has and
+the Post's parcels (a plain in-memory array) do not. Closing it means either
+teaching `PmdGridWindowDirective` to window an array itself, or moving the
+parcel actions into a sub-panel the way the register moved Info and Give
+(§6b) so the row has one control and can be a cursor list. That is a design
+decision with two real answers, which is exactly the shape §7 calls "Tier 2,
+needs a decision first". Until then the tab keeps the frame's body scroll,
+which is honest: it is the only surface in the dialog that still scrolls
+freely, and `[scroll]` says so.
+
+**The one thing this sweep must not do** is grow a third roving model. If a
+dialog seems to want one, the answer is in §7a's table — and if its row
+genuinely holds two controls, it is a grid, not a cursor list with an
+exception.
 
 ---
 
@@ -916,6 +1035,49 @@ role. It is unverified, not verified-green.
       ROW instead. Run serially: four parallel browsers exhaust the box's
       threads and every case fails to launch, which looks nothing like a
       selector break and wastes a full run.
+
+### The sweep — twelve surfaces (2026-09-14, §7b)
+
+- [x] `storage-dialog` — two cursor lists, the locked bin folded into the
+      vault list's tail; first consumer of §3.3's refcount AND focus filter
+      together
+- [x] `kecleon-shop-dialog` — three tabs, ONE list; the `hovered` signal
+      retired in favour of the list's cursor
+- [x] `bulletin-board-dialog` — five tabs, ONE list; the cards stopped being
+      variable-height (the action column moved beside the text), and the
+      pinned notes stayed prose outside it
+- [x] `rescue-reward-dialog` — the bounded-`.pane` idiom, so a small pick
+      does not get a 92dvh panel
+- [x] `dojo-dialog` — the ladder windows, Belts & Prizes keeps the body
+      scroll; `[scroll]` bound per tab
+- [x] `team-log-dialog` — §7a's THIRD row: not a chooser, hands the scroll
+      back to the body
+- [x] `home-visit-dialog` — three tabs, ONE list, live peers pinned first
+- [x] `home-residents-dialog` — two cursor lists; §5.1's convergence case
+      shipped WITHOUT the convergence, which is the argument for the split
+- [x] `hub-menu` — the first non-dialog adopter: this overlay owns the input,
+      the directive owns the cursor
+- [x] `home-editor` palette + swatches — the second, and the one that needed
+      `arrowsOut="pass"`, `holdsFocus()`/`focusCursor()` and `moveTo()`
+- [x] `pokemon-selector-dialog` — a windowed chooser beside a kept prose pane
+- [x] `trade-post-dialog` — three counters of five; the Market's sortable
+      table and the Parcels desk keep the body scroll
+- [x] `retro-list-sweep.spec.ts` — the source audit over all of them, plus
+      "doc 29 §1 agrees with the code"
+- [x] `scripts/probe-list-keys.cjs` — the register's keys-only walk,
+      generalised over the sweep
+- [x] Gates green from `apps/pmd-online`: `pnpm exec eslint .`,
+      `tsc --noEmit -p tsconfig.app.json`, `pnpm run test` (221 files,
+      2743 tests), `pnpm run validate:story-keys` (1381 keys, 0 warnings)
+- [x] `scripts/probe-list-keys.cjs` green against a real build at 1440x900
+      — 96/96, and it found the Trade Post's unreadable empty state on the
+      way (see §7b)
+- [x] `e2e/tests/hub.spec.ts` green (6/6, `--workers=1`) — the one suite
+      that drives the shop, storage and board dialogs end to end. Run
+      serially: four parallel browsers exhaust the box's threads and every
+      case fails to launch, which looks nothing like a selector break
+- [ ] **The Parcels desk** — §7a's grid case, and the sweep's one
+      outstanding row. See the note in §7b for the two real answers.
 
 ## Ticket decomposition
 
