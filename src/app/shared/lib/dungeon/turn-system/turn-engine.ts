@@ -495,8 +495,28 @@ export class TurnEngine implements TurnEngineContext {
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
+    /**
+     * i18n resolver, installed by the scene (`shared/` stays Angular-free).
+     * Only the floor-clock lines go through it today — the rest of the combat
+     * log is still inline English (CLAUDE.md known gap), and this is the hook
+     * that closes it when someone gets to it. Unset (specs) resolves a key to
+     * itself, which is also what makes the wind specs assert on keys.
+     */
+    translate?: (key: string) => string;
+
+    /**
+     * The wind blew the team out (doc 30 §1.3) and we are the authority for
+     * this floor — tell the party before we settle it locally. MP only; solo
+     * runs leave it unset.
+     */
+    onFloorWindEject?: () => void;
+
     // Reinforcement spawning context
-    /** Turns elapsed on the CURRENT floor — drives reinforcement cadence. */
+    /**
+     * Turns elapsed on the CURRENT floor — drives the reinforcement cadence
+     * AND the floor's turn limit (doc 30 §1.3). Ticked once per shared world
+     * phase, which in a party is once per round for every client.
+     */
     private turnsOnFloor = 0;
     private spawnerScene?: Scene;
     private spawnerTiles?: Tile[][];
@@ -1346,6 +1366,12 @@ export class TurnEngine implements TurnEngineContext {
         // what made reinforcements feel immediate instead of earned. PMD
         // gives each floor its own timer, so this does too.
         this.turnsOnFloor++;
+
+        // The floor's turn limit rides the same clock (doc 30 §1.3), and is
+        // checked BEFORE the restock: the wind blowing you out on the same
+        // tick something else wandered in would be two endings to one turn.
+        if (!this.checkFloorClock()) return false;
+
         if (
             !this.suppressReinforcements &&
             !this.isPuppet() &&
@@ -2447,6 +2473,89 @@ export class TurnEngine implements TurnEngineContext {
 
     setBellyDisabled(disabled: boolean): void {
         this.bellyDisabled = disabled;
+    }
+
+    /**
+     * Turns this floor will tolerate before the wind ejects the team
+     * (doc 30 §1.3). 0 — or anything ≤ 0 — means the floor has no clock:
+     * that is the boss arena (it ends by annihilation and has no stairs to
+     * run for) and the dojo mat (a bout already has `dojoTurnLimitRounds`,
+     * and two limits on one fight is two ways to lose it).
+     */
+    private floorTurnLimit: number = BALANCE.floorTurnLimit;
+
+    setFloorTurnLimit(limit: number): void {
+        this.floorTurnLimit = limit;
+    }
+
+    getFloorTurnLimit(): number {
+        return this.floorTurnLimit;
+    }
+
+    /** Turns spent on this floor — quicksaved, and carried across rebuilds. */
+    getTurnsOnFloor(): number {
+        return this.turnsOnFloor;
+    }
+
+    /**
+     * Restore the floor clock (doc 30 §1.3). Two callers, both of them cases
+     * where the engine is rebuilt but the FLOOR is not: a mid-floor leader
+     * swap, and a quicksave resume. A floor advance never calls it — the new
+     * engine starts at zero, which is the reset.
+     */
+    setTurnsOnFloor(turns: number): void {
+        this.turnsOnFloor = Math.max(0, Math.floor(turns));
+    }
+
+    /** Resolve an i18n key, or hand back the key when nothing is installed. */
+    private tr(key: string): string {
+        return this.translate?.(key) ?? key;
+    }
+
+    /**
+     * The floor's own clock (doc 30 §1.3). Three warnings on the way down and
+     * then the wind, which ends the run as a COLLAPSE — the same ending a
+     * leader faint produces, so the money/item cut, `settleCollapse` and SOS
+     * eligibility all apply unchanged. Returns false when the run ended.
+     *
+     * Thresholds are tested for EQUALITY, not `<=`: the clock moves by
+     * exactly one per shared world phase, so each warning is crossed exactly
+     * once per floor with no "already warned" flag to reset — which is what
+     * lets a mid-floor engine rebuild and a resume restore the counter and
+     * nothing else.
+     */
+    private checkFloorClock(): boolean {
+        if (this.floorTurnLimit <= 0) return true;
+        const remaining = this.floorTurnLimit - this.turnsOnFloor;
+        const warning = BALANCE.floorWindWarnings.find(w => w.turnsLeft === remaining);
+        if (warning) this.announceFloorClock(warning.key);
+        if (remaining > 0) return true;
+        // The eject is the host's to order (doc 10 §2). A puppet's clock says
+        // the same thing at the same round, but only one client gets to end
+        // the run — the rest follow the host's `windEjected` into
+        // applyWindEject().
+        if (this.isPuppet()) return true;
+        this.onFloorWindEject?.();
+        this.applyWindEject();
+        return false;
+    }
+
+    /** Log line + the brief HUD banner, from one i18n key. */
+    private announceFloorClock(key: string): void {
+        this.addMessage(this.tr(key));
+        this.store.showFloorBanner(key);
+    }
+
+    /**
+     * Settle the wind eject. Public because in a party the HOST decides and
+     * every peer applies it here, off the replicated `windEjected` event.
+     * Idempotent: a duplicate event on a stopped engine is a no-op.
+     */
+    applyWindEject(): void {
+        if (!this.running) return;
+        this.announceFloorClock('story.dungeon.wind.blew-out');
+        this.store.setEndReason('defeat');
+        this.stop();
     }
 
     /** TurnEngineContext: also read by the combat resolver's Joy Ribbon path. */

@@ -300,6 +300,42 @@ export const BALANCE = {
      * corridor of wall-to-wall enemies.
      */
     maxEnemiesAfterReinforcements: 8,
+
+    // ─── The floor has a clock (doc 30 §1.3 — EoS's turn limit + wind) ───
+    /**
+     * Turns a floor will tolerate before the wind blows the team out. EoS's
+     * number for a regular floor, and the reason belly, Escape Orbs and the
+     * stairs matter at all: without it a floor can be farmed forever and
+     * every resource in the run is optional.
+     *
+     * Counted on the SAME per-floor clock the reinforcements use (the shared
+     * half of the world phase), so in a party it advances once per round for
+     * everyone rather than once per step per client.
+     */
+    floorTurnLimit: 1000,
+    /**
+     * The Pit's own limit. The Pit is an endless descent whose whole pressure
+     * is depth per unit of resources, and its floors are small — 500 keeps a
+     * pit floor a sprint without ever cutting a normal exploration short.
+     *
+     * Boss arenas and dojo mats are the other two exceptions and they get no
+     * number at all: the arena ends by annihilation and has no stairs to run
+     * for, and a bout already has `dojoTurnLimitRounds`. Both pass 0 to
+     * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
+     */
+    pitFloorTurnLimit: 500,
+    /**
+     * The three warnings, by turns REMAINING when each prints (EoS prints
+     * them at limit-250 / -150 / -50). Paired with their i18n key here so a
+     * retuned threshold can't drift away from the line that announces it.
+     */
+    floorWindWarnings: [
+        { turnsLeft: 250, key: 'story.dungeon.wind.stirring' },
+        { turnsLeft: 150, key: 'story.dungeon.wind.approaching' },
+        { turnsLeft: 50, key: 'story.dungeon.wind.windy' },
+    ],
+    /** How long a wind warning holds the HUD banner, in ms. */
+    floorWindBannerMs: 2600,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */

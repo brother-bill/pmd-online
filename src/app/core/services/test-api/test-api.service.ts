@@ -192,6 +192,20 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The floor's own clock (doc 30 §1.3): turns spent on this floor
+             * and the limit in force (0 = none — a boss arena or a dojo mat).
+             * `setTurnsOnFloor` winds it forward so a probe can reach the
+             * wind in one step instead of a thousand. Null outside a run.
+             */
+            floorClock: () =>
+                this.turnEngine
+                    ? {
+                          turnsOnFloor: this.turnEngine.getTurnsOnFloor(),
+                          limit: this.turnEngine.getFloorTurnLimit(),
+                      }
+                    : null,
+            setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),

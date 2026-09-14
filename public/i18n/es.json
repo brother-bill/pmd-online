@@ -2031,6 +2031,15 @@
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
             }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "Algo se agita…",
+                "approaching": "Algo se acerca…",
+                "windy": "Empieza a soplar el viento…",
+                "blew-out": "¡El viento te echó fuera de la mazmorra!",
+                "banner-label": "Aviso del piso"
+            }
         }
     },
     "species": {

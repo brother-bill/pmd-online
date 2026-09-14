@@ -2916,6 +2916,15 @@
                 "accept": "Sell it",
                 "decline": "Keep it"
             }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "Something's stirring…",
+                "approaching": "Something is approaching…",
+                "windy": "It's getting windy…",
+                "blew-out": "The wind blew you out of the dungeon!",
+                "banner-label": "Floor warning"
+            }
         }
     },
     "species": {
