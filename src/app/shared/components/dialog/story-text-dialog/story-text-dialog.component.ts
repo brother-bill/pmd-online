@@ -217,7 +217,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 font-family: inherit;
                 font-size: inherit;
                 text-align: left;
-                padding: 3px 6px;
+                padding: 6px;
                 cursor: pointer;
                 border-radius: 4px;
             }

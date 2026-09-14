@@ -273,7 +273,7 @@ interface PokemonDisplay {
                 gap: 6px;
             }
             .mini-btn {
-                padding: 4px 8px;
+                padding: 6px 8px;
                 background: #2a2438;
                 border: 1px solid #463956;
                 border-radius: 4px;
@@ -473,7 +473,7 @@ interface PokemonDisplay {
                 color: #ffffff;
                 font-size: 24px;
                 cursor: pointer;
-                padding: 0;
+                padding: 6px;
                 width: 32px;
                 height: 32px;
                 display: flex;

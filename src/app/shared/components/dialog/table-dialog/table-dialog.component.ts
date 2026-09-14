@@ -336,7 +336,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 color: inherit;
                 font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 2px 6px;
+                padding: 6px;
             }
 
             .actions {
@@ -348,7 +348,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
 
             .pmd-button.small {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             [aria-disabled='true'] {

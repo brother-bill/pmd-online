@@ -320,7 +320,7 @@ const SOURCE_KEYS: Record<string, string> = {
             .action {
                 flex: 0 0 auto;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 8px;
+                padding: 6px 8px;
             }
 
             .action.danger {
@@ -343,7 +343,7 @@ const SOURCE_KEYS: Record<string, string> = {
                 margin-top: 10px;
                 align-self: flex-end;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
         `,
     ],

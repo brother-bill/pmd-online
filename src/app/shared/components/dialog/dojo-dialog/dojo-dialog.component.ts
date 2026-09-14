@@ -199,7 +199,7 @@ export interface DojoBoutChoice {
                 color: inherit;
                 font: inherit;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
                 cursor: pointer;
             }
 
@@ -243,7 +243,7 @@ export interface DojoBoutChoice {
 
             .open-mat .tiny {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 2px 8px;
+                padding: 6px 8px;
                 flex: none;
             }
 

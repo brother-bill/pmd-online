@@ -148,7 +148,7 @@ interface EvolutionRow {
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .types {

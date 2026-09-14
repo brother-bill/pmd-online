@@ -91,7 +91,12 @@ let railSeq = 0;
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
-                padding: 0;
+                /* --pmd-ring-clearance: the inset focus ring is painted in
+                   the 3-5px band inside the border edge. A centred 14px
+                   glyph in a 44px box was never going to collide with it,
+                   but the floor is audited flat (no exemption list to rot)
+                   and border-box padding costs this nothing. */
+                padding: 6px;
                 background: rgba(255, 255, 255, 0.08);
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: 4px;

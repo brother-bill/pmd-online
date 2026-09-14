@@ -93,7 +93,7 @@ interface PartnerCard {
                 flex-direction: column;
                 align-items: center;
                 gap: 4px;
-                padding: 8px 4px;
+                padding: 8px 6px;
                 background: rgba(255, 255, 255, 0.06);
                 border: 2px solid rgba(255, 255, 255, 0.25);
                 border-radius: 6px;

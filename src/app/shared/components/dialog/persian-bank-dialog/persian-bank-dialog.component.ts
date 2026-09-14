@@ -160,7 +160,7 @@ import { TranslationService } from '@singularity/ngx-utils';
                 color: inherit;
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                padding: 4px 8px;
+                padding: 6px 8px;
             }
 
             .actions {
@@ -171,7 +171,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 4px 12px;
+                padding: 6px 12px;
             }
 
             .close {

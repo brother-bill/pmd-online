@@ -574,7 +574,7 @@ function resolveItemId(text: string): string {
                 color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px;
+                padding: 6px;
                 cursor: pointer;
             }
 
@@ -615,7 +615,7 @@ function resolveItemId(text: string): string {
                 color: inherit;
                 border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: 3px;
-                padding: 2px 4px;
+                padding: 6px;
             }
 
             .grid {
@@ -641,7 +641,7 @@ function resolveItemId(text: string): string {
                 border: none;
                 color: inherit;
                 font: inherit;
-                padding: 0;
+                padding: 6px;
                 cursor: pointer;
                 text-decoration: underline dotted;
             }
@@ -751,13 +751,13 @@ function resolveItemId(text: string): string {
 
             .action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 2px 10px;
+                padding: 6px 10px;
             }
 
             .action.close {
                 align-self: flex-end;
                 font: inherit;
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
 
             .sr-only {

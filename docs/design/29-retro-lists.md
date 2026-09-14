@@ -502,7 +502,9 @@ What changed:
 - `.dungeon-list` loses `flex/min-height/overflow-y`; `.dungeon-list
   .dungeon-row` gains a fixed height so the window cannot jitter between a
   page of unlocked rows (three stacked meta lines) and a page of locked
-  ones (one span).
+  ones (one span). **Revised 2026-09-14** — see §6.1: uniform, yes, but a
+  *fixed* height with `overflow: hidden` is a clip waiting for a row whose
+  content does not fit, and it found one.
 - `[scroll]="confirming() ? 'body' : 'child'"` → `… : 'none'`.
 - `<app-pmd-cursor-rail [list]="list" />` under the list, **inside the same
   `@if` branch** — content projection only sees top-level nodes.
@@ -522,6 +524,80 @@ descendant. `<ul role="list">` → `<li>` (carrying posinset/setsize) →
 policy — the keys must exist everywhere). `validate-story-keys.ts` only
 scans `story.*`, so the real guard is the specs' `en.json` shim, which
 throws on a missing key.
+
+### §6.1 Row height: uniform by arithmetic, not by clipping (2026-09-14)
+
+The fixed `height` + `overflow: hidden` above bought uniformity with a
+clip, and the clip came due. Reported by the owner: *"depending on contents
+of the buttons for dungeons, like a star on it, the In Range row gets
+clipped and overflows."*
+
+The row was 40px holding a three-line `.meta` column, and the budget was
+derived from Pokemon-MD's own tight `normal` line box — but `★ ⚠ ✓ 📋` are
+**not in that font**. They fall back to a system face with a ~1.2
+line-height, so a row carrying both a ★ and a readiness chip overshot and
+the bottom line was eaten. `--ui-font-scale` made it worse rather than
+better: `normal` is re-rounded to whole device pixels at each used size
+(ui-scale.config.ts) while the 40px scaled linearly.
+
+Three changes, and the order matters — the first is what makes the rest
+fit:
+
+1. **The readiness chip is gone** (doc 02 §3). Display-only, and the third
+   line in a two-line row.
+2. **Every line states its box.** `.label`/`.boss`/`.band`/`.level` and the
+   marker glyphs each declare an explicit unitless `line-height`, and
+   `.meta-row` a `min-height`, so a row's height is font-metric-free
+   arithmetic: `max(name 13 + boss 10, meta-row 12 + level 11) = 23`,
+   plus 14px of padding and 2px of border = **39 ≤ the 40px floor**. The
+   marker glyphs take `line-height: 1` against their own size rather than
+   `UI_FONT_LINE_HEIGHT`'s 0.625, for the same reason the rail's `▲`/`▼`
+   do: 0.625 is the *game* font's box and would collapse a line rendered by
+   a fallback face.
+3. **`min-height`, not `height`, and nothing clips.** Uniformity now comes
+   from that arithmetic plus `white-space: nowrap` + ellipsis on every line
+   (a wrapped line is a taller row, and one taller row desynchronises the
+   measured window from the rows it measured). If the arithmetic is ever
+   broken by a new line, rows grow — they do not silently lose content.
+
+Stride is unchanged at 44px (40 + the 4px margin), so the measured window
+still lands on #63's numbers: 5 rows on desktop, 3 on a landscape phone, 11
+in portrait.
+
+The same report also named the ring: *"the highlight border clips over some
+of the letters."* The inset ring (PR #64) occupies the 3–5px band inside a
+control's border edge, and the row left 2px of it. That is a rule now, not
+a row fix — `--pmd-ring-clearance` in `styles.scss`, applied at zero
+specificity to every pane control and audited per-declaration by
+`dialog-focus-indicator.spec.ts`. It flagged 50 rules across 26 components
+on the first run.
+
+**What the floor costs, measured** (`scripts/probe-dialog-rows.cjs`, same
+build, rows VISIBLE inside the clip chain, before → after):
+
+|                    | desktop | landscape 844×390 | portrait 390×844 |
+|--------------------|---------|-------------------|------------------|
+| dungeon gate       | 5 → 5   | 3 → 3             | 11 → 11          |
+| gate, pit+raid open| 3 → 3   | 1 → 1             | 9 → 9            |
+| Kangaskhan bag     | 2 → **1** | 2 → **1**       | 4 → **3**        |
+| Kangaskhan vault   | 4 → **3** | 2 → **1**       | 6 → 6            |
+| Kecleon stock      | 6 → **5** | 4 → **3**       | 6 → 6            |
+| team roster        | 4 → **3** | 3 → 3           | 5 → 5            |
+
+The gate is unaffected — its rows hold no buttons, and the row arithmetic
+above kept the 44px stride. Every other list pays ~6 authored px per row,
+because its rows *contain* a control and a control now reserves 5px on
+each side for the cursor. That is the trade the fix is: a row you can read
+with the cursor on it, against a row of list. It is worth saying out loud
+that Kangaskhan's bag is back to one visible row on a desktop, which is the
+symptom #63 was filed for.
+
+The lever, if that has to be bought back, is NOT the clearance: it is that
+these action buttons still leave `line-height: normal` to a font size that
+`zoom` varies (see CLAUDE.md, "Line boxes in screen space"), which costs
+each of them 2-3px of line box for nothing. Stating those boxes is a
+separate ticket over ~20 dialogs, with the fallback-glyph caveat in
+`UI_FONT_LINE_HEIGHT`'s doc comment attached to it.
 
 ---
 

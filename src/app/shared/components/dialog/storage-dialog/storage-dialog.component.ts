@@ -203,7 +203,7 @@ import { describeItem } from '../../../config/item-registry';
                 grid-area: slot;
                 align-self: center;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .row {
@@ -271,7 +271,7 @@ import { describeItem } from '../../../config/item-registry';
             .close {
                 margin-top: 4px;
                 align-self: flex-end;
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
         `,
     ],

@@ -602,7 +602,7 @@ const PAD = {
 
             .tab {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
                 opacity: 0.7;
             }
 
@@ -708,7 +708,7 @@ const PAD = {
                 color: white;
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: 3px;
-                padding: 2px 4px;
+                padding: 6px;
             }
 
             .roster-list {
@@ -882,7 +882,7 @@ const PAD = {
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .footer {
@@ -920,7 +920,7 @@ const PAD = {
 
             .close {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .notice {

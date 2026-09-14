@@ -205,7 +205,7 @@ export interface KecleonShopDialogData {
                 border-radius: 4px 4px 0 0;
                 color: inherit;
                 font: inherit;
-                padding: 4px;
+                padding: 6px;
                 cursor: pointer;
             }
 
@@ -289,7 +289,7 @@ export interface KecleonShopDialogData {
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
             }
 
             .close {

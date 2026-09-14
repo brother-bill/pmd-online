@@ -1,10 +1,6 @@
 {
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
-        "in_range": "Nivel adecuado",
-        "under_leveled": "Nivel insuficiente",
-        "readiness_ready": "El nivel medio de tu equipo ({{avg}}) es adecuado para esta mazmorra",
-        "readiness_under": "Aviso: el nivel medio de tu equipo ({{avg}}) está muy por debajo de los enemigos de nivel {{min}}",
         "list": "Dungeons, {{total}} in all"
     },
     "story": {

@@ -129,26 +129,33 @@ describe('DungeonSelectDialogComponent', () => {
         expect(firstRow!.textContent).toContain(expected);
     });
 
-    it('warns in text (not colour alone) when the party is far under the raid', async () => {
+    /**
+     * The under-level warning is the level range itself (playtest
+     * 2026-09-14). The row used to add a derived "In range"/"Under-levelled"
+     * chip on a third stacked line; it gated nothing, it overflowed the row,
+     * and its aria-label REPLACED the button's visible text in the computed
+     * accessible name. Both halves are asserted here so neither comes back
+     * by accident.
+     */
+    it('says how hard a dungeon is with its levels, not a derived chip', async () => {
         const el = await render();
-        const chip = el.querySelector('.raid-row .readiness');
-        expect(chip).not.toBeNull();
-        expect(chip!.classList.contains('under')).toBe(true);
-        // The warning must survive with colour stripped: visible text…
-        expect(chip!.textContent).toContain(lookup('dungeon_select.under_leveled'));
-        // …and an accessible name carrying the numbers a SR should announce.
-        const aria = chip!.getAttribute('aria-label') ?? '';
-        expect(aria).toContain(String(PARTY_LEVEL));
-        expect(aria).toContain(String(raidEnemyLevel(1)));
+        expect(el.querySelector('.readiness')).toBeNull();
+        const row = el.querySelector('.dungeon-list .dungeon-row')!;
+        expect(row.querySelector('.level')).not.toBeNull();
     });
 
-    it('marks an on-level dungeon as in range', async () => {
+    it('names every row by its own visible text (2.5.3)', async () => {
         const el = await render();
-        // Dungeon 1 opens at dungeonLevel(1) ≈ 3 — a level-20 party is fine.
-        const chip = el.querySelector('.dungeon-list .dungeon-row .readiness');
-        expect(chip).not.toBeNull();
-        expect(chip!.classList.contains('under')).toBe(false);
-        expect(chip!.textContent).toContain(lookup('dungeon_select.in_range'));
+        const rows = el.querySelectorAll('.dungeon-row');
+        expect(rows.length).toBeGreaterThan(0);
+        for (const row of rows) {
+            // Neither the button nor anything inside it may carry a name of
+            // its own: a labelled descendant is what the accessible-name
+            // algorithm uses INSTEAD of that descendant's text.
+            expect(row.getAttribute('aria-label')).toBeNull();
+            expect(row.querySelector('[aria-label]')).toBeNull();
+            expect(row.textContent!.trim().length).toBeGreaterThan(0);
+        }
     });
 
     /**
