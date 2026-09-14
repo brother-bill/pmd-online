@@ -226,10 +226,10 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                 color: var(--pmd-gold);
             }
 
-            .choice-option:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: 1px;
-            }
+            /* No focus ring here: the one dialog selection indicator lives in
+               styles.scss (.pmd-dialog-pane :focus). This copy drew at
+               outline-offset: 1px, i.e. outside the border box, where the
+               frame's scroll container clipped it away. */
 
             .choice-cursor {
                 width: 1em;
