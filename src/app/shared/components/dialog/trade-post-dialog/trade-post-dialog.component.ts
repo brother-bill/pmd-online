@@ -39,6 +39,9 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 
 type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
 
@@ -50,6 +53,19 @@ type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
 type VaultPick =
     | { key: string; kind: 'item'; itemId: string; qty: number }
     | { key: string; kind: 'pokemon'; pokemonId: string; species: string; level: number | null };
+
+/**
+ * A withdrawable vault row: the wallet, or one of `vaultPicks`.
+ *
+ * The wallet used to be a one-row `<ul>` above the picks. Windowed, that
+ * would have cost a second 44px rail for a single line of Poké — so it is
+ * the list's FIRST row instead, with `pick: null` marking it.
+ */
+interface VaultRow {
+    key: string;
+    label: string;
+    pick: VaultPick | null;
+}
 
 /** An inbox/outbox row, with the side it came from carried alongside. */
 interface ParcelView {
@@ -116,9 +132,20 @@ function resolveItemId(text: string): string {
     selector: 'app-trade-post-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.market.title')" scroll="child">
+        <!-- Three of the five counters window their rows and nothing
+             scrolls; the Market's sortable table and the Parcels desk keep
+             the body scroll (doc 29 §7b — the same two-mode shape the dojo
+             uses across its tab strip). -->
+        <app-pmd-dialog-frame
+            [label]="t('story.market.title')"
+            [scroll]="windowedTab() ? 'none' : 'body'">
             <h2 class="title" pmdDialogHeader>{{ t('story.market.title') }}</h2>
             <div class="tabs" role="tablist" [attr.aria-label]="t('story.market.title')" pmdDialogHeader>
                 @for (entry of tabs; track entry.key) {
@@ -262,47 +289,81 @@ function resolveItemId(text: string): string {
                 <p class="note" role="note">
                     {{ t('story.market.list.slots', { open: openListings().length, slots: stallSlots() }) }}
                 </p>
-                <ul class="rows">
-                    @for (listing of myListings(); track listing.id) {
-                    <li class="row">
-                        <span class="good">{{ listingLabel(listing) }}</span>
-                        <span class="detail">
-                            {{ listing.total }}P · {{ statusLabel(listing.status) }}
-                        </span>
-                        @if (listing.status === 'active') {
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="
-                                t('story.market.cancel.action', { good: listingLabel(listing) })
-                            "
-                            (click)="cancelListing(listing)">
-                            {{ t('story.market.action.cancel') }}
-                        </button>
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="myListings()"
+                        pageSize="auto"
+                        #stallList="appPmdCursorList"
+                        [ariaLabel]="t('story.market.tabs.stall')">
+                        @for (slot of stallList.window(); track slot.item.id) {
+                        @let listing = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <span class="good">{{ listingLabel(listing) }}</span>
+                            <span class="detail">
+                                {{ listing.total }}P · {{ statusLabel(listing.status) }}
+                            </span>
+                            <!-- aria-disabled, never [disabled]: a sold or
+                                 cancelled listing stays focusable so the
+                                 cursor's "index n is row n" holds, and
+                                 cancelListing() guards the press (§3.2). -->
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                [class.inert]="listing.status !== 'active'"
+                                [attr.aria-disabled]="listing.status === 'active' ? null : 'true'"
+                                [attr.aria-label]="
+                                    t('story.market.cancel.action', { good: listingLabel(listing) })
+                                "
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, stallList, slot.index)"
+                                (focus)="stallList.pointTo(slot.index)"
+                                (click)="cancelListing(listing)">
+                                {{ t('story.market.action.cancel') }}
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty-row">{{ t('story.market.empty.stall') }}</li>
                         }
-                    </li>
-                    } @empty {
-                    <li class="row">{{ t('story.market.empty.stall') }}</li>
-                    }
-                </ul>
+                    </ul>
+                    <app-pmd-cursor-rail [list]="stallList" />
+                </div>
                 <h3 class="section">{{ t('story.market.list.heading') }}</h3>
-                <ul class="rows">
-                    @for (row of vaultPicks(); track row.key) {
-                    <li class="row" [class.selected]="listRowKey() === row.key">
-                        <span class="good">{{ pickLabel(row) }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="frozen()"
-                            [attr.aria-pressed]="listRowKey() === row.key"
-                            (click)="selectListRow(row)">
-                            {{ t('story.market.list.pick') }}
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row">{{ t('story.market.empty.vault') }}</li>
-                    }
-                </ul>
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="vaultPicks()"
+                        pageSize="auto"
+                        #stallPicks="appPmdCursorList"
+                        [ariaLabel]="t('story.market.list.heading')">
+                        @for (slot of stallPicks.window(); track slot.item.key) {
+                        @let row = slot.item;
+                        <li
+                            class="row"
+                            [appPmdCursorRow]="slot"
+                            [class.selected]="listRowKey() === row.key">
+                            <span class="good">{{ pickLabel(row) }}</span>
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                [class.inert]="frozen()"
+                                [attr.aria-disabled]="frozen() ? 'true' : null"
+                                [attr.aria-pressed]="listRowKey() === row.key"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, stallPicks, slot.index)"
+                                (focus)="stallPicks.pointTo(slot.index)"
+                                (click)="selectListRow(row)">
+                                {{ t('story.market.list.pick') }}
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty-row">{{ t('story.market.empty.vault') }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="stallPicks" />
+                </div>
                 @if (listRow(); as row) {
                 <div class="price-form">
                     @if (row.kind === 'item' && row.qty > 1) {
@@ -353,99 +414,126 @@ function resolveItemId(text: string): string {
                 </div>
                 }
                 } @else if (tab() === 'vault') {
-                @if (wallet() > 0) {
-                <ul class="rows">
-                    <li class="row">
-                        <span class="good">{{ t('story.market.good.poke', { amount: wallet() }) }}</span>
-                        <span class="detail">{{ t('story.market.vault.ready') }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="!signedIn()"
-                            [attr.aria-label]="
-                                t('story.market.withdraw.action', {
-                                    good: t('story.market.good.poke', { amount: wallet() })
-                                })
-                            "
-                            (click)="withdrawPoke()">
-                            {{ t('story.market.action.withdraw') }}
-                        </button>
-                    </li>
-                </ul>
-                }
-                <ul class="rows">
-                    @for (row of vaultPicks(); track row.key) {
-                    <li class="row">
-                        <span class="good">{{ pickLabel(row) }}</span>
-                        <span class="detail">{{ t('story.market.vault.ready') }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="!signedIn()"
-                            [attr.aria-label]="
-                                t('story.market.withdraw.action', { good: pickLabel(row) })
-                            "
-                            (click)="withdraw(row)">
-                            {{ t('story.market.action.withdraw') }}
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row">{{ t('story.market.empty.vault') }}</li>
-                    }
-                </ul>
+                <!-- The wallet is the vault list's FIRST row rather than a
+                     one-row list of its own: a second 44px rail for a single
+                     line of Poké is the trade doc 29 §2 makes once. -->
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="vaultRows()"
+                        pageSize="auto"
+                        #vaultList="appPmdCursorList"
+                        [ariaLabel]="t('story.market.tabs.vault')">
+                        @for (slot of vaultList.window(); track slot.item.key) {
+                        @let row = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <span class="good">{{ row.label }}</span>
+                            <span class="detail">{{ t('story.market.vault.ready') }}</span>
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                [class.inert]="!signedIn()"
+                                [attr.aria-disabled]="signedIn() ? null : 'true'"
+                                [attr.aria-label]="
+                                    t('story.market.withdraw.action', { good: row.label })
+                                "
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, vaultList, slot.index)"
+                                (focus)="vaultList.pointTo(slot.index)"
+                                (click)="withdrawRow(row)">
+                                {{ t('story.market.action.withdraw') }}
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty-row">{{ t('story.market.empty.vault') }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="vaultList" />
+                </div>
                 } @else if (tab() === 'imports') {
                 <p class="note" role="note">{{ t('story.square.post.kecleon.1') }}</p>
-                <ul class="rows">
-                    @for (offer of offers(); track offer.itemId) {
-                    <li class="row">
-                        <span class="good">{{ itemName(offer.itemId) }}</span>
-                        <span class="detail">
-                            {{ t('story.market.imports.price', { price: offer.price }) }} ·
-                            {{ t('story.market.imports.sellback', { price: offer.buyback }) }} ·
-                            {{
-                                offer.qtyLeft > 0
-                                    ? t('story.market.imports.stock', { qty: offer.qtyLeft })
-                                    : t('story.market.imports.soldout')
-                            }}
-                        </span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="!signedIn() || frozen() || offer.qtyLeft === 0"
-                            [attr.aria-label]="
-                                t('story.market.imports.buy.action', {
-                                    good: itemName(offer.itemId),
-                                    price: offer.price
-                                })
-                            "
-                            (click)="buyImport(offer)">
-                            {{ t('story.market.action.import') }}
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row">{{ t('story.square.post.kecleon.2') }}</li>
-                    }
-                </ul>
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="offers()"
+                        pageSize="auto"
+                        #importList="appPmdCursorList"
+                        [ariaLabel]="t('story.market.tabs.imports')">
+                        @for (slot of importList.window(); track slot.item.itemId) {
+                        @let offer = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <span class="good">{{ itemName(offer.itemId) }}</span>
+                            <span class="detail">
+                                {{ t('story.market.imports.price', { price: offer.price }) }} ·
+                                {{ t('story.market.imports.sellback', { price: offer.buyback }) }} ·
+                                {{
+                                    offer.qtyLeft > 0
+                                        ? t('story.market.imports.stock', { qty: offer.qtyLeft })
+                                        : t('story.market.imports.soldout')
+                                }}
+                            </span>
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                [class.inert]="!signedIn() || frozen() || offer.qtyLeft === 0"
+                                [attr.aria-disabled]="
+                                    !signedIn() || frozen() || offer.qtyLeft === 0 ? 'true' : null
+                                "
+                                [attr.aria-label]="
+                                    t('story.market.imports.buy.action', {
+                                        good: itemName(offer.itemId),
+                                        price: offer.price
+                                    })
+                                "
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, importList, slot.index)"
+                                (focus)="importList.pointTo(slot.index)"
+                                (click)="buyImport(offer)">
+                                {{ t('story.market.action.import') }}
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty-row">{{ t('story.square.post.kecleon.2') }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="importList" />
+                </div>
                 <h3 class="section">{{ t('story.market.imports.sell.heading') }}</h3>
-                <ul class="rows">
-                    @for (row of sellablePicks(); track row.key) {
-                    <li class="row">
-                        <span class="good">{{ pickLabel(row) }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [disabled]="frozen()"
-                            [attr.aria-label]="
-                                t('story.market.imports.sell.action', { good: pickLabel(row) })
-                            "
-                            (click)="sellImport(row)">
-                            {{ t('story.market.action.sell') }}
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row">{{ t('story.market.empty.vault') }}</li>
-                    }
-                </ul>
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="sellablePicks()"
+                        pageSize="auto"
+                        #sellList="appPmdCursorList"
+                        [ariaLabel]="t('story.market.imports.sell.heading')">
+                        @for (slot of sellList.window(); track slot.item.key) {
+                        @let row = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <span class="good">{{ pickLabel(row) }}</span>
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                [class.inert]="frozen()"
+                                [attr.aria-disabled]="frozen() ? 'true' : null"
+                                [attr.aria-label]="
+                                    t('story.market.imports.sell.action', { good: pickLabel(row) })
+                                "
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, sellList, slot.index)"
+                                (focus)="sellList.pointTo(slot.index)"
+                                (click)="sellImport(row)">
+                                {{ t('story.market.action.sell') }}
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty-row">{{ t('story.market.empty.vault') }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="sellList" />
+                </div>
                 } @else {
                 <ul class="rows">
                     @for (view of parcels(); track view.parcel.id) {
@@ -584,12 +672,30 @@ function resolveItemId(text: string): string {
                 border-bottom: 2px solid var(--pmd-gold-bright, #ffd54f);
             }
 
-            /* Fixed-height panel: switching counters must not resize the frame.
-               It is the scroll owner (scroll="child" on the frame). */
+            /* A DEFINITE height, so switching counters never resizes the
+               frame AND the windowed tabs have a box to measure that does not
+               come from the rows in it (doc 29 §3.6 — a content-sized panel
+               is circular and settles on one row). The two tabs that keep
+               the body scroll get their scrolling from the frame, not from
+               here: one scroll owner per dialog, always. */
             .tab-panel {
+                display: flex;
+                flex-direction: column;
                 height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 min-height: 0;
-                overflow-y: auto;
+            }
+
+            /* A windowed list's container. The share lives HERE, not on the
+               list: the directive host-binds flex: 1 1 0 on the <ul> itself
+               (an inline style, which beats this sheet) so that the measured
+               box is "what the container had left" rather than "what the rows
+               add up to". Two panes on a tab therefore split what the price
+               form left them, and the floor keeps either from vanishing. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 0;
+                min-height: calc(76px * var(--ui-font-scale, 1));
             }
 
             .controls {
@@ -664,6 +770,58 @@ function resolveItemId(text: string): string {
                 padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+
+                 button  11 x 1 + 12 padding + 2 border = 25
+                 row     25 + 12 padding + 2 border     = 39
+                 stride  39 + 4 margin                  = 43
+
+               NOWRAP is the load-bearing half: these rows wrap by default,
+               and a wrapped row is a taller row — one of those and the
+               measured stride stops describing the list it measured. */
+            .pane .row {
+                flex-wrap: nowrap;
+                box-sizing: border-box;
+                min-height: calc(39px * var(--ui-font-scale, 1));
+            }
+
+            .pane .row.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.18);
+                border-color: rgba(128, 216, 255, 0.5);
+            }
+
+            /* One line each, ellipsed, and each states its box: a listing
+               label can carry any species glyph, and 'normal' is re-resolved
+               and re-rounded at every used size in a zoomed pane. */
+            .pane .good,
+            .pane .detail {
+                min-width: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1;
+            }
+
+            .pane .good {
+                flex: 1;
+            }
+
+            /* aria-disabled, never [disabled]: a row whose action is not
+               available right now stays focusable, so the cursor's "index n
+               is row n" holds and the handler guards the press (§3.2). The
+               dimming is the third signal, not the only one (1.4.1). */
+            .pane .action.inert {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+            .pane .action {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+                padding: 6px 10px;
+                white-space: nowrap;
             }
 
             .row.selected {
@@ -849,6 +1007,55 @@ export class TradePostDialogComponent {
      * listing or escrowed in a parcel is held under a different `holder` and
      * is not in this answer at all, so there is nothing to filter out.
      */
+    /**
+     * Which counters window their rows (doc 29 §7b). The Market is a sortable
+     * data TABLE with its own keyset pager — it already answers the
+     * complaint this document is about, since its page is a place you are
+     * told you are on — and the Parcels desk has rows carrying two controls,
+     * which §7a sends to the Aria grid rather than to a cursor list. Both
+     * keep the frame's body scroll; the other three window and declare
+     * `scroll="none"`.
+     */
+    protected readonly windowedTab = computed(
+        () => this.tab() === 'stall' || this.tab() === 'vault' || this.tab() === 'imports',
+    );
+
+    /** The wallet, then every withdrawable pick — one list, one rail. */
+    protected readonly vaultRows = computed<VaultRow[]>(() => {
+        const rows: VaultRow[] = [];
+        if (this.wallet() > 0) {
+            rows.push({
+                key: 'wallet',
+                label: this.t('story.market.good.poke', { amount: this.wallet() }),
+                pick: null,
+            });
+        }
+        for (const pick of this.vaultPicks()) {
+            rows.push({ key: pick.key, label: this.pickLabel(pick), pick });
+        }
+        return rows;
+    });
+
+    /** One vault row's Withdraw; the wallet takes the other route. */
+    protected async withdrawRow(row: VaultRow): Promise<void> {
+        if (!this.signedIn()) return;
+        await (row.pick ? this.withdraw(row.pick) : this.withdrawPoke());
+    }
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4) — a phantom
+     * cursor move before the tap's own activation is the double-fire that
+     * gate exists to stop.
+     */
+    protected hoverRow(
+        event: PointerEvent,
+        list: { pointTo(index: number): void },
+        index: number,
+    ): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
     protected readonly vaultPicks = computed<VaultPick[]>(() => [
         ...this.vaultItems().map(
             (item): VaultPick => ({
@@ -1178,6 +1385,9 @@ export class TradePostDialogComponent {
     }
 
     protected selectListRow(row: VaultPick): void {
+        // Guarded here rather than with [disabled]: these rows keep their
+        // focus so the cursor's "index n is row n" holds (doc 29 §3.2).
+        if (this.frozen()) return;
         this.listRowKey.set(row.key);
         this.qty.set(row.kind === 'item' ? Math.min(row.qty, MARKET_CONFIG.maxListingQty) : 1);
         this.price.set(this.referencePrice(row) ?? this.priceBounds().min);
@@ -1241,6 +1451,9 @@ export class TradePostDialogComponent {
     }
 
     protected async cancelListing(listing: Listing): Promise<void> {
+        // The row stays focusable when the listing is no longer active, so
+        // the press is guarded instead (doc 29 §3.2).
+        if (listing.status !== 'active') return;
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.cancel.confirm.title'),
             body: this.t('story.market.cancel.confirm.body', {
@@ -1324,6 +1537,7 @@ export class TradePostDialogComponent {
     }
 
     protected async buyImport(offer: ImportStockRow): Promise<void> {
+        if (!this.signedIn() || this.frozen() || offer.qtyLeft === 0) return;
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.imports.buy.confirm.title'),
             body: this.t('story.market.imports.buy.confirm.body', {
@@ -1345,7 +1559,7 @@ export class TradePostDialogComponent {
     }
 
     protected async sellImport(row: VaultPick): Promise<void> {
-        if (row.kind !== 'item') return;
+        if (row.kind !== 'item' || this.frozen()) return;
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.imports.sell.confirm.title'),
             body: this.t('story.market.imports.sell.confirm.body', { good: this.pickLabel(row) }),
