@@ -1,6 +1,6 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-09-12. This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-14. This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
 > and [doc 21](21-progression-web.md) supersede the linear unlock chain in
@@ -126,6 +126,41 @@ back to the local day key identically).
 - **T7a/b — Guild Register server, client** (M/M) → doc 28 — before T5b and T6
 - **T6a/b — Trade Post server, client** (L/L) → doc 24
 
+### Playtest round (2026-09-12 → 2026-09-14)
+
+Fourteen owner reports from one session, each filed as its own fleet ticket
+(#231–#242) and shipped as pmd-online PRs #52–#64, plus the two follow-ups the
+handoffs surfaced (#66 duplicate default moves, #67 the team board's body).
+What each one settled, where it is not obvious from the code:
+
+- **Dialog chrome yields to the body** — head and foot are content-sized and
+  capped at 30dvh each; cursor lists render the rows that fit
+  (`pageSize="auto"`). Measured rows before/after live in doc 29 §3.6.
+  Landscape phones (844×390) top out at 2–3 rows; folding the pinned pit/raid
+  banners into the gate list would buy them back (open question 5).
+- **Focus is drawn where it is** — one inset ring on `:focus` (not
+  `:focus-visible`, which has no notion of a gamepad) in `styles.scss`; the
+  old outward outline was being clipped by the frame's overflow.
+- **Forced grants never dead-end** — `ItemGrantService` + `pmdPendingGrants`:
+  an item with nowhere to go is *owed*, offered at a make-room panel, and paid
+  exactly once across reloads. Run loot beyond the caps is owed too, so the
+  caps now bite; the locked bin remains only for collapse banking, SOS refunds
+  and furniture returns (open question 4).
+- **Level sync caps the level only** — moves, held item and IQ survive the
+  door (doc 25 §5.1); an *open mat* toggle runs unsynced and pays nothing.
+- **Board dailies roll their reward** — money/EXP scaled by band, with an item
+  from `BOARD_REWARD_POOLS` (pmd-contracts) on some rows.
+- **Team Talk is on when you are in a party**, and the settings toggle is
+  `ChatService.teamTalkOn`. Two parallel tickets disagreed on that name and
+  main went red for a day: pmd-online has no CI, so the singularity compat
+  gate (typecheck + lint + unit tests on the pointer bump) is what catches a
+  semantic merge conflict. Run the e2e suite locally before a deploy — fleet
+  jobs skip it by policy.
+- Hub stations say what they are (fishing loop, decorating keys, the plot),
+  the pond is walkable, the house editor answers the pad and custom bindings,
+  Space toggles checkboxes, hub dialogue blips, and "signed in" reads the
+  session rather than the profile fetch.
+
 Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven
 throughout. M0–M2 make the single-player loop *fun*; M3–M5 make it *persistent*;
 M6–M7 make it *deep*; M8 makes it *multiplayer*.
@@ -135,3 +170,5 @@ M6–M7 make it *deep*; M8 makes it *multiplayer*.
 1. **Sprite coverage audit** — sprites cap at ID 1025; a build-time script must verify every boss in the registry has a sprite (fallback: swap that boss's dungeon into the bonus pool). See doc 02 §7.
 2. **Evolution** — where/how pokémon evolve (Luminous Spring equivalent in hub?) — design in M4, not scoped in detail here.
 3. **PvP / friend systems** — designed 2026-09-09 in docs 19 and 25 (sparring is party-scoped and unranked; friends are codes over the account layer).
+4. **The locked bin** — since the playtest round, over-cap run loot is owed at the square instead of binned, so the bin only holds collapse banking, SOS refunds and furniture returns. Owner call pending: keep it, auto-release into the vault on a capacity upgrade, or remove it and route those three through the make-room panel.
+5. **Pinned pit/raid banners** — on landscape phones they cost the gate list a row each (1 row visible with both open). Ticket #253 proposes folding them into the cursor list as its first rows; parked until the owner rules.
