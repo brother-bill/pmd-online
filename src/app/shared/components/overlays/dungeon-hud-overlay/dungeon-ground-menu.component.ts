@@ -141,9 +141,9 @@ const PAD_ACTIONS = {
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
                 (click)="selectMove(slot.name)"
-                [disabled]="slot.currentPp <= 0">
+                [disabled]="slot.currentPp <= 0 || slot.sealed">
                 <span class="move-name">
-                    {{ slot.name }}
+                    {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
                         · hits allies

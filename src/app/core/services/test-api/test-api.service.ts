@@ -499,6 +499,31 @@ export class TestApiService {
             },
 
             /**
+             * Lay a known trap relative to the leader (doc 30 §1.2) and
+             * report the tile. `dx`/`dy` default to the leader's own tile;
+             * pass a neighbour to walk onto it. Hidden, so stepping on it
+             * springs it for real through the tile handler.
+             */
+            placeTrap: (trapType: string, dx = 0, dy = 0) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    placeDebugTrap?: (
+                        type: string,
+                        dx: number,
+                        dy: number,
+                    ) => { x: number; y: number } | null;
+                };
+                return scene?.placeDebugTrap?.(trapType, dx, dy) ?? null;
+            },
+
+            /** Is a trap sprite drawn on that tile? (the reveal/draw assert). */
+            trapSpriteAt: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    trapSpriteAt?: (x: number, y: number) => boolean;
+                };
+                return scene?.trapSpriteAt?.(x, y) ?? false;
+            },
+
+            /**
              * Trigger the stairs floor advance without walking to the tile —
              * emits the same FLOOR_ADVANCED the tile handler fires, so the
              * scene's teardown → rebuild → re-init path runs for real.

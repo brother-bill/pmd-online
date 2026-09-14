@@ -19,6 +19,13 @@ export const AppEvents = {
     ITEM_STAT_BOOST: 'item-stat-boost',
     ITEM_IQ_GAIN: 'item-iq-gain',
     TRAP_TRIGGERED: 'trap-triggered',
+    /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
+     *  floater) — the scene draws it exactly like a triggered one. */
+    TRAP_REVEALED: 'trap-revealed',
+    /** Floor items were destroyed by something that is NOT a pick-up (the
+     *  Pokémon trap turning them into enemies) — re-render, and in a party
+     *  claim the tiles so they vanish for everyone. */
+    FLOOR_ITEMS_CONSUMED: 'floor-items-consumed',
     FLOOR_ADVANCED: 'floor-advanced',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
@@ -126,6 +133,10 @@ export interface EventMap {
      *  type-derived IQ gain to the eater's roster entry. */
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
+    [AppEvents.TRAP_REVEALED]: { x: number; y: number; trapType: string };
+    [AppEvents.FLOOR_ITEMS_CONSUMED]: {
+        tiles: { x: number; y: number; itemKey: string; count: number }[];
+    };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;

@@ -378,7 +378,7 @@ export class TurnEngine implements TurnEngineContext {
     ) {
         this.ppTracker = new PPTracker();
         this.tileHandler = new TileInteractionHandler(dungeonState, store);
-        this.trapHandler = new TrapEffectHandler(store, this.statusEngine);
+        this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
     }
 
@@ -464,6 +464,13 @@ export class TurnEngine implements TurnEngineContext {
         // Confusion has to reach the leader's input layer: its step and swing
         // animate off the keypress, so the roll happens there, not here.
         this.playerAdapter.setConfusionRedirect(this.playerConfusionRedirect);
+
+        // A Seal Trap holds for the floor it was sprung on (EoS) — the stairs
+        // are the cure, and this is the one place every floor passes through.
+        this.playerAdapter.stats.sealedMoves = undefined;
+        for (const ally of this.entityGrid.getAllAllies()) {
+            ally.stats.sealedMoves = undefined;
+        }
 
         // Init PP tracking for player + allies (Multitalent IQ raises max PP)
         this.ppTracker.initEntity(
@@ -614,37 +621,15 @@ export class TurnEngine implements TurnEngineContext {
                 }
 
                 if (tileResult.type === 'trap' && tileResult.trapType) {
-                    const trapResult = this.trapHandler.applyTrapEffect(
-                        tileResult.trapType,
+                    const halt = await this.resolveTrap(
                         this.playerAdapter,
-                        this,
+                        tileResult.trapType,
+                        playerAction.targetPosition,
                     );
-
-                    // Trip trap: the knocked-out stack lands on the floor.
-                    // Nothing consumed `droppedItemKey` before 2026-07-27, so
-                    // the item was announced and then deleted outright.
-                    if (trapResult.droppedItemKey) {
-                        this.scatterItem(
-                            trapResult.droppedItemKey,
-                            this.playerAdapter.position,
-                        );
-                    }
-
-                    if (trapResult.warp) {
-                        const warpPos = this.findRandomWalkableTile(this.playerAdapter);
-                        if (warpPos) {
-                            const oldWarpPos = { ...this.playerAdapter.position };
-                            // warpTo, not position=: the sprite/camera must
-                            // snap with the grid or the board silently desyncs
-                            this.playerAdapter.warpTo(warpPos);
-                            this.entityGrid.moveEntity(this.playerAdapter, oldWarpPos, warpPos);
-                            this.markTilesAroundPlayer(warpPos);
-                            this.store.syncEntities(this.snapshotEntities());
-                        }
-                    }
-
-                    if (trapResult.skipTurn) {
+                    if (halt) {
+                        this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
+                        break;
                     }
                 }
             } else if (playerAction.type === 'attack') {
@@ -760,6 +745,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (action.type === 'move' && action.targetPosition) {
                     this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                     this.applyTerrainHazard(enemy, action.targetPosition);
+                    this.queueTrapStep(enemy, action.targetPosition);
                     this.onEnemyActed?.(enemy, action);
                 }
             }
@@ -800,6 +786,11 @@ export class TurnEngine implements TurnEngineContext {
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises), 'movement-batch');
             }
+
+            // Traps spring AFTER the walk batch: a trap can fell or remove
+            // the stepper, and doing that mid-tween would run an action on a
+            // destroyed entity.
+            await this.drainTrapSteps();
 
             // Ally attacks land BEFORE enemy strikes (your team acts with
             // you) — an ally kill cancels that enemy's queued attack via the
@@ -1343,6 +1334,14 @@ export class TurnEngine implements TurnEngineContext {
                         this.store.syncEntities(this.snapshotEntities());
                         return;
                     }
+                    // A doubled-speed step onto a trap sprang it in the log
+                    // and nowhere else — the sub-round never applied the
+                    // effect (the only trap path that didn't).
+                    if (tileResult.type === 'trap' && tileResult.trapType) {
+                        this.queueTrapStep(this.playerAdapter, action.targetPosition, {
+                            trapType: tileResult.trapType,
+                        });
+                    }
 
                     movementPromises.push(this.playerAdapter.executeAction(action, this));
                 } else if (action.type !== 'wait') {
@@ -1369,6 +1368,7 @@ export class TurnEngine implements TurnEngineContext {
                     if (action.type === 'move' && action.targetPosition) {
                         this.entityGrid.moveEntity(ally, { ...ally.position }, action.targetPosition);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        this.queueTrapStep(ally, action.targetPosition);
                         movementPromises.push(ally.executeAction(action, this));
                     } else {
                         claimed.add(ownKey);
@@ -1396,6 +1396,7 @@ export class TurnEngine implements TurnEngineContext {
                         const oldPos = { ...enemy.position };
                         this.entityGrid.moveEntity(enemy, oldPos, action.targetPosition);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+                        this.queueTrapStep(enemy, action.targetPosition);
                         this.onEnemyActed?.(enemy, action);
                         movementPromises.push(enemy.executeAction(action, this));
                     } else {
@@ -1408,6 +1409,9 @@ export class TurnEngine implements TurnEngineContext {
             if (movementPromises.length > 0) {
                 await this.awaitAnimation(Promise.all(movementPromises), 'speed-movement-batch');
             }
+
+            // Same rule as the main round: traps spring after the tweens
+            await this.drainTrapSteps();
 
             this.store.syncEntities(this.snapshotEntities());
         }
@@ -1457,7 +1461,9 @@ export class TurnEngine implements TurnEngineContext {
             await this.handleDefeatedEntities(results, this.playerAdapter);
         } else {
             const moveName = playerAction.moveName!;
-            if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
+            if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
+                this.addMessage(`${moveName} is sealed and can't be used!`);
+            } else if (!playerAction.chargedRelease && !this.ppTracker.hasAnyUsableMove(this.playerAdapter.id)) {
                 this.addMessage(
                     `${this.playerAdapter.speciesName} has no PP left! It used Struggle!`,
                 );
@@ -1756,12 +1762,14 @@ export class TurnEngine implements TurnEngineContext {
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
             this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
             await entity.executeAction(action, this);
 
             if (action.type === 'move' && action.targetPosition) {
                 this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+                await this.checkEntityTrap(entity, action.targetPosition);
             }
         }
         this.store.syncEntities(this.snapshotEntities());
@@ -1957,6 +1965,251 @@ export class TurnEngine implements TurnEngineContext {
         return !!tile && isLavaTile(tile.type, this.secondaryTerrain);
     }
 
+    // ─── Traps (doc 30 §1.2) ───
+
+    /**
+     * Run a sprung trap's effect and carry out the parts of it that need the
+     * board (blasts, summons, the floor below). Returns true when the run has
+     * to stop right here — the leader fell through a Pitfall, or was felled.
+     *
+     * This is the ONE trap resolution path: the leader's step, the leader's
+     * speed sub-round step, and every enemy/ally step all come through here,
+     * so a trap can never mean two different things depending on who stood
+     * on it.
+     */
+    private async resolveTrap(
+        entity: DungeonEntity,
+        trapType: string,
+        pos: GridPosition,
+    ): Promise<boolean> {
+        const result = this.trapHandler.applyTrapEffect(trapType, entity, this);
+
+        // Trip trap: the knocked-out stack lands on the floor. Nothing
+        // consumed `droppedItemKey` before 2026-07-27, so the item was
+        // announced and then deleted outright.
+        if (result.droppedItemKey) this.scatterItem(result.droppedItemKey, entity.position);
+        if (result.warp) this.warpEntity(entity);
+        if (result.damage) {
+            if (await this.applyTrapDamage(entity, result.damage)) return true;
+        }
+        if (result.blast && (await this.applyTrapBlast(pos, result.blast))) return true;
+        if (result.alarm) await this.ringTrapAlarm(pos);
+        if (result.summon) await this.summonFromTrap(pos, result.summon);
+        if (result.pitfall && this.applyPitfall(entity)) return true;
+
+        this.store.syncEntities(this.snapshotEntities());
+        return false;
+    }
+
+    /**
+     * Trap damage on one entity. Returns true when the LEADER went down and
+     * the run is over — the same contract handlePlayerDown has everywhere.
+     * Enemy HP reconciles to the MP host through the usual ENTITY_DAMAGED /
+     * ENTITY_DEFEATED reports, so a trap kill replicates like any other.
+     */
+    private async applyTrapDamage(target: DungeonEntity, amount: number): Promise<boolean> {
+        if (target.stats.hp <= 0 || target.isRemotePeer) return false;
+        const damage = Math.max(1, Math.round(amount));
+        target.stats.hp = Math.max(0, target.stats.hp - damage);
+        this.addMessage(`${target.speciesName} took ${damage} damage!`);
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: target.stats.hp,
+        });
+        await target.playDamageFlash?.();
+        if (target.stats.hp > 0) return false;
+
+        if (target.isPlayer) return !(await this.handlePlayerDown());
+        this.addMessage(`${target.speciesName} fainted!`);
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
+        if (target.playFaint) await target.playFaint();
+        this.removeEntity(target);
+        return false;
+    }
+
+    /** Self-Destruct / Explosion: everything standing in the blast square. */
+    private async applyTrapBlast(
+        center: GridPosition,
+        blast: { radius: number; fraction: number; min: number },
+    ): Promise<boolean> {
+        const caught: DungeonEntity[] = [];
+        for (let dx = -blast.radius; dx <= blast.radius; dx++) {
+            for (let dy = -blast.radius; dy <= blast.radius; dy++) {
+                const victim = this.getEntityAt({ x: center.x + dx, y: center.y + dy });
+                if (victim && victim.stats.hp > 0 && !caught.includes(victim)) {
+                    caught.push(victim);
+                }
+            }
+        }
+        for (const victim of caught) {
+            // A share of the victim's OWN max HP: the same blast has to mean
+            // something to a level-5 starter and to a level-60 one.
+            const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            if (await this.applyTrapDamage(victim, damage)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Trigger trap: it rings the floor. An armed Monster House springs (the
+     * scene pours the wave in, host/solo); with no house to spring, the noise
+     * draws a summon instead, so the trap is never a dud.
+     */
+    private async ringTrapAlarm(pos: GridPosition): Promise<void> {
+        if (this.dungeonState.monsterHouseArmed()) {
+            this.dungeonState.springMonsterHouse();
+            this.addMessage('It’s a monster house!');
+            EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
+            return;
+        }
+        await this.summonFromTrap(pos, { count: 1 });
+    }
+
+    /**
+     * Summon / Pokémon traps: put new enemies on the board around `pos`.
+     * `fromItems` consumes the nearest floor items and spawns ON their tiles
+     * (the item "turns into" the Pokémon); otherwise they crowd in around the
+     * victim. Host-only, and announced like a reinforcement so a party's
+     * puppets receive the same mobs (doc 10 §2).
+     */
+    private async summonFromTrap(
+        pos: GridPosition,
+        summon: { count: number; fromItems?: boolean },
+    ): Promise<void> {
+        if (this.isPuppet()) return;
+        const scene = this.spawnerScene;
+        const tiles = this.spawnerTiles;
+        const loader = this.spawnerLoader;
+        const pool = this.spawnerPool;
+        if (!scene || !tiles || !loader || !pool?.length) return;
+
+        const itemTiles = summon.fromItems
+            ? this.dungeonState
+                  .getItemLocations()
+                  .sort((a, b) => manhattan(a, pos) - manhattan(b, pos))
+                  .slice(0, summon.count)
+            : [];
+        // radius 0 = spawn ON the item's tile; 2 = crowd in around the victim
+        const targets = summon.fromItems
+            ? itemTiles.map(tile => ({ at: { x: tile.x, y: tile.y }, radius: 0, item: tile }))
+            : Array.from({ length: summon.count }, () => ({
+                  at: pos,
+                  radius: 2,
+                  item: undefined,
+              }));
+
+        let spawned = 0;
+        const consumed: { x: number; y: number; itemKey: string; count: number }[] = [];
+        for (const target of targets) {
+            if (this.enemies.length >= BALANCE.maxEnemiesAfterReinforcements) break;
+            const enemy = await EnemySpawner.spawnEnemyNear(
+                scene,
+                tiles,
+                this.entityGrid,
+                loader,
+                pool,
+                target.at,
+                target.radius,
+                this.enemies.length,
+                this.spawnerOptions,
+            );
+            if (!enemy || !this.addEnemy(enemy)) continue;
+            spawned++;
+            // The item is consumed by the Pokémon it became. NOT reported as
+            // a pick-up: that path credits missions ("that looks like the
+            // requested item"), and nobody picked anything up.
+            if (target.item) {
+                this.dungeonState.pickUpItem(target.item.x, target.item.y);
+                consumed.push(target.item);
+            }
+            this.onReinforcementSpawned?.(enemy);
+        }
+        if (consumed.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: consumed });
+        }
+        if (spawned === 0) this.addMessage('…but nothing appeared.');
+    }
+
+    /**
+     * Pitfall trap: the leader (and the party with them) drops to the next
+     * floor. A plain mob falls out of this floor entirely; anything with a
+     * story job on it — a boss, an outlaw, an escort, an ally — scrambles
+     * back out, because dropping one down a hole would silently fail the
+     * mission it belongs to. Returns true when the turn loop must stop.
+     */
+    private applyPitfall(entity: DungeonEntity): boolean {
+        if (entity.isPlayer) {
+            const floor = this.store.floorNumber() + 1;
+            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+            return true;
+        }
+        if (!entity.id.startsWith('enemy-')) {
+            this.addMessage(`${entity.speciesName} scrambled back out of the hole!`);
+            return false;
+        }
+        EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: entity.id, defeatedBy: 'trap' });
+        this.removeEntity(entity);
+        return false;
+    }
+
+    /**
+     * Trap roll for an entity that just finished a step. Enemies and allies
+     * go through the SAME tile handler the leader does — until 2026-09-14 it
+     * returned early for anything that wasn't the player, so a floor's traps
+     * were a hazard to exactly one of its occupants (doc 30 §1.2).
+     */
+    private async checkEntityTrap(entity: DungeonEntity, pos: GridPosition): Promise<void> {
+        const tileResult = this.tileHandler.checkTile(entity, pos, this);
+        if (tileResult.type !== 'trap' || !tileResult.trapType) return;
+        await this.resolveTrap(entity, tileResult.trapType, pos);
+    }
+
+    /**
+     * Steps taken this batch that landed on a trap tile, resolved once the
+     * walk tweens are done (see drainTrapSteps). Queued at grid-commit time
+     * and drained in order at one fixed point in the round, so every trap
+     * roll draws from the seeded stream in the same sequence on every peer
+     * (doc 10 §2) — the combat golden depends on nothing else moving.
+     */
+    private readonly pendingTrapSteps: {
+        entity: DungeonEntity;
+        pos: GridPosition;
+        trapType?: string;
+    }[] = [];
+
+    private queueTrapStep(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        opts?: { trapType: string },
+    ): void {
+        // Cheap gate: the overwhelming majority of steps are onto bare floor
+        if (!opts && !this.hasTrapAt(pos)) return;
+        this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
+    }
+
+    /** Spring every queued trap, skipping steppers that have since left. */
+    private async drainTrapSteps(): Promise<void> {
+        while (this.pendingTrapSteps.length > 0) {
+            const step = this.pendingTrapSteps.shift()!;
+            if (!this.running) continue;
+            if (step.entity.stats.hp <= 0) continue;
+            // Felled, warped or removed between the commit and here
+            if (
+                step.entity !== this.playerAdapter &&
+                this.entityGrid.getAt(step.pos) !== step.entity
+            ) {
+                continue;
+            }
+            if (step.trapType) {
+                const halt = await this.resolveTrap(step.entity, step.trapType, step.pos);
+                if (halt) this.running = false;
+                continue;
+            }
+            await this.checkEntityTrap(step.entity, step.pos);
+        }
+    }
+
     /** Landing on lava burns non-Fire crossers (PMD rule). */
     private applyTerrainHazard(entity: DungeonEntity, pos: GridPosition): void {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
@@ -2006,7 +2259,14 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     canEntityUseMove(entityId: string, moveName: string): boolean {
+        if (this.isMoveSealed(entityId, moveName)) return false;
         return this.ppTracker.canUseMove(entityId, moveName);
+    }
+
+    /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
+    private isMoveSealed(entityId: string, moveName: string): boolean {
+        const entity = this.getEntitiesById(entityId);
+        return entity?.stats.sealedMoves?.includes(moveName) === true;
     }
 
     getWeather(): string | null {
@@ -2314,7 +2574,9 @@ export class TurnEngine implements TurnEngineContext {
      * your own side, so a normal moveset costs nothing per sync.
      */
     private annotateFriendlyFire(slots?: MoveSlotSnapshot[]): MoveSlotSnapshot[] | undefined {
+        const sealed = this.playerAdapter.stats.sealedMoves ?? [];
         return slots?.map(slot => {
+            if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
             if (!hitsAllySide(slot.name)) return slot;
             let move;
             try {

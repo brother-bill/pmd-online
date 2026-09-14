@@ -2,6 +2,7 @@ import type { Tile } from '../dungeon-mystery';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../config/item-registry';
 import { gameplayRng } from './rng';
 import { BALANCE } from '../../config/balance.config';
+import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../config/trap-table';
 
 export interface TileState {
     hasItem?: {
@@ -37,11 +38,12 @@ interface ItemTypeTest {
 const MONEY_PILE_CHANCE = BALANCE.moneyPileChance;
 
 /**
- * Every trap a normal dungeon floor may hold. Restricted modes pass their
- * own pool to `setTrapSalt` — the sprite for each of these is preloaded by
- * the dungeon scene, so a pool may only ever narrow this list.
+ * Every trap a normal dungeon floor may hold, unweighted (doc 30 §1.2).
+ * Restricted modes pass their own pool to `setTrapSalt`, and a normal floor
+ * passes the DL-weighted one (`trapPoolForBand`) — the sprite for every row
+ * of the table is preloaded by the dungeon scene, so any pool is drawable.
  */
-export const DEFAULT_TRAP_TYPES = ['Warp', 'Spin', 'Poison', 'Trip', 'Hunger'] as const;
+export const DEFAULT_TRAP_TYPES: readonly string[] = TRAP_DEFS.map(def => def.type);
 
 export class DungeonStateManager {
     private tileStates = new Map<string, TileState>();
@@ -96,11 +98,16 @@ export class DungeonStateManager {
                     };
                 }
 
-                // Check for traps
+                // Check for traps. The identity is resolved NOW (it is a pure
+                // hash of salt+tile, so resolving early changes nothing about
+                // what a tile turns out to be) because the table holds tiles
+                // as well as traps: a Wonder Tile is permanent scenery and has
+                // to be drawn on floor build, not on the step that finds it.
                 if (tile.spawn_or_visibility_flags.f_trap) {
+                    const trapType = this.trapIdentityAt(x, y);
                     state.hasTrap = {
-                        trapType: 'unknown',
-                        revealed: false,
+                        trapType,
+                        revealed: ALWAYS_VISIBLE_TRAP_TYPES.includes(trapType),
                     };
                 }
 
@@ -221,14 +228,35 @@ export class DungeonStateManager {
     private trapPool: readonly string[] = DEFAULT_TRAP_TYPES;
 
     /**
-     * Arm this floor's trap identities. `pool` restricts which traps the
-     * floor may hold — the Marowak Dojo lays a subset (dojo-config), where
-     * a Hunger trap would be meaningless in a bellyless bout and a Warp
-     * across a 13-wide arena is a coin flip rather than a hazard.
+     * Arm this floor's trap identities. `pool` decides which traps the floor
+     * may hold and how often: a normal floor passes the DL-weighted pool
+     * (`trapPoolForBand`), and the Marowak Dojo passes a deliberate subset
+     * (dojo-config), where a Warp across a 13-wide arena would be a coin flip
+     * rather than a hazard.
+     *
+     * Must be called BEFORE `processGenerationResult` — that pass resolves
+     * every trap tile's identity so the always-visible tiles can be drawn.
      */
     setTrapSalt(salt: number, pool: readonly string[] = DEFAULT_TRAP_TYPES): void {
         this.trapSalt = salt >>> 0;
         this.trapPool = pool.length > 0 ? pool : DEFAULT_TRAP_TYPES;
+    }
+
+    /**
+     * Trap identity is a pure function of (floor salt, tile, pool) —
+     * authority bucket 1 (doc 10 §2.1): every client resolves the SAME trap
+     * with no events needed, and re-resolving is stable. The old Math.random
+     * roll here meant two screens could name the same tile differently.
+     *
+     * The pool is passed expanded (a type repeated once per weight unit), so
+     * the difficulty weighting rides this same hash instead of adding a roll.
+     */
+    private trapIdentityAt(x: number, y: number): string {
+        let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
+        h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
+        h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
+        h ^= h >>> 13;
+        return this.trapPool[h % this.trapPool.length];
     }
 
     revealTrap(x: number, y: number): string | null {
@@ -236,20 +264,24 @@ export class DungeonStateManager {
         const state = this.tileStates.get(key);
         if (!state?.hasTrap) return null;
 
-        // Trap identity is a pure function of (floor salt, tile, pool) —
-        // authority bucket 1 (doc 10 §2.1): every client reveals the SAME
-        // trap with no events needed, and re-revealing is stable. The old
-        // Math.random roll here meant two screens could name the same tile
-        // differently.
-        let h = (this.trapSalt ^ 0x9e3779b9) >>> 0;
-        h = Math.imul(h ^ (x + 0x7f4a7c15), 2654435761) >>> 0;
-        h = Math.imul(h ^ (y + 0x165667b1), 2246822519) >>> 0;
-        h ^= h >>> 13;
-        const trapType = this.trapPool[h % this.trapPool.length];
+        const trapType = state.hasTrap.trapType || this.trapIdentityAt(x, y);
         state.hasTrap.trapType = trapType;
         state.hasTrap.revealed = true;
         this.changes.add(key);
         return trapType;
+    }
+
+    /**
+     * Lay a specific trap on a tile (debug/test API, doc 11) — the identity
+     * is written directly rather than hashed, so a probe can put a known trap
+     * under a known foot.
+     */
+    setTrapAt(x: number, y: number, trapType: string, revealed = false): void {
+        const key = `${x},${y}`;
+        const state = this.tileStates.get(key) ?? {};
+        state.hasTrap = { trapType, revealed };
+        this.tileStates.set(key, state);
+        this.changes.add(key);
     }
 
     /** "x,y" tiles whose item was already taken — the quicksave carries

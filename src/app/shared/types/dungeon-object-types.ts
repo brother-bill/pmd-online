@@ -1,5 +1,7 @@
 // dungeon-object-types.ts
 
+import { TRAP_DEFS, trapObjectKey } from '../config/trap-table';
+
 export enum ObjectFrameType {
     Single = 'single', // Single 24x24 frame
     MultiFrame = 'multi', // Multiple frames in sequence
@@ -43,32 +45,37 @@ export const OBJECT_CONFIGS: Record<string, ObjectConfig> = {
         frameHeight: 32,
         baseTexture: 'Assembly_Snow.Flip',
     },
-    trap_warp: {
-        name: 'Warp Trap',
-        frameType: ObjectFrameType.Single,
-        baseTexture: 'Trap_Warp.None',
-    },
-    trap_spin: {
-        name: 'Spin Trap',
-        frameType: ObjectFrameType.Single,
-        baseTexture: 'Trap_Spin.None',
-    },
-    trap_poison: {
-        name: 'Poison Trap',
-        frameType: ObjectFrameType.Single,
-        baseTexture: 'Trap_Poison.None',
-    },
-    trap_trip: {
-        name: 'Trip Trap',
-        frameType: ObjectFrameType.Single,
-        baseTexture: 'Trap_Trip.None',
-    },
-    trap_hunger: {
-        name: 'Hunger Trap',
-        frameType: ObjectFrameType.Single,
-        baseTexture: 'Trap_Hunger.None',
-    },
+    // Every trap/tile config is generated from the trap table below — a row
+    // added there is drawable without touching this file.
+    ...trapObjectConfigs(),
 };
+
+/**
+ * `trap_<type>` configs for every row of the trap table (doc 30 §1.2). The
+ * five hand-written entries this replaced were the reason a sixth trap could
+ * not be laid: `createObjectFromConfig` warned and drew nothing.
+ */
+function trapObjectConfigs(): Record<string, ObjectConfig> {
+    const configs: Record<string, ObjectConfig> = {};
+    for (const def of TRAP_DEFS) {
+        configs[trapObjectKey(def.type)] = def.sheet
+            ? {
+                  name: `${def.label} Trap`,
+                  frameType: ObjectFrameType.MultiFrame,
+                  frameCount: def.sheet.frameCount,
+                  frameWidth: def.sheet.frameWidth,
+                  frameHeight: def.sheet.frameHeight,
+                  frameTime: def.sheet.frameTime,
+                  baseTexture: def.texture,
+              }
+            : {
+                  name: def.kind === 'tile' ? def.label : `${def.label} Trap`,
+                  frameType: ObjectFrameType.Single,
+                  baseTexture: def.texture,
+              };
+    }
+    return configs;
+}
 
 // Helper to get frame dimensions
 export function getObjectDimensions(config: ObjectConfig): {

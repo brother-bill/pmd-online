@@ -1,11 +1,18 @@
 import { computed } from '@angular/core';
 import { isEnemy } from './entity-queries';
+import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 
 export interface InventoryItem {
     itemKey: string;
     count: number;
+    /**
+     * Stuck to the bag by a Sticky Trap (doc 30 §1.2). The flag is produced
+     * here; what it PREVENTS (use, throw, sell, drop) and the Cleanse Orb
+     * that removes it are G5's, which owns sticky items end to end.
+     */
+    sticky?: boolean;
 }
 
 export interface StatusEffect {
@@ -290,6 +297,43 @@ export const DungeonTurnStore = signalStore(
                 return { inventory: updated };
             });
             return dropped.itemKey;
+        },
+        /**
+         * Grimy Trap (doc 30 §1.2): swap one unit of a random bag stack for
+         * one unit of `toItemKey`, and report what was spoiled. Seeded RNG,
+         * like every other gameplay roll — the bag is the leader's own, but
+         * a replayed run must spoil the same Apple.
+         */
+        convertRandomItem(toItemKey: string): string | null {
+            const inv = store.inventory().filter(i => i.itemKey !== toItemKey && i.count > 0);
+            if (inv.length === 0) return null;
+            const victim = inv[randInt(inv.length)].itemKey;
+            patchState(store, s => {
+                const updated = s.inventory
+                    .map(i => (i.itemKey === victim ? { ...i, count: i.count - 1 } : i))
+                    .filter(i => i.count > 0);
+                const slot = updated.find(i => i.itemKey === toItemKey);
+                return {
+                    inventory: slot
+                        ? updated.map(i =>
+                              i.itemKey === toItemKey ? { ...i, count: i.count + 1 } : i,
+                          )
+                        : [...updated, { itemKey: toItemKey, count: 1 }],
+                };
+            });
+            return victim;
+        },
+        /** Sticky Trap: stick one random non-sticky stack; reports which. */
+        makeRandomItemSticky(): string | null {
+            const inv = store.inventory().filter(i => !i.sticky && i.count > 0);
+            if (inv.length === 0) return null;
+            const victim = inv[randInt(inv.length)].itemKey;
+            patchState(store, s => ({
+                inventory: s.inventory.map(i =>
+                    i.itemKey === victim ? { ...i, sticky: true } : i,
+                ),
+            }));
+            return victim;
         },
         resetForNewFloor() {
             patchState(store, { statusEffects: [], weather: null, exploredTiles: [] });
