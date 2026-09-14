@@ -255,9 +255,45 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
         expect(ui.rows()[1].getAttribute('tabindex')).toBe('0');
         expect(ui.rows()[0].getAttribute('tabindex')).toBe('-1');
 
-        // Wraps, like the hub menu's list.
+        // …and CLAMPS at the end rather than wrapping (doc 29 §3.2). The
+        // palette is a windowed list now, so a wrap would teleport the window
+        // with no visual continuity and make "▲ is hidden" and "Up goes to
+        // the bottom" true at the same time.
         ui.press('ArrowDown');
-        expect(ui.rows()[0].getAttribute('tabindex')).toBe('0');
+        expect(ui.rows()[1].getAttribute('tabindex')).toBe('0');
+    });
+
+    /**
+     * The retro-list migration (doc 29 §7b). The palette was a
+     * free-scrolling list with a roving index of its own; it windows its rows
+     * now, with the directive owning the cursor and this overlay still owning
+     * the input (it sits over the Phaser canvas and cannot use the dialog
+     * walk).
+     */
+    it('windows the palette: absolute set positions, a rail, no scroller', async () => {
+        const ui = await setup([
+            { itemId: 'table', qty: 1 },
+            { itemId: 'bed', qty: 1 },
+        ]);
+        const el = ui.fixture.nativeElement as HTMLElement;
+        const items = el.querySelectorAll('.rows li');
+        expect(items[0].getAttribute('aria-posinset')).toBe('1');
+        expect(items[0].getAttribute('aria-setsize')).toBe('2');
+        expect(el.querySelector('app-pmd-cursor-rail')).not.toBeNull();
+        expect(el.querySelector('.rows')!.getAttribute('role')).toBe('list');
+    });
+
+    /**
+     * `arrowsOut="pass"`: this list is not in a dialog, so there is no
+     * `DialogService.walkFocus` to hand Left/Right to — consuming them would
+     * take the placement cursor's controls away rather than give one back.
+     */
+    it('leaves Left/Right to the overlay, which steers the placement cursor', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.press('ArrowDown'); // enter the list, so focus is on a row
+        ui.press('Enter'); // take the piece
+        ui.press('ArrowRight');
+        expect(ui.store.cursor()).toEqual({ x: 2, y: 1 });
     });
 
     it('does not double-fire when the player has tabbed to a footer button', async () => {

@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { getItemDef } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import {
@@ -40,16 +43,39 @@ export interface DojoBoutChoice {
  * button with its own accessible name, the ruleset spelled out as text on
  * every row (a locked row must never be locked by colour alone), and the
  * ticket state announced in a live region.
+ *
+ * ## Only the ladder is a chooser (doc 29 §7a / §7b)
+ *
+ * The Mazes tab is an `appPmdCursorList` — a bout row is three stated lines
+ * and ONE button, so not a grid — windowed with `pageSize="auto"` under an
+ * `app-pmd-cursor-rail`. Belts & Prizes is not a chooser at all: nothing on
+ * those rows can be pressed, and a cursor on a row that selects nothing is
+ * the thing §8 fences. So `[scroll]` is BOUND — `none` on the ladder, where
+ * the list windows itself, and `body` on the reading tabs, where the frame
+ * scrolls as it always did. That is the same two-mode shape the dungeon
+ * gate uses for its confirm panel and the register for its sub-panels.
+ *
+ * A locked bout keeps a focusable button rather than an inert `<span>`
+ * (§3.2): a row that cannot take focus breaks the cursor's "index n is row
+ * n", and the belt it wants is exactly what a planning player reads. It
+ * carries `aria-disabled` and `fight()` guards the press.
  */
 @Component({
     selector: 'app-dojo-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
+        <!-- The ladder windows its rows and nothing scrolls; the reading
+             tabs are prose and the body owns them (doc 29 §7b). -->
         <app-pmd-dialog-frame
             [label]="t('story.dojo.title')"
-            scroll="child">
+            [scroll]="tab() === 'mazes' ? 'none' : 'body'">
             <h2 class="title" pmdDialogHeader>{{ t('story.dojo.title') }}</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (entry of tabs; track entry) {
@@ -95,41 +121,47 @@ export interface DojoBoutChoice {
                 <p class="tickets" role="status" aria-live="polite">
                     {{ t('story.dojo.mazes.tickets', { tickets: tickets(), remaining: remaining() }) }}
                 </p>
-                <ul class="rows">
-                    @for (bout of bouts; track bout.id) {
-                    <li class="row">
-                        <span class="row-title">
-                            {{ boutName(bout) }}
-                            @if (clears(bout) > 0) {
-                            <small class="won">{{ t('story.dojo.mazes.won', { count: clears(bout) }) }}</small>
-                            }
-                        </span>
-                        <span class="row-detail">{{ rulesetLine(bout) }}</span>
-                        <span class="row-detail">{{ teamLine(bout) }}</span>
-                        <span class="row-actions">
-                            @if (unlocked(bout)) {
+                <div class="pane">
+                    <ul
+                        class="rows ladder"
+                        [appPmdCursorList]="bouts"
+                        pageSize="auto"
+                        #list="appPmdCursorList"
+                        [ariaLabel]="t('story.dojo.mazes.lede')">
+                        @for (slot of list.window(); track slot.item.id) { @let bout = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <span class="lines">
+                                <span class="row-title">
+                                    {{ boutName(bout) }}
+                                    @if (clears(bout) > 0) {
+                                    <small class="won">{{ t('story.dojo.mazes.won', { count: clears(bout) }) }}</small>
+                                    }
+                                </span>
+                                <span class="row-detail">{{ rulesetLine(bout) }}</span>
+                                <span class="row-detail">{{ teamLine(bout) }}</span>
+                            </span>
+                            <!-- aria-disabled, never [disabled]: a locked bout
+                                 stays focusable so cursor index n is row n, and
+                                 the belt it wants is what a planning player
+                                 came to read. fight() guards the press. -->
                             <button
                                 type="button"
-                                class="pmd-button"
-                                [attr.aria-label]="
-                                    t('story.dojo.mazes.fight-a11y', { name: boutName(bout) })
-                                "
+                                class="pmd-button action"
+                                [class.locked]="!unlocked(bout)"
+                                [attr.aria-disabled]="unlocked(bout) ? null : 'true'"
+                                [attr.aria-label]="boutAria(bout)"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, list, slot.index)"
+                                (focus)="list.pointTo(slot.index)"
                                 (click)="fight(bout)">
-                                {{ t('story.dojo.mazes.fight') }}
+                                {{ boutAction(bout) }}
                             </button>
-                            } @else {
-                            <span class="locked">
-                                {{
-                                    t('story.dojo.mazes.locked', {
-                                        belt: beltName(bout.requiresBelt ?? '')
-                                    })
-                                }}
-                            </span>
-                            }
-                        </span>
-                    </li>
-                    }
-                </ul>
+                        </li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="list" />
+                </div>
                 } @else if (tab() === 'spar') {
                 <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
                 } @else {
@@ -210,11 +242,26 @@ export interface DojoBoutChoice {
                 background: rgba(255, 213, 79, 0.18);
             }
 
-            /* Fixed-height panel: switching tabs must not resize the frame */
+            /* A floor rather than a fixed height: the ladder states its own
+               box below (.pane), and the reading tabs are prose the frame
+               body scrolls. The floor is what keeps a tab switch from
+               collapsing the dialog to the height of two paragraphs. */
             .tab-panel {
-                height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                min-height: 0;
-                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                min-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            /* The ladder's box, stated HERE and not on the panel. A measured
+               window cannot be derived from the rows it measures (doc 29
+               §3.6) — that is circular and settles on one row — but definite
+               is the whole requirement, and a definite pane leaves the
+               reading tabs content-sized. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(300px * var(--ui-font-scale, 1));
+                max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .lede {
@@ -261,12 +308,65 @@ export interface DojoBoutChoice {
                 gap: 8px;
             }
 
+            /* The windowed one: no margin under it (the rail sits there) and
+               no gap — a gap is a stride the measurement has to account for
+               and a row's own margin says the same thing more simply. */
+            .rows.ladder {
+                margin: 0;
+                gap: 0;
+            }
+
             .row {
                 display: flex;
                 flex-direction: column;
                 gap: 2px;
                 border-bottom: 1px solid rgba(255, 255, 255, 0.12);
                 padding-bottom: 6px;
+            }
+
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1). The
+               action moved BESIDE the three text lines rather than under
+               them, which is what makes the row a fixed shape:
+
+                 text    title 12 + ruleset 10 + team 10   = 32
+                 button  10 x 1 + 12 padding + 2 border    = 24
+                 row     max(32, 24) + 6 padding + 1 rule  = 39
+                 stride  39 + 4 margin                     = 43 */
+            .rows.ladder .row {
+                flex-direction: row;
+                align-items: center;
+                gap: 8px;
+                box-sizing: border-box;
+                min-height: calc(39px * var(--ui-font-scale, 1));
+                padding: 3px 4px;
+                margin-bottom: 4px;
+            }
+
+            .rows.ladder .row.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.14);
+            }
+
+            .lines {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                /* A flex item's automatic minimum is min-content, wide
+                   enough to hold the whole unbroken line — without this the
+                   ellipsis below never engages and the row grows. */
+                min-width: 0;
+            }
+
+            /* One line each: a wrapped line is a taller row, and one taller
+               row desynchronises the measured window from what it measured.
+               Both state their box, because a bout line can carry a species
+               glyph Pokemon-MD does not have and 'normal' is re-rounded at
+               every used font size (ui-scale.config.ts). */
+            .rows.ladder .row-title,
+            .rows.ladder .row-detail {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1;
             }
 
             .row-title {
@@ -278,8 +378,18 @@ export interface DojoBoutChoice {
                 opacity: 0.8;
             }
 
-            .row-actions {
-                margin-top: 3px;
+            .rows.ladder .action {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+                padding: 6px 10px;
+                white-space: nowrap;
+            }
+
+            /* Stated in words by boutAction(), never by the dimming alone
+               (1.4.1) — the dimming is the third signal. */
+            .rows.ladder .action.locked {
+                opacity: 0.55;
+                cursor: not-allowed;
             }
 
             .won {
@@ -319,6 +429,29 @@ export class DojoDialogComponent {
      * hatch for "I want to see what my build actually does".
      */
     protected readonly openMat = signal(false);
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4). A phantom
+     * cursor move before the tap's own activation is the double-fire that
+     * gate exists to stop.
+     */
+    protected hoverRow(event: PointerEvent, list: { pointTo(i: number): void }, index: number): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
+    /** The button's word: Fight, or the belt it is waiting for. */
+    protected boutAction(bout: DojoBout): string {
+        return this.unlocked(bout)
+            ? this.t('story.dojo.mazes.fight')
+            : this.t('story.dojo.mazes.locked', { belt: this.beltName(bout.requiresBelt ?? '') });
+    }
+
+    protected boutAria(bout: DojoBout): string {
+        return this.unlocked(bout)
+            ? this.t('story.dojo.mazes.fight-a11y', { name: this.boutName(bout) })
+            : `${this.boutName(bout)} — ${this.boutAction(bout)}`;
+    }
 
     constructor() {
         void this.load();
@@ -402,7 +535,9 @@ export class DojoDialogComponent {
         this.openMat.update(on => !on);
     }
 
+    /** Guarded, because a locked row stays focusable and pressable (§3.2). */
     protected fight(bout: DojoBout): void {
+        if (!this.unlocked(bout)) return;
         this.dialogRef.close({ boutId: bout.id, unrestricted: this.openMat() });
     }
 }

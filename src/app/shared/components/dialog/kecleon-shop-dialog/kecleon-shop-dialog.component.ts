@@ -1,10 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { SHOP_PRICING, dailyShopStock, swatchShelf } from '../../../config/shop.config';
 import type { ShopKind, ShopStockEntry } from '../../../config/shop.config';
 import { rankForRp } from '../../../lib/dungeon/progression';
@@ -23,6 +33,32 @@ interface BagRow {
     stickyQty: number;
 }
 
+/**
+ * One counter row, whichever tab it came from.
+ *
+ * All three tabs used to render their own `<ul>` with their own copy of the
+ * `(mouseenter)`/`(focus)` hover pair on two controls each. One shape for all
+ * of them is what lets the dialog hold ONE cursor list (doc 29 §7b) — and
+ * with the list owning the cursor, those six handlers become one
+ * `pointerenter` that a tap does not fire.
+ */
+interface ShopRow {
+    /** Item id — the key `describeItem` and every handler looks up. */
+    key: string;
+    name: string;
+    /** Stock on the Buy side, owned count on the Sell side. */
+    qty: number;
+    /** Swatches are one-of-a-kind, so "×1" would be noise. */
+    showQty: boolean;
+    price: number;
+    /** Stuck copies (doc 30 §1.4), Sell side only. */
+    stickyQty: number;
+    /** Sold out, or a pile Kecleon will not take. */
+    disabled: boolean;
+    action: string;
+    actionAria: string;
+}
+
 export interface KecleonShopDialogData {
     /** Which brother's counter: green sells items (default), purple sells TMs. */
     kind?: ShopKind;
@@ -33,14 +69,38 @@ export interface KecleonShopDialogData {
  * player — with buy/sell at registry prices against the profile's money.
  * The counter is split like the original game: green Kecleon trades in
  * items, his purple brother in TMs (each side buys back only its wares).
+ *
+ * ## One cursor list, three tabs (doc 29 §7a / §7b)
+ *
+ * A row is a name, a price and ONE button, so this is an `appPmdCursorList`
+ * and not an Aria grid. It renders the window that fits (`pageSize="auto"`)
+ * with an `app-pmd-cursor-rail` under it, and the frame declares
+ * `scroll="none"` — there is nothing off-window to scroll to.
+ *
+ * The tabs share that one list rather than each owning theirs, which is the
+ * change doc 29 §7 asked for: the `hovered` signal and the
+ * `(mouseenter)`/`(focus)` pair repeated on six controls across three tabs
+ * are gone, and the info pane reads the LIST's cursor instead. That matters
+ * beyond tidiness — a pane driven by hover is a pane a keyboard player never
+ * sees change, and the cursor is the one position both input worlds move.
+ *
+ * Switching tabs sends the cursor home (`toEdge(-1)`) rather than leaving it
+ * where it was: the offset would otherwise survive into a shorter list and
+ * show page two's rows under a counter reading "Page 1" — §3.1's bug,
+ * arrived at from the other end.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="title" scroll="child">
+        <app-pmd-dialog-frame [label]="title" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="money" role="status" pmdDialogHeader>💰 {{ money() }} Poké</p>
             <div class="tabs" role="tablist" pmdDialogHeader>
@@ -50,7 +110,7 @@ export interface KecleonShopDialogData {
                     [attr.aria-selected]="tab() === 'buy'"
                     class="tab"
                     [class.active]="tab() === 'buy'"
-                    (click)="tab.set('buy')">
+                    (click)="switchTab('buy')">
                     Buy
                 </button>
                 @if (kind === 'wares') {
@@ -60,7 +120,7 @@ export interface KecleonShopDialogData {
                     [attr.aria-selected]="tab() === 'swatches'"
                     class="tab"
                     [class.active]="tab() === 'swatches'"
-                    (click)="tab.set('swatches')">
+                    (click)="switchTab('swatches')">
                     Swatches
                 </button>
                 }
@@ -70,97 +130,50 @@ export interface KecleonShopDialogData {
                     [attr.aria-selected]="tab() === 'sell'"
                     class="tab"
                     [class.active]="tab() === 'sell'"
-                    (click)="tab.set('sell')">
+                    (click)="switchTab('sell')">
                     Sell
                 </button>
             </div>
 
-            @if (tab() === 'swatches') {
-            <ul class="rows">
-                @for (entry of swatches(); track entry.itemKey) {
-                <li class="row" [class.selected]="hovered() === entry.itemKey">
-                    <span
-                        class="name"
-                        (mouseenter)="hovered.set(entry.itemKey)"
-                        (focus)="hovered.set(entry.itemKey)">
-                        {{ entry.name }}</span>
-                    <span class="price">{{ entry.buyPrice }}P</span>
-                    <button
-                        type="button"
-                        class="pmd-button action"
-                        [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
-                        (mouseenter)="hovered.set(entry.itemKey)"
-                        (focus)="hovered.set(entry.itemKey)"
-                        (click)="buy(entry)">
-                        Buy
-                    </button>
-                </li>
-                } @empty {
-                <li class="row">
-                    Kecleon: “Swatches? Clear a dungeon and bring me the memory of
-                    it — that's how a wallpaper gets made.”
-                </li>
-                }
-            </ul>
-            } @else if (tab() === 'buy') {
-            <ul class="rows">
-                @for (entry of pricedStock(); track entry.itemKey) {
-                <li class="row" [class.selected]="hovered() === entry.itemKey">
-                    <span
-                        class="name"
-                        (mouseenter)="hovered.set(entry.itemKey)"
-                        (focus)="hovered.set(entry.itemKey)">
-                        {{ entry.name }} <small>×{{ entry.qty }}</small></span>
-                    <span class="price">{{ entry.buyPrice }}P</span>
-                    <button
-                        type="button"
-                        class="pmd-button action"
-                        [disabled]="entry.qty === 0"
-                        [attr.aria-label]="'Buy ' + entry.name + ' for ' + entry.buyPrice"
-                        (mouseenter)="hovered.set(entry.itemKey)"
-                        (focus)="hovered.set(entry.itemKey)"
-                        (click)="buy(entry)">
-                        Buy
-                    </button>
-                </li>
-                } @empty {
-                <li class="row">Sold out for today — come back tomorrow!</li>
-                }
-            </ul>
-            } @else {
-            <ul class="rows">
-                @for (row of pricedBag(); track row.itemId) {
-                <li class="row" [class.selected]="hovered() === row.itemId">
-                    <span
-                        class="name"
-                        (mouseenter)="hovered.set(row.itemId)"
-                        (focus)="hovered.set(row.itemId)">
-                        {{ row.name }} <small>×{{ row.qty }}</small>
+            <ul
+                class="rows"
+                [appPmdCursorList]="rows()"
+                pageSize="auto"
+                #list="appPmdCursorList"
+                [ariaLabel]="listLabel()">
+                @for (slot of list.window(); track slot.item.key) { @let row = slot.item;
+                <li class="row" [appPmdCursorRow]="slot">
+                    <span class="name">
+                        {{ row.name }}
+                        @if (row.showQty) { <small>×{{ row.qty }}</small> }
                         <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
                         @if (row.stickyQty > 0) {
                         <small class="sticky-mark">🔒 {{ stickyMark() }} ×{{ row.stickyQty }}</small>
-                        }</span>
-                    <span class="price">{{ row.sellPrice }}P</span>
+                        }
+                    </span>
+                    <span class="price">{{ row.price }}P</span>
                     <button
                         type="button"
                         class="pmd-button action"
-                        [disabled]="row.qty - row.stickyQty <= 0"
-                        [attr.aria-label]="'Sell ' + row.name + ' for ' + row.sellPrice"
-                        (mouseenter)="hovered.set(row.itemId)"
-                        (focus)="hovered.set(row.itemId)"
-                        (click)="sell(row)">
-                        Sell
+                        [disabled]="row.disabled"
+                        [attr.aria-label]="row.actionAria"
+                        [attr.aria-current]="slot.active ? 'true' : null"
+                        [attr.tabindex]="slot.active ? 0 : -1"
+                        (pointerenter)="hoverRow($event, slot.index)"
+                        (focus)="list.pointTo(slot.index)"
+                        (click)="act(row)">
+                        {{ row.action }}
                     </button>
                 </li>
                 } @empty {
-                <li class="row">{{ emptyBagMessage }}</li>
+                <li class="row empty">{{ emptyMessage() }}</li>
                 }
             </ul>
-            }
+            <app-pmd-cursor-rail [list]="list" />
 
             <div class="footer" pmdDialogFooter>
-                <!-- Reserved info pane (ground-menu pattern): what the
-                     highlighted item does, so nobody buys blind. Present
+                <!-- Reserved info pane (ground-menu pattern): what the row
+                     under the CURSOR does, so nobody buys blind. Present
                      only when there IS a description — an empty tab used to
                      reserve three blank lines and its rule above the
                      Leave button for nothing. -->
@@ -178,15 +191,16 @@ export interface KecleonShopDialogData {
     `,
     styles: [
         `
-            /* Content-sized frame, viewport-capped (pmd-menu-panel model,
-               2026-07-21). The old fixed 70dvh height + pinned footer left
-               a ~2-row body on 1440p and could run past the letterboxed
-               canvas on non-16:9 windows — only the LIST scrolls now. */
-            /* No max-height of its own: the frame's 92dvh is the only cap.
-               The 85dvh that used to be here cost the stock list a row on
-               every viewport that had the height to spare. */
+            /* A DEFINITE height, not a max-height, and load-bearing rather
+               than cosmetic: pageSize="auto" measures the box the frame body
+               hands the list, so that box must come from the PANEL. A
+               content-sized panel is circular — the rows say how tall the
+               body is, the body says how many rows fit — and settles on
+               whatever the first paint measured, in practice one row. Same
+               call dungeon-select and the register had to make. */
             app-pmd-dialog-frame {
                 width: 420px;
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -198,6 +212,10 @@ export interface KecleonShopDialogData {
                 margin: 2px 0 6px;
                 color: var(--pmd-gold-bright);
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                /* 💰 is not in Pokemon-MD, so this line is sized by the
+                   fallback face — state the box rather than let 'normal'
+                   re-round it at every used size (ui-scale.config.ts). */
+                line-height: 1.2;
             }
 
             .tabs {
@@ -221,33 +239,30 @@ export interface KecleonShopDialogData {
                 background: rgba(255, 255, 255, 0.25);
             }
 
-            /* The list is the scroll region (scroll="child" on the frame):
-               header/footer stay visible, tab switches keep a stable body.
-
-               It takes the whole body rather than a fixed 45dvh slice of
-               the screen. The fixed height was both too small where there
-               was room (5 of 10 stock rows on a 1080p desktop, with the
-               body 45dvh and the frame allowed 85) and too big where there
-               was not, where it just shrank to whatever was left anyway —
-               so it never described the list's real height at any size.
-
-               flex-basis stays AUTO. With a zero basis the list contributes
-               nothing to the content-sized panel's height, and the shop
-               shrink-wraps to its own chrome with a zero-height body —
-               measured, ten visible rows to none. */
             .rows {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                flex: 1 1 auto;
-                min-height: 0;
-                overflow-y: auto;
+                /* No scroller and no flex of its own: PmdCursorListDirective
+                   host-binds overflow: hidden plus flex: 1 1 0, and renders
+                   exactly the rows that fit. */
             }
 
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+
+                 button  11 x 1 + 12 padding + 2 border = 25
+                 row     25 + 6 padding + 2 border      = 33
+                 stride  33 + 2 margin                  = 35
+
+               min-height rather than height, and no overflow: hidden — if a
+               future line breaks the arithmetic the rows grow instead of
+               silently losing content. */
             .row {
                 display: flex;
                 align-items: center;
                 gap: 8px;
+                box-sizing: border-box;
+                min-height: calc(33px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
@@ -256,26 +271,46 @@ export interface KecleonShopDialogData {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            .row.selected {
+            /* The cursor's row. Replaces the old .selected class, which was
+               driven by a hovered signal only a mouse could move. */
+            .row.pmd-cursor-active {
                 background: rgba(128, 216, 255, 0.18);
                 border-color: rgba(128, 216, 255, 0.5);
             }
 
             .name {
                 flex: 1;
-                cursor: pointer;
+                /* A flex item's automatic minimum is min-content — wide
+                   enough for the whole unbroken name — so the ellipsis never
+                   engages without this. */
+                min-width: 0;
+                line-height: 1;
+            }
+
+            /* One line each: a wrapped line is a taller row, and one taller
+               row desynchronises the measured window from what it measured. */
+            .name,
+            .price {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
 
             /* Sticky pile (doc 30 §1.4): the 🔒 and the word carry it — the
-               colour is the third signal, not the only one. */
+               colour is the third signal, not the only one. line-height 1
+               against its own size, not UI_FONT_LINE_HEIGHT: 🔒 is a glyph
+               Pokemon-MD lacks, and the game font's 0.625 box would collapse
+               the fallback face that renders it. */
             .sticky-mark {
                 margin-left: 6px;
                 color: #ffcc80;
+                line-height: 1;
                 white-space: nowrap;
             }
 
             .price {
                 color: var(--pmd-gold-bright);
+                line-height: 1;
             }
 
             .footer {
@@ -284,8 +319,8 @@ export interface KecleonShopDialogData {
                 min-height: 0;
             }
 
-            /* Reserved, because the text swaps on hover and a pane that
-               sized to each description would resize the shop under the
+            /* Reserved, because the text swaps as the cursor moves and a pane
+               that sized to each description would resize the shop under the
                cursor — but TWO lines, and shrinkable to one. Three lines
                held unconditionally is what made this footer 233px of a
                918px panel on a 1080p desktop while the stock list showed
@@ -305,6 +340,10 @@ export interface KecleonShopDialogData {
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                /* Stated: screen space re-resolves AND re-rounds 'normal' at
+                   every used font size, and a button whose box varies with
+                   the pane zoom desynchronises the measured window. */
+                line-height: 1;
                 padding: 6px 12px;
             }
 
@@ -316,6 +355,7 @@ export interface KecleonShopDialogData {
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
                 color: #80d8ff;
             }
         `,
@@ -345,8 +385,9 @@ export class KecleonShopDialogComponent {
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
     protected readonly notice = signal('');
-    /** Item key the cursor rests on — drives the info pane. */
-    protected readonly hovered = signal<string>('');
+
+    /** The one cursor list: what it points at is what the info pane says. */
+    private readonly list = viewChild(PmdCursorListDirective);
 
     /**
      * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
@@ -373,16 +414,61 @@ export class KecleonShopDialogComponent {
         })),
     );
 
-    /** Effect text for the highlighted item (falls back to the first row). */
+    /** The current tab's rows, in the one shape the cursor list renders. */
+    protected readonly rows = computed<ShopRow[]>(() => {
+        if (this.tab() === 'sell') {
+            return this.pricedBag().map(row => ({
+                key: row.itemId,
+                name: row.name,
+                qty: row.qty,
+                showQty: true,
+                price: row.sellPrice,
+                stickyQty: row.stickyQty,
+                disabled: row.qty - row.stickyQty <= 0,
+                action: 'Sell',
+                actionAria: `Sell ${row.name} for ${row.sellPrice}`,
+            }));
+        }
+        const buyable = this.tab() === 'swatches' ? this.swatches() : this.pricedStock();
+        return buyable.map(entry => ({
+            key: entry.itemKey,
+            name: entry.name,
+            qty: entry.qty,
+            // A swatch is one-of-a-kind; "×1" on every row is noise.
+            showQty: this.tab() !== 'swatches',
+            price: entry.buyPrice,
+            stickyQty: 0,
+            disabled: entry.qty === 0,
+            action: 'Buy',
+            actionAria: `Buy ${entry.name} for ${entry.buyPrice}`,
+        }));
+    });
+
+    protected readonly listLabel = computed(() =>
+        this.tab() === 'sell' ? 'Items you can sell' : `${this.title} stock`,
+    );
+
+    protected readonly emptyMessage = computed(() => {
+        if (this.tab() === 'sell') return this.emptyBagMessage;
+        if (this.tab() === 'swatches') {
+            return (
+                'Kecleon: “Swatches? Clear a dungeon and bring me the memory of ' +
+                'it — that’s how a wallpaper gets made.”'
+            );
+        }
+        return 'Sold out for today — come back tomorrow!';
+    });
+
+    /**
+     * Effect text for the row under the CURSOR (falls back to the first row
+     * before anything has moved). Driven by the list rather than by a
+     * `hovered` signal a mouse was the only thing that could move — the
+     * pane a keyboard player never saw change was the defect doc 29 §7 filed.
+     */
     protected readonly infoText = computed(() => {
-        const key =
-            this.hovered() ||
-            (this.tab() === 'buy'
-                ? this.stock()[0]?.itemKey
-                : this.tab() === 'swatches'
-                  ? this.swatches()[0]?.itemKey
-                  : this.bag()[0]?.itemId) ||
-            '';
+        const rows = this.rows();
+        if (rows.length === 0) return '';
+        const key = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)]?.key ?? '';
         return key ? describeItem(key) : '';
     });
 
@@ -404,6 +490,42 @@ export class KecleonShopDialogComponent {
             }
         });
         void this.refresh();
+    }
+
+    /**
+     * Tabs share one list, so the cursor has to come home with them: left
+     * where it was, a stale OFFSET survives into a shorter list and the
+     * window shows page two's rows under a counter reading "Page 1" (§3.1).
+     * `toEdge` is the move that pulls the window with it; `pointTo` would
+     * move only the cursor.
+     */
+    protected switchTab(tab: 'buy' | 'sell' | 'swatches'): void {
+        if (this.tab() === tab) return;
+        this.tab.set(tab);
+        this.list()?.toEdge(-1);
+    }
+
+    /**
+     * Mouse hover moves the cursor (and with it the info pane); a TAP does
+     * neither (doc 29 §3.4). `pointerenter` fires for touch too, and a
+     * phantom preview before the tap's own activation is exactly the
+     * double-fire that gate exists to stop.
+     */
+    protected hoverRow(event: PointerEvent, index: number): void {
+        if (event.pointerType !== 'mouse') return;
+        this.list()?.pointTo(index);
+    }
+
+    /** One row's button: which counter it is decides what the press means. */
+    protected async act(row: ShopRow): Promise<void> {
+        if (this.tab() === 'sell') {
+            const bagRow = this.pricedBag().find(r => r.itemId === row.key);
+            if (bagRow) await this.sell(bagRow);
+            return;
+        }
+        const source = this.tab() === 'swatches' ? this.swatches() : this.pricedStock();
+        const entry = source.find(e => e.itemKey === row.key);
+        if (entry) await this.buy(entry);
     }
 
     protected async buy(entry: ShopStockEntry): Promise<void> {

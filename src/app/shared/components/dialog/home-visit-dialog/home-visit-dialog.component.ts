@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeService } from '../../../../core/services/home/home.service';
 import type { HomeDirectoryEntry } from '../../../../core/services/home/home.service';
 import { HomeVisitStore } from '../../../../core/services/home/home-visit.store';
@@ -29,6 +39,26 @@ import { HOME_TIERS } from '../../../config/home.config';
  * the API down the Directory tab reads "The road is quiet today." and shows
  * the model homes; a guest sees the same list plus an invitation to sign in.
  * There is no spinner state that can strand a player and no error dialog.
+ *
+ * ## One windowed list, three tabs (doc 29 §7a / §7b)
+ *
+ * A row is a card with ONE button on it, so this is an `appPmdCursorList`
+ * rather than an Aria grid; the window is measured (`pageSize="auto"`), an
+ * `app-pmd-cursor-rail` replaces the bar, and the frame declares
+ * `scroll="none"`.
+ *
+ * The Directory tab used to render TWO lists — live peers under one heading,
+ * public homes under another. They are one list now, live rows pinned first,
+ * and the live ones still say so on their own detail line. Two windowed
+ * lists would have meant two 44px rails for a section that is empty unless a
+ * teammate happens to be standing on the road; storage pays that price
+ * because both of its lists always have contents, and this one does not.
+ *
+ * Row height is uniform WITHIN a tab, which is all a measured window needs:
+ * directory rows are two lines, model rows are three (the authored
+ * neighbours carry a blurb). `blurb` is `string | null` rather than an
+ * optional, so a model entry whose blurb key is missing still renders the
+ * line and cannot make one row shorter than its neighbours.
  */
 
 type VisitTab = 'directory' | 'friends' | 'model';
@@ -36,16 +66,36 @@ type VisitTab = 'directory' | 'friends' | 'model';
 /** What the sign hands back: a house to walk into, or "take me home". */
 export type HomeVisitResult = VisitTarget | { kind: 'home' };
 
+/** One card, whichever tab it came from (doc 29 §7b). */
+interface VisitRow {
+    key: string;
+    badge: string;
+    teamName: string;
+    detail: string;
+    /**
+     * The third line, or `null` when this TAB has none. Not optional: a tab
+     * where one row skips the line has rows of two different heights, and a
+     * measured window divides by ONE stride.
+     */
+    blurb: string | null;
+    target: VisitTarget;
+}
+
 @Component({
     selector: 'app-home-visit-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     template: `
         <app-pmd-dialog-frame
             role="dialog"
             [attr.aria-label]="t('story.home.visit.title')"
-            scroll="child">
+            scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
 
             <div class="tabs" role="tablist" pmdDialogHeader>
@@ -56,93 +106,64 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                     class="pmd-button tab"
                     [attr.aria-selected]="tab() === entry.key"
                     [class.active]="tab() === entry.key"
-                    (click)="tab.set(entry.key)">
+                    (click)="switchTab(entry.key)">
                     {{ t(entry.labelKey) }}
                 </button>
                 }
             </div>
 
-            <!-- Fixed-height panel: switching tabs must not resize the frame -->
             <div class="tab-panel" role="tabpanel">
                 @if (tab() === 'directory') {
-
-                <!-- Live visits first: a teammate on the road beats a row in
-                     a list, and it is the one path that needs no account. -->
-                @if (livePeers().length > 0) {
-                <h3 class="section-title">{{ t('story.home.visit.party.title') }}</h3>
-                <ul class="rows">
-                    @for (peer of livePeers(); track peer.key) {
-                    <li class="row">
-                        <button type="button" class="pmd-button card" (click)="pick(peer.target)">
-                            <span class="card-name">
-                                <span aria-hidden="true">{{ peer.badge }}</span>
-                                {{ peer.teamName }}
-                            </span>
-                            <span class="card-detail">
-                                {{ peer.leaderSpecies }} · {{ t('story.home.visit.live') }}
-                            </span>
-                        </button>
-                    </li>
-                    }
-                </ul>
-                }
-
                 <h3 class="section-title">{{ t('story.home.visit.directory.title') }}</h3>
                 @if (quiet()) {
                 <p class="quiet" role="note">{{ t('story.home.visit.quiet') }}</p>
                 }
-                <ul class="rows">
-                    @for (entry of accountEntries(); track entry.key) {
-                    <li class="row">
-                        <button
-                            type="button"
-                            class="pmd-button card"
-                            (click)="pickEntry(entry)">
-                            <span class="card-name">
-                                <span aria-hidden="true">{{ entry.badge }}</span>
-                                {{ entry.teamName }}
-                            </span>
-                            <span class="card-detail">
-                                {{ entry.leaderSpecies }} · {{ tierName(entry.tier) }}
-                            </span>
-                        </button>
-                    </li>
-                    } @empty {
-                    <li class="row empty">{{ t('story.home.visit.directory.none') }}</li>
-                    }
-                </ul>
-
-                @if (!signedIn()) {
-                <p class="sign-in" role="note">{{ t('story.home.visit.sign-in') }}</p>
+                } @else if (tab() === 'model') {
+                <p class="quiet" role="note">{{ t('story.home.visit.model.intro') }}</p>
                 }
 
-                } @else if (tab() === 'friends') {
-                <ul class="rows">
-                    <li class="row empty">{{ t('story.home.visit.friends.none') }}</li>
-                </ul>
-                } @else {
-                <p class="quiet" role="note">{{ t('story.home.visit.model.intro') }}</p>
-                <ul class="rows">
-                    @for (entry of modelEntries(); track entry.key) {
-                    <li class="row">
-                        <button
-                            type="button"
-                            class="pmd-button card"
-                            (click)="pickEntry(entry)">
-                            <span class="card-name">
-                                <span aria-hidden="true">{{ entry.badge }}</span>
-                                {{ entry.teamName }}
-                            </span>
-                            <span class="card-detail">
-                                {{ entry.leaderSpecies }} · {{ tierName(entry.tier) }}
-                            </span>
-                            @if (entry.blurbKey) {
-                            <span class="card-blurb">{{ t(entry.blurbKey) }}</span>
-                            }
-                        </button>
-                    </li>
-                    }
-                </ul>
+                <!-- ONE list for every tab. A card is one button, so this is
+                     a cursor list and not a grid (doc 29 §7a). -->
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="rows()"
+                        pageSize="auto"
+                        #list="appPmdCursorList"
+                        [ariaLabel]="listLabel()">
+                        @for (slot of list.window(); track slot.item.key) { @let row = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <button
+                                type="button"
+                                class="pmd-button card"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, list, slot.index)"
+                                (focus)="list.pointTo(slot.index)"
+                                (click)="pick(row.target)">
+                                <span class="card-name">
+                                    <span aria-hidden="true">{{ row.badge }}</span>
+                                    {{ row.teamName }}
+                                </span>
+                                <span class="card-detail">{{ row.detail }}</span>
+                                <!-- Rendered whenever the TAB has blurbs, even
+                                     if this entry's is empty: one short row
+                                     among tall ones is a window that no longer
+                                     matches the stride it measured. -->
+                                @if (row.blurb !== null) {
+                                <span class="card-blurb">{{ row.blurb }}</span>
+                                }
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty">{{ emptyMessage() }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="list" />
+                </div>
+
+                @if (tab() === 'directory' && !signedIn()) {
+                <p class="sign-in" role="note">{{ t('story.home.visit.sign-in') }}</p>
                 }
             </div>
 
@@ -211,12 +232,23 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                 color: var(--pmd-gold-bright);
             }
 
-            /* Constant frame across tabs; the panel owns the scroll
-               (scroll="child" on the frame), min-height 0 lets it shrink. */
             .tab-panel {
+                display: flex;
+                flex-direction: column;
                 flex: 1;
                 min-height: 0;
-                overflow-y: auto;
+            }
+
+            /* The list's box, stated here rather than on the panel. A
+               measured window must not be derived from the rows it measures
+               (doc 29 §3.6) — that is circular and settles on one row — but
+               *definite* is the whole requirement, and a definite pane keeps
+               this sign the size of the question it asks. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(260px * var(--ui-font-scale, 1));
+                max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .section-title {
@@ -235,20 +267,53 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                 margin-bottom: 3px;
             }
 
+            /* The cursor's row, so the window's position reads without
+               waiting for the focus ring on the card inside it. */
+            .row.pmd-cursor-active .card {
+                border-color: var(--pmd-gold);
+                background: rgba(128, 216, 255, 0.18);
+            }
+
             .row.empty {
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 8px;
             }
 
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+
+                 two-line card  12 + 10 + 1 gap + 12 padding + 2 border = 37
+                 three-line     + 10 + 1 gap                            = 48
+
+               Uniform WITHIN a tab is all the measurement needs, and that is
+               what a blurb of "string or null" buys: every row on a tab has
+               the third line or none of them does. */
             .card {
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
                 gap: 1px;
                 width: 100%;
+                box-sizing: border-box;
+                min-height: calc(37px * var(--ui-font-scale, 1));
                 text-align: left;
                 padding: 6px 8px;
+            }
+
+            /* One line each, ellipsed: a wrapped line is a taller row, and
+               one taller row desynchronises the measured window. Each states
+               its box — a team name can carry any glyph at all, and 'normal'
+               is re-resolved and re-rounded at every used size in a zoomed
+               pane (ui-scale.config.ts). */
+            .card-name,
+            .card-detail,
+            .card-blurb {
+                display: block;
+                width: 100%;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1;
             }
 
             .card-name {
@@ -258,11 +323,15 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
             .card-detail {
                 color: rgba(255, 255, 255, 0.72);
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                /* A stated MIN box, so a row whose detail is momentarily
+                   empty is still the height its neighbours are. */
+                min-height: calc(10px * var(--ui-font-scale, 1));
             }
 
             .card-blurb {
                 color: rgba(255, 255, 255, 0.6);
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                min-height: calc(10px * var(--ui-font-scale, 1));
                 font-style: italic;
             }
 
@@ -341,6 +410,9 @@ export class HomeVisitDialogComponent {
 
     private readonly page = signal(this.homes.lastDirectory());
 
+    /** The one cursor list; the tabs take turns filling it. */
+    private readonly list = viewChild(PmdCursorListDirective);
+
     protected readonly visiting = computed(() => this.visits.visit() !== null);
 
     protected readonly tabs = computed(() =>
@@ -388,6 +460,89 @@ export class HomeVisitDialogComponent {
      * "The road is quiet today." — shown when the server did not answer, or
      * answered with nobody. Never an error, never a spinner (doc 22 §6.3).
      */
+    /**
+     * Every tab in one row shape. The live peers are PINNED FIRST rather
+     * than living in their own list: a teammate on the road beats a row in a
+     * directory, and their detail line still says "live".
+     */
+    protected readonly rows = computed<VisitRow[]>(() => {
+        if (this.tab() === 'friends') return [];
+        if (this.tab() === 'model') {
+            return this.modelEntries().map(entry => ({
+                key: entry.key,
+                badge: entry.badge,
+                teamName: entry.teamName,
+                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                // Never undefined on this tab: a model entry with no blurb
+                // still renders the line, or it would be one short row among
+                // tall ones and the measured stride would stop matching.
+                blurb: entry.blurbKey ? this.t(entry.blurbKey) : '',
+                target: this.targetFor(entry),
+            }));
+        }
+        return [
+            ...this.livePeers().map(peer => ({
+                key: peer.key,
+                badge: peer.badge,
+                teamName: peer.teamName,
+                detail: `${peer.leaderSpecies} · ${this.t('story.home.visit.live')}`,
+                blurb: null,
+                target: peer.target as VisitTarget,
+            })),
+            ...this.accountEntries().map(entry => ({
+                key: entry.key,
+                badge: entry.badge,
+                teamName: entry.teamName,
+                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                blurb: null,
+                target: this.targetFor(entry),
+            })),
+        ];
+    });
+
+    protected readonly listLabel = computed(() =>
+        this.t(
+            this.tab() === 'model'
+                ? 'story.home.visit.tab.model'
+                : this.tab() === 'friends'
+                  ? 'story.home.visit.tab.friends'
+                  : 'story.home.visit.directory.title',
+        ),
+    );
+
+    protected readonly emptyMessage = computed(() =>
+        this.t(
+            this.tab() === 'friends'
+                ? 'story.home.visit.friends.none'
+                : 'story.home.visit.directory.none',
+        ),
+    );
+
+    /**
+     * Tabs share one list, so the cursor comes home with them: left where it
+     * was, a stale OFFSET survives into a shorter tab and the window shows
+     * page two's rows under a counter reading "Page 1" (doc 29 §3.1).
+     */
+    protected switchTab(tab: VisitTab): void {
+        if (this.tab() === tab) return;
+        this.tab.set(tab);
+        this.list()?.toEdge(-1);
+    }
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4) — a phantom
+     * cursor move before the tap's own activation is the double-fire that
+     * gate exists to stop.
+     */
+    protected hoverRow(
+        event: PointerEvent,
+        list: { pointTo(index: number): void },
+        index: number,
+    ): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
     protected readonly quiet = computed(
         () => this.page()?.source === 'local' || this.accountEntries().length === 0,
     );
@@ -407,14 +562,13 @@ export class HomeVisitDialogComponent {
         this.visibility.set(visibility);
     }
 
-    protected pickEntry(entry: HomeDirectoryEntry): void {
+    /** Directory key -> visit target; the key's prefix says which kind. */
+    private targetFor(entry: HomeDirectoryEntry): VisitTarget {
         const [prefix, ...rest] = entry.key.split(':');
         const id = rest.join(':');
-        this.pick(
-            prefix === 'model'
-                ? { kind: 'model', id, teamName: entry.teamName }
-                : { kind: 'async', userId: id, teamName: entry.teamName },
-        );
+        return prefix === 'model'
+            ? { kind: 'model', id, teamName: entry.teamName }
+            : { kind: 'async', userId: id, teamName: entry.teamName };
     }
 
     protected pick(target: VisitTarget): void {

@@ -22,6 +22,31 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
  * Rows are plain focusable buttons: DialogService's roving focus walk
  * gives keyboard and d-pad navigation for free; state is carried as text
  * plus a glyph, never colour alone.
+ *
+ * ## Why this one is NOT a cursor list (doc 29 §7a, third row)
+ *
+ * Doc 29 §1 listed the Charter page as a chooser to migrate "for
+ * consistency". Read against §7a's actual rule — which is about what a row
+ * lets you DO — it is not a chooser at all, and windowing it would have made
+ * the page worse in three ways at once:
+ *
+ * - **Nothing here is choosable.** The row is a `<button>` with no click
+ *   handler and `cursor: default`; it exists so the dialog's roving walk has
+ *   something to land on while you READ. A cursor on a row that selects
+ *   nothing is exactly what §8 fences.
+ * - **It cannot overflow.** `TOWN_FEATURES` is eight entries, fixed. There
+ *   is no scrollbar here to remove, so "consistency" is achieved by leaving
+ *   it alone — windowing would ADD a 44px rail and a "Page 1 / 1" counter to
+ *   a list that already fits.
+ * - **The rows are prose.** A feature's hint runs to 210 characters. Uniform
+ *   rows would mean clamping that to a fixed box, i.e. losing text with no
+ *   scroll and no page to reach it on.
+ *
+ * The Town page is a `role="log"` transcript, which §8 fences outright. So
+ * this dialog hands scrolling back to the frame body — the ordinary
+ * `scroll="body"` every non-chooser uses — instead of declaring a scroller
+ * of its own. The panel keeps a min-height floor so switching tabs does not
+ * collapse the dialog to the height of a placeholder.
  */
 @Component({
     selector: 'app-team-log-dialog',
@@ -29,9 +54,7 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame
-            [label]="t('story.square.log.title')"
-            scroll="child">
+        <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
             <div class="tabs" role="tablist" pmdDialogHeader>
                 @for (tabDef of tabs; track tabDef.key) {
@@ -46,7 +69,9 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                 </button>
                 }
             </div>
-            <!-- Fixed-height panel: switching tabs must not resize the frame -->
+            <!-- A floor, not a fixed height: the body owns the scroll (see
+                 the component docblock — neither tab is a chooser), and the
+                 floor is what keeps a tab switch from collapsing the frame. -->
             <div class="tab-panel">
                 @if (tab() === 'charter') {
                 <ul class="features" role="list">
@@ -143,12 +168,14 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                 background: rgba(255, 255, 255, 0.25);
             }
 
-            /* Constant frame across tabs; the panel owns the scroll
-               (scroll="child" on the frame), same as the bulletin board. */
+            /* A floor rather than a fixed height with a scroller of its
+               own. Neither page here is a chooser (doc 29 §7a's third row):
+               the Charter is eight fixed rows of prose that cannot overflow,
+               and the Town page is a role="log" transcript §8 fences. So the
+               frame body scrolls, as it does for every non-chooser, and this
+               only has to stop a tab switch collapsing the dialog. */
             .tab-panel {
-                height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                min-height: 0;
-                overflow-y: auto;
+                min-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .features {

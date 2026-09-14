@@ -246,4 +246,58 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         fixture.detectChanges();
         expect(element.textContent).not.toContain(lookup('story.market.guest.signin'));
     });
+
+    /**
+     * The retro-list migration (doc 29 §7b). Three of the five counters
+     * window their rows; the Market's sortable table and the Parcels desk
+     * keep the body scroll, so `[scroll]` is bound rather than fixed.
+     */
+    describe('cursor windowing', () => {
+        async function openTab(label: string) {
+            const fixture = await render(marketStub());
+            const element = fixture.nativeElement as HTMLElement;
+            [...element.querySelectorAll<HTMLButtonElement>('.tab')]
+                .find(tab => tab.textContent!.trim() === lookup(label))!
+                .click();
+            fixture.detectChanges();
+            return element;
+        }
+
+        it('windows the Stall counter and rails both of its lists', async () => {
+            const element = await openTab('story.market.tabs.stall');
+            expect(element.querySelectorAll('.pane')).toHaveLength(2);
+            expect(element.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(2);
+            for (const list of element.querySelectorAll('.pane .rows')) {
+                expect(list.getAttribute('role')).toBe('list');
+                expect(list.getAttribute('data-pmd-arrow-owner')).not.toBeNull();
+            }
+            // Nothing to trade in this stub, so each list says so INSIDE
+            // itself — an empty state outside the window would be a row the
+            // measurement then tried to divide by.
+            for (const list of element.querySelectorAll('.pane .rows')) {
+                expect(list.querySelectorAll('li.empty-row')).toHaveLength(1);
+            }
+        });
+
+        it('folds the wallet into the vault list instead of railing it alone', async () => {
+            const element = await openTab('story.market.tabs.vault');
+            expect(element.querySelectorAll('.pane')).toHaveLength(1);
+            expect(element.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+        });
+
+        /**
+         * The Market is a sortable data TABLE with a keyset pager, and the
+         * Parcels desk has rows carrying two controls — doc 29 §7a's grid
+         * case. Both keep the frame's body scroll, which is what the bound
+         * `[scroll]` is for.
+         */
+        it('leaves the Market counter scrolling, with no rail', async () => {
+            const fixture = await render(marketStub());
+            const element = fixture.nativeElement as HTMLElement;
+            expect(element.querySelector('table.grid')).not.toBeNull();
+            expect(element.querySelector('app-pmd-cursor-rail')).toBeNull();
+            const frame = element.querySelector('app-pmd-dialog-frame')!;
+            expect(frame.classList.contains('scroll-none')).toBe(false);
+        });
+    });
 });
