@@ -66,7 +66,7 @@ and the scene now queues them from the table rather than a literal list.
 | **Weather visuals** | **missing** | doc 17; `bg/` is on the CDN and unread |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | partial | text only: no BGM, flash, camera punch |
-| Kecleon shop *in* dungeons, thievery | **missing** | generator marks rooms (`kecleon_shop_chance: 20`, `f_in_kecleon_shop`) but runtime never reads the flag; no shopkeeper |
+| Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
 | Hidden stairs, secret bazaar | **missing (disabled)** | `dungeon-generator.ts:135` hard-codes `HIDDEN_STAIRS_NONE`; PIGO supports it |
 | Secondary terrain (water/lava/chasm) generated | **off** | `dungeon-generator.ts:132` `f_secondary_terrain_generation: false`; traversal rules are done and tested (`terrain-traversal.ts`) |
 | Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
@@ -120,7 +120,7 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 
 1. **Status + weather visuals** from `icon/` and `bg/` (doc 17). Assets are on the CDN and unread; five weathers tick invisibly.
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
-3. **In-dungeon Kecleon shops + thievery.** Rooms are already generated; price model exists in `shop.config.ts`.
+3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
 5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
 6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
@@ -239,8 +239,13 @@ Gap track (pure code, can run now):
 - ~~**G1** traps 5 → ~20 incl. Wonder Tile and Sticky; enemies trigger; reveal draws.~~ Done 2026-09-14; Grudge and sticky-item ENFORCEMENT (G5) are what is left.
 - **G2** hidden stairs on + secondary terrain generation on (with the dojo's
   water-placement guard rails).
-- **G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
-  entity, pay-on-exit, thievery.
+- ~~**G3** in-dungeon Kecleon shop: consume `f_in_kecleon_shop`, shopkeeper
+  entity, pay-on-exit, thievery.~~ Done 2026-09-14. What it does NOT do yet,
+  deliberately: the posse is floor-scoped (the stairs still lose them, and a
+  robbed dungeon re-stocks on the next floor rather than closing its shops for
+  the run), the wares are the green counter's catalogue only (no TM stall
+  in a dungeon), and a sold ware goes back on the shelf at his asking price
+  rather than being carried off the floor by him.
 - **G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity state;
   unhide those moves. **G4b** Leech Seed, Curse, Taunt, Encore, Infatuation,
   Decoy. G4b after G4a.

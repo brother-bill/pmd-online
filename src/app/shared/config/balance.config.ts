@@ -218,6 +218,32 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── In-dungeon Kecleon shop (doc 30 §1.3, G3) ───
+    /** Distinct wares on a stall's carpet (inclusive, seeded per floor). */
+    dungeonShopStockSize: { min: 4, max: 8 },
+    /**
+     * Price markup per dungeon level over the hub counter's price. Linear:
+     * at 0.03 a DL-30 stall charges ~1.9× the guild price and a DL-60 one
+     * ~2.8×, which is the depth being sold — somebody carried it down there.
+     */
+    dungeonShopDepthMarkup: 0.03,
+    /** What Kecleon PAYS for your item, as a share of his own asking price. */
+    dungeonShopSellShare: 0.35,
+    /**
+     * Thievery (EoS): every Kecleon on the floor turns on the party, and
+     * these are the reinforcements that arrive with them — levels at the
+     * floor's own curve plus `kecleonTheftLevelBonus`, one extra speed stage.
+     */
+    kecleonTheftWave: { min: 3, max: 6 },
+    kecleonTheftLevelBonus: 10,
+    /**
+     * Rank points docked at run end for walking out with unpaid goods, per
+     * 100 Poké of loot stolen (rounded up, and never more than the cap). The
+     * guild hears about it; the shop brothers talk.
+     */
+    kecleonTheftRpPenaltyPer100: 2,
+    kecleonTheftRpPenaltyCap: 60,
+
     // ─── Traps (trap-table.ts, trap-effect-handler) ───
     /**
      * Dungeon level at which a floor starts drawing from the 'mid' trap

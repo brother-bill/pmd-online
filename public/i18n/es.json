@@ -2014,6 +2014,23 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "shop": {
+            "checkout": {
+                "title": "El mostrador de Kecleon",
+                "lede": "Kecleon te corta la salida moviendo la cola. «¿Adónde vas con eso, amigo?»",
+                "total": "Total {{total}} Poké · llevas {{money}} Poké",
+                "short": "No llevas tanto encima.",
+                "pay": "Pagar",
+                "put-back": "Devolverlo",
+                "steal": "¡Salir corriendo!"
+            },
+            "sell": {
+                "title": "El mostrador de Kecleon",
+                "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
+                "accept": "Venderlo",
+                "decline": "Quedárselo"
+            }
         }
     },
     "species": {

@@ -2014,6 +2014,23 @@
                 "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
                 "leave": "Leave the {{item}} behind"
             }
+        },
+        "shop": {
+            "checkout": {
+                "title": "カクレオンの みせ",
+                "lede": "カクレオンが しっぽを ふりながら 出口を ふさぐ。「それを もって どこへ いくのかな?」",
+                "total": "ごうけい {{total}}ポケ · てもち {{money}}ポケ",
+                "short": "そんなに もっていない。",
+                "pay": "はらう",
+                "put-back": "もとに もどす",
+                "steal": "にげる!"
+            },
+            "sell": {
+                "title": "カクレオンの みせ",
+                "offer": "カクレオンが {{item}} を ひっくりかえして みる。「{{price}}ポケで かいとろう。」",
+                "accept": "うる",
+                "decline": "やめる"
+            }
         }
     },
     "species": {

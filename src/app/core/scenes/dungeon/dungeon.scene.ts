@@ -135,6 +135,22 @@ import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
+    KECLEON_SPECIES,
+    KECLEON_SPRITE_ID,
+    SHOP_CARPET_TEXTURE,
+    SHOP_CARPET_TINT,
+    dungeonShopPlacement,
+    dungeonShopStock,
+    isPurpleStall,
+} from '../../../shared/config/kecleon-shop.config';
+import { commitShopTheft, putBackShopItems } from '../../../shared/lib/dungeon/kecleon-shop';
+import type { ShopCheckoutChoice } from '../../../shared/lib/dungeon/kecleon-shop';
+import {
+    KecleonCheckoutDialogComponent,
+    KecleonSellDialogComponent,
+} from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import type { KecleonSellOffer } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,
     trapObjectKey,
@@ -429,6 +445,14 @@ export class DungeonScene extends BaseScene {
                 frameWidth: 64,
                 frameHeight: 64,
             },
+        );
+
+        // Kecleon's carpet marker (doc 30 §1.3). 404-tolerant like every
+        // other object texture: the tinted wash under it is what guarantees
+        // the room reads as a shop even if the tile never resolves.
+        this.load.image(
+            SHOP_CARPET_TEXTURE,
+            this.assetService.getAssetUrl(`objects/${SHOP_CARPET_TEXTURE}.png`),
         );
 
         // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
@@ -1891,6 +1915,11 @@ export class DungeonScene extends BaseScene {
                 }
                 await this.spawnMissionObjectives();
             }
+            // Kecleon behind his counter (doc 30 §1.3) — after the missions,
+            // so he never takes the tile a client was placed on, and before
+            // the weather roll, which draws from the seeded stream (he does
+            // not: his tile is the sorted door list's first free entry).
+            await this.spawnShopkeeper();
             this.rollFloorWeather();
         }
 
@@ -1952,6 +1981,30 @@ export class DungeonScene extends BaseScene {
             return swapped ?? null;
         };
 
+        // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
+        // put-back, never a free walk-out: theft has to be chosen.
+        this.turnEngine.onShopCheckoutPrompt = async sheet => {
+            const ref = this.dialogService.open<KecleonCheckoutDialogComponent, typeof sheet>(
+                KecleonCheckoutDialogComponent,
+                { data: sheet, role: 'alertdialog', disableClose: true },
+            );
+            const choice = (await firstValueFrom(ref.closed)) as unknown as
+                | ShopCheckoutChoice
+                | undefined;
+            return choice ?? 'put-back';
+        };
+
+        // Kecleon's offer for a bag item laid on the carpet.
+        this.turnEngine.onShopSellPrompt = async offer => {
+            const ref = this.dialogService.open<KecleonSellDialogComponent, KecleonSellOffer>(
+                KecleonSellDialogComponent,
+                { data: offer, role: 'alertdialog', disableClose: true },
+            );
+            const accepted = (await firstValueFrom(ref.closed)) as unknown as boolean | undefined;
+            return accepted === true;
+        };
+        this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
+
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock
         if (this.session.isActive()) {
             this.floorSync.startFloor(this.dungeonTurnStore.floorNumber());
@@ -1982,6 +2035,12 @@ export class DungeonScene extends BaseScene {
                 maxHp: this.playerAdapter?.stats.maxHp ?? 0,
             });
             this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+            // A teammate robbed the stall (or we did, and the host ordered
+            // it): every client agrees the brothers are hostile from here
+            this.floorSync.onShopTurnedHostile = () => {
+                if (this.dungeonTurnStore.shopHostile()) return;
+                void this.turnShopHostile();
+            };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
                 // the money, not the bag, or racing a pile duplicates it
@@ -1989,6 +2048,10 @@ export class DungeonScene extends BaseScene {
                     this.dungeonTurnStore.earnRunMoney(-count);
                     this.dungeonTurnStore.addMessage('A teammate grabbed the Poké first!');
                 } else {
+                    // A lost race on a SHOP ware also drops the hold, or the
+                    // party would owe Kecleon for an item it never got
+                    // (doc 30 §1.3).
+                    this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
                     this.dungeonTurnStore.removeFromInventory(itemKey, count);
                     this.dungeonTurnStore.addMessage('A teammate snatched that item first!');
                 }
@@ -2560,6 +2623,8 @@ export class DungeonScene extends BaseScene {
             enemy.destroy();
         }
         this.enemies = [];
+        this.shopkeeper = undefined;
+        this.clearShopCarpet();
         this.entityGrid?.clear();
         this.entityGrid = undefined;
     }
@@ -2762,6 +2827,17 @@ export class DungeonScene extends BaseScene {
                 this.turnEngine?.stop();
                 return;
             }
+            // Kecleon collects his wares before you park the run (doc 30
+            // §1.3): the quicksave carries the bag but not the unpaid
+            // ledger, so a Rest with held goods would hand them over free.
+            // He takes them back rather than calling it theft — you never
+            // left the floor.
+            if (this.dungeonTurnStore.unpaidItems().length > 0) {
+                putBackShopItems(this.dungeonTurnStore, this.dungeonState);
+                this.dungeonTurnStore.addMessage(
+                    'Kecleon: “I’ll be taking those back, friend.”',
+                );
+            }
             void this.persistLeader();
             await this.quicksaveRun();
             void this.syncService.pushSnapshot();
@@ -2931,6 +3007,23 @@ export class DungeonScene extends BaseScene {
             this.reportRunEnd(
                 endReason === 'clear' ? 'clear' : endReason === 'defeat' ? 'collapse' : 'escape',
             );
+            // Thievery settles here (doc 30 §1.3). Anything still held when
+            // the run ends left the dungeon with the party, so it counts as
+            // stolen — the on-floor paths (stairs, Escape Orb, warp, the
+            // "run for it" button) have usually committed it already, and
+            // this is the catch-all for a run that ended some other way.
+            commitShopTheft(this.dungeonTurnStore, m => this.dungeonTurnStore.addMessage(m));
+            const stolenValue = this.dungeonTurnStore.shopTheftValue();
+            // A collapse is its own punishment: the haul is gone with the
+            // team, so there is nothing to have got away with.
+            if (stolenValue > 0 && !runFrozen && endReason !== 'defeat') {
+                results.stolenValue = stolenValue;
+                const penalty = Math.min(
+                    BALANCE.kecleonTheftRpPenaltyCap,
+                    Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
+                );
+                results.rpLost = await this.saveService.penalizeRp(penalty);
+            }
             // Run-locked money settles with the run: credited on a live
             // exit, LOST with the collapse (it was carried), frozen runs
             // keep it in the quicksave for the rescue
@@ -2995,6 +3088,16 @@ export class DungeonScene extends BaseScene {
         // the host to apply to the authoritative copy.
         this.onBus(AppEvents.ENTITY_DAMAGED, data => {
             this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
+            // Swinging at the shopkeeper is its own kind of robbery (EoS):
+            // he stops minding the counter and the brothers come running.
+            if (
+                data.damage > 0 &&
+                this.shopkeeper?.isPassive &&
+                data.entityId === this.shopkeeper.id
+            ) {
+                this.dungeonTurnStore.addMessage('Kecleon: “Thief! Thief!”');
+                void this.turnShopHostile();
+            }
             if (
                 this.session.isActive() &&
                 !this.floorSync.isHosting() &&
@@ -3057,6 +3160,24 @@ export class DungeonScene extends BaseScene {
                 this.dungeonTurnStore.addMessage('The fallen team is safe! Rescue complete!');
                 void this.rescue.complete(rescueJobId);
             }
+        });
+
+        // Unpaid wares left the shop (doc 30 §1.3). Our own client turns the
+        // brothers hostile immediately — the thief should never get a quiet
+        // floor while an intent round-trips — and in a party the intent goes
+        // out so the HOST spawns one authoritative posse for everyone.
+        this.onBus(AppEvents.KECLEON_THEFT, () => {
+            if (this.session.isActive()) {
+                this.floorSync.reportKecleonTheft();
+                // The host's own theft is ordered back to it through
+                // shopTurnedHostile, so only a puppet acts locally here.
+                if (this.floorSync.isHosting()) return;
+                this.dungeonTurnStore.setShopHostile(true);
+                if (this.shopkeeper) this.shopkeeper.isPassive = false;
+                this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+                return;
+            }
+            void this.turnShopHostile();
         });
 
         this.onBus(AppEvents.MONSTER_HOUSE_TRIGGERED, () => {
@@ -3436,6 +3557,12 @@ export class DungeonScene extends BaseScene {
         this.dungeonState.setMoneyLevel(this.run.isActive() ? this.run.dl() : 1);
         this.dungeonState.processGenerationResult(lastStep.dungeon_data.list_tiles);
 
+        // Kecleon's stall (doc 30 §1.3): the generator has been marking the
+        // room all along — this is where the floor finally reads the flag.
+        // Before the item manager renders, so the wares are drawn with the
+        // rest of the floor's items rather than in a second pass.
+        this.stockKecleonShop(floorNumber);
+
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded();
             this.itemManager.clear();
@@ -3498,6 +3625,246 @@ export class DungeonScene extends BaseScene {
             if (!trap.revealed) continue;
             this.drawTrap(trap.x, trap.y, trap.trapType);
         }
+    }
+
+    // ─── Kecleon shop (doc 30 §1.3) ───
+
+    /** Carpet wash + marker tiles, torn down with the floor. */
+    private shopCarpetSprites: Phaser.GameObjects.GameObject[] = [];
+    /** The shopkeeper while he is still minding the counter. */
+    private shopkeeper?: EnemyEntity;
+    /** This floor's stall is the purple brother's (seeded). */
+    private shopIsPurple = false;
+
+    /**
+     * Stock the floor's shop, if it has one: clear the free loot the
+     * generator dropped on the carpet, lay 4–8 priced wares on it, and draw
+     * the carpet. Stock, prices and placement are pure functions of the
+     * floor seed (`kecleon-shop.config.ts`) — no rng draws here, so a party
+     * whose clients rebuild the floor at different moments still reads one
+     * shelf, and a mid-floor rebuild doesn't reroll the shop.
+     */
+    private stockKecleonShop(floorNumber: number): void {
+        this.clearShopCarpet();
+        this.shopIsPurple = false;
+        if (!this.dungeonState.hasKecleonShop()) return;
+        // No stalls on a boss floor or a dojo mat: neither is a place with a
+        // shopkeeper in it, and both build their own arena anyway.
+        if (this.run.onBossFloor() || this.run.isDojo()) return;
+
+        // Free-roam has no run seed to speak of — the floor number is a
+        // stable enough shelf for a debug floor nobody replays.
+        const floorSeed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
+        this.shopIsPurple = isPurpleStall(floorSeed);
+
+        const stock = dungeonShopStock(floorSeed, dungeonLevel);
+        this.dungeonState.clearShopFloorItems();
+        const tiles = dungeonShopPlacement(
+            this.dungeonState.getShopTiles(),
+            floorSeed,
+            stock.length,
+        );
+        stock.slice(0, tiles.length).forEach((entry, i) => {
+            this.dungeonState.setShopItemAt(
+                tiles[i].x,
+                tiles[i].y,
+                entry.itemKey,
+                entry.count,
+                entry.buyPrice,
+            );
+        });
+        this.drawShopCarpet();
+        this.dungeonTurnStore.addMessage('There is a Kecleon shop on this floor!');
+    }
+
+    /**
+     * The carpet: a tinted wash per tile with the `Tile_Shop` marker on top
+     * when the texture resolved. The wash is not decoration — it is what
+     * makes the pay-up boundary legible, and it cannot 404.
+     */
+    private drawShopCarpet(): void {
+        const size = DungeonConfig.TILE.TILE_SIZE;
+        const hasMarker = this.textures.exists(SHOP_CARPET_TEXTURE);
+        for (const tile of this.dungeonState.getShopTiles()) {
+            const x = (tile.x + 0.5) * size;
+            const y = (tile.y + 0.5) * size;
+            const wash = this.add
+                .rectangle(x, y, size, size, SHOP_CARPET_TINT, 0.22)
+                .setDepth(0);
+            this.shopCarpetSprites.push(wash);
+            if (hasMarker) {
+                const marker = this.add
+                    .sprite(x, y, SHOP_CARPET_TEXTURE)
+                    .setOrigin(0.5)
+                    .setAlpha(0.85)
+                    .setDepth(0);
+                this.shopCarpetSprites.push(marker);
+            }
+        }
+    }
+
+    private clearShopCarpet(): void {
+        for (const sprite of this.shopCarpetSprites) sprite.destroy();
+        this.shopCarpetSprites = [];
+    }
+
+    /**
+     * Kecleon himself, in the doorway of his own shop (EoS): a passive
+     * entity — solid, targetable, and taking no turn — until the brothers
+     * turn (`isPassive`, turn-engine). Loaded with the full combatant
+     * animation set for his own moveset, because he may well end up using it.
+     */
+    private async spawnShopkeeper(): Promise<void> {
+        if (this.shopkeeper) return;
+        if (!this.entityGrid || !this.turnEngine) return;
+        if (!this.dungeonState.hasKecleonShop()) return;
+
+        const door = this.dungeonState
+            .getShopDoorTiles()
+            .find(tile => !this.entityGrid?.getAt(tile));
+        if (!door) return;
+
+        const level = Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
+        try {
+            const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                KECLEON_SPRITE_ID,
+                KECLEON_SPECIES,
+                { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
+            );
+            if (!manager) return;
+            const driver = new PMDAnimationDriver(this, manager);
+            const shopkeeper = new EnemyEntity(
+                'kecleon-shopkeeper',
+                KECLEON_SPECIES,
+                KECLEON_SPRITE_ID,
+                { ...door },
+                this,
+                driver,
+                createEntityStats(KECLEON_SPECIES, level),
+                moves,
+            );
+            shopkeeper.isPassive = true;
+            if (!this.turnEngine.addEnemy(shopkeeper)) return;
+            this.shopkeeper = shopkeeper;
+            this.enemies = this.turnEngine.getAllEnemies() as EnemyEntity[];
+        } catch {
+            /* sprite hiccup — the carpet and its prices still work */
+        }
+    }
+
+    /**
+     * Stand a shop around the leader (`__pmdTestApi.forceKecleonShop`, doc
+     * 11): the generator lays one on ~20% of floors, and a probe needs one
+     * on floor 1. Same code path as a generated stall from `markShopRoom`
+     * on — seeded stock, priced wares, carpet, shopkeeper.
+     */
+    async forceKecleonShop(radius = 1): Promise<{
+        tiles: { x: number; y: number }[];
+        wares: { x: number; y: number; itemKey: string; price: number }[];
+        keeper: { x: number; y: number } | null;
+    } | null> {
+        const at = this.player?.currentGridPosition;
+        const listTiles = this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data
+            .list_tiles;
+        if (!at || !listTiles) return null;
+
+        // Walkable tiles around the leader, minus the tile they stand on —
+        // the carpet has to be somewhere they can step ONTO (and off).
+        const carpet: { x: number; y: number }[] = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                const x = at.x + dx;
+                const y = at.y + dy;
+                if (x === at.x && y === at.y) continue;
+                if (listTiles[x]?.[y]?.terrain_flags.terrain_type !== 1) continue;
+                if (this.dungeonState.getTileStateAt(x, y)?.hasStairs) continue;
+                carpet.push({ x, y });
+            }
+        }
+        if (carpet.length === 0) return null;
+
+        this.dungeonState.markShopRoom(carpet, listTiles);
+        this.stockKecleonShop(this.dungeonTurnStore.floorNumber());
+        this.itemManager?.clear();
+        this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+        await this.spawnShopkeeper();
+
+        const wares = this.dungeonState
+            .getShopTiles()
+            .map(tile => ({ tile, state: this.dungeonState.getTileStateAt(tile.x, tile.y) }))
+            .filter(entry => entry.state?.hasItem && !entry.state.hasItem.pickedUp)
+            .map(entry => ({
+                x: entry.tile.x,
+                y: entry.tile.y,
+                itemKey: entry.state!.hasItem!.itemKey,
+                price: entry.state!.hasItem!.shopPrice ?? 0,
+            }));
+        return {
+            tiles: this.dungeonState.getShopTiles(),
+            wares,
+            keeper: this.shopkeeper ? { ...this.shopkeeper.position } : null,
+        };
+    }
+
+    /**
+     * Theft (doc 30 §1.3): every Kecleon on the floor turns, 3–6 more arrive
+     * at the floor's level curve +10 with an extra speed stage, the BGM
+     * switches to the boss track, and the log has already said "Thief!".
+     *
+     * Host/solo pours the wave; a puppet's theft rides the `kecleonTheft`
+     * intent so the HOST spawns it and every client sees the same Kecleons
+     * (the same authority split as a Monster House).
+     */
+    private async turnShopHostile(): Promise<void> {
+        this.dungeonTurnStore.setShopHostile(true);
+        if (this.shopkeeper) this.shopkeeper.isPassive = false;
+        this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
+        if (this.session.isActive() && !this.floorSync.isHosting()) return;
+        await this.spawnKecleonPosse();
+    }
+
+    /** The pursuit: extra Kecleons, levelled and quickened (BALANCE knobs). */
+    private async spawnKecleonPosse(): Promise<void> {
+        const engine = this.turnEngine;
+        if (!engine || !this.entityGrid) return;
+        const { min, max } = BALANCE.kecleonTheftWave;
+        const count = min + randInt(max - min + 1);
+        const level =
+            this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) +
+            BALANCE.kecleonTheftLevelBonus;
+        const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
+        const manager = await this.pokemonLoader.loadPokemon(
+            this,
+            KECLEON_SPRITE_ID,
+            KECLEON_SPECIES,
+            { shiny: this.shopIsPurple, animations: animationsForMoves(moves) },
+        );
+        if (!manager) return;
+
+        for (let i = 0; i < count; i++) {
+            const at = this.findFreeMissionTile();
+            if (!at) break;
+            const stats = createEntityStats(KECLEON_SPECIES, level);
+            // One extra speed stage: the shop brothers are FAST when robbed.
+            stats.travelSpeed = (stats.travelSpeed ?? 1) + 1;
+            const kecleon = new EnemyEntity(
+                `kecleon-thief-hunter-${i}-${this.dungeonTurnStore.turnNumber()}`,
+                KECLEON_SPECIES,
+                KECLEON_SPRITE_ID,
+                at,
+                this,
+                new PMDAnimationDriver(this, manager),
+                stats,
+                [...moves],
+            );
+            if (!engine.addEnemy(kecleon)) continue;
+            // Same replication path as any other late spawn (doc 10 §2)
+            this.turnEngine?.onReinforcementSpawned?.(kecleon);
+        }
+        this.enemies = engine.getAllEnemies() as EnemyEntity[];
     }
 
     /**
