@@ -1,6 +1,6 @@
 # PMD-Online — Game Design & Implementation Plan
 
-_Last updated: 2026-09-14. This plan supersedes the old phase roadmap (Phases 1–8)._
+_Last updated: 2026-09-14 (doc 30 added). This plan supersedes the old phase roadmap (Phases 1–8)._
 
 > **2026-09-08 — story & progression rework.** [Doc 20](20-story-overhaul.md)
 > and [doc 21](21-progression-web.md) supersede the linear unlock chain in
@@ -62,8 +62,9 @@ account persistence, and same-dungeon multiplayer.
 | [27-fishing.md](27-fishing.md) | Whiscash Pond: rods, the cast/bite/reel minigame with adjustable timing, generated Water-type pools with a freed-Keeper rule for legendaries, level-5 catches, shiny odds, the log and daily contest |
 | [28-guild-register.md](28-guild-register.md) | The Guild Register: verified (server-minted) vs unverified Pokémon and items — starters/partners/raid prizes/vault goods are server-authoritative records with a seal; only they trade or spar (Ed25519 attestation for P2P); the 1,000 roster cap and *Set free*; keyset pagination for every roster and server list |
 | [29-retro-lists.md](29-retro-lists.md) | **Retro lists**: the scrollbar replaced by cursor-driven windowing — ▲/▼ chevrons and a page counter instead of a drag handle, the chooser/transcript split (logs keep free scrolling), the `appPmdCursorList` directive family, the `data-pmd-arrow-owner` seam and `scroll="none"`, the dungeon-select prototype, and the migration order for the remaining scrollers |
+| [30-pmd-feature-gaps.md](30-pmd-feature-gaps.md) | **Dungeon-fidelity ledger** (2026-09-14): every EoS mechanic done/partial/missing with code evidence — 12/35 statuses, 5/25 traps, weather invisible, shops/hidden stairs/secondary terrain generated-but-unread; the priority order; the new `icon/` `objects/` `beam/` manifests and what each asset is for; the hub debug gallery spec; ticket map A1–A6 / G1–G8 |
 
-## Current state (verified 2026-07-04)
+## Current state (verified 2026-07-04 — STALE, see [doc 30](30-pmd-feature-gaps.md) for the 2026-09-14 audit)
 
 **Working:** PIGO floor generator port (`shared/lib/dungeon-mystery/`, ~6.9k LOC),
 turn engine with Player→Ally→Enemy→World phases, `@smogon/calc` damage with PMD
