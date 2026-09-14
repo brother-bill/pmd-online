@@ -186,6 +186,45 @@ export const BALANCE = {
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
 
+    // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
+    /**
+     * Protect / Detect / King's Shield / Spiky Shield / Baneful Bunker all
+     * grant the same PMD `protect` state: no damage, no move-inflicted
+     * status. EoS keeps it short so it is a read, not a wall.
+     */
+    protectTurns: { min: 1, max: 2 },
+    /**
+     * EoS consecutive-use decay: the first Protect in a streak is free, each
+     * immediate repeat multiplies the success chance by this. A failed guard
+     * resets the streak (mainline rule), so spam self-corrects in two turns.
+     */
+    protectConsecutiveDecay: 0.5,
+    /** Turns of not attempting Protect after which the streak is forgotten. */
+    protectStreakResetTurns: 2,
+    /**
+     * Reflect (physical) / Light Screen (special) duration. EoS runs these
+     * around 8 turns; both are PER-ENTITY states in PMD, not side conditions.
+     */
+    screenTurns: 8,
+    /**
+     * Damage a screen lets through. Applied AFTER the enemy tuning layer and
+     * floored, with a 1-damage minimum — halving must never zero a hit, or a
+     * screen would read as an immunity.
+     */
+    screenDamageScalar: 0.5,
+    /** Safeguard: no NEW major status may land while it is up. */
+    safeguardTurns: 8,
+    /** Mist: foes cannot lower the holder's stat stages. */
+    mistTurns: 8,
+    /**
+     * Hard cap on every defensive state a BOSS puts up, applied after the
+     * usual halved-duration rule. Without it a boss with Protect in its kit
+     * can stand untouchable for as long as it keeps recasting.
+     */
+    defensiveStatusBossMaxTurns: 2,
+    /** Boss cap for Protect specifically — one turn, never a lock. */
+    protectBossMaxTurns: 1,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -406,6 +445,22 @@ export const BALANCE = {
     zTargetSight: 6,
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
+    /**
+     * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
+     * scored as a SHARE of the best damaging move's score, so the weights
+     * below stay comparable across levels and dungeon tiers. The generic
+     * share is the launch heuristic (doc 07 §3); the rest are the G4a
+     * defensive states, which are only worth a turn in the right situation.
+     */
+    aiStatusMoveScore: 0.5,
+    /** Protect is a read, not an opener: near-worthless with nobody adjacent. */
+    aiProtectScoreAdjacent: 0.6,
+    aiProtectScoreDistant: 0.05,
+    /** A screen is worth a turn only against a foe of the matching category. */
+    aiScreenScoreMatched: 0.6,
+    aiScreenScoreUnmatched: 0,
+    /** Safeguard / Mist: steady utility, never a priority. */
+    aiDefensiveUtilityScore: 0.3,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */

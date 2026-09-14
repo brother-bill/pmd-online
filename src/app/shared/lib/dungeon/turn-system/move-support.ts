@@ -1,6 +1,7 @@
 import { getPMDMove, pmdGenerations } from '../../pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
+import type { StatusType } from './entity-types';
 
 /**
  * The weather-setting moves the engine actually flips floor weather for
@@ -18,6 +19,31 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
 };
 
 /**
+ * The defensive-state moves (doc 30 §1.1, G4a) and the PMD state each one
+ * grants its USER. Like WEATHER_SETTING_MOVES this is the single source of
+ * truth: the resolver handles exactly these names, `isMoveImplemented`
+ * whitelists exactly these names, so a move can never be offered by the
+ * learnset and then shrug in the log.
+ *
+ * The whole protect family collapses onto one state, which is what PMD does
+ * too — Detect and King's Shield are Protect with a different animation.
+ * Deliberately NOT here: Barrier / Iron Defense / Amnesia, which are stat
+ * stages the resolver already applies, and the guard-the-side moves
+ * (Quick Guard, Wide Guard, Crafty Shield) — PMD has no side to guard.
+ */
+export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
+    Protect: 'protect',
+    Detect: 'protect',
+    "King's Shield": 'protect',
+    'Spiky Shield': 'protect',
+    'Baneful Bunker': 'protect',
+    Reflect: 'reflect',
+    'Light Screen': 'lightScreen',
+    Safeguard: 'safeguard',
+    Mist: 'mist',
+};
+
+/**
  * The "no mislabeled moves" contract: a move may only be OFFERED (spawn
  * movesets, level-up learning, boss kits) if the dungeon engine actually
  * performs its labeled behavior.
@@ -29,8 +55,10 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
  *  - Status moves are implemented iff their dex data maps onto something
  *    resolveStatusEffect applies: stat stages (`boosts`), a status or
  *    volatile that maps into the PMD status set, or self-heal — or they set
- *    a floor weather the engine models (WEATHER_SETTING_MOVES). Hazards,
- *    Protect, cures, and the like are not modelled yet → blocked.
+ *    a floor weather the engine models (WEATHER_SETTING_MOVES), or they
+ *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES). Hazards,
+ *    cures, Leech Seed / Taunt / Encore and the like are still not modelled
+ *    → still blocked (G4b picks those up).
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
  * unimplemented status move that still reaches the resolver prints
@@ -42,6 +70,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (move.ohko) return false;
     if (move.category !== 'Status') return true;
     if (WEATHER_SETTING_MOVES[moveName]) return true;
+    if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||
