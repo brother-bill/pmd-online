@@ -97,6 +97,28 @@ function pressEnter(element: HTMLElement): void {
     );
 }
 
+/** Arrow keycodes Phaser's walker captures, so the layer above sees them. */
+const ARROW_KEYCODE: Record<string, number> = {
+    ArrowLeft: 37,
+    ArrowUp: 38,
+    ArrowRight: 39,
+    ArrowDown: 40,
+};
+
+/** An arrow press on a focused control; returns the event so a spec can
+ *  ask whether anyone cancelled it. */
+function pressArrow(element: HTMLElement, key: keyof typeof ARROW_KEYCODE): KeyboardEvent {
+    element.focus();
+    const event = new KeyboardEvent('keydown', {
+        key,
+        keyCode: ARROW_KEYCODE[key],
+        bubbles: true,
+        cancelable: true,
+    } as KeyboardEventInit);
+    element.dispatchEvent(event);
+    return event;
+}
+
 /** The name a screen reader computes for a native checkbox. */
 function accessibleName(box: HTMLInputElement): string {
     const aria = box.getAttribute('aria-label');
@@ -244,6 +266,31 @@ describe('checkbox keyboard operability', () => {
             const [box] = boxes();
             pressEnter(box);
             expect(setPatient).toHaveBeenCalledWith(true);
+        });
+
+        /**
+         * PLAYTEST 2026-09-14: "the arrow keys stop moving along the grid
+         * list when it hits a checkbox". `DialogService.onKeydown` bailed on
+         * `tagName === 'INPUT'`, which is right for a slider or a text field
+         * and wrong for a checkbox — it has no native arrow behaviour, so the
+         * declined key was handled by nobody and the roving walk simply died
+         * wherever a checkbox sat in the order. Asserted here, on the
+         * SHIPPED chain, and not only in the register that reported it:
+         * every dialog with a checkbox had it.
+         */
+        it('keeps walking focus when an arrow lands on a checkbox', async () => {
+            openIn(PondDialogComponent);
+            await settle();
+            const [box] = boxes();
+            // Claiming the key IS the fix: the old tag-name bail declined it
+            // and nobody else was going to handle it. (That the walk then
+            // lands on the next control is asserted in dialog.service.spec.ts,
+            // which patches the `offsetParent` visibility test jsdom pins to
+            // null — here the shipped chain is the point, not the landing.)
+            expect(pressArrow(box, 'ArrowDown').defaultPrevented).toBe(true);
+            expect(pressArrow(box, 'ArrowUp').defaultPrevented).toBe(true);
+            // …and the key did not toggle the box on its way past
+            expect(setPatient).not.toHaveBeenCalled();
         });
 
         it('exposes checkbox role, checked state and a name', async () => {
