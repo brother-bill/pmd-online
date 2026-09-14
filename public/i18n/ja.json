@@ -2031,6 +2031,15 @@
                 "accept": "うる",
                 "decline": "やめる"
             }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "なにかが　うごめいている…",
+                "approaching": "なにかが　ちかづいてくる…",
+                "windy": "かぜが　つよくなってきた…",
+                "blew-out": "かぜに　ダンジョンの　そとへ　ふきとばされた！",
+                "banner-label": "フロアの　けいこく"
+            }
         }
     },
     "species": {

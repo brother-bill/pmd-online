@@ -70,7 +70,7 @@ and the scene now queues them from the table rather than a literal list.
 | Hidden stairs, secret bazaar | **missing (disabled)** | `dungeon-generator.ts:135` hard-codes `HIDDEN_STAIRS_NONE`; PIGO supports it |
 | Secondary terrain (water/lava/chasm) generated | **off** | `dungeon-generator.ts:132` `f_secondary_terrain_generation: false`; traversal rules are done and tested (`terrain-traversal.ts`) |
 | Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
-| Floor turn limit + wind | **missing** | `turnsOnFloor` only paces reinforcements (`turn-engine.ts:1205`) |
+| Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
 | Treasure chests / deposit boxes | missing | chest is home furniture only |
@@ -122,7 +122,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
 2. ~~Traps 5 → ~20, enemies trip them, Wonder Tile, reveal draws the sprite.~~ **Done (G1, 2026-09-14).**
 3. ~~In-dungeon Kecleon shops + thievery.~~ **Done (G3, 2026-09-14.)**
 4. **The defensive status half** (Protect, screens, Safeguard, Leech Seed, Taunt/Encore, Infatuation, Curse, Decoy). Unhides ~100 moves.
-5. **Floor turn limit + wind.** Restores the pacing pressure that makes belly and Escape Orbs matter.
+5. ~~Floor turn limit + wind.~~ **Done (G6, 2026-09-14.)** The counter rides
+   the shared floor clock, so a party reaches the wind on the same round with
+   nothing replicated but the host's verdict. Quicksave carries it (run-state
+   schema v6) — resting at turn 990 no longer buys a fresh thousand.
 6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
 7. **Secondary terrain generation on** — lights up a finished traversal system.
 8. **Ally tactics menu + mid-dungeon leader switch.**

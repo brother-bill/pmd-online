@@ -390,6 +390,13 @@ export class DungeonScene extends BaseScene {
     >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: { stats: EntityStats; moves: string[]; pp?: number[] };
+    /**
+     * Turns already spent on THIS floor, waiting for the engine being built
+     * (doc 30 §1.3). Set by a mid-floor rebuild and by a quicksave resume —
+     * the two cases where the engine restarts but the floor does not.
+     * Undefined on a floor advance, which is how the clock resets.
+     */
+    private turnsOnFloorCarry?: number;
 
     currentMapName = 'DeepDuskForest1';
     private dungeonState!: DungeonStateManager;
@@ -1480,6 +1487,11 @@ export class DungeonScene extends BaseScene {
                     resume.turnCount ?? 0,
                     resume.money ?? 0,
                 );
+                // The floor's clock is part of the floor, so a resume picks
+                // it back up where the park left it (doc 30 §1.3) — resting
+                // at turn 990 and coming back to a fresh 1000 would make the
+                // expedition board the way out of the wind.
+                this.turnsOnFloorCarry = resume.turnsOnFloor;
                 this.pendingVitalsRestore = resume.party ?? null;
                 // The rebuilt floor rolled its items from the seed again —
                 // re-mark what this run already looted so nothing respawns
@@ -1677,6 +1689,12 @@ export class DungeonScene extends BaseScene {
         }
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
+        // Keyed lines the engine raises by itself (the floor-clock warnings)
+        // resolve here — `shared/` has no DI to reach the packs with.
+        this.turnEngine.translate = key => {
+            const value = this.trans.instant(key);
+            return typeof value === 'string' ? value : key;
+        };
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
@@ -1763,6 +1781,27 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
+
+        // The floor's own clock (doc 30 §1.3). A boss arena and a dojo mat
+        // get no clock at all: the arena ends by annihilation and has no
+        // stairs to run for, and a bout is already bounded by its ruleset's
+        // turnLimit — the wind on top of that would be a second way to lose
+        // a fight that already has one. Everywhere else it is EoS's 1000,
+        // and the Pit's shorter sprint.
+        //
+        // Set AFTER the spawn branch on purpose: setSpawnerContext restarts
+        // the clock, so a carried count has to land on the far side of it.
+        this.turnEngine.setFloorTurnLimit(
+            bossFloor || dojoBout
+                ? 0
+                : this.run.isPit()
+                  ? BALANCE.pitFloorTurnLimit
+                  : BALANCE.floorTurnLimit,
+        );
+        if (this.turnsOnFloorCarry !== undefined) {
+            this.turnEngine.setTurnsOnFloor(this.turnsOnFloorCarry);
+            this.turnsOnFloorCarry = undefined;
+        }
 
         // A1-5 first-graypatch (doc 15): d3 f3, once per profile
         await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
@@ -2124,6 +2163,12 @@ export class DungeonScene extends BaseScene {
                     enemy.isShiny === true,
                 );
             this.floorSync.onEnemyDefeated = enemyId => this.removeReplicatedEnemy(enemyId);
+            // Floor turn limit (doc 30 §1.3): the counter is the shared floor
+            // clock, so every client reaches the limit on the same round —
+            // but only the host ORDERS the eject, and the rest settle their
+            // own collapse when that ordered event arrives.
+            this.turnEngine.onFloorWindEject = () => this.floorSync.hostAnnounceWindEject();
+            this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
             this.floorSync.onPeerStepped = (_peerId, to) =>
@@ -3438,6 +3483,11 @@ export class DungeonScene extends BaseScene {
         const midRun = this.dungeonTurnStore.dungeonActive();
         if (midRun) this.captureCarryOver();
 
+        // Same reason the enemies are carried below: the floor did not
+        // change, so its clock must not restart (doc 30 §1.3). Without this
+        // a leader swap was a free 1000 turns.
+        if (midRun) this.turnsOnFloorCarry = this.turnEngine?.getTurnsOnFloor();
+
         // Mid-fight swap: carry the surviving enemies so the rebuild doesn't
         // reset the floor. Bosses keep their own carry (they respawn from the
         // arena definition); everything else is restored verbatim.
@@ -4625,6 +4675,9 @@ export class DungeonScene extends BaseScene {
                 .map(i => ({ itemKey: i.itemKey, count: i.count })),
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
+            // The floor's own clock (doc 30 §1.3) — Rest parks mid-floor, so
+            // without this the wind would be resettable from the hub
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -4737,6 +4790,7 @@ export class DungeonScene extends BaseScene {
             inventory,
             party: this.snapshotPartyVitals(),
             turnCount: this.dungeonTurnStore.turnNumber(),
+            turnsOnFloor: this.turnEngine?.getTurnsOnFloor() ?? 0,
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: offer?.itemKey ?? null,

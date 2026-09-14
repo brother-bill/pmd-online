@@ -36,6 +36,7 @@ export async function resumeFrozenRaid(
         inventory: state.inventory,
         party: state.party,
         turnCount: state.turnCount,
+        turnsOnFloor: state.turnsOnFloor,
         lootedTiles: state.lootedTiles,
     });
     return 'resumed';

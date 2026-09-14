@@ -1694,6 +1694,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
         });
@@ -1745,6 +1746,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {

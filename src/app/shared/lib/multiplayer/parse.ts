@@ -637,6 +637,10 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!byPeerId) return null;
             return { kind: 'shopTurnedHostile', byPeerId };
         }
+        case 'windEjected':
+            // Bodyless by design (doc 30 §1.3): the clock is shared, only the
+            // verdict is the host's
+            return { kind: 'windEjected' };
         case 'peerLeftFloor': {
             const peerId = id(raw['peerId']);
             if (!peerId) return null;
