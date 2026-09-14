@@ -253,6 +253,21 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
         expect(badge.x).toBe(HEAD_X);
     });
 
+    it('does not settle a badge that expired mid-flash', async () => {
+        // Cringe lasts one turn — it can be gone before its own arrival has
+        // finished playing, and settling it then would cancel the fade and
+        // start the idle loop on a sprite that is on its way out.
+        rig.setStatuses(statuses('cringe'));
+        await settle();
+        const badge = fake.sprites[0];
+
+        rig.setStatuses([]);
+        badge.emit('animationcomplete');
+
+        expect(badge.destroyed).toBe(true);
+        expect(badge.played.length).toBe(1);
+    });
+
     describe('stat-stage arrows', () => {
         it('pops one arrow per stat, coloured per doc 30 §3.1 and stacked', async () => {
             rig.showStatStageChange({ atk: 2, def: -2 });

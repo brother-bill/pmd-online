@@ -218,6 +218,10 @@ export class StatusBadgeRig {
             sprite.setScale(1);
             sprite.play(flash);
             sprite.once(ANIMATION_COMPLETE, () => {
+                // A one-turn status (cringe) can be gone before its own
+                // arrival finishes playing — settling a badge that is already
+                // fading out would cancel the fade and restart the loop.
+                if (this.destroyed || !this.badges.includes(badge)) return;
                 badge.flashing = false;
                 sprite.setScale(badge.scale);
                 if (idle) sprite.play(idle);
