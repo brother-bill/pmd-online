@@ -12,6 +12,8 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../config/balance.config';
+import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
+import type { AllyTactic } from './ally-tactics';
 
 /**
  * Natural walking regen (doc 01, classic PMD): 1 HP every
@@ -20,13 +22,13 @@ import { BALANCE } from '../../../config/balance.config';
  */
 
 function makeEngine(
-    opts: { belly?: number; weather?: string | null; allyTactic?: 'normal' | 'retreat' } = {},
+    opts: { belly?: number; weather?: string | null; allyTactic?: AllyTactic } = {},
 ) {
     const store = {
         belly: () => opts.belly ?? 100,
         currentWeather: () => opts.weather ?? null,
         inventory: () => [],
-        allyTactic: () => opts.allyTactic ?? 'normal',
+        allyTacticFor: () => opts.allyTactic ?? DEFAULT_ALLY_TACTIC,
         addMessage: vi.fn(),
         syncEntities: vi.fn(),
     };
@@ -160,9 +162,13 @@ describe('engine-as-context contract (ally tactic)', () => {
         // Regression (2026-07-22): getAllyTactic lived only on the
         // withClaimedPositions wrapper, so the ally phase's optional-chained
         // call read undefined and the 'fall back' tactic never fired.
-        const { engine } = makeEngine({ allyTactic: 'retreat' });
-        const context = engine as unknown as { getAllyTactic?: () => string };
-        expect(context.getAllyTactic?.()).toBe('retreat');
+        // Tactics are PER-ALLY since doc 30 §1.5, so it takes an entity id —
+        // the contract this locks is unchanged: the ENGINE answers it.
+        const { engine } = makeEngine({ allyTactic: 'get-away' });
+        const context = engine as unknown as {
+            getAllyTactic?: (entityId: string) => string;
+        };
+        expect(context.getAllyTactic?.('ally-1')).toBe('get-away');
     });
 });
 

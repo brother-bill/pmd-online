@@ -154,8 +154,8 @@ its exit makes the ordinary N → N+1 step.
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
 | Egg moves, relearn NPC, link moves | missing | `isLinked` is a stub (`pmd-move-adapter.ts:19,194`) |
-| Ally tactics | partial 2 of ~6 | `'normal' \| 'retreat'` (`dungeon-turn.store.ts:51`) |
-| Leader switch mid-dungeon | missing | hub dialog only |
+| Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
+| Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
 | Wonder Mail / rescue codes | missing | doc 16 tier 3 |
 
 ### 1.6 Combat
@@ -195,7 +195,9 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
    stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
 7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
    traversal system has something to act on in every dungeon now (§1.3.1).
-8. **Ally tactics menu + mid-dungeon leader switch.**
+8. ~~Ally tactics menu + mid-dungeon leader switch.~~ **Done (G8, 2026-09-14.)**
+   Seven EoS orders per ally, gated onto the same scoring table rather than
+   forked off it, plus the switch the hub dialog used to be the only door to.
 9. ~~**Stacking cap + non-stackable + sticky items**~~ — done (G5, 2026-09-14).
    Bag pressure is on: 99 per stack, a slot per held item, and a stuck pile
    you cannot spend your way out of — and the Sticky **Trap** that sets the

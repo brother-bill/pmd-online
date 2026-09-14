@@ -2,6 +2,7 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
+import type { AllyTactic } from './ally-tactics';
 
 export interface GridPosition {
     x: number;
@@ -340,8 +341,12 @@ export interface TurnEngineContext {
     getRoomIndex?(pos: GridPosition): number;
     /** Current dungeon level (DL) — drives the enemy AI base-power cap. */
     getDungeonLevel?(): number;
-    /** Ground-menu Party tactic: allies fall back from foes when 'retreat'. */
-    getAllyTactic?(): 'normal' | 'retreat';
+    /**
+     * This ally's standing order from the ground-menu Party page (doc 30
+     * §1.5). Per-ally, so it takes the entity id; absent (or undefined for
+     * an unknown id) means DEFAULT_ALLY_TACTIC.
+     */
+    getAllyTactic?(entityId: string): AllyTactic | undefined;
     /** Dev-only: record a per-hit damage trace for the tuning overlay. */
     addDamageTrace?(trace: DamageTrace): void;
     /**

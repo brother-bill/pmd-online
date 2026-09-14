@@ -1,0 +1,239 @@
+import {
+    leaderSwitchRefusal,
+    repointPartyCarry,
+    switchDungeonLeader,
+} from './leader-switch';
+import type {
+    LeaderSwitchHost,
+    LeaderSwitchRefusal,
+    LeaderSwitchRequest,
+    PartyCarry,
+    SwitchCandidate,
+} from './leader-switch';
+import { createEntityStats } from './entity-stats-factory';
+
+/**
+ * Mid-dungeon leader switch (doc 30 §1.5) — the invariants, not the pixels.
+ *
+ * Three things must be true after a switch and they are all consequences of
+ * `rebuildLeader` running with the promoted member's sprite id and tile:
+ * the INPUT drives the rebuilt DungeonPlayer, the CAMERA follows its sprite,
+ * and the HUD reads the re-synced entity snapshot. So what this spec pins is
+ * that the script reaches that call with the right arguments, in the right
+ * order, having already moved the roster and the carried progress — and that
+ * it never reaches it at all when an EoS rule says no.
+ */
+
+function carry(hp: number, moves: string[]): PartyCarry {
+    const stats = createEntityStats('Bulbasaur', 10);
+    stats.hp = hp;
+    return { stats, moves, pp: [moves.length] };
+}
+
+const ALLY: SwitchCandidate = {
+    id: 'roster-partner',
+    speciesName: 'Bulbasaur',
+    pokemonId: '0001',
+    tile: { x: 7, y: 4 },
+    fainted: false,
+};
+
+function request(over: Partial<LeaderSwitchRequest> = {}): LeaderSwitchRequest {
+    return {
+        candidates: [ALLY],
+        allyId: ALLY.id,
+        dungeonActive: true,
+        playerTurn: true,
+        canSwitchLeader: true,
+        locked: false,
+        ...over,
+    };
+}
+
+/** Recording host: every step appends its name, so order is assertable. */
+function makeHost(over: Partial<LeaderSwitchRequest> = {}) {
+    const calls: string[] = [];
+    const allyCarry = new Map<string, PartyCarry>([[ALLY.id, carry(21, ['Vine Whip'])]]);
+    let leaderCarry: PartyCarry | undefined = carry(9, ['Tackle']);
+    let rosterLeader = 'roster-hero';
+    let rebuiltWith: { pokemonId: string; at: { x: number; y: number } } | null = null;
+
+    const host: LeaderSwitchHost = {
+        request: allyId => {
+            calls.push('request');
+            return request({ allyId, ...over });
+        },
+        captureParty: () => {
+            calls.push('captureParty');
+        },
+        repointCarry: allyId => {
+            calls.push('repointCarry');
+            const promoted = repointPartyCarry(leaderCarry, allyCarry, allyId, rosterLeader);
+            if (!promoted) return false;
+            leaderCarry = promoted;
+            return true;
+        },
+        promoteInRoster: async allyId => {
+            calls.push('promoteInRoster');
+            rosterLeader = allyId;
+        },
+        rebuildLeader: async (pokemonId, at) => {
+            calls.push('rebuildLeader');
+            // The roster must already say who leads — spawnPartyAllies reads
+            // it to bring the OLD leader back as an ally.
+            expect(rosterLeader).toBe(ALLY.id);
+            rebuiltWith = { pokemonId, at };
+        },
+        resetTargeting: () => {
+            calls.push('resetTargeting');
+        },
+        announce: () => {
+            calls.push('announce');
+        },
+    };
+
+    return {
+        host,
+        calls,
+        allyCarry: () => allyCarry,
+        leaderCarry: () => leaderCarry,
+        rosterLeader: () => rosterLeader,
+        rebuiltWith: () => rebuiltWith,
+    };
+}
+
+describe('leaderSwitchRefusal — the EoS rules, in one place', () => {
+    it('allows the swap on a quiet turn with a living party ally', () => {
+        expect(leaderSwitchRefusal(request())).toBeNull();
+    });
+
+    const cases: [string, Partial<LeaderSwitchRequest>, LeaderSwitchRefusal][] = [
+        ['no live run', { dungeonActive: false }, 'no-run'],
+        ['a cutscene / pit / dojo / MP lock', { locked: true }, 'locked'],
+        ['an id that is not a party ally', { allyId: 'enemy-3' }, 'unknown-ally'],
+        ['a fainted ally', { candidates: [{ ...ALLY, fainted: true }] }, 'ally-down'],
+        ['mid-turn', { playerTurn: false }, 'not-your-turn'],
+        ['a foe standing next to the leader', { canSwitchLeader: false }, 'foe-adjacent'],
+    ];
+    for (const [label, over, expected] of cases) {
+        it(`refuses with '${expected}' on ${label}`, () => {
+            expect(leaderSwitchRefusal(request(over))).toBe(expected);
+        });
+    }
+
+    it('reports the LOCK before the missing candidate', () => {
+        // A cutscene is the more useful thing to tell the player: during a
+        // boss intro the party list is empty, so "they are not yours to lead
+        // with" would be technically true and completely unhelpful.
+        expect(leaderSwitchRefusal(request({ locked: true, candidates: [] }))).toBe('locked');
+    });
+});
+
+describe('repointPartyCarry — progress follows the Pokemon, not the role', () => {
+    it('trades the leader slot and the ally slot without losing either', () => {
+        const allyCarry = new Map<string, PartyCarry>([
+            [ALLY.id, carry(21, ['Vine Whip'])],
+            ['roster-third', carry(30, ['Ember'])],
+        ]);
+        const leaderCarry = carry(9, ['Tackle']);
+
+        const promoted = repointPartyCarry(leaderCarry, allyCarry, ALLY.id, 'roster-hero');
+
+        expect(promoted?.stats.hp).toBe(21);
+        expect(promoted?.moves).toEqual(['Vine Whip']);
+        // The old leader is now an ally, at the HP it was actually on.
+        expect(allyCarry.get('roster-hero')?.stats.hp).toBe(9);
+        // …and is no longer double-booked as the promoted member.
+        expect(allyCarry.has(ALLY.id)).toBe(false);
+        // Untouched third member.
+        expect(allyCarry.get('roster-third')?.stats.hp).toBe(30);
+    });
+
+    it('carries PP across too — every floor builds a fresh tracker', () => {
+        const allyCarry = new Map<string, PartyCarry>([
+            [ALLY.id, { ...carry(21, ['Vine Whip']), pp: [3] }],
+        ]);
+        const promoted = repointPartyCarry(
+            { ...carry(9, ['Tackle']), pp: [11] },
+            allyCarry,
+            ALLY.id,
+            'roster-hero',
+        );
+        expect(promoted?.pp).toEqual([3]);
+        expect(allyCarry.get('roster-hero')?.pp).toEqual([11]);
+    });
+
+    it('returns null for a member with no carry (a fainted ally)', () => {
+        const allyCarry = new Map<string, PartyCarry>();
+        expect(repointPartyCarry(carry(9, ['Tackle']), allyCarry, ALLY.id, 'roster-hero')).toBeNull();
+        // And the old leader's carry is NOT filed away on a failed promotion,
+        // which would leave the run with two entries for one Pokemon.
+        expect(allyCarry.size).toBe(0);
+    });
+});
+
+describe('switchDungeonLeader — the script', () => {
+    it('runs the seven steps in order and rebuilds at the ally tile', async () => {
+        const fake = makeHost();
+
+        const refusal = await switchDungeonLeader(fake.host, ALLY.id);
+
+        expect(refusal).toBeNull();
+        expect(fake.calls).toEqual([
+            'request',
+            'captureParty',
+            'repointCarry',
+            'promoteInRoster',
+            'rebuildLeader',
+            'resetTargeting',
+            'announce',
+        ]);
+        // INPUT + CAMERA + HUD all hang off this one call: the rebuilt
+        // DungeonPlayer is the input target, its sprite is what the camera
+        // re-follows, and the turn-system re-init re-syncs the HUD snapshot.
+        expect(fake.rebuiltWith()).toEqual({ pokemonId: '0001', at: { x: 7, y: 4 } });
+        // It takes over the tile the ally was standing on, not the leader's.
+        expect(fake.rebuiltWith()?.at).toEqual(ALLY.tile);
+    });
+
+    it('hands the promoted ally its own progress, not the old leader’s', async () => {
+        const fake = makeHost();
+        await switchDungeonLeader(fake.host, ALLY.id);
+
+        expect(fake.leaderCarry()?.stats.hp).toBe(21);
+        expect(fake.rosterLeader()).toBe(ALLY.id);
+        expect(fake.allyCarry().get('roster-hero')?.stats.hp).toBe(9);
+    });
+
+    it('touches NOTHING when a foe is adjacent — no capture, no roster write', async () => {
+        const fake = makeHost({ canSwitchLeader: false });
+
+        const refusal = await switchDungeonLeader(fake.host, ALLY.id);
+
+        expect(refusal).toBe('foe-adjacent');
+        expect(fake.calls).toEqual(['request']);
+        expect(fake.rosterLeader()).toBe('roster-hero');
+        expect(fake.rebuiltWith()).toBeNull();
+    });
+
+    it('refuses a cutscene the same way, before any state moves', async () => {
+        const fake = makeHost({ locked: true });
+        expect(await switchDungeonLeader(fake.host, ALLY.id)).toBe('locked');
+        expect(fake.calls).toEqual(['request']);
+    });
+
+    it('never promotes an id the host did not offer (a peer mirror, an escort)', async () => {
+        const fake = makeHost();
+        expect(await switchDungeonLeader(fake.host, 'peer-abc')).toBe('unknown-ally');
+        expect(fake.rebuiltWith()).toBeNull();
+    });
+
+    it('aborts before the roster write when the carry has nothing to promote', async () => {
+        const fake = makeHost();
+        fake.allyCarry().clear();
+
+        expect(await switchDungeonLeader(fake.host, ALLY.id)).toBe('ally-down');
+        expect(fake.calls).toEqual(['request', 'captureParty', 'repointCarry']);
+        expect(fake.rosterLeader()).toBe('roster-hero');
+    });
+});

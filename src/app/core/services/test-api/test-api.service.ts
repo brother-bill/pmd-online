@@ -6,6 +6,12 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
+import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
+// Same rule as the store above: reach into the FILES, not the turn-system
+// barrel (which pulls Phaser in and breaks the jsdom unit suites).
+import { isAllyTactic } from '../../../shared/lib/dungeon/turn-system/ally-tactics';
+import { leaderSwitchRefusal } from '../../../shared/lib/dungeon/turn-system/leader-switch';
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
@@ -149,6 +155,15 @@ export class TestApiService {
     }
 
     /**
+     * The lazily-imported EventBus, kept so the hooks below can EMIT on it
+     * (the leader switch is a scene-side event, doc 30 §1.5). Undefined
+     * until `installEventLogs` resolves — a probe that fires in that window
+     * gets a no-op rather than a crash.
+     */
+    private bus?: typeof EventBusType;
+    private busEvents?: typeof AppEventsType;
+
+    /**
      * What a PLAY_PARTICLE actually RESOLVED to (doc 30 §1.7).
      *
      * The emitted payload only says what was asked for; whether the manifest
@@ -175,6 +190,8 @@ export class TestApiService {
     private async installEventLogs(): Promise<void> {
         const { EventBus } = await import('../../../shared/events/event-bus');
         const { AppEvents } = await import('../../../shared/events/event-types');
+        this.bus = EventBus;
+        this.busEvents = AppEvents;
         this.logsInstalled = true;
         EventBus.on(AppEvents.PLAY_PARTICLE, data => {
             this.particleEvents.push({ at: Date.now(), event: 'particle', ...data });
@@ -223,9 +240,13 @@ export class TestApiService {
                     .filter(e => e.isAlly && !e.isPlayer)
                     .map(e => ({
                         id: e.id,
+                        species: e.speciesName,
                         x: e.position.x,
                         y: e.position.y,
                         hp: e.stats.hp,
+                        // Standing order (doc 30 §1.5) — the probe reads the
+                        // tile it drove the ally to, and this says why.
+                        tactic: this.store.allyTacticFor(e.id),
                     })),
                 enemyCount: this.store.enemyCount(),
                 enemies: this.store
@@ -295,6 +316,46 @@ export class TestApiService {
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
+            // ─── party orders + leader switch (doc 30 §1.5) ───
+            /**
+             * Give an ally a standing order, exactly as the ground menu
+             * does. Returns false for an unknown tactic rather than writing
+             * junk the AI would silently read as the default.
+             */
+            setAllyTactic: (allyId: string, tactic: string): boolean => {
+                if (!isAllyTactic(tactic)) return false;
+                this.store.setAllyTactic(allyId, tactic);
+                return true;
+            },
+            /**
+             * Ask for a mid-dungeon leader switch. Returns the refusal (the
+             * SAME string the menu greys the row out on) or null when the
+             * request was sent — the swap itself is async in the scene, so
+             * poll `dungeonState().player` for the new leader.
+             */
+            switchLeader: (allyId: string): string | null => {
+                const refusal = leaderSwitchRefusal({
+                    candidates: this.store
+                        .entities()
+                        .filter(e => e.isAlly && !e.isPlayer)
+                        .map(e => ({
+                            id: e.id,
+                            speciesName: e.speciesName,
+                            pokemonId: e.pokemonId,
+                            tile: e.position,
+                            fainted: e.stats.hp <= 0,
+                        })),
+                    allyId,
+                    dungeonActive: this.store.dungeonActive(),
+                    playerTurn: this.store.isPlayerTurn(),
+                    canSwitchLeader: this.store.canSwitchLeader(),
+                    locked: this.store.leaderSwitchLocked(),
+                });
+                if (refusal) return refusal;
+                this.bus?.emit(this.busEvents!.SWITCH_DUNGEON_LEADER, { allyId });
+                return null;
+            },
 
             /**
              * Exact world position of the local player in the active scene

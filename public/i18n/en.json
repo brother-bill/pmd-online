@@ -2674,7 +2674,58 @@
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
             "teammates": "teammates",
-            "done": "done"
+            "done": "done",
+            "menu": {
+                "title": "Party",
+                "empty": "Nobody is with you right now.",
+                "tactics": "Tactics",
+                "hint": "Set how a teammate fights, or hand them the lead."
+            },
+            "tactics": {
+                "title": "Tactics",
+                "aria": "Tactics for {{name}}",
+                "set": "{{name}}: {{tactic}}",
+                "together": {
+                    "label": "Let's go together!",
+                    "hint": "Stays with you and hits whatever comes close."
+                },
+                "go-after-foes": {
+                    "label": "Go after foes!",
+                    "hint": "Hunts anything it can see, however far it has to go."
+                },
+                "avoid-front": {
+                    "label": "Avoid the front!",
+                    "hint": "Attacks from range and backs away from anything that reaches it."
+                },
+                "get-away": {
+                    "label": "Get away from here!",
+                    "hint": "Breaks off from every foe. Fights only when cornered."
+                },
+                "wait-there": {
+                    "label": "Wait there!",
+                    "hint": "Holds this spot and swings at whatever walks into reach."
+                },
+                "avoid-trouble": {
+                    "label": "Avoid trouble!",
+                    "hint": "No fighting at all — just follows you."
+                },
+                "group-safety": {
+                    "label": "Group safety!",
+                    "hint": "Stays at your side before anything else."
+                }
+            },
+            "switch": {
+                "action": "Switch to {{name}}",
+                "done": "{{name}} took the lead!",
+                "refuse": {
+                    "no-run": "There is no expedition to lead.",
+                    "not-your-turn": "Wait for your turn first!",
+                    "unknown-ally": "They are not yours to lead with.",
+                    "ally-down": "They have fainted — they cannot take the lead.",
+                    "foe-adjacent": "Not with a foe right beside you!",
+                    "locked": "You cannot change leaders here."
+                }
+            }
         },
         "settings": {
             "interface": {
