@@ -9,6 +9,7 @@ import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
+import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 
 @Component({
     selector: 'app-dungeon-hud-overlay',
@@ -23,6 +24,7 @@ import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
         DungeonFloorCardComponent,
+        DungeonFloorBannerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -31,6 +33,9 @@ import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
             <app-dungeon-status-panel />
             <app-dungeon-minimap />
         </div>
+        <!-- Floor-clock warnings (doc 30 §1.3): centred between the status
+             panel and the right rail, same chrome as the floor label -->
+        <app-dungeon-floor-banner />
         <app-dungeon-message-log />
         <app-dungeon-ground-menu />
         <app-dungeon-damage-trace />

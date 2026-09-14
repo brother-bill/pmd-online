@@ -45,6 +45,13 @@ export interface WeatherState {
     remainingTurns: number;
 }
 
+/** A stairs marker on the minimap; `hidden` draws the secret-room one. */
+export interface MinimapStair {
+    x: number;
+    y: number;
+    hidden: boolean;
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -59,8 +66,10 @@ export interface DungeonTurnState {
     weather: WeatherState | null;
     endReason: DungeonEndReason | null;
     exploredTiles: string[];
-    /** Minimap POIs (engine-synced): stairs + uncollected floor items. */
-    minimapStairs: { x: number; y: number }[];
+    /** Minimap POIs (engine-synced): stairs + uncollected floor items.
+     *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
+     *  reaches this list once the player has actually seen it. */
+    minimapStairs: MinimapStair[];
     minimapItems: { x: number; y: number }[];
     terrainData: number[][] | null;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
@@ -95,6 +104,13 @@ export interface DungeonTurnState {
      * theft happened on, because the rank penalty is settled at run end.
      */
     shopTheftValue: number;
+    /**
+     * Transient HUD banner (doc 30 §1.3 wind warnings): the i18n KEY, not
+     * prose — the overlay owns the lookup, so the banner speaks the player's
+     * language while the message log keeps the engine's own copy. `seq`
+     * bumps on every push so two identical warnings still re-show.
+     */
+    floorBanner: { key: string; seq: number } | null;
 }
 
 const initialState: DungeonTurnState = {
@@ -111,7 +127,7 @@ const initialState: DungeonTurnState = {
     weather: null,
     endReason: null,
     exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
     terrainData: null,
     damageTraces: [],
@@ -126,6 +142,7 @@ const initialState: DungeonTurnState = {
     shopHostile: false,
     onShopCarpet: false,
     shopTheftValue: 0,
+    floorBanner: null,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -176,7 +193,7 @@ export const DungeonTurnStore = signalStore(
                 weather: null,
                 endReason: null,
                 exploredTiles: [],
-    minimapStairs: [] as { x: number; y: number }[],
+    minimapStairs: [] as MinimapStair[],
     minimapItems: [] as { x: number; y: number }[],
                 terrainData: null,
                 damageTraces: [],
@@ -186,6 +203,7 @@ export const DungeonTurnStore = signalStore(
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
+                floorBanner: null,
             });
         },
         setMissionObjectives(missionObjectives: { label: string; done: boolean }[]) {
@@ -265,7 +283,7 @@ export const DungeonTurnStore = signalStore(
         setMoveWheelOpen(open: boolean) {
             patchState(store, { moveWheelOpen: open });
         },
-        setMinimapPois(stairs: { x: number; y: number }[], items: { x: number; y: number }[]) {
+        setMinimapPois(stairs: MinimapStair[], items: { x: number; y: number }[]) {
             patchState(store, { minimapStairs: stairs, minimapItems: items });
         },
         setGroundMenuOpen(open: boolean) {
@@ -433,7 +451,19 @@ export const DungeonTurnStore = signalStore(
                 unpaidItems: [],
                 shopHostile: false,
                 onShopCarpet: false,
+                // The new floor's clock starts at zero, so the old floor's
+                // last wind warning must not still be on screen
+                floorBanner: null,
             });
+        },
+        /**
+         * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
+         * warnings). The overlay translates it and clears itself.
+         */
+        showFloorBanner(key: string) {
+            patchState(store, s => ({
+                floorBanner: { key, seq: (s.floorBanner?.seq ?? 0) + 1 },
+            }));
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });

@@ -521,6 +521,13 @@ props today; the rest are stairs, portals and traps. There is no
 discovered. The 104 tileset `wall`/`floor` sets are free (§5.3) and cover
 every wallpaper and floor the launch needs.
 
+_Updated 2026-09-14 (doc 30 A1/A6): `objects/manifest.json` now exists and is
+read at runtime, and ten of its animated strips — `Flowers_Town_1..5`,
+`Flowers_Tropical_1..5` — ship as catalogue rows, so the count of real props
+is sixteen, not six. They are the `decor` price band (§9) and the first
+pieces whose art animates; `Campfire` is NOT among them, because the dump
+gives it a single frame despite the 2-frame idle this section assumed._
+
 **What launch needs.** A catalogue of **~40 placeable pieces**: 6 existing
 props, ~24 commissioned or generated core pieces (bed, table, two chairs,
 bookshelf, rug ×2, lamp, plant ×2, chest variants, cushion, clock, painting
@@ -567,7 +574,7 @@ Every number lives in `shared/config/balance.config.ts` (`BALANCE`,
 | `homeResidentsByTier` | 0 · 1 · 3 · 6 · 8 | |
 | `wallpaperPrice` | 300 | per swatch, per theme; a floor swatch is the same price |
 | `wareStockSize` | 4 → 10 by rank tier | mirrors `MIN_STOCK`/`MAX_STOCK` (`shop.config.ts:32`) |
-| `furniturePriceBand` | small 150–400 · medium 500–1,200 · large 1,500–4,000 | sell-back at the registry's usual ratio |
+| `furniturePriceBand` | decor 50 · small 260 · medium 850 · large 2,400 | sell-back at the registry's usual ~1/4 ratio. `decor` (doc 30 A6) is the ambient band — the animated flowers — priced so a bed of a dozen costs less than one chair, because a single flower is not a purchase anyone makes |
 
 **Why a sink.** The Persian bank makes carried money safe (collapse-proof by
 construction) and the daily board pays RP *and* Poké, so a mid-game player

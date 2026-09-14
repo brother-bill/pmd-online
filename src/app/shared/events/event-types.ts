@@ -37,6 +37,10 @@ export const AppEvents = {
     FLOOR_CARD: 'floor-card',
     /** Impact feedback: the HUD-free camera shake presets (doc 30 §1.7). */
     SCREEN_SHAKE: 'screen-shake',
+    /** A hidden staircase came into view (doc 30 §1.3) — draw it. */
+    HIDDEN_STAIRS_REVEALED: 'hidden-stairs-revealed',
+    /** The player accepted the hidden staircase: detour to the secret room. */
+    HIDDEN_STAIRS_TAKEN: 'hidden-stairs-taken',
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
@@ -179,6 +183,8 @@ export interface EventMap {
      * that the reduced-motion veto is applied in exactly one place.
      */
     [AppEvents.SCREEN_SHAKE]: { preset: ScreenShakePreset };
+    [AppEvents.HIDDEN_STAIRS_REVEALED]: { x: number; y: number };
+    [AppEvents.HIDDEN_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
     /** Rest: park the run (quicksave) and return home; resume from the board. */

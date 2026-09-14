@@ -355,7 +355,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -388,6 +388,11 @@ export const pmdRunStateSchema = {
             },
         },
         turnCount: {
+            type: 'number',
+        },
+        /** Turns spent on the saved FLOOR (v6) — the floor turn limit and
+         *  its wind warnings (doc 30 §1.3) survive a park. */
+        turnsOnFloor: {
             type: 'number',
         },
         status: {

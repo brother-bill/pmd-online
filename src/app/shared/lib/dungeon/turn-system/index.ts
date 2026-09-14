@@ -41,6 +41,7 @@ export type {
     WeatherType,
     WeatherState,
     DungeonEndReason,
+    MinimapStair,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
 export { CombatResolver } from './combat-resolver';

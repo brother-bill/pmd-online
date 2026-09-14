@@ -63,6 +63,12 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import {
+    animatedPropHandle,
+    ensureAnimatedProp,
+    playAnimatedProp,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { AMBIENT_DEPTH, HUB_AMBIENT_PROPS } from './hub-ambient-props';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
@@ -632,6 +638,11 @@ export class HubWorldScene extends BaseScene {
         this.hubMenu.canOpen = () => !this.cutsceneActive && !this.dialogBusy;
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
+        // Ambient props (doc 30 §3.2, A6). Deliberately NOT awaited, like the
+        // daily visitor: the square is scenery-complete without them and each
+        // one is a separate atlas fetch, so holding the fade-in on them would
+        // trade a visible delay for a flower.
+        void this.createAmbientProps();
         this.hubMenu.onUseMove = moveName => {
             const sprite = this.player?.sprite;
             if (sprite) {
@@ -1694,6 +1705,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             pitParty: state.pitParty,
             lootedTiles: state.lootedTiles,
         });
@@ -1745,6 +1757,7 @@ export class HubWorldScene extends BaseScene {
             inventory: state.inventory,
             party: state.party,
             turnCount: state.turnCount,
+            turnsOnFloor: state.turnsOnFloor,
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
@@ -1901,6 +1914,18 @@ export class HubWorldScene extends BaseScene {
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
             void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
         });
+    }
+
+    /**
+     * Take the west road without walking it (`__pmdTestApi.openPlot`, doc 11).
+     *
+     * The plot is the one scene an e2e cannot otherwise reach: getting there
+     * means pressing left against an exit zone for as long as the fade takes,
+     * on a canvas, at whatever frame rate the runner manages. This is the
+     * same transition the exit fires — `openHubStation`'s sibling.
+     */
+    openDebugPlot(): void {
+        void this.transitionTo(Scenes.Plot, PlotScene, { from: 'hub' });
     }
 
     /** Persian's grant just played — the road opens without a scene reload. */
@@ -2095,6 +2120,41 @@ export class HubWorldScene extends BaseScene {
      * doc 21 §6's third fallback — content that is genuinely optional does
      * not happen, silently.
      */
+    /**
+     * The square's animated scenery (doc 30 §3.2, A6): flower beds around the
+     * stations, the pond's shimmer, the gate's updraft, the assembly post.
+     *
+     * Each sheet is one atlas, fetched once per session and mounted wherever
+     * the table asks for it. Every failure is silent by design — a prop that
+     * does not load is a square with one less flower in it.
+     *
+     * The phase is the prop's INDEX in the table, so two beds of the same
+     * flower are visibly out of step and every player sees the same square.
+     * Under the reduced-motion opt-out every one of them holds frame 0.
+     */
+    private async createAmbientProps(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const reducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
+            const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);
+            // The scene instance is reused across transitions: a load that
+            // lands after the player has walked into a dungeon must not add
+            // a sprite to the square they already left.
+            if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+            if (!ok) continue;
+            const handle = animatedPropHandle(this, this.sheetLoader, prop.sheet);
+            if (!handle) continue;
+            const sprite = this.add
+                .sprite(prop.x, prop.y, handle.texture, handle.stillFrame)
+                .setDepth(prop.depth ?? AMBIENT_DEPTH)
+                .setAlpha(prop.alpha ?? 1);
+            playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
+        }
+    }
+
     private async createDailyVisitor(): Promise<void> {
         const visitId = this.hubVisitId;
         // The scene instance is reused across transitions, so last visit's

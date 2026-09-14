@@ -218,6 +218,59 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
+    /**
+     * Generator `secondary_terrain_density` by dungeon level — the number of
+     * standalone-lake passes made after the 1–3 rivers. Each pass carves a
+     * blob of up to ~64 tiles, and it only ever converts WALL tiles
+     * (`SetSecondaryTerrainOnWall`), so density buys "how much of the rock
+     * between the rooms is water" and can never flood a room or a corridor.
+     *
+     * The generator's own default was 50, which is a swamp. Depth scales it
+     * instead: a starter dungeon gets a stream, the endgame gets a network,
+     * and the traversal advantage of a Water-type leader grows with the
+     * dungeons that are worth bringing one to.
+     *
+     * Density 0 does NOT mean "no water" — the 1–3 rivers run regardless,
+     * and on a DL-3 small floor they alone put ~10 shoreline tiles in front
+     * of the player. It means "a brook, no lakes", which is the right first
+     * impression of the mechanic. Measured shoreline tiles (secondary tiles
+     * a walkable tile actually touches, 12 seeds each): DL 3 → 10, DL 10 at
+     * density 2 → 42, DL 20 at density 4 → 46, DL 60 at density 6 → 64,
+     * against ~160/310/360/400 walkable tiles respectively.
+     */
+    secondaryTerrainDensityByDL: [
+        { maxDL: 5, density: 0 },
+        { maxDL: 14, density: 2 },
+        { maxDL: 30, density: 4 },
+        { maxDL: 100, density: 6 },
+    ],
+    /**
+     * Per-floor chance a hidden staircase spawns alongside the real one.
+     * EoS sits in the low single digits and the whole point is that most
+     * runs never see one — at 0.05 a 20-floor expedition finds roughly one.
+     * Rolled from the floor seed (never per-client), so a party either all
+     * has one on the floor or none of them does.
+     */
+    hiddenStairsChance: 0.05,
+    /** Secret room footprint (the one-floor treasure detour). */
+    secretRoomWidth: 13,
+    secretRoomHeight: 9,
+    /**
+     * Items strewn across the secret room. Generous on purpose — this is
+     * the entire reward for a ~1-in-20-floors find, and unlike a Monster
+     * House it costs the player nothing to clear.
+     */
+    secretRoomItems: 8,
+    /**
+     * Share of a floor's enemies placed ON its secondary terrain rather than
+     * on plain ground, when the terrain can hold anyone at all (water: Water
+     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * enough that the river reads as inhabited without the floor's roster
+     * collapsing into whatever happens to swim.
+     */
+    secondaryTerrainSpawnShare: 0.25,
+
     // ─── In-dungeon Kecleon shop (doc 30 §1.3, G3) ───
     /** Distinct wares on a stall's carpet (inclusive, seeded per floor). */
     dungeonShopStockSize: { min: 4, max: 8 },
@@ -340,6 +393,42 @@ export const BALANCE = {
      * corridor of wall-to-wall enemies.
      */
     maxEnemiesAfterReinforcements: 8,
+
+    // ─── The floor has a clock (doc 30 §1.3 — EoS's turn limit + wind) ───
+    /**
+     * Turns a floor will tolerate before the wind blows the team out. EoS's
+     * number for a regular floor, and the reason belly, Escape Orbs and the
+     * stairs matter at all: without it a floor can be farmed forever and
+     * every resource in the run is optional.
+     *
+     * Counted on the SAME per-floor clock the reinforcements use (the shared
+     * half of the world phase), so in a party it advances once per round for
+     * everyone rather than once per step per client.
+     */
+    floorTurnLimit: 1000,
+    /**
+     * The Pit's own limit. The Pit is an endless descent whose whole pressure
+     * is depth per unit of resources, and its floors are small — 500 keeps a
+     * pit floor a sprint without ever cutting a normal exploration short.
+     *
+     * Boss arenas and dojo mats are the other two exceptions and they get no
+     * number at all: the arena ends by annihilation and has no stairs to run
+     * for, and a bout already has `dojoTurnLimitRounds`. Both pass 0 to
+     * `TurnEngine.setFloorTurnLimit` (0 = the floor has no clock).
+     */
+    pitFloorTurnLimit: 500,
+    /**
+     * The three warnings, by turns REMAINING when each prints (EoS prints
+     * them at limit-250 / -150 / -50). Paired with their i18n key here so a
+     * retuned threshold can't drift away from the line that announces it.
+     */
+    floorWindWarnings: [
+        { turnsLeft: 250, key: 'story.dungeon.wind.stirring' },
+        { turnsLeft: 150, key: 'story.dungeon.wind.approaching' },
+        { turnsLeft: 50, key: 'story.dungeon.wind.windy' },
+    ],
+    /** How long a wind warning holds the HUD banner, in ms. */
+    floorWindBannerMs: 2600,
     /** Extra enemies a sprung Monster House pours into its room. */
     monsterHouseWaveSize: 5,
     /** Sight range in corridors (2 tiles in original PMD). */
@@ -674,6 +763,13 @@ export const BALANCE = {
      * registry's usual ~1/4 ratio, applied in the furniture registry.
      */
     furniturePriceBand: {
+        /**
+         * Ambient decorations (doc 30 A6): the animated flowers. A bed is a
+         * dozen of them, so this band is a fifth of `small` — buying enough
+         * to fill a yard has to cost less than the cabin deed, or nobody
+         * plants the second one.
+         */
+        decor: { buy: 50, sell: 12 },
         small: { buy: 260, sell: 65 },
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },
@@ -840,6 +936,15 @@ export function getFloorItemDensity(dungeonLevel: number): number {
         if (dungeonLevel <= entry.maxDL) return entry.density;
     }
     return BALANCE.floorItemDensityByDL[BALANCE.floorItemDensityByDL.length - 1].density;
+}
+
+/** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */
+export function getSecondaryTerrainDensity(dungeonLevel: number): number {
+    for (const entry of BALANCE.secondaryTerrainDensityByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.density;
+    }
+    return BALANCE.secondaryTerrainDensityByDL[BALANCE.secondaryTerrainDensityByDL.length - 1]
+        .density;
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */

@@ -160,6 +160,12 @@ export class FloorSyncService {
      * the host is the one that pours the wave in.
      */
     onShopTurnedHostile?: (byPeerId: string) => void;
+    /**
+     * The host's floor clock ran out (doc 30 §1.3): the wind takes the whole
+     * party, so every non-host settles the same collapse off this event
+     * rather than off its own copy of the counter.
+     */
+    onWindEjected?: () => void;
     /** The host spawned a reinforcement — replicate it locally (non-hosts). */
     onEnemyReinforced?: (spawn: {
         enemyId: string;
@@ -597,6 +603,17 @@ export class FloorSyncService {
         this.broadcastAndApply([this.host.reinforceEnemy(enemyId, species, level, at, shiny)]);
     }
 
+    /**
+     * The host's floor clock ran out — order the eject for the party (doc 30
+     * §1.3). A non-host that somehow gets here does nothing: its own engine
+     * waits for the host's event, which is the point of routing it through
+     * the table at all.
+     */
+    hostAnnounceWindEject(): void {
+        if (!this.host || !this.state) return;
+        this.broadcastAndApply([this.host.windEject()]);
+    }
+
     /** The host's enemy phase resolved one action — replicate it everywhere. */
     hostAnnounceEnemyAction(
         enemyId: string,
@@ -844,6 +861,11 @@ export class FloorSyncService {
         // Enemy lifecycle (doc 10 §2): the author already applied it locally
         if (event.body.kind === 'enemyDefeated' && event.body.byPeerId !== this.session.selfId) {
             this.onEnemyDefeated?.(event.body.enemyId, event.body.byPeerId);
+        }
+        // The floor's clock ran out (doc 30 §1.3). The host already settled
+        // its own collapse before broadcasting; the rest follow here.
+        if (event.body.kind === 'windEjected' && !this.host) {
+            this.onWindEjected?.();
         }
         if (event.body.kind === 'enemyReinforced' && !this.host) {
             this.onEnemyReinforced?.({

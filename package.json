@@ -24,6 +24,7 @@
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
         "measure:sprite-load": "node --experimental-strip-types scripts/measure-sprite-load.ts",
         "emit:hub-obstacles": "node --experimental-strip-types scripts/emit-hub-obstacles.ts",
+        "emit:objects-manifest": "node --experimental-strip-types scripts/emit-objects-manifest.ts",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
         "audit:move-vfx": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",

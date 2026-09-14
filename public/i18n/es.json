@@ -1350,7 +1350,17 @@
                 "bell": "Bell",
                 "lantern_paper": "Paper Lantern",
                 "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque"
+                "bidoof_plaque": "Bidoof Plaque",
+                "flowers_town_1": "Flores amarillas",
+                "flowers_town_2": "Flores rojas",
+                "flowers_town_3": "Macizo de flores",
+                "flowers_town_4": "Mata de brotes",
+                "flowers_town_5": "Mata de capullos",
+                "flowers_tropical_1": "Flores del ocaso",
+                "flowers_tropical_2": "Ramo tropical",
+                "flowers_tropical_3": "Flores costeras",
+                "flowers_tropical_4": "Jardín isleño",
+                "flowers_tropical_5": "Flores de coral"
             },
             "editor": {
                 "title": "Home Editor",
@@ -2040,6 +2050,15 @@
                 "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
+            }
+        },
+        "dungeon": {
+            "wind": {
+                "stirring": "Algo se agita…",
+                "approaching": "Algo se acerca…",
+                "windy": "Empieza a soplar el viento…",
+                "blew-out": "¡El viento te echó fuera de la mazmorra!",
+                "banner-label": "Aviso del piso"
             }
         }
     },

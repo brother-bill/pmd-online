@@ -218,6 +218,37 @@ export class TestApiService {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /**
+             * The live floor tile at (x, y): its DmaType, which secondary
+             * terrain this dungeon runs, and whether the LEADER may stand
+             * there (doc 30 §1.3). Reads the engine's own predicate, so a
+             * probe asserts the shipped rule rather than a copy of it.
+             * Null outside a run, or off the grid.
+             */
+            tileAt: (x: number, y: number) =>
+                this.turnEngine?.describeTile({ x, y }) ?? null,
+            /** Same, for wherever the leader is standing right now. */
+            tileUnderPlayer: () => {
+                const player = this.store.playerEntity();
+                if (!player) return null;
+                return this.turnEngine?.describeTile(player.position) ?? null;
+            },
+            /** This floor's staircases, incl. the hidden one and whether it's been seen. */
+            stairs: () => this.store.minimapStairs(),
+            /**
+             * The floor's own clock (doc 30 §1.3): turns spent on this floor
+             * and the limit in force (0 = none — a boss arena or a dojo mat).
+             * `setTurnsOnFloor` winds it forward so a probe can reach the
+             * wind in one step instead of a thousand. Null outside a run.
+             */
+            floorClock: () =>
+                this.turnEngine
+                    ? {
+                          turnsOnFloor: this.turnEngine.getTurnsOnFloor(),
+                          limit: this.turnEngine.getFloorTurnLimit(),
+                      }
+                    : null,
+            setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -517,6 +548,32 @@ export class TestApiService {
             leaveHomeVisit: () => {
                 this.homeVisits.end();
                 return true;
+            },
+
+            /**
+             * Take the west road to the plot (doc 22 §2) without walking it.
+             * Fires the hub's own transition, so the scene comes up exactly
+             * as it does in play; poll `currentScene()` for 'PlotScene'.
+             */
+            openPlot: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugPlot?: () => void;
+                };
+                if (!scene?.openDebugPlot) return false;
+                scene.openDebugPlot();
+                return true;
+            },
+
+            /**
+             * Step into the house on the plot. Resolves true only when a real
+             * ROOM is on screen — at tier 0 the door opens onto an empty
+             * tent, and a probe asserting on furniture needs to know that.
+             */
+            openPlotHouse: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    openDebugInterior?: () => Promise<boolean>;
+                };
+                return (await scene?.openDebugInterior?.()) ?? false;
             },
             /**
              * Apply a status to the live player through the real
