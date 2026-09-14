@@ -4,6 +4,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
@@ -50,6 +51,28 @@ import type {
     GalleryKind,
     GalleryVerdict,
 } from '../../../shared/lib/gallery/asset-gallery';
+
+/**
+ * Every name a display object can be found by in the scene census.
+ *
+ * `texture.key` is the obvious one and is what a Sprite or an Image
+ * answers. A **TileSprite does not**: it renders through a canvas texture
+ * it creates for itself, so its `texture.key` is a fresh UUID and the art
+ * it was built from is on `displayTexture` (Phaser's `TileSprite#setFrame`
+ * reads the same field). A weather overlay is a TileSprite, which is why
+ * the plain key lookup could not see one. `name` is the last resort, for
+ * objects a probe labels deliberately.
+ */
+function sceneObjectKeys(object: unknown): string[] {
+    const o = object as {
+        texture?: { key?: string };
+        displayTexture?: { key?: string };
+        name?: string;
+    };
+    return [o.texture?.key, o.displayTexture?.key, o.name].filter(
+        (k): k is string => typeof k === 'string' && k.length > 0,
+    );
+}
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -255,6 +278,14 @@ export class TestApiService {
                       }
                     : null,
             setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
+            /**
+             * Force the floor's sky (doc 17) — the overlay polls this store
+             * signal, so setting it here is exactly what a weather move or a
+             * seeded floor roll does. `turns` defaults to an ambient floor's
+             * lifetime; pass a small number to watch it expire.
+             */
+            setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
+            clearWeather: () => this.store.clearWeather(),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
@@ -878,7 +909,7 @@ export class TestApiService {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 return scene.children.list
-                    .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
+                    .map(o => sceneObjectKeys(o).find(k => k.includes(substr)) ?? '')
                     .filter(k => k.includes(substr));
             },
 
@@ -922,23 +953,26 @@ export class TestApiService {
 
             /**
              * Full render state of live display objects whose texture key
-             * matches `substr` — "the event fired and a sprite exists" is not
-             * the same as "the player saw it": this exposes the properties
-             * that make a particle invisible (alpha/visible/scale/depth,
-             * off-camera position, an animation with no frames playing).
+             * (or `displayTexture`, or `name`) matches `substr` — "the event
+             * fired and a sprite exists" is not the same as "the player saw
+             * it": this exposes the properties that make a particle
+             * invisible (alpha/visible/scale/depth, off-camera position, an
+             * animation with no frames playing).
              */
             sceneSprites: (substr: string) => {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return [];
                 const cam = scene.cameras?.main;
                 return scene.children.list
-                    .filter(o =>
-                        ((o as { texture?: { key?: string } }).texture?.key ?? '').includes(substr),
-                    )
+                    .filter(o => sceneObjectKeys(o).some(k => k.includes(substr)))
                     .map(o => {
                         const s = o as unknown as {
                             texture?: { key?: string };
                             frame?: { name?: string };
+                            /** TileSprite: the SOURCE art (see sceneObjectKeys). */
+                            displayTexture?: { key?: string };
+                            displayFrame?: { name?: string };
+                            name?: string;
                             x: number;
                             y: number;
                             alpha?: number;
@@ -954,8 +988,13 @@ export class TestApiService {
                             };
                         };
                         return {
-                            texture: s.texture?.key,
-                            frame: s.frame?.name,
+                            // A TileSprite renders through its own canvas
+                            // texture, so `texture` there is a UUID and
+                            // `displayTexture` is the art — report both, and
+                            // let the caller match on whichever it meant.
+                            texture: s.displayTexture?.key ?? s.texture?.key,
+                            frame: s.displayFrame?.name ?? s.frame?.name,
+                            name: s.name || undefined,
                             x: Math.round(s.x),
                             y: Math.round(s.y),
                             alpha: s.alpha,
