@@ -29,6 +29,7 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
@@ -3303,115 +3304,17 @@ export class DungeonScene extends BaseScene {
             this.player.useMove(data.animationName);
         });
 
-        this.onBus(
-            AppEvents.PLAY_PARTICLE,
-            async (data: {
-                key: string;
-                mode?: 'once' | 'for' | 'to';
-                durationMs?: number;
-                distanceTiles?: number;
-                direction?:
-                    | 'down'
-                    | 'down-right'
-                    | 'right'
-                    | 'up-right'
-                    | 'up'
-                    | 'up-left'
-                    | 'left'
-                    | 'down-left';
-                worldX?: number;
-                worldY?: number;
-                targetWorldX?: number;
-                targetWorldY?: number;
-            }) => {
-                if (!this.player?.sprite) return;
-
-                // Resolve all particle layers (multi-part moves like Petal Dance)
-                const allKeys = this.particleLoader.resolveAllParticleKeys(data.key);
-                // Fall back to single-key resolution for simple particles
-                const keys =
-                    allKeys.length > 0
-                        ? allKeys
-                        : (() => {
-                              const k = this.particleLoader.resolveParticleKey(data.key);
-                              return k ? [k] : [];
-                          })();
-
-                if (keys.length === 0) {
-                    console.debug(`[Particle] No manifest match for key "${data.key}", skipping`);
-                    return;
-                }
-
-                const dir = data.direction ?? 'down';
-                const playerCenter = this.player.sprite.getCenter();
-                const posX = data.worldX ?? playerCenter.x;
-                const posY = data.worldY ?? playerCenter.y;
-
-                // Play all particle layers in parallel
-                const playLayer = async (resolvedKey: string) => {
-                    switch (data.mode) {
-                        case 'once':
-                            await this.particleLoader.playOnceAt(
-                                this,
-                                resolvedKey,
-                                posX,
-                                posY,
-                                dir,
-                            );
-                            break;
-
-                        case 'for': {
-                            const ms = Math.max(0, data.durationMs ?? 2000);
-                            await this.particleLoader.playForAt(
-                                this,
-                                resolvedKey,
-                                posX,
-                                posY,
-                                ms,
-                                dir,
-                            );
-                            break;
-                        }
-
-                        case 'to': {
-                            let targetX: number;
-                            let targetY: number;
-
-                            if (data.targetWorldX != null && data.targetWorldY != null) {
-                                targetX = data.targetWorldX;
-                                targetY = data.targetWorldY;
-                            } else {
-                                const tiles = data.distanceTiles ?? 3;
-                                const tile = this.getTileSize();
-                                const v = this.dirToVec(dir);
-                                targetX = posX + v.x * tiles * tile;
-                                targetY = posY + v.y * tiles * tile;
-                            }
-
-                            await this.particleLoader.playTo(
-                                this,
-                                resolvedKey,
-                                posX,
-                                posY,
-                                targetX,
-                                targetY,
-                                {
-                                    dir,
-                                    speed: 220,
-                                },
-                            );
-                            break;
-                        }
-
-                        default:
-                            await this.particleLoader.playAt(this, resolvedKey, posX, posY, dir);
-                            break;
-                    }
-                };
-
-                await Promise.all(keys.map(k => playLayer(k)));
-            },
-        );
+        // One handler for the app's single move-VFX channel; the scene owns
+        // only the anchor (see playParticleEvent).
+        this.onBus(AppEvents.PLAY_PARTICLE, data => {
+            const sprite = this.player?.sprite;
+            if (!sprite) return;
+            const center = sprite.getCenter();
+            void playParticleEvent(this, this.particleLoader, data, {
+                x: center.x,
+                y: center.y,
+            });
+        });
 
         // Beams (doc 30 §3.3). Tile geometry only, exactly like the peer VFX
         // replay — an observer renders a teammate's beam from the event
@@ -3422,35 +3325,6 @@ export class DungeonScene extends BaseScene {
                 holdMs: data.holdMs,
             });
         });
-    }
-
-    private getTileSize(): number {
-        // Try to read from your config/renderer; fallback to 16
-        const cfg: any = DungeonConfig as any;
-        return cfg?.TILE?.SIZE ?? cfg?.TILE?.W ?? cfg?.TILE?.WIDTH ?? 16;
-    }
-
-    private dirToVec(d: string): { x: number; y: number } {
-        switch (d) {
-            case 'down':
-                return { x: 0, y: 1 };
-            case 'down-right':
-                return { x: 1, y: 1 };
-            case 'right':
-                return { x: 1, y: 0 };
-            case 'up-right':
-                return { x: 1, y: -1 };
-            case 'up':
-                return { x: 0, y: -1 };
-            case 'up-left':
-                return { x: -1, y: -1 };
-            case 'left':
-                return { x: -1, y: 0 };
-            case 'down-left':
-                return { x: -1, y: 1 };
-            default:
-                return { x: 0, y: 1 };
-        }
     }
 
     private openPokemonSelector() {

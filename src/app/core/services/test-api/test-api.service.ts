@@ -45,6 +45,11 @@ import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-c
 import { CoinFlipDialogComponent } from '../../../shared/components/dialog/coin-flip-dialog/coin-flip-dialog.component';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { AssetGalleryService } from '../gallery/asset-gallery.service';
+import type {
+    GalleryKind,
+    GalleryVerdict,
+} from '../../../shared/lib/gallery/asset-gallery';
 
 /** Hub stations e2e can open directly (same components + data the hub scene opens). */
 const HUB_STATION_DIALOGS: Record<
@@ -105,6 +110,7 @@ export class TestApiService {
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly gallery = inject(AssetGalleryService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -831,6 +837,44 @@ export class TestApiService {
                 return scene.children.list
                     .map(o => (o as { texture?: { key?: string } }).texture?.key ?? '')
                     .filter(k => k.includes(substr));
+            },
+
+            /**
+             * The F3 asset gallery (doc 30 §4, ticket A4). `list(kind)` is
+             * the tab's rows built from the live manifests; `play(kind, key)`
+             * drives the hub's preview stage and resolves false when the key
+             * is unknown, its files 404, or no scene has registered a stage.
+             * `open`/`close` drive the panel itself so a probe can assert the
+             * DOM as well as the canvas.
+             *
+             *   await __pmdTestApi.gallery.open('beams')
+             *   await __pmdTestApi.gallery.play('beams', 'Lightning')
+             *   __pmdTestApi.sceneSprites('sheet:beam:')  // frames advancing
+             */
+            gallery: {
+                list: (kind: string) =>
+                    this.gallery.rows(kind as GalleryKind).map(row => ({ ...row })),
+                play: (kind: string, key: string) => this.gallery.play(kind as GalleryKind, key),
+                open: (kind?: string) => {
+                    if (kind) this.gallery.kind.set(kind as GalleryKind);
+                    this.gallery.setOpen(true);
+                },
+                close: () => this.gallery.setOpen(false),
+                state: () => ({
+                    open: this.gallery.open(),
+                    kind: this.gallery.kind(),
+                    selectedKey: this.gallery.selectedKey(),
+                    fps: this.gallery.fps(),
+                    loop: this.gallery.loop(),
+                    hasStage: this.gallery.hasStage(),
+                }),
+                verdicts: () => ({ ...this.gallery.allVerdicts() }),
+                setVerdict: (kind: string, key: string, verdict: string | null) =>
+                    this.gallery.setVerdict(
+                        kind as GalleryKind,
+                        key,
+                        verdict as GalleryVerdict | null,
+                    ),
             },
 
             /**

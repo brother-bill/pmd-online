@@ -141,13 +141,23 @@ export class ParticleLoaderService {
         });
     }
 
+    /** This key's atlas 404'd — the flag the asset gallery shows as "broken". */
+    isMissing(key: string): boolean {
+        return this.missing.has(key);
+    }
+
     /**
      * Load for a play call: a missing asset (CDN 404) must degrade to
      * "no particle", never an unhandled rejection — a peer's attack replay
      * or combat VFX is fire-and-forget and a throw would surface as a page
      * error (and kill the caller's async chain).
+     *
+     * Public because the asset gallery (doc 30 §4) needs the ANSWER, not
+     * just the degradation: it plays through `AppEvents.PLAY_PARTICLE` like
+     * everything else, and that path deliberately cannot report a 404 back,
+     * so the gallery pre-loads here and reads the boolean.
      */
-    private async ensureLoadedSafe(scene: Phaser.Scene, key: string): Promise<boolean> {
+    async ensureLoadedSafe(scene: Phaser.Scene, key: string): Promise<boolean> {
         if (this.missing.has(key)) return false;
         try {
             await this.ensureLoaded(scene, key);
