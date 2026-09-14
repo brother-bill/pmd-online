@@ -3167,6 +3167,14 @@ export class DungeonScene extends BaseScene {
         // floor while an intent round-trips — and in a party the intent goes
         // out so the HOST spawns one authoritative posse for everyone.
         this.onBus(AppEvents.KECLEON_THEFT, () => {
+            // A theft committed as the run ENDS (Escape Orb, the run-end
+            // catch-all) is bookkeeping, not a fight: the rank penalty still
+            // lands, but there is nobody left on the floor to hunt and the
+            // hub's own BGM is two frames away.
+            if (this.dungeonTurnStore.endReason() !== null) {
+                this.dungeonTurnStore.setShopHostile(true);
+                return;
+            }
             if (this.session.isActive()) {
                 this.floorSync.reportKecleonTheft();
                 // The host's own theft is ordered back to it through
