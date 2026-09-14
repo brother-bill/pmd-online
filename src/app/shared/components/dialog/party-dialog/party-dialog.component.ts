@@ -194,7 +194,7 @@ import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
                 font: inherit;
                 letter-spacing: 3px;
                 text-transform: uppercase;
-                padding: 5px 8px;
+                padding: 6px 8px;
                 width: 120px;
             }
 

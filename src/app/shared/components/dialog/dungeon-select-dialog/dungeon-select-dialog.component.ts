@@ -13,7 +13,6 @@ import {
     enemyLevelForFloor,
     rankBand,
 } from '../../../config/dungeon-registry';
-import { BALANCE } from '../../../config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import {
     RAID_FLOORS,
@@ -43,9 +42,6 @@ interface DungeonRow {
     /** The boss's level, above the whole floor ramp. */
     bossLv: number;
 }
-
-/** Party-vs-dungeon readiness (null = no party to compare yet). */
-type Readiness = 'ready' | 'under';
 
 /**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
@@ -81,37 +77,32 @@ type Readiness = 'ready' | 'under';
             <button type="button" class="dungeon-row pit-row" (click)="enterPit()">
                 <span class="index">∞</span>
                 <span class="name">
-                    {{ pitName }}
+                    <span class="label">{{ pitName }}</span>
                     <small class="boss">Endless · everyone starts at Lv 5 · shiny trials every
                         {{ pitBossInterval }}F</small>
                 </span>
-                <span class="meta"><span class="band">Special</span></span>
+                <span class="meta"
+                    ><span class="meta-row"><span class="band">Special</span></span
+                ></span>
             </button>
             }
             @if (raidUnlocked()) {
             <button type="button" class="dungeon-row raid-row" (click)="enterRaid()">
                 <span class="index">✨</span>
                 <span class="name">
-                    {{ raidName() }}
+                    <span class="label">{{ raidName() }}</span>
                     <small class="boss">
                         Weekly raid · {{ raidFloors }}F · shiny legendary
                         @if (raidClaimed()) { · already claimed this week } @else { · unclaimed }
                     </small>
                 </span>
                 <span class="meta">
-                    <span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span>
+                    <span class="meta-row"
+                        ><span class="band">{{ raidClaimed() ? 'Help out' : 'Raid' }}</span></span
+                    >
                     <span class="level">{{
                         levelRangeLabel(raidLevels.min, raidLevels.max, raidLevels.boss)
                     }}</span>
-                    @if (readiness(raidLevels.min); as r) {
-                    <span
-                        class="readiness"
-                        [class.under]="r === 'under'"
-                        [attr.aria-label]="readinessAria(r, raidLevels.min)">
-                        <span aria-hidden="true">{{ r === 'under' ? '⚠' : '✓' }}</span>
-                        {{ readinessLabel(r) }}
-                    </span>
-                    }
                 </span>
             </button>
             }
@@ -138,11 +129,18 @@ type Readiness = 'ready' | 'under';
                         (click)="choose(row)">
                         <span class="index">{{ row.def.index }}</span>
                         <span class="name">
-                            {{ row.unlocked ? row.def.displayName : '???' }}
+                            <span class="label">{{
+                                row.unlocked ? row.def.displayName : '???'
+                            }}</span>
                             <small class="boss" [class.hidden-boss]="!row.cleared">
                                 {{ row.unlocked ? bossLabel(row) : '' }}
                             </small>
                         </span>
+                        <!-- Two lines, both of them stated boxes: markers on top,
+                             the level range under it. Nothing here carries an
+                             aria-label — the button's accessible name is its
+                             visible text (2.5.3), and a labelled span inside it
+                             would REPLACE that text in the computed name. -->
                         <span class="meta">
                             @if (row.unlocked) {
                             <span class="meta-row">
@@ -161,16 +159,8 @@ type Readiness = 'ready' | 'under';
                             <span class="level">{{
                                 levelRangeLabel(row.levelMin, row.levelMax, row.bossLv)
                             }}</span>
-                            @if (readiness(row.levelMin); as r) {
-                            <span
-                                class="readiness"
-                                [class.under]="r === 'under'"
-                                [attr.aria-label]="readinessAria(r, row.levelMin)">
-                                <span aria-hidden="true">{{ r === 'under' ? '⚠' : '✓' }}</span>
-                                {{ readinessLabel(r) }}
-                            </span>
-                            } } @else {
-                            <span class="band">Locked</span>
+                            } @else {
+                            <span class="meta-row"><span class="band">Locked</span></span>
                             }
                         </span>
                     </button>
@@ -281,7 +271,12 @@ type Readiness = 'ready' | 'under';
                 color: inherit;
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                padding: 6px 10px;
+                /* 7px + the 1px border = content starts 8px in on every side.
+                   The dialog focus ring is drawn INSET (styles.scss: 2px at
+                   -3px), so it occupies the 3-5px band inside the border box;
+                   at the old 6px/10px the ring was landing ON the row's text
+                   rather than beside it (playtest 2026-09-14). */
+                padding: 7px 12px;
                 margin-bottom: 4px;
                 cursor: pointer;
                 text-align: left;
@@ -289,10 +284,23 @@ type Readiness = 'ready' | 'under';
 
             /* Windowed rows must be pixel-uniform or the list's height (and
                with it the rail's position) jumps between pages: an unlocked
-               row stacks band/level/readiness in .meta while a locked one
-               renders a single "Locked" span. A fixed count of fixed rows is
-               the retro shape anyway — and with pageSize="auto" it is also
-               what the measured window divides by.
+               row stacks markers over a level range in .meta while a locked
+               one renders a single "Locked" span. A fixed count of uniform
+               rows is the retro shape anyway — and with pageSize="auto" it is
+               also what the measured window divides by.
+
+               A MIN height, not a height, and no overflow: hidden. The fixed
+               40px box used to clip whatever overshot it, which is what ate
+               the level range on any row carrying both a ★ and the old
+               readiness chip: the budget assumed Pokemon-MD's tight 'normal'
+               line box and ★ ⚠ ✓ 📋 are not in that font, so they were laid
+               out by a ~1.2-line-height fallback face. Uniformity now comes
+               from every line in the row STATING its box (see below) and from
+               nothing being allowed to wrap, so the arithmetic is closed:
+
+                 name column  label 13 x 1    + boss 10 x 1   = 23
+                 meta column  meta-row min 12 + level 11 x 1  = 23
+                 row          23 + 14 padding + 2 border      = 39 <= 40
 
                The pinned pit/raid banners take the same height. They used to
                wrap their blurb to two and three lines, which cost the list
@@ -303,17 +311,16 @@ type Readiness = 'ready' | 'under';
             .pit-row,
             .raid-row {
                 box-sizing: border-box;
-                /* 40, down from 46. The tallest thing in a row is the meta
-                   column's three stacked lines (band/level/readiness) at
-                   ~24px plus 12px of padding, so 46 was six px of slack
-                   priced in rows — and a row is the unit this whole dialog
-                   is short of. */
-                height: calc(40px * var(--ui-font-scale, 1));
-                overflow: hidden;
+                min-height: calc(40px * var(--ui-font-scale, 1));
             }
 
-            .pit-row .boss,
-            .raid-row .boss {
+            /* Every row line ellipses rather than wrapping: a wrapped line is
+               a taller row, and one taller row desynchronises the measured
+               window from the rows it is measuring. */
+            .label,
+            .boss,
+            .band,
+            .level {
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -335,6 +342,9 @@ type Readiness = 'ready' | 'under';
 
             .index {
                 width: 2.2em;
+                /* Stated like every other line here — the pinned rows put ∞
+                   and ✨ in this slot, and those are fallback-face glyphs. */
+                line-height: 1;
                 opacity: 0.7;
             }
 
@@ -346,9 +356,24 @@ type Readiness = 'ready' | 'under';
                 min-width: 0;
             }
 
+            /* Screen space (a CDK pane is zoomed), so every line states its
+               box or 'normal' is re-resolved — and re-rounded to whole device
+               pixels — at each used font size: ui-scale.config.ts's
+               UI_FONT_LINE_HEIGHT note. These take 1 rather than that 0.625
+               because they are NOT all game-font text: a dungeon name can
+               carry an em dash ("Aegis Cave — Rock"), a boss line a species
+               glyph Pokemon-MD lacks, and 0.625 is the game font's own box —
+               it would size those lines by a face they are not rendered in
+               and clip the glyph against the ellipsis overflow. */
+            .label {
+                display: block;
+                line-height: 1;
+            }
+
             .boss {
                 display: block;
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
                 opacity: 0.6;
             }
 
@@ -359,38 +384,42 @@ type Readiness = 'ready' | 'under';
             .meta {
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                /* No gap: .meta-row's min box is the separation, and it is
+                   there whether or not the row has markers to show. */
                 align-items: flex-end;
             }
 
+            /* A stated box, so a row with a ★ and a row without one are the
+               same height: ★ and 📋 fall back to a system face whose line box
+               is taller than the game font's, and THAT is what used to push
+               the third line out of the old fixed-height row. */
             .meta-row {
                 display: flex;
                 gap: 8px;
                 align-items: center;
+                min-height: calc(12px * var(--ui-font-scale, 1));
             }
 
             .band {
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
                 opacity: 0.8;
             }
 
             .level {
                 color: #80d8ff;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                white-space: nowrap;
+                line-height: 1;
             }
 
-            .readiness {
+            .cleared,
+            .missions {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                opacity: 0.75;
-                white-space: nowrap;
-            }
-
-            /* Colour is reinforcement only — the text + aria-label carry the
-               warning on their own (WCAG 2.2 AA, 1.4.1). */
-            .readiness.under {
-                color: #ffb74d;
-                opacity: 1;
+                /* Glyphs the game font does not have: line-height 1 against
+                   their own size, the same call pmd-cursor-rail makes for
+                   ▲/▼, and the row's box is stated above rather than left to
+                   whichever fallback face renders them. */
+                line-height: 1;
             }
 
             .cleared {
@@ -398,7 +427,6 @@ type Readiness = 'ready' | 'under';
             }
 
             .missions {
-                font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #a5d6a7;
             }
 
@@ -452,7 +480,7 @@ type Readiness = 'ready' | 'under';
             }
 
             .action {
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
 
             .action.enter {
@@ -525,49 +553,26 @@ export class DungeonSelectDialogComponent {
     constructor() {
         void this.loadMissionCounts();
         void this.loadRaidClaim();
-        // The list needs the party up front for the readiness markers.
+        // Loaded on open rather than on choose(): the confirm panel is one
+        // keypress away and must not render an empty party for a frame.
         void this.save.getParty().then(party => this.party.set(party));
     }
 
-    // ─── Level display + readiness (this ticket: tell the truth up front) ───
-
-    /** `Lv. min–max · Boss Lv. boss`, always derived from config functions. */
-    protected levelRangeLabel(min: number, max: number, boss: number): string {
-        return this.trans.instant('dungeon_select.level_range', { min, max, boss }) as string;
-    }
+    // ─── Level display (tell the truth up front) ───
 
     /**
-     * Local party's average level — the readiness yardstick. Online peers are
-     * deliberately ignored: the marker is about YOUR team's exposure, and the
-     * roster party is what you bring either way.
+     * `Lv. min–max · Boss Lv. boss`, always derived from config functions.
+     *
+     * This IS the under-level warning now. The row used to carry a second,
+     * derived chip ("In range" / "Under-levelled") comparing the party's
+     * average against this range; it was display-only, nothing gated on it,
+     * and it was the third stacked line that overflowed the row (playtest
+     * 2026-09-14). The numbers say the same thing without a line of their
+     * own — and without an aria-label on a span that replaced the button's
+     * visible name.
      */
-    protected readonly partyAvgLevel = computed<number | null>(() => {
-        const party = this.party();
-        if (party.length === 0) return null;
-        return Math.round(party.reduce((sum, m) => sum + m.level, 0) / party.length);
-    });
-
-    /** Compare the party average against a dungeon's opening enemy level. */
-    protected readiness(openingLevel: number): Readiness | null {
-        const avg = this.partyAvgLevel();
-        if (avg === null) return null;
-        return avg < openingLevel - BALANCE.underLevelWarningMargin ? 'under' : 'ready';
-    }
-
-    protected readinessLabel(state: Readiness): string {
-        return this.trans.instant(
-            state === 'under' ? 'dungeon_select.under_leveled' : 'dungeon_select.in_range',
-        ) as string;
-    }
-
-    /** Full-sentence accessible name — the glyphs alone say nothing to a SR. */
-    protected readinessAria(state: Readiness, openingLevel: number): string {
-        return this.trans.instant(
-            state === 'under'
-                ? 'dungeon_select.readiness_under'
-                : 'dungeon_select.readiness_ready',
-            { avg: this.partyAvgLevel() ?? 0, min: openingLevel },
-        ) as string;
+    protected levelRangeLabel(min: number, max: number, boss: number): string {
+        return this.trans.instant('dungeon_select.level_range', { min, max, boss }) as string;
     }
 
     /** Boss identity is a mystery until the first clear (doc 08 §1 silhouette). */
@@ -640,7 +645,7 @@ export class DungeonSelectDialogComponent {
     }
 
     private async loadConfirmPanel(): Promise<void> {
-        // Party is already loaded on open (readiness markers need it).
+        // Party is already loaded on open (see the constructor).
         const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
         const total = bag.reduce((sum, e) => sum + e.qty, 0);
         this.bagSummary.set(`${bag.length}/${cap} slots used · ${total} items carried`);

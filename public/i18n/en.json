@@ -3,10 +3,6 @@
     "common_settings": "Settings",
     "dungeon_select": {
         "level_range": "Lv. {{min}}–{{max}} · Boss Lv. {{boss}}",
-        "in_range": "In range",
-        "under_leveled": "Under-levelled",
-        "readiness_ready": "Your party's average level {{avg}} is within range for this dungeon",
-        "readiness_under": "Warning: your party's average level {{avg}} is far below the level {{min}} enemies here",
         "list": "Dungeons, {{total}} in all"
     },
     "natures": {

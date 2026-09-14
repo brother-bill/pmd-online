@@ -292,11 +292,11 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                 min-width: 44px;
                 min-height: 44px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 4px 8px;
+                padding: 6px 8px;
             }
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
             }
         `,
     ],

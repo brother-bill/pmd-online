@@ -160,6 +160,14 @@ What each one settled, where it is not obvious from the code:
   the pond is walkable, the house editor answers the pad and custom bindings,
   Space toggles checkboxes, hub dialogue blips, and "signed in" reads the
   session rather than the profile fetch.
+- **2026-09-14, the inset ring's other half.** The gate's rows clipped their
+  level range on any dungeon carrying a ★, and the ring painted over the
+  letters. Both came from the same place: a row budget derived from the game
+  font's line box for text that includes glyphs the game font does not have,
+  and a ring drawn 3–5px inside a control that reserved 2px. Doc 29 §6.1 has
+  the arithmetic; the readiness chip was removed to make room (doc 02 §3),
+  and `--pmd-ring-clearance` + the audit in `dialog-focus-indicator.spec.ts`
+  make the clearance a rule — it found 50 rules across 26 components.
 
 Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven
 throughout. M0–M2 make the single-player loop *fun*; M3–M5 make it *persistent*;

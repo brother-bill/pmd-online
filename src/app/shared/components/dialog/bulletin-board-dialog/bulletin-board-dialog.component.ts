@@ -280,7 +280,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px;
+                padding: 6px;
                 cursor: pointer;
             }
 
@@ -371,7 +371,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 
             .action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 2px 10px;
+                padding: 6px 10px;
                 align-self: flex-start;
             }
 
@@ -398,7 +398,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
                 margin-top: 10px;
                 align-self: flex-end;
                 font: inherit;
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
         `,
     ],

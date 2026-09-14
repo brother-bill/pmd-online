@@ -29,6 +29,11 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
  *    the control that carries DOM focus, so the two cannot disagree.
  * 3. No dialog re-inlines a focus ring — the recipe that produced three
  *    invisible copies of it.
+ * 4. Every control leaves the ring ROOM. Inset means the ring is painted in
+ *    the band just inside each control's border edge, so a control with
+ *    less clearance than the band is deep paints the cursor through its own
+ *    text — reported at the dungeon gate on 2026-09-14 and, once measured,
+ *    true of 50 rules across 26 dialogs.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -36,7 +41,19 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const APP_ROOT = nodeProcess?.cwd() ?? '';
 const DIALOG_DIR = join(APP_ROOT, 'src/app/shared/components/dialog');
+/** Rendered INSIDE panes by the dialogs above (the rail's page chevrons). */
+const CURSOR_LIST_DIR = join(APP_ROOT, 'src/app/shared/components/cursor-list');
 const GLOBAL_STYLES = join(APP_ROOT, 'src/styles.scss');
+
+function componentFiles(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...componentFiles(full));
+        else if (entry.endsWith('.component.ts')) out.push(full);
+    }
+    return out;
+}
 
 /**
  * The canonical focus rule, split into its selector list and its
@@ -201,17 +218,7 @@ describe('dialog focus indicator', () => {
      * the next dialog reintroduces it.
      */
     describe('no dialog re-inlines the ring', () => {
-        function dialogComponentFiles(dir: string): string[] {
-            const out: string[] = [];
-            for (const entry of readdirSync(dir)) {
-                const full = join(dir, entry);
-                if (statSync(full).isDirectory()) out.push(...dialogComponentFiles(full));
-                else if (entry.endsWith('.component.ts')) out.push(full);
-            }
-            return out;
-        }
-
-        const files = dialogComponentFiles(DIALOG_DIR);
+        const files = componentFiles(DIALOG_DIR);
 
         it('finds the dialog components (audit is not scanning an empty dir)', () => {
             expect(files.length).toBeGreaterThan(10);
@@ -221,6 +228,193 @@ describe('dialog focus indicator', () => {
             const name = file.slice(DIALOG_DIR.length + 1);
             it(`${name}: no focus outline of its own`, () => {
                 expect(INLINED_FOCUS_RING.test(readFileSync(file, 'utf8'))).toBe(false);
+            });
+        }
+    });
+
+    /**
+     * The other half of "inset": the ring needs somewhere to go.
+     *
+     * At `outline: 2px` / `outline-offset: -3px` the ring occupies the band
+     * 3-5px inside a control's border edge. A control whose content starts
+     * closer than 5px has the cursor painted ON its text — the dungeon gate's
+     * rows (6px padding, 1px border, so 2px of clearance once the ring's
+     * 3px offset is counted) are what the owner reported on 2026-09-14, and
+     * measuring the rest found 50 rules across 26 components in the same
+     * shape. Hence a floor rather than a row fix.
+     *
+     * This audits the DECLARATIONS, not the layout: jsdom has no layout
+     * engine, and the padding a control ships with is a source fact anyway.
+     * `styles.scss` states the floor for controls that declare nothing (at
+     * zero specificity, so it can only ever be a default); this is what
+     * stops a component from declaring its way back under it.
+     *
+     * Deliberately flat — no exemption list. A control that centres a small
+     * glyph in a large fixed box (the rail's 44px chevrons, a board cell)
+     * was never at risk, but with `box-sizing: border-box` the padding costs
+     * it nothing, and an exemption list is a thing that rots.
+     */
+    describe('every control clears the ring', () => {
+        const globalCss = readFileSync(GLOBAL_STYLES, 'utf8');
+        const rule = canonicalRule(globalCss);
+        /** How far in from the border edge the ring's INNER edge lands. */
+        const ringExtent =
+            Math.abs(Number(/outline-offset:\s*(-?[\d.]+)px/.exec(rule.body)![1])) +
+            Number(/outline:\s*([\d.]+)px/.exec(rule.body)![1]);
+
+        it('states the floor as a token, at least as deep as the ring', () => {
+            const declared = /--pmd-ring-clearance:\s*([\d.]+)px/.exec(globalCss);
+            expect(declared, 'styles.scss states no --pmd-ring-clearance').not.toBeNull();
+            expect(Number(declared![1])).toBeGreaterThanOrEqual(ringExtent);
+        });
+
+        it('applies that floor at ZERO specificity, so declared padding still wins', () => {
+            // `:where()` and nothing else: a (0,2,0) selector here would beat
+            // .pmd-button's own `6px 16px` and square every button down.
+            const floor = /:where\([^)]*\.pmd-dialog-pane[\s\S]*?\{([^}]*)\}/.exec(globalCss);
+            expect(floor, 'no zero-specificity clearance rule').not.toBeNull();
+            expect(floor![1]).toContain('var(--pmd-ring-clearance)');
+        });
+
+        type Side = 'top' | 'right' | 'bottom' | 'left';
+        /** `null` = a padding this audit cannot size (see `px` below). */
+        type Sides = Partial<Record<Side, number | null>>;
+
+        /** Every rule a control's own component declares padding in. */
+        interface PaddedRule {
+            selector: string;
+            sides: Sides;
+        }
+
+        /**
+         * Which classes in a template land on something focusable. A class is
+         * how these components address their controls (`.action`, `.tab`,
+         * `.dungeon-row`), so the audit follows the same route: template says
+         * which classes are controls, styles say what padding they carry.
+         */
+        function controlClasses(template: string): Set<string> {
+            const classes = new Set<string>();
+            for (const tag of template.match(/<[a-zA-Z][^>]*>/gs) ?? []) {
+                const name = /^<([a-zA-Z0-9-]+)/.exec(tag)![1];
+                const focusable =
+                    /^(button|input|select|textarea)$/.test(name) ||
+                    /\btabindex\b/.test(tag) ||
+                    (name === 'a' && /\bhref\b/.test(tag));
+                if (!focusable) continue;
+                for (const c of /\bclass="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? [])
+                    if (c) classes.add(c);
+                for (const bound of tag.match(/\[class\.([a-zA-Z0-9_-]+)\]/g) ?? [])
+                    classes.add(/\[class\.([a-zA-Z0-9_-]+)\]/.exec(bound)![1]);
+            }
+            return classes;
+        }
+
+        /** The backticked `template:` / `styles:` block, comments stripped. */
+        function literal(source: string, key: string): string {
+            const at = source.indexOf(key);
+            if (at < 0) return '';
+            const open = source.indexOf('`', at);
+            if (open < 0) return '';
+            let end = open + 1;
+            while (end < source.length && source[end] !== '`') end += source[end] === '\\' ? 2 : 1;
+            return source.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, ' ');
+        }
+
+        /**
+         * px for the value forms these styles actually use. `null` means "not
+         * a px length" — an em/%/unknown padding on a control is reported
+         * rather than silently passed, since the audit cannot size it.
+         */
+        function px(value: string): number | null {
+            const v = value.trim();
+            if (v === '0') return 0;
+            if (v === 'var(--pmd-ring-clearance)')
+                return Number(/--pmd-ring-clearance:\s*([\d.]+)px/.exec(globalCss)![1]);
+            const plain = /^(-?[\d.]+)px$/.exec(v);
+            if (plain) return Number(plain[1]);
+            // calc(13px * var(--ui-font-scale, 1)) — the scale is >= 1 at the
+            // legibility floor, so the authored px is the worst case.
+            const scaled = /^calc\(\s*(-?[\d.]+)px\s*\*/.exec(v);
+            return scaled ? Number(scaled[1]) : null;
+        }
+
+        function paddingSides(body: string): Sides | null {
+            const sides: Sides = {};
+            for (const decl of body.split(';')) {
+                const at = decl.indexOf(':');
+                if (at < 0) continue;
+                const prop = decl.slice(0, at).trim();
+                const value = decl.slice(at + 1).trim();
+                // Split on spaces OUTSIDE parens: calc() values contain both.
+                const parts = value.split(/\s+(?![^(]*\))/);
+                if (prop === 'padding') {
+                    const [t, r = t, b = t, l = r] = parts;
+                    Object.assign(sides, { top: px(t), right: px(r), bottom: px(b), left: px(l) });
+                } else if (/^padding-(top|right|bottom|left)$/.test(prop)) {
+                    sides[prop.slice(8) as Side] = px(value);
+                } else if (prop === 'padding-block') {
+                    Object.assign(sides, { top: px(parts[0]), bottom: px(parts[1] ?? parts[0]) });
+                } else if (prop === 'padding-inline') {
+                    Object.assign(sides, { left: px(parts[0]), right: px(parts[1] ?? parts[0]) });
+                }
+            }
+            return Object.keys(sides).length ? sides : null;
+        }
+
+        /** Only the LAST compound decides: `.dungeon-row .boss` is not a control. */
+        function subject(selector: string): string {
+            const parts = selector.trim().split(/\s*[>+~]\s*|\s+/);
+            return (parts[parts.length - 1] ?? '').replace(/:{1,2}[a-z-]+(\([^)]*\))?/g, '');
+        }
+
+        function paddedControlRules(source: string): PaddedRule[] {
+            const classes = controlClasses(literal(source, 'template:'));
+            const out: PaddedRule[] = [];
+            const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+            let match: RegExpExecArray | null;
+            const css = literal(source, 'styles:');
+            while ((match = ruleRe.exec(css))) {
+                const sides = paddingSides(match[2]);
+                if (!sides) continue;
+                for (const selector of match[1].split(',')) {
+                    const compound = subject(selector);
+                    const isControl =
+                        /^(button|input|select|textarea)$/.test(compound) ||
+                        [...classes].some(c => new RegExp(`\\.${c}(?![\\w-])`).test(compound));
+                    if (isControl) out.push({ selector: selector.trim(), sides });
+                }
+            }
+            return out;
+        }
+
+        const files = [...componentFiles(DIALOG_DIR), ...componentFiles(CURSOR_LIST_DIR)];
+
+        it('finds control rules to audit (not scanning an empty corpus)', () => {
+            const total = files.reduce(
+                (n, f) => n + paddedControlRules(readFileSync(f, 'utf8')).length,
+                0,
+            );
+            expect(total).toBeGreaterThan(40);
+        });
+
+        for (const file of files) {
+            const name = file.slice(APP_ROOT.length + 1);
+            it(`${name}: every control's padding clears the ring`, () => {
+                for (const { selector, sides } of paddedControlRules(readFileSync(file, 'utf8'))) {
+                    for (const [side, value] of Object.entries(sides)) {
+                        expect(
+                            value,
+                            `${selector} states a non-px padding-${side}; ` +
+                                'the ring clearance cannot be checked',
+                        ).not.toBeNull();
+                        expect(
+                            value,
+                            `${selector} leaves ${value}px on the ${side}; the focus ring is ` +
+                                `painted ${ringExtent}px in from the border edge and would ` +
+                                'land on this control’s content',
+                        ).toBeGreaterThanOrEqual(ringExtent);
+                    }
+                }
             });
         }
     });

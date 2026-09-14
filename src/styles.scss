@@ -191,6 +191,44 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
     outline-offset: -3px;
 }
 
+// …and the room the ring above needs, which is the other half of that fix.
+//
+// Drawing INSIDE the border box means the ring does not land in an
+// ancestor's overflow region; it also means it lands in the CONTROL, in the
+// 3-5px band inside its border edge (`-3px` offset, 2px thick). A control
+// with less clearance than that paints the cursor THROUGH its own text —
+// reported at the dungeon gate on 2026-09-14 ("the highlight border clips
+// over some of the letters"), where 6px of vertical padding left 2px once
+// the border was counted, and every list row in the app shares the shape.
+//
+// So: the floor is stated once, here, for every control the roving nav can
+// land on. `--pmd-ring-clearance` is that number rather than a literal
+// because dialog-focus-indicator.spec.ts reads it and audits every dialog's
+// own padding declarations against it — this rule is the DEFAULT (a
+// component's `.action { padding: … }` is more specific and still wins), so
+// the rule alone cannot enforce the floor and is not asked to.
+//
+// Content, not just padding, is what has to clear the band: a control that
+// centres a small glyph in a large fixed box (the cursor rail's 44px
+// chevrons) was never at risk. It gets the padding anyway — with
+// `box-sizing: border-box` that costs it nothing — so the audit can stay a
+// flat rule with no exemption list to rot.
+//
+// `:where()` throughout, so this contributes ZERO specificity: it is the
+// value a pane control has when nobody said otherwise, and it must lose to
+// every rule that did — including `.pmd-button`'s own `6px 16px` a few
+// lines up, which a (0,2,0) selector here would have silently squared down
+// to 6px on all four sides.
+:root {
+    --pmd-ring-clearance: 6px;
+}
+
+:where(.pmd-dialog-pane, app-pmd-dialog-frame)
+    :where(button, input, select, textarea, [tabindex]),
+:where(.pmd-button) {
+    padding: var(--pmd-ring-clearance);
+}
+
 .pmd-button--primary {
     background: #2d4373;
     border: 2px solid #f8f8f8;

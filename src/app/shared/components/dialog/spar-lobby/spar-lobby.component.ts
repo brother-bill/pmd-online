@@ -265,7 +265,7 @@ import { BALANCE } from '../../../config/balance.config';
 
             .pmd-button.tiny {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 2px 6px;
+                padding: 6px;
             }
 
             .tickets {

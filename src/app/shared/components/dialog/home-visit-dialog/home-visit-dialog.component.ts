@@ -203,7 +203,7 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
             .tab {
                 flex: 1;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 6px;
+                padding: 6px;
             }
 
             .tab.active {
@@ -248,7 +248,7 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
                 gap: 1px;
                 width: 100%;
                 text-align: left;
-                padding: 4px 8px;
+                padding: 6px 8px;
             }
 
             .card-name {
@@ -297,7 +297,7 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
 
             .chip {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                padding: 2px 8px;
+                padding: 6px 8px;
             }
 
             .chip.active {
@@ -320,7 +320,7 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
             }
         `,
     ],

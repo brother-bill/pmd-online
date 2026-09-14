@@ -135,7 +135,7 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                 color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px;
+                padding: 6px;
                 cursor: pointer;
             }
 
@@ -248,7 +248,7 @@ import { HubChatterService } from '../../../../core/services/story/hub-chatter.s
                 margin-top: 10px;
                 align-self: flex-end;
                 font: inherit;
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
         `,
     ],

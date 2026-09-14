@@ -116,7 +116,10 @@ export function artKey(art: MinigameArt): string {
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
-                padding: 0;
+                /* --pmd-ring-clearance (styles.scss): the inset focus ring
+                   lands 3-5px inside the border edge, which is exactly where
+                   a 32px .art sat in an unpadded 44px cell. */
+                padding: 6px;
                 border: 1px solid rgba(255, 255, 255, 0.28);
                 border-radius: 3px;
                 background: rgba(255, 255, 255, 0.06);
