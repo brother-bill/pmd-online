@@ -139,6 +139,14 @@ export function animationsForMoves(
 export const CUTSCENE_WALK_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 
 /**
+ * The Decoy body (doc 30 §1.1, G4b): it stands there and it gets hit. It
+ * never walks, never swings and never takes a turn, so the set is the idle
+ * plus the two reactions somebody else's turn can play on it. 'Walk' is in
+ * only because `setIdle` falls back to it when a variant has no 'Idle'.
+ */
+export const DECOY_ANIMATIONS: readonly string[] = ['Idle', 'Walk', 'Hurt'];
+
+/**
  * Everything in the manifest.
  *
  * One caller left, on purpose: the Pokémon selector dialog, which IS the
