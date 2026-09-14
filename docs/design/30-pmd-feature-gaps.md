@@ -67,14 +67,44 @@ and the scene now queues them from the table rather than a literal list.
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | partial | text only: no BGM, flash, camera punch |
 | Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts` |
-| Hidden stairs, secret bazaar | **missing (disabled)** | `dungeon-generator.ts:135` hard-codes `HIDDEN_STAIRS_NONE`; PIGO supports it |
-| Secondary terrain (water/lava/chasm) generated | **off** | `dungeon-generator.ts:132` `f_secondary_terrain_generation: false`; traversal rules are done and tested (`terrain-traversal.ts`) |
+| Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`). The Secret BAZAAR is still missing — see §1.3.1 |
+| Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
 | Darkness / visibility radius | missing | everything drawn; fog-of-war only on the minimap |
 | Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys, Mystery Part / Secret Slab | missing | enum only |
 | Treasure chests / deposit boxes | missing | chest is home furniture only |
 | Job/outlaw missions on floors, Escape Orb, rescue replay seed | done / done / partial | `tile-interaction-handler.ts:133-190`; no rescue code format yet |
+
+#### 1.3.1 What the 2026-09-14 terrain pass did and did not do
+
+**Done.** Rivers and lakes generate again; the terrain kind is derived from
+the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
+than a 105th registry column. Chasm joined the traversal rules as a *hole*:
+airborne only, so a Ghost falls in where it would have swum, and falling is
+not modelled — a chasm is simply impassable. Enemy spawns use the shoreline
+(a secondary tile a walkable tile touches; the rest is out in dead rock), and
+a secondary tile only draws from species that can LIVE on it — water holds
+Water types, fliers and Ghosts, lava holds Fire types and nothing else,
+a chasm holds whatever flies. Hidden stairs spawn on a ~5%/floor seeded roll,
+are invisible until you are adjacent (or Stair Sensor / Map Surveyor senses
+them), and offer a one-floor **secret room** that keeps the floor number, so
+its exit makes the ordinary N → N+1 step.
+
+**Deliberately not done.**
+
+- **The Secret Bazaar.** EoS hidden stairs lead to a bazaar OR a secret room;
+  this ships the room. The bazaar is four features — stall NPCs, a price model
+  per service, an in-dungeon shop dialog, a second money sink to balance —
+  and none of them exist yet. It is pure addition on top of this, and it wants
+  the in-dungeon Kecleon work (§2 item 3) first, which it would share.
+- **Falling into a chasm.** Out of scope by the brief. A chasm is a wall you
+  can see the bottom of.
+- **Weather/terrain interaction** (rain filling chasms, lava cooling) — not
+  in EoS either.
+- **A quicksave taken inside the secret room** resumes onto an ordinary floor
+  N. Nothing is lost but the room; worth a latch in the run state if secret
+  rooms ever become common.
 
 ### 1.4 Items
 
@@ -126,8 +156,10 @@ PP, Struggle, determinism golden. Missing: move linking, OHKO (intentional).
    the shared floor clock, so a party reaches the wind on the same round with
    nothing replicated but the host's verdict. Quicksave carries it (run-state
    schema v6) — resting at turn 990 no longer buys a fresh thousand.
-6. **Hidden stairs / secret bazaar** — one hard-coded enum away.
-7. **Secondary terrain generation on** — lights up a finished traversal system.
+6. ~~Hidden stairs / secret bazaar.~~ **Done (G2, 2026-09-14)** as hidden
+   stairs + secret ROOM; the bazaar itself is still open (§1.3.1).
+7. ~~Secondary terrain generation on.~~ **Done (G2, 2026-09-14.)** The
+   traversal system has something to act on in every dungeon now (§1.3.1).
 8. **Ally tactics menu + mid-dungeon leader switch.**
 9. **Stacking cap + non-stackable + sticky items** — bag pressure is effectively off.
 10. **Move-VFX fallback** (type-coloured burst) so no swing is ever invisible; plus **beams** for the moves that are beams.
