@@ -96,12 +96,24 @@ export function defaultRosterFilters(): RosterFilters {
     };
 }
 
+/**
+ * How many of the filters are actually narrowing anything.
+ *
+ * The number, not just the boolean, because a UI that folds the filters
+ * away behind a disclosure has to say on the closed control how many are in
+ * force — "Filters (2)" is the only thing standing between a collapsed panel
+ * and a player wondering why their Pokémon is missing.
+ */
+export function activeFilterCount(filters: RosterFilters): number {
+    const base = defaultRosterFilters();
+    return (Object.keys(base) as (keyof RosterFilters)[]).filter(
+        key => filters[key] !== base[key],
+    ).length;
+}
+
 /** True when nothing is narrowed — lets callers skip the filter work. */
 export function isUnfiltered(filters: RosterFilters): boolean {
-    const base = defaultRosterFilters();
-    return (Object.keys(base) as (keyof RosterFilters)[]).every(
-        key => filters[key] === base[key],
-    );
+    return activeFilterCount(filters) === 0;
 }
 
 /** An entry's origin, with the honest answer for entries that lack one. */

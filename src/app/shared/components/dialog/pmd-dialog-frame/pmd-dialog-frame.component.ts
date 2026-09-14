@@ -43,14 +43,23 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * for the longest case, `flex: 0 1 auto` so it yields) and let it collapse
  * when it is empty.
  *
- * A header that is genuinely a control panel rather than a caption can
- * raise the cap with `--pmd-dialog-chrome-max` on the frame element —
- * `team-management-dialog` does, because five filters, a tab strip and a
- * rank card are all interactive and clipping a control puts it out of
- * reach, which is worse than a short list. Raising it is a judgement that
- * belongs in the consumer's stylesheet with the reason next to it;
- * `dialog-chrome-budget.spec.ts` keeps the list of dialogs that do it
- * short.
+ * `--pmd-dialog-chrome-max` on the frame element raises the cap, and
+ * **nothing in the app sets it** — `dialog-chrome-budget.spec.ts` asserts
+ * that the list of dialogs raising it is empty, and a new one has to argue
+ * for itself there.
+ *
+ * The argument to beat is the one that did not survive contact.
+ * `team-management-dialog` raised it on the grounds that its header is a
+ * control panel — eight filters, a tab strip, a rank card, all interactive
+ * — and that clipping a control puts it out of reach, which is worse than a
+ * short list. Both halves are true and the conclusion was still wrong:
+ * uncapping the chrome did not make the controls reachable, it made the
+ * LIST unreachable. Measured on a build of that code, the roster body was
+ * 28 device px at 1920x1080 and exactly 0 on a landscape phone — a panel of
+ * filters over a list with no rows in it. The fix was to stop asking the
+ * header to hold eight controls (they fold into the body behind one
+ * disclosure), not to let the header have the screen. If a header genuinely
+ * cannot fit, that is the shape to reach for first.
  *
  * Scroll ownership is structural, not conventional: exactly one element
  * per dialog owns vertical scrolling, declared via the `scroll` input.

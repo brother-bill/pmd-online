@@ -930,7 +930,10 @@
                 "shiny": "Shiny only",
                 "sort": "Sort",
                 "any": "Any",
-                "clear": "Clear filters"
+                "clear": "Clear filters",
+                "toggle": "Filters",
+                "toggle_active": "Filters ({{count}})",
+                "panel_label": "Roster filters"
             },
             "sort": {
                 "registered-first": "Registered first",

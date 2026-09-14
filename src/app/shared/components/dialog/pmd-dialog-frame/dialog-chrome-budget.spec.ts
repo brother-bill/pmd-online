@@ -145,15 +145,25 @@ describe('dialog chrome budget', () => {
         expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
     });
 
-    it('keeps the list of dialogs that raise the cap short and deliberate', () => {
-        // The escape hatch is for a header that is a control panel rather
+    it('keeps the list of dialogs that raise the cap EMPTY', () => {
+        // The escape hatch was for a header that is a control panel rather
         // than a caption — clipping a filter puts it out of reach, which is
-        // worse than a short list. It is also exactly how the cap gets
-        // eroded one dialog at a time, so the users are enumerated here and
-        // a new one has to argue for itself in this test.
+        // worse than a short list. `team-management-dialog` was its one
+        // user and is no longer: uncapping its chrome did not make the
+        // filters reachable, it left the roster body at 28 device px on a
+        // 1920x1080 desktop and at 0 on a landscape phone (probe,
+        // 2026-09-14). The header was the thing to shrink, and the filters
+        // now fold into the body behind a disclosure.
+        //
+        // So the expected list is empty, and this is the test a future
+        // consumer has to argue with. Raising the cap is not forbidden —
+        // it is a judgement that belongs in the consumer's stylesheet with
+        // the reason next to it — but "my header is full of controls" is
+        // the argument that already lost, and the answer to it is to put
+        // the controls somewhere the body can scroll.
         const users = dialogComponentFiles(DIALOG_DIR)
             .filter(file => readFileSync(file, 'utf8').includes('--pmd-dialog-chrome-max:'))
             .map(file => file.slice(DIALOG_DIR.length + 1));
-        expect(users).toEqual(['team-management-dialog/team-management-dialog.component.ts']);
+        expect(users).toEqual([]);
     });
 });
