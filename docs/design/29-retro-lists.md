@@ -60,7 +60,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `team-log-dialog` | `.tab-panel` | chooser | cursor list (never overflows; consistency only) |
 | `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
 | `home-visit-dialog` | `.tab-panel` | chooser | cursor list |
-| `bulletin-board-dialog` | `.tab-panel` | chooser | cursor list, variable-height cards — §7 |
+| `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **two cursor lists — shipped, §7b.** One control a row (Deposit / Withdraw), so neither is a grid; the locked bin is the vault list's tail rather than a third rail |
@@ -778,8 +778,17 @@ plus the counter account for all of them", not be relaxed.
   collide with. It is still the convergence §5.1 predicted — data paging
   underneath, a measured window on top, ONE page counter — just with the
   grid rather than the cursor list doing the windowing.
-- `bulletin-board` — 5 tabs, variable-height cards, async content. A fixed
-  `pageSize` over variable-height rows is where §3.5's ceiling hurts most.
+- ~~`bulletin-board`~~ — **SHIPPED 2026-09-14, §7b.** The warning was right
+  and the answer was not a cleverer window: the cards STOPPED being
+  variable-height. A posting is two stated, ellipsed lines against one
+  button rather than three stacked blocks, which is uniform by arithmetic
+  (§6.1) and ~40% shorter besides. The genuinely prose part — the pinned
+  Trade Post / wrongness / town notices — is the one thing that did not go
+  into the list: a wrapped note among windowed rows IS the variable-height
+  row that makes one measured stride a lie. They sit above it, yield their
+  space to it (`flex: 0 1 auto`), and the list keeps a one-row floor through
+  its `.pane` wrapper so a board full of announcements cannot squeeze the
+  postings to nothing.
 - `trade-post` — **its spec already asserts on a literal `'▲'` at
   `:128`** (a sort-direction marker), which will collide with the new
   chevrons the moment both are in one DOM. Fix the selector, not the glyph.
@@ -802,6 +811,7 @@ from §3.4 wherever the dialog previews a row on hover.
 |---|---|---|
 | `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
 | `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
+| `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
 
 **The one thing this sweep must not do** is grow a third roving model. If a
 dialog seems to want one, the answer is in §7a's table — and if its row
