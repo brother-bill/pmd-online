@@ -31,7 +31,43 @@ browser ── https://pub-97e6271….r2.dev/…      (public dev URL, bypasses 
   `assets.tahatime.com` but right on the `r2.dev` URL, a zone-level rule is
   interfering.
 - `pnpm validate:content` (CI gate) HEAD-checks the CDN: all 104 registry
-  tilesets, every boss sprite, all item textures.
+  tilesets, every boss sprite, all item textures, and — since doc 30 §3 —
+  the sheet registries: `icon/`, `objects/` and `beam/`'s `manifest.json`
+  plus every image and atlas JSON those manifests list. Those three are
+  fetched rather than scanned from source: they are read as data at runtime,
+  so the manifest's own entries are the work list.
+
+## Pointing the game somewhere else (`?assets=`)
+
+Assets are generated outside the repo and uploaded by hand, so there is a
+window where a sheet exists only on the generator's machine. The override
+closes it — the game can be pointed at a staging server and judged before
+anything is published:
+
+```bash
+cd ~/pokemon-assets
+pipeline/bin/ingest.sh icon objects beam   # staging/ gets PNG + JSON + manifest
+pipeline/bin/serve-staging.sh              # http://localhost:8788, CORS *
+# then, in the game:
+#   http://localhost:4201/?assets=http://localhost:8788
+```
+
+- `?assets=<base>` persists to **localStorage `pmd-asset-base`** and is read
+  once at boot by `AssetService` — the one URL joiner, so nothing escapes it.
+  Persisting is the point: a reload, and the scene transitions that follow
+  one, keep pointing at the staging server.
+- `?assets=` (empty value) clears it. So does the "clear & reload" link the
+  F3 debug menu shows in its header whenever an override is in force — it is
+  stated there precisely *because* it survives the URL, and judging the wrong
+  assets for an afternoon is the failure mode.
+- **Dev builds and `?debug` only.** A production build without `?debug`
+  ignores the parameter *and* any stored value, checked before the storage
+  read: the key can outlive the session that set it, on an origin a real
+  player later visits, and a stale `localhost:8788` would mean a game with no
+  art at all. `asset.service.spec.ts` pins that.
+- `serve-staging.sh` sends `Access-Control-Allow-Origin: *`, the same
+  wildcard the bucket policy uses and for the same reason (below), so no
+  per-origin setup is needed for the staging server either.
 
 ## CORS — how it works
 

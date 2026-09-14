@@ -9,8 +9,8 @@ import { DungeonConfig } from '../../../config/dungeon.config';
  * projectiles spawn under the caster and flip to over once clear of its
  * tile, so they leave from behind the caster and land on top of the target.
  */
-const EFFECT_DEPTH_UNDER = 9.5;
-const EFFECT_DEPTH_OVER = 10.5;
+export const EFFECT_DEPTH_UNDER = 9.5;
+export const EFFECT_DEPTH_OVER = 10.5;
 
 export interface ParticleSheet {
     key: string; // "Absorb.None"

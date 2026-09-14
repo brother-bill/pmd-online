@@ -25,6 +25,7 @@ import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -115,6 +116,7 @@ export class PlotScene extends BaseScene {
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
+    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly injector = inject(Injector);
 
     private player!: HubWorldPlayer;
@@ -186,6 +188,9 @@ export class PlotScene extends BaseScene {
     }
 
     override onPreload(): void {
+        // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
+        // animated plot props (A6) read their geometry from here.
+        this.sheetLoader.preloadManifests(this);
         // The plot reuses the hub's image-as-tileset; the texture normally
         // already exists because the plot is only reachable through the hub.
         if (!this.textures.exists('tiles')) {
@@ -211,6 +216,7 @@ export class PlotScene extends BaseScene {
     }
 
     override async onCreate(): Promise<void> {
+        this.sheetLoader.initFromCache(this);
         // Scene instances are reused across transitions (remove: false) —
         // reset per-visit state or a second visit arrives pre-departed
         this.departing = false;
