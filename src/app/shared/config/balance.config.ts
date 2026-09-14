@@ -161,6 +161,39 @@ export const BALANCE = {
      */
     damagingWeatherTickEvery: 3,
     /**
+     * EoS weather modifiers the mainline calc has no field for (doc 17).
+     * Fog weakens Electric; Cloudy weakens everything that is not Normal.
+     * Both are applied once, in `calculatePMDDamage`.
+     */
+    fogElectricScalar: 0.5,
+    cloudyNonNormalScalar: 0.75,
+    /**
+     * Fog also blinds the mobs: an enemy's sight radius (room OR corridor)
+     * is scaled by this before it looks for a target. Allies keep their
+     * full range — halving theirs would quietly nerf the player's own
+     * party for a floor flavour they did not choose.
+     */
+    fogSightScalar: 0.5,
+    /**
+     * Weather overlay (doc 17): per-weather opacity of the full-screen
+     * bg/ layer, how long a change crossfades, and how fast the tile
+     * scrolls (px/sec of tilePosition drift, x/y). Alpha is the knob that
+     * decides whether the floor is still readable THROUGH the weather —
+     * fog is the heaviest and still sits well under half.
+     */
+    weatherOverlayAlpha: {
+        sunny: 0.22,
+        rain: 0.5,
+        sandstorm: 0.35,
+        hail: 0.4,
+        snow: 0.4,
+        cloudy: 0.3,
+        fog: 0.45,
+    },
+    /** Extra darkening at the screen edges while fog is up (0 = none). */
+    fogVignetteAlpha: 0.55,
+    weatherCrossfadeMs: 800,
+    /**
      * Natural regen (classic PMD): the team heals 1 HP every N turns while
      * walking. Paused by an empty belly, damaging statuses (poison/burn),
      * damaging weather the entity isn't immune to, and attack turns.

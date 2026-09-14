@@ -1,6 +1,8 @@
 import type { TypeName } from '@pkmn/data';
 import { calculate, Pokemon, Move, Field } from '@smogon/calc';
 
+import { BALANCE } from '../../config/balance.config';
+
 import type { PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
@@ -80,8 +82,11 @@ export function calculatePMDDamage(
     // matches its Weather union CASE-SENSITIVELY ('Sun' | 'Rain' | 'Sand' |
     // 'Hail'). The old `as any` passthrough meant weather NEVER modified
     // damage — sunny/rain floors and Sunny Day/Rain Dance were cosmetic.
-    // fog stays unmapped: it has no mainline damage effect (its PMD
-    // accuracy penalty is a separate, not-yet-implemented mechanic).
+    // fog and cloudy have no mainline counterpart at all; their EoS
+    // modifiers are applied by hand below (doc 17). Snow is deliberately
+    // NOT mapped to the calc's gen-9 'Snow' either: EoS snow modifies no
+    // damage (it is the chip + visibility sky), while mainline Snow hands
+    // every Ice defender +50% Def — a buff nothing in this game asked for.
     const SMOGON_WEATHER: Record<string, 'Sun' | 'Rain' | 'Sand' | 'Hail'> = {
         sunny: 'Sun',
         rain: 'Rain',
@@ -168,6 +173,13 @@ export function calculatePMDDamage(
         penalizedDamage /= MARVEL_SCALE_DEF_MULTIPLIER;
     }
 
+    // 4b. EoS-only weather (doc 17). `@smogon/calc` has no Field for these,
+    // so this is their single application — and they are typed on the MOVE,
+    // not the attacker, so a Normal-type firing Thunderbolt in fog is still
+    // halved. Fog: Electric moves ×0.5. Cloudy: everything that is not
+    // Normal ×0.75.
+    penalizedDamage *= pmdWeatherScalar(context.weather, attackType);
+
     // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
     // mainline on-entry Attack drop — which @smogon/calc, being a single-
     // turn calculator, never applies at all).
@@ -243,6 +255,20 @@ function neutralDefenderType(
 ): TypeName {
     const effectiveness = gen.types.get(attackType)?.effectiveness;
     return CANON_TYPES.find(t => (effectiveness?.[t] ?? 1) === 1) ?? 'Normal';
+}
+
+/**
+ * The two EoS skies with no mainline equivalent (doc 17). Returns the
+ * multiplier to apply to a move of `moveType` under `weather` — exactly 1
+ * for every other weather, so the goldens are bit-identical.
+ */
+export function pmdWeatherScalar(
+    weather: string | null | undefined,
+    moveType: TypeName | string,
+): number {
+    if (weather === 'fog') return moveType === 'Electric' ? BALANCE.fogElectricScalar : 1;
+    if (weather === 'cloudy') return moveType === 'Normal' ? 1 : BALANCE.cloudyNonNormalScalar;
+    return 1;
 }
 
 /** STAB multipliers the calc bakes in, for the typeless path to divide back out. */

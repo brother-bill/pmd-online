@@ -54,6 +54,7 @@ import {
     canEnterTile,
     traversalOf,
     resolveFloorWeatherSetter,
+    isDamagingWeather,
 } from '../../../shared/lib/dungeon/turn-system';
 import type {
     EntityStats,
@@ -110,6 +111,10 @@ import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
 import type { LugiaCutsceneContext } from './lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from './mewtwo-cutscene';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
+import {
+    WeatherOverlayLayer,
+    ensureWeatherTexture,
+} from '../../../shared/lib/dungeon/weather/weather-overlay';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -745,6 +750,36 @@ export class DungeonScene extends BaseScene {
             }
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
+        });
+
+        // Weather overlay (doc 17). Built once per scene visit — floor
+        // advances reuse it, because the store nulls `weather` in
+        // resetForNewFloor and the poll below fades the old sky out and the
+        // new one in for free. The store's signal is POLLED rather than
+        // subscribed: a Phaser scene is not an injection context, and
+        // reading a signal is cheaper than the effect() plumbing would be.
+        this.weatherOverlay = new WeatherOverlayLayer({
+            scene: this,
+            reducedMotion,
+            ensureTexture: spec =>
+                ensureWeatherTexture(this, spec, {
+                    assetUrl: path => this.assetService.getAssetUrl(path),
+                    ensureParticle: async key => {
+                        try {
+                            await this.particleLoader.ensureLoaded(this, key);
+                            return true;
+                        } catch {
+                            return false;
+                        }
+                    },
+                }),
+        });
+        this.events.on('update', (_time: number, delta: number) => {
+            const overlay = this.weatherOverlay;
+            if (!overlay) return;
+            const weather = this.dungeonTurnStore.currentWeather();
+            if (weather !== overlay.current()) void overlay.apply(weather);
+            overlay.update(delta);
         });
     }
 
@@ -2534,7 +2569,7 @@ export class DungeonScene extends BaseScene {
             if (forced === 'clear') return; // Air Lock / Cloud Nine: no weather this floor
             if (forced) {
                 const wt: WeatherType = forced === 'sun' ? 'sunny' : forced;
-                const damaging = wt === 'sandstorm' || wt === 'hail';
+                const damaging = isDamagingWeather(wt);
                 this.dungeonTurnStore.setWeather(wt, damaging ? BALANCE.damagingWeatherTurns : 999);
                 this.dungeonTurnStore.addMessage(this.weatherFlavor(wt));
                 return;
@@ -2545,7 +2580,7 @@ export class DungeonScene extends BaseScene {
         if (pool.length === 0 || gameplayRng() >= BALANCE.floorWeatherChance) return;
 
         const type = pool[Math.floor(gameplayRng() * pool.length)];
-        const damaging = type === 'sandstorm' || type === 'hail';
+        const damaging = isDamagingWeather(type);
         this.dungeonTurnStore.setWeather(type, damaging ? BALANCE.damagingWeatherTurns : 999);
         this.dungeonTurnStore.addMessage(this.weatherFlavor(type));
     }
@@ -2556,6 +2591,8 @@ export class DungeonScene extends BaseScene {
             rain: 'It started to rain!',
             sandstorm: 'A sandstorm is raging!',
             hail: 'It started to hail!',
+            snow: 'Snow is falling!',
+            cloudy: 'The sky clouded over!',
             fog: 'A thick fog swirls around the floor…',
         };
         return flavor[type] ?? `The weather changed to ${type}!`;
@@ -6093,6 +6130,9 @@ export class DungeonScene extends BaseScene {
     /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
     private graypatch?: GraypatchRoom;
 
+    /** The floor's sky, drawn (doc 17). Built in onCreate, polled in update. */
+    private weatherOverlay?: WeatherOverlayLayer;
+
     /**
      * Arm the first-graypatch beat (doc 15 A1-5) when this floor is Mt.
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
@@ -6629,6 +6669,8 @@ export class DungeonScene extends BaseScene {
         this.bossCarry = null;
         this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.setGraypatch(false);
+        this.weatherOverlay?.destroy();
+        this.weatherOverlay = undefined;
         this.cleanupTurnSystem();
         // cleanupTurnSystem only halts the loop; leaving the scene ends the run
         this.dungeonTurnStore.endDungeon();
