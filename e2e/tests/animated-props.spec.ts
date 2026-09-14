@@ -30,7 +30,14 @@ interface SpriteSnap {
     frame?: string;
     visible?: boolean;
     alpha?: number;
-    anims?: { isPlaying?: boolean; currentAnim?: { key?: string } };
+    // The census FLATTENS the animation component — `animPlaying`/`animKey`,
+    // not a nested `anims.currentAnim` (see `sceneSprites` in
+    // test-api.service.ts, and the same two fields in `status-badges` and
+    // `asset-gallery`). Reading the Phaser-shaped path here got `undefined`
+    // and `toMatch(undefined)` throws a TypeError rather than failing an
+    // assertion, which is why this read as "the flowers never played".
+    animPlaying?: boolean;
+    animKey?: string;
 }
 
 async function waitForTestApi(page: Page): Promise<void> {
@@ -109,7 +116,8 @@ test.describe('animated objects (doc 30 §3.2)', () => {
             // Drawn from the namespaced sheet atlas, never the bare texture
             // the dungeon queues for still props.
             expect(sprite.texture).toMatch(/^sheet:objects:Flowers_/);
-            expect(sprite.anims?.currentAnim?.key, sprite.texture).toMatch(
+            expect(sprite.animPlaying, sprite.texture).toBe(true);
+            expect(sprite.animKey, sprite.texture).toMatch(
                 /^sheet:objects:Flowers_.*r-1$/,
             );
         }
