@@ -2627,7 +2627,9 @@
             "hint": "Press Y (or SELECT on a gamepad) to open chat.",
             "hintTouch": "Tap the chat bubble any time.",
             "noParty": "No chat yet — chat reaches the party you are in.",
-            "noPartyHint": "Play Together to make a party or join a friend's code, then talk here.",
+            "needsParty": "Team Talk needs a party.",
+            "openNoParty": "Open chat — Team Talk needs a party",
+            "noPartyHint": "Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "startParty": "Play Together…"
         },
         "party": {

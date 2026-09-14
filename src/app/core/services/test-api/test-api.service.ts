@@ -264,6 +264,20 @@ export class TestApiService {
                     ts: e.ts,
                     seq: e.seq,
                 })),
+            /**
+             * How many chat bubbles the active scene is currently floating
+             * over its sprites (doc 23: a sent line bubbles over your own
+             * Pokemon, hub-world.scene.ts's CHAT_BUBBLE handler). Timed
+             * canvas text, so — exactly like `hubChatter` above — this is the
+             * only way to assert on the layer from outside. null when the
+             * scene has no bubble manager (pre-game scenes).
+             */
+            chatBubbleCount: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    chatBubbles?: { count(): number };
+                } | null;
+                return scene?.chatBubbles?.count() ?? null;
+            },
 
             /**
              * Ambient town chatter (doc 20 §5): what the square has said in
