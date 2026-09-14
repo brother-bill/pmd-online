@@ -2031,7 +2031,7 @@ export class TurnEngine implements TurnEngineContext {
     /** Self-Destruct / Explosion: everything standing in the blast square. */
     private async applyTrapBlast(
         center: GridPosition,
-        blast: { radius: number; damage: number },
+        blast: { radius: number; fraction: number; min: number },
     ): Promise<boolean> {
         const caught: DungeonEntity[] = [];
         for (let dx = -blast.radius; dx <= blast.radius; dx++) {
@@ -2043,7 +2043,10 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         for (const victim of caught) {
-            if (await this.applyTrapDamage(victim, blast.damage)) return true;
+            // A share of the victim's OWN max HP: the same blast has to mean
+            // something to a level-5 starter and to a level-60 one.
+            const damage = Math.max(blast.min, Math.round(victim.stats.maxHp * blast.fraction));
+            if (await this.applyTrapDamage(victim, damage)) return true;
         }
         return false;
     }

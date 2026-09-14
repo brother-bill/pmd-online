@@ -229,12 +229,17 @@ export const BALANCE = {
     trapBandLateDl: 30,
     /** Chestnut Trap: flat damage, EoS-style (never scales with level). */
     trapChestnutDamage: 10,
-    /** Self-Destruct Trap: damage to everything within its radius (in tiles). */
-    trapSelfDestructDamage: 15,
+    /**
+     * The two blast traps damage by a share of each victim's OWN max HP, not
+     * a flat number: a flat 25 one-shot a level-5 starter (19 HP) and was
+     * pocket change to a level-60 one. Radius is in tiles — 3×3 is 1, 5×5
+     * is 2 — and the floor keeps a blast from being a tickle at low level.
+     */
+    trapSelfDestructHpFraction: 0.25,
     trapSelfDestructRadius: 1,
-    /** Explosion Trap: the bigger blast — 5×5 is radius 2. */
-    trapExplosionDamage: 25,
+    trapExplosionHpFraction: 0.5,
     trapExplosionRadius: 2,
+    trapBlastMinDamage: 5,
     /** Summon Trap: how many enemies appear around the stepper (inclusive). */
     trapSummonMin: 1,
     trapSummonMax: 3,

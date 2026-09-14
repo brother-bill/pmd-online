@@ -231,7 +231,7 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(slots.filter(slot => slot.currentPp === 0)).toHaveLength(1);
     });
 
-    it('Chestnut and the two blasts carry their BALANCE damage', () => {
+    it('Chestnut is flat; the blasts bite a share of the victim’s own HP', () => {
         const { handler, context } = harness();
         const victim = entity();
         expect(handler.applyTrapEffect(TrapType.Chestnut, victim, context).damage).toBe(
@@ -239,15 +239,20 @@ describe('trap effects (doc 30 §1.2)', () => {
         );
         expect(handler.applyTrapEffect(TrapType.SelfDestruct, victim, context).blast).toEqual({
             radius: BALANCE.trapSelfDestructRadius,
-            damage: BALANCE.trapSelfDestructDamage,
+            fraction: BALANCE.trapSelfDestructHpFraction,
+            min: BALANCE.trapBlastMinDamage,
         });
         // 5×5 is radius 2, 3×3 is radius 1 — the shape the doc asked for
         expect(handler.applyTrapEffect(TrapType.Explosion, victim, context).blast).toEqual({
             radius: BALANCE.trapExplosionRadius,
-            damage: BALANCE.trapExplosionDamage,
+            fraction: BALANCE.trapExplosionHpFraction,
+            min: BALANCE.trapBlastMinDamage,
         });
         expect(BALANCE.trapExplosionRadius).toBe(2);
         expect(BALANCE.trapSelfDestructRadius).toBe(1);
+        // Never a flat number: a flat blast one-shots a level-5 starter and
+        // is pocket change to a level-60 one
+        expect(BALANCE.trapExplosionHpFraction).toBeLessThan(1);
     });
 
     it('Summon asks for 1–3 enemies, Pokémon trap asks for the floor items', () => {

@@ -24,8 +24,12 @@ export interface TrapEffectResult {
     droppedItemKey?: string;
     /** Flat damage to the stepper (Chestnut) — the caller owns faints. */
     damage?: number;
-    /** Damage everything within `radius` tiles (Self-Destruct, Explosion). */
-    blast?: { radius: number; damage: number };
+    /**
+     * Damage everything within `radius` tiles (Self-Destruct, Explosion).
+     * The bite is a share of each victim's own max HP — see the BALANCE
+     * knobs for why it is not a flat number — floored at `min`.
+     */
+    blast?: { radius: number; fraction: number; min: number };
     /** Spawn enemies around the stepper (Summon), or FROM the floor's items
      *  (Pokémon trap) — the caller owns the spawner and the sprite loads. */
     summon?: { count: number; fromItems?: boolean };
@@ -246,7 +250,8 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
         return {
             blast: {
                 radius: BALANCE.trapSelfDestructRadius,
-                damage: BALANCE.trapSelfDestructDamage,
+                fraction: BALANCE.trapSelfDestructHpFraction,
+                min: BALANCE.trapBlastMinDamage,
             },
         };
     },
@@ -255,7 +260,8 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
         return {
             blast: {
                 radius: BALANCE.trapExplosionRadius,
-                damage: BALANCE.trapExplosionDamage,
+                fraction: BALANCE.trapExplosionHpFraction,
+                min: BALANCE.trapBlastMinDamage,
             },
         };
     },
