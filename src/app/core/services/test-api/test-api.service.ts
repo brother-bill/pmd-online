@@ -756,6 +756,15 @@ export class TestApiService {
             },
 
             /**
+             * Take every wild Pokemon off the live floor, and report how
+             * many went. `placeTrap`'s opposite number: for a probe whose
+             * subject is the PARTY (ally tactics, the leader switch), the
+             * wildlife is not a variable it measures — see
+             * `TurnEngine.debugClearEnemies`. Zero outside a run.
+             */
+            clearEnemies: () => this.turnEngine?.debugClearEnemies() ?? 0,
+
+            /**
              * Force a Kecleon shop around the leader (doc 30 §1.3) instead
              * of waiting for the generator's 20% roll: marks a carpet, lays
              * the seeded stock on it, draws it, and stands the shopkeeper in
