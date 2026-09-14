@@ -21,10 +21,28 @@ export interface PmdDialogOptions {
     scaled?: boolean;
 }
 
-/** Focusable controls the roving arrow-nav walks between. */
-const FOCUSABLE_SELECTOR =
-    'button:not([disabled]), [href], input:not([disabled]), ' +
-    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * Focusable controls the roving arrow-nav walks between.
+ *
+ * `tabindex="-1"` is excluded from EVERY branch, not just the catch-all.
+ * A widget with its own roving tabindex (a cursor list's rows, an
+ * `@angular/aria` grid's cells) parks -1 on the controls that are not the
+ * cursor, and that is precisely the claim "I am not a stop". Walking into
+ * one puts the pad on a control the widget does not consider focused, so
+ * its next arrow moves from somewhere the player was not — and for the
+ * register that is ~300 phantom stops between the list and the footer.
+ * Keyboard Tab already honours this; the walk has to agree with it.
+ */
+const FOCUSABLE_SELECTOR = [
+    'button:not([disabled])',
+    '[href]',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]',
+]
+    .map(part => `${part}:not([tabindex="-1"])`)
+    .join(', ');
 
 /** Widgets that handle the arrow keys themselves — see `arrowOwner`. */
 const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';

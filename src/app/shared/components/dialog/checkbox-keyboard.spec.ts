@@ -132,6 +132,22 @@ function accessibleName(box: HTMLInputElement): string {
 }
 
 /**
+ * Can a keyboard reach this control at all (2.1.1)?
+ *
+ * A plain tab stop qualifies. So does `tabindex="-1"` INSIDE a widget that
+ * owns a roving tabindex — the register's roster rows are an `@angular/aria`
+ * grid, where -1 on the non-cursor controls is the entire point: it is what
+ * turns ~300 tab stops into one, and the arrows reach the rest. The check
+ * for that case is the grid's own invariant (exactly one stop), because
+ * "some other element has tabindex 0" would pass on a broken grid too.
+ */
+function isKeyboardReachable(control: HTMLElement): boolean {
+    if (control.tabIndex >= 0) return true;
+    const grid = control.closest('[role="grid"]');
+    return !!grid && grid.querySelectorAll('[tabindex="0"]').length === 1;
+}
+
+/**
  * Name, Role, Value for a NATIVE checkbox: the role and the checked state
  * are the element's own, so the contract is that nothing has overridden
  * them with a conflicting explicit role or a stale `aria-checked`.
@@ -144,7 +160,7 @@ function expectCheckboxSemantics(box: HTMLInputElement): void {
     // drift apart, so the contract is that neither is re-declared.
     expect(box.getAttribute('role')).toBeNull();
     expect(box.getAttribute('aria-checked')).toBeNull();
-    expect(box.disabled ? true : box.tabIndex >= 0).toBe(true);
+    expect(box.disabled ? true : isKeyboardReachable(box)).toBe(true);
     expect(accessibleName(box).length).toBeGreaterThan(0);
 }
 
@@ -496,8 +512,13 @@ describe('checkbox keyboard operability', () => {
             openIn(TeamManagementDialogComponent);
             await settle();
             const found = boxes();
-            // the shiny filter + one select box per visible member
-            expect(found.length).toBeGreaterThanOrEqual(roster.length + 1);
+            // The shiny filter + one select box per FREEABLE member. mon-0001
+            // is the story anchor: its cell states the lock in words instead
+            // of carrying a checkbox that can never be ticked — a natively
+            // disabled control cannot take focus, and a hole in the grid's
+            // first column is worse than no control at all.
+            expect(found.length).toBe(2);
+            expect(boxes('.select-box').length).toBe(roster.length - 1);
             for (const box of found) expectCheckboxSemantics(box);
         });
     });

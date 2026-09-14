@@ -8,6 +8,11 @@ contract rather than opening a second one. Binds nothing else yet: the
 migration in §7 is written as tickets, not as a sweep, and §8 fences the
 surfaces that must keep free scrolling._
 
+_Revised 2026-09-14 (adopter #2, from three more playtest reports): rows
+with SEVERAL controls are an `@angular/aria` grid, not a cursor list. §6b is
+the register's migration, §7a is the rule the remaining ones follow, and
+there are exactly two roving models — never a third._
+
 **The owner's words:**
 
 > I realize that the browser scrollbars feel out of shape with the rest of
@@ -57,7 +62,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `home-visit-dialog` | `.tab-panel` | chooser | cursor list |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | cursor list, variable-height cards — §7 |
 | `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
-| `team-management-dialog` | `.list-scroll` | chooser | already paged; adopt as renderer — §7 |
+| `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
 | `storage-dialog` | `.bag-scroll` + `.vault-scroll` | chooser ×2 | two disjoint scrollers — §7 |
 | `pokemon-selector-dialog` | `.pokemon-items`, `.pokemon-details` | chooser + prose | dev surface, low priority |
 | `home-editor` palette | `.rows` | chooser | cursor list |
@@ -386,9 +391,14 @@ by `aria-posinset`, and a live region on every arrow press is a torrent.
   "the rendered options *are* the list", so with a window `Home`/`End`/
   typeahead would silently mean first/last **visible** — wrong in a way
   nobody notices until a player complains.
-- **`@angular/aria`** is a declared dependency (`package.json:34`) with
-  zero direct app imports today, for the same reason. Roles are
-  hand-authored, as `board-grid` already does.
+- **`@angular/aria`** is a declared dependency (`package.json:34`) with zero
+  direct app imports at the time of writing, for the same reason — its
+  *listbox* cannot window. **Its `grid` can, and as of 2026-09-14 the
+  register is the first app consumer** (§6b): a grid's invariant is
+  rows-and-cells, not "the rendered options are the list", so a page of rows
+  carrying absolute `aria-rowindex` is exactly what the pattern is for. That
+  is the split §7a records. Roles elsewhere stay hand-authored, as
+  `board-grid` does.
 - **`roster-query.ts:109-117`** — `pageCountFor` / `clampPage` are pure and
   Angular-free. Imported, not re-derived.
 - **`RosterQueryStore`** pages the *data* (async, RxDB
@@ -525,6 +535,121 @@ throws on a missing key.
 
 ---
 
+## §6b The second adopter: `team-management-dialog` (2026-09-14)
+
+**Why this one, and why it could not be a cursor list.** The owner filed
+three reports against the Team & Guild Register on 2026-09-14 and they are
+one defect — *the list is not a list to the keyboard or the pad*:
+
+> "the pagination doesn't work because it says Page 1/1 no matter how long
+> the list is because the scrollbar is there allowing us to scroll"
+> "the arrow keys stop moving along the grid list when it hits a checkbox"
+> "we have to tab through every list item to get past the list and to the
+> footer … we should be able to tab past the list by maintaining a roving
+> selection index"
+
+Each has a different root cause and the same shape — nothing owned the
+cursor, the tab order, or the window:
+
+1. **"Page 1/1"** was honest about the DATA page and silent about the
+   SCREEN. `RosterQueryStore` pages at `BALANCE.rosterPageSize` (50) and the
+   dialog never called `setPageSize`, so every roster under fifty was one
+   page, rendered whole into the frame's native scroller. The page size now
+   comes from `(rowFit)` — what the frame can actually show — so one data
+   page is one window and the counter describes the screen.
+2. **The arrows stopping at a checkbox** was a *global* `DialogService` bug,
+   not this dialog's: `onKeydown` declined the arrows by TAG NAME
+   (`/^(INPUT|SELECT|TEXTAREA)$/`), and a checkbox has no native arrow
+   behaviour, so the key it declined was handled by nobody. Fixed and fenced
+   in `dialog.service.spec.ts`; every dialog with a checkbox had it.
+3. **~300 tab stops** between the list and the footer: fifty rows × a
+   checkbox and five buttons, all natively tabbable, with no `tabindex`
+   management anywhere in the component.
+
+A cursor list answers (3) for a list whose rows hold ONE control. These rows
+hold seven, and the cursor list's roving tabindex is one-dimensional by
+construction — it can make the row a stop, but then Info/Give/Lead/Rest are
+either unreachable or back to being six stops each. That is what §7a is for.
+
+**What changed:**
+
+- `<ul class="roster-list">` gains `ngGrid appPmdGridWindow
+  focusMode="roving" rowWrap="nowrap" colWrap="loop"`, each `<li>`
+  `ngGridRow [rowIndex]` (ABSOLUTE, so AT says "row 51 of 312"), and every
+  control sits in its own `ngGridCell` as a single `ngGridCellWidget` — the
+  arrangement that makes the CELL carry `tabindex="-1"` and hand its stop to
+  the control inside it.
+- **Uniform columns, always seven.** The Aria grid walks a column by index,
+  so a row short of one silently skips to the next row that has it. The
+  leader has no party action at all (it cannot promote or rest itself), so
+  its placeholder cell states `colSpan="2"`.
+- **The story anchors lose their disabled checkbox.** A natively disabled
+  control cannot take focus, which would put a hole in column 0 — and
+  `softDisabled` would then have the grid "focus" a cell that stays put.
+  The anchor cell states the reason in words instead
+  (`story.register.free.anchor_aria`), which is better than a dead control
+  regardless (1.4.1).
+- **Info and Give leave the row.** They expanded a details panel and an item
+  picker INSIDE the row, and a measured window over rows that change height
+  clips rows with nothing to scroll to. Both are now sub-panels over the
+  list — the pattern the shop and storage already use for describe panes —
+  which is what makes one measured stride speak for every row.
+- The hand-rolled `◀ L1 / Page x/y / R1 ▶` pager is replaced by
+  `app-pmd-cursor-rail`, **in the footer rather than under the list**: the
+  grid is one tab stop, so the very next Tab out of a row must reach the
+  footer, and the rail is the first thing in it. The dialog stopped
+  announcing page turns itself — the rail's live region owns that, and two
+  regions saying the same thing is one announcement too many.
+- `[scroll]="panel() === 'list' ? 'none' : 'body'"`, and the frame states a
+  DEFINITE height in list mode for §3.6's third trap (a content-sized panel
+  makes the measurement circular).
+
+**`PmdGridWindowDirective`** is the whole of the new machinery, and it is
+deliberately small: a measured `(rowFit)`, and `(declined)` for the one
+thing the Aria grid cannot tell anyone — that it clamped. Declination is
+decided POSITIONALLY (is the cursor's row the first/last?) rather than by
+watching focus, because the grid moves DOM focus in an `afterRenderEffect`
+and a before/after comparison of `document.activeElement` reports "declined"
+on every press. The alternative, reading the grid's `_pattern.activeCell`,
+is reaching into an underscore-prefixed API for an answer the DOM already
+has.
+
+---
+
+## §7a Which pattern a dialog picks
+
+One rule, and it is about the ROW, not about the list:
+
+| The row holds | Pattern | Who owns the arrows |
+|---|---|---|
+| exactly one control | `appPmdCursorList` + `appPmdCursorRow` | the directive (`data-pmd-arrow-owner`) |
+| two or more controls | `@angular/aria` `ngGrid` + `appPmdGridWindow` | the Aria grid (`role="grid"`) |
+| nothing interactive (a transcript, prose) | neither — it keeps its scrollbar (§8) | nobody |
+
+**There is no third roving model, and adding one is the failure mode this
+table exists to prevent.** Both patterns share the same two seams:
+
+- `DialogService.arrowOwner` matches `[role="grid"], [data-pmd-arrow-owner]`
+  and stops consuming the arrows for either. The Aria grid sets
+  `role="grid"` on its host itself, so it needed no new selector — which is
+  also why `ARROW_OWNER_SELECTOR` must never be widened to `[role="listbox"]`
+  (§5.3's fence: two dialogs declare that role with no arrow handling at all).
+- Both hand a DECLINED direction back to `DialogService.walkFocus`. The
+  cursor list declines Left/Right (it is one-dimensional); the grid declines
+  Up on the first row and Down on the last (it clamps). Either way the pad,
+  which has no Tab, can always leave the list. A widget that clamps *and*
+  eats all four arrows is a 2.1.1 keyboard trap, and a directive-only spec
+  will not surface it.
+
+The remaining migrations in §7 pick their side from the table: `kecleon-shop`
+(name + price + Buy), `storage` (name + qty + Withdraw), `bulletin-board`,
+`trade-post`, `dojo`, `team-log`, `home-residents`, `home-visit`,
+`pokemon-selector` and the `home-editor` palette are grid candidates wherever
+their rows carry more than one control, and `hub-menu` / `rescue-reward` stay
+cursor lists. **Those are a follow-up ticket, not this one.**
+
+---
+
 ## §7 Migration: the remaining scrollers
 
 Not a sweep. Each of these is a ticket, and several of them are also
@@ -549,9 +674,13 @@ plus the counter account for all of them", not be relaxed.
 - `home-residents` — the candidate list is roster-sized. The genuine
   convergence case for §5.1's "data paging underneath, cursor windowing on
   top".
-- `team-management` — already paged. The migration is "adopt the list as
-  the renderer, keep `RosterQueryStore` as the source", and it must drop
-  its own `pmdRosterPagePrev/Next` registrations in the same commit.
+- ~~`team-management`~~ — **SHIPPED 2026-09-14, §6b.** It turned out to be
+  the Aria-grid case rather than the cursor-list one (§7a), so it kept its
+  own `pmdRosterPagePrev/Next` L1/R1 registrations: those are the dialog's,
+  not `PmdCursorListDirective`'s, and there is no second registration to
+  collide with. It is still the convergence §5.1 predicted — data paging
+  underneath, a measured window on top, ONE page counter — just with the
+  grid rather than the cursor list doing the windowing.
 - `bulletin-board` — 5 tabs, variable-height cards, async content. A fixed
   `pageSize` over variable-height rows is where §3.5's ceiling hurts most.
 - `trade-post` — **its spec already asserts on a literal `'▲'` at
@@ -614,7 +743,31 @@ change, per §5.3; `walkFocus` is public.
 
 **`dialog-scroll-ownership.spec.ts`**: `scroll="none"` sets `.scroll-none`
 and its CSS rule exists *as its own selector*; the consumer audit's third
-branch.
+branch, whose regex matches EITHER windowing directive (`appPmdCursorList`
+or `appPmdGridWindow`) — a dialog that windows with the grid and is not
+recognised falls into the "no scroller ⇒ must not declare `[scroll]`"
+branch and fails for the wrong reason.
+
+**`cursor-list/row-fit.spec.ts`** — the measurement as arithmetic, fed its
+geometry directly because jsdom has no layout. Stride vs. row height, the
+last row's trailing-margin credit, the one-pixel reserve, and the two cases
+that must DECLINE (an unbounded container, a list with nothing rendered).
+
+**`cursor-list/pmd-grid-window.spec.ts`** — the grid seam: one tab stop for
+the whole list; `(declined)` on the first/last row and *nowhere else*;
+Left/Right never declined (they wrap inside the row); `columnOf` and
+`focusEdgeRow`, which are what let a page turn land where the cursor was
+travelling.
+
+**`team-management-dialog.component.spec.ts`** — one test per playtest
+sentence. One tab stop over twelve rows; Tab from a row reaches the footer
+in ONE press; Left/Right walk across a row *through* the checkbox; the
+counter reads 1/3 over twelve entries in a four-row window (and 1/1 before
+the window is measured, which is the reported bug); `aria-rowindex` numbered
+against the whole roster across a page turn; the decline path calling
+`walkFocus` when there is no page to turn; Info opening a sub-panel and
+returning focus to the button it was opened from; and every row summing to
+seven columns.
 
 **`dungeon-select-dialog.component.spec.ts`**: the four existing tests
 unchanged, plus one window of rows numbered against 104, the counter over
@@ -637,6 +790,22 @@ role. It is unverified, not verified-green.
 - [x] This document + the README index row
 - [ ] Playwright `dungeon-run.spec.ts` re-run (out of scope for the fleet job that shipped this)
 
+### Adopter #2 — `team-management-dialog` (2026-09-14, §6b / §7a)
+
+- [x] `DialogService` declines arrows by input TYPE, not tag name — a
+      checkbox keeps walking (global fix, its own commit)
+- [x] `FOCUSABLE_SELECTOR` excludes `tabindex="-1"` from every branch, so
+      the pad walk agrees with Tab about a roving widget's non-cursor controls
+- [x] `cursor-list/row-fit.ts` — the measurement, shared by both windowing
+      directives, with its own spec
+- [x] `cursor-list/pmd-grid-window.directive.ts` — `(rowFit)` + `(declined)`
+      + `focusCellInRow`, with its own spec
+- [x] The register's rows are an `ngGrid`; Info/Give are sub-panels; the rail
+      replaces the hand-rolled pager; `scroll="none"` in list mode
+- [x] §7a written down, so the remaining migrations have a rule to follow
+- [x] `story.register.{list_label,panel.back,details.title,give.*,row.no_action}`
+      in en/es/ja
+
 ## Ticket decomposition
 
 **R1 — measured `pageSize="auto"`. SHIPPED 2026-09-12** (job 524, the
@@ -653,10 +822,17 @@ page, `touch-action: pan-x`, synthetic click suppressed past the threshold.
 Deferred because the threshold *is* the design and it cannot be verified
 without Playwright. Depends on nothing; do it in a session that can run e2e.
 
-**R3 — `semantics="multi"`.** Grid semantics for rows with several controls
-(kecleon's name + Buy). Designed, not built: dungeon-select does not
-exercise it, and unexercised code in a shared primitive is how a config
-object starts. Built by adopter #2, against a real consumer.
+**R3 — `semantics="multi"`. ANSWERED 2026-09-14, and not by building it.**
+The plan was to grow grid semantics INTO `PmdCursorListDirective` for rows
+with several controls (kecleon's name + Buy). The register forced the
+question against a real consumer, and the answer is that the app already
+depends on `@angular/aria`, whose grid implements the whole pattern —
+roving tabindex, two-dimensional arrows, cell widgets, `aria-rowindex` — and
+implements it better than a `semantics` flag on a list ever would. So the
+cursor list stays one-dimensional and unflagged, and multi-control rows get
+`ngGrid` + `PmdGridWindowDirective` instead (§7a). The shared piece the two
+DO have in common turned out to be the measurement, which is now
+`cursor-list/row-fit.ts` and belongs to neither.
 
 **R4 — Tier 1 migration** (§7). Six mechanical adopters, one commit each.
 `team-log`'s row-count spec is rewritten, not relaxed.
