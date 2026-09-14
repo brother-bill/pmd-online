@@ -2664,12 +2664,6 @@
             "teammates": "teammates",
             "done": "done"
         },
-        "dungeon": {
-            "floorCard": {
-                "floor": "B{{floor}}F",
-                "announce": "{{dungeon}} — B{{floor}}F"
-            }
-        },
         "settings": {
             "interface": {
                 "title": "Interface",
@@ -2920,6 +2914,13 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "bag": {
+            "sticky": {
+                "marker": "Stuck",
+                "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
+                "cantDeposit": "Kangaskhan: “That one is stuck fast to your bag, dear! Find a Cleanse Orb.”"
+            }
+        },
         "shop": {
             "checkout": {
                 "title": "Kecleon's counter",
@@ -2938,6 +2939,10 @@
             }
         },
         "dungeon": {
+            "floorCard": {
+                "floor": "B{{floor}}F",
+                "announce": "{{dungeon}} — B{{floor}}F"
+            },
             "wind": {
                 "stirring": "Something's stirring…",
                 "approaching": "Something is approaching…",

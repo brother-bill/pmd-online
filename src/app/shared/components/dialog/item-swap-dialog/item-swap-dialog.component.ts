@@ -5,14 +5,22 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 export interface ItemSwapData {
     /** Name of the item on the floor tile. */
     newItemName: string;
-    /** Current bag stacks the player may swap away. */
-    bag: { itemKey: string; name: string; count: number }[];
+    /**
+     * Current bag stacks the player may swap away, in bag order. `index` is
+     * the SLOT, because one item id can own several stacks now (doc 30
+     * §1.4) — the row the player clicked is the one that gets traded, not
+     * whichever stack of that item the engine happens to find first.
+     *
+     * Sticky stacks are filtered out upstream: they cannot be dropped, so
+     * offering them would be offering a button that does nothing.
+     */
+    bag: { index: number; itemKey: string; name: string; count: number }[];
 }
 
 /**
  * Full-bag step-over prompt (doc 06 §3.1, classic PMD): swap a carried
  * stack onto the tile for the new item, or leave the new item behind.
- * Closes with the swapped stack's itemKey, or null to leave it.
+ * Closes with the swapped stack's bag slot index, or null to leave it.
  */
 @Component({
     selector: 'app-item-swap-dialog',
@@ -27,12 +35,12 @@ export interface ItemSwapData {
                 room. Swap something for it?
             </p>
             <div class="items">
-                @for (row of data.bag; track row.itemKey) {
+                @for (row of data.bag; track row.index) {
                 <button
                     type="button"
                     class="pmd-button action"
                     [attr.aria-label]="'Swap ' + row.name + ' for ' + data.newItemName"
-                    (click)="dialogRef.close(row.itemKey)">
+                    (click)="dialogRef.close(row.index)">
                     Swap {{ row.name }} @if (row.count > 1) { ×{{ row.count }} }
                 </button>
                 }
@@ -85,6 +93,6 @@ export interface ItemSwapData {
     ],
 })
 export class ItemSwapDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<string | null>>(DialogRef);
+    protected readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     protected readonly data = inject<ItemSwapData>(DIALOG_DATA);
 }
