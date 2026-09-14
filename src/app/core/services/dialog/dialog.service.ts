@@ -21,13 +21,58 @@ export interface PmdDialogOptions {
     scaled?: boolean;
 }
 
-/** Focusable controls the roving arrow-nav walks between. */
-const FOCUSABLE_SELECTOR =
-    'button:not([disabled]), [href], input:not([disabled]), ' +
-    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * Focusable controls the roving arrow-nav walks between.
+ *
+ * `tabindex="-1"` is excluded from EVERY branch, not just the catch-all.
+ * A widget with its own roving tabindex (a cursor list's rows, an
+ * `@angular/aria` grid's cells) parks -1 on the controls that are not the
+ * cursor, and that is precisely the claim "I am not a stop". Walking into
+ * one puts the pad on a control the widget does not consider focused, so
+ * its next arrow moves from somewhere the player was not — and for the
+ * register that is ~300 phantom stops between the list and the footer.
+ * Keyboard Tab already honours this; the walk has to agree with it.
+ */
+const FOCUSABLE_SELECTOR = [
+    'button:not([disabled])',
+    '[href]',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]',
+]
+    .map(part => `${part}:not([tabindex="-1"])`)
+    .join(', ');
 
 /** Widgets that handle the arrow keys themselves — see `arrowOwner`. */
 const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
+
+/**
+ * `<input>` types that DO something with an arrow key on their own: the
+ * caret in a text-like field, the value on a range/number/date, the roving
+ * selection inside a radio group. See `usesArrowsNatively`.
+ *
+ * `HTMLInputElement.type` normalises a missing or unrecognised `type` to
+ * `'text'`, so anything the browser does not understand lands in this set —
+ * the safe side, since leaving a key alone is recoverable and eating one is
+ * not.
+ */
+const ARROW_NATIVE_INPUT_TYPES = new Set([
+    'text',
+    'search',
+    'email',
+    'url',
+    'tel',
+    'password',
+    'number',
+    'range',
+    'date',
+    'datetime-local',
+    'month',
+    'time',
+    'week',
+    'radio',
+]);
 
 /** Pad actions the dialog bridge registers (namespaced, doc 10 input worlds). */
 const PAD_ACTIONS = {
@@ -336,6 +381,26 @@ export class DialogService {
         return true;
     }
 
+    /**
+     * Does this control answer the arrow keys itself? Narrowed by `type`,
+     * not by tag name.
+     *
+     * The tag-name version of this test (`/^(INPUT|SELECT|TEXTAREA)$/`) was a
+     * global keyboard bug, reported at the register on 2026-09-14 as "the
+     * arrow keys stop moving along the grid list when it hits a checkbox".
+     * A checkbox has NO native arrow behaviour, so bailing on it meant this
+     * listener declined the key and nothing else took it — focus simply
+     * stopped, on every dialog with a checkbox in its roving order. Its two
+     * neighbours here (`adjustFocusedRange`, `activateFocusedCheckbox`)
+     * already narrow by `type`; this was the one place that did not.
+     */
+    private usesArrowsNatively(target: HTMLElement | null): boolean {
+        if (!target) return false;
+        if (target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return true;
+        if (target.tagName !== 'INPUT') return false;
+        return ARROW_NATIVE_INPUT_TYPES.has((target as HTMLInputElement).type);
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (this.openRefs.length === 0) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
@@ -346,9 +411,10 @@ export class DialogService {
         const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
         const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
         if (!forward && !backward) return;
-        // Sliders/selects/inputs use arrows natively — leave them alone
+        // Sliders/selects/text fields use arrows natively — leave them alone.
+        // A checkbox does not, and must keep walking (see usesArrowsNatively).
         const target = event.target as HTMLElement | null;
-        if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
+        if (this.usesArrowsNatively(target)) return;
         if (target?.isContentEditable) return;
         // …and so do grids and cursor lists (see arrowOwner)
         if (this.arrowOwner(target)) return;

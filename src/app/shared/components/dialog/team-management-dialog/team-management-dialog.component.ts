@@ -3,12 +3,17 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
+    afterNextRender,
     computed,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -19,6 +24,12 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import type { PmdCursorRailHost } from '../../cursor-list/pmd-cursor-list.directive';
+import {
+    PmdGridWindowDirective,
+    focusCellInRow,
+} from '../../cursor-list/pmd-grid-window.directive';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../lib/registry/registry-types';
@@ -70,6 +81,24 @@ interface MemberDetails {
 /** Which desk the player is at. */
 type TeamTab = 'team' | 'register';
 
+/**
+ * Which of the body's three faces is showing. The two sub-panels are what
+ * lets the list be a list: Info and Give used to expand INSIDE the row, and
+ * a row whose height depends on its own state cannot be windowed.
+ */
+type BoardPanel = 'list' | 'details' | 'give';
+
+/**
+ * Columns every roster row has, in order — the grid's coordinate system.
+ *
+ * Uniform on purpose. `@angular/aria`'s grid walks a column by index, so a
+ * row that is short of one silently skips to the next row that has it. The
+ * leader has no party action at all (it cannot promote or rest itself), so
+ * its placeholder cell states `colSpan="2"` and covers both — one inert
+ * cell, seven columns, on every row.
+ */
+const COLUMN_COUNT = 7;
+
 /** Pad actions, overlay-prefixed so they can't collide with gameplay. */
 const PAD = {
     PAGE_PREV: 'pmdRosterPagePrev',
@@ -114,27 +143,64 @@ const PAD = {
  * The frame's own 92dvh is the only height cap (#63) — this dialog states
  * a width and nothing else.
  *
- * Still a native scroller (`scroll="body"`, the frame's default) rather
- * than a windowed cursor list (`PmdCursorListDirective` with an auto page
- * size), which is where doc 29 §7 wants it to end up. The blocker is that
- * directive's own precondition: an auto window measures ONE row's stride
- * and lets it speak for all of them, and these rows are not uniform — Info
- * expands a details panel and Give expands an item picker INSIDE the row.
- * A measured window over rows that change height would clip rows with
- * nothing to scroll to, which is a worse failure than a scrollbar. Making
- * the details panel leave the row is the real content of that ticket.
+ * ## The list is a GRID, and that is the whole of three playtest reports
  *
- * (Spelling the directive's name in prose rather than in its
- * `[attribute]` form is not fussiness: `dialog-scroll-ownership.spec.ts`
- * greps this file for it and would audit the dialog as a cursor list.)
+ * PLAYTEST 2026-09-14, three complaints that are one bug — "the list is not
+ * a list to the keyboard or the pad":
+ *
+ * 1. *"the pagination doesn't work because it says Page 1/1 no matter how
+ *    long the list is because the scrollbar is there allowing us to
+ *    scroll."* Honest about the DATA page and silent about the SCREEN:
+ *    `RosterQueryStore` paged at `BALANCE.rosterPageSize` (50), so every
+ *    roster under fifty was one page — rendered whole into the frame's
+ *    native scroller. The page size now comes from `(rowFit)`, what the
+ *    frame can actually SHOW, so one page is one window and the counter
+ *    describes what is on screen.
+ * 2. *"the arrow keys stop moving along the grid list when it hits a
+ *    checkbox."* A global `DialogService` bug (it declined arrows by tag
+ *    name), fixed separately and fenced in `dialog.service.spec.ts`.
+ * 3. *"we have to tab through every list item to get past the list."* Every
+ *    row carried a checkbox and five buttons, all natively tabbable: ~300
+ *    tab stops between the list and the footer at fifty rows. The rows are
+ *    now an `@angular/aria` grid with `focusMode="roving"` — ONE tab stop
+ *    for the whole list, arrows across it in two dimensions.
+ *
+ * Which pattern a dialog picks is written down in doc 29 §7a: one control
+ * per row → `appPmdCursorList`; several → the Aria grid. There is no third
+ * roving model, and `PmdGridWindowDirective` is the seam that keeps it that
+ * way — it hands an arrow the grid clamped back to `DialogService.walkFocus`
+ * (or turns the data page), exactly as the cursor list hands back Left/Right.
+ *
+ * The precondition that used to block this was uniform row height: Info
+ * expanded a details panel and Give an item picker INSIDE the row, and a
+ * measured window over rows that change height clips rows with nothing to
+ * scroll to. Both now open as sub-panels over the list (`BoardPanel`), which
+ * is the pattern the shop and storage already use for describe panes — so
+ * every row is one fixed height and one measured stride speaks for all of
+ * them.
  */
 @Component({
     selector: 'app-team-management-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, RegisteredSealComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        RegisteredSealComponent,
+        PmdCursorRailComponent,
+        PmdGridWindowDirective,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.register.title')">
+        <!-- List mode windows its rows and nothing scrolls (doc 29); the two
+             sub-panels are prose and the body owns their scroll, the same
+             two-mode shape dungeon-select uses for its confirm panel. -->
+        <app-pmd-dialog-frame
+            [label]="t('story.register.title')"
+            [class.panelled]="panel() !== 'list'"
+            [scroll]="panel() === 'list' ? 'none' : 'body'">
             <!-- TWO lines of chrome, and that is the whole budget. The head
                  is capped at 30dvh (pmd-dialog-frame) and what is left over
                  is the list, so every line that lives up here costs rows on
@@ -183,7 +249,10 @@ const PAD = {
                     <!-- The eight filters fold behind this one control. The
                          count is not decoration: a collapsed panel is the
                          only way a player can be looking at a filtered list
-                         without seeing why. -->
+                         without seeing why. Gone while a sub-panel is open,
+                         because the panel it discloses is not rendered then
+                         and a disclosure that reveals nothing is a trap. -->
+                    @if (panel() === 'list') {
                     <button
                         type="button"
                         class="pmd-button action filter-toggle"
@@ -193,6 +262,7 @@ const PAD = {
                         (click)="toggleFilters()">
                         {{ filterToggleLabel() }}
                     </button>
+                    }
                     <p class="hint">{{ tabHint() }}</p>
                     @if (tab() === 'register' && !signedIn()) {
                     <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
@@ -200,6 +270,65 @@ const PAD = {
                 </div>
             </div>
 
+            @switch (panel()) { @case ('details') {
+            <!-- Info, as a SUB-PANEL over the list rather than an expander
+                 inside the row. The row keeps its fixed height (which is
+                 what lets the window be measured at all) and the details get
+                 the whole body instead of a strip of it. -->
+            <div class="panel">
+                <h3 class="panel-title">{{ panelTitle() }}</h3>
+                @if (panelDetails(); as d) {
+                <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
+                <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
+                <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
+                <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
+                <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
+                <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
+                <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
+                @if (d.held) {
+                <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
+                }
+                <ul class="detail-moves">
+                    @for (mv of d.moves; track mv.name) {
+                    <li>
+                        <strong>{{ mv.name }}</strong>
+                        <span class="pp">{{ mv.pp }}</span>
+                        <br />
+                        {{ mv.info }}
+                    </li>
+                    } @empty {
+                    <li>No moves learned.</li>
+                    }
+                </ul>
+                <p class="detail-line detail-footer">{{ d.footer }}</p>
+                }
+                <button type="button" class="pmd-button action back" (click)="closePanel()">
+                    {{ t('story.register.panel.back') }}
+                </button>
+            </div>
+            } @case ('give') {
+            <!-- Give, likewise: the item picker used to be a wrapping row of
+                 buttons grafted onto the bottom of ONE roster row. -->
+            <div class="panel">
+                <h3 class="panel-title">{{ panelTitle() }}</h3>
+                <div class="give-picker">
+                    @for (entry of bagHeldItems(); track entry.itemId) {
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [attr.aria-label]="giveAria(entry.name)"
+                        (click)="give(entry.itemId)">
+                        {{ entry.name }} ×{{ entry.qty }}
+                    </button>
+                    } @empty {
+                    <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
+                    }
+                </div>
+                <button type="button" class="pmd-button action back" (click)="closePanel()">
+                    {{ t('story.register.panel.back') }}
+                </button>
+            </div>
+            } @default {
             <!-- Filters: every one of them narrows the SAME query.
                  In the BODY, not the header: open, this panel is taller than
                  the head's cap, and a clipped <select> is a control nobody
@@ -323,113 +452,150 @@ const PAD = {
             </div>
             }
 
-            <ul class="roster-list">
-                @for (member of rows(); track member.id) {
-                <li class="member" [class.leader]="member.partySlot === 0">
-                    <span class="select-cell">
+            <!-- ONE tab stop, two-dimensional arrows, a window the frame can
+                 actually show. rowWrap=nowrap clamps rather than wrapping
+                 (doc 29 §3.2) and appPmdGridWindow reports the clamp, so an
+                 Up on the first row or a Down on the last turns the DATA page
+                 if there is one and otherwise hands the direction back to the
+                 dialog's walk — the pad's only way out of a grid.
+
+                 "aria-rowcount" is the WHOLE roster and each row's
+                 "[rowIndex]" its absolute position, so a screen reader says
+                 "row 51 of 312" on page 11 rather than "row 1 of 6". -->
+            <ul
+                class="roster-list"
+                ngGrid
+                [appPmdGridWindow]="rows()"
+                focusMode="roving"
+                rowWrap="nowrap"
+                colWrap="loop"
+                [attr.aria-label]="t('story.register.list_label')"
+                [attr.aria-describedby]="listDescribedBy() || null"
+                [attr.aria-rowcount]="store.total()"
+                [attr.aria-colcount]="columnCount"
+                (declined)="onArrowDeclined($event)"
+                (rowFit)="onRowFit($event)">
+                @for (member of rows(); track member.id; let i = $index) {
+                <li
+                    class="member"
+                    ngGridRow
+                    [rowIndex]="absoluteRow(i)"
+                    [class.leader]="member.partySlot === 0"
+                    [attr.data-member-id]="member.id">
+                    <!-- 1 · select. The story anchors get a stated lock
+                         instead of a permanently-disabled checkbox: a
+                         natively disabled control cannot take focus, which
+                         would put a hole in the grid's column 0 — and the
+                         reason it is locked is worth announcing anyway. -->
+                    <span class="cell select-cell" ngGridCell>
+                        @if (isAnchor(member.id)) {
+                        <span class="anchor-lock" aria-hidden="true">🔒</span>
+                        <span class="sr-only">{{ selectAria(member) }}</span>
+                        } @else {
                         <input
                             type="checkbox"
                             class="select-box"
+                            ngGridCellWidget
                             [checked]="isSelected(member.id)"
-                            [disabled]="isAnchor(member.id)"
                             [attr.aria-label]="selectAria(member)"
                             (change)="toggleSelected(member.id)" />
-                    </span>
-                    <span class="portrait-cell" aria-hidden="true">
-                        @if (portraitUrls().get(member.species); as url) {
-                        <img class="portrait" [src]="url" alt="" />
-                        } @else {
-                        <span class="portrait placeholder">?</span>
                         }
                     </span>
-                    <span class="slot" aria-hidden="true">
-                        {{ slotLabel(member.partySlot) }}
+                    <!-- 2 · who this is. A data cell with no control: the
+                         whole row summary in one stop, which is what a
+                         screen reader wants before the actions. -->
+                    <span class="cell who" ngGridCell>
+                        <span class="portrait-cell" aria-hidden="true">
+                            @if (portraitUrls().get(member.species); as url) {
+                            <img class="portrait" [src]="url" alt="" />
+                            } @else {
+                            <span class="portrait placeholder">?</span>
+                            }
+                        </span>
+                        <span class="lines">
+                            <span class="name">
+                                <span class="slot" aria-hidden="true">{{
+                                    slotLabel(member.partySlot)
+                                }}</span>
+                                @if (member.shiny) {✨ } {{ member.species }}
+                                <small>Lv {{ member.level }}</small>
+                                @if (member.heldItem; as held) {
+                                <small class="held">holds {{ itemName(held) }}</small>
+                                }
+                                <app-registered-seal
+                                    class="seal"
+                                    [registered]="member.registered === true" />
+                            </span>
+                            <span class="stats">{{
+                                tab() === 'register' ? registerLine(member) : statLine(member)
+                            }}</span>
+                            <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
+                        </span>
                     </span>
-                    <span class="name">
-                        @if (member.shiny) {✨ } {{ member.species }}
-                        <small>Lv {{ member.level }}</small>
-                        @if (member.heldItem; as held) {
-                        <small class="held">holds {{ itemName(held) }}</small>
-                        }
-                        <app-registered-seal
-                            class="seal"
-                            [registered]="member.registered === true" />
-                    </span>
-                    @if (tab() === 'register') {
-                    <span class="stats">{{ registerLine(member) }}</span>
-                    } @else {
-                    <span class="stats">{{ statLine(member) }}</span>
-                    }
-                    <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
-                    @if (givingTo() === member.id) {
-                    <span class="give-picker">
-                        @for (entry of bagHeldItems(); track entry.itemId) {
+                    <!-- 3 · Info -->
+                    <span class="cell act" ngGridCell>
                         <button
                             type="button"
                             class="pmd-button action"
-                            [attr.aria-label]="'Give ' + entry.name + ' to ' + member.species"
-                            (click)="give(member, entry.itemId)">
-                            {{ entry.name }} ×{{ entry.qty }}
-                        </button>
-                        } @empty {
-                        <span class="empty-hint">No held items in the bag.</span>
-                        }
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            (click)="givingTo.set(null)">
-                            Cancel
-                        </button>
-                    </span>
-                    }
-                    <span class="actions">
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-expanded]="expandedId() === member.id"
-                            [attr.aria-controls]="
-                                expandedId() === member.id
-                                    ? 'member-details-' + member.id
-                                    : null
-                            "
-                            [attr.aria-label]="
-                                (expandedId() === member.id
-                                    ? 'Hide details for '
-                                    : 'Show details for ') + member.species
-                            "
-                            (click)="toggleDetails(member)">
+                            ngGridCellWidget
+                            [attr.aria-label]="'Show details for ' + member.species"
+                            (click)="openDetails(member)">
                             Info
                         </button>
-                        @if (member.partySlot !== 0) {
+                    </span>
+                    @if (member.partySlot === 0) {
+                    <!-- 4+5 · the leader can neither promote nor rest itself.
+                         One cell spanning both party columns, so every row
+                         still has seven and a column walk cannot fall
+                         through the middle of the list. -->
+                    <span class="cell act none" ngGridCell disabled [colSpan]="2">
+                        <span aria-hidden="true">—</span>
+                        <span class="sr-only">{{ t('story.register.row.no_action') }}</span>
+                    </span>
+                    } @else {
+                    <!-- 4 · Lead -->
+                    <span class="cell act" ngGridCell>
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="'Make ' + member.species + ' the leader'"
                             (click)="makeLeader(member)">
                             Lead
                         </button>
-                        } @if (member.partySlot === -1) {
+                    </span>
+                    <!-- 5 · Join / Rest -->
+                    <span class="cell act" ngGridCell>
+                        @if (member.partySlot === -1) {
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="'Add ' + member.species + ' to the party'"
                             (click)="toParty(member)">
                             Join
                         </button>
-                        } @if (member.partySlot > 0) {
+                        } @else {
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="'Send ' + member.species + ' to storage'"
                             (click)="toStorage(member)">
                             Rest
                         </button>
-                        } @if (member.heldItem) {
+                        }
+                    </span>
+                    }
+                    <!-- 6 · Take / Give -->
+                    <span class="cell act" ngGridCell>
+                        @if (member.heldItem; as held) {
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="
-                                'Take ' + itemName(member.heldItem) + ' from ' + member.species
+                                'Take ' + itemName(held) + ' from ' + member.species
                             "
                             (click)="take(member)">
                             Take
@@ -438,14 +604,19 @@ const PAD = {
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="'Give a held item to ' + member.species"
-                            (click)="givingTo.set(member.id)">
+                            (click)="openGive(member)">
                             Give
                         </button>
                         }
+                    </span>
+                    <!-- 7 · Feed -->
+                    <span class="cell act" ngGridCell>
                         <button
                             type="button"
                             class="pmd-button action"
+                            ngGridCellWidget
                             [attr.aria-label]="
                                 'Feed a Gummi to ' + member.species + ' to raise IQ'
                             "
@@ -453,66 +624,32 @@ const PAD = {
                             Feed
                         </button>
                     </span>
-                    @if (detailsFor(member.id); as d) {
-                    <div class="details" [id]="'member-details-' + member.id">
-                        <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
-                        <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
-                        <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
-                        <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
-                        <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
-                        <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
-                        <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
-                        @if (d.held) {
-                        <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
-                        }
-                        <ul class="detail-moves">
-                            @for (mv of d.moves; track mv.name) {
-                            <li>
-                                <strong>{{ mv.name }}</strong>
-                                <span class="pp">{{ mv.pp }}</span>
-                                <br />
-                                {{ mv.info }}
-                            </li>
-                            } @empty {
-                            <li>No moves learned.</li>
-                            }
-                        </ul>
-                        <p class="detail-line detail-footer">{{ d.footer }}</p>
-                    </div>
-                    }
                 </li>
                 } @empty {
-                <li class="member empty">{{ t('story.register.empty') }}</li>
+                <li class="member empty" ngGridRow>
+                    <span class="cell" ngGridCell>{{ t('story.register.empty') }}</span>
+                </li>
                 }
             </ul>
+            }}
 
-            <!-- Page controls: keyboard (PageUp/PageDown), pad (L1/R1) and
-                 touch all reach the same two moves; the page is announced,
-                 not merely shown. ONE row, Close included: the foot is capped
-                 at 30dvh like the head, and every line it takes is a roster
-                 row the player does not get. -->
             <!-- One footer block, projected as a whole: content inside an
                  @if cannot reach a projection slot, so the notice toggles
-                 with a class instead of a structural branch. -->
+                 with a class instead of a structural branch.
+
+                 The page controls are "app-pmd-cursor-rail" — ▲ / Page 1 / 7
+                 / ▼, the affordance doc 29 §2 specifies — and they live HERE
+                 rather than under the list on purpose: the grid is one tab
+                 stop, so the very next Tab out of a row has to reach the
+                 footer, and the rail is the first thing in it. The rail's own
+                 live region announces the page, which is why this dialog no
+                 longer announces page turns itself (two live regions saying
+                 the same thing is one announcement too many). -->
             <div class="footer" pmdDialogFooter>
+                @if (panel() === 'list') {
+                <app-pmd-cursor-rail [list]="rail" />
+                }
                 <div class="pager">
-                    <button
-                        type="button"
-                        class="pmd-button action"
-                        [disabled]="!store.hasPrev()"
-                        [attr.aria-label]="t('story.register.page.prev')"
-                        (click)="prevPage()">
-                        ◀ L1
-                    </button>
-                    <span class="page-label">{{ pageLabel() }}</span>
-                    <button
-                        type="button"
-                        class="pmd-button action"
-                        [disabled]="!store.hasNext()"
-                        [attr.aria-label]="t('story.register.page.next')"
-                        (click)="nextPage()">
-                        R1 ▶
-                    </button>
                     <span class="selected-count">{{ selectedLabel() }}</span>
                     <button
                         type="button"
@@ -551,8 +688,26 @@ const PAD = {
                a list with no rows in it. The filters now fold into the body
                behind one disclosure, so the header fits under the 30dvh cap
                with room to spare and nothing needs the hatch. */
+            /* A DEFINITE height in list mode, not a max-height, and it is
+               load-bearing rather than cosmetic — the same call
+               dungeon-select had to make. "(rowFit)" measures the box the
+               frame body hands the list, so that box must come from the
+               PANEL and not from the rows in it. A content-sized panel is a
+               circular definition (the rows say how tall the body is, the
+               body says how many rows there are) and it settles on whatever
+               the first paint happened to measure; in practice that is one
+               row. The cost is a full-height panel for a two-Pokémon roster,
+               which is the cheaper of the two errors.
+
+               The sub-panels are a handful of lines, so they go back to
+               being sized by their content. */
             app-pmd-dialog-frame {
                 width: 560px;
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            app-pmd-dialog-frame.panelled {
+                height: auto;
             }
 
             /* "Team & Guild Register" — the ampersand is one of the glyphs
@@ -733,18 +888,60 @@ const PAD = {
                 flex: 1;
             }
 
+            /* EVERY ROW THE SAME HEIGHT. That is the precondition the whole
+               window rests on: "(rowFit)" measures one row's stride and lets
+               it speak for all of them, so a row that grows with its own
+               state would clip rows with nothing to scroll to. Info and Give
+               therefore open as sub-panels (see the class docblock), and the
+               three text lines state their own line-height rather than
+               inheriting "normal".
+
+               Not UI_FONT_LINE_HEIGHT (0.625): these lines carry "✨ · ×",
+               glyphs Pokemon-MD does not have, so the taller fallback face
+               lays them out and the game font's own box would collapse them.
+
+               MIN-height, not height, per §6.1 — and that section is about
+               exactly this row. A fixed height plus "overflow: hidden" buys
+               uniformity with a clip, and the gate's clip came due the same
+               day: a glyph outside the game font took a line over its budget
+               and the bottom one was eaten. Uniformity here is arithmetic
+               instead, and the arithmetic has to include the ring clearance,
+               because a gridcell IS a control (roving tabindex) and picks up
+               "--pmd-ring-clearance" from styles.scss:
+
+                   lines   1.3 × (13 + 10 + 10) = 42.9
+                   .who's own clearance         + 12
+                   .member border               +  2
+                                                = 56.9 → 58
+
+               The row states NO vertical padding, and that is the one place
+               a row of list was bought back rather than lost. Every cell is
+               a control (roving tabindex) and already carries
+               --pmd-ring-clearance on all four sides; a row padding on top
+               of that is the same 6px paid twice, for nothing the cursor
+               needs. Measured: 68px rows showed TWO on a 1440x900 desktop,
+               58px shows three. §6.1's table is the warning this answers —
+               every windowed list pays ~6px a row for the clearance, and
+               the register pays it once.
+
+               If a new line ever breaks that sum the rows GROW; they do not
+               silently lose content. ".act" is the shorter column
+               (11 × 1.3 + 6px padding ×2 + 1px border ×2 = 28.3), so the
+               ".who" column is what sets the row. */
             .member {
                 display: grid;
-                grid-template-columns: auto auto 3.5em 1fr auto;
-                grid-template-areas: 'sel portrait slot name actions' 'sel portrait slot stats actions' 'sel portrait slot moves actions' 'details details details details details' 'picker picker picker picker picker';
-                gap: 0 8px;
+                grid-template-columns: auto minmax(0, 1fr) repeat(5, auto);
+                gap: 0 6px;
                 align-items: center;
+                box-sizing: border-box;
+                min-height: calc(58px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 6px 8px;
+                padding: 0 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
             .member.empty {
@@ -756,8 +953,61 @@ const PAD = {
                 border-color: var(--pmd-gold-bright);
             }
 
-            .select-cell {
-                grid-area: sel;
+            /* Cells are focus targets in their own right (roving tabindex),
+               so they need a box the global inset focus ring can draw in —
+               2px of outline at -3px offset has nothing to paint on a
+               zero-height inline box. */
+            .cell {
+                display: flex;
+                align-items: center;
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: 0;
+            }
+
+            .cell.who {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr);
+                gap: 0 8px;
+            }
+
+            .cell.act {
+                justify-content: center;
+            }
+
+            /* The leader's party placeholder. Inert, focusable, and it says
+               why in words rather than by being greyed out (1.4.1). */
+            .cell.none {
+                justify-content: center;
+                min-width: 2.5em;
+                opacity: 0.4;
+            }
+
+            .lines {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            /* One line each, ellipsised rather than wrapped — a wrapped line
+               is a taller row, and one taller row desynchronises the measured
+               window from the rows it measured (§6.1). Each states its own
+               box: the unitless 1.3 inherits as a FACTOR, so every line is
+               1.3 × its own font size and the sum above is font-metric-free.
+               Restated here rather than left to inheritance because that sum
+               is what the window rests on, and a reader checking it should
+               not have to find the factor two rules away. */
+            .name,
+            .stats,
+            .moves {
+                line-height: 1.3;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .anchor-lock {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1;
             }
 
             .select-box {
@@ -766,14 +1016,9 @@ const PAD = {
             }
 
             .slot {
-                grid-area: slot;
+                margin-right: 4px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #80d8ff;
-            }
-
-            .portrait-cell {
-                grid-area: portrait;
-                align-self: center;
             }
 
             .portrait {
@@ -792,23 +1037,17 @@ const PAD = {
                 opacity: 0.4;
             }
 
-            .name {
-                grid-area: name;
-            }
-
             .name .seal {
                 margin-left: 6px;
                 vertical-align: middle;
             }
 
             .stats {
-                grid-area: stats;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 color: #9fe8a8;
             }
 
             .moves {
-                grid-area: moves;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.6;
             }
@@ -818,12 +1057,24 @@ const PAD = {
                 margin-left: 6px;
             }
 
-            .details {
-                grid-area: details;
-                border-top: 1px solid rgba(255, 255, 255, 0.15);
-                margin-top: 6px;
-                padding-top: 6px;
+            /* The two sub-panels. They replace the list rather than growing
+               out of a row, which is what keeps the rows uniform. */
+            .panel {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
                 font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .panel-title {
+                margin: 0 0 6px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: var(--pmd-gold-bright);
+            }
+
+            .back {
+                margin-top: 8px;
             }
 
             .detail-line {
@@ -861,7 +1112,6 @@ const PAD = {
             }
 
             .give-picker {
-                grid-area: picker;
                 display: flex;
                 flex-wrap: wrap;
                 gap: 4px;
@@ -874,15 +1124,25 @@ const PAD = {
                 opacity: 0.6;
             }
 
-            .actions {
-                grid-area: actions;
-                display: flex;
-                gap: 4px;
-            }
+            /* 24px minimum box (2.5.8 Target Size), which the row now has
+               room for: the details panel left the row, so the row's height
+               is spent on the row.
 
+               The 6px padding is #70's target-size pass, kept as it landed.
+               The explicit line-height is this dialog's own requirement and
+               is NOT redundant with it: a dialog is screen space, where
+               line-height: normal is re-resolved and re-rounded to whole
+               device pixels at every used font size (see CLAUDE.md), so a
+               button in a measured row has to state its box or the row
+               stops being uniform — and a uniform row is what the window
+               rests on (doc 29 §6.1). min-height states the 24px floor in
+               its own right, so a later padding change cannot drop under
+               it unnoticed. */
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
                 padding: 6px 10px;
+                min-height: calc(24px * var(--ui-font-scale, 1));
             }
 
             .footer {
@@ -903,10 +1163,6 @@ const PAD = {
                 align-items: center;
                 gap: 4px 8px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-            }
-
-            .page-label {
-                color: var(--pmd-gold-bright);
             }
 
             .selected-count {
@@ -970,6 +1226,12 @@ export class TeamManagementDialogComponent {
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
+
+    /** Absent while a sub-panel is showing — the list is not rendered then. */
+    private readonly gridWindow = viewChild(PmdGridWindowDirective);
+
+    protected readonly columnCount = COLUMN_COUNT;
 
     protected readonly tabs: readonly TeamTab[] = ['team', 'register'];
     protected readonly types = filterableTypes();
@@ -994,10 +1256,7 @@ export class TeamManagementDialogComponent {
     protected readonly notice = signal('');
     protected readonly announcement = signal('');
     protected readonly rank = signal<RankProgress | null>(null);
-    protected readonly givingTo = signal<string | null>(null);
     protected readonly bagHeldItems = signal<{ itemId: string; name: string; qty: number }[]>([]);
-    protected readonly expandedId = signal<string | null>(null);
-    private readonly expandedDetails = signal<MemberDetails | null>(null);
     protected readonly selected = signal<ReadonlySet<string>>(new Set());
     protected readonly prizes = signal<PendingPrize[]>([]);
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
@@ -1007,6 +1266,44 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+
+    // ─── the body's three faces (doc 29 §7a) ───
+
+    protected readonly panel = signal<BoardPanel>('list');
+    private readonly panelMemberId = signal<string | null>(null);
+    protected readonly panelDetails = signal<MemberDetails | null>(null);
+    /** Which grid column the panel was opened from, so Back lands there. */
+    private panelColumn = 0;
+
+    protected readonly panelMember = computed(
+        () => this.rows().find(m => m.id === this.panelMemberId()) ?? null,
+    );
+
+    /** Written by the rail with the id of the description it renders. */
+    protected readonly listDescribedBy: WritableSignal<string> = signal('');
+
+    /**
+     * What the ▲ / Page 1 / 7 / ▼ rail needs, served off `RosterQueryStore`.
+     *
+     * This is the convergence doc 29 §5.1 predicted: data paging underneath,
+     * a window on top, ONE page counter. The rail is the cursor list's rail,
+     * unchanged and un-generic — `PmdCursorRailHost` is an interface, so a
+     * store-backed list and an array-backed one are the same thing to it.
+     *
+     * `pageIndex` reads the RESULT's page, not the requested one: the source
+     * clamps (deleting the last row of the last page lands on the new last
+     * page), and a counter that showed the request would briefly name a page
+     * that does not exist.
+     */
+    protected readonly rail: PmdCursorRailHost = {
+        total: this.store.total,
+        pageIndex: computed(() => this.store.pageLabelIndex() - 1),
+        pageCount: this.store.pageCount,
+        atStart: computed(() => !this.store.hasPrev()),
+        atEnd: computed(() => !this.store.hasNext()),
+        describedBy: this.listDescribedBy,
+        pageBy: delta => void this.turnPage(delta),
+    };
 
     /**
      * The filter panel's disclosure state. Closed by default, and closed is
@@ -1078,13 +1375,6 @@ export class TeamManagementDialogComponent {
 
     // ─── paging ───
 
-    protected pageLabel(): string {
-        return this.t('story.register.page.label', {
-            page: this.store.pageLabelIndex(),
-            pages: this.store.pageCount(),
-        });
-    }
-
     protected capMeter(): string {
         return this.t('story.register.cap.meter', {
             used: this.capUsed().toLocaleString(),
@@ -1103,37 +1393,80 @@ export class TeamManagementDialogComponent {
         return this.t('story.register.free.selected', { count: this.selected().size });
     }
 
-    protected async prevPage(): Promise<void> {
-        if (!this.store.hasPrev()) return;
-        await this.store.prevPage();
-        this.afterPageChange();
-    }
-
-    protected async nextPage(): Promise<void> {
-        if (!this.store.hasNext()) return;
-        await this.store.nextPage();
-        this.afterPageChange();
+    /** Absolute position of the i-th rendered row, 1-based, for aria-rowindex. */
+    protected absoluteRow(index: number): number {
+        return (this.store.pageLabelIndex() - 1) * this.store.pageSize() + index + 1;
     }
 
     /**
-     * Announce the new page and keep the cursor in the LIST. A page turn that
-     * dumps focus back to the dialog root makes a keyboard player re-walk the
-     * whole header to reach row 1 — so focus lands on the first row's control
-     * only when it had left the list entirely; otherwise it stays put.
+     * The measured window becomes the DATA page size — the whole of "Page
+     * 1/1 no matter how long the list is". `RosterQueryStore` paged at 50,
+     * so a 12-Pokémon roster was one page that the frame's scroller then
+     * showed six rows of; now one page IS one window and the counter
+     * describes the screen.
+     *
+     * `setPageSize` no-ops on an unchanged value, which is what stops this
+     * from cycling: the list's box comes from `flex: 1 1 0` and does not
+     * depend on how many rows are in it, so the measurement has a fixed
+     * point (see `measureRowFit`).
      */
-    private afterPageChange(): void {
-        this.announcement.set(
-            this.t('story.register.page.announce', {
-                page: this.store.pageLabelIndex(),
-                pages: this.store.pageCount(),
-                count: this.store.total(),
-            }),
-        );
+    protected onRowFit(rows: number): void {
+        void this.store.setPageSize(rows);
+    }
+
+    /**
+     * An arrow the grid clamped at the first or last row. Turn the page if
+     * there is one — the roster is longer than the window, and clamping at
+     * the window's edge would strand every row past it — otherwise hand the
+     * direction to the dialog's wrapping walk, which is the pad's only way
+     * out of a grid (it has no Tab).
+     */
+    protected onArrowDeclined(direction: 1 | -1): void {
+        const canPage = direction === 1 ? this.store.hasNext() : this.store.hasPrev();
+        if (!canPage) {
+            this.dialogs.walkFocus(direction);
+            return;
+        }
+        // Down enters the next page at its FIRST row, Up backs into the
+        // previous page at its LAST: the cursor keeps travelling the way the
+        // player pushed it, which is the one thing a page turn must not lose.
+        void this.turnPage(direction, direction === 1 ? -1 : 1);
+    }
+
+    protected async prevPage(): Promise<void> {
+        await this.turnPage(-1);
+    }
+
+    protected async nextPage(): Promise<void> {
+        await this.turnPage(1);
+    }
+
+    /**
+     * One page, keeping the cursor in the LIST. A page turn that dumps focus
+     * back to the dialog root makes a keyboard player re-walk the whole
+     * header to reach row 1.
+     *
+     * Focus only follows when it was already inside the grid. A rail chevron
+     * tap is exactly the case that must not move it: yanking focus off the ▼
+     * the player just pressed means they cannot press it twice (doc 29 §3.2).
+     *
+     * Nothing is announced here — `app-pmd-cursor-rail` owns the page
+     * announcement, and a second live region saying the same thing is a
+     * screen reader repeating itself.
+     */
+    private async turnPage(direction: 1 | -1, landOn: 1 | -1 = -1): Promise<void> {
+        if (direction === 1 ? !this.store.hasNext() : !this.store.hasPrev()) return;
+        const grid = this.gridWindow();
         const active = this.document.activeElement;
-        const list = this.host.nativeElement.querySelector('.roster-list');
-        if (!list || (active && list.contains(active))) return;
-        queueMicrotask(() => {
-            list.querySelector<HTMLElement>('.select-box')?.focus();
+        const hadFocus = !!grid && !!active && grid.element.contains(active);
+        const column = hadFocus ? grid.columnOf(active) : 0;
+
+        await (direction === 1 ? this.store.nextPage() : this.store.prevPage());
+        void this.loadPortraits(this.rows());
+        if (!hadFocus) return;
+        // After render, not now: the row to focus does not exist yet.
+        afterNextRender(() => this.gridWindow()?.focusEdgeRow(landOn, column), {
+            injector: this.injector,
         });
     }
 
@@ -1385,18 +1718,65 @@ export class TeamManagementDialogComponent {
               });
     }
 
-    protected toggleDetails(member: PmdRosterEntry): void {
-        if (this.expandedId() === member.id) {
-            this.expandedId.set(null);
-            this.expandedDetails.set(null);
-            return;
-        }
-        this.expandedId.set(member.id);
-        this.expandedDetails.set(this.buildDetails(member));
+    // ─── the two sub-panels ───
+
+    /**
+     * Info used to expand a details block INSIDE the row and Give an item
+     * picker below it, which made the roster rows non-uniform — and a
+     * measured window over rows that change height clips rows with nothing
+     * to scroll to. Both now take the body, the way the shop and storage
+     * already describe an item away from its row.
+     */
+    protected openDetails(member: PmdRosterEntry): void {
+        this.panelDetails.set(this.buildDetails(member));
+        this.openPanel('details', member);
     }
 
-    protected detailsFor(memberId: string): MemberDetails | null {
-        return this.expandedId() === memberId ? this.expandedDetails() : null;
+    protected openGive(member: PmdRosterEntry): void {
+        this.panelDetails.set(null);
+        this.openPanel('give', member);
+    }
+
+    private openPanel(panel: BoardPanel, member: PmdRosterEntry): void {
+        this.panelColumn = this.gridWindow()?.columnOf(this.document.activeElement) ?? 0;
+        this.panelMemberId.set(member.id);
+        this.panel.set(panel);
+    }
+
+    /**
+     * Back to the list, with focus on the control the panel was opened
+     * from. Not "the first row": returning a keyboard player to the top of a
+     * fifty-row page is the same defect as a page turn that drops focus.
+     */
+    protected closePanel(): void {
+        const memberId = this.panelMemberId();
+        const column = this.panelColumn;
+        this.panel.set('list');
+        this.panelMemberId.set(null);
+        this.panelDetails.set(null);
+        if (!memberId) return;
+        afterNextRender(
+            () => {
+                const rows = this.host.nativeElement.querySelectorAll<HTMLElement>('.member');
+                const row = [...rows].find(el => el.dataset['memberId'] === memberId);
+                focusCellInRow(row, column);
+            },
+            { injector: this.injector },
+        );
+    }
+
+    protected panelTitle(): string {
+        const species = this.panelMember()?.species ?? '';
+        return this.t(
+            this.panel() === 'give'
+                ? 'story.register.give.title'
+                : 'story.register.details.title',
+            { species },
+        );
+    }
+
+    protected giveAria(itemName: string): string {
+        return `Give ${itemName} to ${this.panelMember()?.species ?? ''}`;
     }
 
     /**
@@ -1503,11 +1883,13 @@ export class TeamManagementDialogComponent {
     }
 
     /** Give a held item from the bag (swapping any current one back in). */
-    protected async give(member: PmdRosterEntry, itemId: string): Promise<void> {
+    protected async give(itemId: string): Promise<void> {
+        const member = this.panelMember();
+        if (!member) return;
         const taken = await this.save.removeFromBag(itemId, 1);
         if (!taken) {
             this.notice.set('That item is no longer in the bag.');
-            this.givingTo.set(null);
+            this.closePanel();
             await this.refresh();
             return;
         }
@@ -1524,14 +1906,14 @@ export class TeamManagementDialogComponent {
                     `No bag slot for the ${this.itemName(member.heldItem)} it is already ` +
                         'holding — make room first.',
                 );
-                this.givingTo.set(null);
+                this.closePanel();
                 await this.refresh();
                 return;
             }
         }
         await this.save.updateRosterEntry(member.id, { heldItem: itemId });
         this.notice.set(`${member.species} is now holding the ${this.itemName(itemId)}.`);
-        this.givingTo.set(null);
+        this.closePanel();
         await this.refresh();
     }
 
@@ -1595,12 +1977,14 @@ export class TeamManagementDialogComponent {
         this.capUsed.set(await this.save.getRosterCount());
         await this.store.reload();
         const rows = this.rows();
-        // Keep an open details panel in sync with give/take/level changes
-        const expanded = this.expandedId();
-        if (expanded) {
-            const member = rows.find(m => m.id === expanded);
-            this.expandedDetails.set(member ? this.buildDetails(member) : null);
-            if (!member) this.expandedId.set(null);
+        // Keep an open sub-panel in sync with give/take/level changes — and
+        // close it outright if its Pokémon left the page under it, since a
+        // panel about nobody has no Back target either.
+        const open = this.panelMemberId();
+        if (open) {
+            const member = rows.find(m => m.id === open);
+            if (!member) this.closePanel();
+            else if (this.panel() === 'details') this.panelDetails.set(this.buildDetails(member));
         }
         // A selection can't survive a row leaving the page it was made on
         const visible = new Set(rows.map(r => r.id));

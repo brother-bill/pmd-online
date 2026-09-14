@@ -161,8 +161,13 @@ test.describe('hub stations (doc 08)', () => {
         // so the dialog is announced by the name the player can read.
         const team = page.getByRole('dialog', { name: 'Team & Guild Register' });
         await expect(team).toBeVisible();
-        await expect(team.getByText('Charmander')).toBeVisible();
-        await expect(team.getByText('Bulbasaur')).toBeVisible();
+        // By ROW, not by loose text. The roster is an @angular/aria grid since
+        // job 548, and a story anchor's select cell states why it cannot be
+        // freed ("Charmander anchors your story…") — so a bare
+        // getByText('Charmander') now matches that sentence as well as the
+        // name, which is a strict-mode violation rather than a real absence.
+        await expect(team.getByRole('row').filter({ hasText: 'Charmander' })).toHaveCount(1);
+        await expect(team.getByRole('row').filter({ hasText: 'Bulbasaur' })).toHaveCount(1);
 
         // Party edit: promote the recruit to leader (doc 08 §5)
         await team.getByRole('button', { name: 'Make Bulbasaur the leader' }).click();
