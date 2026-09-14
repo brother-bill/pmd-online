@@ -28,7 +28,7 @@ import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
-import { originOf } from '../../../lib/roster/roster-query';
+import { activeFilterCount, originOf } from '../../../lib/roster/roster-query';
 import type { RosterSort } from '../../../lib/roster/roster-query';
 import { filterableTypes } from '../../../lib/roster/species-filter';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
@@ -89,6 +89,44 @@ const PAD = {
  * roster is paged (`RosterQueryStore`, page size `BALANCE.rosterPageSize`)
  * rather than virtual-scrolled: a page is a PLACE you can be told to go to,
  * announce, and come back to (doc 28 §7).
+ *
+ * ## Layout: the list is what this dialog is for
+ *
+ * Everything that is not a roster row is on a budget here, because for a
+ * while nothing was and the result was a dialog with no list in it: five
+ * stacked header lines ending in eight wrapped filter controls, a four-line
+ * footer, and a body measuring 28 device px on a 1920x1080 desktop and 0 on
+ * a landscape phone. Three rules hold the shape, and breaking any one of
+ * them puts it straight back:
+ *
+ * 1. **Two header rows, wrapping.** Title + tabs, then rank + cap + the
+ *    filter disclosure + the tab hint. Children carry `margin: 0` and the
+ *    gap does the spacing — a per-element bottom margin is how the old
+ *    header reached five lines without anyone choosing that.
+ * 2. **The filters live in the BODY**, behind one disclosure. Open, they
+ *    are taller than the frame's 30dvh chrome cap, and clipped chrome is
+ *    unreachable chrome; in the body they are just more of the one region
+ *    that scrolls. The closed control counts them ("Filters (2)") so a
+ *    folded panel cannot quietly hide half the roster.
+ * 3. **One footer row**, Close included, and the notice line collapses
+ *    when there is no notice.
+ *
+ * The frame's own 92dvh is the only height cap (#63) — this dialog states
+ * a width and nothing else.
+ *
+ * Still a native scroller (`scroll="body"`, the frame's default) rather
+ * than a windowed cursor list (`PmdCursorListDirective` with an auto page
+ * size), which is where doc 29 §7 wants it to end up. The blocker is that
+ * directive's own precondition: an auto window measures ONE row's stride
+ * and lets it speak for all of them, and these rows are not uniform — Info
+ * expands a details panel and Give expands an item picker INSIDE the row.
+ * A measured window over rows that change height would clip rows with
+ * nothing to scroll to, which is a worse failure than a scrollbar. Making
+ * the details panel leave the row is the real content of that ticket.
+ *
+ * (Spelling the directive's name in prose rather than in its
+ * `[attribute]` form is not fussiness: `dialog-scroll-ownership.spec.ts`
+ * greps this file for it and would audit the dialog as a cursor list.)
  */
 @Component({
     selector: 'app-team-management-dialog',
@@ -96,325 +134,363 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent, RegisteredSealComponent],
     template: `
-        <app-pmd-dialog-frame label="Team management" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ t('story.register.title') }}</h2>
+        <app-pmd-dialog-frame [label]="t('story.register.title')">
+            <!-- TWO lines of chrome, and that is the whole budget. The head
+                 is capped at 30dvh (pmd-dialog-frame) and what is left over
+                 is the list, so every line that lives up here costs rows on
+                 a landscape phone — where the old five-line header left the
+                 body measuring exactly zero. -->
             <div class="board-head" pmdDialogHeader>
-                <div class="tabs" role="tablist" [attr.aria-label]="t('story.register.tabs_label')">
-                    @for (tabKey of tabs; track tabKey) {
+                <div class="head-row">
+                    <h2 class="title">{{ t('story.register.title') }}</h2>
+                    <div
+                        class="tabs"
+                        role="tablist"
+                        [attr.aria-label]="t('story.register.tabs_label')">
+                        @for (tabKey of tabs; track tabKey) {
+                        <button
+                            type="button"
+                            class="pmd-button tab"
+                            role="tab"
+                            [class.active]="tab() === tabKey"
+                            [attr.aria-selected]="tab() === tabKey"
+                            (click)="selectTab(tabKey)">
+                            {{ tabLabel(tabKey) }}
+                        </button>
+                        }
+                    </div>
+                </div>
+                <div class="head-row">
+                    @if (rank(); as r) {
+                    <p class="rank-card" role="status">
+                        {{ r.tier.badge }} {{ r.tier.name }} Rank
+                        @if (r.nextTier) {
+                        <span class="rank-progress">
+                            · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for
+                            {{ r.nextTier.name }}
+                        </span>
+                        }
+                    </p>
+                    }
+                    <!-- Cap meter (doc 28 §4): the number, always, on both tabs -->
+                    <p class="cap-meter" [class.full]="capFull()">
+                        <span aria-hidden="true">{{ capMeter() }}</span>
+                        <span class="sr-only">{{ capMeterAria() }}</span>
+                        @if (capFull()) {
+                        <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        }
+                    </p>
+                    <!-- The eight filters fold behind this one control. The
+                         count is not decoration: a collapsed panel is the
+                         only way a player can be looking at a filtered list
+                         without seeing why. -->
                     <button
                         type="button"
-                        class="pmd-button tab"
-                        role="tab"
-                        [class.active]="tab() === tabKey"
-                        [attr.aria-selected]="tab() === tabKey"
-                        (click)="selectTab(tabKey)">
-                        {{ tabLabel(tabKey) }}
+                        class="pmd-button action filter-toggle"
+                        [class.on]="filterCount() > 0"
+                        [attr.aria-expanded]="filtersOpen()"
+                        aria-controls="roster-filters"
+                        (click)="toggleFilters()">
+                        {{ filterToggleLabel() }}
                     </button>
+                    <p class="hint">{{ tabHint() }}</p>
+                    @if (tab() === 'register' && !signedIn()) {
+                    <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
-                @if (rank(); as r) {
-                <p class="rank-card" role="status">
-                    {{ r.tier.badge }} {{ r.tier.name }} Rank
-                    @if (r.nextTier) {
-                    <span class="rank-progress">
-                        · {{ r.rpIntoTier }} RP — {{ r.rpForNextTier }} RP for {{ r.nextTier.name }}
-                    </span>
-                    }
-                </p>
-                }
-                <!-- Cap meter (doc 28 §4): the number, always, on both tabs -->
-                <p class="cap-meter" [class.full]="capFull()">
-                    <span aria-hidden="true">{{ capMeter() }}</span>
-                    <span class="sr-only">{{ capMeterAria() }}</span>
-                    @if (capFull()) {
-                    <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
-                    }
-                </p>
-                @if (tab() === 'register' && !signedIn()) {
-                <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
-                }
-                <p class="hint">{{ tabHint() }}</p>
+            </div>
 
-                <!-- Filters: every one of them narrows the SAME query -->
-                <div class="filters">
-                    <label class="filter">
-                        <span class="filter-label">{{ t('story.register.filter.species') }}</span>
-                        <input
-                            type="search"
-                            class="filter-input"
-                            [value]="store.filters().species"
-                            (input)="onSpeciesFilter($event)" />
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">{{ t('story.register.filter.type') }}</span>
-                        <select class="filter-input" (change)="onTypeFilter($event)">
-                            <option value="" [selected]="store.filters().type === ''">
-                                {{ t('story.register.filter.any') }}
-                            </option>
-                            @for (type of types; track type) {
-                            <option [value]="type" [selected]="store.filters().type === type">
-                                {{ type }}
-                            </option>
-                            }
-                        </select>
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">{{ t('story.register.filter.seal') }}</span>
-                        <select class="filter-input" (change)="onRegisteredFilter($event)">
-                            @for (option of sealOptions; track option) {
-                            <option
-                                [value]="option"
-                                [selected]="store.filters().registered === option">
-                                {{ sealOptionLabel(option) }}
-                            </option>
-                            }
-                        </select>
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">{{ t('story.register.filter.origin') }}</span>
-                        <select class="filter-input" (change)="onOriginFilter($event)">
-                            <option value="any" [selected]="store.filters().origin === 'any'">
-                                {{ t('story.register.filter.any') }}
-                            </option>
-                            @for (origin of origins; track origin) {
-                            <option
-                                [value]="origin"
-                                [selected]="store.filters().origin === origin">
-                                {{ originLabel(origin) }}
-                            </option>
-                            }
-                        </select>
-                    </label>
-                    <label class="filter narrow">
-                        <span class="filter-label">{{ t('story.register.filter.level_min') }}</span>
-                        <input
-                            type="number"
-                            class="filter-input"
-                            min="1"
-                            max="100"
-                            [value]="store.filters().levelMin ?? ''"
-                            (change)="onLevelFilter('levelMin', $event)" />
-                    </label>
-                    <label class="filter narrow">
-                        <span class="filter-label">{{ t('story.register.filter.level_max') }}</span>
-                        <input
-                            type="number"
-                            class="filter-input"
-                            min="1"
-                            max="100"
-                            [value]="store.filters().levelMax ?? ''"
-                            (change)="onLevelFilter('levelMax', $event)" />
-                    </label>
-                    <label class="filter check">
+            <!-- Filters: every one of them narrows the SAME query.
+                 In the BODY, not the header: open, this panel is taller than
+                 the head's cap, and a clipped <select> is a control nobody
+                 can reach. Down here it is just more body, and the body is
+                 the one thing in the dialog that scrolls. A hidden
+                 attribute rather
+                 than @if so that closing it cannot drop focus into hyperspace
+                 mid-tab and so the controls keep their bindings. -->
+            <div
+                class="filters"
+                id="roster-filters"
+                role="group"
+                [hidden]="!filtersOpen()"
+                [attr.aria-label]="t('story.register.filter.panel_label')">
+                <label class="filter">
+                    <span class="filter-label">{{ t('story.register.filter.species') }}</span>
+                    <input
+                        type="search"
+                        class="filter-input"
+                        [value]="store.filters().species"
+                        (input)="onSpeciesFilter($event)" />
+                </label>
+                <label class="filter">
+                    <span class="filter-label">{{ t('story.register.filter.type') }}</span>
+                    <select class="filter-input" (change)="onTypeFilter($event)">
+                        <option value="" [selected]="store.filters().type === ''">
+                            {{ t('story.register.filter.any') }}
+                        </option>
+                        @for (type of types; track type) {
+                        <option [value]="type" [selected]="store.filters().type === type">
+                            {{ type }}
+                        </option>
+                        }
+                    </select>
+                </label>
+                <label class="filter">
+                    <span class="filter-label">{{ t('story.register.filter.seal') }}</span>
+                    <select class="filter-input" (change)="onRegisteredFilter($event)">
+                        @for (option of sealOptions; track option) {
+                        <option
+                            [value]="option"
+                            [selected]="store.filters().registered === option">
+                            {{ sealOptionLabel(option) }}
+                        </option>
+                        }
+                    </select>
+                </label>
+                <label class="filter">
+                    <span class="filter-label">{{ t('story.register.filter.origin') }}</span>
+                    <select class="filter-input" (change)="onOriginFilter($event)">
+                        <option value="any" [selected]="store.filters().origin === 'any'">
+                            {{ t('story.register.filter.any') }}
+                        </option>
+                        @for (origin of origins; track origin) {
+                        <option
+                            [value]="origin"
+                            [selected]="store.filters().origin === origin">
+                            {{ originLabel(origin) }}
+                        </option>
+                        }
+                    </select>
+                </label>
+                <label class="filter narrow">
+                    <span class="filter-label">{{ t('story.register.filter.level_min') }}</span>
+                    <input
+                        type="number"
+                        class="filter-input"
+                        min="1"
+                        max="100"
+                        [value]="store.filters().levelMin ?? ''"
+                        (change)="onLevelFilter('levelMin', $event)" />
+                </label>
+                <label class="filter narrow">
+                    <span class="filter-label">{{ t('story.register.filter.level_max') }}</span>
+                    <input
+                        type="number"
+                        class="filter-input"
+                        min="1"
+                        max="100"
+                        [value]="store.filters().levelMax ?? ''"
+                        (change)="onLevelFilter('levelMax', $event)" />
+                </label>
+                <label class="filter check">
+                    <input
+                        type="checkbox"
+                        [checked]="store.filters().shiny === true"
+                        (change)="onShinyFilter($event)" />
+                    <span class="filter-label">{{ t('story.register.filter.shiny') }}</span>
+                </label>
+                <label class="filter">
+                    <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
+                    <select class="filter-input" (change)="onSort($event)">
+                        @for (option of sortOptions; track option) {
+                        <option [value]="option" [selected]="store.sort() === option">
+                            {{ sortLabel(option) }}
+                        </option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="pmd-button action" (click)="clearFilters()">
+                    {{ t('story.register.filter.clear') }}
+                </button>
+            </div>
+
+            <!-- A raid legendary that had nowhere to go still belongs to
+                 the player; it waits here until there is room. -->
+            @for (prize of prizes(); track prize.id) {
+            <div class="prize" role="note">
+                <span class="prize-text">
+                    {{ t('story.register.prize.held', { species: prize.species }) }}
+                </span>
+                <button
+                    type="button"
+                    class="pmd-button action"
+                    [attr.aria-label]="
+                        t('story.register.prize.claim_aria', { species: prize.species })
+                    "
+                    (click)="claimPrize(prize)">
+                    {{ t('story.register.prize.claim') }}
+                </button>
+            </div>
+            }
+
+            <ul class="roster-list">
+                @for (member of rows(); track member.id) {
+                <li class="member" [class.leader]="member.partySlot === 0">
+                    <span class="select-cell">
                         <input
                             type="checkbox"
-                            [checked]="store.filters().shiny === true"
-                            (change)="onShinyFilter($event)" />
-                        <span class="filter-label">{{ t('story.register.filter.shiny') }}</span>
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
-                        <select class="filter-input" (change)="onSort($event)">
-                            @for (option of sortOptions; track option) {
-                            <option [value]="option" [selected]="store.sort() === option">
-                                {{ sortLabel(option) }}
-                            </option>
-                            }
-                        </select>
-                    </label>
-                    <button type="button" class="pmd-button action" (click)="clearFilters()">
-                        {{ t('story.register.filter.clear') }}
-                    </button>
-                </div>
-            </div>
-
-            <div class="list-scroll" #listScroll>
-                <!-- A raid legendary that had nowhere to go still belongs to
-                     the player; it waits here until there is room. -->
-                @for (prize of prizes(); track prize.id) {
-                <div class="prize" role="note">
-                    <span class="prize-text">
-                        {{ t('story.register.prize.held', { species: prize.species }) }}
+                            class="select-box"
+                            [checked]="isSelected(member.id)"
+                            [disabled]="isAnchor(member.id)"
+                            [attr.aria-label]="selectAria(member)"
+                            (change)="toggleSelected(member.id)" />
                     </span>
-                    <button
-                        type="button"
-                        class="pmd-button action"
-                        [attr.aria-label]="
-                            t('story.register.prize.claim_aria', { species: prize.species })
-                        "
-                        (click)="claimPrize(prize)">
-                        {{ t('story.register.prize.claim') }}
-                    </button>
-                </div>
-                }
-
-                <ul class="roster-list">
-                    @for (member of rows(); track member.id) {
-                    <li class="member" [class.leader]="member.partySlot === 0">
-                        <span class="select-cell">
-                            <input
-                                type="checkbox"
-                                class="select-box"
-                                [checked]="isSelected(member.id)"
-                                [disabled]="isAnchor(member.id)"
-                                [attr.aria-label]="selectAria(member)"
-                                (change)="toggleSelected(member.id)" />
-                        </span>
-                        <span class="portrait-cell" aria-hidden="true">
-                            @if (portraitUrls().get(member.species); as url) {
-                            <img class="portrait" [src]="url" alt="" />
-                            } @else {
-                            <span class="portrait placeholder">?</span>
-                            }
-                        </span>
-                        <span class="slot" aria-hidden="true">
-                            {{ slotLabel(member.partySlot) }}
-                        </span>
-                        <span class="name">
-                            @if (member.shiny) {✨ } {{ member.species }}
-                            <small>Lv {{ member.level }}</small>
-                            @if (member.heldItem; as held) {
-                            <small class="held">holds {{ itemName(held) }}</small>
-                            }
-                            <app-registered-seal
-                                class="seal"
-                                [registered]="member.registered === true" />
-                        </span>
-                        @if (tab() === 'register') {
-                        <span class="stats">{{ registerLine(member) }}</span>
+                    <span class="portrait-cell" aria-hidden="true">
+                        @if (portraitUrls().get(member.species); as url) {
+                        <img class="portrait" [src]="url" alt="" />
                         } @else {
-                        <span class="stats">{{ statLine(member) }}</span>
+                        <span class="portrait placeholder">?</span>
                         }
-                        <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
-                        @if (givingTo() === member.id) {
-                        <span class="give-picker">
-                            @for (entry of bagHeldItems(); track entry.itemId) {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="'Give ' + entry.name + ' to ' + member.species"
-                                (click)="give(member, entry.itemId)">
-                                {{ entry.name }} ×{{ entry.qty }}
-                            </button>
-                            } @empty {
-                            <span class="empty-hint">No held items in the bag.</span>
-                            }
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                (click)="givingTo.set(null)">
-                                Cancel
-                            </button>
-                        </span>
+                    </span>
+                    <span class="slot" aria-hidden="true">
+                        {{ slotLabel(member.partySlot) }}
+                    </span>
+                    <span class="name">
+                        @if (member.shiny) {✨ } {{ member.species }}
+                        <small>Lv {{ member.level }}</small>
+                        @if (member.heldItem; as held) {
+                        <small class="held">holds {{ itemName(held) }}</small>
                         }
-                        <span class="actions">
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-expanded]="expandedId() === member.id"
-                                [attr.aria-controls]="
-                                    expandedId() === member.id
-                                        ? 'member-details-' + member.id
-                                        : null
-                                "
-                                [attr.aria-label]="
-                                    (expandedId() === member.id
-                                        ? 'Hide details for '
-                                        : 'Show details for ') + member.species
-                                "
-                                (click)="toggleDetails(member)">
-                                Info
-                            </button>
-                            @if (member.partySlot !== 0) {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="'Make ' + member.species + ' the leader'"
-                                (click)="makeLeader(member)">
-                                Lead
-                            </button>
-                            } @if (member.partySlot === -1) {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="'Add ' + member.species + ' to the party'"
-                                (click)="toParty(member)">
-                                Join
-                            </button>
-                            } @if (member.partySlot > 0) {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="'Send ' + member.species + ' to storage'"
-                                (click)="toStorage(member)">
-                                Rest
-                            </button>
-                            } @if (member.heldItem) {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="
-                                    'Take ' + itemName(member.heldItem) + ' from ' + member.species
-                                "
-                                (click)="take(member)">
-                                Take
-                            </button>
-                            } @else {
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="'Give a held item to ' + member.species"
-                                (click)="givingTo.set(member.id)">
-                                Give
-                            </button>
-                            }
-                            <button
-                                type="button"
-                                class="pmd-button action"
-                                [attr.aria-label]="
-                                    'Feed a Gummi to ' + member.species + ' to raise IQ'
-                                "
-                                (click)="feed(member)">
-                                Feed
-                            </button>
-                        </span>
-                        @if (detailsFor(member.id); as d) {
-                        <div class="details" [id]="'member-details-' + member.id">
-                            <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
-                            <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
-                            <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
-                            <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
-                            <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
-                            <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
-                            <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
-                            @if (d.held) {
-                            <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
-                            }
-                            <ul class="detail-moves">
-                                @for (mv of d.moves; track mv.name) {
-                                <li>
-                                    <strong>{{ mv.name }}</strong>
-                                    <span class="pp">{{ mv.pp }}</span>
-                                    <br />
-                                    {{ mv.info }}
-                                </li>
-                                } @empty {
-                                <li>No moves learned.</li>
-                                }
-                            </ul>
-                            <p class="detail-line detail-footer">{{ d.footer }}</p>
-                        </div>
-                        }
-                    </li>
-                    } @empty {
-                    <li class="member empty">{{ t('story.register.empty') }}</li>
+                        <app-registered-seal
+                            class="seal"
+                            [registered]="member.registered === true" />
+                    </span>
+                    @if (tab() === 'register') {
+                    <span class="stats">{{ registerLine(member) }}</span>
+                    } @else {
+                    <span class="stats">{{ statLine(member) }}</span>
                     }
-                </ul>
-            </div>
+                    <span class="moves">{{ member.moves.join(' · ') || '—' }}</span>
+                    @if (givingTo() === member.id) {
+                    <span class="give-picker">
+                        @for (entry of bagHeldItems(); track entry.itemId) {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Give ' + entry.name + ' to ' + member.species"
+                            (click)="give(member, entry.itemId)">
+                            {{ entry.name }} ×{{ entry.qty }}
+                        </button>
+                        } @empty {
+                        <span class="empty-hint">No held items in the bag.</span>
+                        }
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            (click)="givingTo.set(null)">
+                            Cancel
+                        </button>
+                    </span>
+                    }
+                    <span class="actions">
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-expanded]="expandedId() === member.id"
+                            [attr.aria-controls]="
+                                expandedId() === member.id
+                                    ? 'member-details-' + member.id
+                                    : null
+                            "
+                            [attr.aria-label]="
+                                (expandedId() === member.id
+                                    ? 'Hide details for '
+                                    : 'Show details for ') + member.species
+                            "
+                            (click)="toggleDetails(member)">
+                            Info
+                        </button>
+                        @if (member.partySlot !== 0) {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Make ' + member.species + ' the leader'"
+                            (click)="makeLeader(member)">
+                            Lead
+                        </button>
+                        } @if (member.partySlot === -1) {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Add ' + member.species + ' to the party'"
+                            (click)="toParty(member)">
+                            Join
+                        </button>
+                        } @if (member.partySlot > 0) {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Send ' + member.species + ' to storage'"
+                            (click)="toStorage(member)">
+                            Rest
+                        </button>
+                        } @if (member.heldItem) {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="
+                                'Take ' + itemName(member.heldItem) + ' from ' + member.species
+                            "
+                            (click)="take(member)">
+                            Take
+                        </button>
+                        } @else {
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="'Give a held item to ' + member.species"
+                            (click)="givingTo.set(member.id)">
+                            Give
+                        </button>
+                        }
+                        <button
+                            type="button"
+                            class="pmd-button action"
+                            [attr.aria-label]="
+                                'Feed a Gummi to ' + member.species + ' to raise IQ'
+                            "
+                            (click)="feed(member)">
+                            Feed
+                        </button>
+                    </span>
+                    @if (detailsFor(member.id); as d) {
+                    <div class="details" [id]="'member-details-' + member.id">
+                        <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
+                        <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
+                        <p class="detail-line"><span class="detail-label">IQ</span>{{ d.iq }}</p>
+                        <p class="detail-line"><span class="detail-label">IQ Skills</span>{{ d.iqSkills }}</p>
+                        <p class="detail-line"><span class="detail-label">Exp</span>{{ d.xp }}</p>
+                        <p class="detail-line"><span class="detail-label">Weak to</span>{{ d.weak }}</p>
+                        <p class="detail-line"><span class="detail-label">Resists</span>{{ d.resist }}</p>
+                        @if (d.held) {
+                        <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
+                        }
+                        <ul class="detail-moves">
+                            @for (mv of d.moves; track mv.name) {
+                            <li>
+                                <strong>{{ mv.name }}</strong>
+                                <span class="pp">{{ mv.pp }}</span>
+                                <br />
+                                {{ mv.info }}
+                            </li>
+                            } @empty {
+                            <li>No moves learned.</li>
+                            }
+                        </ul>
+                        <p class="detail-line detail-footer">{{ d.footer }}</p>
+                    </div>
+                    }
+                </li>
+                } @empty {
+                <li class="member empty">{{ t('story.register.empty') }}</li>
+                }
+            </ul>
 
             <!-- Page controls: keyboard (PageUp/PageDown), pad (L1/R1) and
                  touch all reach the same two moves; the page is announced,
-                 not merely shown. -->
+                 not merely shown. ONE row, Close included: the foot is capped
+                 at 30dvh like the head, and every line it takes is a roster
+                 row the player does not get. -->
             <!-- One footer block, projected as a whole: content inside an
                  @if cannot reach a projection slot, so the notice toggles
                  with a class instead of a structural branch. -->
@@ -445,34 +521,38 @@ const PAD = {
                         (click)="setFree()">
                         {{ t('story.register.free.button') }}
                     </button>
+                    <button
+                        type="button"
+                        class="pmd-button action close"
+                        (click)="dialogRef.close()">
+                        Close
+                    </button>
                 </div>
 
                 <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
                 <p class="notice" role="status" [class.empty]="!notice()">{{ notice() }}</p>
-                <button
-                    type="button"
-                    class="pmd-button action close"
-                    (click)="dialogRef.close()">
-                    Close
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
+            /* Width only. No max-height: the frame's own 92dvh is the single
+               cap (#63), and the 80dvh this used to state was 12dvh of list
+               given away for nothing — on a landscape phone it was the
+               difference between a body of 43 authored px and one of 0.
+
+               No --pmd-dialog-chrome-max either. This dialog was the one
+               consumer of that escape hatch, on the argument that a header
+               of interactive controls must never be clipped; the argument
+               was sound and the conclusion was wrong. Uncapping the chrome
+               did not make the controls reachable, it made the LIST
+               unreachable — measured 28 device px of body at 1920x1080 and
+               exactly 0 on a landscape phone, which is a control panel over
+               a list with no rows in it. The filters now fold into the body
+               behind one disclosure, so the header fits under the 30dvh cap
+               with room to spare and nothing needs the hatch. */
             app-pmd-dialog-frame {
                 width: 560px;
-                max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                /* The frame caps chrome at 30dvh so the body cannot be
-                   squeezed out (pmd-dialog-frame). This header is not a
-                   caption, it is a control panel — tab strip, rank card,
-                   cap meter and five filters — and every part of it is
-                   interactive, so the cap would put controls out of reach
-                   rather than trim decoration. Measured at 108 authored px
-                   against a header that wants ~135 on a desktop and more
-                   than twice that in portrait, where the filters wrap.
-                   The list below owns the dialog's scroll either way. */
-                --pmd-dialog-chrome-max: none;
             }
 
             /* "Team & Guild Register" — the ampersand is one of the glyphs
@@ -490,15 +570,34 @@ const PAD = {
                 line-height: 1.2;
             }
 
+            /* The whole header, as two wrapping rows. Every child states
+               margin: 0 and the gap does the spacing, because a stack of
+               per-element bottom margins is exactly how this header grew to
+               five lines without anyone deciding it should. */
+            .board-head {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .head-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 3px 10px;
+                /* min-width: 0 so a long hint shrinks instead of widening
+                   the row past the frame. */
+                min-width: 0;
+            }
+
             .title {
-                margin: 0 0 2px;
+                margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .tabs {
                 display: flex;
                 gap: 4px;
-                margin-bottom: 4px;
             }
 
             .tab {
@@ -514,7 +613,7 @@ const PAD = {
             }
 
             .rank-card {
-                margin: 0 0 4px;
+                margin: 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
             }
@@ -525,7 +624,7 @@ const PAD = {
             }
 
             .cap-meter {
-                margin: 0 0 4px;
+                margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: #80d8ff;
             }
@@ -540,15 +639,27 @@ const PAD = {
             }
 
             .guest-note {
-                margin: 0 0 4px;
+                margin: 0;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 color: #ffcc80;
             }
 
+            /* Wraps rather than truncates. An ellipsis here would be text a
+               sighted player at 200% magnification simply cannot read
+               (1.4.4), and the row it sits in is the cheap one to grow —
+               the header only ever wraps on a portrait phone, which is the
+               viewport with rows to spare. */
             .hint {
-                margin: 0 0 6px;
+                margin: 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 opacity: 0.7;
+            }
+
+            /* Lit while any filter is narrowing the list, so a collapsed
+               panel can't quietly hide half the roster. */
+            .filter-toggle.on {
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
             }
 
             .filters {
@@ -559,6 +670,12 @@ const PAD = {
                 margin-bottom: 8px;
                 padding-bottom: 6px;
                 border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+            }
+
+            /* The display: flex above outranks the UA's [hidden] rule, so the attribute needs saying again or a "closed"
+               panel stays open. */
+            .filters[hidden] {
+                display: none;
             }
 
             .filter {
@@ -592,15 +709,6 @@ const PAD = {
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: 3px;
                 padding: 2px 4px;
-            }
-
-            /* The dialog's single scroll owner (frame scroll="child"):
-               the header (tabs, cap meter, filters) and the pager stay
-               pinned while only the roster page scrolls. */
-            .list-scroll {
-                flex: 1;
-                min-height: 64px;
-                overflow-y: auto;
             }
 
             .roster-list {
@@ -781,15 +889,19 @@ const PAD = {
                 display: flex;
                 flex-direction: column;
                 flex: 0 0 auto;
-                margin-top: 8px;
-                padding-top: 6px;
+                margin-top: 4px;
+                padding-top: 4px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
             }
 
+            /* Wraps, so on a portrait phone the controls stack instead of
+               overflowing the frame — the foot is capped like the head and
+               overflow: clip there would take Close off the dialog. */
             .pager {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 8px;
+                gap: 4px 8px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
@@ -807,22 +919,23 @@ const PAD = {
             }
 
             .close {
-                margin-top: 4px;
-                align-self: flex-end;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 3px 10px;
             }
 
             .notice {
-                margin: 6px 0 0;
+                margin: 4px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #ffab91;
             }
 
-            /* Reserved, not removed: an empty notice keeps its line so the
-               footer doesn't jump under the cursor when one appears. */
+            /* Collapsed while empty, not reserved. The old rule set
+               visibility: hidden on an element that had no text and so no
+               line box either — it reserved nothing and cost a margin-top
+               on every render. The line now arrives with its notice, which
+               is always the player's own action answering back. */
             .notice.empty {
-                visibility: hidden;
+                display: none;
             }
 
             /* Announcements are for the live region; the page label already
@@ -894,6 +1007,15 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+
+    /**
+     * The filter panel's disclosure state. Closed by default, and closed is
+     * the state the row budget is designed around: eight controls open is
+     * taller than the head's whole cap, which is why they live in the body.
+     */
+    protected readonly filtersOpen = signal(false);
+    /** How many filters are narrowing the list right now (0 when none). */
+    protected readonly filterCount = computed(() => activeFilterCount(this.store.filters()));
 
     constructor() {
         void this.refresh();
@@ -1008,7 +1130,7 @@ export class TeamManagementDialogComponent {
             }),
         );
         const active = this.document.activeElement;
-        const list = this.host.nativeElement.querySelector('.list-scroll');
+        const list = this.host.nativeElement.querySelector('.roster-list');
         if (!list || (active && list.contains(active))) return;
         queueMicrotask(() => {
             list.querySelector<HTMLElement>('.select-box')?.focus();
@@ -1029,6 +1151,18 @@ export class TeamManagementDialogComponent {
     };
 
     // ─── filters ───
+
+    protected toggleFilters(): void {
+        this.filtersOpen.update(open => !open);
+    }
+
+    /** "Filters", or "Filters (2)" while any of them is narrowing the list. */
+    protected filterToggleLabel(): string {
+        const count = this.filterCount();
+        return count === 0
+            ? this.t('story.register.filter.toggle')
+            : this.t('story.register.filter.toggle_active', { count });
+    }
 
     private inputValue(event: Event): string {
         return (event.target as HTMLInputElement | HTMLSelectElement).value;
