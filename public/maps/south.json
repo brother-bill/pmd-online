@@ -1,0 +1,1163 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.10.2",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 21,
+ "height": 24,
+ "tilewidth": 24,
+ "tileheight": 24,
+ "infinite": false,
+ "nextlayerid": 7,
+ "nextobjectid": 95,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "source",
+   "type": "string",
+   "value": "PMDODump base_camp.rsground / BaseCamp"
+  },
+  {
+   "name": "music",
+   "type": "string",
+   "value": "Title.ogg"
+  },
+  {
+   "name": "animLayers",
+   "type": "string",
+   "value": "[{\"name\": \"Water\", \"sheet\": \"BeachWaves\", \"sheetSize\": [504, 1440], \"region\": {\"x\": 0, \"y\": 432, \"w\": 504, \"h\": 144}, \"texOffset\": {\"dx\": 0, \"dy\": -432}, \"frames\": 10, \"frameLength\": 10, \"image\": \"feature/district/beach-waves.png\"}]"
+  }
+ ],
+ "layers": [
+  {
+   "type": "imagelayer",
+   "name": "Below Player",
+   "image": "feature/district/south.png",
+   "x": 0,
+   "y": 0,
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "obstacles",
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "x": 0,
+     "y": 0,
+     "width": 224,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "",
+     "x": 280,
+     "y": 0,
+     "width": 224,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "",
+     "x": 0,
+     "y": 16,
+     "width": 216,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "",
+     "x": 288,
+     "y": 16,
+     "width": 216,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "",
+     "x": 0,
+     "y": 32,
+     "width": 200,
+     "height": 168,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "",
+     "x": 304,
+     "y": 32,
+     "width": 200,
+     "height": 168,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "",
+     "x": 0,
+     "y": 200,
+     "width": 192,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "",
+     "x": 312,
+     "y": 200,
+     "width": 192,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "",
+     "x": 0,
+     "y": 208,
+     "width": 168,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "",
+     "x": 336,
+     "y": 208,
+     "width": 168,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "",
+     "x": 0,
+     "y": 216,
+     "width": 152,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "",
+     "x": 352,
+     "y": 216,
+     "width": 152,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "",
+     "x": 0,
+     "y": 224,
+     "width": 144,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "",
+     "x": 360,
+     "y": 224,
+     "width": 144,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "",
+     "x": 0,
+     "y": 232,
+     "width": 120,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "",
+     "x": 384,
+     "y": 232,
+     "width": 120,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "",
+     "x": 0,
+     "y": 240,
+     "width": 104,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "",
+     "x": 400,
+     "y": 240,
+     "width": 104,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "",
+     "x": 0,
+     "y": 280,
+     "width": 64,
+     "height": 296,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 20,
+     "name": "",
+     "x": 440,
+     "y": 280,
+     "width": 64,
+     "height": 296,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 21,
+     "name": "",
+     "x": 64,
+     "y": 288,
+     "width": 8,
+     "height": 288,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 22,
+     "name": "",
+     "x": 432,
+     "y": 288,
+     "width": 8,
+     "height": 288,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 23,
+     "name": "",
+     "x": 72,
+     "y": 296,
+     "width": 8,
+     "height": 280,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 24,
+     "name": "",
+     "x": 424,
+     "y": 296,
+     "width": 8,
+     "height": 280,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 25,
+     "name": "",
+     "x": 80,
+     "y": 304,
+     "width": 16,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 26,
+     "name": "",
+     "x": 408,
+     "y": 304,
+     "width": 16,
+     "height": 40,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 27,
+     "name": "",
+     "x": 80,
+     "y": 344,
+     "width": 8,
+     "height": 232,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 28,
+     "name": "",
+     "x": 416,
+     "y": 344,
+     "width": 8,
+     "height": 232,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 29,
+     "name": "",
+     "x": 88,
+     "y": 368,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 30,
+     "name": "",
+     "x": 408,
+     "y": 368,
+     "width": 8,
+     "height": 48,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 31,
+     "name": "",
+     "x": 88,
+     "y": 432,
+     "width": 144,
+     "height": 144,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 32,
+     "name": "",
+     "x": 272,
+     "y": 432,
+     "width": 144,
+     "height": 56,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 33,
+     "name": "",
+     "x": 232,
+     "y": 472,
+     "width": 40,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 34,
+     "name": "",
+     "x": 232,
+     "y": 488,
+     "width": 32,
+     "height": 88,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 35,
+     "name": "",
+     "x": 280,
+     "y": 488,
+     "width": 136,
+     "height": 88,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 36,
+     "name": "",
+     "x": 264,
+     "y": 504,
+     "width": 16,
+     "height": 72,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 37,
+     "name": "North_Exit",
+     "x": 0,
+     "y": 0,
+     "width": 456,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 38,
+     "name": "First_North_Exit",
+     "x": 0,
+     "y": 0,
+     "width": 456,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 39,
+     "name": "East_Exit",
+     "x": 500,
+     "y": 0,
+     "width": 4,
+     "height": 576,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 40,
+     "name": "West_Exit",
+     "x": 0,
+     "y": 0,
+     "width": 4,
+     "height": 576,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 41,
+     "name": "Sign",
+     "x": 312,
+     "y": 208,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 42,
+     "name": "Assembly",
+     "x": 168,
+     "y": 200,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 43,
+     "name": "Storage",
+     "x": 144,
+     "y": 216,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 44,
+     "name": "West_LogPile",
+     "x": 8,
+     "y": 240,
+     "width": 28,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 45,
+     "name": "East_LogPile",
+     "x": 470,
+     "y": 240,
+     "width": 28,
+     "height": 32,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 46,
+     "name": "Statue_Center",
+     "x": 240,
+     "y": 312,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 47,
+     "name": "Statue_Left",
+     "x": 129,
+     "y": 376,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 48,
+     "name": "Statue_Right",
+     "x": 352,
+     "y": 376,
+     "width": 24,
+     "height": 24,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 49,
+     "name": "Ferry",
+     "x": 232,
+     "y": 472,
+     "width": 40,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Exits",
+   "objects": [
+    {
+     "id": 1,
+     "name": "north_exit",
+     "x": 0,
+     "y": 0,
+     "width": 456,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "first_north_exit",
+     "x": 0,
+     "y": 0,
+     "width": 456,
+     "height": 4,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "east_exit",
+     "x": 500,
+     "y": 0,
+     "width": 4,
+     "height": 576,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "west_exit",
+     "x": 0,
+     "y": 0,
+     "width": 4,
+     "height": 576,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Stations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "sign",
+     "x": 324.0,
+     "y": 220.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "assembly",
+     "x": 180.0,
+     "y": 212.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "storage",
+     "x": 156.0,
+     "y": 228.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "west_logpile",
+     "x": 22.0,
+     "y": 256.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "east_logpile",
+     "x": 484.0,
+     "y": 256.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "statue_center",
+     "x": 252.0,
+     "y": 324.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "statue_left",
+     "x": 141.0,
+     "y": 388.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "statue_right",
+     "x": 364.0,
+     "y": 388.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "ferry",
+     "x": 252.0,
+     "y": 476.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "entrance_center",
+     "x": 252,
+     "y": 258,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "entrance_east",
+     "x": 492,
+     "y": 258,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "entrance_west",
+     "x": 12,
+     "y": 258,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "entrance_north",
+     "x": 252,
+     "y": 12,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "NPCs",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Noctowl",
+     "x": 16,
+     "y": 268,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "noctowl"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Lapras",
+     "x": 272,
+     "y": 504,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "lapras"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "NPC_Entrance",
+     "x": 288,
+     "y": 72,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "luxio"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "NPC_Unlucky",
+     "x": 400,
+     "y": 336,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "meowth"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "NPC_Coast",
+     "x": 192,
+     "y": 432,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "wingull"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "NPC_Steel_1",
+     "x": 216,
+     "y": 136,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "steelix"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 5
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "NPC_Steel_2",
+     "x": 240,
+     "y": 120,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "scizor"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "NPC_Catch_1",
+     "x": 200,
+     "y": 384,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "rattata"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 6
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "NPC_Catch_2",
+     "x": 304,
+     "y": 384,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "species",
+       "type": "string",
+       "value": "zigzagoon"
+      },
+      {
+       "name": "form",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "dir",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  },
+  {
+   "type": "objectgroup",
+   "name": "Decorations",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Flowers_Tropical_5",
+     "x": 344,
+     "y": 224,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "Flowers_Tropical_5",
+     "x": 328,
+     "y": 392,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "Flowers_Tropical_5",
+     "x": 88,
+     "y": 344,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "Flowers_Tropical_5",
+     "x": 272,
+     "y": 72,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "Flowers_Tropical_4",
+     "x": 104,
+     "y": 224,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "Flowers_Tropical_4",
+     "x": 376,
+     "y": 328,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "Flowers_Tropical_2",
+     "x": 160,
+     "y": 16,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 8,
+     "name": "Flowers_Tropical_2",
+     "x": 352,
+     "y": 64,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "Flowers_Tropical_2",
+     "x": 408,
+     "y": 128,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "Flowers_Tropical_2",
+     "x": 72,
+     "y": 192,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 11,
+     "name": "Flowers_Tropical_2",
+     "x": 384,
+     "y": 200,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "Flowers_Tropical_2",
+     "x": 48,
+     "y": 360,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "Flowers_Tropical_1",
+     "x": 136,
+     "y": 96,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "Flowers_Tropical_1",
+     "x": 448,
+     "y": 176,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "Flowers_Tropical_1",
+     "x": 40,
+     "y": 288,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "Flowers_Tropical_1",
+     "x": 432,
+     "y": 384,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "Flowers_Tropical_3",
+     "x": 312,
+     "y": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "Flowers_Tropical_3",
+     "x": 8,
+     "y": 192,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "Flowers_Tropical_3",
+     "x": 440,
+     "y": 288,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    }
+   ],
+   "visible": true,
+   "opacity": 1
+  }
+ ]
+}
