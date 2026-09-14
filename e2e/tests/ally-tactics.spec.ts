@@ -30,14 +30,24 @@ import type { Page } from '@playwright/test';
  *    asked to move is indistinguishable from one that refused, which is the
  *    release assertion failing on a floor rather than on the AI.
  *
- * So every step here is picked from the live floor instead: the engine's own
- * `tileAt().walkableForLeader` says where the leader may go (a press that
- * spends a turn is therefore guaranteed, not hoped for), the partner's tile
- * is excluded so the swap can never muddy the hold, and the direction taken
- * is the one that gets FURTHEST from the tile the ally was left on. The
- * release half then spends its turns on the ground menu's own Wait row, so
- * the leader stands still while the partner closes — a turn that cannot be
- * refused by geometry.
+ * Four things replace that guess, and none of them is a stopwatch:
+ *
+ *  - the run seed is PINNED before entry, the way `turn-pacing-probe` pins
+ *    it, so the floor, the spawns and the wildlife are the same every run;
+ *  - the walk is breadth-first over the engine's own
+ *    `tileAt().walkableForLeader` (`stepAwayFrom`), so it routes AROUND the
+ *    pocket a greedy "step furthest" walk dead-ends in;
+ *  - the partner's tile and every foe's are treated as wall, so neither the
+ *    swap nor a refused arrow can eat the turn the ally was owed;
+ *  - and the release half spends its turns on the ground menu's own Wait
+ *    row, so the leader stands still while the partner closes rather than
+ *    racing it at exactly the same speed.
+ *
+ * The floor is also emptied of wild Pokemon first (`clearEnemies`). That is
+ * not tidiness: a partner rooted by "Wait there" is alone with whatever the
+ * generator rolled, and the runs this replaced died on it — the Charmander
+ * fainted where it stood, or spent the turns it was supposed to walk trading
+ * Scratches with a Pansage. The subject here is the ally AI.
  */
 
 interface AllyRow {
@@ -102,9 +112,9 @@ const MAX_WALK_TURNS = 20;
 const FOLLOW_TURNS = 8;
 
 /**
- * Pinned before "Enter!", the way `turn-pacing-probe` pins it: floor layout,
- * enemy species and every spawn position come off this number, so the walk
- * below meets the same room and the same Wooloo on every run.
+ * Pinned before "Enter!", the way `turn-pacing-probe` pins it: the floor
+ * layout and every spawn position come off this number, so the walk below
+ * meets the same room each run instead of a fresh `Math.random()` one.
  */
 const RUN_SEED = 20260802;
 
