@@ -52,12 +52,17 @@ const itemTextures = [
     ].map(m => m[1])),
 ];
 
-/** Furniture props name their art `<Name>.None` or `<Name>.Flip` under objects/. */
+/**
+ * Furniture props name their art `<Name>.None` or `<Name>.Flip` under
+ * objects/. Both builders count: `animatedProp()` rows (doc 30 A6) point at
+ * a multi-frame strip rather than a still square, but the file on the CDN is
+ * one PNG either way, and a typo in one is as invisible as in the other.
+ */
 const propTextures = [
     ...new Set(
         [
             ...read('furniture-registry.ts').matchAll(
-                /\bprop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
+                /\b(?:animated)?[Pp]rop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
             ),
         ].map(m => m[1]),
     ),
@@ -68,7 +73,7 @@ if (itemTextures.length < 50) {
     console.error(`✗ only ${itemTextures.length} item textures found — the scanner is stale`);
     process.exit(1);
 }
-if (propTextures.length < 6) {
+if (propTextures.length < 16) {
     console.error(`✗ only ${propTextures.length} furniture props found — the scanner is stale`);
     process.exit(1);
 }

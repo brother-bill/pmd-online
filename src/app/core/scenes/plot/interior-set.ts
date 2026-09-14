@@ -1,5 +1,9 @@
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import {
+    playAnimatedProp,
+    type AnimatedPropHandle,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { roomDoor } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 
@@ -65,6 +69,15 @@ export interface InteriorSetOptions {
     ) => Phaser.GameObjects.Text;
     /** Piece display name, translated by the scene. */
     nameOf: (def: FurnitureDef) => string;
+    /**
+     * Animated props (doc 30 §3.2, A6). The scene owns the sheet loader — an
+     * Angular service — and has already awaited the atlas, so all this file
+     * asks for is the handle. Returning null is normal and means "draw it
+     * still": the sheet has not landed yet, or there is no art at all.
+     */
+    animatedProp?: (def: FurnitureDef) => AnimatedPropHandle | null;
+    /** Hold every animation on frame 0 (the app reduced-motion opt-out). */
+    reducedMotion?: boolean;
 }
 
 /** Room origin in world pixels (top-left of cell 0,0). */
@@ -193,7 +206,28 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         const h = size.h * CELL_PX;
         const depth = LAYER_DEPTH[def.layer] ?? DEPTH.object;
 
-        if (def.baseTexture && scene.textures.exists(propKey(def))) {
+        // An animated strip (doc 30 §3.2): the same picture as a still prop,
+        // except every instance is a few frames out of step with its
+        // neighbours, so a bed of flowers sways like a bed of flowers and
+        // not like one flower drawn six times. The phase is the piece's
+        // CELL, not a random draw — a room has to redraw the same way after
+        // every editor commit, and a visitor has to see the bed the owner
+        // sees.
+        const animated = def.animated ? options.animatedProp?.(def) : null;
+        if (animated) {
+            const sprite = scene.add
+                .sprite(world.x + w / 2, world.y + h / 2, animated.texture, animated.stillFrame)
+                .setDisplaySize(w, h)
+                .setDepth(depth);
+            playAnimatedProp(sprite, animated, {
+                phase: item.x * 3 + item.y * 5,
+                reducedMotion: options.reducedMotion,
+            });
+            objects.push(sprite);
+            return;
+        }
+
+        if (def.baseTexture && !def.animated && scene.textures.exists(propKey(def))) {
             const sprite = scene.add
                 .image(world.x + w / 2, world.y + h / 2, propKey(def))
                 .setDisplaySize(w, h)

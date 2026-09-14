@@ -608,6 +608,13 @@ export const BALANCE = {
      * registry's usual ~1/4 ratio, applied in the furniture registry.
      */
     furniturePriceBand: {
+        /**
+         * Ambient decorations (doc 30 A6): the animated flowers. A bed is a
+         * dozen of them, so this band is a fifth of `small` — buying enough
+         * to fill a yard has to cost less than the cabin deed, or nobody
+         * plants the second one.
+         */
+        decor: { buy: 50, sell: 12 },
         small: { buy: 260, sell: 65 },
         medium: { buy: 850, sell: 210 },
         large: { buy: 2400, sell: 600 },

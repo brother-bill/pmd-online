@@ -161,13 +161,22 @@ exists in the dump**; the game picks a rate per use (badges ~8 fps).
 
 ### 3.2 `objects/` — 89 sheets, same rules as particles
 
-Manifest as above with `category:"objects"`. 22 are animated strips
-(`Flowers_Town_1..5`, `Flowers_Tropical_1..5`, `Portal.6` 64×96 ×6,
+Manifest as above with `category:"objects"`. **21** are animated strips
+(`Flowers_Town_1..5` — 32² ×10 for 1–2, 24² ×4 for 3, 16² ×4 for 4–5 —
+`Flowers_Tropical_1..5` ×4 at 24²/32²/40², `Portal.6` 64×96 ×6,
 `Portal_Small` 64² ×6, `Sea_Cradle` 64² ×6, `Updraft` 64² ×25, `Tile_Signal`
 24² ×8, `Assembly` / `Assembly_Snow` 32² ×4, four `Diary_*` 24² ×4). The rest
 are single squares: the 30 traps, six `Tile_*`, stairs, furniture. The runtime
 today hand-queues `Stairs_Down`, `Portal_Small` and five traps
 (`dungeon.scene.ts:415-434`); the manifest replaces that with data.
+
+_This section read "22" until A6 counted them against the shipped manifest:
+the list above was always 21, and `Campfire` — which reads like it must
+animate — is a single 32² square in the dump, so it stays a still prop.
+`ANIMATED_OBJECTS` (`shared/config/animated-objects.config.ts`) now carries a
+rate for each of the 21 and nothing else, and `animated-objects.config.spec.ts`
+holds it against a frozen copy of the manifest
+(`pnpm run emit:objects-manifest`) in both directions._
 
 ### 3.3 `beam/` — 15 beams, `Head` / `Body` / `Tail` split by `TotalFrames`
 
@@ -231,8 +240,18 @@ Asset track (A1 is the seam every other asset ticket needs):
 - **A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
   `Lightning*`, `Column_*` on dungeon entry/exit, warp, Escape Orb, rescue,
   evolution, recruit. Depends A1 and G7.
-- **A6** animated objects in the hub and plot (flowers, campfire, updraft,
-  sea cradle, tile signal, diary) via the furniture registry. Depends A1.
+- ~~**A6** animated objects in the hub and plot (flowers, campfire, updraft,
+  sea cradle, tile signal, diary) via the furniture registry.~~ Done
+  2026-09-14: `ANIMATED_OBJECTS` rates all 21 strips; ten flower rows are
+  buyable `decor`-band decorations that draw from the sheet atlas with a
+  per-instance phase offset (`interior-set.ts` `drawPiece`); the square gets
+  eleven flower beds, the pond's `Sea_Cradle`, the gate's `Updraft` and the
+  `Assembly` post (`hub-ambient-props.ts`, geometry held to the obstacle
+  fixture by its spec). Campfire stays static — the dump gives it one frame.
+  **Left**: the `Diary_*` journal prop that opens the Team Log (no furniture
+  has a walk-up interaction yet — `interact` is still a declared verb with no
+  handler, so that is a plumbing ticket, not an art one), and `Tile_Signal` /
+  `Assembly_Snow`, which are rated but mounted nowhere.
 
 Gap track (pure code, can run now):
 
