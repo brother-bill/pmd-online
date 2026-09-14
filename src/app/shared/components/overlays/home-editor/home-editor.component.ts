@@ -420,11 +420,11 @@ type Pane = 'cursor' | 'palette' | 'swatches';
                 text-align: left;
             }
 
-            /* A visible focus indicator, not a tint (2.4.7/2.4.11) */
-            .row-button:focus-visible {
-                outline: 2px solid var(--pmd-gold-bright, #ffd54f);
-                outline-offset: 1px;
-            }
+            /* The visible focus indicator (2.4.7/2.4.11) is the one in
+               styles.scss — this palette is an app-pmd-dialog-frame, which
+               that rule scopes to, so it is covered outside a CDK dialog too.
+               The copy that used to live here drew at outline-offset: 1px and
+               the palette's own scroll region clipped it. */
 
             /* The SAME indicator, drawn from the highlight index rather than
                from :focus-visible. A pad press moves the highlight with

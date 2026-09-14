@@ -197,8 +197,9 @@ export type HomeVisitResult = VisitTarget | { kind: 'home' };
             }
 
             /* Overrides only — the chrome (background, border, inherited
-               colour/font, hover, disabled, gold :focus-visible ring) comes
-               from the global .pmd-button, exactly as .chip below does. */
+               colour/font, hover, disabled) comes from the global
+               .pmd-button, exactly as .chip below does, and the gold
+               selection ring from the one :focus rule beside it. */
             .tab {
                 flex: 1;
                 font-size: calc(11px * var(--ui-font-scale, 1));
