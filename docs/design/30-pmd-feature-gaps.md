@@ -227,6 +227,24 @@ flag on 404, plays on select, and can be pointed at any sprite in the hub so
 badges and beams are judged at game scale. `__pmdTestApi` exposes
 `gallery.play(kind, key)` so e2e can assert it painted.
 
+_Shipped 2026-09-14 (A4). The panel is Angular — a `PmdDialogFrame` in the
+F3 column, cursor lists per doc 29 so 665 particles get no scrollbar — over a
+Phaser stage in the hub: a cleared patch two tiles right of the leader, a
+Substitute dummy on its source tile, and the 6-tile beam line drawn faintly
+so a Body's tiling can be judged against it. Particles and beams play by
+emitting `PLAY_PARTICLE` / `PLAY_BEAM`, which the hub now subscribes to (it
+had neither — `playMoveVfx` called the loader directly), so a preview
+exercises the shipping path; icons, objects, bg and items are drawn by the
+stage, because no event carries them. Counts on the tabs come off the live
+manifests: today 665 / 415 items / 89 / 109 / 15, and **0 for `bg/`, whose
+manifest is still unpublished** — §3's `bg` upload is the remaining
+dependency, and the tab lights up the moment it lands. Verdicts (good /
+wrong split / unused) persist under `pmd-debug-asset-verdicts` and ride both
+exports. `asset-gallery.spec.ts` (unit) holds the row builders against the
+frozen objects manifest and the verdict store against hand-edited storage;
+`e2e/tests/asset-gallery.spec.ts` plays `Sleep.None` and `Lightning` and
+asserts the frame index ADVANCES between two reads of the display list._
+
 ## 5. Ticket map
 
 Asset track (A1 is the seam every other asset ticket needs):
@@ -239,7 +257,9 @@ Asset track (A1 is the seam every other asset ticket needs):
   (replaces the emoji text; HUD chips use the same frames). Depends A1.
 - **A3** weather overlays from `bg/` per doc 17, fog mapped in the calc.
   Depends A1.
-- **A4** the hub debug gallery. Depends A1.
+- ~~**A4** the hub debug gallery.~~ Done 2026-09-14 — see §4. **Left**: the
+  `bg/` tab is empty until that manifest is uploaded, and the gallery has no
+  stage outside the hub (the panel says so rather than drawing nothing).
 - **A5** beams in play: `-beam`/pulse moves → `Beam*`, Electric fallbacks →
   `Lightning*`, `Column_*` on dungeon entry/exit, warp, Escape Orb, rescue,
   evolution, recruit. Depends A1 and G7.
