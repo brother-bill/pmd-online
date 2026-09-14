@@ -1,11 +1,16 @@
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import type { AnimatedPropHandle } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import {
-    playAnimatedProp,
-    type AnimatedPropHandle,
-} from '../../../shared/lib/dungeon/sheets/animated-prop';
-import { roomDoor } from '../../../shared/lib/home/placement';
+    CELL_PX,
+    cellToWorld,
+    propDepth,
+    worldToCell,
+    type RoomOrigin,
+} from '../../../shared/lib/home/furniture-draw';
+import { roomDoor, surfaceHostAt } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
+import { drawPlacedItem, type ShadowArt } from './placed-props';
 
 /**
  * The house interior, drawn (design doc 22 §3.3, T2b).
@@ -24,21 +29,41 @@ import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement'
  */
 
 /** World pixels per placement cell — the game's native tile. */
-export const CELL_PX = 16;
+export { CELL_PX };
 
 /** Interior overlay sits above every map/prop depth (T2a precedent). */
 export const INTERIOR_DEPTH = 7500;
 
-/** Depth bands inside the room, so a walker passes behind tall objects. */
+/**
+ * Depth bands inside the room, so a walker passes behind tall objects.
+ *
+ * Each band is refined by the row a piece STANDS on (`propDepth`, doc 31
+ * §2.3) — a hundredth per cell, which never reaches the next band.
+ *
+ * Two orderings here are load-bearing and were chosen when feet-anchoring
+ * landed (D2), because a squashed sprite could not expose either:
+ *
+ *  - **`wall` is BELOW `object`.** Wall art hangs on the back wall; a
+ *    bookshelf standing in front of it now overhangs upward across that wall,
+ *    and the shelf has to win. (Before D2 nothing overhung anything, so a
+ *    band above worked by never being tested.)
+ *  - **residents share the `object` band** (`residentDepth`), sorted by their
+ *    own row. That is the whole point of doc 31 §2.3's "depth by the
+ *    footprint's bottom cell so a tall bookshelf sorts with the residents
+ *    walking past it": a band of its own would make a resident either always
+ *    in front of the shelf or always behind it, and both are wrong half the
+ *    time.
+ */
 const DEPTH = {
     floorSkin: INTERIOR_DEPTH + 1,
     wallSkin: INTERIOR_DEPTH + 2,
     floorLayer: INTERIOR_DEPTH + 3,
     rug: INTERIOR_DEPTH + 4,
-    object: INTERIOR_DEPTH + 5,
-    wall: INTERIOR_DEPTH + 6,
+    wall: INTERIOR_DEPTH + 5,
+    object: INTERIOR_DEPTH + 6,
+    /** Shares the object band; `residentDepth()` is how the scene reads it. */
+    resident: INTERIOR_DEPTH + 6,
     surface: INTERIOR_DEPTH + 7,
-    resident: INTERIOR_DEPTH + 8,
     cursor: INTERIOR_DEPTH + 20,
     label: INTERIOR_DEPTH + 21,
 } as const;
@@ -50,6 +75,19 @@ const LAYER_DEPTH: Record<string, number> = {
     wall: DEPTH.wall,
     surface: DEPTH.surface,
 };
+
+/**
+ * Where a resident standing on `row` draws.
+ *
+ * Half a row step above the furniture on the same row, so somebody standing
+ * beside a chair is in FRONT of it rather than tied with it — a tie is
+ * resolved by creation order, which changes every time the room is redrawn.
+ */
+export function residentDepth(row: number): number {
+    return propDepth(DEPTH.resident, row) + ROW_TIE_BREAK;
+}
+
+const ROW_TIE_BREAK = 0.005;
 
 export interface InteriorSetOptions {
     scene: Phaser.Scene;
@@ -78,26 +116,17 @@ export interface InteriorSetOptions {
     animatedProp?: (def: FurnitureDef) => AnimatedPropHandle | null;
     /** Hold every animation on frame 0 (the app reduced-motion opt-out). */
     reducedMotion?: boolean;
+    /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
+    shadow?: ShadowArt | null;
 }
 
-/** Room origin in world pixels (top-left of cell 0,0). */
-export interface RoomOrigin {
-    x: number;
-    y: number;
-}
-
-/** Where a room's cell sits in world pixels. */
-export function cellToWorld(origin: RoomOrigin, x: number, y: number): RoomOrigin {
-    return { x: origin.x + x * CELL_PX, y: origin.y + y * CELL_PX };
-}
-
-/** The inverse — used by touch tap-to-move. */
-export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number): RoomOrigin {
-    return {
-        x: Math.floor((worldX - origin.x) / CELL_PX),
-        y: Math.floor((worldY - origin.y) / CELL_PX),
-    };
-}
+/**
+ * Geometry moved to `shared/lib/home/furniture-draw.ts` when D2 gave art a
+ * size of its own; re-exported here because half the app imports the pair
+ * from this file and a scene file is the wrong place for a pure function.
+ */
+export { cellToWorld, worldToCell };
+export type { RoomOrigin };
 
 export interface InteriorSet {
     /** Re-render after an editor commit (cheap: a room is ≤ 96 cells). */
@@ -197,75 +226,43 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         for (const item of room.placed) drawPiece(item);
     };
 
+    /**
+     * Depth for one piece: its layer's band, refined by the row it stands on.
+     *
+     * A SURFACE item is the exception and takes its host's row rather than
+     * its own. A vase on the back half of a table stands on a row ABOVE the
+     * table's bottom row, and sorting it by that row would tuck it behind the
+     * table it is standing on — the one place where "the row you stand on" is
+     * not the row you are seen from.
+     */
+    const depthFor = (def: FurnitureDef, item: PlacedItem, bottomRow: number): number => {
+        if (def.layer === 'surface') {
+            const host = surfaceHostAt(room, { x: item.x, y: item.y });
+            const hostDef = host ? getFurnitureDef(host.furnitureId) : undefined;
+            if (host && hostDef) {
+                const hostRow = host.y + rotatedFootprint(hostDef, host.rot).h - 1;
+                return propDepth(DEPTH.surface, hostRow);
+            }
+        }
+        return propDepth(LAYER_DEPTH[def.layer] ?? DEPTH.object, bottomRow);
+    };
+
     const drawPiece = (item: PlacedItem) => {
-        const def = getFurnitureDef(item.furnitureId);
-        if (!def) return;
-        const size = rotatedFootprint(def, item.rot);
-        const world = cellToWorld(origin, item.x, item.y);
-        const w = size.w * CELL_PX;
-        const h = size.h * CELL_PX;
-        const depth = LAYER_DEPTH[def.layer] ?? DEPTH.object;
-
-        // An animated strip (doc 30 §3.2): the same picture as a still prop,
-        // except every instance is a few frames out of step with its
-        // neighbours, so a bed of flowers sways like a bed of flowers and
-        // not like one flower drawn six times. The phase is the piece's
-        // CELL, not a random draw — a room has to redraw the same way after
-        // every editor commit, and a visitor has to see the bed the owner
-        // sees.
-        const animated = def.animated ? options.animatedProp?.(def) : null;
-        if (animated) {
-            const sprite = scene.add
-                .sprite(world.x + w / 2, world.y + h / 2, animated.texture, animated.stillFrame)
-                .setDisplaySize(w, h)
-                .setDepth(depth);
-            playAnimatedProp(sprite, animated, {
-                phase: item.x * 3 + item.y * 5,
+        objects.push(
+            ...drawPlacedItem(item, {
+                scene,
+                origin,
+                depthFor,
+                animatedProp: options.animatedProp,
                 reducedMotion: options.reducedMotion,
-            });
-            objects.push(sprite);
-            return;
-        }
-
-        if (def.baseTexture && !def.animated && scene.textures.exists(propKey(def))) {
-            const sprite = scene.add
-                .image(world.x + w / 2, world.y + h / 2, propKey(def))
-                .setDisplaySize(w, h)
-                .setDepth(depth);
-            // 2- and 4-rotation props reuse the same art mirrored; a real
-            // directional sheet replaces this when the art lands.
-            if (item.rot === 1 || item.rot === 2) sprite.setFlipX(true);
-            objects.push(sprite);
-            return;
-        }
-
-        // PLACEHOLDER (doc 22 §8): a coloured footprint with the piece's
-        // NAME on it — the label is what keeps a room of primitives legible,
-        // so it is not hidden behind ?debug the way the dev markers are.
-        objects.push(
-            scene.add
-                .rectangle(world.x + w / 2, world.y + h / 2, w - 2, h - 2, def.tint)
-                .setDepth(depth)
-                .setStrokeStyle(1, 0x1d1f3e),
+                shadow: options.shadow,
+                debug: options.debug,
+                text: options.text,
+                nameOf: options.nameOf,
+                propKey,
+                labelDepth: DEPTH.label,
+            }),
         );
-        objects.push(
-            options
-                .text(world.x + w / 2, world.y + h / 2, options.nameOf(def), 5, {
-                    color: '#10121c',
-                    stroke: '#00000000',
-                    strokeThickness: 0,
-                })
-                .setOrigin(0.5)
-                .setDepth(depth + 0.5),
-        );
-        if (options.debug) {
-            objects.push(
-                options
-                    .text(world.x + w / 2, world.y - 2, 'PLACEHOLDER', 4, { color: '#8892a8' })
-                    .setOrigin(0.5, 1)
-                    .setDepth(DEPTH.label),
-            );
-        }
     };
 
     draw();

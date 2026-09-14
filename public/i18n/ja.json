@@ -1584,6 +1584,25 @@
                 "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
                 "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
                 "went-home": "Your own plot. Smaller than you remembered, and yours."
+            },
+            "interact": {
+                "verb": {
+                    "sit": "Sit",
+                    "read": "Read",
+                    "sleep": "Sleep",
+                    "chest": "Storage",
+                    "water": "Water"
+                },
+                "stand": "Stand up",
+                "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
+                "sleep": {
+                    "title": "Turn in for the night?",
+                    "confirm": "The bedding is turned down and the lamp is low. Sleeping passes the rest of the day.",
+                    "yes": "Sleep",
+                    "no": "Not yet"
+                },
+                "slept": "You sleep the night through. Morning comes to the west road, and the day is yours again.",
+                "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
             }
         },
         "fishing": {
