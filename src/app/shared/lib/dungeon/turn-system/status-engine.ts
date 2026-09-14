@@ -189,6 +189,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     protect: {
         label: 'Protect',
         glyph: '🛡️',
+        icon: 'Shield_Green.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
@@ -200,6 +201,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     reflect: {
         label: 'Reflect',
         glyph: '🔷',
+        icon: 'Shield_Blue.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
@@ -211,6 +213,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     lightScreen: {
         label: 'Light Screen',
         glyph: '🔶',
+        icon: 'Shield_Purple.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.screenTurns, BALANCE.screenTurns],
@@ -222,6 +225,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     safeguard: {
         label: 'Safeguard',
         glyph: '🔰',
+        icon: 'Sword_Shield_White.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
@@ -233,6 +237,7 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
     mist: {
         label: 'Mist',
         glyph: '🌫️',
+        icon: 'Shield_White.None',
         major: false,
         beneficial: true,
         duration: [BALANCE.mistTurns, BALANCE.mistTurns],
