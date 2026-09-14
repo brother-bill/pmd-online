@@ -436,6 +436,22 @@ export class ItemUseHandler {
                 );
                 return true;
 
+            case 'cleanse-sticky': {
+                // Cleanse Orb (doc 30 §1.4). Consumed even on an empty bag —
+                // the orb went off, and refunding it would let a player poll
+                // "am I sticky?" for free.
+                const freed = this.store.cleanseStickyItems();
+                context.addMessage(`${user.speciesName} used the ${name}!`);
+                context.addMessage(
+                    freed > 0
+                        ? `A clean light washed over the bag! ${freed} item${
+                              freed === 1 ? '' : 's'
+                          } came unstuck.`
+                        : 'A clean light washed over the bag… nothing was stuck.',
+                );
+                return true;
+            }
+
             case 'held':
                 context.addMessage(`The ${name} should be given to a team member in the hub.`);
                 return false;
@@ -548,10 +564,22 @@ export class ItemUseHandler {
 
     // ─── helpers ───
 
+    /**
+     * A SPENDABLE pile of this item: sticky stacks are skipped, so holding
+     * one stuck Oran Berry and one loose one still lets you eat the loose
+     * one, and holding only the stuck one is refused by name rather than
+     * with the misleading "you don't have that item" (doc 30 §1.4).
+     */
     private hasItem(itemKey: string, context: TurnEngineContext): boolean {
-        const has = this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0);
-        if (!has) context.addMessage("You don't have that item!");
-        return has;
+        const inventory = this.store.inventory();
+        if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) return true;
+        if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && i.sticky)) {
+            const name = getItemDef(itemKey)?.name ?? itemKey;
+            context.addMessage(`The ${name} is stuck to your bag! It won't come loose.`);
+            return false;
+        }
+        context.addMessage("You don't have that item!");
+        return false;
     }
 
     private async dealDamage(

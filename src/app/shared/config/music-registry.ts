@@ -28,6 +28,13 @@ export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
 /** Default fight music on a boss floor without a scripted cutscene. */
 export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
 
+/**
+ * The ambush (doc 30 §1.7): EoS's own Monster House theme, crossfaded in on
+ * the trigger and back out to the floor's track when the house is cleared.
+ * Verified on the CDN (`sound/explorers_of_sky/1-38-monster-house.mp3`).
+ */
+export const MONSTER_HOUSE_BGM = 'explorers_of_sky/1-38-monster-house';
+
 /** Every theme tag maps to a looping dungeon track from the EoS gamerip. */
 export const THEME_BGM: Record<ThemeTag, string> = {
     forest: 'explorers_of_sky/1-29-apple-woods',

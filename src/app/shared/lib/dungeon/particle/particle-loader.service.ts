@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonConfig } from '../../../config/dungeon.config';
@@ -47,6 +47,8 @@ export class ParticleLoaderService {
     private loaded = new Set<string>();
     /** Keys that 404'd — pay each missing asset once, never throw for it again. */
     private missing = new Set<string>();
+    /** Keys already reported as unresolvable — one console line each, ever. */
+    private reportedMissing = new Set<string>();
 
     preloadManifest(scene: Phaser.Scene): void {
         if (scene.cache.json.get('particle_manifest')) return;
@@ -119,6 +121,50 @@ export class ParticleLoaderService {
         return results;
     }
 
+    /**
+     * The ONE resolution a play call should use: the move's own key if the
+     * manifest has it, otherwise the move's TYPE burst (doc 30 §1.7).
+     *
+     * Both arms are tried against the manifest, so a rotted authored key and
+     * a stale fallback table both degrade instead of throwing — `keys: []`
+     * is the documented "render nothing" outcome, not an error.
+     *
+     * Only the primary key gets the multi-layer prefix treatment (Petal
+     * Dance's five sheets). A fallback is a FULL manifest key on purpose
+     * (`Mud.None`), because prefix-matching a bare `Mud` would fire five
+     * unrelated layers — see type-particle-fallback.ts.
+     */
+    resolveKeysWithFallback(
+        key: string,
+        fallbackKey?: string,
+    ): { keys: string[]; usedFallback: boolean } {
+        const layers = this.resolveAllParticleKeys(key);
+        if (layers.length > 0) return { keys: layers, usedFallback: false };
+
+        const single = this.resolveParticleKey(key);
+        if (single) return { keys: [single], usedFallback: false };
+
+        this.reportMissingKey(key);
+        const fallback = fallbackKey ? this.resolveParticleKey(fallbackKey) : null;
+        return fallback ? { keys: [fallback], usedFallback: true } : { keys: [], usedFallback: false };
+    }
+
+    /**
+     * One console line per unresolvable key, ever — the list of moves whose
+     * art we still owe, gathered from real play so PMD_MOVE_OVERRIDES can
+     * grow. Silenced in production: a player gets the fallback burst, not a
+     * console full of our homework.
+     */
+    private reportMissingKey(key: string): void {
+        if (this.reportedMissing.has(key)) return;
+        this.reportedMissing.add(key);
+        if (!isDevMode()) return;
+        console.info(
+            `[Particle] no sheet for "${key}" — using the type fallback. ` +
+                'Add an authored particleKey in pmd-move-overrides.ts to fix it.',
+        );
+    }
+
     ensureLoaded(scene: Phaser.Scene, key: string): Promise<void> {
         if (this.loaded.has(key)) return Promise.resolve();
 
@@ -141,13 +187,23 @@ export class ParticleLoaderService {
         });
     }
 
+    /** This key's atlas 404'd — the flag the asset gallery shows as "broken". */
+    isMissing(key: string): boolean {
+        return this.missing.has(key);
+    }
+
     /**
      * Load for a play call: a missing asset (CDN 404) must degrade to
      * "no particle", never an unhandled rejection — a peer's attack replay
      * or combat VFX is fire-and-forget and a throw would surface as a page
      * error (and kill the caller's async chain).
+     *
+     * Public because the asset gallery (doc 30 §4) needs the ANSWER, not
+     * just the degradation: it plays through `AppEvents.PLAY_PARTICLE` like
+     * everything else, and that path deliberately cannot report a 404 back,
+     * so the gallery pre-loads here and reads the boolean.
      */
-    private async ensureLoadedSafe(scene: Phaser.Scene, key: string): Promise<boolean> {
+    async ensureLoadedSafe(scene: Phaser.Scene, key: string): Promise<boolean> {
         if (this.missing.has(key)) return false;
         try {
             await this.ensureLoaded(scene, key);

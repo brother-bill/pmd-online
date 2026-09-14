@@ -1,6 +1,7 @@
 import type { Scene } from 'phaser';
 import { manhattan } from '../grid-util';
 import type { Tile } from '../../dungeon-mystery';
+import { TerrainType } from '../../dungeon-mystery';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonConfig } from '../../../config/pokemon.config';
@@ -12,6 +13,10 @@ import { chance, gameplayRng, randInt } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
 import { animationsForMoves } from '../../../config/sprite-animation-sets';
 import { clampSpawnLevel } from '../../../config/dungeon-registry';
+import { canSpawnOnSecondary } from '../../../config/secondary-terrain.config';
+import type { SecondaryTerrainKind } from './terrain-traversal';
+import { traversalFor } from './terrain-traversal';
+import { getPMDSpecies } from '../../pokemon-data';
 
 
 export interface SpawnOptions {
@@ -28,6 +33,20 @@ export interface SpawnOptions {
     /** Total regular floors, so the level ramp is fitted to THIS dungeon's
      *  length (they vary from 5 to 100 — see floorsForDungeon). */
     totalFloors?: number;
+    /**
+     * What this dungeon's secondary tiles are (doc 30 §1.3). Present →
+     * a share of the floor's enemies is placed on that terrain, drawn only
+     * from species that can live there. Absent (free-roam/debug) → every
+     * spawn is on plain ground, exactly as before.
+     */
+    secondaryTerrain?: SecondaryTerrainKind;
+}
+
+/** A candidate spawn tile and whether it is secondary terrain. */
+export interface SpawnTile {
+    x: number;
+    y: number;
+    secondary: boolean;
 }
 
 /**
@@ -61,6 +80,31 @@ export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry
             moves: [...e.moves],
             shiny: e.isShiny === true,
         }));
+}
+
+/**
+ * Can this species live on a secondary tile of the given kind?
+ *
+ * Memoized per species name because a floor asks the same question for the
+ * whole pool on every water tile, and the answer is a property of the dex.
+ * "Any ability slot counts" matches createEntityStats: PMD terrain rules go
+ * by what the species CAN be, not by the ability it happened to roll.
+ */
+const secondaryEligibility = new Map<string, boolean>();
+
+function livesOnSecondary(speciesName: string, kind: SecondaryTerrainKind): boolean {
+    const key = `${kind}:${speciesName}`;
+    const cached = secondaryEligibility.get(key);
+    if (cached !== undefined) return cached;
+    const species = getPMDSpecies(speciesName);
+    const eligible = species
+        ? canSpawnOnSecondary(
+              traversalFor(species.types, Object.values(species.abilities)),
+              kind,
+          )
+        : false;
+    secondaryEligibility.set(key, eligible);
+    return eligible;
 }
 
 /** Weighted roulette when pool entries carry a `weight`; uniform otherwise. */
@@ -115,6 +159,75 @@ export class EnemySpawner {
         return locations;
     }
 
+    /**
+     * Secondary-terrain tiles a wild Pokémon could plausibly be met on: a
+     * secondary tile that a walkable tile actually touches (the shoreline).
+     *
+     * PIGO never flags these itself — `SpawnEnemies` only considers
+     * TERRAIN_NORMAL, which is why turning secondary terrain on left the
+     * rivers empty. Deliberately restricted to the shoreline rather than
+     * every water tile: secondary terrain replaces WALL tiles, so most of a
+     * floor's water is out in dead rock the player never sees, and a mon
+     * spawned there would sit unreachable and un-meetable for the whole run.
+     *
+     * Pure scan order — no rng — so every peer derives the same list.
+     */
+    static getSecondarySpawnLocations(listTiles: Tile[][]): GridPosition[] {
+        const locations: GridPosition[] = [];
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                if (listTiles[x][y].terrain_flags.terrain_type !== TerrainType.TERRAIN_SECONDARY) {
+                    continue;
+                }
+                const touchesFloor = [
+                    listTiles[x + 1]?.[y],
+                    listTiles[x - 1]?.[y],
+                    listTiles[x]?.[y + 1],
+                    listTiles[x]?.[y - 1],
+                ].some(t => t?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL);
+                if (touchesFloor) locations.push({ x, y });
+            }
+        }
+        return locations;
+    }
+
+    /**
+     * The floor's spawn tiles, ground and water alike, capped at
+     * `maxEnemiesPerFloor`. When the dungeon has inhabitable secondary
+     * terrain, `secondaryTerrainSpawnShare` of the slots go to it, sampled
+     * by an even stride across the shoreline so the aquatic spawns are
+     * spread around the floor instead of clustered at the first lake the
+     * scan happens to reach. No rng: the whole selection is a pure function
+     * of the tiles, which is what keeps a party's floors identical.
+     */
+    static selectSpawnTiles(
+        listTiles: Tile[][],
+        secondary: SecondaryTerrainKind | undefined,
+        cap: number,
+    ): SpawnTile[] {
+        const ground = this.getMonsterSpawnLocations(listTiles);
+        if (!secondary) {
+            return ground.slice(0, cap).map(p => ({ ...p, secondary: false }));
+        }
+        const shoreline = this.getSecondarySpawnLocations(listTiles);
+        const quota = Math.min(
+            shoreline.length,
+            Math.floor(cap * BALANCE.secondaryTerrainSpawnShare),
+        );
+        const water: SpawnTile[] = [];
+        if (quota > 0) {
+            const stride = shoreline.length / quota;
+            for (let i = 0; i < quota; i++) {
+                const { x, y } = shoreline[Math.floor(i * stride)];
+                water.push({ x, y, secondary: true });
+            }
+        }
+        const groundTiles = ground
+            .slice(0, cap - water.length)
+            .map(p => ({ ...p, secondary: false }));
+        return [...groundTiles, ...water];
+    }
+
     static async spawnEnemies(
         scene: Scene,
         listTiles: Tile[][],
@@ -123,11 +236,13 @@ export class EnemySpawner {
         enemyPool: PokemonConfig[],
         options?: SpawnOptions,
     ): Promise<EnemyEntity[]> {
-        const spawnLocations = this.getMonsterSpawnLocations(listTiles);
-
-        // Limit spawn count
-        const spawnCount = Math.min(spawnLocations.length, BALANCE.maxEnemiesPerFloor);
-        const selectedLocations = spawnLocations.slice(0, spawnCount);
+        // Ground slots plus, on a dungeon whose secondary terrain can hold
+        // anyone, a share of water/lava/chasm slots (doc 30 §1.3)
+        const selectedLocations = this.selectSpawnTiles(
+            listTiles,
+            options?.secondaryTerrain,
+            BALANCE.maxEnemiesPerFloor,
+        );
 
         // Prepare spawn tasks with pre-selected species and levels. Shiny
         // rolls happen HERE, in the synchronous seeded-stream section, so
@@ -135,7 +250,18 @@ export class EnemySpawner {
         const spawnTasks = selectedLocations
             .filter(pos => !entityGrid.getAt(pos))
             .map((pos, i) => {
-                const species = pickSpecies(enemyPool);
+                // A secondary tile only ever draws from species that can
+                // LIVE on it — Water types and fliers in water, Fire types
+                // in lava, fliers over a chasm. An empty filtered pool
+                // spawns nothing here (and draws no rng), which is how
+                // "nothing spawns in lava unless Fire" falls out.
+                const tilePool =
+                    pos.secondary && options?.secondaryTerrain
+                        ? enemyPool.filter(p =>
+                              livesOnSecondary(p.name, options.secondaryTerrain!),
+                          )
+                        : enemyPool;
+                const species = pickSpecies(tilePool);
                 if (!species) return null;
                 // Unified format (doc 16): an EoS band entry proposes its own
                 // level, fitted to this dungeon's curve;
@@ -179,7 +305,7 @@ export class EnemySpawner {
                 `enemy-${index}`,
                 species.name,
                 species.id.padStart(4, '0'),
-                { ...pos },
+                { x: pos.x, y: pos.y },
                 scene,
                 driver,
                 stats,

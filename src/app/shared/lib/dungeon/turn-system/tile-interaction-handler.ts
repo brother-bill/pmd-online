@@ -18,10 +18,19 @@ export { TrapType };
 export const TRAP_POOL: TrapType[] = TRAP_DEFS.map(def => def.type);
 
 export interface TileInteractionResult {
-    type: 'stairs' | 'item' | 'trap' | 'full-bag' | 'shop-checkout' | 'none';
+    type:
+        | 'stairs'
+        | 'hidden-stairs'
+        | 'item'
+        | 'trap'
+        | 'full-bag'
+        | 'shop-checkout'
+        | 'none';
     haltTurnLoop?: boolean;
     trapType?: string;
     itemKey?: string;
+    /** How many the tile held — the full-bag swap must trade for the PILE. */
+    itemCount?: number;
 }
 
 /**
@@ -90,6 +99,20 @@ export class TileInteractionHandler {
 
         // Priority 1: Stairs
         if (tileState.hasStairs) {
+            // The hidden staircase (doc 30 §1.3) is an OFFER, not an exit:
+            // the engine prompts and only leaves if the player says yes, so
+            // this must not halt the loop or emit FLOOR_ADVANCED itself.
+            // Stepping on it also always reveals it — declining leaves a
+            // visible staircase you can come back to.
+            //
+            // Deliberately BEFORE the theft commit: a staircase you refuse
+            // is not a floor you left, and charging a player for walking
+            // over one and saying no would be a shakedown. The engine
+            // commits the theft on ACCEPT instead (offerHiddenStairs).
+            if (tileState.hasStairs.hidden) {
+                this.dungeonState.revealHiddenStairs(pos.x, pos.y);
+                return { type: 'hidden-stairs' };
+            }
             // Down the stairs with unpaid goods IS the theft (no sheet — the
             // shop is behind you). Committed BEFORE the floor advances, so
             // the ledger is settled while the floor it belongs to still exists.
@@ -122,7 +145,7 @@ export class TileInteractionHandler {
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
             if (!this.store.addToInventory(itemKey, count)) {
                 // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
-                return { type: 'full-bag', itemKey };
+                return { type: 'full-bag', itemKey, itemCount: count };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage(`You picked up a ${itemName}!`);

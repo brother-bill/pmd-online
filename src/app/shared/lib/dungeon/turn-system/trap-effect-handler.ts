@@ -112,13 +112,16 @@ export class TrapEffectHandler {
     }
 
     /**
-     * Sticky Trap: an item in the bag is made sticky.
+     * Sticky Trap: one bag STACK is glued down.
      *
-     * The FLAG is all that lands today: what a sticky item refuses to do
-     * (be used, thrown, sold, or dropped) and the Cleanse Orb that fixes it
-     * belong to G5 (doc 30 §5), which owns `sticky` end to end. Wiring the
-     * trap to the flag now means G5 has a producer the day it lands, instead
-     * of shipping an item state nothing can create.
+     * The flag this sets is G5's (doc 30 §1.4), and G5 has landed, so the
+     * trap now has teeth: the stuck stack refuses to be used, thrown, given,
+     * dropped, sold or deposited, it is marked as stuck in the bag, storage
+     * and shop lists, it survives a save and a run collapse — and a Cleanse
+     * Orb is the only way out of it.
+     *
+     * It sticks a SLOT, not every pile of that item: with 99 Oran Berries
+     * and a 21 overflow stack, you lose one of the two.
      */
     sticky(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         if (!entity.isPlayer) {

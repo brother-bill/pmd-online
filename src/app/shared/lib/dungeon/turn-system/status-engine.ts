@@ -36,6 +36,13 @@ interface StatusMeta {
     icon: string;
     /** Major statuses are mutually exclusive (PMD rule); volatiles stack. */
     major: boolean;
+    /**
+     * A state the holder put on ITSELF (the G4a defensive half). Everything
+     * that asks "is this Pokémon statused?" — the enemy AI's status-move
+     * heuristic, any future debuff read — means the afflictions, so it asks
+     * `hasAfflictingStatus` rather than `statuses.length`.
+     */
+    beneficial?: boolean;
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
     /** Types that can never receive this status. */
@@ -174,6 +181,66 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: n => `${n} was immobilized!`,
         expireMsg: n => `${n} broke free!`,
     },
+
+    // ─── The defensive half (doc 30 §1.1, G4a) ───
+    // Self-applied, never "an affliction": beneficial rows are excluded from
+    // hasAfflictingStatus, and the boss caps below exist so a guardian that
+    // carries one of these can't stand behind it indefinitely.
+    protect: {
+        label: 'Protect',
+        glyph: '🛡️',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.protectTurns.min, BALANCE.protectTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.protectBossMaxTurns,
+        applyMsg: n => `${n} protected itself!`,
+        expireMsg: n => `${n}'s protection wore off!`,
+    },
+    reflect: {
+        label: 'Reflect',
+        glyph: '🔷',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against physical moves!`,
+        expireMsg: n => `${n}'s Reflect faded.`,
+    },
+    lightScreen: {
+        label: 'Light Screen',
+        glyph: '🔶',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.screenTurns, BALANCE.screenTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is shielded against special moves!`,
+        expireMsg: n => `${n}'s Light Screen faded.`,
+    },
+    safeguard: {
+        label: 'Safeguard',
+        glyph: '🔰',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.safeguardTurns, BALANCE.safeguardTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} is covered by a veil!`,
+        expireMsg: n => `${n}'s Safeguard wore off!`,
+    },
+    mist: {
+        label: 'Mist',
+        glyph: '🌫️',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.mistTurns, BALANCE.mistTurns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: n => `${n} became shrouded in mist!`,
+        expireMsg: n => `${n}'s Mist lifted.`,
+    },
 };
 
 /** Damage-over-time cadence: deal `damage` every `everyTurns` world ticks. */
@@ -194,6 +261,48 @@ export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
 
 export function hasAnyStatus(entity: DungeonEntity): boolean {
     return getStatuses(entity).length > 0;
+}
+
+/**
+ * Is anything actually WRONG with this entity? The defensive half (Protect,
+ * the screens, Safeguard, Mist) lives in the same array, so a plain
+ * `statuses.length` reads a Reflect as an affliction — which is how a
+ * screened-up foe would have gone from "worth a Thunder Wave" to "already
+ * statused, don't bother" for the AI.
+ */
+export function hasAfflictingStatus(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(s => !STATUS_META[s.type].beneficial);
+}
+
+/**
+ * Protect family (Protect / Detect / King's Shield / Spiky Shield / Baneful
+ * Bunker): the holder takes no damage and no status FROM MOVES. Traps, items,
+ * weather and the belly clock all still reach it — PMD only ever guarded
+ * against moves.
+ */
+export function isMoveProof(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'protect');
+}
+
+/**
+ * Damage multiplier the target's screens let through for a move of this
+ * category. Reflect covers Physical (the regular attack included — it is
+ * cast with Tackle's Physical category), Light Screen covers Special.
+ */
+export function screenScalarFor(entity: DungeonEntity, category?: string): number {
+    if (category === 'Physical' && hasStatus(entity, 'reflect')) return BALANCE.screenDamageScalar;
+    if (category === 'Special' && hasStatus(entity, 'lightScreen')) {
+        return BALANCE.screenDamageScalar;
+    }
+    return 1;
+}
+
+/**
+ * Mist: a FOE cannot lower the holder's stat stages. Self-inflicted drops
+ * (Overheat's own Sp. Atk fall) still land, same rule as Clear Body.
+ */
+export function mistBlocksStatDrop(target: DungeonEntity, source?: DungeonEntity): boolean {
+    return !!source && source.id !== target.id && hasStatus(target, 'mist');
 }
 
 /**
@@ -235,6 +344,13 @@ export class StatusEngine {
         // IQ-skill status immunity (Nonsleeper → sleep/yawn).
         if (iqBlocksStatus(entity, type)) {
             addMessage?.(`${entity.speciesName}'s IQ shrugged off the ${STATUS_META[type].label}!`);
+            return false;
+        }
+        // Safeguard (doc 30 §1.1): no NEW major status while the veil is up.
+        // Deliberately major-only — Yawn still lands, and the sleep it turns
+        // into is what Safeguard actually refuses, exactly as in EoS.
+        if (meta.major && hasStatus(entity, 'safeguard')) {
+            addMessage?.(`${entity.speciesName} is protected by Safeguard!`);
             return false;
         }
 

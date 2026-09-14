@@ -40,6 +40,12 @@ export type ItemEffect =
     // vs the eater), special gummis carry a `flat` amount (Wonder +15, Nectar +10).
     | { kind: 'iq-gain'; gummiType?: TypeName; flat?: number }
     | { kind: 'held' }
+    /**
+     * Cleanse Orb (doc 30 §1.4): unsticks every pile in the bag. Nothing
+     * else in the game clears `sticky`, so this orb is the whole answer to
+     * a Sticky Trap short of walking the run out.
+     */
+    | { kind: 'cleanse-sticky' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -351,6 +357,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'totter_orb', name: 'Totter Orb', category: 'orb', texture: 'Orb_Pink.None', buyPrice: 220, sellPrice: 65, effect: { kind: 'room-effect', effect: 'confuse-foes' }, shopWeight: 3, floorLoot: true, particle: 'Wave_Circle_Pink' }),
         def({ id: 'foe_hold_orb', name: 'Foe-Hold Orb', category: 'orb', texture: 'Orb_Purple.None', buyPrice: 280, sellPrice: 85, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
         def({ id: 'warp_orb', name: 'Warp Orb', category: 'orb', texture: 'Orb_White.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'warp-foes' }, shopWeight: 3, floorLoot: true, particle: 'Wave_Circle_Yellow' }),
+        // Cleanse Orb (doc 30 §1.4): the counter to a Sticky Trap. Stocked
+        // and dropped like the other orbs; the `Wish` sparkle is reused
+        // rather than guessed — every particle key here is CDN-verified.
+        def({ id: 'cleanse_orb', name: 'Cleanse Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'cleanse-sticky' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
         def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2 }),
@@ -563,6 +573,8 @@ function describeItemEffect(effect: ItemEffect): string {
             return effect.flat
                 ? `Raises a team member's IQ by ${effect.flat} when fed at base.`
                 : `A ${effect.gummiType}-type Gummi — feed it to raise a member's IQ (more for matching types).`;
+        case 'cleanse-sticky':
+            return 'Frees every sticky item in the bag.';
         case 'held':
             return 'Give it to a team member to carry.';
         case 'none':

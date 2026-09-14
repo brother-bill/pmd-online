@@ -202,6 +202,13 @@ export class TurnEngine implements TurnEngineContext {
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
+     * The leader stepped onto a hidden staircase (doc 30 §1.3): resolve
+     * true to take the secret-room detour. Unset = the offer is declined,
+     * so a scene that never wires it simply has an inert extra staircase
+     * rather than a run that walks into an unbuilt floor.
+     */
+    onHiddenStairs?: () => Promise<boolean>;
+    /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
      * host-ordered enemyActed/enemyHpSet events are replayed instead. A
@@ -305,30 +312,44 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Full-bag prompt (doc 06 §3.1): the scene asks which bag stack to swap
-     * onto the tile; resolves with its itemKey, or null to leave the item.
+     * Full-bag prompt (doc 06 §3.1): the scene asks which bag SLOT to swap
+     * onto the tile; resolves with its index, or null to leave the item.
+     *
+     * An index and not an itemKey since doc 30 §1.4: one item id can own
+     * several slots (a 99-overflow stack, a sticky pile beside a clean one),
+     * and a key would have swapped away whichever the engine found first.
      */
-    onFullBagPrompt?: (itemKey: string) => Promise<string | null>;
+    onFullBagPrompt?: (itemKey: string) => Promise<number | null>;
 
     /** Swap/leave resolution for a full-bag step-over (doc 06 §3.1). */
-    private async handleFullBag(itemKey: string, pos: GridPosition): Promise<void> {
+    private async handleFullBag(
+        itemKey: string,
+        pos: GridPosition,
+        count = 1,
+    ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
-        const dropKey = (await this.onFullBagPrompt?.(itemKey)) ?? null;
-        const slot = dropKey
-            ? this.store.inventory().find(i => i.itemKey === dropKey)
-            : undefined;
-        if (!dropKey || !slot) {
+        const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        // removeInventorySlot refuses a sticky slot, which is also the
+        // enforcement point for "a sticky item can't be dropped"
+        const slot = index === null ? null : this.store.removeInventorySlot(index);
+        if (!slot) {
             this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
             return;
         }
-        // Trade the tile's item for the dropped stack (classic PMD swap)
-        this.store.removeFromInventory(dropKey, slot.count);
+        // Trade the tile's item for the dropped stack (classic PMD swap).
+        // The freed slot may still not hold the whole pile (a 5-rock tile
+        // into a bag one slot short) — put the stack back and leave it,
+        // rather than pocketing part of a pile the tile no longer has.
+        if (!this.store.addToInventory(itemKey, count)) {
+            this.store.addToInventory(slot.itemKey, slot.count);
+            this.addMessage(`Your bag is full! You stepped over the ${itemName}.`);
+            return;
+        }
         this.dungeonState.pickUpItem(pos.x, pos.y);
-        this.store.addToInventory(itemKey);
-        this.dungeonState.setItemAt(pos.x, pos.y, dropKey, slot.count);
-        const dropName = getItemDef(dropKey)?.name ?? dropKey;
+        this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage(`Swapped the ${dropName} for the ${itemName}!`);
-        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: dropKey });
+        EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey: slot.itemKey });
     }
 
     /**
@@ -391,7 +412,11 @@ export class TurnEngine implements TurnEngineContext {
      * sold-then-stolen item is worth what he would have charged for it.
      */
     private async sellItemToShop(itemKey: string): Promise<void> {
-        const slot = this.store.inventory().find(i => i.itemKey === itemKey && i.count > 0);
+        // The LOOSE pile, not the first one (doc 30 §1.4): one item id can
+        // own several stacks, and a stuck 99 sitting ahead of a loose 21
+        // must not refuse a sale the player can legitimately make.
+        const piles = this.store.inventory().filter(i => i.itemKey === itemKey && i.count > 0);
+        const slot = piles.find(i => !i.sticky) ?? piles[0];
         const def = getItemDef(itemKey);
         if (!slot || !def) return;
         const name = def.name;
@@ -776,11 +801,21 @@ export class TurnEngine implements TurnEngineContext {
                 );
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                    await this.handleFullBag(tileResult.itemKey, playerAction.targetPosition);
+                    await this.handleFullBag(
+                        tileResult.itemKey,
+                        playerAction.targetPosition,
+                        tileResult.itemCount ?? 1,
+                    );
                 }
 
                 if (tileResult.type === 'shop-checkout') {
                     await this.resolveShopCheckout();
+                }
+
+                if (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs())) {
+                    this.running = false;
+                    this.store.syncEntities(this.snapshotEntities());
+                    break;
                 }
 
                 if (tileResult.haltTurnLoop) {
@@ -1079,7 +1114,14 @@ export class TurnEngine implements TurnEngineContext {
                 : this.entityGrid.getAllAllies().find(a => a.id === targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
-        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0)) return;
+        // A sticky pile can't be handed over either (doc 30 §1.4) — only a
+        // loose copy counts, and being stuck is worth saying out loud.
+        if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {
+            if (this.store.inventory().some(i => i.itemKey === itemKey && i.sticky)) {
+                this.addMessage(`The ${def.name} is stuck to your bag! It won't come loose.`);
+            }
+            return;
+        }
 
         const returned = target.heldItem ?? null;
         this.store.removeFromInventory(itemKey, 1);
@@ -1505,12 +1547,19 @@ export class TurnEngine implements TurnEngineContext {
                         this,
                     );
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
-                        await this.handleFullBag(tileResult.itemKey, action.targetPosition);
+                        await this.handleFullBag(
+                            tileResult.itemKey,
+                            action.targetPosition,
+                            tileResult.itemCount ?? 1,
+                        );
                     }
                     if (tileResult.type === 'shop-checkout') {
                         await this.resolveShopCheckout();
                     }
-                    if (tileResult.haltTurnLoop) {
+                    if (
+                        tileResult.haltTurnLoop ||
+                        (tileResult.type === 'hidden-stairs' && (await this.offerHiddenStairs()))
+                    ) {
                         this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
                         return;
@@ -2128,6 +2177,33 @@ export class TurnEngine implements TurnEngineContext {
 
     setSecondaryTerrain(kind: SecondaryTerrainKind): void {
         this.secondaryTerrain = kind;
+    }
+
+    /**
+     * What a tile IS and whether the leader may stand on it — the e2e read
+     * behind `__pmdTestApi.tileAt()` (doc 30 §1.3). A probe that only looks
+     * at the sprite cannot tell water from a blue floor variant, and one
+     * that recomputes traversal itself is asserting against its own copy of
+     * the rule rather than the engine's.
+     */
+    describeTile(pos: GridPosition): {
+        x: number;
+        y: number;
+        /** DmaType: 0 wall, 1 secondary, 2 floor. */
+        type: number;
+        /** 'water' | 'lava' | 'chasm' when `type` is 1, else null. */
+        terrain: SecondaryTerrainKind | null;
+        walkableForLeader: boolean;
+    } | null {
+        const tile = this.dataManager.getTileAt(pos.x, pos.y);
+        if (!tile) return null;
+        return {
+            x: pos.x,
+            y: pos.y,
+            type: tile.type,
+            terrain: tile.type === 1 ? this.secondaryTerrain : null,
+            walkableForLeader: this.isWalkableFor(this.playerAdapter, pos),
+        };
     }
 
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
@@ -3234,15 +3310,71 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.markExplored(explored);
+        this.revealAdjacentHiddenStairs(pos);
         this.syncMinimapPois();
     }
 
-    /** Stairs + live floor items for the minimap (cheap; runs per step). */
+    /**
+     * Stairs + live floor items for the minimap (cheap; runs per step).
+     * A hidden staircase joins the map the moment it has been SEEN and
+     * stays there — the PMD promise that the minimap never forgets.
+     */
     private syncMinimapPois(): void {
         this.store.setMinimapPois(
-            this.dungeonState.getStairLocations().filter(s => !s.hidden),
+            this.dungeonState
+                .getStairLocations()
+                .filter(s => !s.hidden || s.seen)
+                .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
         );
+    }
+
+    /**
+     * A hidden staircase is invisible until the leader is standing next to
+     * it (doc 30 §1.3) — chebyshev 1, the same "you'd have to be on top of
+     * it" range PMD uses. Stair Sensor short-circuits this at floor entry.
+     */
+    private revealAdjacentHiddenStairs(pos: GridPosition): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (!stair.hidden || stair.seen) continue;
+            const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
+            if (cheb > 1) continue;
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('A staircase you have never seen before is here…');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    /**
+     * Ask the player whether to take the hidden staircase. Returns true when
+     * they accepted and the floor is being left — the caller stops the turn
+     * loop exactly as it does for the real stairs. Declining costs nothing
+     * and leaves them standing on a now-visible staircase.
+     */
+    /** Stair Sensor / Map Surveyor: the hidden staircase is on the map too. */
+    private revealAllHiddenStairs(): void {
+        for (const stair of this.dungeonState.getStairLocations()) {
+            if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
+                this.addMessage('…and a staircase that should not be there.');
+                EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
+            }
+        }
+    }
+
+    private async offerHiddenStairs(): Promise<boolean> {
+        if (!this.onHiddenStairs) return false;
+        if (!(await this.onHiddenStairs())) {
+            this.addMessage('You left the hidden staircase alone.');
+            return false;
+        }
+        // Leaving by the hidden staircase is still leaving with the goods.
+        // Committed HERE rather than in the tile handler (where the real
+        // stairs commit it) because the offer can be declined, and a
+        // staircase you said no to is not a floor you left.
+        commitShopTheft(this.store, m => this.addMessage(m));
+        EventBus.emit(AppEvents.HIDDEN_STAIRS_TAKEN, { floor: this.store.floorNumber() });
+        return true;
     }
 
     /**
@@ -3272,6 +3404,13 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.markExplored(stairs.map(s => ({ x: s.x, y: s.y })));
                 this.addMessage('You sense the way to the stairs!');
             }
+        }
+        // Either skill finds the hidden staircase too (doc 30 §1.3): Stair
+        // Sensor by name, Map Surveyor because it subsumes it. Run outside
+        // the if/else so the reveal doesn't depend on which one fired.
+        if (iqMapSurveyor(leader) || iqStairSensor(leader)) {
+            this.revealAllHiddenStairs();
+            this.syncMinimapPois();
         }
         if (iqAcuteSniffer(leader)) {
             const count = this.dungeonState.getItemLocations().length;
@@ -3417,12 +3556,28 @@ export class TurnEngine implements TurnEngineContext {
         attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
+        this.emitCritShake(results);
         const hits = vfxHitsFromResults(results);
         // The local PLAYER's resolved geometry is captured for MP: the
         // attack intent carries it, so every other client replays the
         // same particles with real coordinates (no ghost dependency)
         if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
         emitMoveVfx(hits, attackerDir);
+    }
+
+    /**
+     * A critical hit jolts the camera (doc 30 §1.7) — once per action, not
+     * once per target, and delayed by the projectile's travel like the hit
+     * cue above it, so the shake lands on the impact rather than on the
+     * resolve. The scene applies the reduced-motion veto (screen-shake.ts).
+     */
+    private emitCritShake(results: CombatResult[]): void {
+        const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
+        if (!crit) return;
+        const delayMs = resultImpactDelayMs(crit);
+        const shake = () => EventBus.emit(AppEvents.SCREEN_SHAKE, { preset: 'crit' });
+        if (delayMs > 0) setTimeout(shake, delayMs);
+        else shake();
     }
 
     /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */

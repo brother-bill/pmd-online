@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+import { TerrainType } from '../../dungeon-mystery';
+import type { Tile } from '../../dungeon-mystery';
+import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
+import { isReachableOnFoot } from './floor-reachability';
+import { floorSeedFrom } from '../rng';
+import { BALANCE, getSecondaryTerrainDensity } from '../../../config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
+import { secondaryTerrainFor } from '../../../config/secondary-terrain.config';
+
+/**
+ * Secondary terrain generation (doc 30 §1.3), the half of the feature that
+ * lives in the generator: rivers and lakes exist, they are the kind the
+ * dungeon's theme says they are, and turning them on did not cost the
+ * floor-progression guarantee.
+ */
+
+function countTerrain(tiles: Tile[][]): { ground: number; secondary: number; shore: number } {
+    let ground = 0;
+    let secondary = 0;
+    let shore = 0;
+    for (let x = 0; x < tiles.length; x++) {
+        for (let y = 0; y < tiles[x].length; y++) {
+            const type = tiles[x][y].terrain_flags.terrain_type;
+            if (type === TerrainType.TERRAIN_NORMAL) ground++;
+            else if (type === TerrainType.TERRAIN_SECONDARY) {
+                secondary++;
+                const touchesFloor = [
+                    tiles[x + 1]?.[y],
+                    tiles[x - 1]?.[y],
+                    tiles[x]?.[y + 1],
+                    tiles[x]?.[y - 1],
+                ].some(t => t?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL);
+                if (touchesFloor) shore++;
+            }
+        }
+    }
+    return { ground, secondary, shore };
+}
+
+function floorFor(seed: number, dl: number) {
+    const { result } = DungeonGenerator.generateReachableFloor({
+        seed,
+        floorProperties: floorGenerationProps(dl),
+    });
+    return result.generationSteps[result.generationSteps.length - 1];
+}
+
+describe('secondary terrain generation', () => {
+    it('a seeded floor actually carries water/lava/chasm tiles', () => {
+        // Enabling f_secondary_terrain_generation is the whole change; if it
+        // regresses to false this is the test that says so.
+        for (const dl of [3, 10, 20, 60]) {
+            // Shoreline is a per-seed lottery — a river can run entirely
+            // through dead rock — so it is asserted over a sample, while
+            // "there IS secondary terrain" holds seed by seed.
+            let shoreline = 0;
+            for (let run = 0; run < 8; run++) {
+                const { secondary, shore } = countTerrain(
+                    floorFor(floorSeedFrom(0x5ec0 ^ dl, run), dl).dungeon_data.list_tiles,
+                );
+                expect(secondary, `dl=${dl} run=${run}`).toBeGreaterThan(20);
+                shoreline += shore;
+            }
+            // …and enough of it borders walkable floor to be MET, not just
+            // carved into dead rock the player never reaches
+            expect(shoreline / 8, `dl=${dl} mean shoreline`).toBeGreaterThan(5);
+        }
+    }, 120_000);
+
+    it('depth thickens it: a deep floor holds more water than a starter one', () => {
+        const shallow = [1, 2, 3, 4].reduce(
+            (n, i) => n + countTerrain(floorFor(floorSeedFrom(0xd33d, i), 3).dungeon_data.list_tiles).shore,
+            0,
+        );
+        const deep = [1, 2, 3, 4].reduce(
+            (n, i) => n + countTerrain(floorFor(floorSeedFrom(0xd33d, i), 60).dungeon_data.list_tiles).shore,
+            0,
+        );
+        expect(deep).toBeGreaterThan(shallow);
+        expect(getSecondaryTerrainDensity(3)).toBeLessThan(getSecondaryTerrainDensity(60));
+    }, 120_000);
+
+    it('never floods a room, a corridor or the stairs', () => {
+        // PIGO only converts WALL tiles and reverts the ones that landed on
+        // something important — this is the property the safety rails rest
+        // on, so it is asserted rather than assumed.
+        for (let run = 0; run < 20; run++) {
+            const step = floorFor(floorSeedFrom(0xf100d, run), 30);
+            const tiles = step.dungeon_data.list_tiles;
+            const info = step.dungeon_generation_info;
+            expect(
+                tiles[info.stairs_spawn_x][info.stairs_spawn_y].terrain_flags.terrain_type,
+            ).toBe(TerrainType.TERRAIN_NORMAL);
+            expect(
+                tiles[info.player_spawn_x][info.player_spawn_y].terrain_flags.terrain_type,
+            ).toBe(TerrainType.TERRAIN_NORMAL);
+            for (const column of tiles) {
+                for (const tile of column) {
+                    if (tile.terrain_flags.terrain_type !== TerrainType.TERRAIN_SECONDARY) continue;
+                    expect(tile.terrain_flags.f_in_monster_house).toBe(false);
+                    expect(tile.terrain_flags.f_in_kecleon_shop).toBe(false);
+                    expect(tile.spawn_or_visibility_flags.f_stairs).toBe(false);
+                }
+            }
+        }
+    }, 120_000);
+
+    it('the stairs stay reachable on foot: 200 seeds across 5 dungeons', () => {
+        // The safety rail. A grounded leader must be able to walk from the
+        // spawn to the stairs on EVERY floor the registry can produce, with
+        // water in it — unreachable layouts regenerate from the next
+        // deterministic seed derivation (generateReachableFloor), and the
+        // carve is the backstop. 5 real dungeons spanning the terrain kinds
+        // and the three layout tiers.
+        const dungeons = [
+            'tiny-woods', // dl 3, small layout, water
+            'mt-blaze', // dl 7, medium layout, LAVA
+            'sky-tower', // dl 21, large layout, CHASM
+            'water-maze', // dl 59, large layout, water
+            'silent-chasm', // dl 101 → clamped, large layout, water
+        ];
+        for (const id of dungeons) {
+            const def = DUNGEON_REGISTRY.find(d => d.id === id)!;
+            expect(def, id).toBeDefined();
+            const dl = dungeonLevel(def.index);
+            for (let run = 0; run < 200; run++) {
+                const seed = floorSeedFrom(def.index * 0x9e37, run);
+                const { result } = DungeonGenerator.generateReachableFloor({
+                    seed,
+                    floorProperties: floorGenerationProps(dl),
+                });
+                const step = result.generationSteps[result.generationSteps.length - 1];
+                const info = step.dungeon_generation_info;
+                expect(
+                    isReachableOnFoot(
+                        step.dungeon_data.list_tiles,
+                        { x: info.player_spawn_x, y: info.player_spawn_y },
+                        { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
+                    ),
+                    `${id} seed=${seed}`,
+                ).toBe(true);
+            }
+        }
+    }, 600_000);
+
+    it('is deterministic: the same seed lays the same water (MP-safe)', () => {
+        const fingerprint = (seed: number) =>
+            floorFor(seed, 20)
+                .dungeon_data.list_tiles.flat()
+                .map(t => t.terrain_flags.terrain_type)
+                .join('');
+        const seed = floorSeedFrom(0xa11ce, 3);
+        expect(fingerprint(seed)).toBe(fingerprint(seed));
+        expect(fingerprint(seed)).not.toBe(fingerprint(floorSeedFrom(0xa11ce, 4)));
+    }, 120_000);
+});
+
+describe('secondaryTerrainFor (theme → terrain)', () => {
+    it('maps the registry themes onto the three PMD terrains', () => {
+        expect(secondaryTerrainFor(['fire', 'cave'])).toBe('lava');
+        expect(secondaryTerrainFor(['sky'])).toBe('chasm');
+        expect(secondaryTerrainFor(['space', 'ruin'])).toBe('chasm');
+        expect(secondaryTerrainFor(['forest'])).toBe('water');
+        expect(secondaryTerrainFor([])).toBe('water');
+        expect(secondaryTerrainFor(undefined)).toBe('water');
+    });
+
+    it('fire wins over sky — a volcano is lava, never a hole', () => {
+        // Mt. Blaze is ['fire','mountain']; the ordering matters for any
+        // dungeon that ever picks up both tags.
+        expect(secondaryTerrainFor(['sky', 'fire'])).toBe('lava');
+    });
+
+    it('every registry dungeon resolves to a real terrain kind', () => {
+        for (const def of DUNGEON_REGISTRY) {
+            expect(['water', 'lava', 'chasm']).toContain(secondaryTerrainFor(def.themeTags));
+        }
+    });
+});
+
+describe('floorHasHiddenStairs', () => {
+    it('is a pure function of the floor seed (no per-client roll)', () => {
+        for (const seed of [1, 2, 999, 0x7fffffff, -12345]) {
+            expect(floorHasHiddenStairs(seed)).toBe(floorHasHiddenStairs(seed));
+        }
+    });
+
+    it('fires at roughly the balance rate, and is rare', () => {
+        const trials = 20_000;
+        let hits = 0;
+        for (let i = 0; i < trials; i++) {
+            if (floorHasHiddenStairs(floorSeedFrom(0xbeef, i))) hits++;
+        }
+        const rate = hits / trials;
+        expect(rate).toBeGreaterThan(BALANCE.hiddenStairsChance * 0.6);
+        expect(rate).toBeLessThan(BALANCE.hiddenStairsChance * 1.4);
+    });
+
+    it('free-roam (no seed) never rolls one', () => {
+        expect(floorHasHiddenStairs(undefined)).toBe(false);
+    });
+});
+
+describe('hidden stairs in the generated floor', () => {
+    /** A seed the generator actually placed a hidden staircase for. */
+    function generateWithHiddenStairs(dl = 20) {
+        for (let run = 0; run < 40; run++) {
+            const seed = floorSeedFrom(0x4add, run);
+            const { result } = DungeonGenerator.generateReachableFloor({
+                seed,
+                hiddenStairs: true,
+                floorProperties: floorGenerationProps(dl),
+            });
+            const step = result.generationSteps[result.generationSteps.length - 1];
+            if (step.dungeon_generation_info.hidden_stairs_spawn_x >= 0) return step;
+        }
+        throw new Error('no floor produced hidden stairs');
+    }
+
+    it('places a SECOND staircase, on its own tile', () => {
+        const step = generateWithHiddenStairs();
+        const info = step.dungeon_generation_info;
+        expect(info.hidden_stairs_spawn_x).toBeGreaterThanOrEqual(0);
+        expect([info.hidden_stairs_spawn_x, info.hidden_stairs_spawn_y]).not.toEqual([
+            info.stairs_spawn_x,
+            info.stairs_spawn_y,
+        ]);
+        const tile =
+            step.dungeon_data.list_tiles[info.hidden_stairs_spawn_x][info.hidden_stairs_spawn_y];
+        expect(tile.spawn_or_visibility_flags.f_stairs).toBe(true);
+    }, 120_000);
+
+    it('the hidden staircase is reachable on foot too', () => {
+        const step = generateWithHiddenStairs();
+        const info = step.dungeon_generation_info;
+        expect(
+            isReachableOnFoot(
+                step.dungeon_data.list_tiles,
+                { x: info.player_spawn_x, y: info.player_spawn_y },
+                { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y },
+            ),
+        ).toBe(true);
+    }, 120_000);
+
+    it('opting out places exactly one staircase', () => {
+        const { result } = DungeonGenerator.generateReachableFloor({
+            seed: floorSeedFrom(0x4add, 1),
+            hiddenStairs: false,
+            floorProperties: floorGenerationProps(20),
+        });
+        const step = result.generationSteps[result.generationSteps.length - 1];
+        expect(step.dungeon_generation_info.hidden_stairs_spawn_x).toBe(-1);
+        const stairTiles = step.dungeon_data.list_tiles
+            .flat()
+            .filter(t => t.spawn_or_visibility_flags.f_stairs);
+        expect(stairTiles).toHaveLength(1);
+    }, 120_000);
+});

@@ -141,6 +141,15 @@ export const BALANCE = {
     collapseMoneyLossPct: 1.0,
     /** Team collapse penalty: fraction of carried items lost (wired with doc 06 bag). */
     collapseItemLossPct: 0.5,
+    /**
+     * Items per stack (doc 30 §1.4, canon EoS): a stackable item fills a bag
+     * slot to this many and the 100th opens a NEW slot. Held items, TMs and
+     * furniture never stack at all (`ItemDef.stackable`), so each copy of one
+     * costs its own slot. Both halves are what makes the rank bag cap mean
+     * anything — before this the bag held one slot per item id and a stack of
+     * 300 Oran Berries was free.
+     */
+    itemStackCap: 99,
     /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */
@@ -221,6 +230,45 @@ export const BALANCE = {
     /** Chance confusion redirects the chosen action. */
     confusionRedirectChance: 0.5,
 
+    // ─── Defensive states (status-engine, doc 30 §1.1 G4a) ───
+    /**
+     * Protect / Detect / King's Shield / Spiky Shield / Baneful Bunker all
+     * grant the same PMD `protect` state: no damage, no move-inflicted
+     * status. EoS keeps it short so it is a read, not a wall.
+     */
+    protectTurns: { min: 1, max: 2 },
+    /**
+     * EoS consecutive-use decay: the first Protect in a streak is free, each
+     * immediate repeat multiplies the success chance by this. A failed guard
+     * resets the streak (mainline rule), so spam self-corrects in two turns.
+     */
+    protectConsecutiveDecay: 0.5,
+    /** Turns of not attempting Protect after which the streak is forgotten. */
+    protectStreakResetTurns: 2,
+    /**
+     * Reflect (physical) / Light Screen (special) duration. EoS runs these
+     * around 8 turns; both are PER-ENTITY states in PMD, not side conditions.
+     */
+    screenTurns: 8,
+    /**
+     * Damage a screen lets through. Applied AFTER the enemy tuning layer and
+     * floored, with a 1-damage minimum — halving must never zero a hit, or a
+     * screen would read as an immunity.
+     */
+    screenDamageScalar: 0.5,
+    /** Safeguard: no NEW major status may land while it is up. */
+    safeguardTurns: 8,
+    /** Mist: foes cannot lower the holder's stat stages. */
+    mistTurns: 8,
+    /**
+     * Hard cap on every defensive state a BOSS puts up, applied after the
+     * usual halved-duration rule. Without it a boss with Protect in its kit
+     * can stand untouchable for as long as it keeps recasting.
+     */
+    defensiveStatusBossMaxTurns: 2,
+    /** Boss cap for Protect specifically — one turn, never a lock. */
+    protectBossMaxTurns: 1,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -253,6 +301,59 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── Secondary terrain & hidden stairs (doc 30 §1.3) ───
+    /**
+     * Generator `secondary_terrain_density` by dungeon level — the number of
+     * standalone-lake passes made after the 1–3 rivers. Each pass carves a
+     * blob of up to ~64 tiles, and it only ever converts WALL tiles
+     * (`SetSecondaryTerrainOnWall`), so density buys "how much of the rock
+     * between the rooms is water" and can never flood a room or a corridor.
+     *
+     * The generator's own default was 50, which is a swamp. Depth scales it
+     * instead: a starter dungeon gets a stream, the endgame gets a network,
+     * and the traversal advantage of a Water-type leader grows with the
+     * dungeons that are worth bringing one to.
+     *
+     * Density 0 does NOT mean "no water" — the 1–3 rivers run regardless,
+     * and on a DL-3 small floor they alone put ~10 shoreline tiles in front
+     * of the player. It means "a brook, no lakes", which is the right first
+     * impression of the mechanic. Measured shoreline tiles (secondary tiles
+     * a walkable tile actually touches, 12 seeds each): DL 3 → 10, DL 10 at
+     * density 2 → 42, DL 20 at density 4 → 46, DL 60 at density 6 → 64,
+     * against ~160/310/360/400 walkable tiles respectively.
+     */
+    secondaryTerrainDensityByDL: [
+        { maxDL: 5, density: 0 },
+        { maxDL: 14, density: 2 },
+        { maxDL: 30, density: 4 },
+        { maxDL: 100, density: 6 },
+    ],
+    /**
+     * Per-floor chance a hidden staircase spawns alongside the real one.
+     * EoS sits in the low single digits and the whole point is that most
+     * runs never see one — at 0.05 a 20-floor expedition finds roughly one.
+     * Rolled from the floor seed (never per-client), so a party either all
+     * has one on the floor or none of them does.
+     */
+    hiddenStairsChance: 0.05,
+    /** Secret room footprint (the one-floor treasure detour). */
+    secretRoomWidth: 13,
+    secretRoomHeight: 9,
+    /**
+     * Items strewn across the secret room. Generous on purpose — this is
+     * the entire reward for a ~1-in-20-floors find, and unlike a Monster
+     * House it costs the player nothing to clear.
+     */
+    secretRoomItems: 8,
+    /**
+     * Share of a floor's enemies placed ON its secondary terrain rather than
+     * on plain ground, when the terrain can hold anyone at all (water: Water
+     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * enough that the river reads as inhabited without the floor's roster
+     * collapsing into whatever happens to swim.
+     */
+    secondaryTerrainSpawnShare: 0.25,
+
     // ─── In-dungeon Kecleon shop (doc 30 §1.3, G3) ───
     /** Distinct wares on a stall's carpet (inclusive, seeded per floor). */
     dungeonShopStockSize: { min: 4, max: 8 },
@@ -278,6 +379,46 @@ export const BALANCE = {
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
+
+    /**
+     * Screen shake (doc 30 §1.7), by preset — `[durationMs, intensity]`,
+     * where intensity is Phaser's fraction of the camera's own size, so the
+     * numbers are resolution-independent. `flashMs: 0` means no flash.
+     *
+     * The ceiling here is deliberately low. `cameras.main.shake` moves the
+     * WHOLE dungeon, and at zoom 5 a 0.01 intensity is already ~10 real
+     * pixels of travel; anything past `monsterHouse` stops reading as impact
+     * and starts reading as a fault. Every preset is skipped outright under
+     * reduced motion (screen-shake.ts) — these are the un-reduced values.
+     */
+    screenShake: {
+        /** A critical hit. Smallest thing that still registers. */
+        crit: { durationMs: 120, intensity: 0.004, flashMs: 0 },
+        /** Selfdestruct / Explosion — the move IS the spectacle. */
+        explosion: { durationMs: 400, intensity: 0.012, flashMs: 90 },
+        /** The floor turning on you: the longest shake in the game. */
+        monsterHouse: { durationMs: 600, intensity: 0.01, flashMs: 140 },
+        /** A boss taking the floor. */
+        bossEntrance: { durationMs: 350, intensity: 0.008, flashMs: 0 },
+    },
+
+    /**
+     * Floor-entry card (doc 30 §1.7): how long "Beach Cave / B3F" holds
+     * before it fades. Sized to the 300ms camera fade-in it covers, with
+     * enough still time after it to actually read the name.
+     */
+    floorCardHoldMs: 1200,
+
+    /**
+     * Monster House ambush (doc 30 §1.7): how far from the leader a live
+     * enemy still counts as "the house is on you", in Chebyshev tiles.
+     *
+     * The ambush BGM ends when the house ROOM is empty AND nothing is this
+     * close — room-emptiness alone would cut the music the moment the pack
+     * chased you into the corridor, which is the least calm point of the
+     * whole encounter.
+     */
+    monsterHouseCalmRadius: 8,
 
     // ─── Traps (trap-table.ts, trap-effect-handler) ───
     /**
@@ -388,6 +529,22 @@ export const BALANCE = {
     zTargetSight: 6,
     /** Minimum adjacent walkable tiles to consider a position "in a room". */
     roomNeighborThreshold: 4,
+    /**
+     * Enemy move scoring (enemy-ai `pickBestMove`): every status move is
+     * scored as a SHARE of the best damaging move's score, so the weights
+     * below stay comparable across levels and dungeon tiers. The generic
+     * share is the launch heuristic (doc 07 §3); the rest are the G4a
+     * defensive states, which are only worth a turn in the right situation.
+     */
+    aiStatusMoveScore: 0.5,
+    /** Protect is a read, not an opener: near-worthless with nobody adjacent. */
+    aiProtectScoreAdjacent: 0.6,
+    aiProtectScoreDistant: 0.05,
+    /** A screen is worth a turn only against a foe of the matching category. */
+    aiScreenScoreMatched: 0.6,
+    aiScreenScoreUnmatched: 0,
+    /** Safeguard / Mist: steady utility, never a priority. */
+    aiDefensiveUtilityScore: 0.3,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */
@@ -878,6 +1035,15 @@ export function getFloorItemDensity(dungeonLevel: number): number {
         if (dungeonLevel <= entry.maxDL) return entry.density;
     }
     return BALANCE.floorItemDensityByDL[BALANCE.floorItemDensityByDL.length - 1].density;
+}
+
+/** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */
+export function getSecondaryTerrainDensity(dungeonLevel: number): number {
+    for (const entry of BALANCE.secondaryTerrainDensityByDL) {
+        if (dungeonLevel <= entry.maxDL) return entry.density;
+    }
+    return BALANCE.secondaryTerrainDensityByDL[BALANCE.secondaryTerrainDensityByDL.length - 1]
+        .density;
 }
 
 /** Base-power cap for enemy AI move selection at a given dungeon level. */

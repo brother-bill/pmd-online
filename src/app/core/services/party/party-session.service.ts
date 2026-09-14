@@ -196,10 +196,17 @@ interface TableSnapshotRequestPayload {
     tableId: string;
 }
 
-/** Stair vote messages (doc 10 §3): which floor's stairs opened the window. */
+/**
+ * Stair vote messages (doc 10 §3): which floor's stairs opened the window,
+ * and whether they were the HIDDEN staircase (doc 30 §1.3) — the party has
+ * to agree on the destination, not just on leaving, or one peer walks into
+ * a secret room the others never built.
+ */
 interface StairsVotePayload {
     [key: string]: number;
     floor: number;
+    /** 1 = the hidden staircase's secret-room detour. Absent on readiness. */
+    secret: number;
 }
 
 const APP_ID = 'pmd-online';
@@ -572,13 +579,13 @@ export class PartySessionService {
     }
 
     /** Stair-stepper → everyone: open the 30s wait-for-party window (doc 10 §3). */
-    proposeStairsVote(floor: number): void {
-        this.sendStairsVoteAction?.({ floor });
+    proposeStairsVote(floor: number, secret = false): void {
+        this.sendStairsVoteAction?.({ floor, secret: secret ? 1 : 0 });
     }
 
     /** Peer → everyone: I reached the stairs too — count me ready. */
     signalStairsReady(floor: number): void {
-        this.sendStairsReadyAction?.({ floor });
+        this.sendStairsReadyAction?.({ floor, secret: 0 });
     }
 
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */

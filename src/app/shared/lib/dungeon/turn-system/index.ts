@@ -14,7 +14,17 @@ export type {
     DamageTrace,
 } from './entity-types';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
-export { StatusEngine, STATUS_META, hasStatus, hasAnyStatus, mapDexStatus } from './status-engine';
+export {
+    StatusEngine,
+    STATUS_META,
+    hasStatus,
+    hasAnyStatus,
+    hasAfflictingStatus,
+    isMoveProof,
+    screenScalarFor,
+    mistBlocksStatDrop,
+    mapDexStatus,
+} from './status-engine';
 export {
     abilityBlocksStatus,
     abilityAbsorbs,
@@ -41,6 +51,7 @@ export type {
     WeatherType,
     WeatherState,
     DungeonEndReason,
+    MinimapStair,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
 export { CombatResolver } from './combat-resolver';
