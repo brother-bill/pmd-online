@@ -55,6 +55,12 @@ export {
     getBossMoveset,
     addCombatBonus,
 } from './entity-stats-factory';
+export {
+    DAMAGING_WEATHER,
+    isDamagingWeather,
+    weatherChipImmune,
+    weatherSightRange,
+} from './weather-rules';
 export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
 export { TileInteractionHandler, TrapType, TRAP_POOL } from './tile-interaction-handler';

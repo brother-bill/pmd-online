@@ -75,6 +75,7 @@ import { getItemDef } from '../../../config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../events';
 import { hitsAllySide, WEATHER_SETTING_MOVES } from './move-support';
+import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
 import { EnemySpawner } from './enemy-spawner';
@@ -1327,17 +1328,13 @@ export class TurnEngine implements TurnEngineContext {
         // a turn is a single step, so per-step damage bled ~1 HP per tile.
         const weatherTick = this.store.tickWeather();
         if (
-            (weatherTick === 'sandstorm' || weatherTick === 'hail') &&
+            isDamagingWeather(weatherTick) &&
             this.store.turnNumber() % BALANCE.damagingWeatherTickEvery === 0
         ) {
-            // Deal 1 damage to entities not immune
-            const isImmune = (entity: DungeonEntity) => {
-                const types = entity.stats.types;
-                if (weatherTick === 'sandstorm') {
-                    return types.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel');
-                }
-                return types.some(t => t === 'Ice');
-            };
+            // Deal 1 damage to entities not immune (sandstorm spares
+            // Rock/Ground/Steel, hail AND snow spare Ice — weather-rules.ts)
+            const isImmune = (entity: DungeonEntity) =>
+                weatherChipImmune(entity.stats.types, weatherTick);
 
             if (!isImmune(this.playerAdapter)) {
                 this.playerAdapter.stats.hp -= 1;
@@ -1758,13 +1755,9 @@ export class TurnEngine implements TurnEngineContext {
 
     private applyNaturalRegen(): void {
         const weather = this.getWeather();
-        const damagingWeather = weather === 'sandstorm' || weather === 'hail';
-        const weatherImmune = (entity: DungeonEntity) => {
-            const types = entity.stats.types;
-            return weather === 'sandstorm'
-                ? types.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel')
-                : types.some(t => t === 'Ice');
-        };
+        const damagingWeather = isDamagingWeather(weather);
+        const weatherImmune = (entity: DungeonEntity) =>
+            weatherChipImmune(entity.stats.types, weather);
 
         let healed = false;
         const party: DungeonEntity[] = [

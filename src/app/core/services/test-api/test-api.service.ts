@@ -4,6 +4,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
@@ -223,6 +224,14 @@ export class TestApiService {
                       }
                     : null,
             setTurnsOnFloor: (turns: number) => this.turnEngine?.setTurnsOnFloor(turns),
+            /**
+             * Force the floor's sky (doc 17) — the overlay polls this store
+             * signal, so setting it here is exactly what a weather move or a
+             * seeded floor roll does. `turns` defaults to an ambient floor's
+             * lifetime; pass a small number to watch it expire.
+             */
+            setWeather: (type: WeatherType, turns = 999) => this.store.setWeather(type, turns),
+            clearWeather: () => this.store.clearWeather(),
             runState: () => ({
                 dungeonId: this.run.dungeon()?.id ?? null,
                 onBossFloor: this.run.onBossFloor(),
