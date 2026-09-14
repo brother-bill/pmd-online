@@ -59,7 +59,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
 | `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
 | `home-residents-dialog` | `.lists` | chooser | cursor list, roster-sized — §7 |
-| `home-visit-dialog` | `.tab-panel` | chooser | cursor list |
+| `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
 | `bulletin-board-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One control a row; the five tabs share one list, the action column moved beside the text to make the cards uniform, and the pinned notes stay prose OUTSIDE the list |
 | `trade-post-dialog` | `.tab-panel` | chooser | cursor list — §7 |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **Aria grid + measured window — shipped, §6b** |
@@ -753,7 +753,8 @@ repeated on six controls across three tabs, in favour of the list's own
 cursor, and it took the three tabs' three `<ul>`s down to one list over one
 row shape while it was there), `hub-menu`,
 ~~`dojo`~~ (**SHIPPED 2026-09-14, §7b** — and it is where "only the chooser
-tabs" got written down), `home-visit`, `home-editor`'s palette, and ~~`rescue-reward`~~ (**SHIPPED
+tabs" got written down), ~~`home-visit`~~ (**SHIPPED 2026-09-14, §7b**),
+`home-editor`'s palette, and ~~`rescue-reward`~~ (**SHIPPED
 2026-09-14, §7b** — the first small chooser, and the one that established
 the bounded-`.pane` idiom the rest of the small ones use).
 ~~`team-log`~~ — **ANSWERED 2026-09-14, §7b, and the answer was "no".**
@@ -820,6 +821,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
+| `home-visit-dialog` | cursor list ×1, three tabs | One button a card. The Directory tab's two lists (live peers, public homes) became ONE with the live rows pinned first — two rails for a section that is empty unless a teammate happens to be on the road is a price storage pays because both of its lists always have contents. Rows are uniform WITHIN a tab, which is all a window needs, and `blurb` is `string | null` rather than optional so a tab cannot end up with one short row among tall ones |
 | `dojo-dialog` | cursor list on ONE tab | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
 | `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
 
