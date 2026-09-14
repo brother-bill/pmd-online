@@ -222,6 +222,16 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                 font-family: monospace;
                 font-size: 12px;
                 line-height: 1.4;
+                /* The frame caps itself at 92dvh and its chrome regions at
+                   30dvh each, each multiplied by --ui-dialog-zoom-inv. That
+                   factor exists to undo a CDK pane's own zoom, which multiplies
+                   dvh — and this panel is a SCREEN-space sibling of the
+                   overlay wrapper, with no zoom on it at all. Inheriting the
+                   document's 1/magnification (0.33 at the desktop default)
+                   made the frame 31dvh tall and clipped its header to 10dvh:
+                   measured, the filter box's hint line and half the verdict
+                   row were simply gone. 1 is what "no pane zoom" means. */
+                --ui-dialog-zoom-inv: 1;
             }
 
             .head-row {
@@ -463,6 +473,14 @@ export class DebugAssetGalleryComponent {
             // from outside the panel (`__pmdTestApi.gallery.play`) re-reads
             // manifests a later scene entry may have filled since it opened.
             this.kind();
+            // …and so is the stage, which is the signal that says the
+            // MANIFESTS are in. A scene is "current" from its `init`, but
+            // `initFromCache` runs late in an async `create` and the stage is
+            // registered on the line after it. Opening the panel while the
+            // square was still staging otherwise snapshotted six empty tabs
+            // and kept them: every count read 0 except Items, which comes
+            // from a static registry (measured, 2026-09-14).
+            this.gallery.hasStage();
             this.refresh();
         });
     }
