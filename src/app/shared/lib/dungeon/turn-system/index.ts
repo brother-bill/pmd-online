@@ -23,8 +23,14 @@ export {
     isMoveProof,
     screenScalarFor,
     mistBlocksStatDrop,
+    statusData,
+    tauntBlocksMove,
+    encoredMove,
     mapDexStatus,
 } from './status-engine';
+export type { StatusTickEnv } from './status-engine';
+export { genderOf, isOppositeGender } from './gender';
+export { DecoyEntity } from './decoy-entity';
 export {
     abilityBlocksStatus,
     abilityAbsorbs,

@@ -234,6 +234,53 @@ export const BALANCE = {
     /** Boss cap for Protect specifically — one turn, never a lock. */
     protectBossMaxTurns: 1,
 
+    // ─── Utility states (status-engine, doc 30 §1.1 G4b) ───
+    /**
+     * Leech Seed: `leechSeedDamage` HP moves from the seeded to the seeder
+     * every `leechSeedEveryTurns` world ticks, and ONLY while the seeder is
+     * close enough to be draining it — adjacent, or sharing the room. EoS
+     * runs the seed at a slow, relentless 1 HP; the seed itself never expires
+     * on its own (`-1`), it ends with the floor or with the seeder.
+     */
+    leechSeedDamage: 1,
+    leechSeedEveryTurns: 4,
+    /**
+     * Ghost Curse: the user pays this share of its OWN max HP to lay it, and
+     * the cursed then bleeds `curseDamage` every `curseEveryTurns` ticks for
+     * `curseTurns`. The price is what keeps it out of the AI's spam pile —
+     * a Gengar that curses twice has spent its floor.
+     */
+    curseUserHpFraction: 0.25,
+    curseDamage: 2,
+    curseEveryTurns: 2,
+    curseTurns: 10,
+    /** Taunt: only damaging moves for this many turns (EoS runs it short). */
+    tauntTurns: 5,
+    /** Encore: the target repeats its last move for this many turns. */
+    encoreTurns: 4,
+    /**
+     * Infatuation: an opposite-gender foe skips `infatuationSkipChance` of
+     * its turns for `infatuationTurns`. Genderless species and same-gender
+     * pairs can't be infatuated at all, and Oblivious refuses it outright.
+     */
+    infatuationTurns: 8,
+    infatuationSkipChance: 0.5,
+    /**
+     * Decoy (Substitute / PMD's Decoy Maker): a bait body with FIXED HP —
+     * not a share of the caster's, so a high-level caster can't hide behind
+     * a wall of its own bulk. It stands until something knocks it down or
+     * the floor ends.
+     */
+    decoyHp: 20,
+    /**
+     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes this
+     * much every `bindEveryTurns` ticks while its BINDER is still adjacent.
+     * The binder walking away frees it immediately — that is the half of the
+     * mechanic the generic `immobilized` state never had.
+     */
+    bindDamage: 2,
+    bindEveryTurns: 1,
+
     // ─── Floor loot (dungeon-state, dungeon-generator) ───
     /**
      * Generator `item_density` by dungeon level. The generator spreads this
@@ -510,6 +557,26 @@ export const BALANCE = {
     aiScreenScoreUnmatched: 0,
     /** Safeguard / Mist: steady utility, never a priority. */
     aiDefensiveUtilityScore: 0.3,
+    /**
+     * The G4b utility states, in the same share-of-best-damage currency.
+     * Leech Seed and Curse are slow bleeds: worth a turn early, worthless
+     * once the fight is nearly over, so both sit below a real attack.
+     */
+    aiLeechSeedScore: 0.5,
+    aiCurseScore: 0.4,
+    /**
+     * Taunt and Encore only pay against a foe the lock actually costs
+     * something — a target with no status move to shut, or no last move to
+     * repeat, scores the unmatched weight and never rolls.
+     */
+    aiTauntScoreMatched: 0.5,
+    aiEncoreScoreMatched: 0.4,
+    aiLockScoreUnmatched: 0,
+    /** Infatuation: half a foe's turns is worth about half a turn. */
+    aiInfatuationScore: 0.5,
+    /** A decoy is a free body between you and the foe — but only one. */
+    aiDecoyScoreAdjacent: 0.5,
+    aiDecoyScoreDistant: 0.1,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */

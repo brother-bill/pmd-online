@@ -1708,6 +1708,12 @@ export class DungeonScene extends BaseScene {
         // so IQ-skill effects can fire. Brick Tough's +10 max HP applies once on
         // a fresh dungeon entry; a floor-advance carry-over already includes it.
         this.playerAdapter.stats.iq = this.leaderEntry?.iq ?? 0;
+        // Gender (doc 16) rides along for the one mechanic that reads it:
+        // Infatuation (doc 30 §1.1). A roster member's gender was rolled
+        // once at recruitment and persisted; absent (genderless, or a
+        // pre-gender save) falls through to the deterministic per-id
+        // derivation in `gender.ts`, same as a wild spawn.
+        this.playerAdapter.stats.gender = this.leaderEntry?.gender;
         this.playerAdapter.stats.iqGroup = iqGroupFor(
             this.leaderEntry?.dexNo ?? 0,
             getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
@@ -2803,6 +2809,12 @@ export class DungeonScene extends BaseScene {
         }
         for (const enemy of liveEnemies) {
             enemy.destroy();
+        }
+        // Decoys are on neither roster by design (EntityGrid keeps them out
+        // of both accessors, doc 30 §1.1 G4b), so they need their own sweep
+        // or their sprites outlive the floor they were cast on.
+        for (const decoy of this.entityGrid?.getAllDecoys() ?? []) {
+            decoy.destroy();
         }
         this.enemies = [];
         this.shopkeeper = undefined;
@@ -4226,6 +4238,8 @@ export class DungeonScene extends BaseScene {
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+        // Roster gender for Infatuation (see the leader's copy of this line).
+        stats.gender = entry.gender;
         if (!carry) {
             // Vitamin boosts before multiplicative IQ skills (mirrors leader)
             applyPermanentBoosts(stats, entry.statBoosts);

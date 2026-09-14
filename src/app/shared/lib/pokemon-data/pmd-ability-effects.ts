@@ -24,7 +24,8 @@ import type { TypeName } from '@pkmn/data';
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
  *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
- *   Rivalry is NOT modelled (kind 'none') — entities carry no gender.
+ *   Rivalry is NOT modelled (kind 'none'): entities now carry a gender
+ *     (G4b, for Infatuation), but the damage path has no channel for it.
  *   Either way the tag means: damage path owns it, never re-apply here.
  *
  * Abilities absent from this table (e.g. Technician, No Guard, Sniper, Iron
@@ -329,7 +330,10 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Oblivious: {
         name: 'Oblivious',
         pmdDesc: 'This Pokémon is unable to become infatuated.',
-        mechanic: { kind: 'none' },
+        // 'none' until G4b, for the honest reason that there was no
+        // infatuation to be immune to. Now there is, and the immunity rides
+        // the same statusImmunity chokepoint every other one does.
+        mechanic: { kind: 'statusImmunity', statuses: ['infatuation'] },
     },
     Overgrow: {
         name: 'Overgrow',
@@ -374,9 +378,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Rivalry: {
         name: 'Rivalry',
         pmdDesc: 'Deals extra damage to Pokémon of the same gender and less to the opposite gender.',
-        // Entities don't model gender, so this can never resolve — 'none'
-        // keeps the table honest (was mistagged smogonDamage, which also
-        // does nothing: @smogon/calc defaults both sides genderless).
+        // Entities DO carry a gender since G4b (see turn-system/gender.ts),
+        // but nothing threads it into the damage calc — @smogon/calc
+        // defaults both sides genderless and our explicit PMD modifiers have
+        // no gender term — so this still resolves to nothing. 'none' keeps
+        // the table honest; wiring it is a damage-path change, not a
+        // one-line retag (it was mistagged smogonDamage once already).
         mechanic: { kind: 'none' },
     },
     'Rock Head': {
