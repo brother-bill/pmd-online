@@ -124,7 +124,7 @@ export type RescueRewardResult = RescueRewardOption | null;
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 10px;
+                padding: 6px 10px;
             }
 
             .info {
@@ -142,7 +142,7 @@ export type RescueRewardResult = RescueRewardOption | null;
             .close {
                 margin-top: 6px;
                 align-self: flex-end;
-                padding: 4px 14px;
+                padding: 6px 14px;
             }
         `,
     ],

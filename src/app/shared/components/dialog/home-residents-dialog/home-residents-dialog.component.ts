@@ -150,7 +150,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 3px 12px;
+                padding: 6px 12px;
             }
 
             .close {

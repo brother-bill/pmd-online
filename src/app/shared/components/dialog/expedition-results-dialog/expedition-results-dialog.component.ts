@@ -249,7 +249,7 @@ export interface ExpeditionResultsData {
                 color: var(--pmd-gold-bright);
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 4px 12px;
+                padding: 6px 12px;
                 cursor: pointer;
                 align-self: flex-end;
                 display: block;
