@@ -94,6 +94,12 @@ export class PPTracker {
         });
     }
 
+    /** PP-Zero Trap (doc 30 §1.2): empty one slot outright. */
+    drainPP(entityId: string, moveName: string): void {
+        const slot = this.entityMoves.get(entityId)?.find(s => s.name === moveName);
+        if (slot) slot.currentPp = 0;
+    }
+
     restorePP(entityId: string, moveName: string, amount: number): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots) return;

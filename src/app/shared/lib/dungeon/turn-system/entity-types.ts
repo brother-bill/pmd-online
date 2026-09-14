@@ -149,6 +149,13 @@ export interface EntityStats {
     practiceSwinger?: { atk: number; spAtk: number; turns: number };
     /** Wary Fighter IQ: set on a miss so the AI backs off on its next turn. */
     waryRetreat?: boolean;
+    /**
+     * Moves a Seal Trap has shut (doc 30 §1.2) — a set by contract, an array
+     * by type: stats cross the MP wire and survive a quicksave, and a `Set`
+     * serialises to `{}`. Cleared with the rest of the floor state on the
+     * stairs. `canEntityUseMove` is the one gate that reads it.
+     */
+    sealedMoves?: string[];
 }
 
 export interface DungeonEntity {
@@ -299,6 +306,8 @@ export interface MoveSlotSnapshot {
      * room flood-fill) so the UI can just confirm before casting.
      */
     alliesInBlast?: number;
+    /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
+    sealed?: boolean;
 }
 
 export interface DungeonEntitySnapshot {

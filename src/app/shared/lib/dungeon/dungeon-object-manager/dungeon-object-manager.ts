@@ -125,6 +125,11 @@ export class DungeonObjectManager {
         return this.createObjectFromConfig(x, y, `stairs_${direction}`);
     }
 
+    /** Is a sprite drawn on this tile? (trap-draw probes, doc 11). */
+    hasObjectAt(x: number, y: number): boolean {
+        return this.objects.has(`${x},${y}`);
+    }
+
     removeObject(x: number, y: number) {
         const key = `${x},${y}`;
         const object = this.objects.get(key);

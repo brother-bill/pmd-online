@@ -218,6 +218,31 @@ export const BALANCE = {
     /** No pile is ever more trivial than this. */
     moneyPileMin: 5,
 
+    // ─── Traps (trap-table.ts, trap-effect-handler) ───
+    /**
+     * Dungeon level at which a floor starts drawing from the 'mid' trap
+     * weights, and then the 'late' ones (doc 02's difficulty axis is DL).
+     * Below trapBandMidDl a floor lays nuisances; from trapBandLateDl it is
+     * allowed to lay the traps that can end a run.
+     */
+    trapBandMidDl: 10,
+    trapBandLateDl: 30,
+    /** Chestnut Trap: flat damage, EoS-style (never scales with level). */
+    trapChestnutDamage: 10,
+    /** Self-Destruct Trap: damage to everything within its radius (in tiles). */
+    trapSelfDestructDamage: 15,
+    trapSelfDestructRadius: 1,
+    /** Explosion Trap: the bigger blast — 5×5 is radius 2. */
+    trapExplosionDamage: 25,
+    trapExplosionRadius: 2,
+    /** Summon Trap: how many enemies appear around the stepper (inclusive). */
+    trapSummonMin: 1,
+    trapSummonMax: 3,
+    /** Pokémon Trap: ceiling on floor items turned into enemies at once. */
+    trapPokemonMaxSpawns: 3,
+    /** Mud Trap: stages knocked off the one stat it picks. */
+    trapMudStages: 1,
+
     // ─── Items (item-use-handler) ───
     /** Default throw distance in tiles when the item doesn't specify one. */
     throwRange: 10,

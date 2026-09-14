@@ -1,0 +1,396 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics. Never re-inline a stub emitter here; see
+// `src/testing/phaser.mock.ts` for why an inert one is dangerous.
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { AppEvents, EventBus } from '../../../events';
+import { BALANCE } from '../../../config/balance.config';
+import {
+    TRAP_DEFS,
+    TRAP_TEXTURE_LOADS,
+    TrapType,
+    trapBandForDl,
+    trapDisplayName,
+    trapObjectKey,
+    trapPoolForBand,
+} from '../../../config/trap-table';
+import { OBJECT_CONFIGS } from '../../../types/dungeon-object-types';
+import { DungeonStateManager } from '../dungeon-state';
+import { resetGameplayRng, setGameplayRng } from '../rng';
+import { createEntityStats } from './entity-stats-factory';
+import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { PPTracker } from './pp-tracker';
+import { StatusEngine, hasStatus } from './status-engine';
+import { TileInteractionHandler } from './tile-interaction-handler';
+import { TrapEffectHandler } from './trap-effect-handler';
+
+/** A floor whose every tile carries a trap (one `f_trap` per tile). */
+function trappedFloor(width = 5, height = 5) {
+    const tiles = [];
+    for (let x = 0; x < width; x++) {
+        const column = [];
+        for (let y = 0; y < height; y++) {
+            column.push({
+                terrain_flags: { terrain_type: 1, f_in_monster_house: false },
+                spawn_or_visibility_flags: { f_trap: true, f_item: false, f_stairs: false },
+            });
+        }
+        tiles.push(column);
+    }
+    return tiles as never;
+}
+
+function entity(overrides: Partial<DungeonEntity> = {}): DungeonEntity {
+    const stats = createEntityStats('Pikachu', 20);
+    return {
+        id: 'e1',
+        speciesName: 'Pikachu',
+        pokemonId: '0025',
+        position: { x: 1, y: 1 },
+        direction: 'down',
+        stats,
+        moves: ['Thunder Shock', 'Quick Attack'],
+        isPlayer: false,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+        ...overrides,
+    } as DungeonEntity;
+}
+
+/** A bag that behaves like the store's, without the signal store. */
+function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean }[] = []) {
+    return {
+        inventory: () => inventory,
+        dropRandomItem: () => {
+            const dropped = inventory.shift();
+            return dropped?.itemKey ?? null;
+        },
+        convertRandomItem: (toItemKey: string) => {
+            const victim = inventory.find(i => i.itemKey !== toItemKey);
+            if (!victim) return null;
+            inventory.splice(inventory.indexOf(victim), 1);
+            inventory.push({ itemKey: toItemKey, count: 1 });
+            return victim.itemKey;
+        },
+        makeRandomItemSticky: () => {
+            const victim = inventory.find(i => !i.sticky);
+            if (!victim) return null;
+            victim.sticky = true;
+            return victim.itemKey;
+        },
+        depleteBelly: () => undefined,
+    };
+}
+
+function harness(
+    options: {
+        inventory?: { itemKey: string; count: number }[];
+        ppTracker?: PPTracker;
+    } = {},
+) {
+    const messages: string[] = [];
+    const store = fakeStore(options.inventory ?? []);
+    const handler = new TrapEffectHandler(
+        store as never,
+        new StatusEngine(() => 0.5),
+        options.ppTracker,
+    );
+    const context = {
+        addMessage: (m: string) => void messages.push(m),
+    } as unknown as TurnEngineContext;
+    return { handler, context, messages, store };
+}
+
+describe('trap table (doc 30 §1.2)', () => {
+    it('lays the ~20 EoS traps, the Wonder Tile, and no invented Hunger trap', () => {
+        const types = TRAP_DEFS.map(def => def.type);
+        expect(types.length).toBeGreaterThanOrEqual(20);
+        expect(types).toContain(TrapType.WonderTile);
+        expect(types.join(' ')).not.toMatch(/Hunger/);
+        // Every canon trap the doc's audit row listed as missing
+        for (const type of [
+            TrapType.Mud,
+            TrapType.Grimy,
+            TrapType.Summon,
+            TrapType.Pitfall,
+            TrapType.Gust,
+            TrapType.Slumber,
+            TrapType.Slow,
+            TrapType.Seal,
+            TrapType.SelfDestruct,
+            TrapType.Explosion,
+            TrapType.PpZero,
+            TrapType.Chestnut,
+            TrapType.Pokemon,
+            TrapType.Random,
+            TrapType.Sticky,
+            TrapType.Trigger,
+        ]) {
+            expect(types).toContain(type);
+        }
+    });
+
+    it('is the single source of the sprites: every row is loadable and drawable', () => {
+        for (const def of TRAP_DEFS) {
+            expect(TRAP_TEXTURE_LOADS.some(load => load.key === def.texture)).toBe(true);
+            const config = OBJECT_CONFIGS[trapObjectKey(def.type)];
+            expect(config?.baseTexture).toBe(def.texture);
+        }
+    });
+
+    it('weights by difficulty band, and every band can lay something', () => {
+        for (const band of ['early', 'mid', 'late'] as const) {
+            expect(trapPoolForBand(band).length).toBeGreaterThan(0);
+        }
+        const early = trapPoolForBand('early');
+        const late = trapPoolForBand('late');
+        // Explosion is a late-game trap: absent early, present deep
+        expect(early).not.toContain(TrapType.Explosion);
+        expect(late).toContain(TrapType.Explosion);
+        expect(trapBandForDl(1, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)).toBe('early');
+        expect(trapBandForDl(BALANCE.trapBandMidDl, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)).toBe('mid');
+        expect(trapBandForDl(BALANCE.trapBandLateDl, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)).toBe('late');
+    });
+});
+
+describe('trap effects (doc 30 §1.2)', () => {
+    beforeEach(() => setGameplayRng(() => 0.5));
+    afterEach(() => resetGameplayRng());
+
+    it('Mud knocks a stage off one combat stat', () => {
+        const { handler, context, messages } = harness();
+        const victim = entity();
+        handler.applyTrapEffect(TrapType.Mud, victim, context);
+        const stages = victim.stats.statStages;
+        const lowered = (['atk', 'def', 'spAtk', 'spDef'] as const).filter(
+            key => stages[key] < DEFAULT_PMD_STAT_STAGES[key],
+        );
+        expect(lowered).toHaveLength(1);
+        expect(messages.join(' ')).toMatch(/fell/i);
+    });
+
+    it('Slow drops a travel-speed level', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        victim.stats.travelSpeed = 2;
+        handler.applyTrapEffect(TrapType.Slow, victim, context);
+        expect(victim.stats.travelSpeed).toBe(1);
+    });
+
+    it('Slumber puts the stepper to sleep', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        handler.applyTrapEffect(TrapType.Slumber, victim, context);
+        expect(hasStatus(victim, 'sleep')).toBe(true);
+    });
+
+    it('Grimy turns a bag item into Grimy Food', () => {
+        const inventory = [{ itemKey: 'apple', count: 1 }];
+        const { handler, context, messages } = harness({ inventory });
+        handler.applyTrapEffect(TrapType.Grimy, entity({ isPlayer: true }), context);
+        expect(inventory.map(i => i.itemKey)).toContain('grimy_food');
+        expect(messages.join(' ')).toMatch(/Grimy Food/);
+    });
+
+    it('Sticky sticks a bag item (the flag G5 will enforce)', () => {
+        const inventory: { itemKey: string; count: number; sticky?: boolean }[] = [
+            { itemKey: 'apple', count: 1 },
+        ];
+        const { handler, context } = harness({ inventory });
+        handler.applyTrapEffect(TrapType.Sticky, entity({ isPlayer: true }), context);
+        expect(inventory[0].sticky).toBe(true);
+    });
+
+    it('Seal shuts one move, and never the same one twice', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        handler.applyTrapEffect(TrapType.Seal, victim, context);
+        handler.applyTrapEffect(TrapType.Seal, victim, context);
+        expect(victim.stats.sealedMoves).toHaveLength(2);
+        expect(new Set(victim.stats.sealedMoves)).toEqual(new Set(victim.moves));
+        // A third has nothing left to take
+        handler.applyTrapEffect(TrapType.Seal, victim, context);
+        expect(victim.stats.sealedMoves).toHaveLength(2);
+    });
+
+    it('PP-Zero empties exactly one move', () => {
+        const ppTracker = new PPTracker();
+        const victim = entity();
+        ppTracker.initEntity(victim.id, victim.moves);
+        const { handler, context } = harness({ ppTracker });
+        handler.applyTrapEffect(TrapType.PpZero, victim, context);
+        const slots = ppTracker.getMoveSlotsForEntity(victim.id)!;
+        expect(slots.filter(slot => slot.currentPp === 0)).toHaveLength(1);
+    });
+
+    it('Chestnut and the two blasts carry their BALANCE damage', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        expect(handler.applyTrapEffect(TrapType.Chestnut, victim, context).damage).toBe(
+            BALANCE.trapChestnutDamage,
+        );
+        expect(handler.applyTrapEffect(TrapType.SelfDestruct, victim, context).blast).toEqual({
+            radius: BALANCE.trapSelfDestructRadius,
+            damage: BALANCE.trapSelfDestructDamage,
+        });
+        // 5×5 is radius 2, 3×3 is radius 1 — the shape the doc asked for
+        expect(handler.applyTrapEffect(TrapType.Explosion, victim, context).blast).toEqual({
+            radius: BALANCE.trapExplosionRadius,
+            damage: BALANCE.trapExplosionDamage,
+        });
+        expect(BALANCE.trapExplosionRadius).toBe(2);
+        expect(BALANCE.trapSelfDestructRadius).toBe(1);
+    });
+
+    it('Summon asks for 1–3 enemies, Pokémon trap asks for the floor items', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        const summon = handler.applyTrapEffect(TrapType.Summon, victim, context).summon!;
+        expect(summon.count).toBeGreaterThanOrEqual(BALANCE.trapSummonMin);
+        expect(summon.count).toBeLessThanOrEqual(BALANCE.trapSummonMax);
+        expect(summon.fromItems).toBeFalsy();
+        expect(handler.applyTrapEffect(TrapType.Pokemon, victim, context).summon?.fromItems).toBe(
+            true,
+        );
+    });
+
+    it('Warp and Gust both displace; Pitfall drops; Trigger rings', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        expect(handler.applyTrapEffect(TrapType.Warp, victim, context).warp).toBe(true);
+        expect(handler.applyTrapEffect(TrapType.Gust, victim, context).warp).toBe(true);
+        expect(handler.applyTrapEffect(TrapType.Pitfall, victim, context).pitfall).toBe(true);
+        expect(handler.applyTrapEffect(TrapType.Trigger, victim, context).alarm).toBe(true);
+    });
+
+    it('Wonder Tile wipes every stat change the stepper is carrying', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        victim.stats.statStages.atk = 14;
+        victim.stats.statStages.def = 6;
+        victim.stats.travelSpeed = 2;
+        handler.applyTrapEffect(TrapType.WonderTile, victim, context);
+        expect(victim.stats.statStages).toEqual(DEFAULT_PMD_STAT_STAGES);
+        expect(victim.stats.travelSpeed).toBe(1);
+    });
+
+    it('Random fires some OTHER trap, deterministically per seed', () => {
+        const draws = [0.05, 0.05, 0.05];
+        let i = 0;
+        setGameplayRng(() => draws[i++ % draws.length]);
+        const first = harness();
+        const firstVictim = entity();
+        first.handler.applyTrapEffect(TrapType.Random, firstVictim, first.context);
+
+        i = 0;
+        const second = harness();
+        second.handler.applyTrapEffect(TrapType.Random, entity(), second.context);
+        expect(second.messages).toEqual(first.messages);
+        expect(first.messages[0]).not.toMatch(/Random/);
+    });
+});
+
+describe('who sets a trap off (doc 30 §1.2)', () => {
+    beforeEach(() => setGameplayRng(() => 0.5));
+    afterEach(() => resetGameplayRng());
+
+    function floor(trapType: TrapType) {
+        const state = new DungeonStateManager();
+        state.setTrapSalt(1);
+        state.processGenerationResult(trappedFloor());
+        state.setTrapAt(2, 2, trapType);
+        const store = fakeStore();
+        const handler = new TileInteractionHandler(state, store as never);
+        const messages: string[] = [];
+        const context = {
+            addMessage: (m: string) => void messages.push(m),
+        } as unknown as TurnEngineContext;
+        return { state, handler, context, messages, store };
+    }
+
+    it('an enemy that steps on a Slumber trap falls asleep', () => {
+        const { handler, context, messages, store } = floor(TrapType.Slumber);
+        const enemy = entity({ id: 'enemy-1', speciesName: 'Zubat' });
+        // Grounded species: a floater would sail over a ground trap, and
+        // Slumber gas is not a ground trap anyway
+        enemy.stats.types = ['Normal'];
+
+        const result = handler.checkTile(enemy, { x: 2, y: 2 }, context);
+        expect(result.type).toBe('trap');
+        expect(result.trapType).toBe(TrapType.Slumber);
+
+        const effects = new TrapEffectHandler(store as never, new StatusEngine(() => 0.5));
+        effects.applyTrapEffect(result.trapType!, enemy, context);
+        expect(hasStatus(enemy, 'sleep')).toBe(true);
+        expect(messages.join(' ')).toMatch(/Slumber Trap/);
+    });
+
+    it('a revealed-but-unsprung trap asks the scene to DRAW it', () => {
+        const { handler, context } = floor(TrapType.Mud);
+        const seer = entity({ id: 'ally-1', isAlly: true });
+        seer.stats.iq = 600;
+        seer.stats.iqGroup = 'B'; // Trap Seer (BDG, 600)
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        const result = handler.checkTile(seer, { x: 2, y: 2 }, context);
+
+        expect(result.type).toBe('none');
+        expect(emit).toHaveBeenCalledWith(
+            AppEvents.TRAP_REVEALED,
+            expect.objectContaining({ x: 2, y: 2, trapType: TrapType.Mud }),
+        );
+        emit.mockRestore();
+    });
+
+    it('a floater sails over a GROUND trap and reveals it instead', () => {
+        const { handler, context, messages } = floor(TrapType.Trip);
+        const floater = entity({ id: 'enemy-2', speciesName: 'Zubat' });
+        floater.stats.types = ['Poison', 'Flying'];
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        const result = handler.checkTile(floater, { x: 2, y: 2 }, context);
+
+        expect(result.type).toBe('none');
+        expect(messages.join(' ')).toMatch(/floated over/i);
+        expect(emit).toHaveBeenCalledWith(AppEvents.TRAP_REVEALED, expect.anything());
+        emit.mockRestore();
+    });
+
+    it('a floater still trips a gas trap — only GROUND traps are skipped', () => {
+        const { handler, context } = floor(TrapType.Slumber);
+        const floater = entity({ id: 'enemy-3', speciesName: 'Zubat' });
+        floater.stats.types = ['Poison', 'Flying'];
+        expect(handler.checkTile(floater, { x: 2, y: 2 }, context).type).toBe('trap');
+    });
+
+    it('a Wonder Tile is visible from the start and never consumed', () => {
+        const { handler, context } = floor(TrapType.WonderTile);
+        // Laid revealed: it is scenery, not an ambush
+        const state = new DungeonStateManager();
+        state.setTrapSalt(7, [TrapType.WonderTile]);
+        state.processGenerationResult(trappedFloor());
+        expect(state.getTrapLocations().every(trap => trap.revealed)).toBe(true);
+
+        const walker = entity({ isPlayer: true });
+        expect(handler.checkTile(walker, { x: 2, y: 2 }, context).trapType).toBe(
+            TrapType.WonderTile,
+        );
+        // Stepping on it again does the same thing — it is never used up
+        expect(handler.checkTile(walker, { x: 2, y: 2 }, context).trapType).toBe(
+            TrapType.WonderTile,
+        );
+    });
+
+    it('names what it sprang the way the log prints it', () => {
+        expect(trapDisplayName(TrapType.Slumber)).toBe('Slumber Trap');
+        expect(trapDisplayName(TrapType.WonderTile)).toBe('Wonder Tile');
+    });
+});
