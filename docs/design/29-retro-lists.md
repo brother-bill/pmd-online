@@ -53,7 +53,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | Surface | Scroller | Kind | Answer |
 |---|---|---|---|
 | `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
-| `kecleon-shop-dialog` | `.rows` | chooser | cursor list (adopter #2) |
+| `kecleon-shop-dialog` | `.rows` | chooser | **cursor list — shipped, §7b.** Name + price + one button, so not a grid; all three tabs share ONE list and the info pane reads its cursor |
 | `hub-menu.component` | `.menu-scroll` | chooser | cursor list |
 | `rescue-reward-dialog` | body region | chooser | cursor list |
 | `dojo-dialog` | `.tab-panel` | chooser | cursor list |
@@ -747,9 +747,11 @@ claimed by the UI-chrome audit's serialized block
 (`docs/audit/2026-09-11-ui-chrome.md:788-806`) — running both concurrently
 recreates, file for file, the conflict that produced that audit.
 
-**Tier 1, mechanical.** `kecleon-shop` (adopter #2; retires the
-`hovered` signal and the `(mouseenter)`/`(focus)` pair repeated on six
-controls across three tabs, in favour of the list's own cursor), `hub-menu`, `rescue-reward`, `dojo`,
+**Tier 1, mechanical.** ~~`kecleon-shop`~~ (**SHIPPED 2026-09-14, §7b** — it
+did retire the `hovered` signal and the `(mouseenter)`/`(focus)` pair
+repeated on six controls across three tabs, in favour of the list's own
+cursor, and it took the three tabs' three `<ul>`s down to one list over one
+row shape while it was there), `hub-menu`, `rescue-reward`, `dojo`,
 `home-visit`, `home-editor`'s palette. `team-log` never overflows, so it is
 consistency only — and **its spec asserts a full row count**, which a
 windowed list deliberately violates; the spec has to move to "the window
@@ -799,6 +801,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | Dialog | Pattern | Why |
 |---|---|---|
 | `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
+| `kecleon-shop-dialog` | cursor list ×1, three tabs | One control a row. The three tabs share ONE list over one row shape, which is what retires the `hovered` signal §7 named: the info pane reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs calls `toEdge(-1)` — `pointTo(0)` would move the cursor and leave a stale offset behind it |
 
 **The one thing this sweep must not do** is grow a third roving model. If a
 dialog seems to want one, the answer is in §7a's table — and if its row
