@@ -725,6 +725,22 @@ export class TestApiService {
                 };
                 return (await scene?.openDebugInterior?.()) ?? false;
             },
+
+            /**
+             * What the interact key would do where the player is pointing
+             * (doc 31 §2.3, D2): the resolved verb, whether it was found on
+             * an adjacent tile, whether MP-1 refuses it, and whether the
+             * leader is currently sitting down.
+             *
+             *   __pmdTestApi.homeInteract()
+             *   // { where: 'interior', verb: 'sit', furnitureId: 'stump_chair', … }
+             */
+            homeInteract: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugHomeInteract?: () => unknown;
+                };
+                return scene?.debugHomeInteract?.() ?? null;
+            },
             /**
              * Apply a status to the live player through the real
              * StatusEngine (doc 07) — message + HUD chip flow untouched.
@@ -1097,6 +1113,13 @@ export class TestApiService {
                             name?: string;
                             x: number;
                             y: number;
+                            /**
+                             * Feet-anchored art reports (0.5, 1) — the one
+                             * number that says a prop is standing on its
+                             * cell rather than centred in it (doc 31 §2.3).
+                             */
+                            originX?: number;
+                            originY?: number;
                             alpha?: number;
                             visible?: boolean;
                             depth?: number;
@@ -1119,6 +1142,8 @@ export class TestApiService {
                             name: s.name || undefined,
                             x: Math.round(s.x),
                             y: Math.round(s.y),
+                            originX: s.originX,
+                            originY: s.originY,
                             alpha: s.alpha,
                             visible: s.visible,
                             depth: s.depth,

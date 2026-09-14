@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { localDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import {
     emptyFishingRecord,
@@ -204,6 +205,43 @@ export class TownRecordsService {
             const before = { ...emptyDailyRecord(), ...(current.daily ?? {}) };
             const { record, pay } = recordCoinFlip(before, outcome);
             return { patch: { daily: record }, result: { record, pay } };
+        });
+    }
+
+    /**
+     * The day the player last slept in their own bed (doc 31 §2.3, D2), or
+     * undefined if they never have. Read-only — walking past a bed writes
+     * nothing.
+     */
+    async homeSleptDay(): Promise<string | undefined> {
+        return (await this.save.getTownRecords()).home?.sleptDay;
+    }
+
+    /**
+     * Sleep: stamp today as slept, and report whether that ADVANCED anything.
+     *
+     * The day key is the device's (`localDayKey`), like the dojo's and the
+     * pond's caps and unlike the coin flip's — this paces one player's own
+     * garden, and nothing about it is mirrored from a server row.
+     *
+     * Idempotent within a day on purpose. A bed is a piece of furniture you
+     * can press E at as often as you like; the SECOND nap of an afternoon is
+     * not a second night, and `advanced: false` is what lets the scene say so
+     * instead of quietly pretending time passed twice. D4's growth tick reads
+     * the stamp, so a lie here would be a garden that grows by pressing a key.
+     */
+    async recordHomeSleep(now = new Date()): Promise<{ sleptDay: string; advanced: boolean }> {
+        const sleptDay = localDayKey(now);
+        return this.save.mutateTownRecords<{ sleptDay: string; advanced: boolean }>(current => {
+            if (current.home?.sleptDay === sleptDay) {
+                // An unchanged mutation writes nothing at all, not even a
+                // fresh `updatedAt` (see `commitTownRecords`).
+                return { patch: {}, result: { sleptDay, advanced: false } };
+            }
+            return {
+                patch: { home: { ...(current.home ?? {}), sleptDay } },
+                result: { sleptDay, advanced: true },
+            };
         });
     }
 
