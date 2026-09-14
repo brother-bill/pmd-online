@@ -836,6 +836,19 @@ from §3.4 wherever the dialog previews a row on hover.
 | `dojo-dialog` | cursor list on ONE tab | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
 | `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
 
+**How the sweep is fenced.** Three things, and the split between them is the
+point: `retro-list-sweep.spec.ts` audits the SOURCE of every surface in §1's
+table at once (a rail exists, every cursor list says `pageSize="auto"`, no
+scroller was left behind, the rows are numbered absolutely) and additionally
+reads this document's own inventory table and insists it agrees with the
+code — a row claiming "shipped" for a dialog that windows nothing is a lie
+neither a reader nor a source audit can catch alone. The per-dialog specs
+cover behaviour, in jsdom, where the mechanism is index arithmetic and every
+observable is a DOM attribute. And `scripts/probe-list-keys.cjs` is the
+register's keys-only walk generalised over the whole sweep: jsdom has no
+layout, so the measured window, the clip chain, the real tab order and
+§6.1's row-clips-its-own-content bug exist only there.
+
 **Outstanding: the Parcels desk.** It is the one row in §1's table this
 sweep did not settle, and it is left undone on purpose rather than by
 running out of road. Its rows carry Accept **and** Decline, which §7a sends

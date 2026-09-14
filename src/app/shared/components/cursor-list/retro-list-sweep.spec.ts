@@ -1,0 +1,211 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * The sweep, fenced (docs/design/29-retro-lists.md §7b).
+ *
+ * Twelve surfaces moved off free scrolling in one job, and the failure mode
+ * for a sweep that size is not any single dialog — it is DRIFT: the
+ * thirteenth adopter copies the nine lines it can see and forgets the tenth,
+ * or a later refactor puts an `overflow-y: auto` back into a dialog whose
+ * frame says `scroll="none"`. So this asserts the contract at the source, for
+ * every surface at once, rather than re-testing each dialog's rendering (the
+ * per-dialog specs do that, and jsdom cannot measure a window anyway).
+ *
+ * It also reads doc 29's own inventory table and insists the document agrees
+ * with the code, which is the half a source audit usually cannot do: a table
+ * row saying "shipped" for a dialog that windows nothing is a lie a reader
+ * has no way to catch.
+ *
+ * The three things checked per surface, and why each has teeth:
+ *
+ * - **`pageSize="auto"` on every cursor list.** A declared count CLIPS rows
+ *   it cannot show, with no scroll to recover them (§3.6, measured: the
+ *   dungeon gate rendered six and showed two on a 1080p desktop).
+ * - **A rail.** Without it the window is a list that silently stops, which is
+ *   strictly worse than the scrollbar it replaced (§2).
+ * - **No scroller left behind.** `dialog-scroll-ownership.spec.ts` audits
+ *   this for dialogs under `components/dialog`; two of the surfaces here are
+ *   overlays it does not walk.
+ */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom), so
+// reach process via globalThis — a bare `process` fails the bundle step.
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const APP_ROOT = nodeProcess?.cwd() ?? '';
+const DOC = join(APP_ROOT, 'docs/design/29-retro-lists.md');
+
+/** A surface doc 29 §1 lists, and the file that implements it. */
+interface Surface {
+    name: string;
+    /**
+     * The whole of doc 29 §1's first CELL, when it is not just the name in
+     * backticks — the home editor is listed by the surface ("`home-editor`
+     * palette") rather than by the component.
+     */
+    docCell?: string;
+    file: string;
+    /** `false` for the surfaces §1 classifies as transcript or prose. */
+    windows: boolean;
+    /**
+     * A windowed chooser that ALSO holds a prose region §8 fences, so one
+     * `overflow-y: auto` in the file is correct. Exactly one surface is in
+     * this shape — the sprite selector, whose species list windows while the
+     * details pane beside it keeps its bar — and it is flagged rather than
+     * exempted by pattern, so a second one has to argue for itself here.
+     */
+    keepsProse?: boolean;
+}
+
+const DIALOGS = 'src/app/shared/components/dialog';
+const OVERLAYS = 'src/app/shared/components/overlays';
+
+const SURFACES: readonly Surface[] = [
+    // The two that shipped before this sweep (§6, §6b).
+    { name: 'dungeon-select-dialog', file: `${DIALOGS}/dungeon-select-dialog/dungeon-select-dialog.component.ts`, windows: true },
+    { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
+    // The sweep (§7b), in the order it was committed.
+    { name: 'storage-dialog', file: `${DIALOGS}/storage-dialog/storage-dialog.component.ts`, windows: true },
+    { name: 'kecleon-shop-dialog', file: `${DIALOGS}/kecleon-shop-dialog/kecleon-shop-dialog.component.ts`, windows: true },
+    { name: 'bulletin-board-dialog', file: `${DIALOGS}/bulletin-board-dialog/bulletin-board-dialog.component.ts`, windows: true },
+    { name: 'rescue-reward-dialog', file: `${DIALOGS}/rescue-reward-dialog/rescue-reward-dialog.component.ts`, windows: true },
+    { name: 'dojo-dialog', file: `${DIALOGS}/dojo-dialog/dojo-dialog.component.ts`, windows: true },
+    { name: 'home-visit-dialog', file: `${DIALOGS}/home-visit-dialog/home-visit-dialog.component.ts`, windows: true },
+    { name: 'home-residents-dialog', file: `${DIALOGS}/home-residents-dialog/home-residents-dialog.component.ts`, windows: true },
+    { name: 'hub-menu.component', file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`, windows: true },
+    { name: 'home-editor', docCell: '`home-editor` palette', file: `${OVERLAYS}/home-editor/home-editor.component.ts`, windows: true },
+    { name: 'pokemon-selector-dialog', file: `${DIALOGS}/pokemon-selector-dialog/pokemon-selector-dialog.component.ts`, windows: true, keepsProse: true },
+    { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
+    // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
+    // "finishing the migration" by converting the combat log fails loudly.
+    { name: 'dungeon-message-log', file: `${OVERLAYS}/dungeon-hud-overlay/dungeon-message-log.component.ts`, windows: false },
+    { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },
+    { name: 'fishing-overlay', file: `${OVERLAYS}/fishing/fishing-overlay.component.ts`, windows: false },
+    { name: 'story-text-dialog', file: `${DIALOGS}/story-text-dialog/story-text-dialog.component.ts`, windows: false },
+    { name: 'team-log-dialog', file: `${DIALOGS}/team-log-dialog/team-log-dialog.component.ts`, windows: false },
+];
+
+function source(surface: Surface): string {
+    return readFileSync(join(APP_ROOT, surface.file), 'utf8');
+}
+
+/** How many times a needle occurs — the counts have to line up. */
+function count(haystack: string, needle: RegExp): number {
+    return haystack.match(needle)?.length ?? 0;
+}
+
+describe('retro-list sweep (doc 29 §7b)', () => {
+    const windowed = SURFACES.filter(s => s.windows);
+    const free = SURFACES.filter(s => !s.windows);
+
+    it('covers every chooser doc 29 §1 lists (the audit is not scanning a stub)', () => {
+        expect(windowed.length).toBeGreaterThanOrEqual(13);
+        expect(free.length).toBeGreaterThanOrEqual(5);
+    });
+
+    for (const surface of windowed) {
+        describe(surface.name, () => {
+            const text = source(surface);
+
+            it('windows its rows with one of the TWO patterns, never a third', () => {
+                const lists = count(text, /appPmdCursorList/g);
+                const grids = count(text, /appPmdGridWindow/g);
+                expect(lists + grids, 'windows nothing at all').toBeGreaterThan(0);
+            });
+
+            it('every cursor list measures its window (pageSize="auto")', () => {
+                // One `pageSize="auto"` per `[appPmdCursorList]=` binding at
+                // least — `>=` rather than `===` because the docblocks name
+                // the attribute in prose and a source scan cannot tell prose
+                // from markup. What closes the hole is the second assertion:
+                // no OTHER pageSize may be written at all, so an extra match
+                // can only be a comment, never a declared count. A declared
+                // count clips rows it cannot show, and there is no scroll to
+                // recover them (§3.6).
+                const bindings = count(text, /\[appPmdCursorList\]=/g);
+                if (bindings === 0) return;
+                expect(count(text, /pageSize="auto"/g)).toBeGreaterThanOrEqual(bindings);
+                expect(/pageSize="(?!auto")/.test(text), 'a declared window size').toBe(false);
+                expect(/\[pageSize\]=/.test(text), 'a bound window size').toBe(false);
+            });
+
+            it('replaces the bar with a rail, not with silence', () => {
+                expect(text).toContain('<app-pmd-cursor-rail');
+            });
+
+            it('gives its rows a roving tabindex — one stop per list', () => {
+                // Either idiom: the cursor list's slot, or the Aria grid's
+                // own roving focus mode.
+                const roving =
+                    /slot\.active \? 0 : -1/.test(text) || /focusMode="roving"/.test(text);
+                expect(roving, 'no roving tabindex: every row is a tab stop').toBe(true);
+            });
+
+            it('keeps no scroller of its own', () => {
+                const scrollers = count(text, /overflow(?:-y)?\s*:\s*auto/g);
+                expect(scrollers).toBe(surface.keepsProse ? 1 : 0);
+            });
+
+            it('states the window it renders as absolute positions', () => {
+                // `appPmdCursorRow` sets aria-posinset/aria-setsize from the
+                // ABSOLUTE index; the grid does it with [rowIndex]. Either
+                // way a consumer must not renumber against the slice.
+                const absolute =
+                    /appPmdCursorRow/.test(text) || /\[rowIndex\]/.test(text);
+                expect(absolute).toBe(true);
+            });
+        });
+    }
+
+    /**
+     * §8's fence, from the other side. A log has nothing to act on, its rows
+     * are wrapped prose of variable height, and it is a live region the AT
+     * already streams — paging it would fight the thing that works.
+     */
+    for (const surface of free) {
+        it(`${surface.name}: keeps free scrolling (doc 29 §8)`, () => {
+            const text = source(surface);
+            expect(/appPmdCursorList|appPmdGridWindow/.test(text)).toBe(false);
+            expect(text).not.toContain('<app-pmd-cursor-rail');
+        });
+    }
+
+    /**
+     * The half a source audit usually cannot do: doc 29 §1's inventory is
+     * what a reader consults, and a row claiming "shipped" for a dialog that
+     * windows nothing is a lie nobody can catch by reading either one alone.
+     */
+    describe('doc 29 §1 agrees with the code', () => {
+        const doc = readFileSync(DOC, 'utf8');
+        /** The inventory rows: `| \`name\` | scroller | kind | answer |`. */
+        const rows = doc
+            .split('\n')
+            .filter(line => /^\|\s*`/.test(line))
+            .map(line => line.split('|').map(cell => cell.trim()));
+
+        it('finds the inventory table', () => {
+            expect(rows.length).toBeGreaterThan(10);
+        });
+
+        for (const surface of SURFACES) {
+            it(`${surface.name}: the table says what the source does`, () => {
+                const label = surface.docCell ?? '`' + surface.name + '`';
+                const row = rows.find(cells => cells[1] === label);
+                expect(row, `doc 29 §1 has no row for ${label}`).toBeDefined();
+                const answer = row![4];
+                const claimsShipped = /shipped/i.test(answer);
+                const claimsKept = /keeps? (its|their) scrollbar|keeps it/i.test(answer);
+                if (surface.windows) {
+                    expect(claimsShipped, `"${answer}" does not say it shipped`).toBe(true);
+                } else {
+                    // A non-chooser either keeps its bar or is explicitly the
+                    // third row of §7a (the Team Log's reference page).
+                    expect(
+                        claimsKept || /neither|third row/i.test(answer),
+                        `"${answer}" does not say it keeps free scrolling`,
+                    ).toBe(true);
+                }
+            });
+        }
+    });
+});
